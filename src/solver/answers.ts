@@ -7,6 +7,7 @@ import { q, type Rational } from '../domain/rational';
 import { Contradiction, format, label, Linear, number, type Problem, rawParameter, reader, type Solution, type Step, unitName, Unproved } from './facts';
 import { linearSeparationTime, routeAnswer } from './route';
 import { trainPassage } from './trainPassage';
+import { explainGraphRates, graphSpeedAnswer } from './graphProof';
 import { proofRow, type MethodEvidence, type ProofRow } from './evidence';
 import { participant, type Interval, type Motion, type Premises } from './intervals';
 
@@ -242,6 +243,10 @@ export function parameterAnswer(problem: Problem, question: Extract<Question, { 
 }
 
 export function answer(problem: Problem, proof: Premises): Solution {
+  return explainGraphRates(problem, intervalAnswer(problem, proof));
+}
+
+function intervalAnswer(problem: Problem, proof: Premises): Solution {
   const { question } = problem;
   switch (question.kind) {
     case 'arrival':
@@ -252,6 +257,7 @@ export function answer(problem: Problem, proof: Premises): Solution {
     case 'custom': return { status: 'unsupported', answer: 'Для авторского вопроса доступно своё решение.', steps: [{
       title: 'Авторский вопрос', body: 'Запишите ход рассуждений в тетради. Для автоматического разбора можно выбрать типовой вопрос в настройках задачи.',
     }] };
+    case 'graphSpeed': return graphSpeedAnswer(problem, question);
     case 'position': return position(problem, proof, question);
     case 'stockTarget': return stock(problem, proof, question);
     case 'catch':

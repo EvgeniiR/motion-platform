@@ -31,7 +31,16 @@ export type Trigger =
   | {kind: 'time'; minutes: Scalar}
   | {kind: 'reaches'; actorId: string; markId: string}
   | {kind: 'distance'; actorId: string; distance: Scalar}
-export interface Stage {id: string; start: Trigger; rate: Scalar; docked?: boolean}
+export type GraphQuantity = 'position' | 'distance'
+export interface GraphSegment {
+  quantity: GraphQuantity
+  from: string
+  to: string
+  endMinutes: string
+  /** Coordinate direction on an increasing path segment. */
+  direction?: 1 | -1
+}
+export interface Stage {id: string; start: Trigger; rate: Scalar; docked?: boolean; graph?: GraphSegment}
 export interface Actor {
   id: string
   name: string
@@ -53,6 +62,7 @@ export interface Scene {
   initialStock?: Scalar
 }
 export type Question =
+  | {kind: 'graphSpeed'; actorId: string; stageId: string}
   | {kind: 'arrival'; actorId: string; markId: string; afterMinutes: Scalar; ordinal?: number}
   | {kind: 'distance'; actorId: string; minutes: Scalar}
   | {kind: 'separation'; firstId: string; secondId: string; minutes: Scalar}

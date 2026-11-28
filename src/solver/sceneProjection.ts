@@ -27,7 +27,7 @@ export function absoluteScene(problem: Problem, visible?: Premises): Scene {
       stages: actor.stages.flatMap(stage => {
         const start = visible?.starts.get(stage.id)
         if (visible && (!start || start.time.cmp(scene.duration) > 0)) return []
-        return [{...stage, start: start ? {kind:'time' as const, minutes:start.time.toString()} : trigger(stage.start),
+        return [{id:stage.id, ...(stage.docked !== undefined && {docked:stage.docked}), start: start ? {kind:'time' as const, minutes:start.time.toString()} : trigger(stage.start),
           rate: exact(stage.rate, units.rate)}]
       }),
     })),

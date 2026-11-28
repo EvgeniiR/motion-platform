@@ -10,6 +10,7 @@ export type StatementReference =
   | { kind: 'landmark'; markId: string; field: 'name' | 'coordinate' }
   | { kind: 'stage'; actorId: string; stageId: string; field: 'rate'; absolute?: true }
   | { kind: 'stage'; actorId: string; stageId: string; field: 'start' }
+  | { kind: 'stage'; actorId: string; stageId: string; field: 'graph' }
   | { kind: 'scene'; field: 'extent' | 'initialStock' }
   | { kind: 'scene'; field: 'current'; absolute?: true }
   | { kind: 'clockStart' }
@@ -105,7 +106,7 @@ function readReference(input: unknown): StatementReference {
         return { kind, ...stage, field, absolute }
       }
       exactKeys(ref, ['kind', 'actorId', 'stageId', 'field'])
-      if (field !== 'rate' && field !== 'start') return formatError()
+      if (field !== 'rate' && field !== 'start' && field !== 'graph') return formatError()
       return { kind, ...stage, field }
     }
     case 'scene': {
@@ -291,6 +292,18 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       const actor = lesson.scene.actors.find((entry) => entry.id === ref.actorId)
       const stage = actor?.stages.find((entry) => entry.id === ref.stageId)
       if (!stage) return missing
+      if (ref.field === 'graph') {
+        if (!stage.graph || stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string') return missing
+        const g = stage.graph
+        const unit = displayUnit(lesson.scene.unit)
+        const symbol = g.quantity === 'position' ? 'x(t)' : 's(t)'
+        const axis = g.quantity === 'position' ? 'координата' : 'накопленный путь'
+        const frame = lesson.scene.environment === 'river' || lesson.scene.environment === 'lake' ? ' относительно берега' : ''
+        const point = (minutes: string, value: string) => '(' + renderNumber(q(minutes)) + ' мин, ' + renderNumber(q(value)) + ' ' + unit + ')'
+        const direction = g.direction === undefined ? '' : ' Направление движения — в сторону ' + (g.direction > 0 ? 'роста' : 'уменьшения') + ' координаты.'
+        return resolved('График ' + symbol + ' участника «' + actor!.name + '» (' + axis + frame + ') — отрезок с вершинами '
+          + point(stage.start.minutes, g.from) + ' и ' + point(g.endMinutes, g.to) + '.' + direction)
+      }
       return ref.field === 'start'
         ? resolveStageStart(lesson, stage.start)
         : resolveStatementQuantity(lesson, stage.rate, sceneUnits(lesson.scene).rate, ref.absolute)
@@ -316,9 +329,10 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
     append('Отметки', label + ' — координата', { kind: 'landmark', markId, field: 'coordinate' })
   }
   for (const { id: actorId, name, stages } of lesson.scene.actors) {
-    stages.forEach(({ id: stageId }, index) => {
+    stages.forEach(({ id: stageId, graph }, index) => {
       const label = name + ' · этап ' + (index + 1)
-      append('Этапы', label + ' — темп', { kind: 'stage', actorId, stageId, field: 'rate' })
+      if (graph) append('Этапы', label + ' — графическое условие', { kind: 'stage', actorId, stageId, field: 'graph' })
+      else append('Этапы', label + ' — темп', { kind: 'stage', actorId, stageId, field: 'rate' })
       append('Этапы', label + ' — начало', { kind: 'stage', actorId, stageId, field: 'start' })
     })
   }
