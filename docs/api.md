@@ -3,7 +3,8 @@
 The shared Math Platform server owns sign-in and session cookies. Motion owns one cloud draft
 per account and a library of named lesson documents in the `motion` PostgreSQL schema.
 The browser can discover the private library with `GET /motion/api/capabilities`, which
-returns `200 {"privateLibrary":true}`. The other endpoints require a session and
+returns `200 {"privateLibrary":true}`. A host providing scoped logout includes
+`"scopedLogout":true` in this response. The other endpoints require a session and
 `X-Expected-Account` with the `uid` from the shared `GET /api/auth/me` response. All Motion
 responses on these routes use `Cache-Control: private, no-store`.
 
@@ -64,6 +65,16 @@ Motion errors use `{"error":{"code":…,"message":…}}`. Clients can localize b
 
 The shared host formats authentication, JSON parser and infrastructure errors.
 
+## Scoped logout
+
+When the capability advertises `scopedLogout`, send `POST /motion/api/logout` with
+`X-Expected-Account`. A successful request returns `204` and revokes the cookie's shared
+server session. Motion verifies the account on that same request. An account mismatch
+returns `409 account-mismatch` and preserves the current session. The route filters the shared
+session cookie from its response so a delayed logout response preserves a more recent
+sign-in in another tab. An old revoked cookie is inert until a new sign-in replaces it
+or it expires.
+
 ## Mount on a local copy of the shared host
 
 Use the shared Fastify application and a local PostgreSQL database. Both source checkouts
@@ -71,7 +82,7 @@ must be available to the host build. For sibling checkouts named `3d-platform` a
 `motion-platform`, add these imports to the local host entry `3d-platform/server/index.ts`.
 
 ```ts
-import { requireStorageSession } from './auth/session';
+import { destroySession, requireStorageSession, SESSION_COOKIE } from './auth/session';
 import { motionRoutes } from '../../motion-platform/server/index';
 ```
 
@@ -83,6 +94,10 @@ await app.register(motionRoutes, {
   db,
   publicOrigin: config.publicOrigin,
   requireStorageSession: (request) => requireStorageSession(db, request),
+  logout: {
+    cookieName: SESSION_COOKIE,
+    destroySession: (request, reply) => destroySession(db, request, reply),
+  },
 });
 ```
 
