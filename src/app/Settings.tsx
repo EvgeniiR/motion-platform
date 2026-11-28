@@ -15,6 +15,7 @@ const triggerNames: Record<Trigger['kind'], string> = {
   time: 'В заданный момент', reaches: 'При достижении отметки', distance: 'После пройденного пути',
 }
 const questionNames: Record<Question['kind'], string> = {
+  trainPassage: 'Полный проход поезда',
   parameter: 'Значение величины', position: 'Положение в заданный момент', catch: 'Встреча после начала этапа',
   stockTarget: 'Достижение заданного объёма / работы', firstCoincidence: 'Момент встречи или заданного взаимного положения', custom: 'Свой вопрос',
 }
@@ -170,22 +171,43 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
 function QuestionFields({ draft, set }: { draft: Lesson; set: (q: Question) => void }) {
   const actors = actorChoices(draft)
   const q = draft.question
+  const rail = draft.scene.environment === 'rail'
+  const trainChoices = draft.scene.actors
+    .filter(actor => actor.glyph === 'train' && actor.length !== undefined)
+    .map((actor): [string, string] => [actor.id, actor.name])
+  const marks = draft.scene.landmarks
+  const markChoices = marks.map((mark): [string, string] => [mark.id, mark.label])
   const first = actors[0]?.[0] ?? ''
   const second = actors[1]?.[0] ?? first
   function defaultQuestion(kind: string) {
     if (kind === 'parameter') set({kind, paramId: (draft.parameters.find(p => !p.given) ?? draft.parameters[0])?.id ?? ''})
     if (kind === 'custom') set({kind, text:''})
     if (kind === 'position') set({kind, actorId:first, minutes:'0'})
+    if (kind === 'trainPassage') {
+      const entry = marks.find(mark => mark.role === 'bridgeStart') ?? marks[0]
+      const exit = marks.find(mark => mark.role === 'bridgeEnd' && mark.id !== entry?.id)
+        ?? marks.find(mark => mark.id !== entry?.id) ?? entry
+      set({kind, actorId:trainChoices[0]?.[0] ?? '', entryMarkId:entry?.id ?? '', exitMarkId:exit?.id ?? ''})
+    }
     if (kind === 'catch') set({kind, firstId:first, secondId:second, afterStageId:draft.scene.actors.find(a => a.id === second)?.stages[0]?.id ?? ''})
     if (kind === 'stockTarget') set({kind, target:draft.scene.extent})
     if (kind === 'firstCoincidence') set({kind, firstId:first, secondId:second, afterMinutes:'0'})
   }
   return <div className="wb-fields">
-    <Choice label="Что найти" value={q.kind} set={defaultQuestion} options={Object.entries(questionNames)}/>
+    <Choice label="Что найти" value={q.kind} set={defaultQuestion} options={Object.entries(questionNames).filter(([kind]) => kind !== 'trainPassage' || rail || q.kind === kind)}/>
     {q.kind === 'parameter' && <ParameterTargetField lesson={draft} value={q.paramId} set={paramId => set({...q, paramId})}/>}
     {q.kind === 'custom' && <Field label="Текст вопроса"><textarea rows={3} value={q.text} onChange={e => set({...q,text:e.target.value})}/></Field>}
     {q.kind === 'position' && <><Choice label="Участник" value={q.actorId} options={actors} set={v => set({...q,actorId:v})}/>
       <ScalarField label="Момент, мин" value={q.minutes} parameters={draft.parameters} set={v => set({...q,minutes:v})}/></>}
+    {q.kind === 'trainPassage' && <>
+      <Choice label="Поезд" value={q.actorId} options={trainChoices} set={actorId => set({...q, actorId})}/>
+      <Choice label="Отметка въезда" value={q.entryMarkId} options={markChoices} set={entryMarkId => set({...q, entryMarkId})}/>
+      <Choice label="Отметка выезда" value={q.exitMarkId} options={markChoices} set={exitMarkId => set({...q, exitMarkId})}/>
+      {!rail && <p className="wb-hint">Для этой задачи выберите окружение «Железная дорога».</p>}
+      {rail && trainChoices.length === 0 && <p className="wb-hint">Задайте длину поезда в разделе «Участники».</p>}
+      {rail && markChoices.length === 0 && <p className="wb-hint">Добавьте хотя бы одну отметку в разделе «Отметки».</p>}
+      {rail && markChoices.length > 0 && <p className="wb-hint">Для прохода мимо одной отметки выберите её в обоих полях.</p>}
+    </>}
     {q.kind === 'stockTarget' && <ScalarField label="Целевое количество" value={q.target} parameters={draft.parameters} set={v => set({...q,target:v})}/>}
     {(q.kind === 'catch' || q.kind === 'firstCoincidence') && <>
       <Choice label="Первый участник" value={q.firstId} options={actors} set={v => set({...q,firstId:v})}/>

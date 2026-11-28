@@ -1,3 +1,5 @@
+import { conventionalClockStart } from '../domain/clock'
+import { meetingOrdinal } from '../domain/meeting'
 import {
   isAccumulation, parameterDomain, parameterIds,
   type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage, type Trigger,
@@ -115,25 +117,18 @@ export function generateStatement(lesson: Lesson): string {
   const [first, second] = scene.actors
   const hasSameDirectionCyclists = scene.actors.length === 2 && !!first && !!second && sameDirectionCyclists(first, second)
 
-  function conventionalClockStart(): string | undefined {
-    if (scene.environment !== 'clock' || scene.actors.length !== 2 || scene.landmarks.length || scene.period !== 'minute' ||
-        displayUnit(scene.unit) !== '°' || known(scene.extent, units.quantity)?.cmp(360) !== 0) return
-    const hour = scene.actors.find(entry => entry.glyph === 'hourHand' && entry.name === 'Часовая стрелка')
-    const minute = scene.actors.find(entry => entry.glyph === 'minuteHand' && entry.name === 'Минутная стрелка')
-    if (hour?.stages.length !== 1 || minute?.stages.length !== 1) return
-    const steadyFromStart = (stage: Stage, rate: string) =>
-      !stage.docked && stage.start.kind === 'time' && known(stage.start.minutes, units.time)?.cmp(0) === 0 &&
-      known(stage.rate, units.rate)?.cmp(rate) === 0
-    if (!steadyFromStart(hour.stages[0], '1/2') || !steadyFromStart(minute.stages[0], '6')) return
+  function isConventionalHand(subject: Actor): boolean {
+    return (subject.glyph === 'hourHand' && subject.name === 'Часовая стрелка') ||
+      (subject.glyph === 'minuteHand' && subject.name === 'Минутная стрелка')
+  }
 
-    const minutes = known(minute.initial, units.quantity)?.div(6)
-    const hourAngle = known(hour.initial, units.quantity)
-    if (!minutes || !hourAngle || minutes.denominator !== 1n || minutes.cmp(0) < 0 || minutes.cmp(60) >= 0) return
-    const hours = hourAngle.sub(minutes.div(2)).div(30)
-    if (hours.denominator !== 1n || hours.cmp(0) < 0 || hours.cmp(12) >= 0) return
+  function trainMovesForward(subject: Actor): boolean {
+    const signs = subject.stages.map(stage => known(stage.rate, units.rate)?.cmp(0))
+    return scene.environment === 'rail' && signs.includes(1) && signs.every(sign => sign === 0 || sign === 1)
+  }
 
-    const faceHour = hours.cmp(0) === 0 ? '12' : hours.toString()
-    return faceHour + ':' + minutes.toString().padStart(2, '0')
+  function trainNameSuffix(subject: Actor): string {
+    return subject.name === 'Поезд' ? '' : ' ' + quote(subject.name)
   }
 
   function context(): string {
@@ -231,7 +226,7 @@ export function generateStatement(lesson: Lesson): string {
       const label = subject.name === 'Поезд' && subject.glyph === 'train' ? '' : quote(subject.name) + ' '
       facts.push(line('Длина ' + kind + label + '— ' + amount(subject.length, units.quantity)))
     }
-    if (subject.glyph === 'train') facts.push('Координата поезда отмечает его передний конец.')
+    if (subject.glyph === 'train') facts.push('Координата поезда' + trainNameSuffix(subject) + ' задаёт положение его правого на схеме конца.')
     return facts.join(' ')
   }
 
@@ -242,9 +237,18 @@ export function generateStatement(lesson: Lesson): string {
       case 'stock':
         what = scene.environment === 'tank' ? 'объём воды в баке' : 'выполненный объём работы'
         break
-      case 'position':
-        what = 'координата участника ' + name(quantity.actorId)
+      case 'position': {
+        const subject = actor(quantity.actorId)
+        what = subject?.glyph === 'train' && subject.length !== undefined
+          ? 'координата правого конца поезда' + trainNameSuffix(subject)
+          : 'координата участника ' + name(quantity.actorId)
         break
+      }
+      case 'leftEnd': {
+        const subject = actor(quantity.actorId)
+        what = 'координата левого конца поезда' + (subject ? trainNameSuffix(subject) : '')
+        break
+      }
       case 'distance':
         what = 'путь, пройденный участником ' + name(quantity.actorId)
         break
@@ -311,6 +315,9 @@ export function generateStatement(lesson: Lesson): string {
         const entry = param(question.paramId)
         if (!entry) return 'Найдите значение выбранной величины.'
         const unit = displayUnit(entry.unit)
+        const train = scene.actors.find(subject => subject.glyph === 'train' &&
+          subject.length && typeof subject.length === 'object' && 'param' in subject.length && subject.length.param === entry.id)
+        if (train) return 'Найдите длину поезда' + trainNameSuffix(train) + (unit ? ' (' + unit + ')' : '') + '.'
         const quantity = entry.role === 'duration' ? 'время ' : ''
         return 'Найдите ' + quantity + symbolFor(entry.label) + (unit ? ' (' + unit + ')' : '') + '.'
       }
@@ -320,24 +327,53 @@ export function generateStatement(lesson: Lesson): string {
         if (subject?.glyph === 'boat' && (subject.name === 'Катер' || subject.name === 'Лодка')) {
           return 'Где окажется ' + subject.name.toLowerCase() + ' через ' + time + ' от начала отсчёта?'
         }
-        const reference = subject?.glyph === 'train' ? 'переднего конца поезда' : 'участника'
-        const label = subject?.glyph === 'train' && subject.name === 'Поезд' ? '' : ' ' + name(question.actorId)
-        return 'Какой будет координата ' + reference + label + ' через ' + time + ' от начала отсчёта?'
+        const reference = subject?.glyph === 'train'
+          ? (trainMovesForward(subject) ? 'переднего' : 'правого') + ' конца поезда' + trainNameSuffix(subject)
+          : 'участника ' + name(question.actorId)
+        return 'Какой будет координата ' + reference + ' через ' + time + ' от начала отсчёта?'
+      }
+      case 'trainPassage': {
+        const subject = actor(question.actorId)
+        const marks = scene.landmarks
+        const entry = quote(marks.find(mark => mark.id === question.entryMarkId)?.label ?? 'не указана')
+        const exit = quote(marks.find(mark => mark.id === question.exitMarkId)?.label ?? 'не указана')
+        const train = 'поезда' + (subject ? trainNameSuffix(subject) : '')
+        if (question.entryMarkId === question.exitMarkId) {
+          return 'Сколько времени займёт первый полный проход ' + train + ' мимо отметки ' + entry + '? ' +
+            'Считайте от прохождения отметки передним по ходу концом до её прохождения задним.'
+        }
+        return 'Сколько времени займёт первый полный проход ' + train + ' от отметки ' + entry + ' до отметки ' + exit + '? ' +
+          'Считайте от достижения первой отметки передним по ходу концом до достижения второй задним.'
       }
       case 'firstCoincidence': {
-        const time = known(question.afterMinutes, units.time)?.cmp(0) === 0
-          ? 'после начала отсчёта'
-          : 'после момента ' + amount(question.afterMinutes, units.time) + ' от начала отсчёта'
+        const ordinal = meetingOrdinal(question.ordinal)
+        const occurrence = ['впервые', 'во второй раз', 'в третий раз'][ordinal - 1] ?? 'в ' + ordinal + '-й раз'
+        const separation = question.separation ?? '0'
+        const distance = known(separation, units.quantity)?.cmp(0) === 0 ? undefined : amount(separation, units.quantity)
+        const extended = ordinal > 1 || distance !== undefined
+        const bound = known(question.afterMinutes, units.time)?.cmp(0) === 0
+          ? 'начала отсчёта'
+          : 'момента ' + amount(question.afterMinutes, units.time) + ' от начала отсчёта'
+        const after = (extended ? ' строго после ' : ' после ') + bound + '?' +
+          (extended ? ' Время укажите в минутах от начала отсчёта.' : '')
         const subjects = name(question.firstId) + ' и ' + name(question.secondId)
         if (scene.environment === 'clock') {
           const hands = [actor(question.firstId), actor(question.secondId)]
-          const conventionalNames = hands.some(hand => hand?.glyph === 'hourHand' && hand.name === 'Часовая стрелка') &&
-            hands.some(hand => hand?.glyph === 'minuteHand' && hand.name === 'Минутная стрелка')
+          const conventionalNames = hands.every(hand => hand && isConventionalHand(hand)) && hands[0]?.glyph !== hands[1]?.glyph
+          if (distance !== undefined) {
+            const angle = conventionalNames ? 'часовой и минутной стрелками' : 'стрелками ' + subjects
+            return 'Когда меньший угол между ' + angle + ' ' + occurrence + ' будет равен ' + distance + after
+          }
           const labels = conventionalNames ? 'часовая и минутная стрелки' : 'стрелки ' + subjects
-          return 'Когда ' + labels + ' впервые совпадут ' + time + '?'
+          return 'Когда ' + labels + ' ' + occurrence + ' совпадут' + after
         }
-        if (scene.environment === 'ring') return 'Когда участники ' + subjects + ' впервые окажутся в одной точке трассы ' + time + '?'
-        return 'Когда участники ' + subjects + ' впервые встретятся ' + time + '?'
+        if (scene.environment === 'ring') {
+          if (distance !== undefined) {
+            return 'Когда длина меньшей дуги между участниками ' + subjects + ' ' + occurrence + ' будет равна ' + distance + after
+          }
+          return 'Когда участники ' + subjects + ' ' + occurrence + ' окажутся в одной точке трассы' + after
+        }
+        return 'Когда участники ' + subjects + ' ' + occurrence + ' встретятся' + after
       }
     }
   }
@@ -345,7 +381,7 @@ export function generateStatement(lesson: Lesson): string {
   const observations = lesson.observations?.map(observationText).join(' ')
   const bounds = parameters.map(domainText).filter(Boolean).join(' ')
   const relations = lesson.relations?.map(relationText).join(' ')
-  const clock = conventionalClockStart()
+  const clock = !scene.landmarks.length && scene.actors.every(isConventionalHand) && conventionalClockStart(lesson)
   const sceneFacts = clock
     ? ['В начале отсчёта часы показывают ' + clock + '. Стрелки движутся равномерно.']
     : [context(), scene.actors.map(actorFacts).join(' ')]

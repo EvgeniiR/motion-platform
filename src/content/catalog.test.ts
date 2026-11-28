@@ -15,8 +15,11 @@ describe('the classroom problem book', () => {
     ['river-turn', '4 км'],
     ['lake-crossing', '11 км'],
     ['track-lap', '20 мин от начала'],
+    ['ring-repeated-meetings', '12 мин от начала'],
     ['clock-hands', '180/11 мин от начала'],
-    ['train-bridge', '600 м'],
+    ['clock-right-angle', '720/11 мин от начала'],
+    ['train-bridge', '72 с (1,2 мин)'],
+    ['train-length-observation', '225 м'],
     ['inverse-shared-order', '10 ч'],
   ])('has a valid scene and the authored answer for %s', (id, answer) => {
     const task = lesson(id)
@@ -63,12 +66,77 @@ describe('the classroom problem book', () => {
     expect(solve(task).answer).toBe('13 км')
   })
 
-  it('keeps an authored mixed unit aligned with its numeral and names the train endpoint', () => {
-    const statement = generateStatement(lesson('train-bridge'))
+  it('states train length, mixed rate units, and both endpoints of a full passage', () => {
+    const task = lesson('train-bridge')
+    const statement = generateStatement(task)
     expect(statement).toContain('36 км/ч')
     expect(statement).toContain('Длина поезда — 180 м')
-    expect(statement).toContain('координата переднего конца поезда через 1 мин')
-    expect(statement).not.toContain('600')
+    expect(statement).toContain('от отметки «Начало моста» до отметки «Конец моста»')
+    expect(statement).toContain('передним по ходу концом до достижения второй задним')
+    expect(statement).not.toContain('72 с')
+
+    task.question = { kind: 'trainPassage', actorId: 'train', entryMarkId: 'entry', exitMarkId: 'entry' }
+    expect(generateStatement(task)).toContain('мимо отметки «Начало моста»')
+    expect(solve(task)).toMatchObject({ status: 'solved', answer: '18 с (0,3 мин)' })
+  })
+
+  it('keeps the coordinate on the same end when a train reverses', () => {
+    const task = lesson('train-bridge')
+    task.question = { kind: 'position', actorId: 'train', minutes: '1' }
+    expect(generateStatement(task)).toContain('координата переднего конца поезда через 1 мин')
+    expect(solve(task)).toMatchObject({ status: 'solved', answer: '600 м' })
+
+    task.scene.actors[0].initial = '720'
+    task.parameters.find(entry => entry.id === 'train-speed')!.value = '-36'
+    expect(generateStatement(task)).toContain('координата правого конца поезда через 1 мин')
+    expect(generateStatement(task)).not.toContain('координата переднего конца')
+    expect(solve(task)).toMatchObject({ status: 'solved', answer: '120 м' })
+
+    task.question = { kind: 'trainPassage', actorId: 'train', entryMarkId: 'exit', exitMarkId: 'entry' }
+    expect(generateStatement(task)).toContain('от отметки «Конец моста» до отметки «Начало моста»')
+    expect(solve(task)).toMatchObject({ status: 'solved', answer: '72 с (1,2 мин)' })
+  })
+
+  it('uses the observed left endpoint to find length independently of the illustrative train', () => {
+    const task = lesson('train-length-observation')
+    const original = generateStatement(task)
+    expect(original).toContain('Длина поезда — L м')
+    expect(original).toContain('Через 3/4 мин от начала координата левого конца поезда — 450 м')
+    expect(original).toContain('Найдите длину поезда (м).')
+    expect(original).not.toContain('180 м')
+    task.parameters.find(entry => entry.id === 'train-length')!.value = '125'
+    expect(generateStatement(task)).toBe(original)
+    expect(solve(task)).toMatchObject({ status: 'solved', answer: '225 м' })
+
+    task.observations![0].minutes = '2/3'
+    expect(generateStatement(task)).toContain('Через 2/3 мин от начала координата левого конца поезда — 450 м')
+    expect(solve(task)).toMatchObject({ status: 'solved', answer: '150 м' })
+  })
+
+  it('generates the ordinal, smaller angle and strict cutoff from the clock question', () => {
+    const task = lesson('clock-right-angle')
+    expect(generateStatement(task)).toContain('меньший угол между часовой и минутной стрелками во второй раз будет равен 90° строго после начала отсчёта')
+    task.parameters.push({ id: 'angle', label: 'α', value: '135', unit: 'deg', given: false })
+    task.question = {
+      kind: 'firstCoincidence', firstId: 'hour-hand', secondId: 'minute-hand',
+      afterMinutes: '10', ordinal: 5, separation: { param: 'angle' },
+    }
+    task.scene.actors[0].name = 'Короткая стрелка'
+    const statement = generateStatement(task)
+    expect(statement).toContain('меньший угол между стрелками «Короткая стрелка» и «Минутная стрелка» в 5-й раз')
+    expect(statement).toContain('α° строго после момента 10 мин')
+    expect(statement).not.toContain('135°')
+  })
+
+  it('distinguishes encounter count from a shorter arc between runners', () => {
+    const task = lesson('ring-repeated-meetings')
+    expect(generateStatement(task)).toContain('в третий раз окажутся в одной точке трассы строго после момента 3 мин')
+    task.question = {
+      kind: 'firstCoincidence', firstId: 'first', secondId: 'second',
+      afterMinutes: '3', ordinal: 3, separation: '375',
+    }
+    expect(generateStatement(task)).toContain('длина меньшей дуги между участниками')
+    expect(generateStatement(task)).toContain('в третий раз будет равна 375 м строго после момента 3 мин')
   })
 
   it('regenerates signed directions and the strict lower bound for head-on motion', () => {
