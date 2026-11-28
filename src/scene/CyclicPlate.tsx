@@ -1,5 +1,6 @@
+import { ClockAngleControl, ClockArc, clockMeasurement, measuredHands } from './ClockAngle';
 import { resolveQuantity } from '../domain/units';
-import { memo, useId, useMemo } from 'react';
+import { memo, useId, useMemo, useState } from 'react';
 import { type Glyph, type Lesson } from '../domain/model';
 import type { Frame, Simulation } from '../domain/simulation';
 import { angle, measure, spreadLabels } from './projection';
@@ -87,6 +88,11 @@ const RoundBase = memo(function RoundBase({ clock, schematic, width }: { clock: 
 
 export function CyclicPlate({ lesson, simulation, frame, schematic, width, unit, onSelectActor }: { lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; onSelectActor?: (id: string) => void }) {
   const clock = lesson.scene.environment === 'clock';
+  const [measureAngle, setMeasureAngle] = useState(false);
+  const pair = useMemo(() => measuredHands(lesson), [lesson]);
+  const measurement = measureAngle && pair
+    ? clockMeasurement(frame.actors[pair.first].position, frame.actors[pair.second].position, simulation.extent)
+    : undefined;
   const marks = useMemo(() => lesson.scene.landmarks.map(m => {
     const value = resolveQuantity(m.at, lesson.parameters, lesson.scene.unit);
     return { id:m.id, text:m.label+' · '+measure(value)+' '+unit, angle:angle(value,simulation.extent) };
@@ -120,7 +126,7 @@ export function CyclicPlate({ lesson, simulation, frame, schematic, width, unit,
     const name = m.text.length > maxLength ? m.text.slice(0,maxLength-1)+'…' : m.text;
     return { ...m, tip, name, x: cx+tip.x, width: name.length*7.1+10 };
   }),width),[marks,cx,width]);
-  return <svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
+  return <><svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <RoundBase clock={clock} width={width} schematic={schematic}/>
     <g transform={`translate(${width/2} ${cy})`}>
       {marks.map(m => <g key={m.id} data-landmark-id={m.id}><title>{m.text}</title><path transform={`rotate(${m.angle})`} d="M0-115v-9" stroke="#4f665c" strokeWidth="2.2"/></g>)}
@@ -142,6 +148,7 @@ export function CyclicPlate({ lesson, simulation, frame, schematic, width, unit,
           <text x={x+c.box/2} y={c.y+4} textAnchor="middle">{c.label}</text>
         </g>;
       })}
+      {measurement && <ClockArc {...measurement}/>}
       {actors.map(({actor,i}) => {
         const state = frame.actors[i];
         const degrees = angle(state.position,simulation.extent);
@@ -162,5 +169,8 @@ export function CyclicPlate({ lesson, simulation, frame, schematic, width, unit,
       })}
       {clock && <><circle r="5.5" fill="#827958" stroke="#f0deb0" strokeWidth="1.5"/><circle r="2.2" fill="#f6df9f"/></>}
     </g>
-  </svg>;
+  </svg>
+    {pair && <ClockAngleControl enabled={measureAngle} set={setMeasureAngle} sweep={measurement?.sweep}
+      names={actors.length>2 ? lesson.scene.actors[pair.first].name+' и '+lesson.scene.actors[pair.second].name : undefined}/>}
+  </>;
 }

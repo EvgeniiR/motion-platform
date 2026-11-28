@@ -4,6 +4,7 @@ import { compileScene } from '../domain/simulation'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { describeDomainError } from '../domain/validation'
 import { Choice, Field, ScalarField, TextField } from './Fields'
+import { ClockStartField, CyclicQuestionFields } from './ClockFields'
 import { defaultGlyph, environmentLabels, glyphLabels, newId } from './labels'
 import { Dialog, Icon } from './ui'
 import { ParameterDomainFields, ParameterTargetField, RelationFields } from './RelationFields'
@@ -15,7 +16,7 @@ const triggerNames: Record<Trigger['kind'], string> = {
 }
 const questionNames: Record<Question['kind'], string> = {
   parameter: 'Значение величины', position: 'Положение в заданный момент', catch: 'Встреча после начала этапа',
-  stockTarget: 'Достижение заданного объёма / работы', firstCoincidence: 'Первая встреча после заданного времени', custom: 'Свой вопрос',
+  stockTarget: 'Достижение заданного объёма / работы', firstCoincidence: 'Момент встречи или заданного взаимного положения', custom: 'Свой вопрос',
 }
 
 function actorChoices(lesson: Lesson): [string, string][] {
@@ -86,6 +87,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
             <TextField label="Единица измерения" value={scene.unit} set={v => update(n => { n.scene.unit = v })} />
             <Choice label="Период скорости / темпа" value={scene.period} options={[['hour','Час'],['minute','Минута']]} set={v => update(n => { n.scene.period = v as 'hour' | 'minute' })} />
             {scalar(stock ? 'Вместимость / объём заказа' : 'Длина маршрута / оборота', scene.extent, v => update(n => { n.scene.extent = v }))}
+            <ClockStartField lesson={draft} update={update}/>
             {water && scalar('Скорость течения, ' + displayUnit(units.rate), scene.current ?? '0', v => update(n => { n.scene.current = v }))}
             {stock && scalar('Исходное количество', scene.initialStock ?? '0', v => update(n => { n.scene.initialStock = v }))}
           </div>
@@ -189,6 +191,9 @@ function QuestionFields({ draft, set }: { draft: Lesson; set: (q: Question) => v
       <Choice label="Первый участник" value={q.firstId} options={actors} set={v => set({...q,firstId:v})}/>
       <Choice label="Второй участник" value={q.secondId} options={actors} set={v => set({...q,secondId:v})}/></>}
     {q.kind === 'catch' && <Choice label="После начала этапа" value={q.afterStageId} options={draft.scene.actors.flatMap(a => a.stages.map((s,i): [string,string] => [s.id,a.name+' · этап '+(i+1)]))} set={v => set({...q,afterStageId:v})}/>}
-    {q.kind === 'firstCoincidence' && <ScalarField label="Строго после, мин" value={q.afterMinutes} parameters={draft.parameters} set={v => set({...q,afterMinutes:v})}/>}
+    {q.kind === 'firstCoincidence' && <>
+      <CyclicQuestionFields lesson={draft} question={q} set={set}/>
+      <ScalarField label="Строго после начала отсчёта, мин" value={q.afterMinutes} parameters={draft.parameters} set={v => set({...q,afterMinutes:v})}/>
+    </>}
   </div>
 }
