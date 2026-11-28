@@ -1,0 +1,287 @@
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
+import { isAccumulation, isCyclic, type Lesson, type Observation as GivenObservation } from '../domain/model'
+import ObservationEditor from '../observations/ObservationEditor'
+import type { Frame, Simulation } from '../domain/simulation'
+import { q, type Rational } from '../domain/rational'
+import { compact, exact } from './labels'
+import { chartScale } from './chart'
+import { displayUnit, sceneUnits } from '../domain/units'
+import { clampTime, fractionSteps, fromSlider } from './transport'
+import type { TimeInput } from './transport'
+import './views.css'
+
+export interface Observation {
+  time: string
+  quantity: 'position' | 'distance' | 'rate' | 'stock'
+  actorId?: string
+  value: string
+  unit: string
+}
+type Metric = Observation['quantity']
+interface Props {
+  lesson: Lesson
+  simulation: Simulation
+  frame: Frame
+  onSeek: (time: TimeInput) => void
+  mode: 'graph' | 'table'
+  showMeasurements?: boolean
+  onRecord?: (observation: Observation) => void
+  onObservationsChange?: (observations: GivenObservation[]) => void
+}
+interface Series { id: string; label: string; color: string; index: number; dash?: string }
+const dashStyles = [undefined, '8 4', '2 4', '12 4 2 4']
+function metricLabel(metric: Metric, lesson: Lesson): string {
+  if (metric === 'stock') return lesson.scene.environment === 'work' ? 'Выполненная работа' : 'Объём'
+  if (metric === 'rate') return isAccumulation(lesson.scene.environment) ? 'Производительность' : 'Скорость'
+  if (metric === 'distance') return 'Путь'
+  return isCyclic(lesson.scene.environment) ? 'Развёрнутая координата' : 'Координата'
+}
+function seriesValue(frame: Frame, metric: Metric, series: Series): Rational {
+  if (metric === 'stock') return frame.stock!
+  return frame.actors[series.index][metric]
+}
+function metricUnit(metric: Metric, lesson: Lesson): string {
+  const units = sceneUnits(lesson.scene)
+  return displayUnit(metric === 'rate' ? units.rate : units.quantity)
+}
+function useChartWidth() {
+  const wrapper = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(700)
+  useLayoutEffect(() => {
+    if (!wrapper.current) return
+    const element = wrapper.current
+    function measure() { setWidth(Math.max(220, Math.round(element.getBoundingClientRect().width))) }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return {wrapper, width}
+}
+
+interface PointGiven { id: string; seriesId: string; time: Rational; value: Rational }
+
+function pointsForMetric(givens: readonly GivenObservation[], metric: Metric, series: Series[], duration: Rational) {
+  return givens.flatMap<PointGiven>(given => {
+    if (given.quantity.kind !== metric) return []
+    const seriesId = given.quantity.kind === 'stock' ? 'stock' : given.quantity.actorId
+    if (!series.some(s => s.id === seriesId)) return []
+    const time = q(given.minutes)
+    if (time.cmp(0) < 0 || time.cmp(duration) > 0) return []
+    return [{id: given.id, seriesId, time, value: q(given.value)}]
+  })
+}
+
+interface PlotData {
+  strokePaths: string[]
+  x: (time: Rational) => number
+  y: (value: Rational) => number
+  left: number
+  right: number
+  yTicks: Rational[]
+  xTicks: Rational[]
+}
+const plotTop = 21, plotBottom = 147, plotHeight = 181
+const ChartPaper = memo(function ChartPaper({plot, series, points}: {plot: PlotData; series: Series[]; points: PointGiven[]}) {
+  return <>
+    {plot.yTicks.map(tick => <g key={tick.toString()} className="mv-grid">
+      <line x1={plot.left} y1={plot.y(tick)} x2={plot.right} y2={plot.y(tick)} className={tick.cmp(0) === 0 ? 'mv-zero' : undefined} />
+      <text x={plot.left - 9} y={plot.y(tick)} dominantBaseline="middle" textAnchor="end">{compact(tick)}</text>
+    </g>)}
+    {plot.xTicks.map(tick => <g key={tick.toString()} className="mv-grid">
+      <line x1={plot.x(tick)} y1={plotTop} x2={plot.x(tick)} y2={plotBottom} />
+      <text x={plot.x(tick)} y={plotBottom + 23} textAnchor="middle">{compact(tick)}</text>
+    </g>)}
+    {plot.strokePaths.map((path, i) => <g key={series[i].id} data-series={series[i].id}>
+      <path d={path} fill="none" stroke={series[i].color}
+        strokeWidth={2.7} strokeDasharray={series[i].dash} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={path} fill="none" stroke="transparent" strokeWidth="16"/>
+    </g>)}
+    {points.map(point => <g key={point.id} data-given={point.id} data-series={point.seriesId}
+      transform={`translate(${plot.x(point.time)} ${plot.y(point.value)})`}>
+      <circle r="11" fill="transparent" />
+      <path d="M0 -5 5 0 0 5 -5 0Z" fill="#fff" stroke="#714622" strokeWidth="2"/>
+      <title>{'Дано · ' + exact(point.time) + ' мин · ' + exact(point.value)}</title>
+    </g>)}
+  </>
+})
+
+interface DataProps {
+  simulation: Simulation
+  series: Series[]
+  metric: Metric
+  frame: Frame
+  onSeek: Props['onSeek']
+  points: PointGiven[]
+  onSelect: (id: string) => void
+}
+function Chart({simulation, metric, series, frame, onSeek, points, onSelect, showMeasurements}: DataProps & {showMeasurements: boolean}) {
+  const {wrapper, width} = useChartWidth()
+  const knotFrames = useMemo(() => showMeasurements ? simulation.knots.map(time => simulation.stateAt(time)) : [], [simulation, showMeasurements])
+  const plot = useMemo<PlotData>(() => {
+    const values = knotFrames.length ? series.map(item => knotFrames.map(sample => seriesValue(sample, metric, item))) : []
+    const scale = chartScale([...values.flat(), ...points.map(point => point.value)])
+    const left = Math.min(width / 3, Math.max(40, ...scale.ticks.map(t => compact(t).length * 8 + 13)))
+    const right = width - Math.min(width / 4, Math.max(18, compact(simulation.duration).length * 4))
+    const x = (time: Rational) => left + time.div(simulation.duration).toNumber() * (right - left)
+    const span = scale.max.sub(scale.min)
+    const y = (value: Rational) => plotBottom - value.sub(scale.min).div(span).toNumber() * (plotBottom - plotTop)
+    const xs = simulation.knots.map(x)
+    const strokePaths = values.map(line => line.map((v,i) => {
+      if (i === 0) return 'M ' + xs[i] + ' ' + y(v)
+      if (metric === 'rate') return 'H ' + xs[i] + ' V ' + y(v)
+      return 'L ' + xs[i] + ' ' + y(v)
+    }).join(' '))
+    const divisions = width < 330 ? 3 : 4
+    const xTicks = Array.from({length: divisions + 1}, (_, i) => simulation.duration.mul(i).div(divisions))
+    return {strokePaths, x, y, left, right, yTicks: scale.ticks, xTicks}
+  }, [width, series, metric, knotFrames, simulation, points])
+  function scrub(event: PointerEvent<SVGSVGElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const local = (event.clientX - bounds.left) / bounds.width * width
+    const ratio = Math.min(1, Math.max(0, (local - plot.left) / (plot.right - plot.left)))
+    onSeek(fromSlider(ratio * fractionSteps, {start: q(0), end: simulation.duration}))
+  }
+  function keyboard(event: KeyboardEvent<SVGSVGElement>) {
+    let time: Rational
+    switch (event.key) {
+      case 'ArrowLeft': case 'ArrowDown': time = frame.time.sub(1); break
+      case 'ArrowRight': case 'ArrowUp': time = frame.time.add(1); break
+      case 'Home': time = q(0); break
+      case 'End': time = simulation.duration; break
+      default: return
+    }
+    event.preventDefault()
+    onSeek(clampTime(time, {start: q(0), end: simulation.duration}))
+  }
+  const cursor = plot.x(frame.time)
+  return <div ref={wrapper} className="mv-chart">
+    <svg viewBox={`0 0 ${width} ${plotHeight}`} role="slider" tabIndex={0} aria-label="График движения"
+      aria-valuemin={0} aria-valuemax={simulation.duration.toNumber()} aria-valuenow={frame.time.toNumber()}
+      aria-valuetext={exact(frame.time) + ' мин'} onKeyDown={keyboard}
+      onPointerDown={e => {
+        if (!e.isPrimary || e.button !== 0) return
+        const target = e.target as Element
+        const seriesId = target.closest('[data-series]')?.getAttribute('data-series')
+        if (seriesId) onSelect(seriesId)
+        const givenId = target.closest('[data-given]')?.getAttribute('data-given')
+        const given = givenId && points.find(p => p.id === givenId)
+        if (given) { onSeek(given.time); return }
+        e.currentTarget.setPointerCapture(e.pointerId)
+        scrub(e)
+      }}
+      onPointerMove={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e)}}
+      onPointerUp={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)}}>
+      <ChartPaper plot={plot} series={series} points={points} />
+      <line x1={cursor} x2={cursor} y1={plotTop - 6} y2={plotBottom + 2} className="mv-cursor" pointerEvents="none" />
+      {showMeasurements && series.map(item => <circle key={item.id} cx={cursor} cy={plot.y(seriesValue(frame,metric,item))}
+        r="4" fill={item.color} stroke="white" strokeWidth="1.5" pointerEvents="none" />)}
+    </svg>
+  </div>
+}
+
+const TimeRow = memo(function TimeRow({sample, series, metric, onSeek, onSelect, points, current, live}:
+  Omit<DataProps,'frame'|'simulation'> & {sample: Frame; current: boolean; live: boolean}) {
+  const minute = exact(sample.time)
+  return <tr data-time={sample.time.toString()} aria-current={current ? 'time' : undefined} onClick={() => onSeek(sample.time)}>
+    <th scope="row"><button type="button" aria-label={'Перейти к моменту ' + minute + ' мин'}>{live ? compact(sample.time) : minute}</button></th>
+    {series.map(item => {
+      const reading = seriesValue(sample,metric,item)
+      const givens = points.filter(point => point.seriesId === item.id && point.time.cmp(sample.time) === 0)
+      return <td key={item.id} data-series={item.id} data-quantity={metric} title={reading.toString()} onClick={() => onSelect(item.id)}>
+        {live ? compact(reading) : exact(reading)}
+        {givens.map(point => <small className="mv-table-given" key={point.id}>◇ Дано {exact(point.value)}</small>)}
+      </td>
+    })}
+  </tr>
+})
+
+function ReadingsTable({simulation, frame, series, metric, unit, onSeek, onSelect, points}: DataProps & {unit: string}) {
+  const [pinned, setPinned] = useState<string[]>([])
+  const samples = useMemo(() => {
+    const times = Array.from({length: 5}, (_, i) => simulation.duration.mul(i).div(4))
+    const all = new Set([...times.map(t => t.toString()), ...points.map(p => p.time.toString()),
+      ...pinned.filter(t => q(t).cmp(simulation.duration) <= 0)])
+    return Array.from(all, t => simulation.stateAt(t)).sort((a,b) => a.time.cmp(b.time))
+  }, [simulation, pinned, points])
+  const tableHasTime = samples.some(s => s.time.cmp(frame.time) === 0)
+  const rows = tableHasTime ? samples : [...samples, frame].sort((a,b) => a.time.cmp(b.time))
+  return <>
+    <div className="mv-table-scroll"><table className="mv-table"><caption className="mv-sr">Таблица наблюдений</caption>
+      <thead><tr><th scope="col">Время, мин</th>{series.map(item => <th key={item.id} scope="col"><i style={{background:item.color}} />{item.label}, {unit}</th>)}</tr></thead>
+      <tbody>{rows.map(sample => <TimeRow key={sample === frame ? 'current' : sample.time.toString()} sample={sample}
+        series={series} metric={metric} onSeek={onSeek} onSelect={onSelect} points={points}
+        current={sample.time.cmp(frame.time) === 0} live={sample === frame && !tableHasTime} />)}</tbody>
+    </table></div>
+    <button className="mv-action" type="button" disabled={tableHasTime} onClick={() => setPinned(list => [...list, frame.time.toString()])}>Добавить текущий момент в таблицу</button>
+  </>
+}
+
+function GivenTable({points, series, frame, unit, onSeek, onSelect}:
+  Pick<DataProps, 'points' | 'series' | 'frame' | 'onSeek' | 'onSelect'> & {unit: string}) {
+  const times = Array.from(new Map(points.map(point => [point.time.toString(), point.time])).values()).sort((a,b) => a.cmp(b))
+  return <div className="mv-table-scroll"><table className="mv-table">
+    <caption className="mv-sr">Данные из условия</caption>
+    <thead><tr><th scope="col">Время, мин</th>{series.map(item => <th key={item.id} scope="col">{item.label}, {unit}</th>)}</tr></thead>
+    <tbody>{times.map(time => <tr key={time.toString()} data-time={time.toString()} aria-current={time.cmp(frame.time) === 0 ? 'time' : undefined}
+      onClick={() => onSeek(time)}>
+      <th scope="row"><button type="button" aria-label={'Перейти к моменту ' + exact(time) + ' мин'}>{exact(time)}</button></th>
+      {series.map(item => <td key={item.id} onClick={() => onSelect(item.id)}>{points.filter(p => p.seriesId === item.id && p.time.cmp(time) === 0)
+        .map(p => exact(p.value)).join(', ') || '—'}</td>)}
+    </tr>)}</tbody>
+  </table></div>
+}
+
+export default function Views(props: Props) {
+  // A different authored quantity system starts a fresh set of table samples and selection.
+  return <MeasurementView key={props.lesson.id + '/' + props.lesson.scene.environment} {...props} />
+}
+
+function MeasurementView({lesson, simulation, mode, frame, onSeek, onRecord, onObservationsChange, showMeasurements = true}: Props) {
+  const hasStock = isAccumulation(lesson.scene.environment)
+  const initialMetric = hasStock ? 'stock' : 'position'
+  const [selectedMetric, setMetric] = useState<Metric>(initialMetric)
+  const metric = !showMeasurements && selectedMetric === 'rate' ? initialMetric : selectedMetric
+  const [selectedId, setSelectedId] = useState<string>()
+  const metrics: Metric[] = hasStock ? ['stock'] : ['position','distance']
+  if (showMeasurements) metrics.push('rate')
+  const series = useMemo<Series[]>(() => metric === 'stock' ? [{
+    id: 'stock', label: lesson.scene.environment === 'tank' ? 'В баке' : 'Общий результат', index: -1, color: '#116b64',
+  }] : lesson.scene.actors.map((actor, index) => ({
+    id: actor.id, label: actor.name, color: actor.color, index, dash: dashStyles[index % dashStyles.length],
+  })), [lesson.scene.actors, lesson.scene.environment, metric])
+  const points = useMemo(() => pointsForMetric(lesson.observations ?? [], metric, series, simulation.duration),
+    [lesson.observations, metric, series, simulation.duration])
+  const selected = series.find(s => s.id === selectedId) ?? series[0]
+  const unit = metricUnit(metric, lesson)
+  const seed: Omit<GivenObservation,'id'> | undefined = showMeasurements && selected && metric !== 'rate' ? {
+    quantity: metric === 'stock' ? {kind: 'stock'} : {kind: metric, actorId: selected.id},
+    minutes: frame.time.toString(), value: seriesValue(frame, metric, selected).toString(),
+  } : undefined
+  function record() {
+    if (!showMeasurements || !selected || !onRecord) return
+    onRecord({time: frame.time.toString(), quantity: metric, actorId: metric === 'stock' ? undefined : selected.id,
+      value: seriesValue(frame, metric, selected).toString(), unit})
+  }
+  return <section className="mv-view" aria-label={mode === 'graph' ? 'График' : 'Таблица'}>
+    <div className="mv-heading"><label className="mv-metric"><select aria-label="Измеряемая величина" value={metric} onChange={e => setMetric(e.target.value as Metric)}>
+      {metrics.map(value => <option key={value} value={value}>{metricLabel(value, lesson)}</option>)}</select><span>{unit}</span></label>
+      <span className="mv-axis-label">Время, мин</span></div>
+    {!showMeasurements && !points.length && <p className="mv-empty">Для этой величины пока нет данных из условия.</p>}
+    {mode === 'graph' ? <Chart showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
+      : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />
+      : <ReadingsTable simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
+    {points.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>━ Модель</span>}<span>◇ Дано</span></div>}
+    {showMeasurements && <div className="mv-legend" aria-label="Измерения в текущий момент">
+      {series.map(item => <button type="button" key={item.id} className="mv-reading" aria-pressed={item.id === selected?.id}
+        onClick={() => setSelectedId(item.id)} data-series={item.id} data-quantity={metric}
+        title={item.label + ' · ' + exact(seriesValue(frame,metric,item)) + ' ' + unit}>
+        <svg viewBox="0 0 20 8" aria-hidden="true"><path d="M0 4h20" stroke={item.color} strokeWidth="2.8" strokeDasharray={item.dash}/></svg>
+        <span>{item.label}</span><strong>{compact(seriesValue(frame,metric,item))} {unit}</strong>
+      </button>)}
+      {onRecord && selected && <button type="button" className="mv-action mv-record" onClick={record}>Записать наблюдение</button>}
+    </div>}
+    {onObservationsChange && metric !== 'rate' && <ObservationEditor lesson={lesson} mode={mode} seed={seed} onChange={onObservationsChange} />}
+  </section>
+}
