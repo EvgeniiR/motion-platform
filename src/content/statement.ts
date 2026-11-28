@@ -1,4 +1,5 @@
 import { eventActorName } from './eventStage'
+import { comparisonQuestionText } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
 import { meetingOrdinal } from '../domain/meeting'
 import {
@@ -509,6 +510,13 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     }
   }
 
+  if (lesson.workComparison) {
+    const text = comparisonQuestionText(lesson)
+    if (questionOnly) return text
+    const question: Phrase = [{reference: {kind:'question'}, text}]
+    return join([bind({kind:'workComparisonSetup'}), ...lesson.workComparison.facts.map(fact =>
+      bind({kind:'workComparisonFact', factId:fact.id})), question], '\n\n')
+  }
   if (questionOnly) return ask()
   const observations = join(lesson.observations?.map(observationText) ?? [], ' ')
   const bounds = join(parameters.map(domainText), ' ')

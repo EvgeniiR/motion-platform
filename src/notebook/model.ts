@@ -1,6 +1,8 @@
 import { q, type Rational } from '../domain/rational';
 import type { SceneEvent } from '../domain/simulation';
 
+import { workRuns, type WorkRun } from '../domain/model';
+
 export interface NotebookStage {
   actorId: string;
   stageId: string;
@@ -11,6 +13,7 @@ interface StepBase {
   id: string;
   text: string;
   at?: string;
+  workRun?: WorkRun;
   stage?: NotebookStage;
 }
 
@@ -165,6 +168,10 @@ function decodeStep(step: Record<string, unknown>): NotebookStep {
     const at = text(step.at);
     if (!parseBookmarkTime(at)) throw new Error('Invalid notebook time');
     base.at = at;
+  }
+  if (step.workRun !== undefined) {
+    if (base.at === undefined || !workRuns.some(run => run === step.workRun)) throw new Error('Invalid experiment bookmark');
+    base.workRun = step.workRun as WorkRun;
   }
   if (step.stage !== undefined) {
     if (base.at === undefined) throw new Error('Missing stage bookmark time');

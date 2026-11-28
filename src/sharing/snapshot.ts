@@ -153,7 +153,7 @@ function scene(input: Scene): Scene {
 /** The document notebook decoder already copies its explicit authored fields.
  * Public steps omit links into the author's playback, including stage times.
  */
-function publicNote({ at: _at, stage: _stage, ...content }: NotebookStep): NotebookStep {
+function publicNote({ at: _at, stage: _stage, workRun: _workRun, ...content }: NotebookStep): NotebookStep {
   return content;
 }
 

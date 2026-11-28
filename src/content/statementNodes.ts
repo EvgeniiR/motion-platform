@@ -1,4 +1,5 @@
 import { eventActorName, eventStages } from './eventStage'
+import { comparisonFactText, comparisonSetupText } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
 import { isAccumulation, parameterIds, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -16,6 +17,8 @@ export type StatementReference =
   | { kind: 'scene'; field: 'current'; absolute?: true }
   | { kind: 'clockStart' }
   | { kind: 'eventFact'; factId: string }
+  | { kind: 'workComparisonSetup' }
+  | { kind: 'workComparisonFact'; factId: string }
   | { kind: 'relation'; relationId: string }
   | { kind: 'question' }
 
@@ -124,7 +127,11 @@ function readReference(input: unknown): StatementReference {
     case 'clockStart':
       exactKeys(ref, ['kind'])
       return { kind }
+    case 'workComparisonSetup':
+      exactKeys(ref, ['kind'])
+      return {kind}
     case 'eventFact':
+    case 'workComparisonFact':
       exactKeys(ref, ['kind', 'factId'])
       return {kind, factId: readId(ref.factId)}
     case 'relation':
@@ -294,6 +301,12 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       if (!to || !actor || amount.status === 'missing') return missing
       return {...amount, text: 'К моменту ' + to + ' путь ' + eventActorName(actor) + ' составил ' + amount.text + '.'}
     }
+    case 'workComparisonSetup':
+      return lesson.workComparison ? resolved(comparisonSetupText(lesson)) : missing
+    case 'workComparisonFact': {
+      const fact = lesson.workComparison?.facts.find(fact => fact.id === ref.factId)
+      return fact ? resolved(comparisonFactText(lesson, fact)) : missing
+    }
     case 'relation': {
       const relation = lesson.relations?.find(({ id }) => id === ref.relationId)
       if (!relation) return missing
@@ -380,6 +393,11 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
     append('Данные о событиях', (index + 1) + '. ' + (fact.kind === 'elapsed' ? 'Время между событиями' : 'Путь к событию'),
       {kind: 'eventFact', factId: fact.id})
   })
+  if (lesson.workComparison) {
+    append('Опыты', 'Общие условия опытов', {kind:'workComparisonSetup'})
+    lesson.workComparison.facts.forEach((fact, i) => append('Опыты', 'Измерение ' + (i + 1),
+      {kind:'workComparisonFact', factId:fact.id}))
+  }
   append('Задача', 'Вопрос задачи', { kind: 'question' })
   return result
 }
