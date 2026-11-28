@@ -1,6 +1,6 @@
 import { ClockAngleControl, ClockArc, clockMeasurement, measuredHands } from './ClockAngle';
 import { resolveQuantity } from '../domain/units';
-import { memo, useId, useMemo, useState } from 'react';
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Glyph, type Lesson } from '../domain/model';
 import type { Frame, Simulation } from '../domain/simulation';
 import { angle, measure, spreadLabels } from './projection';
@@ -62,10 +62,10 @@ function Desk({ width, prefix }: { width: number; prefix: string }) {
   </g>;
 }
 
-const RoundBase = memo(function RoundBase({ clock, schematic, width }: { clock: boolean; schematic: boolean; width: number }) {
+const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, extentText }: { clock: boolean; schematic: boolean; relative: boolean; width: number; extentText: string }) {
   const prefix = useId();
   return <g>
-    {schematic ? <rect width={width} height={height} fill="#f2f3e9"/> : clock ? <Desk width={width} prefix={prefix}/> : <Park width={width} prefix={prefix}/>}
+    {schematic || relative ? <rect width={width} height={height} fill={relative ? '#e5ede4' : '#f2f3e9'}/> : clock ? <Desk width={width} prefix={prefix}/> : <Park width={width} prefix={prefix}/>}
     <g transform={`translate(${width/2} ${cy})`}>
       {!schematic && <circle cx="3" cy="5" r={clock ? 115 : 120} fill="#687b61" opacity=".22"/>}
       {clock ? <>
@@ -78,74 +78,80 @@ const RoundBase = memo(function RoundBase({ clock, schematic, width }: { clock: 
         <circle r="117" fill={schematic ? '#e0e8da' : '#bc8b6e'} stroke={schematic ? '#869687' : '#ae8266'} strokeWidth="2"/>
         <circle r="76" fill={schematic ? '#f5f5ea' : '#b6c99c'}/>
         {[78,86,94,102,110,116].map(r => <circle key={r} r={r} fill="none" stroke="#f5e6ca" strokeWidth={r===94 ? 1.9 : .85}/>)}
-        {!schematic && <><circle r="70" stroke="#a4b989" fill="none"/><g fill="none" stroke="#d9dfb9" strokeWidth="1.5"><path d="M-40-26h80v52h-80Zm40 0v52m-40-36h10v19h-10m80-19h-10v19h10"/><circle r="9"/></g></>}
-        <path d="M0-76v-41" stroke="#faf6e5" strokeWidth="5"/><path d="M0-76v-41" stroke="#4d6556" strokeWidth="3.6" strokeDasharray="3 3"/>
+        <circle r="70" fill="none" stroke={schematic ? '#d9dfd1' : '#a4b989'}/>
+        <text textAnchor="middle" y="-7" className="mp-track-caption">Длина круга</text>
+        <text textAnchor="middle" y="17" className="mp-track-length" style={extentText.length>11?{fontSize:Math.max(8,170/extentText.length)}:undefined}>{extentText}</text>
+        {!relative && <><path d="M0-76v-41" stroke="#faf6e5" strokeWidth="5"/><path d="M0-76v-41" stroke="#4d6556" strokeWidth="3.6" strokeDasharray="3 3"/></>}
+        {relative && <g className="mp-plate-mark" data-reference-origin="true">
+          <path d="M0-117v-6" stroke="#526f60" strokeWidth="1.5"/>
+          <text textAnchor="middle" y="-125">0</text>
+        </g>}
         <path d="M42-111q11 4 20 10m-8-1 8 1-3-7" fill="none" stroke="#576e5e" strokeWidth="1.8"/>
       </>}
     </g>
   </g>;
 });
 
-export function CyclicPlate({ lesson, simulation, frame, schematic, width, unit, onSelectActor }: { lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; onSelectActor?: (id: string) => void }) {
+export function CyclicPlate({ lesson, simulation, frame, schematic, relative = false, unit, onSelectActor }: { lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; relative?: boolean; width: number; unit: string; onSelectActor?: (id: string) => void }) {
   const clock = lesson.scene.environment === 'clock';
+  const viewport = useRef<HTMLDivElement>(null);
+  const [size,setSize] = useState({width:560,height:400});
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!node) return;
+    const measureBox = () => {
+      const next = {width:node.clientWidth, height:node.clientHeight};
+      if (next.width && next.height) setSize(old => next.width===old.width && next.height===old.height ? old : next);
+    };
+    measureBox();
+    const observer = new ResizeObserver(measureBox);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  // The screen sets the usable rectangle. The same scale applies to both axes.
+  const width = Math.max(264, size.width * height / size.height);
   const [measureAngle, setMeasureAngle] = useState(false);
   const pair = useMemo(() => measuredHands(lesson), [lesson]);
   const measurement = measureAngle && pair
     ? clockMeasurement(frame.actors[pair.first].position, frame.actors[pair.second].position, simulation.extent)
     : undefined;
-  const marks = useMemo(() => lesson.scene.landmarks.map(m => {
+  const marks = useMemo(() => relative ? [] : lesson.scene.landmarks.map(m => {
     const value = resolveQuantity(m.at, lesson.parameters, lesson.scene.unit);
     return { id:m.id, text:m.label+' · '+measure(value)+' '+unit, angle:angle(value,simulation.extent) };
-  }), [lesson,simulation,unit]);
+  }), [lesson,simulation,unit,relative]);
   // Long hands go beneath short hands, so both outlines survive a coincidence.
   const actors = useMemo(() => lesson.scene.actors.map((actor,i) => ({actor,i})).sort((a,b) =>
     clock ? Number(a.actor.glyph === 'hourHand') - Number(b.actor.glyph === 'hourHand') : 0),[lesson,clock]);
   const cx = width/2;
-  const room = Math.min(175, cx-143);
-  const callouts = !clock && room >= 70 ? actors.map(({actor,i}) => {
-    const a = angle(frame.actors[i].position,simulation.extent);
-    const r = actors.length===1 ? radius : 82+i/(actors.length-1)*25;
-    const pin = point(a,r);
-    const side = pin.x < 0 ? -1 : 1;
-    const limit = Math.max(6,Math.floor((room-14)/7.5));
-    const label = actor.name.length > limit ? actor.name.slice(0,limit-1)+'…' : actor.name;
-    return { actor, pin, side, label, box: Math.min(room,Math.max(56, label.length*7.5+14)) };
-  }) : [];
-  // Place nearby names in separate rows while keeping each leader on its actor.
-  const annotation = [-1,1].flatMap(side => {
-    let previous = -cy;
-    return callouts.filter(c=>c.side===side).sort((a,b)=>a.pin.y-b.pin.y).map(c => {
-      const y = Math.max(previous+23,Math.min(cy-13,c.pin.y));
-      previous = y;
-      return {...c, y};
+  // Independently pack the north and south label banks. Opposite marks share
+  // an x coordinate but never need to take a row away from one another.
+  const markLabels = useMemo(() => {
+    const labels = marks.map(m => {
+      const tip = point(m.angle,124);
+      const maxLength = width < 450 ? 16 : 26;
+      const name = m.text.length > maxLength ? m.text.slice(0,maxLength-1)+'…' : m.text;
+      return { ...m, tip, name, x: cx+tip.x, width: name.length*7.1+10 };
     });
-  });
-  const markLabels = useMemo(() => spreadLabels(marks.map(m => {
-    const tip = point(m.angle,124);
-    const maxLength = width < 450 ? 16 : 26;
-    const name = m.text.length > maxLength ? m.text.slice(0,maxLength-1)+'…' : m.text;
-    return { ...m, tip, name, x: cx+tip.x, width: name.length*7.1+10 };
-  }),width),[marks,cx,width]);
-  return <><svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
-    <RoundBase clock={clock} width={width} schematic={schematic}/>
+    return [true,false].flatMap(north => spreadLabels(labels.filter(m => (m.tip.y<=0)===north),width));
+  },[marks,cx,width]);
+  const northRows = Math.max(0,...markLabels.filter(m=>m.tip.y<=0).map(m=>m.row));
+  const southRows = Math.max(0,...markLabels.filter(m=>m.tip.y>0).map(m=>m.row));
+  const extraTop=northRows*20;
+  const extraBottom=southRows*20;
+  const scale = Math.min(size.width / width, size.height / (height+extraTop+extraBottom));
+  const hitRadius = Math.max(14,22 / scale);
+  return <><div className="mp-round-viewport" ref={viewport}><svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 ${-extraTop} ${width} ${height+extraTop+extraBottom}`}>
+    {(extraTop>0 || extraBottom>0) && <rect x="0" y={-extraTop} width={width} height={height+extraTop+extraBottom} fill="#e5ede4"/>}
+    <RoundBase clock={clock} width={width} schematic={schematic} relative={relative} extentText={measure(simulation.extent)+' '+unit}/>
     <g transform={`translate(${width/2} ${cy})`}>
       {marks.map(m => <g key={m.id} data-landmark-id={m.id}><title>{m.text}</title><path transform={`rotate(${m.angle})`} d="M0-115v-9" stroke="#4f665c" strokeWidth="2.2"/></g>)}
       {markLabels.map(m => {
         const upper = m.tip.y <= 0;
-        const y = upper ? -cy+3+m.row*20 : cy-21-m.row*20;
+        const y = upper ? -cy+2-m.row*20 : cy-20+m.row*20;
         return <g key={m.id} className="mp-plate-mark">
           <path d={`M${m.tip.x} ${m.tip.y}L${m.x-cx} ${y+(upper?17:0)}`} stroke="#607362" strokeWidth="1.1" fill="none"/>
           <rect x={m.left-cx} y={y} width={m.width} height="18" rx="3" fill="#f7f4e5" stroke="#8e9e87"/>
           <text textAnchor="middle" x={m.left-cx+m.width/2} y={y+13}>{m.name}</text>
-        </g>;
-      })}
-      {annotation.filter(c=>c.y < cy-8).map(c => {
-        const x = c.side===1 ? 128 : -128-c.box;
-        const edge = c.side===1 ? x : x+c.box;
-        return <g key={c.actor.id} className="mp-plate-traveller-label">
-          <path d={`M${c.pin.x} ${c.pin.y}L${edge} ${c.y}`} stroke={c.actor.color} strokeWidth="1.2" strokeOpacity=".8"/>
-          <rect x={x} y={c.y-10} width={c.box} height="20" rx="4" fill="#faf7e9" stroke="#9fae94"/>
-          <text x={x+c.box/2} y={c.y+4} textAnchor="middle">{c.label}</text>
         </g>;
       })}
       {measurement && <ClockArc {...measurement}/>}
@@ -156,20 +162,22 @@ export function CyclicPlate({ lesson, simulation, frame, schematic, width, unit,
         return <g key={actor.id} data-scene-actor={actor.id} transform={`rotate(${degrees})`} style={{color:actor.color}} className={onSelectActor ? 'mp-plate-pick' : undefined} onClick={() => onSelectActor?.(actor.id)}>
           {clock ? <>
             <path d={actor.glyph==='hourHand' ? 'M-2 11-5-16-2-38 0-47 2-38 5-16 2 11Z' : 'M-2 14-3-26-1-61 0-68 1-61 3-26 2 14Z'} fill="currentColor" stroke="#f9efda" strokeWidth="1"/>
-            <path d={actor.glyph==='hourHand' ? 'M0-47V9' : 'M0-68V11'} stroke="transparent" strokeWidth="19"/>
+            <path d={actor.glyph==='hourHand' ? 'M0-47V9' : 'M0-68V11'} stroke="transparent" strokeWidth={Math.max(19,44/scale)}/>
           </> : <>
             <path d={`M0 ${-radius}V${-r}`} stroke="currentColor" strokeWidth="2"/>
-            <circle cy={-radius} r="3" fill="currentColor"/>
+            <g transform={`translate(0 ${-radius})`} fill="currentColor" stroke="#fff8e5" strokeWidth=".9">
+              {i%3===0 ? <circle r="3.5"/> : i%3===1 ? <path d="m0-4.5 4.5 4.5L0 4.5-4.5 0Z"/> : <rect x="-3.5" y="-3.5" width="7" height="7"/>}
+            </g>
             <g transform={`translate(0 ${-r}) scale(${state.rate.cmp(0)<0?-1:1} 1)`}>
               {schematic ? <circle r="6.6" fill="currentColor" stroke="#fbf4df" strokeWidth="1.6"/> : <RacingFigure glyph={actor.glyph}/>}
-              <circle r="14" fill="transparent"/>
+              <circle r={hitRadius} fill="transparent"/>
             </g>
           </>}
         </g>;
       })}
       {clock && <><circle r="5.5" fill="#827958" stroke="#f0deb0" strokeWidth="1.5"/><circle r="2.2" fill="#f6df9f"/></>}
     </g>
-  </svg>
+  </svg></div>
     {pair && <ClockAngleControl enabled={measureAngle} set={setMeasureAngle} sweep={measurement?.sweep}
       names={actors.length>2 ? lesson.scene.actors[pair.first].name+' и '+lesson.scene.actors[pair.second].name : undefined}/>}
   </>;

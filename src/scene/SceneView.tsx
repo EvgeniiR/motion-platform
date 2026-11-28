@@ -20,6 +20,7 @@ interface SceneViewProps {
   frame: Frame;
   schematic: boolean;
   landmarkEdit?: EditLandmarks;
+  relative?: boolean;
   onSelectActor?: (id: string) => void;
 }
 
@@ -48,7 +49,7 @@ export default function SceneView(props: SceneViewProps) {
   const stock = isAccumulation(env);
   const Plate = cyclic ? CyclicPlate : stock ? StockPlate : LinearPlate;
 
-  return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
+  return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-round={cyclic || undefined} data-side-readings={cyclic && width >= 556 && lesson.scene.actors.length <= 4 || undefined} data-relative={props.relative || undefined} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} width={width} unit={unit}/>}
@@ -57,13 +58,17 @@ export default function SceneView(props: SceneViewProps) {
         const state = frame.actors[i];
         const position = cyclic ? state.position.mod(simulation.extent) : state.position;
         const value = measure(position)+' '+unit;
-        const laps = env==='ring' ? ' · кругов: '+state.distance.div(simulation.extent).floor().toString() : '';
         const amount = env==='tank' ? (state.rate.cmp(0)===0 ? 'кран закрыт' : 'кран открыт') : value;
         const rate = measure(state.rate)+' '+rateUnit;
         const content = <>
           <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:actor.color}} aria-hidden="true"/>
           <span className="mp-scene-name">{actor.name}</span>
-          <span className="mp-scene-value" title={position.toString()+' '+unit}>{amount}{laps} · {rate}</span>
+          {cyclic ? <>
+            <span className="mp-round-reading"><span>{props.relative ? 'Относительная координата' : env==='clock' ? 'Положение стрелки' : 'Координата на круге'}</span>
+              <strong className="mp-scene-value" title={position.toString()+' '+unit}>{value}</strong></span>
+            <span className="mp-round-secondary"><span>{props.relative ? 'Относительная скорость' : 'Скорость'}</span><b>{rate}</b></span>
+            {env==='ring' && !props.relative && <span className="mp-round-secondary"><span>Полных кругов</span><b>{state.distance.div(simulation.extent).floor().toString()}</b></span>}
+          </> : <span className="mp-scene-value" title={position.toString()+' '+unit}>{amount} · {rate}</span>}
         </>;
         const metadata = { 'data-actor-id':actor.id, 'data-position': state.position.toString(), 'data-distance':state.distance.toString(), 'data-rate':state.rate.toString() };
         return onSelectActor ? <button type="button" key={actor.id} {...metadata} aria-label={'Выбрать: '+actor.name} className="mp-scene-legend-item" onClick={() => onSelectActor(actor.id)}>{content}</button> : <span key={actor.id} {...metadata} className="mp-scene-legend-item">{content}</span>;
