@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import CloudLibrary from '../cloud/CloudLibrary'
 import { catalog, generateStatement } from '../content/catalog'
 import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { describeDomainError } from '../domain/validation'
-import Library from '../library/Library'
-import { isOriginalBuiltin, parseBuiltinLink, type BuiltinLink } from '../library/builtinLinks'
+import Library, { type LibraryLink } from '../library/Library'
+import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
 import { readDraft, replaceDraft, saveLesson, writeDraft, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
+import { parseTaskLink } from '../taskbook/links'
 import { Field, TextField } from './Fields'
 import { blankLesson, Settings } from './Settings'
 import { Workspace } from './Workspace'
@@ -16,11 +16,13 @@ import { readLessonLink, withoutLessonLink } from './lessonLinks'
 import { Brand, Dialog, Icon } from './ui'
 import './workbench.css'
 
-type Modal = { kind: 'library'; link?: BuiltinLink } | { kind: 'save' | 'statement' } | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; fresh?: Lesson }
+type Modal = { kind: 'library'; link?: LibraryLink } | { kind: 'save' | 'statement' } | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; fresh?: Lesson }
 
 function libraryFromLink(url: URL): Modal | undefined {
-  const link = parseBuiltinLink(url, catalog)
-  return link && {kind:'library', link}
+  const builtin = parseBuiltinLink(url, catalog)
+  if (builtin) return {kind:'library', link:{builtin}}
+  const snapshot = parseTaskLink(url)
+  if (snapshot) return {kind:'library', link:{snapshot}}
 }
 
 function initialDocument() {
@@ -49,7 +51,7 @@ export default function App() {
       const linked = libraryFromLink(url)
       setModal(current => {
         if (linked) return linked
-        if (readLessonLink(url) || (current?.kind === 'library' && current.link)) return undefined
+        if (current?.kind === 'library' && current.link) return undefined
         return current
       })
     }
@@ -70,11 +72,12 @@ export default function App() {
     setEpoch(n => n+1)
     setUndo(undefined)
   }
-  function closeLibrary() {
+  function clearLibraryLink() {
     const url = new URL(window.location.href)
-    if (modal?.kind === 'library' && modal.link && readLessonLink(url)?.kind === 'lesson') {
-      window.history.replaceState(window.history.state, '', withoutLessonLink(url))
-    }
+    if (readLessonLink(url)) window.history.replaceState(window.history.state, '', withoutLessonLink(url))
+  }
+  function closeLibrary() {
+    clearLibraryLink()
     setModal(undefined)
   }
   function open(next: LessonDocument) {
@@ -94,7 +97,7 @@ export default function App() {
       setSaved(true)
       setIssue('')
       resetWorkspace()
-      if (archived) notify('Предыдущий урок доступен в разделе «Мои уроки»')
+      if (archived) notify('Предыдущий урок доступен в разделе «Мои задачи»')
     } else {
       open(next)
     }
@@ -125,7 +128,6 @@ export default function App() {
       <div className="wb-global-actions">
         <button className="wb-library-link" onClick={() => setModal({kind:'library'})}><Icon name="library"/>Библиотека</button>
         <button className="wb-primary" onClick={() => setModal({kind:'save'})}><Icon name="save"/>Сохранить</button>
-        <CloudLibrary document={doc} onOpen={open}/>
       </div>
     </div></header>
     <main className="wb-main">
@@ -143,9 +145,9 @@ export default function App() {
         {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify('Изменение сцены отменено') }}><Icon name="undo" size={15}/>Отменить изменение сцены</button>}
       </footer>
     </main>
-    {modal?.kind === 'library' && <Library
-      key={modal.link?.kind === 'found' ? modal.link.lesson.id : modal.link?.kind ?? 'library'}
-      catalog={catalog} initialLink={modal.link} onOpen={openFromLibrary} onClose={closeLibrary}/>}
+    <Library catalog={catalog} document={doc} open={modal?.kind === 'library'}
+      initialLink={modal?.kind === 'library' ? modal.link : undefined}
+      onOpen={openFromLibrary} onClearLink={clearLibraryLink} onClose={closeLibrary}/>
     {modal?.kind === 'settings' && <Settings lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter}
       onApply={applyLesson} onClose={() => setModal(undefined)}/>}
     {modal?.kind === 'save' && <SaveDialog doc={doc} onClose={() => setModal(undefined)} onSaved={() => { setModal(undefined); notify('Версия добавлена в библиотеку') }}/>}

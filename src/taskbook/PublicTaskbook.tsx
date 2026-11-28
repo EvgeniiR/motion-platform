@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { Dialog } from '../app/ui';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { environmentLabels } from '../app/labels';
 import { generateStatement } from '../content/catalog';
 import { type LessonDocument, saveLesson } from '../library/storage';
@@ -10,12 +9,10 @@ import type { TaskLink } from './links';
 
 interface BrowseProps {
   client: TaskbookClient;
-  onClose: () => void;
   onInspect: (target: TaskLink) => void;
-  onManage: () => void;
 }
 
-export function BrowseTasks({ client, onClose, onInspect, onManage }: BrowseProps) {
+export function BrowseTasks({ client, onInspect }: BrowseProps) {
   const [text, setText] = useState('');
   const [query, setQuery] = useState({ text: '' });
   const [page, setPage] = useState<TaskPage<PublicTask>>();
@@ -47,8 +44,7 @@ export function BrowseTasks({ client, onClose, onInspect, onManage }: BrowseProp
     return () => { generation.current += 1; };
   }, [client, query]);
 
-  return <Dialog title="Задачник движения и работы" onClose={onClose} wide>
-    <div className="taskbook-content">
+  return <section className="taskbook-content" aria-label="Задачи учителей">
       <form className="taskbook-search" onSubmit={event => { event.preventDefault(); setQuery({ text: text.trim() }); }}>
         <label className="taskbook-field">
           Поиск задач
@@ -56,9 +52,6 @@ export function BrowseTasks({ client, onClose, onInspect, onManage }: BrowseProp
         </label>
         <button className="wb-primary" type="submit">Найти</button>
       </form>
-      <div className="taskbook-actions">
-        <button type="button" className="wb-secondary" onClick={onManage}>Мои ссылки и публикации</button>
-      </div>
       <section className="taskbook-results" aria-label="Опубликованные задачи" aria-busy={busy}>
         {page && page.items.length > 0 && <ul className="taskbook-list">
           {page.items.map(item => <li key={item.token}>
@@ -75,8 +68,7 @@ export function BrowseTasks({ client, onClose, onInspect, onManage }: BrowseProp
         {!busy && page?.nextCursor && <button type="button" className="wb-secondary"
           onClick={() => void search(query.text, page.nextCursor!)}>Ещё задачи</button>}
       </section>
-    </div>
-  </Dialog>;
+  </section>;
 }
 
 interface PreviewProps {
@@ -89,6 +81,7 @@ interface PreviewProps {
 }
 
 export function PreviewTask({ client, target, document, onOpen, onClose, onBack }: PreviewProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const [record, setRecord] = useState<TaskDetails>();
   const [error, setError] = useState<{ message: string; unavailable?: boolean }>();
   const [retry, setRetry] = useState(0);
@@ -121,15 +114,18 @@ export function PreviewTask({ client, target, document, onOpen, onClose, onBack 
   }
 
   const snapshot = record?.snapshot;
+  useLayoutEffect(() => {
+    if (snapshot) heading.current?.focus();
+  }, [snapshot]);
+
   const unavailable = target === 'invalid' || error?.unavailable;
   const message = target === 'invalid' ? 'Эта ссылка больше недоступна.' : error?.message;
-  return <Dialog title="Предпросмотр задачи" onClose={onClose} wide>
-    <div className="taskbook-content" aria-busy={loading}>
+  return <section className="taskbook-content" aria-label="Предпросмотр задачи" aria-busy={loading}>
       {loading && <p role="status">Загружаем задачу…</p>}
       {message && <p role="alert" className="taskbook-error">{message}</p>}
       {snapshot && <article className="taskbook-preview" aria-label="Условие задачи">
         <p className="taskbook-meta">{environmentLabels[snapshot.lesson.scene.environment]}{record?.byline && ' · ' + record.byline}</p>
-        <h3>{snapshot.lesson.title}</h3>
+        <h3 tabIndex={-1} ref={heading}>{snapshot.lesson.title}</h3>
         <p className="taskbook-statement">{snapshot.statementOverride ?? generateStatement(snapshot.lesson)}</p>
         {snapshot.notes?.length ? <p className="taskbook-meta">В копии доступны авторские записи.</p> : null}
       </article>}
@@ -139,6 +135,5 @@ export function PreviewTask({ client, target, document, onOpen, onClose, onBack 
         {error && !unavailable && !snapshot && <button type="button" className="wb-secondary" onClick={() => setRetry(n => n + 1)}>Повторить загрузку</button>}
         {snapshot && <button type="button" className="wb-primary" onClick={openCopy}>Открыть копию</button>}
       </div>
-    </div>
-  </Dialog>;
+  </section>;
 }

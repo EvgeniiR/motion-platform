@@ -82,6 +82,16 @@ The statement editor and device storage consume document updates.
 fixed time or name a stage with its recorded time. Stage edits preserve the old attachment and
 offer to update it to the new event time.
 
+## Lesson library
+
+`src/library/Library.tsx` owns the single library dialog and its primary navigation. The
+taskbook includes two sources. Ready tasks are indexed and filtered in the browser by title,
+statement and topic. Teachers' tasks use the public catalogue on an enabled host. Personal
+tasks switch between device saves and the account panel, and the publications section manages
+the signed-in teacher's links and listings. Previews and publication review remain within
+this dialog. `src/app/App.tsx` resolves direct built-in, publication and copy links to the
+appropriate library detail.
+
 ## Device storage
 
 `src/library/storage.ts` validates versioned documents at the storage boundary. The draft and
@@ -98,9 +108,9 @@ automatic solution disclosure are kept in memory.
 
 ## Private account library
 
-`src/cloud/CloudLibrary.tsx` presents the optional account library. It discovers the storage
-capability on enabled hosts and uses the shared account service to identify the teacher. Each
-private request names the account the tab expects. Returning to the dialog revalidates the
+`src/cloud/CloudLibrary.tsx` discovers the storage capability on enabled hosts and provides
+the account panel in personal tasks. It uses the shared account service to identify the teacher. Each
+private request names the account the tab expects. Returning to the account panel revalidates the
 session before showing private records. Explicit writes preserve the current document's authored
 wording and notebook. A conflict keeps the attempted document available to save as its own
 lesson or local copy. These pending operations are scoped to the account in the active tab.

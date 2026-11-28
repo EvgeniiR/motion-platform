@@ -1,5 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Dialog } from '../app/ui';
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { generateStatement } from '../content/statement';
 import { describeDomainError, DomainError } from '../domain/errors';
 import { compileScene } from '../domain/simulation';
@@ -71,6 +70,7 @@ function reviewSnapshot(doc: LessonDocument, samples: Record<string, string>, in
 }
 
 export default function PublishPreview({ document: doc, mode, onClose, onSubmit, children }: PublishPreviewProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const [samples, setSamples] = useState<Record<string, string>>({});
   const [includeNotes, setIncludeNotes] = useState(false);
   const [confirmed, setConfirmed] = useState<TaskSnapshot>();
@@ -83,6 +83,8 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
   const canSubmit = snapshot !== undefined && (!consentRequired || confirmed === snapshot);
   const action = mode === 'share' ? 'Создать ссылку' : 'Опубликовать';
   const title = mode === 'share' ? 'Поделиться копией' : 'Опубликовать в задачнике';
+
+  useLayoutEffect(() => { heading.current?.focus(); }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,8 +101,9 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
   }
 
   return (
-    <Dialog title={title} onClose={onClose} wide>
+    <section aria-label={title}>
       <form className="publish-preview" onSubmit={submit} aria-busy={pending}>
+        <h3 className="publish-preview-title" tabIndex={-1} ref={heading}>{title}</h3>
         <div className="publish-preview-content">
           {mode === 'publish' ? (
             <p className="publish-access">Снятие с публикации уберёт задачу из задачника. По прямой ссылке её можно будет открыть и после снятия. Сохранённые копии будут доступны своим владельцам.</p>
@@ -183,6 +186,6 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
           </div>
         </div>
       </form>
-    </Dialog>
+    </section>
   );
 }

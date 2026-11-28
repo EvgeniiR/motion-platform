@@ -40,7 +40,7 @@ test('a teacher saves a bounded unknown, edits an equality and reopens the given
   await page.reload()
   await expect(page.getByRole('heading', {name:'Время работы'})).toBeVisible()
   await page.getByRole('button', {name:'Библиотека',exact:true}).click()
-  await editor.getByRole('button', {name:'Мои уроки',exact:true}).click()
+  await editor.getByRole('button', {name:'Мои задачи',exact:true}).click()
   await editor.getByRole('button', {name:'Сохранённая задача о времени',exact:true}).click()
   await editor.getByRole('button', {name:'Открыть урок',exact:true}).click()
   await expect(page.getByRole('heading', {name:'Сохранённая задача о времени'})).toBeVisible()

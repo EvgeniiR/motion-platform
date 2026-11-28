@@ -1,7 +1,6 @@
 # Sharing and the public taskbook
 
-A signed-in teacher can open the taskbook and choose **Мои ссылки и публикации**. The two
-actions create immutable snapshots of the current lesson. The preview shows the statement and
+A signed-in teacher can open **Библиотека** and choose **Мои публикации**. The two actions create immutable snapshots of the current lesson. The preview shows the statement and
 any notebook content the author chose to include. Hidden parameters require deliberately
 entered illustration values for this copy. They stay unknown to the solver. The review uses
 those public values and leaves the teacher's current lesson intact.
@@ -9,8 +8,8 @@ those public values and leaves the teacher's current lesson intact.
 **Создать ссылку на копию** creates an unlisted link. Only a recipient holding the link can open
 its preview. The author can revoke the link.
 
-**Опубликовать задачу** adds a snapshot to the browsable and searchable taskbook. An optional
-byline is public. **Убрать из задачника** removes the snapshot from browsing and search while
+**Опубликовать задачу** adds a snapshot to **Задачи учителей** under **Задачник**. That section
+is browsable and searchable by guests. An optional byline is public. **Убрать из задачника** removes the snapshot from browsing and search while
 its original link keeps opening the same snapshot.
 
 Opening a snapshot link shows a preview before the recipient chooses **Открыть копию**. Opening a copy
@@ -25,10 +24,10 @@ check the wording and any content intentionally included before sharing.
 
 ## Built-in lesson links
 
-Use **Ссылка на готовый урок** in the device library preview to distribute an original catalog
+Use **Ссылка на готовый урок** in the ready-task preview to distribute an original catalog
 problem. The same application opens `/motion/?lesson=<catalog-id>` in the library, including when
 account storage is unavailable. The preview leaves the current lesson in place. Choosing
-**Открыть урок** preserves the superseded authored draft in **Мои уроки** before switching to the
+**Открыть урок** preserves the superseded authored draft in **Мои задачи** before switching to the
 built-in original.
 
 ## Local verification

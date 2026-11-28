@@ -1,10 +1,7 @@
-import { readLessonLink } from '../app/lessonLinks';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { generateStatement } from '../content/catalog';
 import { saveLesson, type LessonDocument } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
-import Taskbook from '../taskbook/Taskbook';
 import { CloudError, createCloudClient, isAccountChange,
   type Account, type CloudCapabilities, type CloudMutation, type LessonPage, type RemoteLesson } from './client';
 import './cloudLibrary.css';
@@ -50,17 +47,20 @@ function preserveOnDevice(document: LessonDocument): void {
   }
 }
 
-export default function CloudLibrary(props: CloudLibraryProps) {
+export function useCloudConnection() {
   const [connection, setConnection] = useState<{ client: Client; capabilities: CloudCapabilities }>();
-  const [open, setOpen] = useState(false);
+  const [checking, setChecking] = useState(cloudEnabled);
 
   useEffect(() => {
     if (!cloudEnabled) return;
-    const candidate = createCloudClient();
+    const client = createCloudClient();
     let stopped = false;
     const discover = () => {
-      void candidate.discover().then(capabilities => {
-        if (capabilities && !stopped) setConnection({ client: candidate, capabilities });
+      setChecking(true);
+      void client.discover().then(capabilities => {
+        if (stopped) return;
+        if (capabilities) setConnection({ client, capabilities });
+        setChecking(false);
       });
     };
     discover();
@@ -71,35 +71,11 @@ export default function CloudLibrary(props: CloudLibraryProps) {
     };
   }, []);
 
-  useEffect(() => {
-    const closeOnLessonLink = () => {
-      if (readLessonLink(new URL(window.location.href))) setOpen(false);
-    };
-    window.addEventListener('popstate', closeOnLessonLink);
-    return () => window.removeEventListener('popstate', closeOnLessonLink);
-  }, []);
-
-  if (!connection) return null;
-  return (
-    <>
-      {connection.capabilities.taskbook && <Taskbook transport={connection.client} {...props}
-        onRequestSignIn={() => setOpen(true)}/>}
-      <button type="button" className="wb-library-link motion-account-button"
-        aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        Аккаунт
-      </button>
-      {createPortal(
-        <CloudDialog {...props} {...connection} open={open} onClose={() => setOpen(false)} />,
-        window.document.body,
-      )}
-    </>
-  );
+  return { connection, checking };
 }
 
-function CloudDialog({ document, onOpen, open, client, capabilities, onClose }:
-  CloudLibraryProps & { open: boolean; client: Client; capabilities: CloudCapabilities; onClose: () => void }) {
-  const title = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
+export default function CloudLibrary({ document, onOpen, open, client, capabilities, onSignedIn }:
+  CloudLibraryProps & { open: boolean; client: Client; capabilities: CloudCapabilities; onSignedIn: () => void }) {
   const active = useRef(false);
   const verifiedAccount = useRef<Account | null | undefined>(undefined);
   const verification = useRef<'check' | 'refresh' | undefined>(undefined);
@@ -122,13 +98,11 @@ function CloudDialog({ document, onOpen, open, client, capabilities, onClose }:
   }, [document]);
 
   useLayoutEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
     if (open) {
       if (!paused) queueVerification('refresh');
-      if (!element.open) element.showModal();
     } else {
-      element.close();
+      viewGeneration.current += 1;
+      forgetView();
     }
   }, [open]);
 
@@ -201,12 +175,6 @@ function CloudDialog({ document, onOpen, open, client, capabilities, onClose }:
   async function refresh() {
     forgetView();
     await showAccount(await client.account());
-  }
-
-  function close() {
-    viewGeneration.current += 1;
-    forgetView();
-    onClose();
   }
 
   function pause() {
@@ -290,7 +258,7 @@ function CloudDialog({ document, onOpen, open, client, capabilities, onClose }:
     const generation = viewGeneration.current;
     void run(async () => {
       await client.verifyAccount(user);
-      if (generation !== viewGeneration.current || !dialog.current?.open) return;
+      if (generation !== viewGeneration.current) return;
       try {
         if (JSON.stringify(currentDocument.current) !== JSON.stringify(item.record.document)) {
           preserveOnDevice(currentDocument.current);
@@ -300,7 +268,6 @@ function CloudDialog({ document, onOpen, open, client, capabilities, onClose }:
         return;
       }
       onOpen(item.record.document);
-      close();
     });
   }
 
@@ -322,12 +289,7 @@ function CloudDialog({ document, onOpen, open, client, capabilities, onClose }:
   const lessonDate = (record: RemoteLesson) => dateFormat.format(new Date(record.updatedAt));
 
   return (
-    <dialog ref={dialog} className="motion-cloud" aria-labelledby={title}
-      onCancel={event => { event.preventDefault(); close(); }}>
-      <header className="motion-cloud__heading">
-        <h2 id={title}>Уроки в аккаунте</h2>
-        <button type="button" className="motion-cloud__close" aria-label="Закрыть аккаунт" onClick={close}>×</button>
-      </header>
+    <section className="motion-cloud lesson-library__wide" hidden={!open} aria-label="Уроки в аккаунте">
       <div className="motion-cloud__body" aria-busy={busy}>
         {error && <p role="alert" className="motion-cloud__error">{error}</p>}
         {message && <p role="status">{message}</p>}
@@ -350,6 +312,7 @@ function CloudDialog({ document, onOpen, open, client, capabilities, onClose }:
             throw failure;
           });
           await showAccount(user);
+          onSignedIn();
         })} />}
         {account && !checking && (
           <>
@@ -489,7 +452,7 @@ function CloudDialog({ document, onOpen, open, client, capabilities, onClose }:
           </>
         )}
       </div>
-    </dialog>
+    </section>
   );
 }
 

@@ -37,6 +37,9 @@
 
 .lesson-library button {
   min-height: 44px;
+}
+
+.lesson-library :is(.lesson-library__close, .lesson-library__collections > button, .lesson-library__cards button, .lesson-library__back, .lesson-library__open) {
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -62,6 +65,7 @@
 
 .lesson-library__collections {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 0 24px 16px;
   border-bottom: 1px solid var(--line, #d9ded6);
@@ -79,6 +83,49 @@
   color: white;
   border-color: var(--teal, #116b64);
   background: var(--teal, #116b64);
+}
+
+.lesson-library__sources {
+  padding-block-start: 10px;
+  background: var(--paper, #f8f7f2);
+}
+
+.lesson-library__sources > button[aria-pressed='true'] {
+  color: var(--teal, #116b64);
+  border-color: var(--teal, #116b64);
+  background: #edf4ef;
+}
+
+.lesson-library__wide {
+  min-height: 0;
+  padding: 18px 24px 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.lesson-library__filters {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.lesson-library__filters label {
+  display: grid;
+  gap: 5px;
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.lesson-library__filters :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 8px;
+  background: var(--surface, #fffefa);
+  font-weight: 400;
 }
 
 .lesson-library__body {
@@ -227,6 +274,19 @@
 
   .lesson-library__collections {
     padding: 0 14px 12px;
+  }
+
+  .lesson-library__collections > button {
+    padding-inline: 9px;
+    font-size: .88rem;
+  }
+
+  .lesson-library__sources {
+    padding-block-start: 8px;
+  }
+
+  .lesson-library__wide {
+    padding: 14px;
   }
 
   .lesson-library__body {
