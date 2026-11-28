@@ -3,36 +3,36 @@
   min-width: 0;
   isolation: isolate;
   overflow: hidden;
-  background: #faf9f1;
-  color: #263e37;
+  background: var(--surface);
+  color: var(--ink);
   font-family: inherit;
 }
 .mp-scene-plate {
   display: block;
   width: 100%;
   overflow: hidden;
-  background: #faf9f1;
+  background: var(--plate-paper, #faf9f1);
   user-select: none;
 }
 .mp-scene-plate text {
-  fill: #324a40;
+  fill: var(--plate-label, #324a40);
   font-family: inherit;
   font-variant-numeric: tabular-nums;
 }
 .mp-plate-axis text { font-size: 12px; font-weight: 550; }
 .mp-plate-mark text, text.mp-plate-mark, .mp-plate-traveller-label text { font-size: 12px; font-weight: 630; }
 .mp-plate-readout { font-size: 14px; font-weight: 700; }
-.mp-scene-plate .mp-dial-number { font: 580 19px Georgia, serif; fill: #41534a; }
+.mp-scene-plate .mp-dial-number { font: 580 19px Georgia, serif; fill: var(--plate-label, #41534a); }
 .mp-plate-pick { cursor: pointer; }
-.mp-plate-pick:hover .mp-plate-traveller-label rect { stroke: #4b685c; }
+.mp-plate-pick:hover .mp-plate-traveller-label rect { stroke: var(--plate-axis, #4b685c); }
 .mp-scene-legend {
   display: flex;
   align-items: stretch;
   flex-wrap: wrap;
   gap: 0 18px;
   padding: 2px 14px;
-  border-top: 1px solid #d7dacc;
-  background: #fbfaf4;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 .mp-scene-legend .mp-scene-legend-item {
   display: inline-flex;
@@ -46,7 +46,7 @@
   margin: 0;
   padding: 4px 4px;
   background: transparent;
-  color: #2d463d;
+  color: var(--ink);
   border: 0;
   border-radius: 4px;
   font: inherit;
@@ -55,11 +55,11 @@
   line-height: 1.25;
 }
 .mp-scene-legend button.mp-scene-legend-item { cursor: pointer; }
-.mp-scene-legend button.mp-scene-legend-item:hover { background: #edf1e5; }
-.mp-scene-legend button.mp-scene-legend-item:focus-visible { outline: 2px solid #266d61; outline-offset: -2px; }
+.mp-scene-legend button.mp-scene-legend-item:hover { background: var(--hover); }
+.mp-scene-legend button.mp-scene-legend-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .mp-scene-name { font-weight: 650; overflow-wrap: anywhere; }
-.mp-scene-value { color: #5a6b60; font-size: 12px; font-variant-numeric: tabular-nums; }
-.mp-scene-marker { flex: 0 0 9px; height: 9px; display: inline-block; border: 1px solid #ffffff66; box-shadow: 0 0 0 1px #33483a29; }
+.mp-scene-value { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mp-scene-marker { flex: 0 0 9px; height: 9px; display: inline-block; border: 1px solid var(--surface); box-shadow: 0 0 0 1px var(--control-line); }
 .mp-marker-0 { border-radius: 50%; }
 .mp-marker-1 { transform: rotate(45deg) scale(.88); }
 .mp-marker-2 { border-radius: 1px; }
@@ -70,7 +70,7 @@
   .mp-scene-legend { padding-inline: 7px; gap: 0 7px; }
   .mp-scene-legend .mp-scene-legend-item { font-size: 12px; gap: 5px; }
 }
-.mp-proof-cue { padding: 9px 15px; font-size: 14px; font-weight: 650; line-height: 1.35; color: #743f21; background: #fff2df; border-bottom: 1px solid #e9c99f; }
+.mp-proof-cue { padding: 9px 15px; font-size: 14px; font-weight: 650; line-height: 1.35; color: var(--notice-ink); background: var(--notice-bg); border-bottom: 1px solid var(--terra); }
 
 /* Circular scenes allocate one measured plane and a separate instrument panel.
    The art and all of its measured anchors share the same SVG transform. */
@@ -82,17 +82,17 @@
 .mp-round-viewport {
   min-width: 0;
   block-size: min(88cqw, clamp(245px, 40dvh, 390px));
-  background: #eef1e6;
+  background: var(--plate-paper, #eef1e6);
 }
 .mp-round-viewport > svg { height: 100%; }
-.mp-round-viewport .mp-track-caption { fill: #354e3b; font-size: 10.5px; font-weight: 620; }
-.mp-round-viewport .mp-track-length { fill: #233e32; font-size: 20px; font-weight: 690; }
+.mp-round-viewport .mp-track-caption { fill: var(--plate-label, #354e3b); font-size: 10.5px; font-weight: 620; }
+.mp-round-viewport .mp-track-length { fill: var(--plate-label, #233e32); font-size: 20px; font-weight: 690; }
 .mp-scene[data-round] .mp-scene-legend {
   display: grid;
   grid-template-columns: repeat(auto-fit,minmax(min(138px, 100%),1fr));
   padding: 6px 10px;
   gap: 4px 12px;
-  border-top: 1px solid #ccd4c8;
+  border-top: 1px solid var(--line);
 }
 .mp-scene[data-round] .mp-scene-legend-item {
   display: grid;
@@ -112,17 +112,17 @@
   gap: 1px 5px;
   grid-column: 1 / -1;
   min-width: 0;
-  color: #475e54;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.28;
 }
 .mp-round-reading strong.mp-scene-value, .mp-round-secondary b {
-  font-size: 14px; color: #263f37; font-weight: 650; overflow-wrap: anywhere;
+  font-size: 14px; color: var(--ink); font-weight: 650; overflow-wrap: anywhere;
 }
 .mp-scene[data-side-readings] {
   grid-template-columns: minmax(0,1fr) clamp(172px, 26%, 285px);
   grid-template-rows: auto minmax(0,1fr) auto;
-  background: #faf9f2;
+  background: var(--surface);
 }
 .mp-scene[data-side-readings] > .mp-proof-cue { grid-column: 1 / -1; grid-row: 1; }
 .mp-scene[data-side-readings] .mp-round-viewport {
@@ -139,15 +139,15 @@
   padding: clamp(10px,1.7cqw,25px);
   gap: 0;
   border: 0;
-  border-left: 1px solid #cdd5c9;
-  background: #faf9f2;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
 }
 .mp-scene[data-side-readings]:has(.mp-angle-tools) .mp-scene-legend { grid-row: 2; }
 .mp-scene[data-side-readings] .mp-angle-tools {
   grid-column: 2; grid-row: 3;
   align-content: center;
   padding: 7px clamp(9px,1.7cqw,25px) 11px;
-  border-left: 1px solid #cdd5c9;
+  border-left: 1px solid var(--line);
 }
 .mp-scene[data-side-readings] .mp-scene-legend-item {
   gap: 6px 8px;
@@ -156,7 +156,7 @@
   font-size: clamp(16px,2cqw,22px);
   font-weight: 630;
 }
-.mp-scene[data-side-readings] .mp-scene-legend-item + .mp-scene-legend-item { border-top: 1px solid #d3dbce; }
+.mp-scene[data-side-readings] .mp-scene-legend-item + .mp-scene-legend-item { border-top: 1px solid var(--line); }
 .mp-scene[data-side-readings] .mp-round-reading {
   display: grid;
   gap: 0;
@@ -168,3 +168,21 @@
 }
 .mp-scene[data-side-readings] :is(.mp-round-reading,.mp-round-secondary) { font-size: clamp(13px,1.55cqw,17px); }
 .mp-scene[data-side-readings] .mp-round-secondary b { font-size: inherit; }
+
+/* The illustration owns its daylight materials. Only schematic materials and
+   annotated surfaces change with the workbench. */
+:root[data-theme="dark"] .mp-scene[data-mode="schematic"] {
+  --plate-paper: var(--paper);
+  --plate-card: var(--surface);
+  --plate-track: #344840;
+  --plate-lane: #667c71;
+  --plate-axis: var(--chart-axis);
+  --plate-label: var(--ink);
+  --plate-accent: var(--teal);
+  --plate-on-accent: var(--on-accent);
+  --plate-proof: var(--terra);
+  --plate-proof-bg: var(--notice-bg);
+  --plate-proof-ink: var(--notice-ink);
+  --plate-focus: var(--focus);
+  --plate-angle: var(--angle-ink);
+}

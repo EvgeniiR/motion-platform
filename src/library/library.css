@@ -80,7 +80,7 @@
 }
 
 .lesson-library__collections > button[aria-pressed='true'] {
-  color: white;
+  color: var(--on-accent);
   border-color: var(--teal, #116b64);
   background: var(--teal, #116b64);
 }
@@ -93,7 +93,7 @@
 .lesson-library__sources > button[aria-pressed='true'] {
   color: var(--teal, #116b64);
   border-color: var(--teal, #116b64);
-  background: #edf4ef;
+  background: var(--selected);
 }
 
 .lesson-library__wide {
@@ -122,7 +122,7 @@
   min-width: 0;
   min-height: 44px;
   padding: 7px 9px;
-  border: 1px solid var(--line, #d9ded6);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   background: var(--surface, #fffefa);
   font-weight: 400;
@@ -175,7 +175,7 @@
 
 .lesson-library__cards button[aria-pressed='true'] {
   border-color: var(--teal, #116b64);
-  background: #ecf4ee;
+  background: var(--selected);
 }
 
 .lesson-library__card-title {
@@ -250,7 +250,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px 16px;
-  color: white;
+  color: var(--on-accent);
   border: 1px solid var(--teal, #116b64);
   border-radius: 8px;
   background: var(--teal, #116b64);

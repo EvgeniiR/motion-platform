@@ -1,3 +1,4 @@
+import { seriesColor } from './seriesColor';
 import { exact } from '../timeline/labels';
 import type { ProofMoment } from '../solver/evidence';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -66,7 +67,7 @@ export default function SceneView(props: SceneViewProps) {
         const amount = env==='tank' ? (state.rate.cmp(0)===0 ? 'кран закрыт' : 'кран открыт') : value;
         const rate = measure(state.rate)+' '+rateUnit;
         const content = <>
-          <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:actor.color}} aria-hidden="true"/>
+          <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:seriesColor(actor.color)}} aria-hidden="true"/>
           <span className="mp-scene-name">{actor.name}</span>
           {cyclic ? <>
             <span className="mp-round-reading"><span>{props.relative ? 'Относительная координата' : env==='clock' ? 'Положение стрелки' : 'Координата на круге'}</span>

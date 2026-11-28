@@ -1,3 +1,4 @@
+import { seriesColor } from './seriesColor';
 import { memo, useId } from 'react';
 import type { Lesson } from '../domain/model';
 import { q } from '../domain/rational';
@@ -9,7 +10,7 @@ type Props = { lesson: Lesson; simulation: Simulation; frame: Frame; width: numb
 
 const Room = memo(function Room({width,height,schematic,tank}: {width:number;height:number;schematic:boolean;tank:boolean}) {
   const id = useId();
-  if (schematic) return <rect width={width} height={height} fill="#f2f3ea"/>;
+  if (schematic) return <rect width={width} height={height} fill="var(--plate-paper, #f2f3ea)"/>;
   return <g aria-hidden="true">
     <defs>
       <pattern id={id+'tiles'} patternUnits="userSpaceOnUse" width="46" height="24"><rect width="46" height="24" fill="#d8dfcf"/><path d="M0 0h46M0 12h46M14 0v12m22 0v12" stroke="#c9d1c0" strokeWidth="1"/></pattern>
@@ -41,7 +42,7 @@ function Tank({lesson, simulation, frame, width, unit, schematic, onSelectActor}
     <Room width={width} height={274} schematic={schematic} tank/>
     <defs><linearGradient id={id+'water'} x2="0" y2="1"><stop stopColor="#8bc3b7"/><stop offset="1" stopColor="#51958e"/></linearGradient></defs>
     <path d={`M${x-3} ${bottom+6}h${w+6}l8 6h${-w-11}Z`} fill="#a3ac98"/>
-    <rect x={x} y={top} width={w} height={bottom-top} fill={schematic ? '#f5f7ee' : '#d3e4d9'} fillOpacity=".9"/>
+    <rect x={x} y={top} width={w} height={bottom-top} fill={schematic ? 'var(--plate-card, #f5f7ee)' : '#d3e4d9'} fillOpacity=".9"/>
     <rect x={x} y={y} width={w} height={bottom-y} fill={`url(#${id}water)`}/>
     {level > 0 && <path d={`M${x} ${y}h${w}`} stroke="#3d857e" strokeWidth="2"/>}
     {!schematic && <g fill="none" stroke="#eff1d9" opacity=".55" strokeWidth="2"><path d={`M${x+8} ${top+7}v${bottom-top-19}m5-49v20m${w-25} -74v77`}/></g>}
@@ -49,7 +50,7 @@ function Tank({lesson, simulation, frame, width, unit, schematic, onSelectActor}
     <path d={`M${x-3} ${top}h${w+6}`} stroke="#839b88" strokeWidth="2"/>
     <g className="mp-plate-axis">{[0,.25,.5,.75,1].map(f => {
       const ay = bottom-f*(bottom-top);
-      return <g key={f}><path d={`M${x+w+1} ${ay}h7`} stroke="#536c5d"/><text x={x+w+12} y={ay+4}>{measure(simulation.extent.mul(f))}</text></g>;
+      return <g key={f}><path d={`M${x+w+1} ${ay}h7`} stroke="var(--plate-axis, #536c5d)"/><text x={x+w+12} y={ay+4}>{measure(simulation.extent.mul(f))}</text></g>;
     })}<text x={x+w+12} y={top-13}>{unit}</text></g>
     {lesson.scene.actors.map((actor,i) => {
       const px = x + w*(i+.5)/(lesson.scene.actors.length||1);
@@ -57,10 +58,10 @@ function Tank({lesson, simulation, frame, width, unit, schematic, onSelectActor}
       const direction = state.rate.cmp(0);
       const outlet = actor.glyph==='outlet';
       const pipe = outlet ? `M${px-15} ${bottom-10}h15v-128q0-6 5-6h9v-7` : `M${px-14} ${top-38}h10q5 0 5 6v29`;
-      return <g key={actor.id} data-scene-actor={actor.id} style={{color:actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
+      return <g key={actor.id} data-scene-actor={actor.id} style={{color:schematic ? seriesColor(actor.color) : actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
         <path d={pipe} fill="none" stroke="#647d70" strokeWidth="7" strokeLinejoin="round"/>
         <path d={pipe} fill="none" stroke="#b2c3b1" strokeWidth="3" strokeLinejoin="round"/>
-        <g transform={`translate(${px} ${top-24})`}><circle r="7.3" fill="#e7e7cd" stroke="currentColor" strokeWidth="2.8"/><path d={direction ? 'M-6 0H6M0-6V6' : 'm-5-5 10 10m-10 0 10-10'} stroke="currentColor" strokeWidth="2.2"/><circle r="2" fill="currentColor"/></g>
+        <g transform={`translate(${px} ${top-24})`}><circle r="7.3" fill="var(--plate-card, #e7e7cd)" stroke="currentColor" strokeWidth="2.8"/><path d={direction ? 'M-6 0H6M0-6V6' : 'm-5-5 10 10m-10 0 10-10'} stroke="currentColor" strokeWidth="2.2"/><circle r="2" fill="currentColor"/></g>
         {direction!==0 && <g transform={`translate(${px+8} ${top+13}) scale(1 ${direction>0?1:-1})`} fill="none" stroke="currentColor" strokeWidth="2"><path d="M0-8V6m-4-4 4 5 4-5"/></g>}
         <rect x={px-15} y={top-45} width="30" height="50" fill="transparent"/>
       </g>;
@@ -82,7 +83,7 @@ function Workshop({lesson,simulation,frame,width,schematic,unit,onSelectActor}:P
       const px = 13+cell*(i%cols+.5);
       const py = 122+115*Math.floor(i/cols);
       const state = frame.actors[i];
-      return <g key={actor.id} data-scene-actor={actor.id} transform={`translate(${px} ${py})`} style={{color:actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
+      return <g key={actor.id} data-scene-actor={actor.id} transform={`translate(${px} ${py})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
         {!schematic ? <>
           <ellipse cx="0" cy="3" rx="48" ry="4" fill="#9fa38a" opacity=".65"/>
           <g transform="translate(-23 0) scale(1.18)"><Figure glyph="worker"/></g>
@@ -93,10 +94,10 @@ function Workshop({lesson,simulation,frame,width,schematic,unit,onSelectActor}:P
         <rect x="-46" y="-57" width="92" height="85" fill="transparent"/>
       </g>;
     })}
-    <rect x="17" y={height-52} width={width-34} height="39" rx="5" fill="#f8f4e3" stroke="#b6b69c"/>
+    <rect x="17" y={height-52} width={width-34} height="39" rx="5" fill="var(--plate-card, #f8f4e3)" stroke="var(--plate-axis, #b6b69c)"/>
     <text className="mp-plate-mark" x="29" y={height-35}>Выполнено</text>
     <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{measure(amount)} {unit}</text>
-    <rect x="29" y={height-27} width={width-58} height="5" fill="#d8decc"/><rect x="29" y={height-27} width={(width-58)*full} height="5" fill="#418b7c"/>
+    <rect x="29" y={height-27} width={width-58} height="5" fill="var(--plate-lane, #d8decc)"/><rect x="29" y={height-27} width={(width-58)*full} height="5" fill="var(--plate-accent, #418b7c)"/>
   </svg>;
 }
 

@@ -1,3 +1,4 @@
+import { seriesColor } from './seriesColor';
 import { ClockAngleControl, ClockArc, clockMeasurement, measuredHands } from './ClockAngle';
 import { resolveQuantity } from '../domain/units';
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -65,28 +66,28 @@ function Desk({ width, prefix }: { width: number; prefix: string }) {
 const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, extentText }: { clock: boolean; schematic: boolean; relative: boolean; width: number; extentText: string }) {
   const prefix = useId();
   return <g>
-    {schematic || relative ? <rect width={width} height={height} fill={relative ? '#e5ede4' : '#f2f3e9'}/> : clock ? <Desk width={width} prefix={prefix}/> : <Park width={width} prefix={prefix}/>}
+    {schematic || relative ? <rect width={width} height={height} fill={relative ? 'var(--plate-paper, #e5ede4)' : 'var(--plate-paper, #f2f3e9)'}/> : clock ? <Desk width={width} prefix={prefix}/> : <Park width={width} prefix={prefix}/>}
     <g transform={`translate(${width/2} ${cy})`}>
       {!schematic && <circle cx="3" cy="5" r={clock ? 115 : 120} fill="#687b61" opacity=".22"/>}
       {clock ? <>
-        <circle r="115" fill={schematic ? '#edf0e7' : '#7a806e'} stroke="#5e6d61" strokeWidth="1.6"/>
-        <circle r="111" fill={schematic ? '#fafaf3' : '#ccaf74'} stroke="#e4d5a5" strokeWidth="1.5"/>
-        <circle r="106" fill="#f6efda" stroke="#7b8271" strokeWidth="1.5"/><circle r="101" fill="none" stroke="#b4b59c"/>
-        {Array.from({length:60},(_,i) => <path key={i} transform={`rotate(${i*6})`} d={i%5===0 ? 'M0-100v9' : 'M0-100v4'} stroke="#526256" strokeWidth={i%5===0 ? 2 : 1}/>)}
+        <circle r="115" fill={schematic ? 'var(--plate-track, #edf0e7)' : '#7a806e'} stroke="var(--plate-axis, #5e6d61)" strokeWidth="1.6"/>
+        <circle r="111" fill={schematic ? 'var(--plate-card, #fafaf3)' : '#ccaf74'} stroke="var(--plate-lane, #e4d5a5)" strokeWidth="1.5"/>
+        <circle r="106" fill="var(--plate-card, #f6efda)" stroke="var(--plate-axis, #7b8271)" strokeWidth="1.5"/><circle r="101" fill="none" stroke="var(--plate-lane, #b4b59c)"/>
+        {Array.from({length:60},(_,i) => <path key={i} transform={`rotate(${i*6})`} d={i%5===0 ? 'M0-100v9' : 'M0-100v4'} stroke="var(--plate-axis, #526256)" strokeWidth={i%5===0 ? 2 : 1}/>)}
         {Array.from({length:12},(_,i) => {const p=point(i*30,80);return <text key={i} x={p.x} y={p.y+5.8} className="mp-dial-number" textAnchor="middle">{i||12}</text>;})}
       </> : <>
-        <circle r="117" fill={schematic ? '#e0e8da' : '#bc8b6e'} stroke={schematic ? '#869687' : '#ae8266'} strokeWidth="2"/>
-        <circle r="76" fill={schematic ? '#f5f5ea' : '#b6c99c'}/>
-        {[78,86,94,102,110,116].map(r => <circle key={r} r={r} fill="none" stroke="#f5e6ca" strokeWidth={r===94 ? 1.9 : .85}/>)}
-        <circle r="70" fill="none" stroke={schematic ? '#d9dfd1' : '#a4b989'}/>
+        <circle r="117" fill={schematic ? 'var(--plate-track, #e0e8da)' : '#bc8b6e'} stroke={schematic ? 'var(--plate-axis, #869687)' : '#ae8266'} strokeWidth="2"/>
+        <circle r="76" fill={schematic ? 'var(--plate-card, #f5f5ea)' : '#b6c99c'}/>
+        {[78,86,94,102,110,116].map(r => <circle key={r} r={r} fill="none" stroke="var(--plate-lane, #f5e6ca)" strokeWidth={r===94 ? 1.9 : .85}/>)}
+        <circle r="70" fill="none" stroke={schematic ? 'var(--plate-lane, #d9dfd1)' : '#a4b989'}/>
         <text textAnchor="middle" y="-7" className="mp-track-caption">Длина круга</text>
         <text textAnchor="middle" y="17" className="mp-track-length" style={extentText.length>11?{fontSize:Math.max(8,170/extentText.length)}:undefined}>{extentText}</text>
         {!relative && <><path d="M0-76v-41" stroke="#faf6e5" strokeWidth="5"/><path d="M0-76v-41" stroke="#4d6556" strokeWidth="3.6" strokeDasharray="3 3"/></>}
         {relative && <g className="mp-plate-mark" data-reference-origin="true">
-          <path d="M0-117v-6" stroke="#526f60" strokeWidth="1.5"/>
+          <path d="M0-117v-6" stroke="var(--plate-axis, #526f60)" strokeWidth="1.5"/>
           <text textAnchor="middle" y="-125">0</text>
         </g>}
-        <path d="M42-111q11 4 20 10m-8-1 8 1-3-7" fill="none" stroke="#576e5e" strokeWidth="1.8"/>
+        <path d="M42-111q11 4 20 10m-8-1 8 1-3-7" fill="none" stroke="var(--plate-axis, #576e5e)" strokeWidth="1.8"/>
       </>}
     </g>
   </g>;
@@ -141,16 +142,16 @@ export function CyclicPlate({ lesson, simulation, frame, schematic, relative = f
   const scale = Math.min(size.width / width, size.height / (height+extraTop+extraBottom));
   const hitRadius = Math.max(14,22 / scale);
   return <><div className="mp-round-viewport" ref={viewport}><svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 ${-extraTop} ${width} ${height+extraTop+extraBottom}`}>
-    {(extraTop>0 || extraBottom>0) && <rect x="0" y={-extraTop} width={width} height={height+extraTop+extraBottom} fill="#e5ede4"/>}
+    {(extraTop>0 || extraBottom>0) && <rect x="0" y={-extraTop} width={width} height={height+extraTop+extraBottom} fill="var(--plate-paper, #e5ede4)"/>}
     <RoundBase clock={clock} width={width} schematic={schematic} relative={relative} extentText={measure(simulation.extent)+' '+unit}/>
     <g transform={`translate(${width/2} ${cy})`}>
-      {marks.map(m => <g key={m.id} data-landmark-id={m.id}><title>{m.text}</title><path transform={`rotate(${m.angle})`} d="M0-115v-9" stroke="#4f665c" strokeWidth="2.2"/></g>)}
+      {marks.map(m => <g key={m.id} data-landmark-id={m.id}><title>{m.text}</title><path transform={`rotate(${m.angle})`} d="M0-115v-9" stroke="var(--plate-axis, #4f665c)" strokeWidth="2.2"/></g>)}
       {markLabels.map(m => {
         const upper = m.tip.y <= 0;
         const y = upper ? -cy+2-m.row*20 : cy-20+m.row*20;
         return <g key={m.id} className="mp-plate-mark">
-          <path d={`M${m.tip.x} ${m.tip.y}L${m.x-cx} ${y+(upper?17:0)}`} stroke="#607362" strokeWidth="1.1" fill="none"/>
-          <rect x={m.left-cx} y={y} width={m.width} height="18" rx="3" fill="#f7f4e5" stroke="#8e9e87"/>
+          <path d={`M${m.tip.x} ${m.tip.y}L${m.x-cx} ${y+(upper?17:0)}`} stroke="var(--plate-axis, #607362)" strokeWidth="1.1" fill="none"/>
+          <rect x={m.left-cx} y={y} width={m.width} height="18" rx="3" fill="var(--plate-card, #f7f4e5)" stroke="var(--plate-axis, #8e9e87)"/>
           <text textAnchor="middle" x={m.left-cx+m.width/2} y={y+13}>{m.name}</text>
         </g>;
       })}
@@ -159,17 +160,17 @@ export function CyclicPlate({ lesson, simulation, frame, schematic, relative = f
         const state = frame.actors[i];
         const degrees = angle(state.position,simulation.extent);
         const r = actors.length <= 1 ? radius : 82 + (i/(actors.length-1))*25;
-        return <g key={actor.id} data-scene-actor={actor.id} transform={`rotate(${degrees})`} style={{color:actor.color}} className={onSelectActor ? 'mp-plate-pick' : undefined} onClick={() => onSelectActor?.(actor.id)}>
+        return <g key={actor.id} data-scene-actor={actor.id} transform={`rotate(${degrees})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} className={onSelectActor ? 'mp-plate-pick' : undefined} onClick={() => onSelectActor?.(actor.id)}>
           {clock ? <>
-            <path d={actor.glyph==='hourHand' ? 'M-2 11-5-16-2-38 0-47 2-38 5-16 2 11Z' : 'M-2 14-3-26-1-61 0-68 1-61 3-26 2 14Z'} fill="currentColor" stroke="#f9efda" strokeWidth="1"/>
+            <path d={actor.glyph==='hourHand' ? 'M-2 11-5-16-2-38 0-47 2-38 5-16 2 11Z' : 'M-2 14-3-26-1-61 0-68 1-61 3-26 2 14Z'} fill="currentColor" stroke="var(--plate-paper, #f9efda)" strokeWidth="1"/>
             <path d={actor.glyph==='hourHand' ? 'M0-47V9' : 'M0-68V11'} stroke="transparent" strokeWidth={Math.max(19,44/scale)}/>
           </> : <>
             <path d={`M0 ${-radius}V${-r}`} stroke="currentColor" strokeWidth="2"/>
-            <g transform={`translate(0 ${-radius})`} fill="currentColor" stroke="#fff8e5" strokeWidth=".9">
+            <g transform={`translate(0 ${-radius})`} fill="currentColor" stroke="var(--plate-paper, #fff8e5)" strokeWidth=".9">
               {i%3===0 ? <circle r="3.5"/> : i%3===1 ? <path d="m0-4.5 4.5 4.5L0 4.5-4.5 0Z"/> : <rect x="-3.5" y="-3.5" width="7" height="7"/>}
             </g>
             <g transform={`translate(0 ${-r}) scale(${state.rate.cmp(0)<0?-1:1} 1)`}>
-              {schematic ? <circle r="6.6" fill="currentColor" stroke="#fbf4df" strokeWidth="1.6"/> : <RacingFigure glyph={actor.glyph}/>}
+              {schematic ? <circle r="6.6" fill="currentColor" stroke="var(--plate-paper, #fbf4df)" strokeWidth="1.6"/> : <RacingFigure glyph={actor.glyph}/>}
               <circle r={hitRadius} fill="transparent"/>
             </g>
           </>}
