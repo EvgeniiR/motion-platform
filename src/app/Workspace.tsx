@@ -1,5 +1,6 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { generateStatement } from '../content/catalog'
+import { isMeasuredTrain } from '../domain/train'
 import type { Lesson, Observation } from '../domain/model'
 import { displayUnit } from '../domain/units'
 import type { Rational } from '../domain/rational'
@@ -105,7 +106,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   const seek = useCallback((at: string | number | Rational) => timeline.current?.seek(at), [])
   const record: NonNullable<ViewsProps['onRecord']> = reading => {
     const actor = lesson.scene.actors.find(a => a.id === reading.actorId)?.name
-    const quantity = {position:'координата', distance:'путь', rate:'темп', stock:'количество'}[reading.quantity]
+    const quantity = {position: isMeasuredTrain(lesson.scene.environment, lesson.scene.actors.find(a => a.id === reading.actorId)) ? 'правый конец поезда' : 'координата', leftEnd:'левый конец поезда', distance:'путь', rate:'темп', stock:'количество'}[reading.quantity]
     const text = (actor ? actor + ', ' : '') + quantity + ' в ' + reading.time + ' мин — ' + reading.value + ' ' + reading.unit
     changeNotes([...doc.notes, { id: crypto.randomUUID(), at:reading.time, text }])
     notify('Наблюдение добавлено в своё решение')
