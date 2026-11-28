@@ -170,6 +170,22 @@ and optional plain authored wording. Version 3 requires typed statement nodes. E
 reject version 3, protecting the bindings from a save they cannot preserve. The reader upgrades
 version 1 text steps on load. Playback and automatic solution disclosure are kept in memory.
 
+## Personal lesson files
+
+`src/library/lessonFile.ts` wraps a full editable lesson document in a UTF-8 JSON
+`motion-lesson-file` envelope at version 1. The file keeps the authored title, literal and linked
+givens with their original units, trial values, scene stages, statement nodes, and all notebook
+entries with their bookmarks. The normal lesson decoder also accepts earlier Motion documents.
+Browser display preferences and transport state live separately on each device.
+
+Saving a lesson offers a download of the current work. Personal library previews can download a
+previously saved version. **Мои задачи → На устройстве** previews a selected file and adds it as
+an independent saved version after confirmation. The file reader bounds the input to 4 MiB and
+validates the document and scene before presenting it. An equivalent saved version is reused.
+Installation writes only a named lesson record under a cross-tab lock where supported. The current
+draft stays in place through preview, cancellation, installation, and a failed write. The import
+and download run in the browser without an account or connection once Motion is loaded.
+
 ## Private account library
 
 `src/cloud/CloudLibrary.tsx` discovers the storage capability on enabled hosts and provides

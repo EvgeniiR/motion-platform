@@ -3,6 +3,7 @@ import {
   DRAFT_STORAGE_KEY,
   SAVED_LESSON_PREFIX,
   type LessonDocument,
+  installLessonFile,
   listLessons,
   loadLesson,
   readDraft,
@@ -160,6 +161,24 @@ describe('named lessons', () => {
     expect(loadLesson(first)).toEqual(draft);
     expect(loadLesson(second)).toEqual(nextVersion);
     expect(readDraft()).toBeUndefined();
+  });
+
+  it('installs a new file once and treats equivalent saved versions as the same lesson', async () => {
+    const draft = document('Урок, открытый на доске');
+    writeDraft(draft);
+    const lesson = document('Урок из файла');
+    const first = await installLessonFile(lesson);
+    const { title, ...reorderedLesson } = lesson.lesson;
+    const reordered: LessonDocument = { ...lesson, version: 1, lesson: { ...reorderedLesson, title } };
+    expect(await installLessonFile(reordered)).toEqual({ id: first.id, added: false });
+    expect(first.added).toBe(true);
+    const newer = { ...lesson, notes: [] };
+    const next = await installLessonFile(newer);
+    expect(next.added).toBe(true);
+    expect(next.id).not.toBe(first.id);
+    expect(loadLesson(first.id)).toEqual(lesson);
+    expect(loadLesson(next.id)).toEqual(newer);
+    expect(readDraft()).toEqual(draft);
   });
 
   it('reports unreadable entries, preserving their data and the rest of the library', () => {
