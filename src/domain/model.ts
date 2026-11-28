@@ -5,7 +5,26 @@ export type Environment = typeof environments[number]
 export const glyphs = ['cyclist', 'car', 'train', 'boat', 'raft', 'runner', 'hourHand', 'minuteHand', 'inlet', 'outlet', 'worker'] as const
 export type Glyph = typeof glyphs[number]
 export type Scalar = string | {param: string} | {op: 'add'|'sub'|'mul'|'div'; left: Scalar; right: Scalar}
-export interface Parameter {id: string; label: string; value: string; unit: string; given: boolean}
+export interface ParameterDomain {
+  min?: string
+  max?: string
+  minExclusive?: boolean
+  maxExclusive?: boolean
+}
+export interface Parameter {
+  id: string
+  label: string
+  value: string
+  unit: string
+  given: boolean
+  domain?: ParameterDomain
+}
+export interface Relation {
+  id: string
+  left: Scalar
+  right: Scalar
+  unit: string
+}
 export interface Landmark {id: string; label: string; at: Scalar; role?: 'bridgeStart' | 'bridgeEnd'}
 export type Trigger =
   | {kind: 'time'; minutes: Scalar}
@@ -33,6 +52,7 @@ export interface Scene {
   initialStock?: Scalar
 }
 export type Question =
+  | {kind: 'parameter'; paramId: string}
   | {kind: 'custom'; text: string}
   | {kind: 'catch'; firstId: string; secondId: string; afterStageId: string}
   | {kind: 'stockTarget'; target: Scalar}
@@ -51,6 +71,20 @@ export interface Lesson {
   scene: Scene
   question: Question
   observations?: Observation[]
+  relations?: Relation[]
+}
+
+/** Bounds and candidate are expressed in the original authored parameter unit. */
+export function containsParameterValue(domain: ParameterDomain | undefined, value: Rational): boolean {
+  if (domain?.min !== undefined) {
+    const comparison = value.cmp(domain.min)
+    if (comparison < 0 || (comparison === 0 && domain.minExclusive)) return false
+  }
+  if (domain?.max !== undefined) {
+    const comparison = value.cmp(domain.max)
+    if (comparison > 0 || (comparison === 0 && domain.maxExclusive)) return false
+  }
+  return true
 }
 
 export function parameterIds(value: Scalar): string[] {

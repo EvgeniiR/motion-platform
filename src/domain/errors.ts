@@ -6,6 +6,7 @@ const messages = {
   duplicate: ['Duplicate identifier', 'Идентификатор повторяется'],
   positive: ['Expected a positive value', 'Требуется положительное значение'],
   nonnegative: ['Expected a nonnegative value', 'Требуется неотрицательное значение'],
+  bounds: ['Invalid parameter interval', 'Проверьте границы допустимых значений'],
   stock: ['Initial volume exceeds capacity', 'Начальный объём превышает вместимость'],
   bridge: ['A rail bridge needs one start and one end at increasing coordinates', 'Для моста нужны две разные границы в порядке возрастания координат'],
   medium: ['Invalid value for the chosen environment', 'Значение не подходит для этой среды'],

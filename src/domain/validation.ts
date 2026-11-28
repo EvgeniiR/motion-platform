@@ -1,7 +1,7 @@
 import { DomainError, type DomainErrorCode } from './errors'
 import { environments, glyphs, isAccumulation, type Lesson, type Parameter, type Scalar } from './model'
 import { q } from './rational'
-import { resolveQuantity, sceneUnits } from './units'
+import { normalizeScalar, resolveQuantity, sceneUnits } from './units'
 
 export { DomainError, describeDomainError } from './errors'
 
@@ -62,6 +62,20 @@ function inspectScalar(value: unknown, path: string, ids: Set<string>, depth = 0
   inspectScalar(expr.right, path, ids, depth + 1)
 }
 
+function validateBounds(value: unknown, id: string): void {
+  const domain = record(value, id + '.domain')
+  const min = domain.min === undefined ? undefined : literal(domain.min, id + '.min')
+  const max = domain.max === undefined ? undefined : literal(domain.max, id + '.max')
+  for (const [exclusive, bound] of [['minExclusive', min], ['maxExclusive', max]] as const) {
+    const flag = domain[exclusive]
+    if (flag !== undefined && typeof flag !== 'boolean') fail('shape', id + '.' + exclusive)
+    if (flag && bound === undefined) fail('bounds', id)
+  }
+  if (min && max && (min.cmp(max) > 0 || (min.cmp(max) === 0 && (domain.minExclusive || domain.maxExclusive)))) {
+    fail('bounds', id)
+  }
+}
+
 /** Validate an authored lesson, including references and illustrative scalar values.
  * Dynamic stage ordering and reachability are checked by compileScene.
  */
@@ -77,6 +91,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     text(param.label, id + '.label')
     text(param.unit, id + '.unit', true)
     literal(param.value, id)
+    if (param.domain !== undefined) validateBounds(param.domain, id)
     if (typeof param.given !== 'boolean') fail('shape', id + '.given')
   }
   function scalar(value: unknown, path: string, unit: string) {
@@ -89,6 +104,21 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     }
   }
 
+  if (lesson.relations !== undefined) {
+    const relationIds = new Set<string>()
+    for (const item of list(lesson.relations, 'relations')) {
+      const relation = record(item, 'relation')
+      const id = unique(relation.id, 'relation.id', relationIds)
+      const unit = text(relation.unit, id + '.unit', true)
+      for (const side of ['left', 'right'] as const) {
+        const expression = relation[side]
+        inspectScalar(expression, id + '.' + side, parameterIds)
+        // Check dimensions without substituting the illustration. Even a zero
+        // denominator at the selected trial value can be meaningful in class.
+        normalizeScalar(expression, parameters as Parameter[], unit)
+      }
+    }
+  }
   const scene = record(lesson.scene, 'scene')
   const env = oneOf(scene.environment, environments, 'environment')
   const period = oneOf(scene.period, ['hour', 'minute'] as const, 'period')
@@ -178,7 +208,10 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     }
   }
   const question = record(lesson.question, 'question')
-  switch (oneOf(question.kind, ['catch','stockTarget','position','firstCoincidence','custom'], 'question.kind')) {
+  switch (oneOf(question.kind, ['catch','stockTarget','position','firstCoincidence','custom','parameter'], 'question.kind')) {
+    case 'parameter':
+      reference(question.paramId, 'question.paramId', parameterIds)
+      break
     case 'custom':
       text(question.text, 'question.text', true)
       break

@@ -6,14 +6,15 @@ import { describeDomainError } from '../domain/validation'
 import { Choice, Field, ScalarField, TextField } from './Fields'
 import { defaultGlyph, environmentLabels, glyphLabels, newId } from './labels'
 import { Dialog, Icon } from './ui'
+import { ParameterDomainFields, ParameterTargetField, RelationFields } from './RelationFields'
 
-const sections = ['Сцена', 'Участники', 'Отметки', 'Величины', 'Вопрос'] as const
+const sections = ['Сцена', 'Участники', 'Отметки', 'Величины', 'Равенства', 'Вопрос'] as const
 type Section = typeof sections[number]
 const triggerNames: Record<Trigger['kind'], string> = {
   time: 'В заданный момент', reaches: 'При достижении отметки', distance: 'После пройденного пути',
 }
 const questionNames: Record<Question['kind'], string> = {
-  position: 'Положение в заданный момент', catch: 'Встреча после начала этапа',
+  parameter: 'Значение величины', position: 'Положение в заданный момент', catch: 'Встреча после начала этапа',
   stockTarget: 'Достижение заданного объёма / работы', firstCoincidence: 'Первая встреча после заданного времени', custom: 'Свой вопрос',
 }
 
@@ -132,13 +133,18 @@ export function Settings({ lesson, initialActor, initialSection, isNew, onClose,
         {section === 'Величины' && <>
           {draft.parameters.map((p,i) => <fieldset key={p.id} data-testid={'parameter-'+p.id} className="wb-group"><legend>{p.label || 'Величина'}</legend>
             <TextField label="Название величины" value={p.label} set={v => update(n => { n.parameters[i].label=v })}/>
-            <div className="wb-fields"><TextField label="Значение" value={p.value} set={v => update(n => { n.parameters[i].value=v })}/>
+            <div className="wb-fields"><TextField label={p.given ? "Значение" : "Пробное значение для сцены"} value={p.value} set={v => update(n => { n.parameters[i].value=v })}/>
               <TextField label="Единица" required={false} value={p.unit} set={v => update(n => { n.parameters[i].unit=v })}/></div>
+            <ParameterDomainFields parameter={p} set={domain => update(n => {
+              if (domain) n.parameters[i].domain = domain
+              else delete n.parameters[i].domain
+            })}/>
             <div className="wb-actions"><label className="wb-check"><input type="checkbox" checked={p.given} onChange={e => update(n => { n.parameters[i].given=e.target.checked })}/>Дано в условии</label>
               <button type="button" className="wb-text" onClick={() => update(n => { n.parameters.splice(i,1) })}><Icon name="trash"/>Удалить величину</button></div>
           </fieldset>)}
           <button type="button" className="wb-secondary" onClick={() => update(n => n.parameters.push({ id:newId('p'), label:'Величина '+(n.parameters.length+1), value:'1', unit:scene.unit, given:true }))}><Icon name="plus"/>Добавить величину</button>
         </>}
+        {section === 'Равенства' && <RelationFields lesson={draft} set={relations => update(n => { n.relations = relations })}/>}
         {section === 'Вопрос' && <QuestionFields draft={draft} set={q => update(n => { n.question=q })}/>}
       </div>
       {error && <div role="alert" className="wb-error">{error}</div>}
@@ -153,6 +159,7 @@ function QuestionFields({ draft, set }: { draft: Lesson; set: (q: Question) => v
   const first = actors[0]?.[0] ?? ''
   const second = actors[1]?.[0] ?? first
   function defaultQuestion(kind: string) {
+    if (kind === 'parameter') set({kind, paramId: (draft.parameters.find(p => !p.given) ?? draft.parameters[0])?.id ?? ''})
     if (kind === 'custom') set({kind, text:''})
     if (kind === 'position') set({kind, actorId:first, minutes:'0'})
     if (kind === 'catch') set({kind, firstId:first, secondId:second, afterStageId:draft.scene.actors.find(a => a.id === second)?.stages[0]?.id ?? ''})
@@ -161,6 +168,7 @@ function QuestionFields({ draft, set }: { draft: Lesson; set: (q: Question) => v
   }
   return <div className="wb-fields">
     <Choice label="Что найти" value={q.kind} set={defaultQuestion} options={Object.entries(questionNames)}/>
+    {q.kind === 'parameter' && <ParameterTargetField lesson={draft} value={q.paramId} set={paramId => set({...q, paramId})}/>}
     {q.kind === 'custom' && <Field label="Текст вопроса"><textarea rows={3} value={q.text} onChange={e => set({...q,text:e.target.value})}/></Field>}
     {q.kind === 'position' && <><Choice label="Участник" value={q.actorId} options={actors} set={v => set({...q,actorId:v})}/>
       <ScalarField label="Момент, мин" value={q.minutes} parameters={draft.parameters} set={v => set({...q,minutes:v})}/></>}
