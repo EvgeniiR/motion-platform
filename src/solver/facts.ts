@@ -1,4 +1,4 @@
-import type { Lesson, Parameter, Scalar } from '../domain/model';
+import { parameterDomain, type Lesson, type Parameter, type Scalar } from '../domain/model';
 import { displayUnit, normalizeScalar } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import type { MethodEvidence } from './evidence';
@@ -12,7 +12,7 @@ export class Contradiction extends Error {}
 
 // Only disclosed values cross this boundary. A free symbol never carries a sample value.
 export interface Problem {
-  parameters: { id: string; label: string; unit: string; value?: Rational; domain?: Parameter['domain'] }[];
+  parameters: { id: string; label: string; unit: string; value?: Rational; domain?: Parameter['domain']; role?: Parameter['role'] }[];
   scene: Lesson['scene'];
   question: Lesson['question'];
   observations?: Lesson['observations'];
@@ -23,7 +23,7 @@ export interface Problem {
 
 export function project(lesson: Lesson): Problem {
   const parameters = lesson.parameters.map(p => ({
-    id: p.id, label: p.label, unit: p.unit, domain: p.domain, value: p.given ? q(p.value) : undefined,
+    id: p.id, label: p.label, unit: p.unit, role: p.role, domain: parameterDomain(p), value: p.given ? q(p.value) : undefined,
   }));
   return { parameters, scene: lesson.scene, question: lesson.question, observations: lesson.observations ?? [], relations: lesson.relations ?? [] };
 }

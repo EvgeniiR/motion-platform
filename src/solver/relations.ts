@@ -29,7 +29,10 @@ export function checkDomains(problem: Problem) {
     const limits: string[] = [];
     if (bound.min !== undefined) limits.push('x ' + (bound.minExclusive ? '> ' : '≥ ') + format(q(bound.min)));
     if (bound.max !== undefined) limits.push('x ' + (bound.maxExclusive ? '< ' : '≤ ') + format(q(bound.max)));
-    throw new Contradiction(parameter.label + ' = ' + format(value.constant) + ' выходит за заданные границы (' + limits.join(', ') + ').');
+    const quantity = parameter.label + ' = ' + format(value.constant) + (parameter.unit ? ' ' + unitName(parameter.unit) : '');
+    const why = parameter.role === 'duration' && value.constant.cmp(0) < 0
+      ? 'Длительность не может быть отрицательной.' : 'Значение выходит за заданные границы.';
+    throw new Contradiction(quantity + '. ' + why + ' Требуется ' + limits.join(', ') + '.');
   }
 }
 
@@ -82,8 +85,10 @@ function narrowBounds(problem: Problem, bindings: Map<string, Linear>, steps: St
     const d: Parameter['domain'] = p.domain;
     if (d.min === undefined || d.max === undefined) continue;
     const order = q(d.min).cmp(d.max);
-    if (order > 0 || (order === 0 && (d.minExclusive || d.maxExclusive)))
-      throw new Contradiction('Из равенств и границ величины «' + p.label + '» получается пустой промежуток.');
+    if (order > 0 || (order === 0 && (d.minExclusive || d.maxExclusive))) {
+      const why = p.role === 'duration' ? ' Длительность не может быть отрицательной.' : '';
+      throw new Contradiction('Из равенств и границ величины «' + p.label + '» получается пустой промежуток.' + why);
+    }
     if (order === 0 && rawParameter(problem, p.id).terms.size) {
       impose(rawParameter(problem, p.id).minus(number(d.min)), bindings, 'Границы величины «' + p.label + '»');
       steps.push({ title: 'Совмещаем границы', body: 'Нижняя и верхняя границы совпадают. ' + p.label + ' = ' + format(q(d.min)) + '.' });
