@@ -1,5 +1,5 @@
 import { DomainError } from './errors'
-import { isLinearRoute, minutesPerPeriod, type GraphSegment, type Lesson, type Scalar, type Scene, type Stage } from './model'
+import { isLinearRoute, minutesPerPeriod, type GraphSegment, type Lesson, type Observation, type Scalar, type Scene, type Stage } from './model'
 import { q } from './rational'
 
 export function graphShoreRate(graph: GraphSegment, start: string, period: Scene['period']) {
@@ -54,4 +54,15 @@ export function projectGraphMotion(lesson: Lesson): Lesson {
   const scene = lesson.scene
   return {...lesson, scene:{...scene, actors:scene.actors.map(actor => ({...actor, stages:actor.stages.map(stage =>
     stage.graph ? {...stage, rate:graphStageRate(scene, stage)} : stage)}))}}
+}
+
+/** These constraints are a projection of the declared graph, never separate
+ * observations in the saved document. Interior joins already share a value. */
+export function graphAnchorReadings(scene: Scene): Observation[] {
+  return scene.actors.flatMap(actor => actor.stages.flatMap((stage,index) => {
+    const g = stage.graph
+    if (!g || actor.stages[index - 1]?.graph?.quantity === g.quantity ||
+        stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string') return []
+    return [{id:stage.id, minutes:stage.start.minutes, value:g.from, quantity:{kind:g.quantity, actorId:actor.id}}]
+  }))
 }

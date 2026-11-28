@@ -74,6 +74,9 @@ export function IllustrationNotice({lesson, simulation}: {lesson: Lesson; simula
       if (issue.kind === 'domain') {
         const parameter = lesson.parameters.find(p => p.id === issue.id)!
         label = parameter.label + ' вне допустимых границ.'
+      } else if (issue.kind === 'graph') {
+        const actor = lesson.scene.actors.find(a => a.stages.some(s => s.id === issue.id))
+        label = 'Пробное движение участника «' + (actor?.name ?? '') + '» расходится с вершиной заданного графика.'
       } else if (issue.kind === 'eventFact') {
         const index = lesson.eventFacts!.findIndex(fact => fact.id === issue.id) + 1
         label = 'Измерение по этапам ' + index + ' расходится с движением на сцене.'

@@ -1,3 +1,4 @@
+import { graphAnchorReadings } from './graphSegment'
 import { eventFactReading } from './eventFacts'
 import { containsParameterValue, parameterDomain, type Lesson } from './model'
 import { q } from './rational'
@@ -5,7 +6,7 @@ import type { Simulation } from './simulation'
 import { resolveQuantity } from './units'
 
 export type IllustrationIssue = {
-  kind: 'domain' | 'relation' | 'undefinedRelation' | 'observation' | 'eventFact'
+  kind: 'domain' | 'relation' | 'undefinedRelation' | 'observation' | 'eventFact' | 'graph'
   id: string
 }
 
@@ -38,6 +39,13 @@ export function illustrationIssues(lesson: Lesson, simulation: Simulation): Illu
     if (!measured || measured.cmp(observation.value) !== 0) {
       issues.push({kind: 'observation', id: observation.id})
     }
+  }
+  for (const anchor of graphAnchorReadings(lesson.scene)) {
+    if (q(anchor.minutes).cmp(simulation.duration) > 0 || anchor.quantity.kind === 'stock') continue
+    const {actorId, kind} = anchor.quantity
+    const reading = simulation.stateAt(anchor.minutes).actors.find(a => a.id === actorId)?.[kind]
+    if (reading?.cmp(anchor.value) !== 0 || !simulation.events.some(e => e.stageId === anchor.id))
+      issues.push({kind:'graph', id:anchor.id})
   }
   for (const fact of lesson.eventFacts ?? []) {
     const {actual, expected} = eventFactReading(lesson, simulation, fact)

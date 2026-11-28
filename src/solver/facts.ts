@@ -1,3 +1,4 @@
+import { graphAnchorReadings } from '../domain/graphSegment';
 import { parameterDomain, type Lesson, type Parameter, type Scalar } from '../domain/model';
 import { displayUnit, normalizeScalar } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
@@ -17,6 +18,7 @@ export interface Problem {
   question: Lesson['question'];
   eventFacts?: Lesson['eventFacts'];
   observations?: Lesson['observations'];
+  graphAnchors?: Lesson['observations'];
   relations?: Lesson['relations'];
   substitutions?: ReadonlyMap<string, Linear>;
   observationSteps?: Step[];
@@ -26,7 +28,7 @@ export function project(lesson: Lesson): Problem {
   const parameters = lesson.parameters.map(p => ({
     id: p.id, label: p.label, unit: p.unit, role: p.role, domain: parameterDomain(p), value: p.given ? q(p.value) : undefined,
   }));
-  return { parameters, scene: lesson.scene, question: lesson.question, eventFacts: lesson.eventFacts, observations: lesson.observations ?? [], relations: lesson.relations ?? [] };
+  return { parameters, graphAnchors:graphAnchorReadings(lesson.scene), scene: lesson.scene, question: lesson.question, eventFacts: lesson.eventFacts, observations: lesson.observations ?? [], relations: lesson.relations ?? [] };
 }
 
 export class Linear {

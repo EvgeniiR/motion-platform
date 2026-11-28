@@ -117,7 +117,7 @@ function checkTimes(problem: Problem, observations: Observation[]) {
   const duration = q(problem.scene.duration)
   for (const reading of observations) {
     const time = q(reading.minutes)
-    if (time.cmp(0) < 0 || time.cmp(duration) > 0) throw new Contradiction('Время измерения выходит за пределы сцены.')
+    if (time.cmp(0) < 0 || (time.cmp(duration) > 0 && !problem.graphAnchors?.includes(reading))) throw new Contradiction('Время измерения выходит за пределы сцены.')
     const quantity = reading.quantity
     const key = JSON.stringify([quantity.kind, quantity.kind === 'stock' ? null : quantity.actorId, time.toString()])
     const value = q(reading.value)
@@ -154,7 +154,7 @@ function graphStep(problem: Problem, proof: Premises, observations: Observation[
 }
 
 export function reduceObservations(problem: Problem): Problem {
-  const observations = problem.observations ?? []
+  const observations = [...(problem.observations ?? []), ...(problem.graphAnchors ?? [])]
   if (!observations.length) return problem
   checkTimes(problem, observations)
   const bindings = new Map<string, Linear>(problem.substitutions)
@@ -168,6 +168,7 @@ export function reduceObservations(problem: Problem): Problem {
     const previousRank = bindings.size
     let limitation: Unproved | undefined
     for (const reading of pending) {
+      const graphicalAnchor = problem.graphAnchors?.includes(reading)
       const description = readingName(reading, problem)
       const value = q(reading.value)
       let expression: Linear
@@ -179,10 +180,13 @@ export function reduceObservations(problem: Problem): Problem {
         limitation = error
         continue
       }
+      // A graph's anchor adds an equation only when it contributes new information.
+      // Its interval slopes already follow from the stored vertices.
+      if (graphicalAnchor && !expression.terms.size && expression.constant.cmp(value) === 0) continue
       impose(expression.minus(number(value)), bindings, description)
       const lengthStep = trainLengthStep(projected, proof, reading, q(reading.minutes))
       if (lengthStep) steps.push(lengthStep)
-      else steps.push({ title: 'Измерение в условии',
+      else steps.push({ title: graphicalAnchor ? 'Вершина заданного графика' : 'Измерение в условии',
         body: description + (reading.quantity.kind === 'leftEnd' ? '. Из координаты правого конца вычитаем длину поезда. ' : '. Подставляем время в закон этапа. ')
           + label(expression, problem) + ' = ' + format(value) + ' ' + unitName(problem.scene.unit) + '.' })
     }
@@ -196,7 +200,7 @@ export function reduceObservations(problem: Problem): Problem {
     steps.push({ title: 'Из уравнений по измерениям', ...(established && {established}),
       body: parameter.label + ' = ' + label(binding, problem) + (parameter.unit ? ' (' + unitName(parameter.unit) + ')' : '') + '.' })
   }
-  const graphical = graphStep(problem, proof, observations)
+  const graphical = graphStep(problem, proof, problem.observations ?? [])
   if (graphical) steps.push(graphical)
   return { ...problem, substitutions: bindings, observationSteps: steps }
 }

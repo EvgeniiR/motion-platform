@@ -5,6 +5,7 @@ import { q } from '../domain/rational';
 import { impose, reduceObservations } from '../observations/equations';
 import { label } from './answers';
 import { Contradiction, format, type Linear, number, type Problem, rawParameter, rawReader, reader, type Step, unitName, Unproved } from './facts';
+import { graphPathRoots } from './graphPath';
 import { eventEquation } from './eventEquations';
 import { expressionText, introduce, symbolFor } from './notation';
 import { polynomialRoots, type RootSet } from './polynomial';
@@ -208,6 +209,16 @@ export function reduceGivens(problem: Problem): Reduction {
       if (!(error instanceof Unproved)) throw error;
       limitation = error;
     }
+  }
+  try {
+    const roots = graphPathRoots(projected);
+    if (roots) {
+      projected.observationSteps.push({title:'Путь и направление движения', body:roots.explanation});
+      return {problem:projected, roots};
+    }
+  } catch (error) {
+    if (!(error instanceof Unproved)) throw error;
+    limitation = error;
   }
   return { problem: projected, limitation };
 }
