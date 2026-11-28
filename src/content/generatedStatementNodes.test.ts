@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { createTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
+import { solve } from '../solver/solve'
 import { catalog, generateStatement } from './catalog'
 import { generatedStatementNodes } from './generatedStatementNodes'
 import { generateStatementQuestion } from './statement'
@@ -142,6 +144,22 @@ describe('editing an automatic statement', () => {
     expect(result.text).toContain('[ссылка недоступна]')
     expect(result.text).not.toContain('3:00')
     expect(result.text).not.toContain('199')
+  })
+
+  it('retains the question through a public copy, unit changes and a change of target', () => {
+    const task = lesson('river-raft-gap')
+    const statement = linked(task)
+    const doc = openTaskCopy(createTaskSnapshot({version: 3, lesson: task, statement, notes: []}))
+    expect(doc.statement?.nodes.at(-1)).toMatchObject({kind: 'reference', reference: {kind: 'question'}})
+    expect(resolveStatement(doc).text).toContain('через 1 ч от начала отсчёта')
+    const reading = doc.lesson.parameters.find(parameter => parameter.id === 'reading')!
+    reading.unit = 'min'
+    reading.value = '90'
+    expect(resolveStatement(doc).text).toContain('через 90 мин от начала отсчёта')
+    expect(solve(doc.lesson)).toMatchObject({status: 'solved', answer: '4 км'})
+    doc.lesson.question = {kind: 'arrival', actorId: 'boat', markId: 'upper', afterMinutes: '10'}
+    expect(resolveStatement(doc).text).toContain('достигнет отметки «Верхняя пристань»')
+    expect(resolveStatement(doc).text).toContain('строго после момента 10 мин')
   })
 
   it('keeps custom question text and its whitespace verbatim', () => {

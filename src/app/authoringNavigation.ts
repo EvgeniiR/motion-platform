@@ -1,4 +1,4 @@
-import { parameterIds, type Lesson, type Parameter, type Scalar } from '../domain/model'
+import { isCyclic, parameterIds, type Lesson, type Parameter, type Scalar } from '../domain/model'
 import { workerForOrderRate } from '../domain/workRate'
 import { DomainError } from '../domain/errors'
 
@@ -59,12 +59,12 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
   })
   if (question.kind === 'parameter' && question.paramId === id)
     uses.push({section: 'Вопрос', path: 'question.paramId', label: 'Искомая величина'})
-  if (question.kind === 'position') add(question.minutes, 'Вопрос', 'question.minutes', 'Вопрос · момент времени')
+  if ('minutes' in question) add(question.minutes, 'Вопрос', 'question.minutes', 'Вопрос · момент времени')
   if (question.kind === 'stockTarget') add(question.target, 'Вопрос', 'question.target', 'Вопрос · целевое количество')
-  if (question.kind === 'firstCoincidence') {
+  if ('afterMinutes' in question)
     add(question.afterMinutes, 'Вопрос', 'question.afterMinutes', 'Вопрос · начало отсчёта')
-    add(question.separation, 'Вопрос', 'question.separation', 'Вопрос · расстояние по дуге')
-  }
+  if (question.kind === 'firstCoincidence')
+    add(question.separation, 'Вопрос', 'question.separation', isCyclic(scene.environment) ? 'Вопрос · расстояние по дуге' : 'Вопрос · расстояние между участниками')
   return uses
 }
 
