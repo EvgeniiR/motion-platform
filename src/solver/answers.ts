@@ -199,7 +199,7 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     if (gap.cmp(0) === 0 && rate.cmp(0) === 0) return continuousMatch(start, steps);
     const wait = rate.cmp(0) === 0 ? undefined : gap.div(rate).mul(proof.period);
     const time = wait === undefined ? undefined : start.add(wait);
-    steps.push({ title: 'Относительная скорость', moment:{minutes:start.toString(), caption:'Расстояние в начале этапа'}, body: 'Вычитаем скорости. (' + label(right.rate, problem) + ') − (' + label(left.rate, problem) + ') = ' + format(rate) + ' ' + rateUnit + '. На ' + format(start) + '-й минуте ' + 'расстояние между участниками равно ' + format(gap.abs()) + ' ' + unit + '.' });
+    steps.push({ title: 'Относительная скорость', moment:{minutes:start.toString(), caption:'Расстояние в начале этапа'}, body: '(' + label(right.rate, problem) + ') − (' + label(left.rate, problem) + ') = ' + format(rate) + ' ' + rateUnit + '. На ' + format(start) + '-й минуте между участниками ' + format(gap.abs()) + ' ' + unit + '.' });
     if (!time || !wait || wait.cmp(0) <= 0 || (interval.end && time.cmp(interval.end) > 0)) {
       let explanation: string;
       if (rate.cmp(0) === 0) explanation = 'Скорости равны, поэтому исходное расстояние между участниками сохраняется.';
@@ -219,7 +219,7 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     let answer = format(time) + ' мин от начала';
     if (question.kind === 'catch') {
       const location = at(left, time.sub(interval.start), proof).exact();
-      steps.push({ title: 'Место встречи', moment, body: 'К координате участника «' + left.actor.name + '» прибавляем его перемещение. ' + label(left.position, problem) + ' + (' + label(left.rate, problem) + ') × ' + durationFactor(time.sub(interval.start), proof) + ' = ' + format(location) + ' ' + unit + '.' });
+      steps.push({ title: 'Место встречи', moment, body: 'Для участника «' + left.actor.name + '» складываем координату и перемещение. ' + label(left.position, problem) + ' + (' + label(left.rate, problem) + ') × ' + durationFactor(time.sub(interval.start), proof) + ' = ' + format(location) + ' ' + unit + '.' });
       answer += ', на отметке ' + format(location) + ' ' + unit;
       const evidence = pursuitEvidence(proof, question, interval, after, time, unit);
       return { status: 'solved', answer, steps, moment, ...(evidence && {evidence}) };

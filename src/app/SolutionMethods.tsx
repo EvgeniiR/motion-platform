@@ -209,7 +209,10 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
         })}</div>
       </div>}
     <div className="cp-evidence-reading"><p>{routeReading[evidence.quantity]}</p>
-      {method === 'graph' && <p>Между соседними точками величина меняется равномерно.{target !== undefined && ' Пересечения с уровнем ' + n(target) + ' ' + unit + ' отмечают моменты, когда выполнено условие.'}</p>}
+      {method === 'graph' && <p>{evidence.quantity === 'landmarkOffset'
+        ? 'Прибытие видно там, где линия подходит к нулю. Горизонтальный участок на нуле означает стоянку у отметки. Считаем каждое прибытие один раз.'
+        : target !== undefined ? 'Ищем точки на уровне ' + n(target) + ' ' + unit + ' после указанного в вопросе момента и считаем их по порядку.'
+        : 'Между соседними точками величина меняется равномерно. Значение в заданный момент читаем по вертикальной оси.'}</p>}
       <p>{last.caption} · {reading}.</p></div>
   </div>
 }
@@ -217,7 +220,11 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
 export function VerifiedFigure({method, result, duration, onSeek, onReplayProof}: Props & {method: 'table' | 'graph'}) {
   const evidence = result.status === 'solved' ? result.evidence : undefined
   if (!evidence) return null
-  const props = {duration, onSeek, onReplayProof}
+  const marked = result.steps.flatMap(step => step.moment?.markId ? [step.moment] : [])
+  const props = {duration, onSeek, onReplayProof:onReplayProof && ((cue:ProofMoment) => {
+    const event = marked.find(moment => moment.minutes === cue.minutes && moment.caption === cue.caption)
+    onReplayProof(event && !cue.markId ? {...cue, markId:event.markId} : cue)
+  })}
   if (evidence.kind === 'trainPassage') return <TrainTable evidence={evidence} {...props}/>
   if (evidence.kind === 'route') return <RouteFigure method={method} evidence={evidence} {...props}/>
   return method === 'table' ? <ProofTable evidence={evidence} {...props}/> : <ProofGraph evidence={evidence} {...props}/>

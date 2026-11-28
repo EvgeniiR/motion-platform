@@ -1,0 +1,23 @@
+import { expect, test } from '@playwright/test'
+
+test('the return to the checkpoint is the same proved event in the table, graph and scene', async ({page}) => {
+  await page.goto('/motion/?lesson=road-second-checkpoint')
+  await page.getByRole('button',{name:'Открыть урок',exact:true}).click()
+  await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
+  const reader = page.getByRole('region',{name:'Автоматический разбор'})
+  const timeline = page.getByRole('slider',{name:'Шкала времени'})
+  await reader.getByRole('button',{name:'Таблица',exact:true}).click()
+  const lastRow = reader.getByRole('row').last()
+  await expect(lastRow).toHaveAttribute('data-time','48')
+  await expect(lastRow.getByRole('cell')).toHaveText('0')
+  await expect(timeline).toHaveAttribute('aria-valuetext','0 мин')
+  await reader.getByRole('button',{name:'График',exact:true}).click()
+  const plot = reader.getByRole('img',{name:'Графическое решение'})
+  await expect(plot.locator('[data-knot-time="15"]')).toHaveCount(1)
+  await expect(plot.locator('[data-knot-time="48"]')).toHaveCount(1)
+  await reader.getByRole('button',{name:/Показать на сцене · 48 мин · Прибытие № 2/}).click()
+  await expect(timeline).toHaveAttribute('aria-valuetext','48 мин')
+  const scene = page.getByTestId('scene-view')
+  await expect(scene.locator('[data-proof-time]')).toContainText('Прибытие № 2')
+  await expect(scene.locator('[data-proof-landmark]')).toHaveCount(1)
+})

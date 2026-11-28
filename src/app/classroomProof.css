@@ -123,3 +123,8 @@
 .cp-entry-actions { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; }
 .cp-entry-actions .wb-text { min-height:44px; }
 .cp-mobile-entry .wb-primary { flex:1; }
+
+@media(max-width:550px) {
+  .cp-header .cp-methods button { padding-inline:.45rem; }
+  .cp-whole li { padding:.65rem 0; }
+}
