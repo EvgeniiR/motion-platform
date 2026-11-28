@@ -69,12 +69,16 @@ export interface Observation {
   minutes: string
   value: string
 }
+export type EventFact =
+  | {id: string; kind: 'elapsed'; fromStageId: string; toStageId: string; minutes: Scalar}
+  | {id: string; kind: 'distanceAtStage'; stageId: string; actorId: string; distance: Scalar}
 export interface Lesson {
   id: string
   title: string
   parameters: Parameter[]
   scene: Scene
   question: Question
+  eventFacts?: EventFact[]
   observations?: Observation[]
   relations?: Relation[]
 }

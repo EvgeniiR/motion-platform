@@ -202,6 +202,23 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       }
     }
   }
+  if (lesson.eventFacts !== undefined) {
+    const ids = new Set<string>()
+    for (const item of list(lesson.eventFacts, 'eventFacts')) {
+      const fact = record(item, 'eventFact')
+      const id = unique(fact.id, 'eventFact.id', ids)
+      const kind = oneOf(fact.kind, ['elapsed', 'distanceAtStage'] as const, id + '.kind')
+      if (kind === 'elapsed') {
+        reference(fact.fromStageId, id + '.fromStageId', stages)
+        reference(fact.toStageId, id + '.toStageId', stages)
+        if (scalar(fact.minutes, id + '.minutes', units.time).cmp(0) < 0) fail('nonnegative', id + '.minutes')
+      } else {
+        reference(fact.stageId, id + '.stageId', stages)
+        reference(fact.actorId, id + '.actorId', actorIds)
+        if (scalar(fact.distance, id + '.distance', units.quantity).cmp(0) < 0) fail('nonnegative', id + '.distance')
+      }
+    }
+  }
   if (lesson.observations !== undefined) {
     const observationIds = new Set<string>()
     for (const item of list(lesson.observations, 'observations')) {

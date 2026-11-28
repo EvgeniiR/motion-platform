@@ -1,6 +1,6 @@
 import {
   containsParameterValue, parameterDomain,
-  type Lesson, type Observation, type Parameter, type Question, type Scalar, type Scene, type Trigger,
+  type EventFact, type Lesson, type Observation, type Parameter, type Question, type Scalar, type Scene, type Trigger,
 } from '../domain/model';
 import type { LinkedStatement } from '../content/statementNodes';
 import { q } from '../domain/rational';
@@ -73,6 +73,12 @@ function question(input: Question): Question {
       ...(input.separation === undefined ? {} : { separation: scalar(input.separation) }),
     };
   }
+}
+
+function eventFact(fact: EventFact): EventFact {
+  return fact.kind === 'elapsed'
+    ? { id: fact.id, kind: fact.kind, fromStageId: fact.fromStageId, toStageId: fact.toStageId, minutes: scalar(fact.minutes) }
+    : { id: fact.id, kind: fact.kind, stageId: fact.stageId, actorId: fact.actorId, distance: scalar(fact.distance) };
 }
 
 function observation({ id, quantity, minutes, value }: Observation): Observation {
@@ -149,6 +155,7 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
       parameters: lesson.parameters.map(parameter),
       scene: scene(lesson.scene),
       question: question(lesson.question),
+      ...(lesson.eventFacts === undefined ? {} : { eventFacts: lesson.eventFacts.map(eventFact) }),
       ...(lesson.observations === undefined ? {} : { observations: lesson.observations.map(observation) }),
       ...(lesson.relations === undefined ? {} : {
         relations: lesson.relations.map(({ id, left, right, unit }) => ({ id, left: scalar(left), right: scalar(right), unit })),

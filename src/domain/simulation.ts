@@ -1,3 +1,4 @@
+import { observedStageIds } from './eventFacts'
 import { DomainError } from './errors'
 import { isAccumulation, isCyclic, minutesPerPeriod, shoreRate, type Lesson, type Scalar } from './model'
 import { q, type Rational, type RationalInput } from './rational'
@@ -13,6 +14,8 @@ export interface Frame {time: Rational; actors: ActorFrame[]; stock?: Rational}
 export interface Simulation {
   duration: Rational
   extent: Rational
+  /** Frames required by named stage observations, including starts beyond playback. */
+  observedFrames?: ReadonlyMap<string, Frame>
   events: SceneEvent[]
   /** Stages that can never start, including dependent successors. */
   unreached: readonly string[]
@@ -136,6 +139,8 @@ export function compileScene(lesson: Lesson): Simulation {
   let active = segment(initial)
   const segments: Segment[] = [active]
   const events: SceneEvent[] = []
+  const watched = new Set(lesson.eventFacts?.flatMap(observedStageIds))
+  const observedFrames = new Map<string, Frame>()
   const next = rules.map(() => 0)
   const lastSwitch = rules.map((): SceneEvent | undefined => undefined)
   while (true) {
@@ -165,6 +170,7 @@ export function compileScene(lesson: Lesson): Simulation {
       frame.actors[i].rate = rule.rate
       const event = {id: rule.id, actorId: frame.actors[i].id, stageId: rule.id, time: earliest}
       lastSwitch[i] = event
+      if (watched.has(rule.id)) observedFrames.set(rule.id, frame)
       if (earliest.cmp(duration) <= 0) events.push(event)
     }
     active = segment(frame)
@@ -187,6 +193,7 @@ export function compileScene(lesson: Lesson): Simulation {
 
   return {
     duration, extent, events, knots,
+    ...(watched.size && {observedFrames}),
     unreached: rules.flatMap((stages, i) => stages.slice(next[i]).map(stage => stage.id)),
     stateAt(input: RationalInput): Frame {
       const time = q(input)
