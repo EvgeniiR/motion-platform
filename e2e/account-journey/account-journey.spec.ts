@@ -16,6 +16,10 @@ function library(page: Page) {
   return page.getByRole('dialog', libraryName)
 }
 
+function accessDialog(page: Page) {
+  return page.getByRole('dialog', { name: /^(Библиотека|Аккаунт Math Platform)$/ })
+}
+
 async function openAccount(page: Page) {
   await page.getByRole('button', libraryName).click()
   await library(page).getByRole('button', { name: 'Мои задачи', exact: true }).click()
@@ -25,27 +29,25 @@ async function openAccount(page: Page) {
 async function beginAtBoard(page: Page, origin: string) {
   await page.goto(origin + '/motion/')
   await openAccount(page)
-  await expect(library(page).getByRole('heading', signInHeading)).toBeVisible()
+  await expect(accessDialog(page).getByRole('heading', signInHeading)).toBeVisible()
 }
 
 async function register(page: Page, email: string, password: string) {
   await library(page).getByRole('button', { name: 'Создать аккаунт', exact: true }).click()
-  await library(page).getByLabel('Почта', { exact: true }).fill(email)
-  await library(page).getByLabel('Пароль', { exact: true }).fill(password)
+  await accessDialog(page).getByLabel('Почта', { exact: true }).fill(email)
+  await accessDialog(page).getByLabel('Пароль', { exact: true }).fill(password)
   await library(page).getByRole('button', { name: 'Отправить письмо', exact: true }).click()
-  await expect(library(page).getByRole('heading', sentHeading)).toBeVisible()
-  return library(page).getByRole('status').innerText()
+  await expect(accessDialog(page).getByRole('heading', sentHeading)).toBeVisible()
+  return accessDialog(page).getByRole('status').filter({ hasText: 'Откройте ссылку из письма.' }).innerText()
 }
 
 async function signIn(page: Page, email: string, password: string) {
-  await library(page).getByLabel('Почта', { exact: true }).fill(email)
-  await library(page).getByLabel('Пароль', { exact: true }).fill(password)
-  await library(page).getByRole('button', { name: 'Войти', exact: true }).click()
+  await accessDialog(page).getByLabel('Почта', { exact: true }).fill(email)
+  await accessDialog(page).getByLabel('Пароль', { exact: true }).fill(password)
+  await accessDialog(page).getByRole('button', { name: 'Войти', exact: true }).click()
 }
 
 async function followLetter(page: Page, link: URL) {
-  // A real page navigation also covers links opened while Motion is already loaded in that tab.
-  await page.goto('about:blank')
   try {
     await page.goto(link.href)
   } catch {
@@ -67,16 +69,16 @@ async function expectSignedOut(page: Page, origin: string) {
 }
 
 async function enterResetPassword(page: Page, password: string) {
-  await expect(library(page).getByRole('heading', resetHeading)).toBeVisible()
-  await library(page).getByLabel('Новый пароль', { exact: true }).fill(password)
-  await library(page).getByRole('button', { name: 'Сохранить пароль и войти', exact: true }).click()
+  await expect(accessDialog(page).getByRole('heading', resetHeading)).toBeVisible()
+  await accessDialog(page).getByLabel('Новый пароль', { exact: true }).fill(password)
+  await accessDialog(page).getByRole('button', { name: 'Сохранить пароль и войти', exact: true }).click()
 }
 
 async function requestRecovery(page: Page, email: string) {
-  await library(page).getByLabel('Почта', { exact: true }).fill(email)
-  await library(page).getByRole('button', { name: 'Отправить ссылку', exact: true }).click()
-  await expect(library(page).getByRole('heading', sentHeading)).toBeVisible()
-  return library(page).getByRole('status').innerText()
+  await accessDialog(page).getByLabel('Почта', { exact: true }).fill(email)
+  await accessDialog(page).getByRole('button', { name: 'Отправить ссылку', exact: true }).click()
+  await expect(accessDialog(page).getByRole('heading', sentHeading)).toBeVisible()
+  return accessDialog(page).getByRole('status').filter({ hasText: 'Откройте ссылку из письма.' }).innerText()
 }
 
 async function openNotebook(page: Page) {
@@ -87,7 +89,8 @@ async function openNotebook(page: Page) {
 
 async function assertStoredNote(page: Page, lesson: string, note: string) {
   await library(page).getByRole('button', editorButton).click()
-  await expect(page.getByRole('heading', { name: lesson, exact: true })).toBeVisible()
+  await expect(library(page)).toBeHidden()
+  await expect(page.getByRole('heading', { level: 1, name: lesson, exact: true })).toBeVisible()
   await expect(await openNotebook(page)).toHaveValue(note)
 }
 
@@ -114,8 +117,8 @@ test('confirms a registration in its original browser and recovers the saved dra
 
   const confirmation = takeLink(email, '/motion/', 'confirm', /Движение: подтвердите адрес/)
   await followLetter(page, confirmation)
-  await expect(library(page).getByRole('heading', { name: 'Подтвердите почту', exact: true })).toBeVisible()
-  await library(page).getByRole('button', { name: 'Подтвердить почту', exact: true }).click()
+  await expect(accessDialog(page).getByRole('heading', { name: 'Подтвердите почту', exact: true })).toBeVisible()
+  await accessDialog(page).getByRole('button', { name: 'Подтвердить почту', exact: true }).click()
   await expect(library(page).getByText(email, { exact: true })).toBeVisible()
   const uid = await accountId(page, origin)
   await library(page).getByRole('button', { name: 'Сохранить текущий урок как черновик', exact: true }).click()
@@ -140,20 +143,20 @@ test('confirms a registration in its original browser and recovers the saved dra
     takeLink(email, '/motion/', 'reset', /Движение: аккаунт уже существует/)
     await expectSignedOut(recoveryPage, origin)
 
-    await library(recoveryPage).getByRole('button', { name: 'Вернуться ко входу', exact: true }).click()
+    await accessDialog(recoveryPage).getByRole('button', { name: 'Вернуться ко входу', exact: true }).click()
     await library(recoveryPage).getByRole('button', { name: 'Забыли пароль?', exact: true }).click()
     const pendingRecovery = await requestRecovery(recoveryPage, email)
     const staleLink = takeLink(email, '/motion/', 'reset', /Движение: восстановление доступа/)
     await motionHost.expireLink(staleLink, 'reset')
     await followLetter(recoveryPage, staleLink)
     await enterResetPassword(recoveryPage, makeTestPassword())
-    await expect(library(recoveryPage).getByRole('heading', expiredHeading)).toBeVisible()
+    await expect(accessDialog(recoveryPage).getByRole('heading', expiredHeading)).toBeVisible()
 
-    await library(recoveryPage).getByRole('button', { name: 'Запросить новую ссылку', exact: true }).click()
+    await accessDialog(recoveryPage).getByRole('button', { name: 'Запросить новую ссылку', exact: true }).click()
     const unknownEmail = 'unknown-teacher@motion.example.test'
     expect(await requestRecovery(recoveryPage, unknownEmail)).toBe(pendingRecovery)
     takeLink(unknownEmail, '/motion/', 'reset', /Движение: задайте пароль/)
-    await library(recoveryPage).getByRole('button', { name: 'Запросить письмо ещё раз', exact: true }).click()
+    await accessDialog(recoveryPage).getByRole('button', { name: 'Запросить письмо ещё раз', exact: true }).click()
     await requestRecovery(recoveryPage, email)
     const renewal = takeLink(email, '/motion/', 'reset', /Движение: восстановление доступа/)
     await followLetter(recoveryPage, renewal)
@@ -170,13 +173,13 @@ test('confirms a registration in its original browser and recovers the saved dra
 
     await openAccount(recoveryPage)
     await library(recoveryPage).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
-    await expect(library(recoveryPage).getByRole('heading', signInHeading)).toBeVisible()
+    await expect(accessDialog(recoveryPage).getByRole('heading', signInHeading)).toBeVisible()
     await followLetter(recoveryPage, renewal)
     await enterResetPassword(recoveryPage, makeTestPassword())
-    await expect(library(recoveryPage).getByRole('heading', expiredHeading)).toBeVisible()
-    await library(recoveryPage).getByRole('button', { name: 'Вернуться ко входу', exact: true }).click()
+    await expect(accessDialog(recoveryPage).getByRole('heading', expiredHeading)).toBeVisible()
+    await accessDialog(recoveryPage).getByRole('button', { name: 'Вернуться ко входу', exact: true }).click()
     await signIn(recoveryPage, email, initialPassword)
-    await expect(library(recoveryPage).getByRole('alert')).toHaveText('Проверьте адрес почты и пароль.')
+    await expect(accessDialog(recoveryPage).getByRole('alert')).toHaveText('Проверьте адрес почты и пароль.')
     await signIn(recoveryPage, email, recoveredPassword)
     await expect(library(recoveryPage).getByRole('button', savedCard)).toBeVisible()
     expect(await accountId(recoveryPage, origin)).toBe(uid)
@@ -199,16 +202,16 @@ test('asks for a new password when a registration letter is opened in another br
   try {
     const reader = await fresh.newPage()
     await followLetter(reader, confirmation)
-    await library(reader).getByRole('button', { name: 'Подтвердить почту', exact: true }).click()
-    await expect(library(reader).getByText('Ссылка открыта в другом браузере.', { exact: false })).toBeVisible()
+    await accessDialog(reader).getByRole('button', { name: 'Подтвердить почту', exact: true }).click()
+    await expect(accessDialog(reader).getByText('Ссылка открыта в другом браузере.', { exact: false })).toBeVisible()
     await expectSignedOut(reader, origin)
     await enterResetPassword(reader, makeTestPassword())
     await expect(library(reader).getByText(email, { exact: true })).toBeVisible()
     await expectSignedOut(page, origin)
 
     await followLetter(page, confirmation)
-    await library(page).getByRole('button', { name: 'Подтвердить почту', exact: true }).click()
-    await expect(library(page).getByRole('heading', expiredHeading)).toBeVisible()
+    await accessDialog(page).getByRole('button', { name: 'Подтвердить почту', exact: true }).click()
+    await expect(accessDialog(page).getByRole('heading', expiredHeading)).toBeVisible()
   } finally {
     await fresh.close()
   }
@@ -242,7 +245,7 @@ test('preserves the legacy subject while a verified teacher changes the shared p
   await expect(library(page).getByText(email, { exact: true })).toBeVisible()
   await library(page).getByRole('button', { name: 'Изменить пароль', exact: true }).click()
   const current = library(page).getByLabel('Текущий пароль', { exact: true })
-  const next = library(page).getByLabel('Новый пароль', { exact: true })
+  const next = accessDialog(page).getByLabel('Новый пароль', { exact: true })
   const save = library(page).getByRole('button', { name: 'Сохранить новый пароль', exact: true })
   await current.fill(makeTestPassword())
   await next.fill(nextPassword)
@@ -322,7 +325,7 @@ test.describe('provider return', () => {
         await reader.getByRole('link', { name: 'Войти через Google', exact: true }).click()
         if (alert) {
           await expect(library(reader).getByRole('alert')).toHaveText(alert)
-          await expect(library(reader).getByRole('heading', signInHeading)).toBeVisible()
+          await expect(accessDialog(reader).getByRole('heading', signInHeading)).toBeVisible()
           await expectSignedOut(reader, origin)
         } else {
           await expect(library(reader).getByText(oauthTeacher, { exact: true })).toBeVisible()

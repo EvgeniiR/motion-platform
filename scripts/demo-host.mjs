@@ -79,10 +79,9 @@ async function start(stopping) {
     state = await openDemoState(dataDirectory);
     const { runtime, findByEmail, session } = local;
     const letters = [];
-    let captureConfirmation = true;
     const mailer = {
       async send(letter) {
-        if (captureConfirmation && letter.to === teacher) letters.push(letter);
+        if (letter.to === teacher) letters.push(letter);
       },
     };
     host = await local.createHost({ port, dataDir: state.dataDir, mailer });
@@ -97,7 +96,8 @@ async function start(stopping) {
     } else if (needsSamples) {
       seedCookie = await loginTeacher(app, headers, session.SESSION_COOKIE, state.fixture.password);
     }
-    captureConfirmation = false;
+    // The demo can receive the seed confirmation. Its public listener has no mailbox delivery.
+    app.mailer = null;
     letters.length = 0;
     if (seedCookie) {
       const seedHeaders = { ...headers, cookie: seedCookie };
