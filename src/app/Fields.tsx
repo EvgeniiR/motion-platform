@@ -15,7 +15,7 @@ export function TextField({ label, value, set, required = true }: {
 export function Choice({ label, value, set, options }: {
   label: string; value: string; set: (value: string) => void; options: readonly (readonly [string, string])[]
 }) {
-  return <Field label={label}><select value={value} onChange={e => set(e.target.value)}>
+  return <Field label={label}><select aria-label={label} value={value} onChange={e => set(e.target.value)}>
     {options.every(([id]) => id !== value) && <option value={value}>Выберите из списка</option>}
     {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
   </select></Field>

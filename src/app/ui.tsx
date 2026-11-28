@@ -14,14 +14,11 @@ const paths = {
   notes: 'M3 20l4-1L20 6l-3-3L4 16z M14 6l4 4',
   close: 'M6 6l12 12M6 18 18 6',
   plus: 'M12 4v16M4 12h16', trash: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
-  check: 'M4 12l5 5L20 6', right: 'M9 5l7 7-7 7', edit: 'M4 16L16 4l4 4L8 20H4z M13 7l4 4',
-  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 7v5l3 2',
+  check: 'M4 12l5 5L20 6', edit: 'M4 16L16 4l4 4L8 20H4z M13 7l4 4',
   layers: 'M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5',
   compass: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M16 8l-3 6-5 2 3-6z',
-  pin: 'M12 21s7-8 7-13a7 7 0 0 0-14 0c0 5 7 13 7 13z M12 6v.01',
   bulb: 'M9 17v-2a7 7 0 1 1 6 0v2z M9 20h6', undo: 'M8 5L3 10l5 5M4 10h10a6 6 0 0 1 0 12',
-  up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', file: 'M5 3h10l4 4v14H5zM14 3v5h5',
-  bookmark: 'M6 3h12v18l-6-4-6 4z',
+  file: 'M5 3h10l4 4v14H5zM14 3v5h5',
 } as const
 
 export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {
