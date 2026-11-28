@@ -131,4 +131,3 @@ export function premises(problem: Problem): Premises {
   intervals.push({ start: now, actors });
   return { intervals, starts, extent, period };
 }
-

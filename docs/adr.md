@@ -7,6 +7,9 @@ stereometry. Each application will open its own library and supply the actions, 
 status for its current lesson. Motion will use a separate schema in the existing PostgreSQL
 database for its lesson data.
 
+Motion implements its subject actions locally. Extracting a shared header requires both
+applications to adopt a common interface.
+
 A second account would make teachers register again to teach another subject. Sharing the
 existing lesson tables would give the teacher one active draft across both subjects. The
 stereometry library also selects tasks by figure and geometry method. A separate document

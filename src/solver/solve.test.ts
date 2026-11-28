@@ -162,4 +162,3 @@ describe('stage equations from stated facts', () => {
     expect(solve(problem).status).toBe('unsupported');
   });
 });
-

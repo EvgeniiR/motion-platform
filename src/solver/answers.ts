@@ -257,4 +257,3 @@ export function answer(problem: Problem, proof: Premises): Solution {
     case 'firstCoincidence': return meeting(problem, proof, question);
   }
 }
-

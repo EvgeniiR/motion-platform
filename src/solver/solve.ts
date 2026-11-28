@@ -174,4 +174,3 @@ export function solve(lesson: Lesson): Solution {
     return diagnose(error);
   }
 }
-
