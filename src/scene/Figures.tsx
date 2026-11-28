@@ -72,7 +72,7 @@ export function TrainBody({ width }: { width: number }) {
   </g>;
 }
 
-function Boat({ raft }: { raft: boolean }) {
+function Boat({ raft, wake }: { raft: boolean; wake: boolean }) {
   if (raft) return <>
     <path d="M-24-7 13-11l12 6-35 6Z" fill="#ab855d" stroke="#615642" strokeWidth="1.5" />
     <path d="m-23-6 36-4m-32 7 36-5m-30 8 36-5" stroke="#e2bf84" strokeWidth="1.8" />
@@ -85,7 +85,7 @@ function Boat({ raft }: { raft: boolean }) {
     <path d="m-12-12 4-14h16l8 14Z" fill="#f2e4c7" stroke={ink} strokeWidth="1.5"/>
     <path d="m-7-23-2 8h7v-8Zm8 0v8h10l-5-8Z" fill="#8faeb4"/>
     <path d="M-11-26H9m-12 0v-5m20 20v-5h7" fill="none" stroke={ink} strokeWidth="1.5"/>
-    <path d="M-28 2q13 3 23 0m9 3q12 1 20-2" fill="none" stroke="#f3f4de" strokeWidth="1.7"/>
+    {wake && <path d="M-29 1q-8 3-17 1m7 4q-9 1-14-1" fill="none" stroke="#f3f4de" strokeWidth="1.7"/>}
   </>;
 }
 
@@ -99,13 +99,13 @@ function Runner({ worker }: { worker: boolean }) {
   </>;
 }
 
-export const Figure = memo(function Figure({ glyph, touring = false }: { glyph: Glyph; touring?: boolean }) {
+export const Figure = memo(function Figure({ glyph, touring = false, wake = false }: { glyph: Glyph; touring?: boolean; wake?: boolean }) {
   let body;
   switch (glyph) {
     case 'cyclist': body = <Cyclist touring={touring}/>; break;
     case 'car': body = <Car/>; break;
     case 'train': body = <g transform="translate(-30)"><TrainBody width={60}/></g>; break;
-    case 'boat': case 'raft': body = <Boat raft={glyph === 'raft'}/>; break;
+    case 'boat': case 'raft': body = <Boat raft={glyph === 'raft'} wake={wake}/>; break;
     case 'worker': case 'runner': body = <Runner worker={glyph === 'worker'}/>; break;
     default: body = <path d="m0-23 9 12-9 11-9-11Z" fill="currentColor" stroke={ink}/>;
   }

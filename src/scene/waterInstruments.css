@@ -1,0 +1,89 @@
+.mp-water-instruments {
+  container-type: inline-size;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.mp-water-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .85rem;
+  padding: 2px .75rem;
+}
+.mp-water-bar .mp-scene-legend { border: 0; padding: 0; flex: 1 1 auto; }
+.mp-water-toggle, .mp-water-exact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 44px;
+  line-height: 1.2;
+  font-family: inherit;
+  font-size: .8125rem;
+  cursor: pointer;
+}
+.mp-water-toggle { margin-left: auto; border: 0; color: var(--teal); background: transparent; font-weight: 650; }
+.mp-water-toggle:hover, button.mp-water-actor:hover { background: var(--hover); }
+.mp-water-unit { margin-right: auto; font-size: .9rem; font-weight: 700; }
+.mp-water-exact { color: var(--muted); }
+.mp-water-exact input { accent-color: var(--teal); }
+.mp-water-instruments[data-open] .mp-water-toggle { margin-left: 0; }
+.mp-water-columns, .mp-water-row {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr .8fr 1fr;
+  align-items: center;
+  padding: .38rem .75rem;
+  gap: .25rem .7rem;
+  border-top: 1px solid var(--line);
+}
+.mp-water-columns { font-size: .75rem; color: var(--muted); background: var(--paper); }
+.mp-water-actor {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: 2px .45rem;
+  align-items: center;
+  align-content: center;
+  min-height: 44px;
+  border: 0;
+  padding: 2px .15rem;
+  background: transparent;
+  font: inherit;
+  font-size: .9375rem;
+  text-align: left;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+button.mp-water-actor { cursor: pointer; }
+.mp-water-actor .mp-scene-marker { width: 9px; }
+.mp-water-actor small { grid-column: 2; color: var(--muted); font-size: .75rem; }
+.mp-water-cell { min-width: 0; overflow-wrap: anywhere; }
+.mp-water-cell strong { font-size: 1.075rem; }
+.mp-water-direction { display: block; font-size: .75rem; color: var(--muted); }
+.mp-water-short-label { display: none; }
+.mp-water-cell-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.mp-tank-balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .3rem 1.6rem;
+  padding: .5rem 1rem;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: .85rem;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.mp-tank-balance > span { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: .4rem; }
+.mp-tank-balance strong { color: var(--ink); }
+.mp-tank-spill, .mp-tank-dry { color: var(--teal); font-weight: 650; }
+.mp-flow-exact { overflow-wrap: anywhere; }
+.mp-flow-exact summary { color: var(--ink); cursor: pointer; font-weight: 650; }
+@container (max-width: 31rem) {
+  .mp-water-columns { display: none; }
+  .mp-water-row { grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; }
+  .mp-water-actor { grid-column: 1 / -1; grid-template-columns: auto auto 1fr; }
+  .mp-water-actor small { grid-column: 3; }
+  .mp-water-short-label { display: block; font-size: .75rem; color: var(--muted); }
+  .mp-water-bar { gap: .15rem .5rem; }
+}

@@ -8,8 +8,14 @@ import { validateLesson } from './validation'
 export { resolveScalar } from './model'
 
 export interface SceneEvent {id: string; time: Rational; actorId: string; stageId: string}
-export interface ActorFrame {id: string; position: Rational; distance: Rational; rate: Rational; leftEnd?: Rational}
-export interface Frame {time: Rational; actors: ActorFrame[]; stock?: Rational}
+export type WaterMotion = 'waiting' | 'moored' | 'afloat'
+export interface ActorFrame {waterMotion?: WaterMotion; id: string; position: Rational; distance: Rational; rate: Rational; leftEnd?: Rational}
+export function velocityThroughWater(actor: ActorFrame, current: Rational): Rational | undefined {
+  return actor.waterMotion && actor.waterMotion !== 'waiting' ? actor.rate.sub(current) : undefined
+}
+
+export interface TankFlow { retained: Rational; overflow: Rational; dry: boolean }
+export interface Frame {time: Rational; actors: ActorFrame[]; stock?: Rational; tankFlow?: TankFlow; current?: Rational}
 export interface Simulation {
   duration: Rational
   extent: Rational
@@ -25,7 +31,7 @@ type RuleStart =
   | {kind: 'time'; time: Rational}
   | {kind: 'distance'; actor: number; target: Rational}
   | {kind: 'reaches'; actor: number; target: Rational}
-interface Rule {id: string; start: RuleStart; rate: Rational}
+interface Rule {id: string; start: RuleStart; rate: Rational; docked?: boolean}
 interface Segment {frame: Frame; netRate: Rational}
 const zero = q(0)
 
@@ -76,6 +82,7 @@ export function compileScene(lesson: Lesson): Simulation {
   const current = value(scene.current ?? '0', units.rate)
   const duration = q(scene.duration)
   const extent = value(scene.extent, units.quantity)
+  const water = scene.environment === 'river' || scene.environment === 'lake'
   const tank = scene.environment === 'tank'
   const sharedStock = isAccumulation(scene.environment)
   const circumference = isCyclic(scene.environment) ? extent : undefined
@@ -92,7 +99,7 @@ export function compileScene(lesson: Lesson): Simulation {
         ? {kind: 'distance', actor: ref, target: value(trigger.distance, units.quantity)}
         : {kind: 'reaches', actor: ref, target: marks.get(trigger.markId)!}
     }
-    return {id: stage.id, start, rate: shoreRate(scene.environment, value(stage.rate, units.rate), current, stage.docked)}
+    return {id: stage.id, start, docked: stage.docked, rate: shoreRate(scene.environment, value(stage.rate, units.rate), current, stage.docked)}
   }))
 
   function segment(frame: Frame): Segment {
@@ -105,11 +112,11 @@ export function compileScene(lesson: Lesson): Simulation {
     const elapsed = time.sub(from.time).div(period)
     const frame: Frame = {
       time,
+      ...(water && {current}),
       actors: from.actors.map(actor => {
         const change = actor.rate.mul(elapsed)
         return {
-          id: actor.id,
-          rate: actor.rate,
+          ...actor,
           position: actor.position.add(change),
           ...(actor.leftEnd === undefined ? {} : {leftEnd: actor.leftEnd.add(change)}),
           distance: actor.distance.add(change.abs()),
@@ -119,6 +126,15 @@ export function compileScene(lesson: Lesson): Simulation {
     if (from.stock !== undefined) {
       const stock = from.stock.add(start.netRate.mul(elapsed))
       frame.stock = tank ? bounded(stock, extent) : stock
+      if (tank) {
+        const spilling = frame.stock.cmp(extent) === 0 && start.netRate.cmp(0) > 0
+        const dry = frame.stock.cmp(0) === 0 && start.netRate.cmp(0) < 0
+        frame.tankFlow = {
+          retained: spilling || dry ? zero : start.netRate,
+          overflow: spilling ? start.netRate : zero,
+          dry,
+        }
+      }
     }
     return frame
   }
@@ -128,6 +144,7 @@ export function compileScene(lesson: Lesson): Simulation {
     actors: scene.actors.map(actor => {
       const position = value(actor.initial, units.quantity)
       const frame: ActorFrame = {id: actor.id, position, distance: zero, rate: zero}
+      if (water) frame.waterMotion = 'waiting'
       if (isMeasuredTrain(scene.environment, actor)) frame.leftEnd = trainLeftEnd(position, value(actor.length, units.quantity))
       return frame
     }),
@@ -163,6 +180,7 @@ export function compileScene(lesson: Lesson): Simulation {
         throw new DomainError('simultaneous', previous.stageId + ', ' + rule.id)
       }
       frame.actors[i].rate = rule.rate
+      if (water) frame.actors[i].waterMotion = rule.docked ? 'moored' : 'afloat'
       const event = {id: rule.id, actorId: frame.actors[i].id, stageId: rule.id, time: earliest}
       lastSwitch[i] = event
       if (earliest.cmp(duration) <= 0) events.push(event)

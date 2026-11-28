@@ -1,11 +1,11 @@
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { seriesColor } from './seriesColor';
 import type { ProofMoment } from '../solver/evidence';
-import { resolveQuantity, sceneUnits } from '../domain/units';
+import { resolveQuantity } from '../domain/units';
 import { memo, useId, useMemo } from 'react';
 import { type Actor, type Environment, type Lesson } from '../domain/model';
 import type { Rational } from '../domain/rational';
-import type { Frame, Simulation } from '../domain/simulation';
+import { velocityThroughWater, type Frame, type Simulation } from '../domain/simulation';
 import { LandmarkHandle, type LandmarkControls } from './LandmarkHandle';
 import { landmarkSource } from './landmarkEditing';
 import { Figure, TrainBody } from './Figures';
@@ -99,9 +99,13 @@ function MarkShape({ index, radius = 4 }: { index: number; radius?: number }) {
   return <rect x={-radius} y={-radius} width={radius*2} height={radius*2} rx="1"/>;
 }
 
-function Traveller({ actor, at, state, lane, axis, index, length, schematic, width, pick, labelScale }: { labelScale: number; actor: Actor; at: number; state: Frame['actors'][number]; lane: number; axis: number; index: number; length?: number; schematic: boolean; width: number; pick?: (id: string) => void }) {
+function Traveller({ actor, at, state, current, lane, axis, index, length, schematic, width, pick, labelScale }: { labelScale: number; actor: Actor; at: number; state: Frame['actors'][number]; current?: Rational; lane: number; axis: number; index: number; length?: number; schematic: boolean; width: number; pick?: (id: string) => void }) {
   const hasLength = length !== undefined;
   const span = length ?? 0;
+  const afloat = state.waterMotion === 'afloat';
+  const throughWater = current && velocityThroughWater(state, current);
+  const heading = state.waterMotion ? (afloat ? throughWater?.cmp(0) : 0) : state.rate.cmp(0);
+  const tieSide = at < width / 2 ? 1 : -1;
   const limit = Math.max(1,Math.min(width < 400 ? 24 : 32, Math.floor((width-24)/(7.6*labelScale))));
   const name = actor.name.length > limit ? actor.name.slice(0,limit-1)+'…' : actor.name;
   const labelWidth = Math.min(width-12, (name.length*7.6+14)*labelScale);
@@ -114,12 +118,16 @@ function Traveller({ actor, at, state, lane, axis, index, length, schematic, wid
       {hasLength && <g transform={`translate(${-span} ${axis})`}><circle r="3" stroke="currentColor" fill="var(--plate-paper, #fbf8ec)"/></g>}
     </g>
     <g transform={`translate(${at} ${lane})`} onClick={() => pick?.(actor.id)} className={pick ? 'mp-plate-pick' : undefined}>
+      {state.waterMotion === 'moored' && <g data-mooring="" transform={`scale(${tieSide} 1)`} fill="none" strokeLinecap="round">
+        <path d="M14 -5Q26 2 34 -9" stroke="var(--plate-label, #634d39)" strokeWidth="1.7"/>
+        <path d="M34 -12v15" stroke="var(--plate-axis, #79614c)" strokeWidth="4"/>
+      </g>}
       {hasLength ? <>
         {actor.glyph === 'train' && !schematic ? <g transform={`translate(${-span})`}><TrainBody width={span}/></g> : <path d={`M${-span} 0H0`} stroke="currentColor" strokeWidth="6"/>}
         <path d={`M${-span} -4v9M0 -4v9`} stroke="currentColor" strokeWidth="2"/>
       </> : schematic ? <g fill="currentColor" stroke="var(--plate-paper, #fff9e8)" strokeWidth="1.5"><MarkShape radius={7*labelScale} index={index}/></g> : <>
         <ellipse cy="1" rx="23" ry="2.3" fill="#53634e" opacity=".18"/>
-        <g transform={`scale(${state.rate.cmp(0) < 0 ? -.87 : .87} .87)`}><Figure glyph={actor.glyph} touring={index%2===0}/></g>
+        <g transform={`scale(${heading === -1 ? -.87 : .87} .87)`}><Figure glyph={actor.glyph} touring={index%2===0} wake={afloat && !!heading}/></g>
       </>}
       <g className="mp-plate-traveller-label" transform={`translate(${labelX} ${-20*labelScale})`}>
         <rect width={labelWidth} height={20*labelScale} rx="4" fill="var(--plate-card, #f9f7e9)" fillOpacity=".93" stroke="var(--plate-axis, #aeb9a8)" strokeWidth=".8"/>
@@ -159,7 +167,8 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const start = marks.find(m => m.role==='bridgeStart');
     const end = marks.find(m => m.role==='bridgeEnd');
     const bridge = start && end ? [start.x,end.x] as const : undefined;
-    const floor = (lanes.at(-1) ?? horizon+20)+(bridge && !schematic ? 39 : 14);
+    const currentBand = lesson.scene.environment === 'river' ? 24 * labelScale : 0;
+    const floor = (lanes.at(-1) ?? horizon+20)+(bridge && !schematic ? 39 : 14)+currentBand;
     const axis = floor + 9;
     const span = right.sub(left);
     const actors = lesson.scene.actors.map(actor => ({
@@ -170,7 +179,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
   }, [lesson,authoredLesson,simulation,width,schematic,unit,editing,labelScale,glyphWidth,markHeight]);
   const {x,marks,horizon,lanes,floor,axis,actors,ticks} = layout;
   const height = axis+34*labelScale;
-  const current = lesson.scene.current !== undefined && lesson.scene.environment === 'river' ? resolveQuantity(lesson.scene.current, lesson.parameters, sceneUnits(lesson.scene).rate) : undefined;
+  const current = frame.current;
   // Keep the projection fixed during a drag. Only the selected guide previews the edit.
   const displayed = controls?.preview ? marks.map(m => {
     if (m.id !== controls.selected || !m.editable) return m;
@@ -201,12 +210,14 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
           style={proofMark ? {fill:'var(--plate-proof-ink, #803a22)'} : active ? {fill:'var(--plate-on-accent, #fff)'} : undefined}>{mark.display}</text><title>{mark.text}</title>
       </g>;
     })}
-    {current && current.cmp(0)!==0 && <g transform={`translate(${width-23} ${horizon+15*labelScale})`} className="mp-plate-mark">
-      <text textAnchor="end" paintOrder="stroke" stroke="var(--plate-paper, #d1e7d6)" strokeWidth="3">{current.cmp(0)>0 ? 'Течение →' : '← Течение'}</text>
+    {lesson.scene.environment === 'river' && current && <g className="mp-plate-mark" data-current={current.toString()}
+      transform={`translate(${width-10} ${floor-9*labelScale}) scale(${labelScale})`}>
+      <rect x="-112" y="-15" width="112" height="21" rx="10" fill="var(--plate-card, #e2efe4)" stroke="var(--plate-axis, #7d9b8d)"/>
+      <text x="-55" textAnchor="middle" style={{fontSize:12}}>{current.cmp(0) > 0 ? 'Течение →' : current.cmp(0) < 0 ? '← Течение' : 'Без течения'}</text>
     </g>}
     {actors.map(({actor,length},i) => {
       const state = frame.actors[i];
-      return <Traveller key={actor.id} actor={actor} at={x(state.position)} state={state} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale}/>;
+      return <Traveller key={actor.id} actor={actor} at={x(state.position)} state={state} current={current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale}/>;
     })}
     {controls && displayed.map(mark => <LandmarkHandle key={mark.id} id={mark.id} label={mark.label}
       left={mark.left} y={layout.markTop + mark.row*layout.rowHeight} width={mark.width} svgWidth={width} labelScale={labelScale}

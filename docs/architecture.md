@@ -35,6 +35,13 @@ rotation, the relative frame keeps one actor at zero and shows proved displaceme
 frame. Relative readings can be written in the notebook with their frame named. An absolute
 observation still needs explicitly supplied data. A trial scene remains visibly labeled.
 
+The compiled water frame carries the signed current and each actor's state before departure,
+while moored or afloat. The optional velocity comparison derives motion through the water from
+the shore velocity and current. A pending departure has no through-water reading. The boat
+faces its through-water heading even when the current carries it the other way. Tank frames
+expose the retained-volume rate and surplus at the current level, including an exact contact
+or valve switch. The valve readings continue to describe the commanded flows.
+
 The playback controls use a clock anchor and query the model at the chosen time, including
 when a frame is missed, reversed or sought directly. Time, playback pace and cursor are
 session state. A notebook step can explicitly keep its own exact timestamp.
