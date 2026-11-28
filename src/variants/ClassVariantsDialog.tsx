@@ -151,6 +151,7 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
   const wb = useVariantWorkbench(props)
   const { current, view, work, partial } = wb
   const [printing, setPrinting] = useState(false)
+  const [showPrintControls, setShowPrintControls] = useState(false)
   const [manual, setAdding] = useState(false)
   const adding = manual && !!current
   const [expanded, setExpanded] = useState<number>()
@@ -164,6 +165,7 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
   const keepButton = useRef<HTMLButtonElement>(null)
   const rows = useRef(new Map<number, HTMLButtonElement>())
   const countHelp = useId()
+  const printControlsId = useId()
   const inputs = useMemo(() => variantInputs(doc.lesson), [doc.lesson])
   const set = current?.set
   const found = current?.entries.length ?? 0
@@ -298,17 +300,27 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
         </details>}
       </section>}
 
-      {printing && set && <>
+      {printing && <>
         <h3 ref={printHeading} className="cv-print-title" tabIndex={-1}>Настройки печати</h3>
         {wb.sceneMode && <p className="cv-source-mode">В карточках используется условие, составленное по данным сцены.</p>}
-        <PrintOptions settings={set} change={wb.changeSettings}/>
-        {shortfall > 0 && <div className="cv-repeat">
-          <p>Проверено {found} из {set.count}. {set.repeat ? 'В комплект входят повторные карточки с теми же номерами.' : 'Будут напечатаны доступные карточки.'}</p>
-          <label className="wb-check"><input type="checkbox" checked={set.repeat} disabled={set.print === 'answers'}
-            onChange={event => wb.changeSettings({repeat:event.target.checked})}/>Заполнить недостающие места повторными карточками</label>
-        </div>}
       </>}
-      {canPrint && set && sheetEntries && <VariantSheets entries={sheetEntries} plan={plan} settings={set} preview={printing}/>}
+      {canPrint && set && sheetEntries && <div className={printing ? 'cv-print-layout' : undefined}>
+        {printing && <div className="cv-print-controls">
+          <button type="button" className="wb-secondary cv-print-controls-trigger" aria-expanded={showPrintControls}
+            aria-controls={printControlsId} onClick={() => setShowPrintControls(value => !value)}>
+            Параметры печати<Icon name="chevron" size={17}/>
+          </button>
+          <div id={printControlsId} className="cv-print-controls-content" data-expanded={showPrintControls}>
+            <PrintOptions settings={set} change={wb.changeSettings}/>
+            {shortfall > 0 && <div className="cv-repeat">
+              <p>Проверено {found} из {set.count}. {set.repeat ? 'В комплект входят повторные карточки с теми же номерами.' : 'Будут напечатаны доступные карточки.'}</p>
+              <label className="wb-check"><input type="checkbox" checked={set.repeat} disabled={set.print === 'answers'}
+                onChange={event => wb.changeSettings({repeat:event.target.checked})}/>Заполнить недостающие места повторными карточками</label>
+            </div>}
+          </div>
+        </div>}
+        <VariantSheets entries={sheetEntries} plan={plan} settings={set} preview={printing}/>
+      </div>}
     </div>
     <footer className="cv-footer">
       <p role="status">{printReason || (canPrint ? summary : '')}</p>
