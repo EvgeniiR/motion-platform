@@ -18,6 +18,7 @@ interface BookmarkProps {
 export default function Bookmark({ step, lesson, events, currentTime, onChange, onSeek }: BookmarkProps) {
   const [edit, setEdit] = useState<{ value: string; from?: string }>();
   const time = edit && edit.from === step.at ? edit.value : step.at ?? '';
+  const [outsideLesson, setOutsideLesson] = useState(false);
   const unavailable = currentTime === undefined;
   const stageState = checkStageBookmark(step, unavailable ? undefined : events);
   const stageMoved = stageState?.status === 'moved';
@@ -72,11 +73,17 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
           onClick={() => {
             if (currentTime === undefined) return;
             const value = typeof currentTime === 'function' ? currentTime() : currentTime;
+            if (parseBookmarkTime(value.toString())?.cmp(lesson.scene.duration) === 1) {
+              setOutsideLesson(true);
+              return;
+            }
+            setOutsideLesson(false);
             setEdit(undefined);
             onChange(value.toString());
           }}
         >Текущее время</button>
       </div>
+      {outsideLesson && <p role="status" className="notebook-hint">Для привязки выберите момент в пределах шкалы урока, до {lesson.scene.duration} мин.</p>}
       {time && !valid && <p className="notebook-hint">Введите число минут от нуля. Дробь можно записать как 7/3.</p>}
       {step.stage && <p className="notebook-hint">{step.stage.label}</p>}
       {stageMoved && <p className="notebook-hint">Начало этапа теперь на {stageState.event.time.toString()} мин. В записи осталось прежнее время.</p>}

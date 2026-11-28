@@ -7,6 +7,7 @@ import { LandmarkEditError, landmarkSource, moveLandmark } from './landmarkEditi
 import './landmarkEditor.css'
 
 export interface EditLandmarks {
+  authoredLesson: LinearPlateProps['lesson']
   apply: (lesson: LinearPlateProps['lesson']) => void
   close: () => void
 }
@@ -14,7 +15,7 @@ export interface EditLandmarks {
 const errors = { 'read-only': 'Измените источник координаты в настройках сцены.', number: 'Введите число или дробь, например 3/2.', bounds: 'Значение выходит за заданные границы величины.' }
 
 export function LandmarkEditor({actions, ...plate}: LinearPlateProps & {actions: EditLandmarks}) {
-  const {lesson} = plate
+  const lesson = actions.authoredLesson
   const marks = lesson.scene.landmarks
   const [choice,setChoice] = useState(marks[0].id)
   const selected = marks.find(m => m.id === choice) ?? marks[0]
@@ -72,7 +73,7 @@ export function LandmarkEditor({actions, ...plate}: LinearPlateProps & {actions:
           'Координата зависит от неизвестной величины. Её источник доступен в настройках сцены.'}</p>
       {error && <p role="alert" className="wb-error">{error}</p>}
     </form>
-    <div className="mp-landmark-canvas"><LinearPlate {...plate} controls={{selected: selected.id, preview, select,
+    <div className="mp-landmark-canvas"><LinearPlate {...plate} authoredLesson={lesson} controls={{selected: selected.id, preview, select,
       change: (id,at) => fromScene(id,at,false), commit: (id,at) => fromScene(id,at,true), cancel: actions.close}}/></div>
   </>
 }
