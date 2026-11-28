@@ -40,6 +40,13 @@ rotation, the relative frame keeps one actor at zero and shows proved displaceme
 frame. Relative readings can be written in the notebook with their frame named. An absolute
 observation still needs explicitly supplied data. A trial scene remains visibly labeled.
 
+The compiled water frame carries the signed current and each actor's state before departure,
+while moored or afloat. The optional velocity comparison derives motion through the water from
+the shore velocity and current. A pending departure has no through-water reading. The boat
+faces its through-water heading even when the current carries it the other way. Tank frames
+expose the retained-volume rate and surplus at the current level, including an exact contact
+or valve switch. The valve readings continue to describe the commanded flows.
+
 The playback controls use a clock anchor and query the model at the chosen time, including
 when a frame is missed, reversed or sought directly. Time, playback pace and cursor are
 session state. A notebook step can explicitly keep its own exact timestamp.
@@ -70,8 +77,9 @@ accept numbers, parameters in the author's units and expressions. When editing t
 generated statement, a linear route question retains a typed question reference. Renaming the
 selected mark or changing the time, ordinal or question type then updates the question in place.
 
-A meeting question can specify a positive safe-integer ordinal and, on rings and clocks, the
-smaller arc separation. Missing fields select the first coincidence. The solver counts times
+A meeting question can specify a positive safe-integer ordinal and a target separation. On
+rings and clocks the target is the smaller arc. On a linear route it is the absolute difference
+of the two model coordinates. Missing fields select the first coincidence. The solver counts times
 strictly after the specified elapsed minute. A constant-rate interval includes its right endpoint
 and excludes its left endpoint, so a turn at a qualifying instant counts once. Each relative
 revolution has one qualifying phase at zero or half a turn and two at other separations.
@@ -82,14 +90,29 @@ after a cutoff inside such a stretch, the matching times have no first successor
 hands. The optional angle instrument measures the smaller angle of the current frame. It shares
 the scene's disclosure requirements and leaves the authored question unchanged.
 
+On roads, rails, rivers and lakes, `src/solver/route.ts` answers route questions from the
+proved constant-rate intervals. An arrival is a fresh contact with the named landmark, strictly
+after the stated cutoff. An actor starting at the landmark must leave and return. A stop or
+reversal at the landmark counts once. A measured train arrives when its geometric right
+endpoint reaches the landmark. Fixed-time path adds the magnitude of each stage's displacement,
+including drift relative to the shore. Separation subtracts the two signed coordinates before
+taking an absolute value, so a common unknown speed can cancel. To find the time at a positive
+separation, the solver orders crossings of both signed target levels on each interval. The
+proof graph plots the requested quantity and inserts a corner at every crossing of zero when
+plotting absolute separation. When only the final value is proved, the solver can return the
+value without a graph of intermediate readings.
+
 `src/solver/evidence.ts` carries proved stage boundaries and quantities for supported pursuit
 and accumulation problems. `src/app/SolutionMethods.tsx` uses this evidence to show a table
 with the remaining gap and a graph with the exact intersection. The workspace computes the
-solution on request and clears disclosure when the lesson changes. The statement opens the
-first semantic step directly. `src/app/ClassroomProof.tsx` presents the current solver step
-alongside the existing scene, or its verified table or graph. Changing the method, enlarging
-the reader or choosing a step from the overview preserves the reading position and the shared
-scene cursor. Navigation stays local to the reader. The editable notebook and answer-only view
+solution on request and clears disclosure when the lesson changes. The statement can open the complete worked solution or start a guided reading at
+its first step. The complete view lays short solutions out in numbered reading order across
+the available width. Guided reading retains its step and answer visibility across method and
+notebook changes. Selecting a step leaves the time cursor in place. Each seekable step
+carries its exact `ProofMoment` from the solver. An evidence control explicitly moves the
+scene to that time. A route table and its graph share the same exact rows of cumulative path,
+signed offset from a landmark, or absolute separation. Evidence from distinct admissible
+roots is available for replay only when they agree. The editable notebook and answer-only view
 remain available independently of solver status and retain the learner's work. A proved
 event can move the cursor to its exact time and mark the corresponding location. When the
 event is beyond the lesson horizon, playback temporarily extends the authored scene and
@@ -163,7 +186,9 @@ Reading sizes set root type and control metrics and separate visual label metric
 renderers reserve label space and choose tick density using the latter. Rendering and pointer
 conversion continue to use the same exact coordinates. Light is the initial palette for classroom
 projection. `src/app/palette.css` supplies interface and graph tokens. Schematic materials have
-individual theme colors and illustrations retain local daylight ink. `src/scene/seriesColor.ts`
+individual theme colors for paper, axes, lanes, water and waterline. The course, coordinate guides
+and tank boundary use opaque strokes. Schematic actors match the legend silhouettes, and flow
+arrows have an opaque field over the water texture. Illustrations retain local daylight ink. `src/scene/seriesColor.ts`
 adjusts the rendered color range while retaining the authored actor color.
 
 ## Device storage
@@ -183,12 +208,18 @@ version 1 text steps on load. Playback and automatic solution disclosure are kep
 
 ## Private account library
 
-`src/cloud/CloudLibrary.tsx` discovers the storage capability on enabled hosts and provides
-the account panel in personal tasks. It uses the shared account service to identify the teacher. Each
-private request names the account the tab expects. Returning to the account panel revalidates the
-session before showing private records. Explicit writes preserve the current document's authored
-wording and notebook. A conflict keeps the attempted document available to save as its own
-lesson or local copy. These pending operations are scoped to the account in the active tab.
+`src/cloud/CloudLibrary.tsx` discovers storage and account capabilities independently.
+The workspace and library share the latest verified session. The library revalidates the session
+before showing private records. Each private request names the account the tab expects.
+`src/cloud/AccountAccess.tsx` owns the account form transitions. It confirms authentication with
+the shared account service before returning to the intended account area.
+`src/cloud/accountLink.ts` removes callback fragments at entry. The live form holds the token
+only until it has been consumed or discarded. The tab can keep a short-lived destination
+for a sign-in round trip.
+
+Explicit writes preserve the current document's authored wording and notebook. A conflict
+keeps the attempted document available to save as its own lesson or local copy. These pending
+operations are scoped to the account in the active tab.
 
 `server/index.ts` mounts Motion routes in the shared Fastify host. The host owns session
 verification. Motion validates document payloads with the same decoder as device storage,

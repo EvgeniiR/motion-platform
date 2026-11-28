@@ -10,7 +10,7 @@ const actor = (id: string, initial: Scalar, ...stages: Stage[]): Actor =>
   ({id, name:id, initial, stages, color:'#123', glyph:'runner'})
 const arrival = (markId: string, ordinal = 1, afterMinutes = '0'): Question =>
   ({kind:'arrival', actorId:'a', markId, ordinal, afterMinutes})
-const apart = (separation: Scalar, ordinal = 1, afterMinutes = '0'): Question =>
+const apart = (separation: Scalar, ordinal = 1, afterMinutes = '0'): Extract<Question, {kind:'firstCoincidence'}> =>
   ({kind:'firstCoincidence', firstId:'a', secondId:'b', afterMinutes, ordinal, separation})
 
 function trip(question: Question): Lesson {
@@ -178,6 +178,7 @@ describe('typed question validation and persistence', () => {
   it('validates units, nonnegative times, references, distinct actors, ordinals and environments', () => {
     const lesson = pair(arrival('mark'))
     for (const question of [arrival('deleted'), arrival('mark',0), arrival('mark',1,'-1'), apart('-1'),
+      {...apart('1'), secondId:'a'},
       {kind:'distance',actorId:'a',minutes:{param:'out'}}, {kind:'distance',actorId:'missing',minutes:'1'},
       {kind:'separation',firstId:'a',secondId:'a',minutes:'5'}] satisfies Question[]) {
       lesson.question = question

@@ -1,6 +1,6 @@
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import type { Solution } from '../solver/solve'
-import type { PiecewiseEvidence, ProofMoment, ProofRow, ProofSeries, TrainEvidence } from '../solver/evidence'
+import type { PiecewiseEvidence, ProofMoment, ProofRow, ProofSeries, RouteEvidence, TrainEvidence } from '../solver/evidence'
 import { q } from '../domain/rational'
 import { chartScale } from '../timeline/chart'
 import { compact, exact } from '../timeline/labels'
@@ -82,34 +82,22 @@ function equation(series: ProofSeries, start: string) {
   return exact(intercept) + (slope.cmp(0) < 0 ? ' − ' : ' + ') + factor
 }
 
-function ProofGraph({evidence, duration, onSeek, onReplayProof}: FigureProps) {
+function EvidencePlot({rows,series,unit,target,description}: {
+  rows:ProofRow[]; series:{name:string}[]; unit:string; target?:string; description:string
+}) {
   const labelScale = useDisplayLabelScale()
-  const {rows, series, unit} = evidence
   const last = rows[rows.length - 1]
   const answerTime = q(last.minutes)
-  const chase = evidence.kind === 'catch'
-  const amount = q(last.values[0])
   const values = rows.flatMap(row => row.values.map(value => q(value)))
-  if (!chase) values.push(q(evidence.target))
+  if (target !== undefined) values.push(q(target))
   const scale = chartScale(values)
   const left = Math.min(102, Math.max(40, ...scale.ticks.map(t => compact(t).length * 7 * labelScale + 10)))
   const right = 360 - 27 * labelScale, top = 12 * labelScale, bottom = 170 - 24 * labelScale
   const x = (t: string) => left + q(t).div(answerTime).toNumber() * (right - left)
   const y = (value: string) => bottom - q(value).sub(scale.min).div(scale.max.sub(scale.min)).toNumber() * (bottom - top)
   const labels = proofGraphLabels(rows,x,y,{left,right,top,bottom},unit,labelScale)
-  function knotCaption(row: ProofRow, i: number) {
-    if (row.reason === 'answer') return chase ? 'Встреча' : 'Цель достигнута'
-    if (row.reason === 'stage' && !chase && rows[i+1]) {
-      const next = rows[i+1]
-      const rate = q(next.values[0]).sub(row.values[0]).div(q(next.minutes).sub(row.minutes))
-      return 'Новый темп ' + exact(rate) + ' ' + unit + '/мин'
-    }
-    return reasons[row.reason]
-  }
-  return <div className="ms-graph-method cp-evidence-grid">
-    <div className="cp-evidence-figure"><div className="ms-axis-names"><span>{chase ? 'Координата' : series[0].name}, {unit}</span><span>Время, мин</span></div>
-    <svg viewBox="0 0 360 170" role="img" aria-label="Графическое решение">
-      <desc>{(chase ? 'Пересечение графиков' : 'Пересечение с уровнем цели') + ' в точке (' + n(last.minutes) + ' мин, ' + exact(amount) + ' ' + unit + ').'}</desc>
+  return <svg viewBox="0 0 360 170" role="img" aria-label="Графическое решение">
+      <desc>{description}</desc>
       {scale.ticks.map((tick,index) => <g className="ms-grid" key={tick.toString()}>
         <line className={tick.cmp(0) === 0 ? 'ms-zero' : undefined} x1={left} x2={right} y1={y(tick.toString())} y2={y(tick.toString())} />
         {(labelScale < 1.4 || scale.ticks.length <= 6 || index % 2 === 0 || index === scale.ticks.length-1) && <text x={left-6} y={y(tick.toString())} textAnchor="end" dominantBaseline="middle">{compact(tick)}</text>}
@@ -119,7 +107,7 @@ function ProofGraph({evidence, duration, onSeek, onReplayProof}: FigureProps) {
         {labels.times.has(row.minutes) && <text x={x(row.minutes)} y={bottom+16*labelScale} textAnchor="middle">{n(row.minutes)}</text>}
 
       </g>)}
-      {!chase && <line x1={left} x2={right} y1={y(evidence.target)} y2={y(evidence.target)} className="ms-target"/>}
+      {target !== undefined && <line x1={left} x2={right} y1={y(target!)} y2={y(target!)} className="ms-target"/>}
       {series.map((line,i) => <polyline key={i} fill="none" stroke={colors[i]} strokeWidth={2.8} strokeLinejoin="round"
         strokeDasharray={i ? '7 3' : undefined} aria-label={line.name}
         points={rows.map(row => x(row.minutes) + ',' + y(row.values[i])).join(' ')} />)}
@@ -132,13 +120,33 @@ function ProofGraph({evidence, duration, onSeek, onReplayProof}: FigureProps) {
       </g>)}
       {labels.values.map(label => <text key={label.minutes+'/'+label.value} x={label.x} y={label.y} className="ms-value-label">{label.label}</text>)}
     </svg>
+}
+
+function ProofGraph({evidence, duration, onSeek, onReplayProof}: FigureProps) {
+  const {rows, series, unit} = evidence
+  const last = rows[rows.length - 1]
+  const answerTime = q(last.minutes)
+  const chase = evidence.kind === 'catch'
+  function knotCaption(row: ProofRow, i: number) {
+    if (row.reason === 'answer') return chase ? 'Встреча' : 'Цель достигнута'
+    if (row.reason === 'stage' && !chase && rows[i+1]) {
+      const next = rows[i+1]
+      const rate = q(next.values[0]).sub(row.values[0]).div(q(next.minutes).sub(row.minutes))
+      return 'Новый темп ' + exact(rate) + ' ' + unit + '/мин'
+    }
+    return reasons[row.reason]
+  }
+  return <div className="ms-graph-method cp-evidence-grid">
+    <div className="cp-evidence-figure"><div className="ms-axis-names"><span>{chase ? 'Координата' : series[0].name}, {unit}</span><span>Время, мин</span></div>
+    <EvidencePlot rows={rows} series={series} unit={unit} target={chase ? undefined : evidence.target}
+      description={(chase ? 'Пересечение графиков' : 'Пересечение с уровнем цели') + ' в точке (' + n(last.minutes) + ' мин, ' + n(last.values[0]) + ' ' + unit + ').'}/>
+
     <ul className="ms-lines">{series.map((line,i) => <li key={i}>
       <i style={{borderColor: colors[i], borderTopStyle: i ? 'dashed' : 'solid'}}/><span>{line.name}</span></li>)}
       {!chase && <li><i className="ms-goal-line"/><span>Цель {n(evidence.target)} {unit}</span></li>}
     </ul>
     <div className="ms-knots" aria-label="Точки смены этапов и ответа">{rows.map((row,i) => {
-      if (row.reason === 'start' && row.values.every(value =>
-        q(value).cmp(0) === 0 || labels.values.some(label => label.minutes === row.minutes && label.value === value))) return null
+      if (row.reason === 'start') return null
       const caption = knotCaption(row,i)
       const quantities = chase && row.values[0] !== row.values[1]
         ? row.values.map((value,j) => axes[j] + ' = ' + n(value) + '\u00a0' + unit).join(', ')
@@ -166,10 +174,58 @@ function ProofGraph({evidence, duration, onSeek, onReplayProof}: FigureProps) {
   </div>
 }
 
+const routeReading: Record<RouteEvidence['quantity'],string> = {
+  landmarkOffset:'Вычитаем координату отметки из координаты участника. Ноль означает, что участник находится у отметки.',
+  path:'Складываем длины участков пути. При развороте пройденный путь продолжает расти, во время остановки остаётся прежним.',
+  separation:'Берём модуль разности координат. При встрече расстояние равно нулю. На участке после разворота расстояние может снова увеличиться или уменьшиться.',
+}
+
+function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'table'|'graph'; evidence:RouteEvidence} & Pick<Props,'duration'|'onReplayProof'|'onSeek'>) {
+  const {rows,unit,name,target} = evidence
+  const last = rows[rows.length-1]
+  const reading = n(last.minutes) + ' мин · ' + n(last.value) + ' ' + unit
+  const knots: ProofRow[] = rows.map((row,i) => ({minutes:row.minutes,values:[row.value], reason:i === rows.length-1 ? 'answer' : i === 0 ? 'start' : 'stage'}))
+  function point(row:RouteEvidence['rows'][number]) {
+    return onReplayProof || (onSeek && q(row.minutes).cmp(duration) <= 0)
+      ? <button type="button" aria-label={'Показать на сцене · ' + n(row.minutes) + ' мин · ' + row.caption}
+        onClick={() => onReplayProof ? onReplayProof({minutes:row.minutes,caption:row.caption}) : onSeek?.(row.minutes)}>{n(row.minutes)}</button>
+      : n(row.minutes)
+  }
+  return <div className={'cp-evidence-grid ' + (method === 'graph' ? 'ms-graph-method' : 'ms-table-method')}>
+    {method === 'table' ? <div className="ms-table-scroll"><table aria-label="Табличное решение">
+      <thead><tr><th scope="col">Время, мин</th><th scope="col">{name}, {unit}</th></tr></thead>
+      <tbody>{rows.map((row,i) => <tr key={row.minutes} data-time={row.minutes} className={i === rows.length-1 ? 'ms-final-row' : undefined}>
+        <th scope="row">{point(row)}<small>{row.caption}</small></th><td>{n(row.value)}</td></tr>)}</tbody></table></div> :
+      <div className="cp-evidence-figure"><div className="ms-axis-names"><span>{name}, {unit}</span><span>Время, мин</span></div>
+        <EvidencePlot rows={knots} series={[{name}]} unit={unit} target={target} description={last.caption + ': ' + reading}/>
+        {target !== undefined && <ul className="ms-lines"><li><i className="ms-goal-line"/>Уровень {n(target)} {unit}</li></ul>}
+        <div className="ms-knots">{rows.map(row => {
+          const content = <><strong>{row.caption}</strong><span>{n(row.minutes)} мин · {n(row.value)} {unit}</span></>
+          return onReplayProof || (onSeek && q(row.minutes).cmp(duration) <= 0) ?
+            <button type="button" key={row.minutes} data-proof-knot={row.minutes}
+              aria-label={'Показать на сцене · ' + n(row.minutes) + ' мин · ' + row.caption}
+              onClick={() => onReplayProof ? onReplayProof({minutes:row.minutes,caption:row.caption}) : onSeek?.(row.minutes)}>{content}</button> :
+            <div key={row.minutes}>{content}</div>
+        })}</div>
+      </div>}
+    <div className="cp-evidence-reading"><p>{routeReading[evidence.quantity]}</p>
+      {method === 'graph' && <p>{evidence.quantity === 'landmarkOffset'
+        ? 'Прибытие видно там, где линия подходит к нулю. Горизонтальный участок на нуле означает стоянку у отметки. Считаем каждое прибытие один раз.'
+        : target !== undefined ? 'Ищем точки на уровне ' + n(target) + ' ' + unit + ' после указанного в вопросе момента и считаем их по порядку.'
+        : 'Между соседними точками величина меняется равномерно. Значение в заданный момент читаем по вертикальной оси.'}</p>}
+      <p>{last.caption} · {reading}.</p></div>
+  </div>
+}
+
 export function VerifiedFigure({method, result, duration, onSeek, onReplayProof}: Props & {method: 'table' | 'graph'}) {
   const evidence = result.status === 'solved' ? result.evidence : undefined
   if (!evidence) return null
-  const props = {duration, onSeek, onReplayProof}
+  const marked = result.steps.flatMap(step => step.moment?.markId ? [step.moment] : [])
+  const props = {duration, onSeek, onReplayProof:onReplayProof && ((cue:ProofMoment) => {
+    const event = marked.find(moment => moment.minutes === cue.minutes && moment.caption === cue.caption)
+    onReplayProof(event && !cue.markId ? {...cue, markId:event.markId} : cue)
+  })}
   if (evidence.kind === 'trainPassage') return <TrainTable evidence={evidence} {...props}/>
+  if (evidence.kind === 'route') return <RouteFigure method={method} evidence={evidence} {...props}/>
   return method === 'table' ? <ProofTable evidence={evidence} {...props}/> : <ProofGraph evidence={evidence} {...props}/>
 }

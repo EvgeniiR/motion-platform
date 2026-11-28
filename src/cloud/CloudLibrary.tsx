@@ -1,15 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import StatementPreview from '../library/StatementPreview';
-import { saveLesson, type LessonDocument } from '../library/storage';
+import { LessonStorageError, saveLesson, type LessonDocument } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
 import { CloudError, createCloudClient, isAccountChange,
-  type Account, type CloudCapabilities, type CloudMutation, type LessonPage, type RemoteLesson } from './client';
+  type Account, type AuthCapabilities, type CloudCapabilities, type CloudMutation, type LessonPage, type RemoteLesson } from './client';
+import AccountAccess from './AccountAccess';
+import type { AccountDestination, AccountLink, ProviderReturn } from './accountLink';
 import './cloudLibrary.css';
 
 const cloudEnabled = import.meta.env.VITE_MOTION_CLOUD === 'true';
-const providerNames = { google: 'Google', yandex: 'Яндекс ID' } as const;
-const providers = (Object.keys(providerNames) as (keyof typeof providerNames)[]).filter(provider =>
-  import.meta.env.VITE_MOTION_AUTH_PROVIDERS?.split(',').map((name: string) => name.trim()).includes(provider));
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 
 type Client = ReturnType<typeof createCloudClient>;
@@ -23,11 +22,10 @@ interface CloudLibraryProps {
   onOpen: (document: LessonDocument) => void;
 }
 
-function cloudErrorMessage(error: unknown): string {
+export function cloudErrorMessage(error: unknown): string {
   if (error instanceof CloudError) {
+    if (error.code === 'account-paused') return 'Доступ к аккаунту приостановлен в этой вкладке.';
     if (error.code === 'invalid-document') return 'Этот урок нельзя открыть в данной версии приложения.';
-    if (error.code === 'login-unverified') return 'Сеанс входа не подтверждён. Попробуйте войти ещё раз.';
-    if (error.code === 'bad-email' || error.code === 'bad-credentials') return 'Проверьте почту и пароль.';
     if (error.code === 'conflict') return 'Версия в аккаунте изменилась. Обновите список, чтобы увидеть её.';
     if (error.code === 'not-found') return 'Этот урок больше недоступен в аккаунте.';
     if (error.status === 413) return 'Этот урок слишком большой для сохранения в аккаунте.';
@@ -47,13 +45,71 @@ function preserveOnDevice(document: LessonDocument): void {
   }
 }
 
-export function useCloudConnection() {
+export function useCloudConnection(forceAuthDiscovery = false) {
+  const [client] = useState(createCloudClient);
   const [connection, setConnection] = useState<{ client: Client; capabilities: CloudCapabilities }>();
   const [checking, setChecking] = useState(cloudEnabled);
+  const [authCapabilities, setAuthCapabilities] = useState<AuthCapabilities | null>();
+  const [authChecking, setAuthChecking] = useState(cloudEnabled || forceAuthDiscovery);
+  const [session, setSession] = useState<Account | null>();
+  const [paused, setPaused] = useState(false);
+  const accessPaused = useRef(false);
+  const authCheck = useRef(0);
+  const sessionCheck = useRef(0);
+
+  const retryAuth = useCallback(() => {
+    const check = ++authCheck.current;
+    setAuthChecking(true);
+    void client.discoverAuth().then(capabilities => {
+      if (check !== authCheck.current) return;
+      setAuthCapabilities(capabilities);
+      setAuthChecking(false);
+    });
+  }, [client]);
+
+  const checkAccount = useCallback(async () => {
+    if (accessPaused.current) throw new CloudError('account-paused');
+    const check = ++sessionCheck.current;
+    try {
+      const account = await client.account();
+      if (check === sessionCheck.current) setSession(account);
+      return account;
+    } catch (failure) {
+      if (check === sessionCheck.current) setSession(undefined);
+      throw failure;
+    }
+  }, [client]);
+
+  const resumeAccount = useCallback(() => {
+    accessPaused.current = false;
+    setPaused(false);
+  }, []);
+
+  const pauseAccount = useCallback(() => {
+    accessPaused.current = true;
+    sessionCheck.current += 1;
+    setSession(undefined);
+    setPaused(true);
+  }, []);
+
+  const acceptAccount = useCallback((account: Account | null) => {
+    resumeAccount();
+    sessionCheck.current += 1;
+    setSession(account);
+  }, [resumeAccount]);
+
+  useEffect(() => {
+    if (!cloudEnabled && !forceAuthDiscovery) return;
+    retryAuth();
+    window.addEventListener('online', retryAuth);
+    return () => {
+      authCheck.current += 1;
+      window.removeEventListener('online', retryAuth);
+    };
+  }, [forceAuthDiscovery, retryAuth]);
 
   useEffect(() => {
     if (!cloudEnabled) return;
-    const client = createCloudClient();
     let stopped = false;
     const discover = () => {
       setChecking(true);
@@ -69,20 +125,63 @@ export function useCloudConnection() {
       stopped = true;
       window.removeEventListener('online', discover);
     };
-  }, []);
+  }, [client]);
 
-  return { connection, checking };
+  const connected = connection !== undefined;
+  useEffect(() => {
+    if (!connected || paused) return;
+    function verify() {
+      if (window.document.visibilityState === 'visible') void checkAccount().catch(() => {});
+    }
+    verify();
+    window.addEventListener('focus', verify);
+    window.document.addEventListener('visibilitychange', verify);
+    return () => {
+      sessionCheck.current += 1;
+      window.removeEventListener('focus', verify);
+      window.document.removeEventListener('visibilitychange', verify);
+    };
+  }, [connected, checkAccount, paused]);
+
+  return {
+    connection, checking, client, authCapabilities, authChecking, retryAuth,
+    session, checkAccount, acceptAccount, paused, pauseAccount, resumeAccount,
+  };
 }
 
-export default function CloudLibrary({ document, onOpen, open, client, capabilities, onSignedIn }:
-  CloudLibraryProps & { open: boolean; client: Client; capabilities: CloudCapabilities; onSignedIn: () => void }) {
+export type CloudConnection = ReturnType<typeof useCloudConnection>;
+
+export function CallbackAccount({ cloud, link, destination, onDiscardToken, onAuthenticated }:
+  { cloud: CloudConnection; link: AccountLink; destination: AccountDestination; onDiscardToken: () => void;
+    onAuthenticated: (account: Account) => void }) {
+  return <div className="motion-cloud lesson-library__wide">
+    <AccountAccess client={cloud.client} capabilities={cloud.authCapabilities} discoveryPending={cloud.authChecking}
+      retryDiscovery={cloud.retryAuth} link={link} destination={destination} onDiscardToken={onDiscardToken}
+      onAuthenticated={account => {
+        cloud.acceptAccount(account);
+        onAuthenticated(account);
+      }}/>
+  </div>;
+}
+
+export default function CloudLibrary({
+  document, onOpen, open, client, capabilities, sessionControl, destination = 'account', providerOutcome, onSignedIn,
+}: CloudLibraryProps & {
+  open: boolean;
+  client: Client;
+  capabilities: CloudCapabilities;
+  sessionControl: CloudConnection;
+  destination?: AccountDestination;
+  providerOutcome?: ProviderReturn;
+  onSignedIn: (account: Account) => void;
+}) {
   const active = useRef(false);
+  const authWorking = useRef(false);
   const verifiedAccount = useRef<Account | null | undefined>(undefined);
   const verification = useRef<'check' | 'refresh' | undefined>(undefined);
   const viewGeneration = useRef(0);
   const [checking, setChecking] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const currentDocument = useRef(document);
+  const { paused } = sessionControl;
   const [account, setAccount] = useState<Account | null>();
   const [collection, setCollection] = useState<Collection>();
   const [selected, select] = useState<Selected>();
@@ -91,11 +190,8 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
   const [error, setError] = useState('');
-
-  useLayoutEffect(() => {
-    currentDocument.current = document;
-  }, [document]);
 
   useLayoutEffect(() => {
     if (open) {
@@ -109,7 +205,7 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
   useEffect(() => {
     if (!open || paused) return;
     function verifyOnReturn() {
-      if (window.document.visibilityState === 'visible') queueVerification('check');
+      if (window.document.visibilityState === 'visible' && !authWorking.current) queueVerification('check');
     }
     window.addEventListener('focus', verifyOnReturn);
     window.document.addEventListener('visibilitychange', verifyOnReturn);
@@ -118,6 +214,10 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
       window.document.removeEventListener('visibilitychange', verifyOnReturn);
     };
   }, [open, paused]);
+
+  function setAuthWorking(working: boolean) {
+    authWorking.current = working;
+  }
 
   function updateAccount(user?: Account | null) {
     verifiedAccount.current = user;
@@ -130,6 +230,7 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
     select(undefined);
     setConfirmDelete(false);
     setNewTitle('');
+    setChangingPassword(false);
   }
 
   // Keep previous-account data hidden while a request finishes and the queued check runs.
@@ -146,9 +247,10 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
       verification.current = undefined;
       const previous = verifiedAccount.current;
       try {
-        const user = await client.account();
+        const user = await sessionControl.checkAccount();
         const changed = previous !== undefined && user?.uid !== previous?.uid;
         if (kind === 'refresh' || previous === undefined || changed) await showAccount(user);
+        else updateAccount(user);
         if (changed) {
           setMessage('');
           setError('Сеанс аккаунта изменился. Проверьте, в какой аккаунт вы вошли.');
@@ -174,7 +276,7 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
 
   async function refresh() {
     forgetView();
-    await showAccount(await client.account());
+    await showAccount(await sessionControl.checkAccount());
   }
 
   function pause() {
@@ -182,7 +284,7 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
     forgetView();
     setError('');
     setMessage('');
-    setPaused(true);
+    sessionControl.pauseAccount();
   }
 
   async function run(task?: () => Promise<void>) {
@@ -260,14 +362,10 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
       await client.verifyAccount(user);
       if (generation !== viewGeneration.current) return;
       try {
-        if (JSON.stringify(currentDocument.current) !== JSON.stringify(item.record.document)) {
-          preserveOnDevice(currentDocument.current);
-        }
+        onOpen(item.record.document);
       } catch (failure) {
-        setError(failure instanceof Error ? failure.message : storageErrorMessage(failure));
-        return;
+        setError(failure instanceof LessonStorageError ? storageErrorMessage(failure) : cloudErrorMessage(failure));
       }
-      onOpen(item.record.document);
     });
   }
 
@@ -296,7 +394,7 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
         {paused && <section aria-label="Доступ к аккаунту приостановлен">
           <p>Доступ к урокам в этой вкладке приостановлен. Сеанс Math Platform остаётся открытым.</p>
           <button type="button" onClick={() => {
-            setPaused(false);
+            sessionControl.resumeAccount();
             queueVerification('refresh');
           }}>Возобновить доступ к аккаунту</button>
         </section>}
@@ -306,20 +404,40 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
         {!paused && account === undefined && !busy && (
           <button type="button" onClick={() => void run(refresh)}>Проверить ещё раз</button>
         )}
-        {account === null && <SignIn busy={busy} onSignIn={(email, password) => void run(async () => {
-          const user = await client.signIn(email, password).catch(failure => {
-            if (failure instanceof CloudError && failure.status === 401) throw new CloudError('bad-credentials');
-            throw failure;
-          });
-          await showAccount(user);
-          onSignedIn();
-        })} />}
-        {account && !checking && (
+        {open && account === null && <AccountAccess client={client} capabilities={sessionControl.authCapabilities}
+          destination={destination} providerOutcome={providerOutcome} onWorking={setAuthWorking} onAuthenticated={user => {
+            sessionControl.acceptAccount(user);
+            if (active.current) queueVerification('refresh');
+            else void run(() => showAccount(user));
+            onSignedIn(user);
+          }} />}
+        {open && account && changingPassword && <AccountAccess client={client} account={account}
+          capabilities={sessionControl.authCapabilities} destination={destination} onWorking={setAuthWorking}
+          onClose={() => {
+            setChangingPassword(false);
+            queueVerification('refresh');
+          }} onAccountChanged={() => {
+            queueVerification('refresh');
+            setChangingPassword(false);
+          }} onAuthenticated={user => {
+            sessionControl.acceptAccount(user);
+            updateAccount(user);
+            setChangingPassword(false);
+            setMessage('Пароль изменён.');
+          }} />}
+        {account && !checking && !changingPassword && (
           <>
             <div className="motion-cloud__account">
               <p><strong>{account.email}</strong></p>
               <div className="motion-cloud__actions">
                 <button type="button" disabled={busy} onClick={() => void run(refresh)}>Обновить</button>
+                {sessionControl.authCapabilities?.passwordAccountScope && account.hasPassword !== undefined && (
+                  <button type="button" disabled={busy} onClick={() => {
+                    setMessage('');
+                    setError('');
+                    setChangingPassword(true);
+                  }}>{account.hasPassword ? 'Изменить пароль' : 'Задать пароль'}</button>
+                )}
                 {capabilities.scopedLogout ? (
                   <button type="button" disabled={busy} onClick={() => void run(async () => {
                     forgetView();
@@ -452,30 +570,6 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
           </>
         )}
       </div>
-    </section>
-  );
-}
-
-function SignIn({ busy, onSignIn }: { busy: boolean; onSignIn: (email: string, password: string) => void }) {
-  return (
-    <section aria-label="Вход в Math Platform">
-      <p>Войдите с тем же аккаунтом Math Platform, который вы используете для стереометрии.</p>
-      <form className="motion-cloud__sign-in" onSubmit={event => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const values = new FormData(form);
-        onSignIn(String(values.get('email')), String(values.get('password')));
-        form.reset();
-      }}>
-        <label>Почта<input name="email" type="email" required autoComplete="username" /></label>
-        <label>Пароль<input name="password" type="password" required autoComplete="current-password" /></label>
-        <button type="submit" disabled={busy}>Войти</button>
-      </form>
-      {providers.length > 0 && <div className="motion-cloud__actions motion-cloud__providers">
-        {providers.map(provider => <a key={provider} href={'/api/auth/' + provider + '?next=%2Fmotion%2F'}>
-          Войти через {providerNames[provider]}
-        </a>)}
-      </div>}
     </section>
   );
 }

@@ -5,6 +5,9 @@ import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { describeDomainError } from '../domain/validation'
 import Library, { type LibraryLink } from '../library/Library'
+import { useCloudConnection } from '../cloud/CloudLibrary'
+import { takeAccountLink, takeAccountReturn, takeProviderReturn, type AccountDestination,
+  type AccountLink, type ProviderReturn } from '../cloud/accountLink'
 import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
 import { readDraft, replaceDraft, saveLesson, writeDraft, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
@@ -18,7 +21,8 @@ import { readLessonLink, withoutLessonLink } from './lessonLinks'
 import { Brand, Dialog, Icon } from './ui'
 import './workbench.css'
 
-type Modal = { kind: 'library'; link?: LibraryLink } | { kind: 'save' | 'statement' } | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; fresh?: Lesson }
+type AccountEntry = { destination: AccountDestination; link?: AccountLink; providerReturn?: boolean; outcome?: ProviderReturn }
+type Modal = { kind: 'library'; link?: LibraryLink; account?: AccountEntry; accountLinkRevision?: number } | { kind: 'save' | 'statement' } | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; fresh?: Lesson }
 
 function libraryFromLink(url: URL): Modal | undefined {
   const builtin = parseBuiltinLink(url, catalog)
@@ -26,6 +30,16 @@ function libraryFromLink(url: URL): Modal | undefined {
   const snapshot = parseTaskLink(url)
   if (snapshot) return {kind:'library', link:{snapshot}}
 }
+
+function accountEntry(): AccountEntry | undefined {
+  const link = takeAccountLink()
+  if (link) return { link, destination: takeAccountReturn('email') ?? 'account' }
+  const provider = takeProviderReturn()
+  if (provider) return { ...provider, providerReturn: true }
+}
+
+// Read and clear the fragment before React mounts, including in development StrictMode.
+let initialAccount = accountEntry()
 
 function initialDocument() {
   const initial: LessonDocument = {version:2, lesson:catalog[0], notes:[]}
@@ -42,13 +56,29 @@ export default function App() {
   const [saved,setSaved] = useState(initial.saved)
   const [issue,setIssue] = useState(initial.error)
   const [epoch,setEpoch] = useState(0)
-  const [modal,setModal] = useState<Modal | undefined>(() => libraryFromLink(new URL(window.location.href)))
+  const [modal,setModal] = useState<Modal | undefined>(() => initialAccount
+    ? { kind: 'library', account: initialAccount }
+    : libraryFromLink(new URL(window.location.href)))
+  const account = modal?.kind === 'library' ? modal.account : undefined
+  const cloud = useCloudConnection(Boolean(account?.link))
+  const accountLinkRevision = useRef(0)
   const [message,setMessage] = useState('')
   const [undo,setUndo] = useState<Lesson>()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => {
+    initialAccount = undefined
+    return () => clearTimeout(timer.current)
+  }, [])
+  useEffect(() => {
+    function readIncomingAccount() {
+      const entry = accountEntry()
+      if (!entry) return false
+      accountLinkRevision.current += 1
+      setModal({ kind: 'library', account: entry, accountLinkRevision: accountLinkRevision.current })
+      return true
+    }
     function navigate() {
+      if (readIncomingAccount()) return
       const url = new URL(window.location.href)
       const linked = libraryFromLink(url)
       setModal(current => {
@@ -58,7 +88,11 @@ export default function App() {
       })
     }
     window.addEventListener('popstate', navigate)
-    return () => window.removeEventListener('popstate', navigate)
+    window.addEventListener('hashchange', readIncomingAccount)
+    return () => {
+      window.removeEventListener('popstate', navigate)
+      window.removeEventListener('hashchange', readIncomingAccount)
+    }
   }, [])
   const notify = useCallback((text: string) => {
     clearTimeout(timer.current)
@@ -101,7 +135,12 @@ export default function App() {
       resetWorkspace()
       if (archived) notify('Предыдущий урок доступен в разделе «Мои задачи»')
     } else {
-      open(next)
+      compileScene(next.lesson)
+      replaceDraft(next, doc)
+      setDoc(next)
+      setSaved(true)
+      setIssue('')
+      resetWorkspace()
     }
     closeLibrary()
   }
@@ -158,6 +197,17 @@ export default function App() {
     </main>
     <Library catalog={catalog} document={doc} open={modal?.kind === 'library'}
       initialLink={modal?.kind === 'library' ? modal.link : undefined}
+      cloud={cloud} accountDestination={account?.destination} accountLink={account?.link}
+      accountLinkRevision={modal?.kind === 'library' ? modal.accountLinkRevision : undefined}
+      providerReturn={account?.providerReturn} providerOutcome={account?.outcome}
+      onDiscardAccountToken={() => setModal(current => {
+        if (current?.kind !== 'library' || !current.account?.link?.token) return current
+        return { ...current, account: { ...current.account, link: { ...current.account.link, token: null } } }
+      })}
+      onFinishAccountLink={() => setModal(current => {
+        if (current?.kind !== 'library' || !current.account?.link) return current
+        return { ...current, account: { destination: current.account.destination } }
+      })}
       onOpen={openFromLibrary} onClearLink={clearLibraryLink} onClose={closeLibrary}/>
     {modal?.kind === 'settings' && <Settings lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter}
       onApply={applyLesson} onClose={() => setModal(undefined)}/>}

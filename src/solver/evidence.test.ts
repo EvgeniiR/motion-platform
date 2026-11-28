@@ -35,7 +35,8 @@ describe('proofs presented as tables and graphs', () => {
     lesson.scene.actors = [{...lesson.scene.actors[0], stages: [
       {id:'empty',start:{kind:'time',minutes:'0'},rate:'-8'}, {id:'fill',start:{kind:'time',minutes:'4'},rate:'8'},
     ]}]
-    expect(solve(lesson).evidence?.rows.map(row => [row.minutes,row.values[0]])).toEqual([
+    const evidence = solve(lesson).evidence
+    expect(evidence?.kind === 'stock' && evidence.rows.map(row => [row.minutes,row.values[0]])).toEqual([
       ['0','12'],['3/2','0'],['4','0'],['23/2','60'],
     ])
   })

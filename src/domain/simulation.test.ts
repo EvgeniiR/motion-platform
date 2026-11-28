@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parameterIds, resolveScalar, type Actor, type Environment, type Lesson, type Scalar, type Stage } from './model'
 import { q } from './rational'
-import { compileScene } from './simulation'
+import { compileScene, velocityThroughWater } from './simulation'
 import { describeDomainError, validateLesson } from './validation'
 
 function at(id: string, minutes: string, rate: Scalar): Stage {
@@ -136,6 +136,15 @@ describe('piecewise processes', () => {
     doc.scene.current = '2'
     const sim = compileScene(doc)
     expect([5,10,30,50,70].map(t => sim.stateAt(t).actors[0].rate.toString())).toEqual(['0','2','-3','0','7'])
+    expect([5,10,30,50,70].map(t => {
+      const frame = sim.stateAt(t)
+      const actor = frame.actors[0]
+      return [actor.waterMotion, velocityThroughWater(actor, frame.current!)?.toString()]
+    })).toEqual([['waiting',undefined],['afloat','0'],['afloat','-5'],['moored','-2'],['afloat','5']])
+    doc.scene.current = '-7'
+    const adverse = compileScene(doc).stateAt(70)
+    expect(adverse.actors[0].rate.toString()).toBe('-2')
+    expect(velocityThroughWater(adverse.actors[0], adverse.current!)?.toString()).toBe('5')
     const last = sim.stateAt(100).actors[0]
     expect([last.position,last.distance].map(String)).toEqual(['19/6','31/6'])
   })
@@ -148,6 +157,10 @@ describe('piecewise processes', () => {
     const sim = compileScene(doc)
     expect([0,4,'15/2',9,10,29,31,40,41].map(t => sim.stateAt(t).stock?.toString()))
       .toEqual(['12','32','60','60','60','3','0','0','5'])
+    expect([9,10,30,40,'749/100','15/2'].map(t => {
+      const {retained, overflow, dry} = sim.stateAt(t).tankFlow!
+      return [String(retained), String(overflow), dry]
+    })).toEqual([['0','8',false],['-3','0',false],['0','0',true],['5','0',false],['8','0',false],['0','8',false]])
     expect(sim.knots.map(String)).toEqual(['0','4','15/2','10','30','40','50'])
     expect(sim.events.some(e => e.time.cmp('15/2') === 0)).toBe(false)
   })

@@ -1,4 +1,5 @@
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
+import { ActorMark } from './ActorMark';
 import { seriesColor } from './seriesColor';
 import { ClockAngleControl, ClockArc, clockMeasurement, measuredHands } from './ClockAngle';
 import { resolveQuantity } from '../domain/units';
@@ -57,7 +58,7 @@ function RacerLabels({lesson, frame, extent, schematic, labelScale}: {schematic:
     return {...label,x,y,width, leader:`M${pin.x} ${pin.y}L${edge+side*4} ${y}H${edge}`};
   });
   return <g className="mp-racer-labels" aria-hidden="true" pointerEvents="none">
-    {callouts.map(({actor,leader}) => <path key={actor.id} d={leader} stroke={schematic ? seriesColor(actor.color) : actor.color} fill="none" strokeWidth="1.4"/>)}
+    {callouts.map(({actor,leader}) => <path key={actor.id} d={leader} stroke={schematic ? seriesColor(actor.color) : actor.color} fill="none" strokeWidth="var(--plate-guide-width, 1.4)"/>)}
     {callouts.map(({actor,width,x,y}) => <g key={actor.id} data-local-label={actor.id} transform={`translate(${x} ${y})`}>
       <rect x={-width/2} y={-labelHeight/2} width={width} height={labelHeight} rx="3" fill="var(--plate-card, #fbf8e9)" stroke={schematic ? seriesColor(actor.color) : actor.color}/>
       <foreignObject x={-width/2+2} y={-labelHeight/2} width={width-4} height={labelHeight}>
@@ -106,18 +107,21 @@ const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, e
         <circle r="115" fill={schematic ? 'var(--plate-track, #edf0e7)' : '#7a806e'} stroke="var(--plate-axis, #5e6d61)" strokeWidth="1.6"/>
         <circle r="111" fill={schematic ? 'var(--plate-card, #fafaf3)' : '#ccaf74'} stroke="var(--plate-lane, #e4d5a5)" strokeWidth="1.5"/>
         <circle r="106" fill="var(--plate-card, #f6efda)" stroke="var(--plate-axis, #7b8271)" strokeWidth="1.5"/><circle r="101" fill="none" stroke="var(--plate-lane, #b4b59c)"/>
-        {Array.from({length:60},(_,i) => <path key={i} transform={`rotate(${i*6})`} d={i%5===0 ? 'M0-100v9' : 'M0-100v4'} stroke="var(--plate-axis, #526256)" strokeWidth={i%5===0 ? 2 : 1}/>)}
+        {Array.from({length:60},(_,i) => <path key={i} transform={`rotate(${i*6})`} d={i%5===0 ? 'M0-100v9' : 'M0-100v4'} stroke="var(--plate-axis, #526256)" strokeWidth={i%5===0 ? 'var(--plate-hour-tick-width, 2)' : 'var(--plate-minor-width, 1)'}/>)}
         {Array.from({length:12},(_,i) => {const p=point(i*30,80);return <text key={i} x={p.x} y={p.y+5.8*labelScale} className="mp-dial-number" textAnchor="middle">{i||12}</text>;})}
       </> : <>
         <circle r="117" fill={schematic ? 'var(--plate-track, #e0e8da)' : '#bc8b6e'} stroke={schematic ? 'var(--plate-axis, #869687)' : '#ae8266'} strokeWidth="2"/>
         <circle r="76" fill={schematic ? 'var(--plate-card, #f5f5ea)' : '#b6c99c'}/>
-        {[78,86,94,102,110,116].map(r => <circle key={r} r={r} fill="none" stroke="var(--plate-lane, #f5e6ca)" strokeWidth={r===94 ? 1.9 : .85}/>)}
-        <circle r="70" fill="none" stroke={schematic ? 'var(--plate-lane, #d9dfd1)' : '#a4b989'}/>
+        {schematic ? <>
+          <circle r="78" fill="none" stroke="var(--plate-lane)" strokeWidth="1.5"/>
+          <circle className="mp-ring-course" r={radius} fill="none" stroke="var(--plate-axis)" strokeWidth="2.5"/>
+        </> : [78,86,94,102,110,116].map(r => <circle key={r} r={r} fill="none" stroke="#f5e6ca" strokeWidth={r===94 ? 1.9 : .85}/>)}
+        {!schematic && <circle r="70" fill="none" stroke="#a4b989"/>}
         <text textAnchor="middle" y="-7" className="mp-track-caption">Длина круга</text>
         <text textAnchor="middle" y="17" className="mp-track-length" style={extentText.length>11?{fontSize:Math.max(8,170/extentText.length)}:undefined}>{extentText}</text>
-        {!relative && <><path d="M0-76v-41" stroke="#faf6e5" strokeWidth="5"/><path d="M0-76v-41" stroke="#4d6556" strokeWidth="3.6" strokeDasharray="3 3"/></>}
+        {!relative && <><path d="M0-76v-41" stroke="var(--plate-card, #faf6e5)" strokeWidth="5"/><path d="M0-76v-41" stroke="var(--plate-label, #4d6556)" strokeWidth="3.6" strokeDasharray="3 3"/></>}
         {relative && <g className="mp-plate-mark" data-reference-origin="true">
-          <path d="M0-117v-6" stroke="var(--plate-axis, #526f60)" strokeWidth="1.5"/>
+          <path d="M0-117v-6" stroke="var(--plate-axis, #526f60)" strokeWidth="var(--plate-guide-width, 1.5)"/>
           <text textAnchor="middle" y="-125">0</text>
         </g>}
         <path d="M42-111q11 4 20 10m-8-1 8 1-3-7" fill="none" stroke="var(--plate-axis, #576e5e)" strokeWidth="1.8"/>
@@ -186,7 +190,7 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
         const upper = m.tip.y <= 0;
         const y = upper ? -cy+2-m.row*markRow : cy-markHeight-2+m.row*markRow;
         return <g key={m.id} className="mp-plate-mark">
-          <path d={`M${m.tip.x} ${m.tip.y}L${m.x-cx} ${y+(upper?markHeight-1:0)}`} stroke="var(--plate-axis, #607362)" strokeWidth="1.1" fill="none"/>
+          <path d={`M${m.tip.x} ${m.tip.y}L${m.x-cx} ${y+(upper?markHeight-1:0)}`} stroke="var(--plate-axis, #607362)" strokeWidth="var(--plate-guide-width, 1.1)" fill="none"/>
           <rect x={m.left-cx} y={y} width={m.width} height={markHeight} rx="3" fill="var(--plate-card, #f7f4e5)" stroke="var(--plate-axis, #8e9e87)"/>
           <text textAnchor="middle" x={m.left-cx+m.width/2} y={y+13*labelScale}>{m.name}</text>
         </g>;
@@ -207,13 +211,13 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
               {i%3===0 ? <circle r="3.5"/> : i%3===1 ? <path d="m0-4.5 4.5 4.5L0 4.5-4.5 0Z"/> : <rect x="-3.5" y="-3.5" width="7" height="7"/>}
             </g>
             <g transform={`translate(0 ${-r}) scale(${state.rate.cmp(0)<0?-1:1} 1)`}>
-              {schematic ? <circle r="6.6" fill="currentColor" stroke="var(--plate-paper, #fbf4df)" strokeWidth="1.6"/> : <RacingFigure glyph={actor.glyph}/>}
+              {schematic ? <g transform={`rotate(${state.rate.cmp(0)<0 ? degrees : -degrees})`} fill="currentColor" stroke="var(--plate-paper)" strokeWidth="2"><ActorMark index={i} radius={7}/></g> : <RacingFigure glyph={actor.glyph}/>}
               <circle r={hitRadius} fill="transparent"/>
             </g>
           </>}
         </g>;
       })}
-      {clock && <><circle r="5.5" fill="#827958" stroke="#f0deb0" strokeWidth="1.5"/><circle r="2.2" fill="#f6df9f"/></>}
+      {clock && <><circle r="5.5" fill="var(--plate-label, #827958)" stroke="var(--plate-card, #f0deb0)" strokeWidth="1.5"/><circle r="2.2" fill="var(--plate-card, #f6df9f)"/></>}
     </g>
   </svg></div>
     {pair && <ClockAngleControl playing={playing} enabled={measureAngle} set={setMeasureAngle} sweep={measurement?.sweep}

@@ -36,11 +36,10 @@ test('an edited work equality changes the positive solution independently of the
   await expect(answer).toBeHidden()
   await analysis.getByRole('button', { name: 'Показать разбор', exact: true }).click()
   await expect(answer).toContainText(/\b10\s*ч/u)
-  await analysis.getByRole('button', { name: 'Все шаги', exact: true }).click()
   await expect(analysis).toContainText('6·(1/t + 1/(t + 5)) = 1')
   await expect(analysis).toContainText('t² − 7t − 30 = 0')
   await expect(analysis).toContainText('Дискриминант')
-  const rejectedRoot = analysis.getByText(/^Исключаем корень [-−]3$/u)
+  const rejectedRoot = analysis.getByRole('heading', {name:/^Исключаем корень [-−]3$/u})
   await expect(rejectedRoot).toBeVisible()
   await capture(page, rejectedRoot, 'inverse-work-proof')
 

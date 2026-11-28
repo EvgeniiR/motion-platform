@@ -40,7 +40,8 @@ it('distinguishes no session, a malformed session, and a confirmed shared login'
   const client = createCloudClient(send);
   await expect(client.account()).resolves.toBeNull();
   await expect(client.account()).rejects.toMatchObject({ code: 'invalid-response' });
-  await expect(client.signIn(alice.email, 'fixture-password')).resolves.toEqual(alice);
+  const attempt = await client.loginWithPassword(alice.email, 'fixture-password', false);
+  await expect(client.verifyAuthSession(attempt)).resolves.toEqual({ ...alice, emailVerified: true });
   expect(send.mock.calls.map(([path]) => path)).toEqual([
     '/api/auth/me', '/api/auth/me', '/api/auth/login', '/api/auth/me',
   ]);
@@ -140,4 +141,79 @@ it('asks the scoped backend to sign out in one request and rejects a switched ac
     ['/motion/api/logout', 'POST', { Accept: 'application/json', 'X-Expected-Account': alice.uid }],
     ['/motion/api/logout', 'POST', { Accept: 'application/json', 'X-Expected-Account': bob.uid }],
   ]);
+});
+
+it('discovers the host email and password contract independently of lesson storage', async () => {
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(json({ error: { code: 'unknown-provider' } }, 400))
+    .mockResolvedValueOnce(json({
+      emailReturnSubjects: ['stereometry', 'motion'],
+      providers: ['google', 'unknown', 'yandex'],
+      authAccountResponse: true,
+      passwordAccountScope: true,
+    }));
+  const client = createCloudClient(send);
+  await expect(client.discoverAuth()).resolves.toBeNull();
+  await expect(client.discoverAuth()).resolves.toEqual({
+    motionEmail: true, authAccountResponse: true, passwordAccountScope: true, providers: ['google', 'yandex'],
+  });
+  expect(send.mock.calls.map(([path]) => path)).toEqual(['/api/auth/capabilities', '/api/auth/capabilities']);
+});
+
+it('requests Motion letters without treating their neutral 204 as a session', async () => {
+  const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 204 }));
+  const client = createCloudClient(send);
+  await client.register(alice.email, 'fixture-password');
+  await client.sendRecoveryLink(alice.email);
+  expect(send.mock.calls.map(([path, request]) => [path, JSON.parse(String(request?.body))])).toEqual([
+    ['/api/auth/register', { subject: 'motion', email: alice.email, password: 'fixture-password' }],
+    ['/api/auth/send-link', { subject: 'motion', email: alice.email }],
+  ]);
+});
+
+it('does not accept a stale or absent session after a password login succeeds', async () => {
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 204, headers: { 'X-Auth-Account': alice.uid } }))
+    .mockResolvedValueOnce(json(bob))
+    .mockResolvedValueOnce(json({ error: { code: 'unauthenticated' } }, 401))
+    .mockResolvedValueOnce(json(alice));
+  const client = createCloudClient(send);
+  const identity = await client.loginWithPassword(alice.email, 'fixture-password', true);
+  await expect(client.verifyAuthSession(identity)).rejects.toMatchObject({ code: 'login-unverified' });
+  await expect(client.verifyAuthSession(identity)).rejects.toMatchObject({ code: 'login-unverified' });
+  await expect(client.verifyAuthSession(identity)).resolves.toEqual(alice);
+  expect(send.mock.calls.map(([path]) => path)).toEqual([
+    '/api/auth/login', '/api/auth/me', '/api/auth/me', '/api/auth/me',
+  ]);
+});
+
+it('checks callback identity with a retry of /me instead of reusing a consumed token', async () => {
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 204, headers: { 'X-Auth-Account': alice.uid } }))
+    .mockRejectedValueOnce(new TypeError('Network unavailable'))
+    .mockResolvedValueOnce(json(alice));
+  const client = createCloudClient(send);
+  const expected = await client.confirmEmail('fixture-token', true);
+  await expect(client.verifyAuthSession(expected)).rejects.toMatchObject({ code: 'session-check-failed' });
+  await expect(client.verifyAuthSession(expected)).resolves.toEqual(alice);
+  expect(send.mock.calls.map(([path]) => path)).toEqual([
+    '/api/auth/confirm', '/api/auth/me', '/api/auth/me',
+  ]);
+  expect(send.mock.calls[0][1]).toMatchObject({
+    method: 'POST', referrerPolicy: 'no-referrer', body: JSON.stringify({ token: 'fixture-token' }),
+  });
+});
+
+it('scopes password setting for a provider account without including an old password', async () => {
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 204, headers: { 'X-Auth-Account': alice.uid } }))
+    .mockResolvedValueOnce(json({ ...alice, hasPassword: true }));
+  const client = createCloudClient(send);
+  const expected = await client.changePassword(alice, undefined, 'fixture-password', true);
+  expect(send.mock.calls[0]).toEqual(['/api/auth/password', expect.objectContaining({
+    method: 'POST',
+    headers: expect.objectContaining({ 'X-Expected-Account': alice.uid }),
+    body: JSON.stringify({ next: 'fixture-password' }),
+  })]);
+  await expect(client.verifyAuthSession(expected)).resolves.toEqual({ ...alice, hasPassword: true });
 });
