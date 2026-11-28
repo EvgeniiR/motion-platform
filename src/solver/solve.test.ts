@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import type { Actor, Environment, Lesson, Question, Scalar, Stage } from '../domain/model';
+import { solve } from './solve';
+
+const time = (id: string, minutes: Scalar, rate: Scalar): Stage => ({ id, rate, start: { kind: 'time', minutes } });
+const value = (param: string): Scalar => ({ param });
+const actor = (id: string, initial: Scalar, ...stages: Stage[]): Actor => ({ id, name: id, initial, stages, color: '#123', glyph: 'runner' });
+function lesson(environment: Environment, actors: Actor[], question: Question): Lesson {
+  return {
+    id: 'arbitrary-id', title: 'Test', parameters: [],
+    scene: { environment, actors, period: 'hour', unit: 'km', extent: '30', duration: '10', landmarks: [] }, question,
+  };
+}
+function pursuit() {
+  const problem = lesson('road', [
+    actor('leader', '0', time('start', '0', '12')),
+    actor('follower', '0', { id: 'pursuit', rate: value('speed'), start: { kind: 'reaches', actorId: 'leader', markId: 'M' } }),
+  ], { kind: 'catch', firstId: 'leader', secondId: 'follower', afterStageId: 'pursuit' });
+  problem.parameters = [{ id: 'speed', label: 'Скорость второго', given: true, unit: 'км/ч', value: '18' }];
+  problem.scene.landmarks.push({ id: 'M', label: 'М', at: '6' });
+  return problem;
+}
+
+describe('stage equations from stated facts', () => {
+  it('derives both pursuit answers and the starting instant even beyond the viewport', () => {
+    const problem = pursuit();
+    for (const [mark, start, meeting, place] of [['6', '30', '90', '18'], ['9', '45', '135', '27']]) {
+      problem.scene.landmarks[0].at = mark;
+      const result = solve(problem);
+      expect(result).toMatchObject({ status: 'solved', answer: meeting + ' мин от начала, на отметке ' + place + ' км' });
+      expect(result.steps[0].body).toContain(start);
+    }
+    problem.parameters[0].value = '24';
+    expect(solve(problem).answer).toBe('90 мин от начала, на отметке 18 км');
+  });
+
+  it('erases hidden values before arithmetic and proves ambiguity with distinct admissible outcomes', () => {
+    const problem = pursuit();
+    problem.parameters[0].given = false;
+    Object.defineProperty(problem.parameters[0], 'value', { get() { throw new Error('Hidden value accessed'); } });
+    const result = solve(problem);
+    expect(result.status).toBe('underdetermined');
+    expect(result.steps).toHaveLength(2);
+    expect(result.steps[0].body).not.toEqual(result.steps[1].body);
+  });
+
+  it('distinguishes impossible meetings and contradictory stage starts', () => {
+    const problem = pursuit();
+    problem.parameters[0].value = '12';
+    expect(solve(problem).status).toBe('unreachable');
+    problem.scene.actors[0].stages[0].rate = '-1';
+    expect(solve(problem).status).toBe('inconsistent');
+  });
+
+  it('finds a meeting at the boundary before the participants reverse direction', () => {
+    const problem = lesson('road', [
+      actor('a', '0', time('a0', '0', '2'), time('a1', '4', '-2')),
+      actor('b', '8', time('b0', '0', '0'), time('b1', '4', '1')),
+    ], { kind: 'catch', firstId: 'a', secondId: 'b', afterStageId: 'a0' });
+    problem.scene.period = 'minute';
+    expect(solve(problem).answer).toBe('4 мин от начала, на отметке 8 км');
+  });
+
+  it('calculates uniform river legs with signed current and docked stops', () => {
+    const problem = lesson('river', [actor('boat', '0',
+      time('outward', '0', '5'), { id: 'return', rate: '-5', start: { kind: 'distance', actorId: 'boat', distance: '12' } },
+      { ...time('moored', '180', '0'), docked: true },
+    )], { kind: 'position', actorId: 'boat', minutes: '300' });
+    problem.scene.current = '1';
+    expect(solve(problem).answer).toBe('8 км');
+  });
+
+  it('accumulates signed contributions, clips at capacity, and starts the next interval from that boundary', () => {
+    const problem = lesson('tank', [actor('in', '0', time('start', '0', '8')), actor('out', '0', time('open', '0', '-3'), time('close', '4', '0'))], { kind: 'stockTarget', target: '60' });
+    Object.assign(problem.scene, { period: 'minute', unit: 'L', extent: '60', initialStock: '12' });
+    const result = solve(problem);
+    expect(result.answer).toBe('7,5 мин от начала');
+    expect(result.steps.map(s => s.body).join(' ')).toContain('32 л');
+    problem.scene.actors[1].stages.push(time('again', '10', '-18'));
+    problem.question = { kind: 'stockTarget', target: '2' };
+    expect(solve(problem).answer).toBe('15,8 мин от начала');
+    problem.question.target = '61';
+    expect(solve(problem).status).toBe('unreachable');
+  });
+
+  it('recognizes a free common rate cancels in relative motion', () => {
+    const problem = lesson('ring', [
+      actor('a', '0', time('a0', '0', value('u'))),
+      actor('b', '0', time('b0', '0', { op: 'add', left: value('u'), right: '21' })),
+    ], { kind: 'firstCoincidence', firstId: 'a', secondId: 'b', afterMinutes: '0' });
+    problem.parameters = [{ id: 'u', label: 'u', unit: 'км/ч', given: false, value: '23457' }];
+    const result = solve(problem);
+    expect(result).toMatchObject({ status: 'solved', answer: '600/7 мин от начала' });
+    expect(result.steps.map(s => s.body).join(' ')).not.toContain('23457');
+    problem.question = { kind: 'position', actorId: 'b', minutes: '20' };
+    expect(solve(problem).status).toBe('underdetermined');
+  });
+
+  it('uses the next strictly later clockwise or counterclockwise root', () => {
+    const problem = lesson('clock', [actor('h', '0', time('h0', '0', '1/2')), actor('m', '0', time('m0', '0', '6'))],
+      { kind: 'firstCoincidence', firstId: 'h', secondId: 'm', afterMinutes: '720/11' });
+    Object.assign(problem.scene, { period: 'minute', extent: '360', unit: 'deg' });
+    expect(solve(problem).answer).toBe('1440/11 мин от начала');
+    problem.scene.actors.reverse();
+    problem.question = { kind: 'firstCoincidence', firstId: 'm', secondId: 'h', afterMinutes: '0' };
+    expect(solve(problem).answer).toBe('720/11 мин от начала');
+    problem.scene.actors[1].stages[0].rate = '6';
+    expect(solve(problem)).toMatchObject({ status: 'unreachable', answer: expect.stringContaining('Первого') });
+  });
+
+  it('reserves unsupported for cases without either a proof or two different witnesses', () => {
+    const problem = lesson('road', [
+      actor('a', '0', time('a0', '0', {
+        op: 'div', left: value('u'), right: value('u'),
+      })),
+    ], { kind: 'position', actorId: 'a', minutes: '60' });
+    problem.parameters = [{ id: 'u', label: 'u', value: '15', given: false, unit: '' }];
+    expect(solve(problem).status).toBe('unsupported');
+  });
+});
+
