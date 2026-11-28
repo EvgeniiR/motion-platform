@@ -1,6 +1,8 @@
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { q, type Rational } from '../domain/rational';
+import { chartScale, decimalMagnitude } from '../timeline/chart';
+import { exact } from '../timeline/labels';
 import { parseCoordinate, type Axis, type NotebookGraph } from './model';
 
 interface Bounds {
@@ -8,35 +10,40 @@ interface Bounds {
   max: Rational;
 }
 
-function bounds(values: readonly Rational[]): Bounds {
-  let min = q(0);
-  let max = q(0);
-  for (const value of values) {
-    if (value.cmp(min) < 0) min = value;
-    if (value.cmp(max) > 0) max = value;
-  }
-  if (min.cmp(max) === 0) max = q(1);
-  return { min, max };
-}
-
 function scale(value: Rational, domain: Bounds, from: number, to: number): number {
   const fraction = value.sub(domain.min).div(domain.max.sub(domain.min));
   return from + fraction.toNumber() * (to - from);
 }
 
-function ticks(domain: Bounds): Rational[] {
-  return [domain.min, q(0), domain.max].filter((tick, index, all) => (
-    all.findIndex((candidate) => candidate.cmp(tick) === 0) === index
-  ));
-}
-
-const shortNumber = new Intl.NumberFormat('ru', { notation: 'scientific', maximumFractionDigits: 2 });
+const mantissa = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 
 function tickLabel(value: Rational): string {
-  const exact = value.toString();
-  if (exact.length <= 10) return exact;
-  const approx = value.toNumber();
-  return Number.isFinite(approx) ? shortNumber.format(approx) : exact.slice(0, 8) + '…';
+  const text = exact(value);
+  if (text.length <= 8) return text;
+  const { power, exponent } = decimalMagnitude(value);
+  return mantissa.format(value.div(power).toNumber()) + 'e' + exponent;
+}
+
+function labelWidth(text: string, fontSize: number) {
+  return (text.length * 0.67 + 0.15) * fontSize;
+}
+
+function spacedLabels(labels: string[], positions: number[], fontSize: number) {
+  const halfWidths = labels.map(label => labelWidth(label, fontSize) / 2);
+  const last = labels.length - 1;
+  const availableUntil = positions[last] - halfWidths[last];
+  const gap = 5;
+  const shown = new Set([0, last]);
+  let previous = positions[0] + halfWidths[0];
+  for (let index = 1; index < last; index += 1) {
+    const left = positions[index] - halfWidths[index];
+    const right = positions[index] + halfWidths[index];
+    if (left >= previous + gap && right + gap <= availableUntil) {
+      shown.add(index);
+      previous = right;
+    }
+  }
+  return shown;
 }
 
 function axisLabel(axis: Axis, fallback: string): string {
@@ -46,22 +53,50 @@ function axisLabel(axis: Axis, fallback: string): string {
 export default function GraphPlot({ graph }: { graph: NotebookGraph }) {
   const labelId = useId();
   const labelScale = useDisplayLabelScale();
-  const top = 20 * labelScale;
-  const plot = { left: 63 * labelScale, right: 361, top, bottom: top + 125 };
+  const svg = useRef<SVGSVGElement>(null);
+  const [measuredWidth, setMeasuredWidth] = useState(400);
   const chartPoints = graph.points.map((point) => {
     const x = parseCoordinate(point.x);
     const y = parseCoordinate(point.y);
     return x && y ? { ...point, xExact: x, yExact: y } : undefined;
   });
   const complete = chartPoints.filter((point) => point !== undefined);
-  if (!complete.length) {
+  const hasPoints = complete.length > 0;
+
+  useLayoutEffect(() => {
+    const element = svg.current;
+    if (!hasPoints || !element) return;
+    const measure = () => setMeasuredWidth(Math.max(220, Math.round(element.getBoundingClientRect().width)));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasPoints]);
+
+  if (!hasPoints) {
     return <p className="notebook-hint">Введите координаты точки. Дробь можно записать как 7/3.</p>;
   }
 
-  const xDomain = bounds(complete.map(({ xExact }) => xExact));
-  const yDomain = bounds(complete.map(({ yExact }) => yExact));
-  const cx = (x: Rational) => scale(x, xDomain, plot.left, plot.right);
-  const cy = (y: Rational) => scale(y, yDomain, plot.bottom, plot.top);
+  const xDomain = chartScale(complete.map(({ xExact }) => xExact));
+  const yDomain = chartScale(complete.map(({ yExact }) => yExact));
+  const fontSize = 15 * labelScale;
+  const xLabels = xDomain.ticks.map(tickLabel);
+  const yLabels = yDomain.ticks.map(tickLabel);
+  const firstLabel = labelWidth(xLabels[0], fontSize) / 2;
+  const lastLabel = labelWidth(xLabels[xLabels.length - 1], fontSize) / 2;
+  const left = Math.max(30, firstLabel + 3, ...yLabels.map(text => labelWidth(text, fontSize) + 10));
+  const rightMargin = Math.max(fontSize * 1.3, lastLabel + 3);
+  const width = Math.max(measuredWidth, left + Math.max(85, firstLabel + lastLabel + 6) + rightMargin);
+  const right = width - rightMargin;
+  const top = fontSize * 1.5;
+  const plotHeight = Math.max(145, Math.min(250, measuredWidth * 0.56), yLabels.length * fontSize * 1.2);
+  const bottom = top + plotHeight;
+  const cx = (x: Rational) => scale(x, xDomain, left, right);
+  const cy = (y: Rational) => scale(y, yDomain, bottom, top);
+  const xZero = cx(q(0));
+  const yZero = cy(q(0));
+  const xPositions = xDomain.ticks.map(cx);
+  const visible = spacedLabels(xLabels, xPositions, fontSize);
   const path = chartPoints.map((point, index) => {
     if (!point) return '';
     const command = index > 0 && chartPoints[index - 1] ? 'L' : 'M';
@@ -72,26 +107,28 @@ export default function GraphPlot({ graph }: { graph: NotebookGraph }) {
 
   return (
     <figure className="notebook-plot">
-      <svg viewBox={`0 0 400 ${plot.bottom + 35 * labelScale}`} role="img" aria-labelledby={labelId}>
+      <svg ref={svg} viewBox={`0 0 ${width} ${bottom + fontSize * 1.65}`} role="img" aria-labelledby={labelId}>
         <title id={labelId}>{graph.caption || 'График по точкам'}</title>
         <desc>{`${xLabel}. ${yLabel}. ${complete.map(({ x, y }) => `(${x}; ${y})`).join(', ')}`}</desc>
-        <rect className="notebook-plot-paper" x={plot.left} y={plot.top} width={plot.right - plot.left} height={plot.bottom - plot.top} />
-        {ticks(xDomain).map((tick) => (
-          <g key={tick.toString()}>
-            <line className="notebook-plot-grid" x1={cx(tick)} x2={cx(tick)} y1={plot.top} y2={plot.bottom} />
-            <text x={cx(tick)} y={plot.bottom + 17 * labelScale} textAnchor="middle">{tickLabel(tick)}</text>
+        <rect className="notebook-plot-paper" x={left} y={top} width={right - left} height={plotHeight} />
+        {xDomain.ticks.map((tick, index) => (
+          <g key={tick.toString()} data-x-tick={tick.toString()}>
+            <line className="notebook-plot-grid" x1={xPositions[index]} x2={xPositions[index]} y1={top} y2={bottom} />
+            {visible.has(index) && (
+              <text x={xPositions[index]} y={bottom + fontSize * 1.15} textAnchor="middle">{xLabels[index]}</text>
+            )}
           </g>
         ))}
-        {ticks(yDomain).map((tick) => (
-          <g key={tick.toString()}>
-            <line className="notebook-plot-grid" x1={plot.left} x2={plot.right} y1={cy(tick)} y2={cy(tick)} />
-            <text x={plot.left - 7} y={cy(tick)} textAnchor="end" dominantBaseline="middle">{tickLabel(tick)}</text>
+        {yDomain.ticks.map((tick, index) => (
+          <g key={tick.toString()} data-y-tick={tick.toString()}>
+            <line className="notebook-plot-grid" x1={left} x2={right} y1={cy(tick)} y2={cy(tick)} />
+            <text x={left - 7} y={cy(tick)} textAnchor="end" dominantBaseline="middle">{yLabels[index]}</text>
           </g>
         ))}
-        <line className="notebook-plot-axis" x1={cx(q(0))} x2={cx(q(0))} y1={plot.top} y2={plot.bottom} />
-        <line className="notebook-plot-axis" x1={plot.left} x2={plot.right} y1={cy(q(0))} y2={cy(q(0))} />
-        <text x={plot.right + 11} y={cy(q(0))} dominantBaseline="middle">x</text>
-        <text x={cx(q(0))} y={plot.top - 7} textAnchor="middle">y</text>
+        <line className="notebook-plot-axis" x1={xZero} x2={xZero} y1={top} y2={bottom} />
+        <line className="notebook-plot-axis" x1={left} x2={right} y1={yZero} y2={yZero} />
+        <text x={right + 7} y={yZero} dominantBaseline="middle">x</text>
+        <text x={xZero} y={top - 7} textAnchor="middle">y</text>
         {graph.connect && <path className="notebook-plot-line" d={path} />}
         {complete.map((point) => (
           <circle className="notebook-plot-point" key={point.id} cx={cx(point.xExact)} cy={cy(point.yExact)} r={4 * labelScale}>

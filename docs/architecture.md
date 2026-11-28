@@ -191,7 +191,9 @@ The statement editor and device storage consume document updates.
 `src/notebook/` implements student-authored text, formulas, tables and graphs. Steps can keep a
 fixed time or name a stage with its recorded time. Stage edits preserve the old attachment and
 offer to update it to the new event time. Authored table column names wrap in their editable
-fields while the table retains its own horizontal scroll area.
+fields while the table retains its own horizontal scroll area. Student plots use the shared
+exact chart scale. The available plot width determines which numeric labels fit. The plot
+keeps all grid lines and the stored coordinates of its points.
 
 ## Lesson library
 
