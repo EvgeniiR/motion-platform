@@ -44,6 +44,28 @@ describe('inverse algebra from stated equations', () => {
     expect(result.steps.filter(step => step.title === 'Составляем уравнение')).toHaveLength(1);
   });
 
+  it('explains the actual solo durations of the named workers when their rates match the given order', () => {
+    const problem = sharedJob();
+    const relation = problem.relations![0];
+    const sum = (relation.left as Extract<Scalar, { op: string }>).left as Extract<Scalar, { op: string }>;
+    const worker = (id: string, name: string, rate: Scalar) => ({
+      id, name, initial: '0', color: '#123', glyph: 'worker' as const,
+      stages: [{ id: id + '-start', rate, start: { kind: 'time' as const, minutes: '0' } }],
+    });
+    problem.scene.actors = [worker('b', 'Ирина', sum.right), worker('a', 'Борис', sum.left)];
+    problem.parameters.find(p => p.id === 'delay')!.value = '9';
+    const result = solve(problem);
+    expect(result.answer).toBe('9 ч');
+    expect(result.steps.find(step => step.title === 'Составляем уравнение')?.body)
+      .toContain('Борис выполнит заказ за t часов, Ирина — за t + 9 часов');
+    expect(result.steps.find(step => step.title === 'Проверка в исходном равенстве')?.body)
+      .toContain('После вычисления получаем 1 = 1.');
+    problem.scene.actors[1].stages[0].rate = '2';
+    const generic = solve(problem).steps.find(step => step.title === 'Составляем уравнение')?.body;
+    expect(generic).not.toContain('Борис');
+    expect(generic).toContain('6·(1/t + 1/(t + 9)) = 1');
+  });
+
   it('keeps the nonnegative duration premise when an explicit lower bound is removed', () => {
     const problem = sharedJob();
     delete problem.parameters[0].domain;
