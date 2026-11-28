@@ -1,4 +1,5 @@
-import { q, type Rational } from '../domain/rational'
+import { q, Rational } from '../domain/rational'
+import { decimalMagnitude } from './chart'
 
 export type TimeInput = string | number | Rational
 export type Direction = -1 | 1
@@ -39,4 +40,20 @@ export function fromSlider(value: number, window: Interval): Rational {
 
 export function toSlider(time: Rational, window: Interval): number {
   return time.sub(window.start).div(window.end.sub(window.start)).toNumber() * fractionSteps
+}
+
+/** Endpoints stay visible. Interior labels lie on multiples of a classroom-friendly interval. */
+export function rulerTicks(window: Interval, maxIntervals: number): Rational[] {
+  const span = window.end.sub(window.start)
+  const ideal = span.div(Math.max(1, maxIntervals))
+  const {power} = decimalMagnitude(ideal)
+  const choices = [1, 2, '5/2', 3, 5, 10]
+  const step = power.mul(choices.find(n => power.mul(n).cmp(ideal) >= 0) ?? 10)
+  const ticks = [window.start]
+  const first = window.start.div(step).floor() + 1n
+  for (let tick = step.mul(new Rational(first)); tick.cmp(window.end) < 0; tick = tick.add(step)) {
+    if (tick.sub(window.start).cmp(ideal.div(2)) >= 0 && window.end.sub(tick).cmp(ideal.div(2)) >= 0) ticks.push(tick)
+  }
+  ticks.push(window.end)
+  return ticks
 }

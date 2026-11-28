@@ -4,7 +4,7 @@ import { q, type Rational } from '../domain/rational'
 import type { SceneEvent, Simulation } from '../domain/simulation'
 import { compact, exact, parseTime } from './labels'
 import { Glyph } from './Glyph'
-import { centeredWindow, clampTime, fractionSteps, fromSlider, samplePlayback, toSlider } from './transport'
+import { centeredWindow, clampTime, fractionSteps, fromSlider, rulerTicks, samplePlayback, toSlider } from './transport'
 import type { Direction, Interval, TimeInput } from './transport'
 import './timeline.css'
 
@@ -15,9 +15,21 @@ const speeds = [0.25, 0.5, 1, 2, 5, 10, 30]
 const zero = q(0)
 
 const RulerMarks = memo(function RulerMarks({window, times}: {window: Interval; times: Rational[]}) {
-  const ticks = Array.from({length: 5}, (_, index) => fromSlider(index * fractionSteps / 4, window))
+  const labels = useRef<HTMLDivElement>(null)
+  const [divisions, setDivisions] = useState(5)
+  useLayoutEffect(() => {
+    const element = labels.current
+    if (!element) return
+    const measure = () => setDivisions(Math.max(2, Math.min(5, Math.floor(element.clientWidth / 57))))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  const ticks = rulerTicks(window, divisions)
   return <>
-    <div className="mt-ticks" aria-hidden="true">{ticks.map((time, i) => <span key={i}>{compact(time)}</span>)}</div>
+    <div className="mt-ticks" ref={labels} aria-hidden="true">{ticks.map(time =>
+      <span key={time.toString()} style={{left: toSlider(time, window) / 100 + '%'}}>{compact(time)}</span>)}</div>
     <div className="mt-markers" aria-hidden="true">{times.filter(t => t.cmp(window.start) > 0 && t.cmp(window.end) < 0)
       .map(t => <i key={t.toString()} style={{left: toSlider(t, window) / 100 + '%'}} />)}</div>
   </>

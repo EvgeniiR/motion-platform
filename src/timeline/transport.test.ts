@@ -1,7 +1,7 @@
 import { chartScale } from './chart'
 import { describe, expect, it } from 'vitest'
 import { q } from '../domain/rational'
-import { centeredWindow, fromSlider, samplePlayback, toSlider } from './transport'
+import { centeredWindow, fromSlider, rulerTicks, samplePlayback, toSlider } from './transport'
 
 const interval = {start: q('1/3'), end: q('7/3')}
 
@@ -42,4 +42,11 @@ it('keeps graph coordinates finite for very small and very large exact readings'
     expect(fraction).toBeLessThanOrEqual(1)
     expect(scale.ticks.length).toBeLessThanOrEqual(7)
   }
+})
+
+it('uses legible round ruler intervals and keeps exact endpoints in fractional zoom windows', () => {
+  const full = {start: q(0), end: q(150)}
+  expect(rulerTicks(full,5).map(t => t.toString())).toEqual(['0','30','60','90','120','150'])
+  expect(rulerTicks(full,3).map(t => t.toString())).toEqual(['0','50','100','150'])
+  expect(rulerTicks({start:q('1/3'),end:q('7/3')},4).map(t => t.toString())).toEqual(['1/3','1','3/2','2','7/3'])
 })
