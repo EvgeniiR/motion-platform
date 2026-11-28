@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { DISPLAY_BOOT_PLACEHOLDER, renderDisplayBoot } from './src/display/preferences'
 
 const localServer = {
   host: '127.0.0.1',
@@ -9,7 +10,13 @@ const localServer = {
 
 export default defineConfig({
   base: '/motion/',
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'motion-display-boot',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: html => html.replace(DISPLAY_BOOT_PLACEHOLDER, renderDisplayBoot()),
+    },
+  }],
   server: localServer,
   preview: localServer,
   test: {

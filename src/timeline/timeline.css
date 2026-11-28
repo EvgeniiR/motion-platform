@@ -16,10 +16,10 @@
 .mt-icon { width: 19px; height: 19px; flex: 0 0 auto; display: block; }
 .mt-ruler-row { display: flex; align-items: center; gap: clamp(16px, 3.5%, 32px); }
 .mt-readout { min-width: 92px; display: grid; gap: 3px; }
-.mt-caption { display: inline-flex; gap: 6px; align-items: center; color: var(--mt-muted); font-size: 12px; font-weight: 600; }
+.mt-caption { display: inline-flex; gap: 6px; align-items: center; color: var(--mt-muted); font-size: 0.75rem; font-weight: 600; }
 .mt-caption svg { width: 13px; height: 13px; }
-.mt-readout output { font-size: clamp(20px, 2.1vw, 28px); font-weight: 650; letter-spacing: -.035em; line-height: 1.15; }
-.mt-readout small { color: var(--mt-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.mt-readout output { font-size: clamp(1.25rem, calc(2.1vw * var(--display-scale)), 1.75rem); font-weight: 650; letter-spacing: -.035em; line-height: 1.15; }
+.mt-readout small { color: var(--mt-muted); font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; }
 .mt-ruler { flex: 1; min-width: 0; position: relative; padding-block: 0 13px; }
 .mt-ruler input[type=range] {
   display: block; position: relative; z-index: 1; appearance: none; -webkit-appearance: none; margin: 0;
@@ -36,7 +36,7 @@
   border: 3px solid var(--surface); background: var(--mt-teal); border-radius: 50%; box-shadow: 0 0 0 1px var(--mt-teal);
 }
 .mt-ruler input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 3px solid var(--surface); background: var(--mt-teal); border-radius: 50%; box-shadow: 0 0 0 1px var(--mt-teal); }
-.mt-ticks { position: absolute; inset: auto 8px 7px; height: 13px; color: var(--mt-muted); font-size: 11px; }
+.mt-ticks { position: absolute; inset: auto 8px 7px; height: 13px; color: var(--mt-muted); font-size: 0.6875rem; }
 .mt-ticks span { position: absolute; width: 0; display: flex; justify-content: center; }
 .mt-ticks span::before { content: ''; position: absolute; height: 4px; width: 1px; top: -6px; background: var(--chart-axis); }
 .mt-ticks span:last-child { justify-content: end; }
@@ -44,7 +44,7 @@
 .mt-markers { position: absolute; inset: 27px 8px auto; height: 7px; pointer-events: none; }
 .mt-markers i { position: absolute; height: 6px; width: 2px; background: var(--terra); }
 .mt-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
-.mt-controls button, .mt-speed { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; min-height: 48px; font-size: 13px; font-weight: 600; }
+.mt-controls button, .mt-speed { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; min-height: 48px; font-size: 0.8125rem; font-weight: 600; }
 .mt-controls button { border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 0 10px; }
 .mt-controls button:hover:not(:disabled), .mt-controls button[aria-pressed=true], .mt-controls button[aria-expanded=true] { background: var(--hover); }
 .mt-controls .mt-square { padding: 0; width: 48px; }
@@ -60,14 +60,14 @@
 .mt-inputs, .mt-loop, .mt-events { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 18px; }
 .mt-inputs form, .mt-loop>div, .mt-events { display: flex; align-items: end; gap: 6px; }
 .mt-events { align-items: center; }
-.mt-details label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--mt-muted); }
-.mt-details button, .mt-details input, .mt-details select { border-radius: 6px; border: 1px solid var(--control-line); min-height: 42px; background: var(--surface); padding: 6px 9px; color: var(--mt-ink); font-size: 13px; }
+.mt-details label { display: grid; gap: 4px; font-size: 0.75rem; font-weight: 600; color: var(--mt-muted); }
+.mt-details button, .mt-details input, .mt-details select { border-radius: 6px; border: 1px solid var(--control-line); min-height: 42px; background: var(--surface); padding: 6px 9px; color: var(--mt-ink); font-size: 0.8125rem; }
 .mt-details button:hover:not(:disabled) { background: var(--hover); }
 .mt-details input { width: 96px; }
 .mt-loop input { width: 74px; }
 .mt-details button { font-weight: 600; }
-.mt-repeat-info, .mt-events span { font-size: 13px; color: var(--mt-muted); }
-.mt-error { font-size: 13px; color: var(--error-ink); margin: 0; }
+.mt-repeat-info, .mt-events span { font-size: 0.8125rem; color: var(--mt-muted); }
+.mt-error { font-size: 0.8125rem; color: var(--error-ink); margin: 0; }
 .mt-transport :focus-visible, .mv-view :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 @container (max-width: 580px) {
   .mt-controls .mt-settings span, .mt-controls .mt-reverse span { display: none; }
@@ -79,20 +79,20 @@
   .mt-readout { min-width: 65px; }
   .mt-controls .mt-play { min-width: 48px; }
   .mt-play span { display: none; }
-  .mt-controls .mt-speed { font-size: 12px; }
+  .mt-controls .mt-speed { font-size: 0.75rem; }
 }
 @media (pointer: coarse) {
   .mt-details button, .mt-details input, .mt-details select { min-height: 48px; }
 }
 .mt-ruler-column { position: relative; flex: 1; min-width: 0; }
-.mt-event-labels { position: relative; margin: 0 2px; width: fit-content; max-width: 100%; color: var(--notice-ink); font-size: 11px; }
+.mt-event-labels { position: relative; margin: 0 2px; width: fit-content; max-width: 100%; color: var(--notice-ink); font-size: 0.6875rem; }
 .mt-event-labels summary { display: flex; align-items: center; gap: 5px; cursor: pointer; width: fit-content; max-width: 100%; min-height: 27px; padding: 1px 7px; border-radius: 4px; background: var(--notice-bg); }
 .mt-event-labels summary::-webkit-details-marker { display: none; }
 .mt-event-labels summary i { width: 5px; height: 5px; background: var(--terra); transform: rotate(45deg); flex: none; }
 .mt-event-labels summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-event-labels .mt-icon { width: 13px; height: 13px; }
 .mt-event-list { z-index: 4; position: absolute; top: 100%; left: 0; width: max-content; max-width: min(230px,100cqw - 32px); padding: 4px; border: 1px solid var(--mt-line); background: var(--surface); border-radius: 6px; box-shadow: 0 3px 12px #1e3c321a; }
-.mt-event-list button { display: block; width: 100%; min-height: 42px; padding: 5px 7px; border: 0; border-radius: 4px; color: var(--mt-ink); background: transparent; font-size: 12px; text-align: left; overflow-wrap: anywhere; }
+.mt-event-list button { display: block; width: 100%; min-height: 42px; padding: 5px 7px; border: 0; border-radius: 4px; color: var(--mt-ink); background: transparent; font-size: 0.75rem; text-align: left; overflow-wrap: anywhere; }
 .mt-event-list button:hover { background: var(--hover); }
 @media (pointer: coarse) {
   .mt-event-labels summary { min-height: 36px; }
@@ -101,7 +101,7 @@
 
 /* The ruler keeps the same origin as live time crosses zeroes or powers of ten. */
 .mt-ruler-row .mt-readout {
-  font-size: clamp(20px, 2.1vw, 28px);
+  font-size: clamp(1.25rem, calc(2.1vw * var(--display-scale)), 1.75rem);
   flex: 0 0 min(40%, calc(var(--mt-digits) * 1ch + 2rem));
   min-width: 0;
 }

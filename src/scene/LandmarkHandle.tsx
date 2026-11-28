@@ -13,11 +13,11 @@ export interface LandmarkControls {
 
 interface HandleProps {
   id: string; label: string; left: number; y: number; width: number; svgWidth: number
-  origin: Rational; scale: Rational; min: Rational; max: Rational; editable: boolean
+  labelScale?: number; origin: Rational; scale: Rational; min: Rational; max: Rational; editable: boolean
   controls: LandmarkControls
 }
 
-export function LandmarkHandle({id, label, left, y, width, svgWidth, origin, scale, min, max, editable, controls}: HandleProps) {
+export function LandmarkHandle({id, label, left, y, width, svgWidth, labelScale = 1, origin, scale, min, max, editable, controls}: HandleProps) {
   const gesture = useRef<{pointer: number; start: number; moved: boolean; scale: Rational; step: Rational} | null>(null)
   function position(e: PointerEvent<SVGGElement>) {
     const drag = gesture.current
@@ -73,7 +73,7 @@ export function LandmarkHandle({id, label, left, y, width, svgWidth, origin, sca
       }
     }}>
     <rect data-mark-handle="" data-mark-coordinate={editable ? origin.toString() : undefined}
-      data-units-per-pixel={editable ? scale.toString() : undefined} x={left} y={y-13} width={width} height={48} rx={6}
+      data-units-per-pixel={editable ? scale.toString() : undefined} x={left} y={y-13*labelScale} width={width} height={48*labelScale} rx={6}
       fill="transparent" stroke="transparent" pointerEvents="all"/>
   </g>
 }

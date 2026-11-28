@@ -1,3 +1,4 @@
+import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { seriesColor } from './seriesColor';
 import { ClockAngleControl, ClockArc, clockMeasurement, measuredHands } from './ClockAngle';
 import { resolveQuantity } from '../domain/units';
@@ -34,30 +35,32 @@ function RacingFigure({ glyph }: { glyph: Glyph }) {
 }
 
 // The infield fits two direct labels around its central circumference reading.
-function RacerLabels({lesson, frame, extent, schematic}: {schematic:boolean; lesson:Lesson; frame:Frame; extent:Simulation['extent']}) {
+function RacerLabels({lesson, frame, extent, schematic, labelScale}: {schematic:boolean; lesson:Lesson; frame:Frame; extent:Simulation['extent']; labelScale:number}) {
   const participants = lesson.scene.actors;
+  const labelHeight = 16*labelScale;
   if (participants.length === 0 || participants.length > 2) return null;
   const labels = participants.map((actor,i) => {
     const lane = participants.length === 1 ? radius : [82,107][i];
     const pin = point(angle(frame.actors[i].position,extent),lane);
-    const width = Math.min(106, Math.max(34, actor.name.length * 7 + 11));
+    const width = Math.min(106, Math.max(34, actor.name.length * 7 + 11)*labelScale);
     return {actor, pin, width, north: pin.y <= 0};
   });
   const together = labels.length === 2 && labels[0].north === labels[1].north;
   const callouts = labels.map((label,i) => {
-    const {pin,north,width} = label;
+    const {pin,north} = label;
     const x = together ? (i===0 ? -6 : 6) : Math.max(-10,Math.min(10,pin.x*.18));
-    const shelf = together ? [29,50][i] : 47;
+    const shelf = together ? [29 + 20*(labelScale-1),50 + 30*(labelScale-1)][i] : 47;
+    const width = together && i === 1 ? Math.min(label.width, 146-shelf) : label.width;
     const y = (north ? -1 : 1) * shelf;
     const side = together ? (i===0 ? -1 : 1) : (pin.x<0 ? -1 : 1);
     const edge = x+side*width/2;
-    return {...label,x,y, leader:`M${pin.x} ${pin.y}L${edge+side*4} ${y}H${edge}`};
+    return {...label,x,y,width, leader:`M${pin.x} ${pin.y}L${edge+side*4} ${y}H${edge}`};
   });
   return <g className="mp-racer-labels" aria-hidden="true" pointerEvents="none">
     {callouts.map(({actor,leader}) => <path key={actor.id} d={leader} stroke={schematic ? seriesColor(actor.color) : actor.color} fill="none" strokeWidth="1.4"/>)}
     {callouts.map(({actor,width,x,y}) => <g key={actor.id} data-local-label={actor.id} transform={`translate(${x} ${y})`}>
-      <rect x={-width/2} y="-8" width={width} height="16" rx="3" fill="var(--plate-card, #fbf8e9)" stroke={schematic ? seriesColor(actor.color) : actor.color}/>
-      <foreignObject x={-width/2+2} y="-8" width={width-4} height="16">
+      <rect x={-width/2} y={-labelHeight/2} width={width} height={labelHeight} rx="3" fill="var(--plate-card, #fbf8e9)" stroke={schematic ? seriesColor(actor.color) : actor.color}/>
+      <foreignObject x={-width/2+2} y={-labelHeight/2} width={width-4} height={labelHeight}>
         <span className="mp-racer-name">{actor.name}</span>
       </foreignObject>
     </g>)}
@@ -93,7 +96,7 @@ function Desk({ width, prefix }: { width: number; prefix: string }) {
   </g>;
 }
 
-const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, extentText }: { clock: boolean; schematic: boolean; relative: boolean; width: number; extentText: string }) {
+const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, extentText, labelScale }: { labelScale:number; clock: boolean; schematic: boolean; relative: boolean; width: number; extentText: string }) {
   const prefix = useId();
   return <g>
     {schematic || relative ? <rect width={width} height={height} fill={relative ? 'var(--plate-paper, #e5ede4)' : 'var(--plate-paper, #f2f3e9)'}/> : clock ? <Desk width={width} prefix={prefix}/> : <Park width={width} prefix={prefix}/>}
@@ -104,7 +107,7 @@ const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, e
         <circle r="111" fill={schematic ? 'var(--plate-card, #fafaf3)' : '#ccaf74'} stroke="var(--plate-lane, #e4d5a5)" strokeWidth="1.5"/>
         <circle r="106" fill="var(--plate-card, #f6efda)" stroke="var(--plate-axis, #7b8271)" strokeWidth="1.5"/><circle r="101" fill="none" stroke="var(--plate-lane, #b4b59c)"/>
         {Array.from({length:60},(_,i) => <path key={i} transform={`rotate(${i*6})`} d={i%5===0 ? 'M0-100v9' : 'M0-100v4'} stroke="var(--plate-axis, #526256)" strokeWidth={i%5===0 ? 2 : 1}/>)}
-        {Array.from({length:12},(_,i) => {const p=point(i*30,80);return <text key={i} x={p.x} y={p.y+5.8} className="mp-dial-number" textAnchor="middle">{i||12}</text>;})}
+        {Array.from({length:12},(_,i) => {const p=point(i*30,80);return <text key={i} x={p.x} y={p.y+5.8*labelScale} className="mp-dial-number" textAnchor="middle">{i||12}</text>;})}
       </> : <>
         <circle r="117" fill={schematic ? 'var(--plate-track, #e0e8da)' : '#bc8b6e'} stroke={schematic ? 'var(--plate-axis, #869687)' : '#ae8266'} strokeWidth="2"/>
         <circle r="76" fill={schematic ? 'var(--plate-card, #f5f5ea)' : '#b6c99c'}/>
@@ -125,6 +128,9 @@ const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, e
 
 export function CyclicPlate({ lesson, simulation, frame, playing, schematic, relative = false, unit, onSelectActor }: { lesson: Lesson; simulation: Simulation; frame: Frame; playing?: boolean; schematic: boolean; relative?: boolean; width: number; unit: string; onSelectActor?: (id: string) => void }) {
   const clock = lesson.scene.environment === 'clock';
+  const labelScale = useDisplayLabelScale();
+  const markHeight = 18*labelScale;
+  const markRow = 20*labelScale;
   const viewport = useRef<HTMLDivElement>(null);
   const [size,setSize] = useState({width:560,height:400});
   useLayoutEffect(() => {
@@ -159,34 +165,34 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
   const markLabels = useMemo(() => {
     const labels = marks.map(m => {
       const tip = point(m.angle,124);
-      const maxLength = width < 450 ? 16 : 26;
+      const maxLength = Math.min(width < 450 ? 16 : 26, Math.floor((width-16)/(7.1*labelScale)));
       const name = m.text.length > maxLength ? m.text.slice(0,maxLength-1)+'…' : m.text;
-      return { ...m, tip, name, x: cx+tip.x, width: name.length*7.1+10 };
+      return { ...m, tip, name, x: cx+tip.x, width: (name.length*7.1+10)*labelScale };
     });
     return [true,false].flatMap(north => spreadLabels(labels.filter(m => (m.tip.y<=0)===north),width));
-  },[marks,cx,width]);
+  },[marks,cx,width,labelScale]);
   const northRows = Math.max(0,...markLabels.filter(m=>m.tip.y<=0).map(m=>m.row));
   const southRows = Math.max(0,...markLabels.filter(m=>m.tip.y>0).map(m=>m.row));
-  const extraTop=northRows*20;
-  const extraBottom=southRows*20;
+  const extraTop=northRows*markRow;
+  const extraBottom=southRows*markRow;
   const scale = Math.min(size.width / width, size.height / (height+extraTop+extraBottom));
-  const hitRadius = Math.max(14,22 / scale);
+  const hitRadius = Math.max(14,22*labelScale / scale);
   return <><div className="mp-round-viewport" ref={viewport}><svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 ${-extraTop} ${width} ${height+extraTop+extraBottom}`}>
     {(extraTop>0 || extraBottom>0) && <rect x="0" y={-extraTop} width={width} height={height+extraTop+extraBottom} fill="var(--plate-paper, #e5ede4)"/>}
-    <RoundBase clock={clock} width={width} schematic={schematic} relative={relative} extentText={measure(simulation.extent)+' '+unit}/>
+    <RoundBase clock={clock} width={width} schematic={schematic} relative={relative} extentText={measure(simulation.extent)+' '+unit} labelScale={labelScale}/>
     <g transform={`translate(${width/2} ${cy})`}>
       {marks.map(m => <g key={m.id} data-landmark-id={m.id}><title>{m.text}</title><path transform={`rotate(${m.angle})`} d="M0-115v-9" stroke="var(--plate-axis, #4f665c)" strokeWidth="2.2"/></g>)}
       {markLabels.map(m => {
         const upper = m.tip.y <= 0;
-        const y = upper ? -cy+2-m.row*20 : cy-20+m.row*20;
+        const y = upper ? -cy+2-m.row*markRow : cy-markHeight-2+m.row*markRow;
         return <g key={m.id} className="mp-plate-mark">
-          <path d={`M${m.tip.x} ${m.tip.y}L${m.x-cx} ${y+(upper?17:0)}`} stroke="var(--plate-axis, #607362)" strokeWidth="1.1" fill="none"/>
-          <rect x={m.left-cx} y={y} width={m.width} height="18" rx="3" fill="var(--plate-card, #f7f4e5)" stroke="var(--plate-axis, #8e9e87)"/>
-          <text textAnchor="middle" x={m.left-cx+m.width/2} y={y+13}>{m.name}</text>
+          <path d={`M${m.tip.x} ${m.tip.y}L${m.x-cx} ${y+(upper?markHeight-1:0)}`} stroke="var(--plate-axis, #607362)" strokeWidth="1.1" fill="none"/>
+          <rect x={m.left-cx} y={y} width={m.width} height={markHeight} rx="3" fill="var(--plate-card, #f7f4e5)" stroke="var(--plate-axis, #8e9e87)"/>
+          <text textAnchor="middle" x={m.left-cx+m.width/2} y={y+13*labelScale}>{m.name}</text>
         </g>;
       })}
       {measurement && <ClockArc {...measurement}/>}
-      {!clock && <RacerLabels schematic={schematic} lesson={lesson} frame={frame} extent={simulation.extent}/>}
+      {!clock && <RacerLabels schematic={schematic} lesson={lesson} frame={frame} extent={simulation.extent} labelScale={labelScale}/>}
       {actors.map(({actor,i}) => {
         const state = frame.actors[i];
         const degrees = angle(state.position,simulation.extent);
@@ -194,7 +200,7 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
         return <g key={actor.id} data-scene-actor={actor.id} transform={`rotate(${degrees})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} className={onSelectActor ? 'mp-plate-pick' : undefined} onClick={() => onSelectActor?.(actor.id)}>
           {clock ? <>
             <path d={actor.glyph==='hourHand' ? 'M-2 11-5-16-2-38 0-47 2-38 5-16 2 11Z' : 'M-2 14-3-26-1-61 0-68 1-61 3-26 2 14Z'} fill="currentColor" stroke="var(--plate-paper, #f9efda)" strokeWidth="1"/>
-            <path d={actor.glyph==='hourHand' ? 'M0-47V9' : 'M0-68V11'} stroke="transparent" strokeWidth={Math.max(19,44/scale)}/>
+            <path d={actor.glyph==='hourHand' ? 'M0-47V9' : 'M0-68V11'} stroke="transparent" strokeWidth={Math.max(19,44*labelScale/scale)}/>
           </> : <>
             <path d={`M0 ${-radius}V${-r}`} stroke="currentColor" strokeWidth="2"/>
             <g transform={`translate(0 ${-radius})`} fill="currentColor" stroke="var(--plate-paper, #fff8e5)" strokeWidth=".9">

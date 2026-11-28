@@ -2,8 +2,8 @@
   margin: 14px 0; padding: 10px 12px; border-left: 3px solid var(--terra);
   border-radius: 0 6px 6px 0; background: var(--notice-bg);
 }
-.sa-origin strong { color: var(--notice-ink); font-size: 13px; }
-.sa-origin p { margin: 3px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.sa-origin strong { color: var(--notice-ink); font-size: 0.8125rem; }
+.sa-origin p { margin: 3px 0 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.45; }
 .sa-origin .wb-text { min-height: 36px; padding-inline: 0; }
 .sa-reading, .sa-editor { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sa-chip {
@@ -14,11 +14,11 @@
 .sa-chip[data-status="missing"] { background: var(--error-bg); color: var(--error-ink); border-bottom: 2px dashed var(--terra); }
 .sa-dialog-body { min-height: 0; }
 .sa-editor-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 7px; }
-.sa-editor-top > span { font-size: 12px; color: var(--muted); }
+.sa-editor-top > span { font-size: 0.75rem; color: var(--muted); }
 .sa-editor {
   white-space: break-spaces; min-height: 125px; max-height: min(38dvh,360px); overflow: auto;
   border: 1px solid var(--control-line); background: var(--surface); padding: 13px 14px; border-radius: 8px;
-  line-height: 1.65; font-size: 16px; color: var(--ink); caret-color: var(--teal);
+  line-height: 1.65; font-size: 1rem; color: var(--ink); caret-color: var(--teal);
 }
 .sa-editor:focus-visible, .sa-editor-chip:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .sa-editor-chip { cursor: pointer; padding-block: 2px; }
@@ -27,9 +27,9 @@
   display: flex; align-items: end; flex-wrap: wrap; gap: 8px 10px; margin: 12px 0;
   padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper);
 }
-.sa-insert > label { display: grid; gap: 4px; min-width: 0; flex: 1 1 220px; font-size: 13px; font-weight: 650; }
+.sa-insert > label { display: grid; gap: 4px; min-width: 0; flex: 1 1 220px; font-size: 0.8125rem; font-weight: 650; }
 .sa-insert select { width: 100%; min-height: 43px; padding: 7px; border: 1px solid var(--control-line); border-radius: 6px; background: var(--surface); }
-.sa-insert p { flex: 1 0 100%; margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.sa-insert p { flex: 1 0 100%; margin: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
 .sa-insert .sa-selected { color: var(--ink); }
 .sa-insert-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .sa-restore { padding-inline: 0; }

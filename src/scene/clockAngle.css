@@ -24,8 +24,8 @@
 }
 .mp-angle-tools button[aria-pressed=true] { background: var(--selected); border-color: var(--teal); }
 .mp-angle-tools button:focus-visible, .mp-angle-reading summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.mp-angle-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; }
-.mp-angle-reading strong, .mp-angle-reading summary { color: var(--angle-ink); font-size: 16px; font-variant-numeric: tabular-nums; }
+.mp-angle-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; font-size: 0.875rem; }
+.mp-angle-reading strong, .mp-angle-reading summary { color: var(--angle-ink); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .mp-angle-reading details { min-width: 0; overflow-wrap: anywhere; }
 .mp-angle-reading summary { min-height: 32px; cursor: pointer; }
 
