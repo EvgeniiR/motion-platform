@@ -408,7 +408,7 @@ test('a river preview opens the same proved scene as the recipient and labels th
 
     await preview.getByRole('checkbox', {name:'Подтверждаю содержание публичной копии'}).check()
     await preview.getByRole('button', {name:'Создать ссылку', exact:true}).click()
-    const link = page.getByRole('textbox', {name:'Ссылка на копию', exact:true})
+    const link = page.getByRole('textbox', {name:'Ссылка на задачу', exact:true})
     await expect(link).toHaveValue(/\?copy=/)
     await recipient.goto(await link.inputValue())
     await recipient.getByRole('button', {name:'Открыть копию', exact:true}).click()

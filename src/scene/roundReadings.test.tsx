@@ -50,6 +50,27 @@ describe('classroom ring readings', () => {
     expect(at('330')).not.toContain('≈11')
   })
 
+  it.each([true, false])('follows the signed stage at a meeting, stop and reversal (schematic %s)', schematic => {
+    const source = structuredClone(lesson)
+    for (const [i, actor] of source.scene.actors.entries()) {
+      actor.glyph = 'runner'
+      actor.initial = '0'
+      actor.stages = [
+        {id:actor.id+'-start', start:{kind:'time',minutes:'0'}, rate:i ? '-7' : '7'},
+        {id:actor.id+'-turn', start:{kind:'time',minutes:'60'}, rate:i ? '7' : '0'},
+      ]
+    }
+    const simulation = compileScene(source)
+    function draw(time: number) {
+      return renderToStaticMarkup(<SceneView lesson={source} simulation={simulation}
+        frame={simulation.stateAt(time)} schematic={schematic}/>)
+    }
+    expect(draw(0).match(/data-ring-direction="[^"]+"/g)).toEqual(['data-ring-direction="1"','data-ring-direction="-1"'])
+    expect(draw(60).match(/data-ring-direction="[^"]+"/g)).toEqual(['data-ring-direction="1"'])
+    expect(draw(60)).toContain('data-positive-axis')
+    expect(draw(59)).toContain('data-ring-direction="-1"')
+  })
+
   it('interprets a supplied co-moving frame without ground landmarks or ground-speed readouts', () => {
     const html = readings(true)
     expect(html).toContain('data-reference-origin="true"')
