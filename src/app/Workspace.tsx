@@ -1,6 +1,6 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { generateStatement } from '../content/catalog'
-import type { Lesson, Observation } from '../domain/model'
+import { isAccumulation, isCyclic, type Lesson, type Observation } from '../domain/model'
 import { displayUnit } from '../domain/units'
 import type { Rational } from '../domain/rational'
 import { compileScene, type SceneEvent, type Simulation } from '../domain/simulation'
@@ -31,11 +31,12 @@ function frameStore(simulation: Simulation) {
 }
 type Store = ReturnType<typeof frameStore>
 
-const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, onSelectActor}: {
+const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, onSelectActor, landmarkEdit}: {
   lesson: Lesson; simulation: Simulation; store: Store; schematic: boolean; onSelectActor: (id: string) => void
+  landmarkEdit?: ComponentProps<typeof SceneView>['landmarkEdit']
 }) {
   const frame = useSyncExternalStore(store.subscribe,store.get)
-  return <SceneView lesson={lesson} simulation={simulation} frame={frame} schematic={schematic} onSelectActor={onSelectActor}/>
+  return <SceneView lesson={lesson} simulation={simulation} frame={frame} schematic={schematic} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
 })
 
 function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}) {
@@ -65,8 +66,9 @@ function Statement({doc, edit}: { doc: LessonDocument; edit: () => void }) {
   </div>
 }
 
-export function Workspace({doc, paused, editActor, editStatement, editValues, changeNotes, changeObservations, notify}: {
+export function Workspace({doc, paused, editActor, editStatement, editValues, changeNotes, changeObservations, changeLesson, notify}: {
   doc: LessonDocument; paused: boolean; editActor: (id:string) => void; editStatement: () => void; editValues: (id?: string) => void
+  changeLesson: (lesson: Lesson) => void
   changeNotes: (value:NotebookStep[]) => void; changeObservations: (value:Observation[]) => void; notify: (message:string) => void
 }) {
   const { lesson } = doc
@@ -76,7 +78,15 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   const [illustration, setIllustration] = useState<Lesson>()
   const hidden = lesson.parameters.some(p => !p.given)
   const shown = !hidden || illustration === lesson
+  const modeButton = useRef<HTMLButtonElement>(null)
+  const [editingLesson, setEditingLesson] = useState<Lesson>()
+  const canEditMarks = shown && lesson.scene.landmarks.length > 0 && !isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment)
+  const editing = canEditMarks && editingLesson === lesson && !paused
   const timeline = useRef<TimelineHandle>(null)
+  function closeLandmarks() {
+    setEditingLesson(undefined)
+    modeButton.current?.focus({preventScroll:true})
+  }
   // Recording a given in a view keeps the cursor and playback session alive.
   const simulation = useMemo(() => compileScene(lesson), [lesson.scene, lesson.parameters])
   const store = useMemo(() => frameStore(simulation), [simulation])
@@ -99,8 +109,9 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
       timeline.current?.seek(previousTime.cmp(simulation.duration) > 0 ? simulation.duration : previousTime)
       previousStore.current = store
     }
-    if (paused) timeline.current?.seek(store.get().time)
-  }, [paused, simulation.duration, store])
+    if (paused || editing) timeline.current?.seek(store.get().time)
+    if (paused || !canEditMarks) setEditingLesson(undefined)
+  }, [paused, editing, canEditMarks, simulation.duration, store])
   const time = () => store.get().time.toString()
   const seek = useCallback((at: string | number | Rational) => timeline.current?.seek(at), [])
   const record: NonNullable<ViewsProps['onRecord']> = reading => {
@@ -114,6 +125,9 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
     <section className="wb-card wb-stage" aria-label="Модель и шкала времени">
       <header className="wb-stage-header"><div className="wb-section-title"><span className="wb-heading-icon"><Icon name="compass" size={21}/></span><h2>Сцена</h2></div>
         <div className="wb-stage-tools">
+          {canEditMarks && <button className="mp-landmark-mode" ref={modeButton} type="button" aria-label="Редактировать отметки"
+            title="Редактировать отметки" aria-pressed={editing} onClick={() => setEditingLesson(editing ? undefined : lesson)}>
+            <Icon name="edit" size={16}/>Отметки</button>}
           <div className="wb-toggle" aria-label="Вид сцены">
             <button type="button" aria-pressed={!schematic} onClick={() => setSchematic(false)}><Icon name="landscape"/>Иллюстрация</button>
             <button type="button" aria-pressed={schematic} onClick={() => setSchematic(true)}><Icon name="diagram"/>Схема</button>
@@ -124,12 +138,13 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
       {hidden && <div className="wb-disclosure"><div><strong>{shown ? 'Пробная сцена' : 'В условии есть неизвестные'}</strong><p>{shown ? 'Сцена и измерения используют подстановку для неизвестных.' : 'Для иллюстрации можно использовать значения из настроек сцены.'}</p></div><button className="wb-secondary" onClick={() => setIllustration(shown ? undefined : lesson)}>{shown ? 'Скрыть подстановку' : 'Показать пробную сцену'}</button></div>}
       {shown && <>
         <IllustrationNotice lesson={lesson} simulation={simulation}/>
-        <SceneFrame lesson={lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}/>
+        <SceneFrame lesson={lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}
+          landmarkEdit={editing ? {apply: changeLesson, close: closeLandmarks} : undefined}/>
         {simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
           <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?
             [<li key={s.id}><button className="wb-text" onClick={() => editActor(a.id)}>{a.name} · этап {i+1}</button></li>] : []))}</ul>
         </details>}
-        <div className="wb-transport"><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={simulation.events}/></div>
+        <div className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={simulation.events}/></div>
       </>}
     </section>
     <section hidden={expanded} className="wb-card wb-inspector" aria-label="Инструменты урока">
