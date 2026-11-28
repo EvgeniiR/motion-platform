@@ -1,7 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { resolveStatement, type ResolvedStatement } from '../content/statementBindings';
 import { describeDomainError, DomainError } from '../domain/errors';
-import { compileScene } from '../domain/simulation';
+import { compileScene, type Simulation } from '../domain/simulation';
+import type { Lesson } from '../domain/model';
+import { resolveScene } from '../solver/sceneInference';
 import { displayUnit } from '../domain/units';
 import type { LessonDocument, NotebookStep } from '../library/storage';
 import GraphPlot from '../notebook/GraphPlot';
@@ -50,13 +52,16 @@ function NoteContent({ note }: { note: NotebookStep }) {
 }
 
 type Review =
-  | { snapshot: TaskSnapshot; simulation: ReturnType<typeof compileScene>; statement: ResolvedStatement }
+  | { snapshot: TaskSnapshot; display?: {lesson: Lesson; simulation: Simulation}; statement: ResolvedStatement }
   | { error: string; waiting?: true };
 
 function reviewSnapshot(doc: LessonDocument, samples: Record<string, string>, includeNotes: boolean): Review {
   try {
     const snapshot = createTaskSnapshot(doc, { includeNotes, publicIllustrations: samples });
-    return { snapshot, simulation: compileScene(snapshot.lesson), statement: resolveStatement(snapshot) };
+    const {lesson} = snapshot;
+    const proof = lesson.workComparison ? resolveScene(lesson) : undefined;
+    const display = proof ? (proof.kind === 'absolute' ? proof : undefined) : {lesson, simulation: compileScene(lesson)};
+    return { snapshot, display, statement: resolveStatement(snapshot) };
   } catch (error) {
     if (error instanceof PublicIllustrationError) {
       const label = doc.lesson.parameters.find(({ id }) => id === error.parameterId)?.label;
@@ -143,11 +148,11 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
                   <p className="publish-access">В условии остались недоступные ссылки на настройки.</p>
                 )}
                 <p className="publish-statement">{review.statement.text}</p>
-                {review.snapshot.lesson.scene.actors.length > 0 && (
+                {review.display && review.display.lesson.scene.actors.length > 0 && (
                   <SceneView
-                    lesson={review.snapshot.lesson}
-                    simulation={review.simulation}
-                    frame={review.simulation.stateAt(0)}
+                    lesson={review.display.lesson}
+                    simulation={review.display.simulation}
+                    frame={review.display.simulation.stateAt(0)}
                     schematic
                   />
                 )}

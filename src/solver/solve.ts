@@ -1,5 +1,6 @@
 import type { Lesson } from '../domain/model';
 import { describeDomainError, DomainError } from '../domain/validation';
+import { solveWorkComparison } from './workComparison';
 import { assignments, checkedInstance } from './instances';
 import { answer, parameterAnswer } from './answers';
 import { Contradiction, format, type Problem, project, type Solution, type Step, unitName, Unproved } from './facts';
@@ -128,6 +129,7 @@ function branch(problem: Problem, depth = 0): Solution {
 
 export function solve(lesson: Lesson): Solution {
   try {
+    if (lesson.workComparison) return solveWorkComparison(lesson);
     const problem = project(lesson);
     if (problem.parameters.every(p => p.value !== undefined)) return evaluate(problem);
     return branch(problem);

@@ -73,7 +73,20 @@ export interface Observation {
 export type EventFact =
   | {id: string; kind: 'elapsed'; fromStageId: string; toStageId: string; minutes: Scalar}
   | {id: string; kind: 'distanceAtStage'; stageId: string; actorId: string; distance: Scalar}
+export const workRuns = ['first', 'second', 'together'] as const
+export type WorkRun = typeof workRuns[number]
+export type SoloRun = Exclude<WorkRun, 'together'>
+export type WorkComparisonFact = {id: string; value: string; unit: 'min' | 'h'} & (
+  | {kind: 'completion'; run: WorkRun}
+  | {kind: 'difference'; longer: SoloRun}
+)
+export interface WorkComparison {
+  actorIds: [string, string]
+  questionRun: WorkRun
+  facts: WorkComparisonFact[]
+}
 export interface Lesson {
+  workComparison?: WorkComparison
   id: string
   title: string
   parameters: Parameter[]

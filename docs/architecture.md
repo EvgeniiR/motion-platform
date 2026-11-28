@@ -57,6 +57,18 @@ The playback controls use a clock anchor and query the model at the chosen time,
 when a frame is missed, reversed or sought directly. Time, playback pace and cursor are
 session state. A notebook step can explicitly keep its own exact timestamp.
 
+An accumulation lesson can additionally specify a `workComparison`. Two named positive
+contributors supply a shared target from the same initial quantity in three independent
+experiments. Stable actor IDs bind the first and second contributor. A completion fact
+names a solo or joint run and its elapsed time. A difference fact names the longer
+solo run. The base actors have no stages. `src/solver/workComparison.ts` derives
+rates from the shared remaining amount, converts fact units before comparing times,
+and uses the exact polynomial solver for a duration difference. The selected run is
+projected to an ordinary constant-rate scene ending at its first target contact.
+When only the joint rate is proved, its aggregate curve is available without a split.
+Proof moments include the run identifier. Existing staged lessons continue to model
+signed flows, staggered starts, and changes in productivity on one clock.
+
 ## Statement, solver and measurement
 
 `src/content/catalog.ts` supplies built-in lessons. `src/content/statement.ts` generates Russian

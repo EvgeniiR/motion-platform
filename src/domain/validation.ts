@@ -1,5 +1,5 @@
 import { DomainError, type DomainErrorCode } from './errors'
-import { environments, glyphs, isAccumulation, isLinearRoute, type Lesson, type Parameter, type Scalar } from './model'
+import { environments, glyphs, workRuns, isAccumulation, isLinearRoute, type Lesson, type Parameter, type Scalar } from './model'
 import { meetingOrdinal, checkMeetingSeparation } from './meeting'
 import { q } from './rational'
 import { isMeasuredTrain } from './train'
@@ -300,5 +300,36 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     case 'stockTarget':
       scalar(question.target, 'question.target', units.quantity)
       if (!isAccumulation(env)) fail('medium', 'question.stockTarget')
+  }
+
+  if (lesson.workComparison !== undefined) {
+    const mode = record(lesson.workComparison, 'workComparison')
+    if (!isAccumulation(env) || question.kind !== 'stockTarget') fail('medium', 'workComparison')
+    // A comparison describes constant positive contributions to the same target.
+    // A staged process or an unscoped observation belongs to a single-clock lesson.
+    if (parameters.length || lesson.relations && list(lesson.relations, 'relations').length ||
+      lesson.observations && list(lesson.observations, 'observations').length || marks.size) fail('shape', 'workComparison')
+    if (typeof scene.extent !== 'string' || typeof question.target !== 'string' ||
+        scene.initialStock !== undefined && typeof scene.initialStock !== 'string') fail('shape', 'workComparison')
+    if (actors.length !== 2) fail('shape', 'workComparison.actorIds')
+    const members = list(mode.actorIds, 'workComparison.actorIds')
+    if (members.length !== 2 || members[0] === members[1]) fail('shape', 'workComparison.actorIds')
+    for (const member of members) reference(member, 'workComparison.actorIds', actorIds)
+    for (const actor of actors) {
+      if (actor.glyph !== (env === 'tank' ? 'inlet' : 'worker') ||
+          list(actor.stages, 'stages').length || typeof actor.initial !== 'string' ||
+          q(actor.initial).cmp(0) !== 0) fail('medium', String(actor.id))
+    }
+    oneOf(mode.questionRun, workRuns, 'workComparison.questionRun')
+    const factIds = new Set<string>()
+    for (const entry of list(mode.facts, 'workComparison.facts')) {
+      const fact = record(entry, 'workComparison.fact')
+      const id = unique(fact.id, 'workComparison.fact.id', factIds)
+      const kind = oneOf(fact.kind, ['completion', 'difference'], id)
+      if (kind === 'completion') oneOf(fact.run, workRuns, id + '.run')
+      else oneOf(fact.longer, ['first', 'second'], id + '.longer')
+      literal(fact.value, id + '.value')
+      oneOf(fact.unit, ['h', 'min'], id + '.unit')
+    }
   }
 }

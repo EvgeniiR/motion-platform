@@ -1,6 +1,6 @@
 import {
   containsParameterValue, parameterDomain,
-  type EventFact, type Lesson, type Observation, type Parameter, type Question, type Scalar, type Scene, type Trigger,
+  type EventFact, type Lesson, type Observation, type Parameter, type Question, type Scalar, type Scene, type Trigger, type WorkComparison,
 } from '../domain/model';
 import type { LinkedStatement } from '../content/statementNodes';
 import { q } from '../domain/rational';
@@ -94,6 +94,15 @@ function observation({ id, quantity, minutes, value }: Observation): Observation
   };
 }
 
+function workComparison({actorIds, questionRun, facts}: WorkComparison): WorkComparison {
+  return {actorIds: [actorIds[0], actorIds[1]], questionRun, facts: facts.map(fact => {
+    const {id, value, unit} = fact;
+    return fact.kind === 'completion'
+      ? {id, value, unit, kind: fact.kind, run: fact.run}
+      : {id, value, unit, kind: fact.kind, longer: fact.longer};
+  })};
+}
+
 function parameter({ id, label, value, unit, given, role, domain }: Parameter): Parameter {
   return {
     id, label, value, unit, given,
@@ -158,6 +167,7 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
       title: lesson.title,
       parameters: lesson.parameters.map(parameter),
       scene: scene(lesson.scene),
+      ...(lesson.workComparison && {workComparison: workComparison(lesson.workComparison)}),
       question: question(lesson.question),
       ...(lesson.eventFacts?.length ? { eventFacts: lesson.eventFacts.map(eventFact) } : {}),
       ...(lesson.observations === undefined ? {} : { observations: lesson.observations.map(observation) }),
