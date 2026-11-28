@@ -42,3 +42,10 @@
 
 .mv-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mv-number > span { display: inline-block; text-align: end; }
+.mv-table-scroll { position: relative; min-width: 0; overscroll-behavior-inline: contain; }
+.mv-table th:first-child { position: sticky; left: 0; background: var(--surface); }
+.mv-table thead th:first-child { background: var(--paper); }
+.mv-table tbody tr:hover th, .mv-table tr[aria-current=time] th { background: var(--selected); }
+.mv-table thead th { white-space: normal; overflow-wrap: anywhere; min-width: 6.5em; }
+.mv-table thead th:first-child { min-width: 5em; }
+.mv-heading, .mv-metric { min-width: 0; flex-wrap: wrap; }

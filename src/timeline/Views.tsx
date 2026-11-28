@@ -1,3 +1,4 @@
+import { ScrollableTable } from '../app/ScrollableTable'
 import { seriesColor } from '../scene/seriesColor'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
@@ -229,12 +230,12 @@ function ReadingsTable({simulation, frame, series, metric, unit, onSeek, onSelec
   const tableHasTime = samples.some(s => s.time.cmp(frame.time) === 0)
   const rows = playing || tableHasTime ? samples : [...samples, frame].sort((a,b) => a.time.cmp(b.time))
   return <>
-    <div className="mv-table-scroll"><table className="mv-table"><caption className="mv-sr">Таблица наблюдений</caption>
+    <ScrollableTable className="mv-table-scroll" label="Измерения по времени"><table className="mv-table"><caption className="mv-sr">Таблица наблюдений</caption>
       <thead><tr><th scope="col">Время, мин</th>{series.map(item => <th key={item.id} scope="col"><i style={{background:item.color}} />{item.label}, {unit}</th>)}</tr></thead>
       <tbody>{rows.map(sample => <TimeRow key={sample === frame ? 'current' : sample.time.toString()} sample={sample}
         series={series} metric={metric} onSeek={onSeek} onSelect={onSelect} points={points}
         current={sample.time.cmp(frame.time) === 0} />)}</tbody>
-    </table></div>
+    </table></ScrollableTable>
     <button className="mv-action" type="button" disabled={tableHasTime} onClick={() => setPinned(list => [...list, frame.time.toString()])}>Добавить текущий момент в таблицу</button>
   </>
 }
@@ -242,7 +243,7 @@ function ReadingsTable({simulation, frame, series, metric, unit, onSeek, onSelec
 function GivenTable({points, series, frame, unit, onSeek, onSelect}:
   Pick<DataProps, 'points' | 'series' | 'frame' | 'onSeek' | 'onSelect'> & {unit: string}) {
   const times = Array.from(new Map(points.map(point => [point.time.toString(), point.time])).values()).sort((a,b) => a.cmp(b))
-  return <div className="mv-table-scroll"><table className="mv-table">
+  return <ScrollableTable className="mv-table-scroll" label="Измерения по времени"><table className="mv-table">
     <caption className="mv-sr">Данные из условия</caption>
     <thead><tr><th scope="col">Время, мин</th>{series.map(item => <th key={item.id} scope="col">{item.label}, {unit}</th>)}</tr></thead>
     <tbody>{times.map(time => <tr key={time.toString()} data-time={time.toString()} aria-current={time.cmp(frame.time) === 0 ? 'time' : undefined}
@@ -251,7 +252,7 @@ function GivenTable({points, series, frame, unit, onSeek, onSelect}:
       {series.map(item => <td key={item.id} onClick={() => onSelect(item.id)}>{points.filter(p => p.seriesId === item.id && p.time.cmp(time) === 0)
         .map(p => exact(p.value)).join(', ') || '—'}</td>)}
     </tr>)}</tbody>
-  </table></div>
+  </table></ScrollableTable>
 }
 
 export default function Views(props: Props) {

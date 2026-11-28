@@ -33,7 +33,9 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
 
   useLayoutEffect(() => {
     if (!focusStep.current) return;
-    document.getElementById(`${titleId}-${focusStep.current}`)?.focus();
+    const text = document.getElementById(`${titleId}-${focusStep.current}`);
+    const input = text?.closest('li')?.querySelector<HTMLInputElement>('.notebook-data input') ?? text;
+    input?.focus();
     focusStep.current = undefined;
   }, [notes, titleId]);
 

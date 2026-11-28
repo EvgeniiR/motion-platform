@@ -1,5 +1,23 @@
+import { useLayoutEffect, useRef } from 'react';
+import { ScrollableTable } from '../app/ScrollableTable';
 import GraphPlot from './GraphPlot';
 import { notebookId, parseCoordinate, type Axis, type NotebookGraph, type NotebookTable } from './model';
+
+function useNewEntryFocus() {
+  const editor = useRef<HTMLFieldSetElement>(null);
+  const pendingId = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    if (!pendingId.current) return;
+    editor.current?.querySelector<HTMLInputElement>(`[data-entry="${CSS.escape(pendingId.current)}"] input`)?.focus();
+    pendingId.current = undefined;
+  });
+  function newId() {
+    const id = notebookId();
+    pendingId.current = id;
+    return id;
+  }
+  return {editor, newId};
+}
 
 interface AxisFieldsProps {
   name: string;
@@ -18,6 +36,7 @@ function AxisFields({ name, axis, onChange }: AxisFieldsProps) {
 
 export function TableEditor({ table, onChange }: { table: NotebookTable; onChange: (table: NotebookTable) => void }) {
   const { columns, rows } = table;
+  const {editor, newId} = useNewEntryFocus();
 
   function removeColumn(index: number) {
     onChange({
@@ -30,25 +49,25 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
   function addColumn() {
     onChange({
       ...table,
-      columns: [...columns, { id: notebookId(), label: '', unit: '' }],
+      columns: [...columns, { id: newId(), label: '', unit: '' }],
       rows: rows.map((row) => ({ ...row, cells: [...row.cells, ''] })),
     });
   }
 
   return (
-    <fieldset className="notebook-data">
+    <fieldset ref={editor} className="notebook-data">
       <legend>Таблица</legend>
       <label className="notebook-field">
         Название таблицы
         <input value={table.caption} onChange={(event) => onChange({ ...table, caption: event.target.value })} />
       </label>
-      <div className="notebook-table-scroll" tabIndex={0} role="region" aria-label="Ячейки и заголовки таблицы">
+      <ScrollableTable className="notebook-table-scroll" label="Ячейки и заголовки таблицы">
         <table className="notebook-table" aria-label={table.caption || 'Таблица решения'}>
           <thead>
             <tr>
               <th scope="col">№</th>
               {columns.map((col, index) => (
-                <th scope="col" key={col.id}>
+                <th scope="col" key={col.id} data-entry={col.id}>
                   <AxisFields name={`столбца ${index + 1}`} axis={col} onChange={(axis) => {
                     onChange({ ...table, columns: columns.map((item) => item.id === col.id ? { ...col, ...axis } : item) });
                   }} />
@@ -64,7 +83,7 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
           </thead>
           <tbody>
             {rows.map((row, rowIndex) => (
-              <tr key={row.id}>
+              <tr key={row.id} data-entry={row.id}>
                 <th scope="row">{rowIndex + 1}</th>
                 {row.cells.map((cell, columnIndex) => (
                   <td key={columns[columnIndex].id}>
@@ -87,9 +106,9 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollableTable>
       <div className="notebook-actions">
-        <button type="button" onClick={() => onChange({ ...table, rows: [...rows, { id: notebookId(), cells: columns.map(() => '') }] })}>Добавить строку</button>
+        <button type="button" onClick={() => onChange({ ...table, rows: [...rows, { id: newId(), cells: columns.map(() => '') }] })}>Добавить строку</button>
         <button type="button" onClick={addColumn}>Добавить столбец</button>
       </div>
     </fieldset>
@@ -97,8 +116,9 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
 }
 
 export function GraphEditor({ graph, onChange }: { graph: NotebookGraph; onChange: (graph: NotebookGraph) => void }) {
+  const {editor, newId} = useNewEntryFocus();
   return (
-    <fieldset className="notebook-data">
+    <fieldset ref={editor} className="notebook-data">
       <legend>График</legend>
       <label className="notebook-field">
         Название графика
@@ -114,42 +134,46 @@ export function GraphEditor({ graph, onChange }: { graph: NotebookGraph; onChang
           <AxisFields name="оси y" axis={graph.yAxis} onChange={(yAxis) => onChange({ ...graph, yAxis })} />
         </div>
       </div>
-      <GraphPlot graph={graph} />
-      <ul className="notebook-points">
-        {graph.points.map((point, index) => (
-          <li className="notebook-point-row" key={point.id}>
-            {(['x', 'y'] as const).map((coordinate) => (
-              <label className="notebook-field" key={coordinate}>
-                {coordinate} · точка {index + 1}
-                <input
-                  value={point[coordinate]}
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-invalid={Boolean(point[coordinate].trim() && !parseCoordinate(point[coordinate]))}
-                  onChange={(event) => {
-                    const next = { ...point, [coordinate]: event.target.value };
-                    onChange({ ...graph, points: graph.points.map((item) => item.id === point.id ? next : item) });
-                  }}
-                />
-              </label>
+      <div className="notebook-graph-work">
+        <GraphPlot graph={graph} />
+        <div className="notebook-point-editor">
+          <ul className="notebook-points">
+            {graph.points.map((point, index) => (
+              <li className="notebook-point-row" key={point.id} data-entry={point.id}>
+                {(['x', 'y'] as const).map((coordinate) => (
+                  <label className="notebook-field" key={coordinate}>
+                    {coordinate} · точка {index + 1}
+                    <input
+                      value={point[coordinate]}
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={Boolean(point[coordinate].trim() && !parseCoordinate(point[coordinate]))}
+                      onChange={(event) => {
+                        const next = { ...point, [coordinate]: event.target.value };
+                        onChange({ ...graph, points: graph.points.map((item) => item.id === point.id ? next : item) });
+                      }}
+                    />
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  className="notebook-icon notebook-delete"
+                  aria-label={`Удалить точку ${index + 1}`}
+                  onClick={() => onChange({ ...graph, points: graph.points.filter(({ id }) => id !== point.id) })}
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </li>
             ))}
-            <button
-              type="button"
-              className="notebook-icon notebook-delete"
-              aria-label={`Удалить точку ${index + 1}`}
-              onClick={() => onChange({ ...graph, points: graph.points.filter(({ id }) => id !== point.id) })}
-            >
-              <span aria-hidden="true">×</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="notebook-actions">
-        <button type="button" onClick={() => onChange({ ...graph, points: [...graph.points, { id: notebookId(), x: '', y: '' }] })}>Добавить точку</button>
-        <label className="notebook-check">
-          <input type="checkbox" checked={graph.connect} onChange={(event) => onChange({ ...graph, connect: event.target.checked })} />
-          Соединить точки
-        </label>
+          </ul>
+          <div className="notebook-actions">
+            <button type="button" onClick={() => onChange({ ...graph, points: [...graph.points, { id: newId(), x: '', y: '' }] })}>Добавить точку</button>
+            <label className="notebook-check">
+              <input type="checkbox" checked={graph.connect} onChange={(event) => onChange({ ...graph, connect: event.target.checked })} />
+              Соединить точки
+            </label>
+          </div>
+        </div>
       </div>
     </fieldset>
   );

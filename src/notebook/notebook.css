@@ -170,7 +170,7 @@
 }
 
 .notebook-table th[scope='col']:has(.notebook-axis-fields) {
-  min-width: 104px;
+  min-width: 6.5rem;
 }
 
 .notebook-table th .notebook-delete {
@@ -286,4 +286,22 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.notebook-step, .notebook-data, .notebook-steps {
+  grid-template-columns: minmax(0,1fr);
+}
+.notebook-table-scroll { position: relative; min-width: 0; scroll-padding-inline-start: 2rem; }
+.notebook-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--paper);
+}
+.notebook-table :is(th,td):first-child { width: 2rem; }
+.notebook-heading { align-items: start; gap: 12px; }
+.notebook-graph-work, .notebook-point-editor { display: grid; min-width: 0; gap: 12px; align-items: start; }
+.notebook-graph-work { grid-template-columns: minmax(0,1fr); }
+@container lesson-tools (min-width: 650px) {
+  .notebook-graph-work { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); }
 }

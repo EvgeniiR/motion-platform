@@ -124,6 +124,7 @@ distances or stock values through `src/observations/ObservationEditor.tsx`.
 
 `src/app/App.tsx` connects document edits, workspace views, transport, solution and library.
 `src/app/Workspace.tsx` publishes exact frame changes to the active scene and measurement view.
+The active graph, measurement table or student notebook takes the main working area. Large boards keep the scene alongside it. Opening the scene from a tool keeps the same mounted editor and transport, including the current selection and exact cursor. Wide tables scroll inside their labeled region.
 The statement editor and device storage consume document updates.
 `src/notebook/` implements student-authored text, formulas, tables and graphs. Steps can keep a
 fixed time or name a stage with its recorded time. Stage edits preserve the old attachment and

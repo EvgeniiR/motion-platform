@@ -3,7 +3,6 @@
 .wb-reading-basis { font-weight: 650; color: var(--teal); margin: 0 0 10px; }
 .wb-absolute-readings { margin-top: 14px; }
 .wb-absolute-readings summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
-.wb-notebook .wb-analysis { margin-top: 0; }
 
 .wb-proof-window { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .45rem; padding: .5rem 1rem; font-size: .9rem; }
 
@@ -11,9 +10,61 @@
 .wb-stage .wb-disclosure p { margin-top: 2px; line-height: 1.35; }
 .wb-stage[data-scene-basis="absolute"] .wb-disclosure,
 .wb-stage[data-scene-basis="relative"] .wb-disclosure { background: var(--selected); }
-.wb-notebook .wb-analysis { border-top: 0; padding-top: 0; }
-.wb-notebook .notebook { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
 @media (max-width: 600px) {
   .wb-stage .wb-disclosure { grid-template-columns: minmax(0, 1fr); padding-inline: 12px; }
   .wb-stage .wb-disclosure button { justify-self: start; }
+}
+
+/* Classroom tools own the main working area. The same scene stays alongside on a board. */
+.wb-workspace.wb-tools-open,
+.wb-workspace.wb-tools-open:has(> .wb-quantities) {
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto;
+}
+.wb-tools-open > .wb-inspector { grid-column: 1; grid-row: 1; }
+.wb-tools-open > .wb-stage, .wb-tools-open > .wb-quantities { grid-column: 1; }
+.wb-tools-open .wb-pane-nav {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  grid-template-columns: repeat(5, minmax(0,1fr));
+}
+.wb-tools-open .wb-pane-nav button { flex-direction: column; gap: 3px; line-height: 1.2; }
+.wb-tools-open .wb-pane-nav .wb-to-stage { border-right: 1px solid var(--line); color: var(--teal); }
+.wb-tools-open .wb-inspector { container: lesson-tools / inline-size; }
+.wb-tools-open .wb-view { padding: clamp(12px,2vw,28px); }
+.wb-tools-open .wb-pane-body { padding: clamp(12px,2vw,28px); }
+.wb-tools-open .wb-notebook :is(input,button,textarea,select,summary) { scroll-margin-block: 80px 12px; }
+.wb-tools-open .wb-inspector :focus-visible { outline-offset: -2px; }
+.wb-tools-open .wb-pane-nav :focus-visible { outline: 2px solid var(--teal); }
+
+:root:is([data-display-size='larger'],[data-display-size='large']) .wb-tools-open .wb-pane-nav {
+  grid-template-columns: repeat(5, minmax(0,1fr));
+}
+:root[data-display-size='large'] .wb-tools-open > .wb-inspector { grid-row: 1; }
+
+@media (min-width: 1200px) {
+  .wb-workspace.wb-tools-open,
+  .wb-workspace.wb-tools-open:has(> .wb-quantities) { grid-template-columns: minmax(0,1.38fr) minmax(0,1fr); }
+  .wb-tools-open > .wb-stage { grid-column: 2; grid-row: 1; position: sticky; top: 8px; }
+  .wb-tools-open > .wb-quantities { grid-column: 1 / -1; }
+  .wb-tools-open .wb-stage-header, .wb-tools-open .wb-stage-tools { flex-wrap: wrap; }
+}
+@container lesson-tools (min-width: 560px) {
+  .wb-tools-open .wb-pane-nav button { flex-direction: row; gap: 7px; }
+}
+.wb-table-hint { margin: 0; color: var(--muted); font-size: .875rem; }
+@media (max-width: 540px) {
+  :root:is([data-display-size='larger'],[data-display-size='large']) .wb-tools-open .wb-pane-nav {
+    grid-template-columns: minmax(0, .88fr) repeat(2, minmax(0,1fr));
+  }
+  :root:is([data-display-size='larger'],[data-display-size='large']) .wb-tools-open .wb-pane-nav button {
+    flex-direction: row; min-height: var(--display-control-size); gap: 5px;
+  }
+  :root:is([data-display-size='larger'],[data-display-size='large']) .wb-tools-open .wb-pane-nav .wb-to-stage {
+    grid-row: span 2; flex-direction: column;
+  }
+  :root:is([data-display-size='larger'],[data-display-size='large']) .wb-tools-open .wb-notebook :is(input,button,textarea,select,summary) {
+    scroll-margin-block-start: calc(2 * var(--display-control-size) + 12px);
+  }
 }
