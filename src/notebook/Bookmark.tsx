@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Lesson } from '../domain/model';
+import { workRunLabel } from '../content/workComparisonText';
+import type { Lesson, WorkRun } from '../domain/model';
 import type { Rational } from '../domain/rational';
 import type { SceneEvent } from '../domain/simulation';
 import { checkStageBookmark, parseBookmarkTime, type NotebookStage, type NotebookStep } from './model';
@@ -12,7 +13,7 @@ interface BookmarkProps {
   events?: readonly SceneEvent[];
   currentTime?: CurrentTime;
   onChange: (at?: string, stage?: NotebookStage) => void;
-  onSeek: (at: string) => void;
+  onSeek: (at: string, run?: WorkRun) => void;
 }
 
 export default function Bookmark({ step, lesson, events, currentTime, onChange, onSeek }: BookmarkProps) {
@@ -45,6 +46,7 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
       <summary>
         Привязка ко времени
         {step.at !== undefined && <span> · {step.at} мин</span>}
+        {step.workRun && <span> · Опыт «{workRunLabel(lesson, step.workRun)}»</span>}
         {stageMoved && <strong> · Время этапа изменилось</strong>}
         {stageMissing && <strong> · Этап недоступен</strong>}
       </summary>
@@ -112,7 +114,7 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
           {stageMoved && <button type="button" onClick={() => attachStage(stageState.event)}>Обновить привязку</button>}
           {step.at !== undefined && (
             <>
-              <button type="button" disabled={unavailable} onClick={() => { if (step.at !== undefined) onSeek(step.at); }}>Перейти к моменту</button>
+              <button type="button" disabled={unavailable || (!!step.workRun && !lesson.workComparison) || (!!lesson.workComparison && !step.workRun)} onClick={() => { if (step.at !== undefined) onSeek(step.at, step.workRun); }}>Перейти к моменту</button>
               <button type="button" onClick={() => { setEdit(undefined); onChange(); }}>Убрать привязку</button>
             </>
           )}

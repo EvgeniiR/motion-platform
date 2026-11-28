@@ -69,6 +69,13 @@ When only the joint rate is proved, its aggregate curve is available without a s
 Proof moments include the run identifier. Existing staged lessons continue to model
 signed flows, staggered starts, and changes in productivity on one clock.
 
+The teacher can select the comparison in a fresh work or tank scene and edit the common
+start, target, participants, measured times and requested experiment. Statement references
+bind the shared setup and each measurement by identity. The workspace keeps a local
+playback cursor for each run. Its scene, graph, table and recorded readings use the same
+projected simulation. A notebook bookmark for an experiment includes both the run and the
+local time. A proof cue selects that run before seeking its clock.
+
 ## Statement, solver and measurement
 
 `src/content/catalog.ts` supplies built-in lessons. `src/content/statement.ts` generates Russian

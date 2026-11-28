@@ -14,7 +14,7 @@ export function workRunLabel(lesson: Lesson, run: WorkRun): string {
 function actorMode(lesson: Lesson, run: WorkRun) {
   if (run === 'together') return lesson.scene.environment === 'tank' ? 'открыты обе трубы' : 'работают оба мастера'
   const name = workRunLabel(lesson, run)
-  return lesson.scene.environment === 'tank' ? 'открыта только труба «' + name + '»' : 'работает только мастер «' + name + '»'
+  return lesson.scene.environment === 'tank' ? 'открыта только труба «' + name + '»' : 'работает только ' + name
 }
 
 function amount(value: string, unit: string) {
@@ -28,7 +28,7 @@ export function comparisonSetupText(lesson: Lesson): string {
   const pool = scene.environment === 'tank'
   const names = '«' + workRunLabel(lesson, 'first') + '» и «' + workRunLabel(lesson, 'second') + '»'
   const context = pool ? 'Две трубы ' + names + ' наполняют один бассейн с постоянными расходами.'
-    : 'Два мастера ' + names + ' выполняют одинаковые заказы. Производительность каждого постоянна.'
+    : workRunLabel(lesson, 'first') + ' и ' + workRunLabel(lesson, 'second') + ' выполняют одинаковые заказы. Производительность каждого мастера постоянна.'
   const initial = q(start).cmp(0) === 0 ? pool ? 'В начале каждого опыта бассейн пуст.' : 'Каждый раз работу начинают с нуля.'
     : (pool ? 'В начале каждого опыта в бассейне ' : 'К началу каждого опыта уже выполнено ') + amount(start, scene.unit) + '.'
   const target = (pool ? 'Время измеряют до достижения объёма ' : 'Время измеряют до выполнения ') + amount(question.target, scene.unit) + '.'

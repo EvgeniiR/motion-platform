@@ -24,8 +24,8 @@ export function SceneBasis({lesson, proof, trial, toggle}: {
     description = proof.reason
   }
   return <div className="wb-disclosure"><div><strong>{title}</strong><p>{description}</p></div>
-    <button type="button" className="wb-secondary" aria-pressed={trial} onClick={toggle}>
+    {!lesson.workComparison && <button type="button" className="wb-secondary" aria-pressed={trial} onClick={toggle}>
       {trial ? 'Скрыть подстановку' : 'Показать пробную сцену'}
-    </button>
+    </button>}
   </div>
 }

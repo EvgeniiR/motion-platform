@@ -10,6 +10,10 @@ import './classroomProof.css'
 
 const methodNames: Record<ProofMethod,string> = {whole:'Целиком', steps:'По шагам', table:'Таблица', graph:'График'}
 
+function momentKey(moment: ProofMoment) {
+  return (moment.workRun ?? '') + '/' + moment.minutes
+}
+
 function SceneCue({moment, show, compact = false}: {moment:ProofMoment; show:(moment:ProofMoment) => void; compact?:boolean}) {
   const time = exact(q(moment.minutes)) + ' мин'
   return <button type="button" className="cp-replay" title={moment.caption}
@@ -33,9 +37,9 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
   const showAnswer = !guided || answerVisible || check
   const moments = new Map<string,ProofMoment>()
   for (const entry of steps) {
-    if (entry.moment && !moments.has(entry.moment.minutes)) moments.set(entry.moment.minutes, entry.moment)
+    if (entry.moment && !moments.has(momentKey(entry.moment))) moments.set(momentKey(entry.moment), entry.moment)
   }
-  if (result.moment) moments.set(result.moment.minutes, result.moment)
+  if (result.moment) moments.set(momentKey(result.moment), result.moment)
   function showStep(index: number) {
     read({step:index,method:'steps'})
     requestAnimationFrame(() => {
@@ -98,7 +102,7 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
         {guided && !check && <button type="button" className="cp-hide-answer" aria-expanded={answerVisible}
           onClick={() => read({answerVisible:!answerVisible})}>{answerVisible ? 'Скрыть ответ' : 'Показать ответ'}</button>}
         {method === 'whole' && moments.size > 0 && onSeekMoment && <div className="cp-moments" role="group" aria-label="Показать на сцене">
-          <span>Показать на сцене</span>{Array.from(moments.values(), moment => <SceneCue key={moment.minutes} moment={moment} show={onSeekMoment} compact/>)}
+          <span>Показать на сцене</span>{Array.from(moments.values(), moment => <SceneCue key={momentKey(moment)} moment={moment} show={onSeekMoment} compact/>)}
         </div>}
         <button type="button" className="cp-notes" onClick={onNotes}><Icon name="notes" size={17}/>Своё решение</button>
       </div>

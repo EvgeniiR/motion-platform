@@ -32,3 +32,11 @@ it('rejects malformed notebook payloads instead of discarding authored data', ()
   expect(() => decodeNotebook([{ ...base, kind: 'future' }])).toThrow('Unknown notebook step kind');
   expect(() => decodeNotebook([{ id: 'first', text: '', stage: { actorId: 'rider', stageId: 'start', label: 'Start' } }])).toThrow('Missing stage bookmark time');
 });
+
+it('decodes an exact local experiment time and rejects malformed run identifiers', () => {
+  const anchor = { id:'recorded', text:'Measured stock', at:'4/3', workRun:'together' };
+  expect(decodeNotebook([anchor])).toEqual([anchor]);
+  for (const invalid of [{...anchor,at:undefined}, {...anchor,workRun:['first']}, {...anchor,workRun:'all'}]) {
+    expect(() => decodeNotebook([invalid])).toThrow('Invalid experiment bookmark');
+  }
+});

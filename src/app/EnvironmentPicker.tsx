@@ -12,10 +12,16 @@ const subjects: [Environment, string, string][] = [
   ['clock', 'Стрелки и углы', 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 5v7l5 3'],
 ]
 
-export function EnvironmentPicker({choose}: {choose: (env: Environment) => void}) {
-  return <div className="aw-subjects" role="group" aria-label="Окружение">{subjects.map(([env, description, path]) =>
+export function EnvironmentPicker({choose, compare}: {choose: (env: Environment) => void; compare: (env: 'tank'|'work') => void}) {
+  return <><div className="aw-subjects" role="group" aria-label="Окружение">{subjects.map(([env, description, path]) =>
     <button key={env} type="button" onClick={() => choose(env)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
       <span><strong>{environmentLabels[env]}</strong><small>{description}</small></span>
     </button>)}</div>
+    <section className="wc-picker" aria-label="По отдельности и вместе"><h4>По отдельности и вместе</h4>
+      <div className="wb-actions">
+        <button type="button" className="wb-secondary" onClick={() => compare('tank')}>Две трубы</button>
+        <button type="button" className="wb-secondary" onClick={() => compare('work')}>Два мастера</button>
+      </div>
+    </section></>
 }

@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef } from 'react';
-import type { Lesson } from '../domain/model';
+import type { Lesson, WorkRun } from '../domain/model';
 import type { Rational } from '../domain/rational';
 import type { SceneEvent } from '../domain/simulation';
 import Bookmark, { type CurrentTime } from './Bookmark';
@@ -13,7 +13,8 @@ export interface NotebookProps {
   lesson: Lesson;
   events?: readonly SceneEvent[];
   currentTime?: CurrentTime;
-  onSeek: (time: string | Rational) => void;
+  run?: WorkRun;
+  onSeek: (time: string | Rational, run?: WorkRun) => void;
 }
 
 const addLabels: Record<NotebookKind, string> = {
@@ -27,7 +28,7 @@ function formulaPreview(formula: string): string {
   return formula.replaceAll('<=', '≤').replaceAll('>=', '≥').replaceAll('!=', '≠').replaceAll('*', '·');
 }
 
-export default function Notebook({ notes, onChange, lesson, events, currentTime, onSeek }: NotebookProps) {
+export default function Notebook({ notes, onChange, lesson, events, currentTime, onSeek, run }: NotebookProps) {
   const titleId = useId();
   const focusStep = useRef<string>(undefined);
 
@@ -103,7 +104,7 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
                 lesson={lesson}
                 events={events}
                 currentTime={currentTime}
-                onChange={(at, stage) => update({ ...step, at, stage })}
+                onChange={(at, stage) => update({ ...step, at, stage, workRun: at === undefined ? undefined : run })}
                 onSeek={onSeek}
               />
             </li>

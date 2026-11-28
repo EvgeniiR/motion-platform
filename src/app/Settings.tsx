@@ -9,6 +9,7 @@ import { describeDomainError, DomainError, validateLesson } from '../domain/vali
 import { Choice, formulaText, QuantityContext, ScalarField, TextField } from './Fields'
 import { ActorPlan, createActor, participantHeading } from './ActorPlan'
 import { EnvironmentPicker } from './EnvironmentPicker'
+import { newWorkComparison, WorkComparisonEditor } from './WorkComparisonEditor'
 import { EventFactFields } from './EventFactFields'
 import { PreparationPreview } from './PreparationPreview'
 import { addStandardClock, ClockStartField } from './ClockFields'
@@ -39,6 +40,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
   lesson: Lesson; initialActor?: string; initialSection?: Section; initialParameter?: string; initialDestination?: Destination; isNew?: boolean; authoredStatement?: Omit<StatementSource, 'lesson'>; onClose: () => void; onApply: (value: Lesson) => void
 }) {
   const [draft, setDraft] = useState(() => structuredClone(lesson))
+  const beforeComparison = useRef<Lesson>(undefined)
   const [section, setSection] = useState<Section>(initialDestination?.section ?? (initialActor ? 'Участники' : initialSection ?? 'Сцена'))
   const [actorId, setActorId] = useState(initialDestination?.actor ?? initialActor ?? draft.scene.actors[0]?.id)
   const [unitNotice, setUnitNotice] = useState('')
@@ -154,6 +156,20 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
   const navSections = sections.filter(s => s !== 'Отметки' || !stock || scene.landmarks.length || section === s)
   const navLabel = (s: Section) => s === 'Сцена' ? 'План урока' : s === 'Равенства' && scene.environment === 'river' ? 'Равенства и события' : s
   const preview = <PreparationPreview draft={draft} authored={authoredStatement}/>
+  function startComparison(environment: 'tank'|'work') {
+    const [unit,period,extent] = defaults[environment]
+    beforeComparison.current = draft
+    setDraft(newWorkComparison({...draft,scene:{...scene,environment,unit,period,extent}}))
+    setChoosing(false)
+  }
+  if (draft.workComparison) return <WorkComparisonEditor lesson={draft} set={next => { setDraft(next); setError('') }}
+    initialActor={initialActor} fresh={isNew} onClose={onClose} onApply={submit} error={error}
+    onBack={beforeComparison.current ? () => {
+      setDraft(beforeComparison.current!)
+      beforeComparison.current = undefined
+      setChoosing(true)
+      setError('')
+    } : undefined}/>
   return <Dialog wide title={isNew ? 'Новый урок' : 'Настроить сцену'} onClose={onClose}>
     <QuantityContext.Provider value={{
       change:(id, value) => update(n => { n.parameters.find(p => p.id === id)!.value = value }),
@@ -187,7 +203,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
         {section === 'Сцена' && <>
           {pickingSubject ? <>
             <TextField path="lesson.title" label="Название урока" value={draft.title} set={v => update(n => { n.title = v })}/>
-            <EnvironmentPicker choose={env => { environment(env, true); setChoosing(false) }}/>
+            <EnvironmentPicker compare={startComparison} choose={env => { environment(env, true); setChoosing(false) }}/>
           </> : <>
             <div className="wb-fields aw-basics">
               <TextField path="lesson.title" label="Название урока" value={draft.title} set={v => update(n => { n.title = v })}/>

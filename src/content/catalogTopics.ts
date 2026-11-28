@@ -6,6 +6,7 @@ export const mathTopics = [
   { id: 'math:stages', label: 'Остановки и смена этапов' },
   { id: 'math:cycle', label: 'Движение по окружности' },
   { id: 'math:current', label: 'По течению и против течения' },
+  { id: 'math:comparison', label: 'По отдельности и вместе' },
   { id: 'math:rates', label: 'Производительность и расход' },
   { id: 'math:inference', label: 'Измерения и обратные задачи' },
   { id: 'math:passage', label: 'Длина объекта и полный проезд' },
@@ -16,6 +17,8 @@ export type MathTopicId = (typeof mathTopics)[number]['id'];
 // Each assignment names an instructional concept in the authored lesson.
 const topicsByLesson: Readonly<Partial<Record<string, readonly MathTopicId[]>>> = {
   'cyclist-pursuit': ['math:pursuit', 'math:stages'],
+  'tank-compared-inlets': ['math:comparison', 'math:rates', 'math:inference'],
+  'work-compared-machinists': ['math:comparison', 'math:rates', 'math:inference'],
   'tank-valves': ['math:rates', 'math:stages'],
   'shared-order': ['math:rates', 'math:stages'],
   'river-turn': ['math:current', 'math:stages'],

@@ -585,4 +585,32 @@ export const catalog: readonly Lesson[] = [
     eventFacts: [{id: 'raft-at-return', kind: 'distanceAtStage', stageId: 'arrive-home', actorId: 'raft', distance: ref('path')}],
     question: {kind: 'parameter', paramId: 'engine'},
   },
+  {
+    id: 'tank-compared-inlets', title: 'Две трубы по отдельности и вместе',
+    parameters: [],
+    scene: {environment:'tank', unit:'L', period:'minute', extent:'120', duration:'90', initialStock:'0', landmarks:[],
+      actors:[
+        {id:'north', name:'Северная', glyph:'inlet', color:teal, initial:'0', stages:[]},
+        {id:'east', name:'Восточная', glyph:'inlet', color:terra, initial:'0', stages:[]},
+      ]},
+    workComparison:{actorIds:['north','east'], questionRun:'second', facts:[
+      {id:'north-alone', kind:'completion', run:'first', value:'4/5', unit:'h'},
+      {id:'both-inlets', kind:'completion', run:'together', value:'30', unit:'min'},
+    ]},
+    question:{kind:'stockTarget', target:'120'},
+  },
+  {
+    id: 'work-compared-machinists', title: 'Два мастера и разница во времени',
+    parameters: [],
+    scene: {environment:'work', unit:'item', period:'minute', extent:'96', duration:'80', initialStock:'12', landmarks:[],
+      actors:[
+        {id:'anna', name:'Анна', glyph:'worker', color:teal, initial:'0', stages:[]},
+        {id:'boris', name:'Борис', glyph:'worker', color:terra, initial:'0', stages:[]},
+      ]},
+    workComparison:{actorIds:['anna','boris'], questionRun:'second', facts:[
+      {id:'joint-order', kind:'completion', run:'together', value:'20', unit:'min'},
+      {id:'solo-gap', kind:'difference', longer:'second', value:'42', unit:'min'},
+    ]},
+    question:{kind:'stockTarget', target:'96'},
+  },
 ]
