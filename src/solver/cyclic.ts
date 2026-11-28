@@ -120,7 +120,8 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     const fromStart = start.cmp(0) === 0 ? '' : ' От начала прошло ' + format(start) + ' + ' + format(wait) + ' = ' + format(time) + ' мин.';
     const speedMagnitude = speed.cmp(0) < 0 ? 'Для времени берём модуль относительной скорости ' + magnitude(speed.abs()) + rateUnit + '. ' : '';
     steps.push({ title: 'Время от начала', body: speedMagnitude + duration + fromStart });
-    return { status: 'solved', answer: format(time) + ' мин от начала', steps };
+    return { status: 'solved', answer: format(time) + ' мин от начала', steps,
+      moment: {minutes:time.toString(), caption:event + (ordinal > 1 ? ' № ' + ordinal : '')} };
   }
   return { status: 'unreachable', answer: 'Момент № ' + ordinal + ' при заданном движении не наступит.', steps };
 }

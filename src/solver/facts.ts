@@ -1,11 +1,11 @@
 import { parameterDomain, type Lesson, type Parameter, type Scalar } from '../domain/model';
 import { displayUnit, normalizeScalar } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
-import type { MethodEvidence } from './evidence';
+import type { MethodEvidence, ProofMoment } from './evidence';
 
 export type Outcome = 'solved' | 'underdetermined' | 'inconsistent' | 'unsupported' | 'unreachable';
-export interface Step { title: string; body: string }
-export interface Solution { status: Outcome; answer: string; steps: Step[]; evidence?: MethodEvidence }
+export interface Step { title: string; body: string; established?: {parameterId:string; value:string} }
+export interface Solution { status: Outcome; answer: string; steps: Step[]; evidence?: MethodEvidence; moment?: ProofMoment }
 
 export class Unproved extends Error {}
 export class Contradiction extends Error {}

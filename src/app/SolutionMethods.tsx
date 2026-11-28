@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import type { Solution } from '../solver/solve'
-import type { PiecewiseEvidence, ProofRow, ProofSeries, TrainEvidence } from '../solver/evidence'
+import type { PiecewiseEvidence, ProofMoment, ProofRow, ProofSeries, TrainEvidence } from '../solver/evidence'
 import { q } from '../domain/rational'
 import { chartScale } from '../timeline/chart'
 import { compact, exact } from '../timeline/labels'
 import { proofGraphLabels } from './proofGraphLabels'
 import './solutionMethods.css'
 
-interface Props { result: Solution; duration: string; onSeek?: (minutes: string) => void }
+interface Props { result: Solution; duration: string; onSeek?: (minutes: string) => void; onReplayProof?: (moment: ProofMoment) => void }
 type Method = 'steps' | 'table' | 'graph'
 const methods: {id: Method; label: string}[] = [
   {id: 'steps', label: 'По действиям'}, {id: 'table', label: 'Таблица'}, {id: 'graph', label: 'График'},
@@ -52,16 +52,22 @@ function ProofTable({evidence, duration, onSeek}: FigureProps) {
   </div>
 }
 
-function TrainTable({evidence, duration, onSeek}: {evidence: TrainEvidence} & Pick<Props,'duration'|'onSeek'>) {
-  const labels = {entry:'Вход', stage:'Смена этапа', exit:'Выход'}
+function TrainTable({evidence, duration, onSeek, onReplayProof}: {evidence: TrainEvidence} & Pick<Props,'duration'|'onSeek'|'onReplayProof'>) {
+  const labels = {entry:evidence.entryMoment.caption, stage:'Смена этапа', exit:evidence.exitMoment.caption}
+  function navigate(row: TrainEvidence['rows'][number]) {
+    if (onReplayProof) {
+      const moment = row.reason === 'entry' ? evidence.entryMoment : row.reason === 'exit' ? evidence.exitMoment : {minutes:row.minutes, caption:'Смена этапа'}
+      onReplayProof(moment)
+    } else onSeek?.(row.minutes)
+  }
   return <div className="ms-table-method">
     <div className="ms-table-scroll"><table aria-label="Прохождение поезда">
       <thead><tr><th scope="col">Время, мин</th><th scope="col">Левый конец, {evidence.unit}</th><th scope="col">Правый конец, {evidence.unit}</th></tr></thead>
       <tbody>{evidence.rows.map(row => <tr key={row.minutes} data-time={row.minutes} className={row.reason === 'exit' ? 'ms-final-row' : undefined}>
-        <th scope="row">{onSeek && q(row.minutes).cmp(duration) <= 0
+        <th scope="row">{onReplayProof || (onSeek && q(row.minutes).cmp(duration) <= 0)
           ? <button type="button" aria-label={row.reason === 'stage' ? 'Показать смену этапа в ' + n(row.minutes) + ' мин' :
             row.reason === 'entry' ? 'Показать вход на шкале' : 'Показать выход на шкале'}
-            onClick={() => onSeek(row.minutes)}>{n(row.minutes)}</button> : n(row.minutes)}
+            onClick={() => navigate(row)}>{n(row.minutes)}</button> : n(row.minutes)}
           <small>{labels[row.reason]}</small></th>
         {row.values.map((value,i) => <td key={i}>{n(value)}</td>)}
       </tr>)}</tbody>
@@ -161,16 +167,19 @@ function ProofGraph({evidence, duration, onSeek}: FigureProps) {
   </div>
 }
 
-export function SolutionMethods({result, duration, onSeek}: Props) {
+export function SolutionMethods({result, duration, onSeek, onReplayProof}: Props) {
   const [method, setMethod] = useState<Method>('steps')
   const evidence = result.status === 'solved' ? result.evidence : undefined
   const selected = evidence?.kind === 'trainPassage' && method === 'graph' ? 'steps' : method
   return <section className="ms-methods" aria-label="Способы решения">
+    {onReplayProof && result.moment && <button type="button" className="ms-replay" aria-label="Показать момент на сцене" onClick={() => onReplayProof(result.moment!)}>
+      Показать момент на сцене <span>{n(result.moment.minutes)} мин</span>
+    </button>}
     {evidence && <div className="ms-switch" role="group" aria-label="Способ решения">
       {methods.filter(item => evidence.kind !== 'trainPassage' || item.id !== 'graph').map(item => <button type="button" key={item.id} aria-pressed={selected === item.id} onClick={() => setMethod(item.id)}>{item.label}</button>)}
     </div>}
     {!evidence || selected === 'steps' ? <ol>{result.steps.map((step,i) => <li key={i}><b>{step.title}</b><p>{step.body}</p></li>)}</ol>
-      : evidence.kind === 'trainPassage' ? <TrainTable evidence={evidence} duration={duration} onSeek={onSeek}/>
+      : evidence.kind === 'trainPassage' ? <TrainTable evidence={evidence} duration={duration} onSeek={onSeek} onReplayProof={onReplayProof}/>
       : selected === 'table' ? <ProofTable evidence={evidence} duration={duration} onSeek={onSeek} />
         : <ProofGraph evidence={evidence} duration={duration} onSeek={onSeek} />}
   </section>
