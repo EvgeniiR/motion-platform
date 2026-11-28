@@ -6,7 +6,7 @@ export const glyphs = ['cyclist', 'car', 'train', 'boat', 'raft', 'runner', 'hou
 export type Glyph = typeof glyphs[number]
 export type Scalar = string | {param: string} | {op: 'add'|'sub'|'mul'|'div'; left: Scalar; right: Scalar}
 export interface Parameter {id: string; label: string; value: string; unit: string; given: boolean}
-export interface Landmark {id: string; label: string; at: Scalar}
+export interface Landmark {id: string; label: string; at: Scalar; role?: 'bridgeStart' | 'bridgeEnd'}
 export type Trigger =
   | {kind: 'time'; minutes: Scalar}
   | {kind: 'reaches'; actorId: string; markId: string}

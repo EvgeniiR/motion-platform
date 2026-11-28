@@ -108,11 +108,23 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     if (env === 'tank' && stock.cmp(extent) > 0) fail('stock', 'initialStock')
   }
   const marks = new Set<string>()
+  const bridge = new Map<'bridgeStart' | 'bridgeEnd', ReturnType<typeof q>>()
   for (const item of list(scene.landmarks, 'landmarks')) {
     const mark = record(item, 'landmark')
     const id = unique(mark.id, 'landmark.id', marks)
     text(mark.label, id + '.label')
-    scalar(mark.at, id + '.at', units.quantity)
+    const at = scalar(mark.at, id + '.at', units.quantity)
+    if (mark.role !== undefined) {
+      const role = oneOf(mark.role, ['bridgeStart', 'bridgeEnd'] as const, id + '.role')
+      if (env !== 'rail') fail('medium', id + '.role')
+      if (bridge.has(role)) fail('bridge', id + '.role')
+      bridge.set(role, at)
+    }
+  }
+  const bridgeStart = bridge.get('bridgeStart')
+  const bridgeEnd = bridge.get('bridgeEnd')
+  if (bridge.size && (!bridgeStart || !bridgeEnd || bridgeStart.cmp(bridgeEnd) >= 0)) {
+    fail('bridge', 'bridgeStart / bridgeEnd')
   }
   const actors = list(scene.actors, 'actors').map(item => record(item, 'actor'))
   const actorIds = new Set<string>()
