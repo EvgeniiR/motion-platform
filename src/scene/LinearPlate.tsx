@@ -137,9 +137,10 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const at = resolveQuantity(mark.at, lesson.parameters, lesson.scene.unit);
       const source = editing ? landmarkSource(lesson, mark) : undefined;
       const text = source && !source.editable && source.reason === 'unknown' ? mark.label : mark.label + ' · ' + measure(at) + ' ' + unit;
+      const inset = source?.editable ? 32 : 16;
       const maxWidth = Math.min(238, width-12);
-      const display = text.length > Math.floor((maxWidth-16)/7.8) ? text.slice(0,Math.floor((maxWidth-26)/7.8))+'…' : text;
-      return { id: mark.id, label:mark.label, at, editable:source?.editable ?? false, role:mark.role, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*7.8+16)) };
+      const display = text.length > Math.floor((maxWidth-inset)/7.8) ? text.slice(0,Math.floor((maxWidth-inset-10)/7.8))+'…' : text;
+      return { id: mark.id, inset, label:mark.label, at, editable:source?.editable ?? false, role:mark.role, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*7.8+inset)) };
     }),width);
     const rows = marks.reduce((n,m) => Math.max(n,m.row+1),0);
     const rowHeight = editing ? 50 : 24;
@@ -170,8 +171,8 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const bounded = preview.cmp(layout.left) < 0 ? layout.left : preview.cmp(layout.right) > 0 ? layout.right : preview;
     const pos = x(bounded);
     const text = m.label + ' · ' + measure(preview) + ' ' + unit;
-    const box = Math.min(width-12, Math.max(48,text.length*7.8+16));
-    const display = text.length*7.8+16 > box ? text.slice(0,Math.max(1,Math.floor((box-26)/7.8)))+'…' : text;
+    const box = Math.min(width-12, Math.max(48,text.length*7.8+m.inset));
+    const display = text.length*7.8+m.inset > box ? text.slice(0,Math.max(1,Math.floor((box-m.inset-10)/7.8)))+'…' : text;
     return {...m, x:pos, left:Math.max(3,Math.min(width-box-3,pos-box/2)), width:box, text, display};
   }) : marks;
   return <svg className="mp-scene-plate" data-testid="scene-plate" role={editing ? 'group' : 'img'} aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
@@ -184,8 +185,11 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       return <g key={mark.id} data-landmark-id={editing ? undefined : mark.id} className="mp-plate-mark">
         <path d={`M${labelX} ${y+21}L${mark.x} ${y+26}V${axis-1}`} fill="none" stroke="#52685b" strokeDasharray="3 4" strokeOpacity=".52"/>
         {!schematic && <path d={`M${mark.x} ${y+24}V${horizon}`} stroke="#7a7b62" strokeWidth="2.4"/>}
-        <rect x={mark.left} y={y} width={mark.width} height="21" rx="4" fill={active ? "#d9efe2" : "#fbf8ed"} fillOpacity=".96" stroke={active ? "#116b64" : "#93a69b"} strokeWidth={active ? 2 : 1}/>
-        <text x={mark.left+mark.width/2} y={y+14.5} textAnchor="middle">{mark.display}</text><title>{mark.text}</title>
+        <rect x={mark.left} y={y} width={mark.width} height="21" rx="4" fill={active ? "#116b64" : "#fbf8ed"} fillOpacity=".96" stroke={active ? "#116b64" : "#93a69b"} strokeWidth={active ? 2 : 1}/>
+        {editing && mark.editable && <path data-drag-grip="" aria-hidden="true" transform={`translate(${mark.left+6} ${y+10.5})`}
+          d="M0 0h13M4-4 0 0l4 4m5-8 4 4-4 4" fill="none" stroke={active ? "#fff" : "#116b64"} strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"/>}
+        <text x={mark.left+mark.width/2+(editing && mark.editable ? 8 : 0)} y={y+14.5} textAnchor="middle"
+          style={active ? {fill:'#fff'} : undefined}>{mark.display}</text><title>{mark.text}</title>
       </g>;
     })}
     {current && current.cmp(0)!==0 && <g transform={`translate(${width-23} ${horizon+15})`} className="mp-plate-mark">
