@@ -1,33 +1,16 @@
 import { WideRingLabels } from './WideRingLabels';
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { ActorMark } from './ActorMark';
+import { MotionArrow, RingRacer } from './RingRacer';
 import { seriesColor } from './seriesColor';
 import { ClockAngleControl, ClockArc, clockMeasurement, measuredHands } from './ClockAngle';
 import { resolveQuantity } from '../domain/units';
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { type Glyph, type Lesson } from '../domain/model';
+import { type Lesson } from '../domain/model';
 import type { Frame, Simulation } from '../domain/simulation';
 import { angle, measure, racingLane, ringRadius as radius, roundPoint as point, spreadLabels } from './projection';
 
 const clockHeight = 278;
-
-function RacingFigure({ glyph }: { glyph: Glyph }) {
-  if (glyph === 'car') return <g strokeLinecap="round" strokeLinejoin="round">
-    <path d="M-8-5.5h14q4 0 5 3v5q-1 3-5 3H-8q-3-1-3-4v-3q0-3 3-4Z" fill="currentColor" stroke="#fbf6db" strokeWidth="1.4"/>
-    <path d="m1-4 4 1v6l-4 1Zm-6 1 2-1v8l-2-1Z" fill="#c9ddd7" stroke="#3e5d58" strokeWidth=".9"/>
-    <path d="M8-3h1m-1 6h1" stroke="#fff2c2" strokeWidth="1.6"/>
-    <path d="M-8-3v1m0 4v1" stroke="#d89b71" strokeWidth="1.4"/>
-  </g>;
-  if (glyph === 'cyclist') return <g strokeLinecap="round">
-    <path d="M-10 0h20" stroke="#344a40" strokeWidth="2.5"/>
-    <path d="m-4-4 4 3 7-3m-11 8 4-3 7 3" fill="none" stroke="#9b7960" strokeWidth="2"/>
-    <ellipse rx="5.1" ry="3.8" fill="currentColor" stroke="#f4edd3"/><circle cx="4" r="2.5" fill="currentColor" stroke="#edf1d5"/>
-  </g>;
-  return <>
-    <path d="m-7-3 3 1 4-4 4 3 4-1m-16 7 5-3 3 4 5-1" fill="none" stroke="#394c42" strokeWidth="2.4" strokeLinecap="round"/>
-    <ellipse rx="4.8" ry="5.5" fill="currentColor" stroke="#f7ebcf" strokeWidth="1.25"/><circle cx="2.6" r="2.5" fill="#d8aa7f"/>
-  </>;
-}
 
 // The infield fits two direct labels around its central circumference reading.
 function RacerLabels({lesson, frame, extent, schematic, labelScale}: {schematic:boolean; lesson:Lesson; frame:Frame; extent:Simulation['extent']; labelScale:number}) {
@@ -129,12 +112,20 @@ const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, h
         {!schematic && <circle r="70" fill="none" stroke="#a4b989"/>}
         <text textAnchor="middle" y={-7 - 3*(labelScale-1)} className="mp-track-caption">Длина круга</text>
         <text textAnchor="middle" y="17" className="mp-track-length" style={extentText.length>11?{fontSize:Math.max(8,170/extentText.length)}:undefined}>{extentText}</text>
-        {!relative && <g data-track-start="" aria-hidden="true"><path d="M0-80v-30" stroke="var(--plate-card, #faf6e5)" strokeWidth="5"/><path d="M0-80v-30" stroke="var(--plate-label, #4d6556)" strokeWidth="3.6" strokeDasharray="3 3"/></g>}
+        {!relative && <g data-track-start="" aria-hidden="true">
+          <path d="M0-80v-30" stroke="var(--plate-card, #faf6e5)" strokeWidth="5"/>
+          <path d="M0-80v-30" stroke="var(--plate-label, #4d6556)" strokeWidth="3.6" strokeDasharray="3 3"/>
+          <path d="M0-114v-10h15v7H0" fill="var(--plate-card, #faf6e5)" stroke="var(--plate-label, #4d6556)" strokeWidth="1"/>
+          <path d="M0-124h4v3.5H0Zm4 3.5h4v3.5H4Zm4-3.5h4v3.5H8Zm4 3.5h3v3.5h-3Z" fill="var(--plate-label, #4d6556)"/>
+        </g>}
         {relative && !sideLabels && <g className="mp-plate-mark" data-reference-origin="true">
           <path d="M0-117v-6" stroke="var(--plate-axis, #526f60)" strokeWidth="var(--plate-guide-width, 1.5)"/>
           <text textAnchor="middle" y="-125">0</text>
         </g>}
-        <path d="M42-111q11 4 20 10m-8-1 8 1-3-7" fill="none" stroke="var(--plate-axis, #576e5e)" strokeWidth="1.8"/>
+        <g data-positive-axis="" fill="none" stroke="var(--plate-axis, #425a4c)" strokeWidth="1.8" strokeLinecap="round">
+          <title>Положительное направление координаты — по часовой стрелке</title>
+          <path d="M38-116v7m-3.5-3.5h7M45-110q9 4 17 9m-8-1 8 1-3-7"/>
+        </g>
       </>}
     </g>
   </g>;
@@ -220,9 +211,10 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
       {actors.map(({actor,i}) => {
         const state = frame.actors[i];
         const degrees = angle(state.position,simulation.extent);
+        const direction = state.rate.cmp(0);
         const r = racingLane(i, actors.length);
         return <g key={actor.id} data-scene-actor={actor.id} transform={`rotate(${degrees})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} className={onSelectActor ? 'mp-plate-pick' : undefined} onClick={() => onSelectActor?.(actor.id)}>
-          <title>{actor.name}</title>
+          <title>{clock ? actor.name : actor.name+' · '+(direction > 0 ? 'по часовой стрелке' : direction < 0 ? 'против часовой стрелки' : 'без движения')}</title>
           {clock ? <>
             <path d={actor.glyph==='hourHand' ? 'M-2 11-5-16-2-38 0-47 2-38 5-16 2 11Z' : 'M-2 14-3-26-1-61 0-68 1-61 3-26 2 14Z'} fill="currentColor" stroke="var(--plate-paper, #f9efda)" strokeWidth="1"/>
             <path d={actor.glyph==='hourHand' ? 'M0-47V9' : 'M0-68V11'} stroke="transparent" strokeWidth={Math.max(19,44*labelScale/scale)}/>
@@ -231,8 +223,13 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
             <g transform={`translate(0 ${-radius})`} fill="currentColor" stroke="var(--plate-paper, #fff8e5)" strokeWidth=".9">
               {i%3===0 ? <circle r="3.5"/> : i%3===1 ? <path d="m0-4.5 4.5 4.5L0 4.5-4.5 0Z"/> : <rect x="-3.5" y="-3.5" width="7" height="7"/>}
             </g>
-            <g transform={`translate(0 ${-r}) scale(${state.rate.cmp(0)<0?-1:1} 1)`}>
-              {schematic ? <g transform={`rotate(${state.rate.cmp(0)<0 ? degrees : -degrees})`} fill="currentColor" stroke="var(--plate-paper)" strokeWidth="2"><ActorMark index={i} radius={7}/></g> : <g transform={actors.length > 3 ? `scale(${Math.max(.43, 3/actors.length)})` : undefined}><RacingFigure glyph={actor.glyph}/></g>}
+            <g transform={`translate(0 ${-r})`}>
+              <g transform={actors.length > 3 ? `scale(${Math.max(.43, 3/actors.length)})` : undefined}>
+                <MotionArrow direction={direction} radius={r} schematic={schematic}/>
+                {schematic ? <g transform={`rotate(${-degrees})`} fill="currentColor" stroke="var(--plate-paper)" strokeWidth="2">
+                  <ActorMark index={i} radius={7}/>
+                </g> : <RingRacer glyph={actor.glyph} degrees={degrees} direction={direction}/>}
+              </g>
               <circle r={hitRadius} fill="transparent"/>
             </g>
           </>}
