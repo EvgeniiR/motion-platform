@@ -1,3 +1,4 @@
+import { exact } from '../timeline/labels';
 import type { ProofMoment } from '../solver/evidence';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isAccumulation, isCyclic, type Environment, type Lesson } from '../domain/model';
@@ -52,7 +53,7 @@ export default function SceneView(props: SceneViewProps) {
 
   const cue = !props.landmarkEdit && props.proofMoment && frame.time.cmp(props.proofMoment.minutes) === 0 ? props.proofMoment : undefined;
   return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
-    {cue && <div className="mp-proof-cue" role="status" data-proof-time={cue.minutes}>{cue.caption} · {measure(frame.time)} мин</div>}
+    {cue && <div className="mp-proof-cue" role="status" data-proof-time={cue.minutes}>{cue.caption} · {exact(frame.time)} мин</div>}
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} proofMoment={cue} width={width} unit={unit}/>}
