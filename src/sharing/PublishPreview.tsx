@@ -1,12 +1,15 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { IllustrationNotice } from '../app/RelationFields';
+import { SceneBasis } from '../app/SceneBasis';
+import { presentScene } from '../app/scenePresentation';
 import { resolveStatement, type ResolvedStatement } from '../content/statementBindings';
 import { describeDomainError, DomainError } from '../domain/errors';
-import { compileScene } from '../domain/simulation';
 import { displayUnit } from '../domain/units';
 import type { LessonDocument, NotebookStep } from '../library/storage';
 import GraphPlot from '../notebook/GraphPlot';
 import '../notebook/notebook.css';
 import SceneView from '../scene/SceneView';
+import { resolveScene } from '../solver/sceneInference';
 import { createTaskSnapshot, PublicIllustrationError, type TaskSnapshot } from './snapshot';
 import './publishPreview.css';
 
@@ -50,13 +53,13 @@ function NoteContent({ note }: { note: NotebookStep }) {
 }
 
 type Review =
-  | { snapshot: TaskSnapshot; simulation: ReturnType<typeof compileScene>; statement: ResolvedStatement }
+  | { snapshot: TaskSnapshot; statement: ResolvedStatement }
   | { error: string; waiting?: true };
 
 function reviewSnapshot(doc: LessonDocument, samples: Record<string, string>, includeNotes: boolean): Review {
   try {
     const snapshot = createTaskSnapshot(doc, { includeNotes, publicIllustrations: samples });
-    return { snapshot, simulation: compileScene(snapshot.lesson), statement: resolveStatement(snapshot) };
+    return { snapshot, statement: resolveStatement(snapshot) };
   } catch (error) {
     if (error instanceof PublicIllustrationError) {
       const label = doc.lesson.parameters.find(({ id }) => id === error.parameterId)?.label;
@@ -67,6 +70,22 @@ function reviewSnapshot(doc: LessonDocument, samples: Record<string, string>, in
     if (error instanceof DomainError) return { error: describeDomainError(error) };
     return { error: 'Проверьте данные урока, чтобы подготовить публичную копию.' };
   }
+}
+
+function PublicScene({ lesson }: { lesson: TaskSnapshot['lesson'] }) {
+  const [trial, setTrial] = useState(false);
+  const proof = useMemo(() => resolveScene(lesson), [lesson]);
+  const display = useMemo(() => presentScene(lesson, proof, trial), [lesson, proof, trial]);
+  const { basis, simulation } = display;
+  const shown = basis === 'absolute' || basis === 'relative' || basis === 'trial';
+  return (
+    <div className="publish-scene" data-scene-basis={basis}>
+      <SceneBasis lesson={lesson} proof={proof} trial={trial} toggle={() => setTrial(value => !value)} publicPreview />
+      {shown && <SceneView lesson={display.lesson} simulation={simulation} frame={simulation.stateAt(0)}
+        schematic relative={basis === 'relative'} />}
+      {trial && <IllustrationNotice lesson={lesson} simulation={simulation} />}
+    </div>
+  );
 }
 
 export default function PublishPreview({ document: doc, mode, onClose, onSubmit, children }: PublishPreviewProps) {
@@ -143,14 +162,7 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
                   <p className="publish-access">В условии остались недоступные ссылки на настройки.</p>
                 )}
                 <p className="publish-statement">{review.statement.text}</p>
-                {review.snapshot.lesson.scene.actors.length > 0 && (
-                  <SceneView
-                    lesson={review.snapshot.lesson}
-                    simulation={review.simulation}
-                    frame={review.simulation.stateAt(0)}
-                    schematic
-                  />
-                )}
+                {review.snapshot.lesson.scene.actors.length > 0 && <PublicScene lesson={review.snapshot.lesson} />}
                 {review.snapshot.lesson.parameters.some(({ given }) => given) && (
                   <dl className="publish-givens" aria-label="Известные величины">
                     {review.snapshot.lesson.parameters.filter(({ given }) => given).map(({ id, label, value, unit }) => (

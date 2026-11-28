@@ -1,16 +1,17 @@
 import type { Lesson } from '../domain/model'
 import type { SceneResolution } from '../solver/sceneInference'
 
-export function SceneBasis({lesson, proof, trial, toggle}: {
-  lesson: Lesson; proof: SceneResolution; trial: boolean; toggle: () => void
+export function SceneBasis({lesson, proof, trial, toggle, publicPreview = false}: {
+  lesson: Lesson; proof: SceneResolution; trial: boolean; toggle: () => void; publicPreview?: boolean
 }) {
   const hidden = lesson.parameters.some(parameter => !parameter.given)
   if (!hidden && proof.kind === 'absolute') return null
   let title: string
   let description: string
   if (trial) {
-    title = 'Пробная сцена'
-    description = 'Движение и измерения показаны при подстановке значений из настроек.'
+    title = publicPreview ? 'Пробная сцена с публичными значениями' : 'Пробная сцена'
+    description = publicPreview ? 'Так получатель увидит выбранную вами подстановку.' :
+      'Движение и измерения показаны при подстановке значений из настроек.'
   } else if (proof.kind === 'absolute') {
     title = 'Сцена рассчитана по условию'
     description = 'Данных задачи хватает для показа. Искомые величины в условии по-прежнему обозначены как неизвестные.'

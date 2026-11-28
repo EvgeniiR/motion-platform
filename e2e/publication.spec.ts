@@ -370,6 +370,61 @@ test('a published bound statement retains its references in an independent guest
   }
 })
 
+test('a river preview opens the same proved scene as the recipient and labels the public trial', async ({page, browser}) => {
+  test.skip(process.env.MOTION_E2E_PUBLISHING !== '1', 'Publishing is enabled by an opt-in production build')
+  const site = await startPublishingHost()
+  const recipient = await browser.newPage({ viewport:{width:1024,height:768}, locale:'ru-RU' })
+  try {
+    const lesson = structuredClone(catalog.find(lesson => lesson.id === 'river-current-from-return')!)
+    lesson.parameters.find(parameter => parameter.id === 'voyage')!.value = '364'
+    lesson.parameters.find(parameter => parameter.id === 'current')!.value = '413/37'
+    await signIn(page, site.origin, teacher)
+    await seedDraft(page, {version:4, lesson, notes:[]})
+    await page.goto(site.address)
+    const publications = await owner(page)
+    await publications.getByRole('button', {name:'Создать ссылку на копию', exact:true}).click()
+    const preview = publications.getByRole('region', {name:'Поделиться копией'})
+    const sample = preview.getByRole('textbox', {name:/Публичное значение/})
+    await expect(sample).toHaveValue('')
+    await sample.fill('8')
+    const scene = preview.locator('.publish-scene')
+    const speeds = scene.getByRole('group', {name:'Скорости относительно воды и берега'})
+    const rate = scene.locator('[data-actor-id="boat"][data-rate]')
+    await expect(scene).toHaveAttribute('data-scene-basis', 'absolute')
+    await expect(rate).toHaveAttribute('data-rate', '20')
+    await scene.getByRole('button', {name:'Скорости', exact:true}).click()
+    await expect(speeds.getByText('+5', {exact:true})).toBeVisible()
+    await screenshot(page, 'river-share-preview-proved-desktop')
+    await scene.getByRole('button', {name:'Показать пробную сцену', exact:true}).click()
+    await expect(scene).toHaveAttribute('data-scene-basis', 'trial')
+    await expect(rate).toHaveAttribute('data-rate', '23')
+    await expect(speeds.getByText('+8', {exact:true})).toBeVisible()
+    await expect(scene.getByText('Пробная сцена с публичными значениями')).toBeVisible()
+    await expect(scene.getByTestId('illustration-mismatch')).toBeVisible()
+    await screenshot(page, 'river-share-preview-public-trial-desktop')
+    await scene.getByRole('button', {name:'Скрыть подстановку', exact:true}).click()
+    await expect(rate).toHaveAttribute('data-rate', '20')
+    await expect(speeds.getByText('+5', {exact:true})).toBeVisible()
+
+    await preview.getByRole('checkbox', {name:'Подтверждаю содержание публичной копии'}).check()
+    await preview.getByRole('button', {name:'Создать ссылку', exact:true}).click()
+    const link = page.getByRole('textbox', {name:'Ссылка на копию', exact:true})
+    await expect(link).toHaveValue(/\?copy=/)
+    await recipient.goto(await link.inputValue())
+    await recipient.getByRole('button', {name:'Открыть копию', exact:true}).click()
+    const recipientScene = recipient.getByRole('region', {name:'Модель и шкала времени'})
+    const receivedRate = recipientScene.locator('[data-actor-id="boat"][data-rate]')
+    await expect(recipientScene).toHaveAttribute('data-scene-basis', 'absolute')
+    await expect(receivedRate).toHaveAttribute('data-rate', '20')
+    await recipientScene.getByRole('button', {name:'Показать пробную сцену', exact:true}).click()
+    await expect(receivedRate).toHaveAttribute('data-rate', '23')
+    expect((await readDraft(recipient)).lesson.parameters.find(parameter => parameter.id === 'current')?.value).toBe('8')
+  } finally {
+    await recipient.close()
+    await site.close()
+  }
+})
+
 test('the save dialog resumes after sign-in and retries the same account copy', async ({ page }) => {
   test.skip(process.env.MOTION_E2E_PUBLISHING !== '1', 'The account routes require an opt-in production build')
   const host = await startPublishingHost()

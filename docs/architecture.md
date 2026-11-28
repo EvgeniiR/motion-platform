@@ -295,7 +295,10 @@ wording. Version 2 carries typed statement nodes and opens as a version 3 docume
 carries event facts or typed references to them and opens as a version 4 document. Each earlier
 snapshot retains its existing shape and original token.
 `src/sharing/PublishPreview.tsx` displays
-the snapshot before the teacher creates a link or publication.
+the snapshot before the teacher creates a link or publication. It resolves the scene from the
+sanitized snapshot using the same premises as the recipient workspace. The author can open
+the public trial separately. The preview labels that trial by the picture and uses the
+workspace diagnostic when the illustrated movement disagrees with a given.
 
 `src/taskbook/` browses the public catalogue, previews snapshots, and manages the current
 account's links and listings. Opening a direct link or selecting a task card leaves the
