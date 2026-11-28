@@ -1,0 +1,19 @@
+.wb-analysis-entry { padding: 16px clamp(12px, 2vw, 24px) 0; }
+.wb-analysis-entry button { width: 100%; min-height: 48px; justify-content: center; }
+.wb-reading-basis { font-weight: 650; color: var(--teal); margin: 0 0 10px; }
+.wb-absolute-readings { margin-top: 14px; }
+.wb-absolute-readings summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.wb-notebook .wb-analysis { margin-top: 0; }
+
+.wb-proof-window { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .45rem; padding: .5rem 1rem; font-size: .9rem; }
+
+.wb-stage .wb-disclosure { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 9px 18px; gap: 8px 14px; }
+.wb-stage .wb-disclosure p { margin-top: 2px; line-height: 1.35; }
+.wb-stage[data-scene-basis="absolute"] .wb-disclosure,
+.wb-stage[data-scene-basis="relative"] .wb-disclosure { background: #eaf3ed; }
+.wb-notebook .wb-analysis { border-top: 0; padding-top: 0; }
+.wb-notebook .notebook { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+@media (max-width: 600px) {
+  .wb-stage .wb-disclosure { grid-template-columns: minmax(0, 1fr); padding-inline: 12px; }
+  .wb-stage .wb-disclosure button { justify-self: start; }
+}

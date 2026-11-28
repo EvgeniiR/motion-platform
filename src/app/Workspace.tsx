@@ -1,16 +1,23 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { generateStatement } from '../content/catalog'
 import { isAccumulation, isCyclic, type Lesson, type Observation } from '../domain/model'
 import { isMeasuredTrain } from '../domain/train'
 import { displayUnit } from '../domain/units'
-import type { Rational } from '../domain/rational'
-import { compileScene, type SceneEvent, type Simulation } from '../domain/simulation'
+import { q, type Rational } from '../domain/rational'
+import { type SceneEvent, type Simulation } from '../domain/simulation'
 import type { LessonDocument, NotebookStep } from '../library/storage'
 import SceneView from '../scene/SceneView'
 import Timeline, { type TimelineHandle } from '../timeline/Timeline'
 import Views from '../timeline/Views'
 import { IllustrationNotice } from './RelationFields'
-import { Notebook } from './Notebook'
+import { Notebook, useAutomaticSolution } from './Notebook'
+import { SceneBasis } from './SceneBasis'
+import { presentScene } from './scenePresentation'
+import { useProofPlayback } from './proofPlayback'
+import type { ProofMoment } from '../solver/evidence'
+import { resolveScene } from '../solver/sceneInference'
+import ObservationEditor from '../observations/ObservationEditor'
+import './workspaceBasis.css'
 import { Icon } from './ui'
 
 const panes = {statement:'Условие', graph:'График', table:'Таблица', notes:'Решение'} as const
@@ -32,16 +39,16 @@ function frameStore(simulation: Simulation) {
 }
 type Store = ReturnType<typeof frameStore>
 
-const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, onSelectActor, landmarkEdit}: {
+const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, onSelectActor, landmarkEdit, relative, proofMoment}: {
   lesson: Lesson; simulation: Simulation; store: Store; schematic: boolean; onSelectActor: (id: string) => void
-  landmarkEdit?: ComponentProps<typeof SceneView>['landmarkEdit']
+  relative: boolean; proofMoment?: ProofMoment; landmarkEdit?: ComponentProps<typeof SceneView>['landmarkEdit']
 }) {
-  const frame = useSyncExternalStore(store.subscribe,store.get)
-  return <SceneView lesson={lesson} simulation={simulation} frame={frame} schematic={schematic} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
+  const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
+  return <SceneView lesson={lesson} simulation={simulation} frame={frame} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
 })
 
 function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}) {
-  const frame = useSyncExternalStore(store.subscribe,store.get)
+  const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
   return <Views {...props} frame={frame}/>
 }
 
@@ -76,9 +83,39 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   const [pane, setPane] = useState<Pane>('statement')
   const [schematic, setSchematic] = useState(false)
   const [expanded,setExpanded] = useState(false)
+  const stageRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!expanded || paused) return
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented) setExpanded(false)
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [expanded, paused])
   const [illustration, setIllustration] = useState<Lesson>()
-  const hidden = lesson.parameters.some(p => !p.given)
-  const shown = !hidden || illustration === lesson
+  const playback = useProofPlayback(lesson)
+  const proof = useMemo(() => resolveScene(playback.viewSource), [playback.viewSource])
+  const extended = playback.viewSource.scene.duration !== lesson.scene.duration
+  const trial = illustration === lesson
+  const display = useMemo(() => presentScene(lesson, proof, trial), [lesson, proof, trial])
+  const { simulation, basis } = display
+  const shown = basis === 'absolute' || basis === 'relative' || basis === 'trial'
+  const relative = basis === 'relative'
+  const reference = relative && proof.kind === 'relative'
+    ? lesson.scene.actors.find(actor => actor.id === proof.referenceActorId)?.name : undefined
+  const events = useMemo(() => relative ? [] : simulation.events, [relative, simulation])
+  const notebookEvents = useMemo(() => basis === 'absolute'
+    ? events.filter(event => event.time.cmp(lesson.scene.duration) <= 0) : undefined, [basis, events, lesson.scene.duration])
+  const canSeekProof = basis === 'absolute' || relative
+  const automatic = useAutomaticSolution(lesson, playback.reset)
+  const inferred = automatic.visible && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
+    ? proof.inferred : undefined
+  const analysisHeading = useRef<HTMLHeadingElement>(null)
+  function openAnalysis() {
+    automatic.reveal(true)
+    setPane('notes')
+    requestAnimationFrame(() => analysisHeading.current?.focus({preventScroll: true}))
+  }
   const modeButton = useRef<HTMLButtonElement>(null)
   const [editingLesson, setEditingLesson] = useState<Lesson>()
   const canEditMarks = shown && lesson.scene.landmarks.length > 0 && !isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment)
@@ -88,12 +125,10 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
     setEditingLesson(undefined)
     modeButton.current?.focus({preventScroll:true})
   }
-  // Recording a given in a view keeps the cursor and playback session alive.
-  const simulation = useMemo(() => compileScene(lesson), [lesson.scene, lesson.parameters])
   const store = useMemo(() => frameStore(simulation), [simulation])
   const eventPresentation = useMemo(() => {
     const labels = new Map<string,string>()
-    for (const event of simulation.events) {
+    for (const event of events) {
       const actor = lesson.scene.actors.find(a => a.id === event.actorId)
       if (!actor) continue
       const stageIndex = actor.stages.findIndex(s => s.id === event.stageId)
@@ -102,7 +137,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
       labels.set(event.id, action + ' · ' + actor.name)
     }
     return {eventLabel: (event: SceneEvent) => labels.get(event.id) ?? 'Начало этапа'}
-  }, [simulation, lesson.scene.actors])
+  }, [events, simulation, lesson.scene.actors])
   const previousStore = useRef(store)
   useLayoutEffect(() => {
     if (previousStore.current !== store) {
@@ -113,17 +148,35 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
     if (paused || editing) timeline.current?.seek(store.get().time)
     if (paused || !canEditMarks) setEditingLesson(undefined)
   }, [paused, editing, canEditMarks, simulation.duration, store])
+  useLayoutEffect(() => {
+    if (!playback.moment) return
+    const target = playback.takePending()
+    if (!target) return
+    if (canSeekProof) {
+      timeline.current?.seek(target.minutes)
+      const stage = stageRef.current
+      const bounds = stage?.getBoundingClientRect()
+      if (bounds && (bounds.bottom < window.innerHeight / 4 || bounds.top > window.innerHeight * 3 / 4)) {
+        stage?.scrollIntoView({block: 'start'})
+      }
+    } else {
+      playback.reset()
+      notify('Для этого момента не удалось определить положение участников по условию.')
+    }
+  }, [playback, canSeekProof, store, notify])
   const time = () => store.get().time.toString()
   const seek = useCallback((at: string | number | Rational) => timeline.current?.seek(at), [])
   const record: NonNullable<ViewsProps['onRecord']> = reading => {
     const actor = lesson.scene.actors.find(a => a.id === reading.actorId)?.name
     const quantity = {position: isMeasuredTrain(lesson.scene.environment, lesson.scene.actors.find(a => a.id === reading.actorId)) ? 'правый конец поезда' : 'координата', leftEnd:'левый конец поезда', distance:'путь', rate:'темп', stock:'количество'}[reading.quantity]
-    const text = (actor ? actor + ', ' : '') + quantity + ' в ' + reading.time + ' мин — ' + reading.value + ' ' + reading.unit
-    changeNotes([...doc.notes, { id: crypto.randomUUID(), at:reading.time, text }])
+    const frameLabel = reference ? 'Относительно участника «' + reference + '». ' : trial ? 'Пробная подстановка. ' : ''
+    const text = frameLabel + (actor ? actor + ', ' : '') + quantity + ' в ' + reading.time + ' мин — ' + reading.value + ' ' + reading.unit
+    const anchor = q(reading.time).cmp(lesson.scene.duration) <= 0 ? { at: reading.time } : {}
+    changeNotes([...doc.notes, { id: crypto.randomUUID(), ...anchor, text }])
     notify('Наблюдение добавлено в своё решение')
   }
   return <div className={'wb-workspace' + (expanded ? ' wb-expanded' : '')}>
-    <section className="wb-card wb-stage" aria-label="Модель и шкала времени">
+    <section ref={stageRef} className="wb-card wb-stage" data-scene-basis={basis} aria-label="Модель и шкала времени">
       <header className="wb-stage-header"><div className="wb-section-title"><span className="wb-heading-icon"><Icon name="compass" size={21}/></span><h2>Сцена</h2></div>
         <div className="wb-stage-tools">
           {canEditMarks && <button className="mp-landmark-mode" ref={modeButton} type="button" aria-label="Редактировать отметки"
@@ -136,25 +189,40 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
           <button type="button" className="wb-icon" aria-label={expanded ? 'Свернуть сцену' : 'Развернуть сцену'} title={expanded ? 'Свернуть сцену' : 'Развернуть сцену'} onClick={() => setExpanded(v => !v)}><Icon name={expanded ? 'collapse' : 'expand'}/></button>
         </div>
       </header>
-      {hidden && <div className="wb-disclosure"><div><strong>{shown ? 'Пробная сцена' : 'В условии есть неизвестные'}</strong><p>{shown ? 'Сцена и измерения используют подстановку для неизвестных.' : 'Для иллюстрации можно использовать значения из настроек сцены.'}</p></div><button className="wb-secondary" onClick={() => setIllustration(shown ? undefined : lesson)}>{shown ? 'Скрыть подстановку' : 'Показать пробную сцену'}</button></div>}
+      <SceneBasis lesson={lesson} proof={proof} trial={trial} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>
       {shown && <>
-        <IllustrationNotice lesson={lesson} simulation={simulation}/>
-        <SceneFrame lesson={lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}
-          landmarkEdit={editing ? {apply: changeLesson, close: closeLandmarks} : undefined}/>
-        {simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
+        {trial && <IllustrationNotice lesson={lesson} simulation={simulation}/>}
+        <SceneFrame relative={relative} proofMoment={canSeekProof ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}
+          landmarkEdit={editing ? {authoredLesson: lesson, apply: changeLesson, close: closeLandmarks} : undefined}/>
+        {!relative && simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
           <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?
             [<li key={s.id}><button className="wb-text" onClick={() => editActor(a.id)}>{a.name} · этап {i+1}</button></li>] : []))}</ul>
         </details>}
-        <div className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={simulation.events}/></div>
       </>}
+      {extended && <div className="wb-proof-window" role="status"><span>Шкала продлена до {simulation.duration.toString()} мин для разбора.</span>
+        <button type="button" className="wb-text" onClick={playback.reset}>Вернуть шкалу урока</button></div>}
+      <div className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}/></div>
     </section>
     <section hidden={expanded} className="wb-card wb-inspector" aria-label="Инструменты урока">
       <nav className="wb-pane-nav" aria-label="Виды урока">{(Object.keys(panes) as Pane[]).map(p => <button key={p} type="button" aria-pressed={p === pane}
         onClick={() => setPane(p)}><Icon name={p} size={18}/>{panes[p]}</button>)}</nav>
-      {pane === 'statement' && <Statement doc={doc} edit={editStatement}/>}
-      {(pane === 'graph' || pane === 'table') && <div className="wb-view"><LinkedView showMeasurements={shown} mode={pane} lesson={lesson} simulation={simulation} store={store} onSeek={seek} onRecord={record} onObservationsChange={changeObservations}/></div>}
+      {pane === 'statement' && <>
+        <div className="wb-analysis-entry"><button type="button" className="wb-primary" onClick={openAnalysis}><Icon name="bulb"/>Разобрать задачу</button></div>
+        <Statement doc={doc} edit={editStatement}/>
+      </>}
+      {(pane === 'graph' || pane === 'table') && <div className="wb-view">
+        {trial && <p className="wb-reading-basis">Измерения при пробной подстановке</p>}
+        {reference && <p className="wb-reading-basis">В системе отсчёта участника «{reference}»</p>}
+        <LinkedView showMeasurements={shown} mode={pane} lesson={relative ? display.lesson : lesson} simulation={simulation}
+          store={store} onSeek={seek} onRecord={record} relative={relative} seedMeasurements={!trial}
+          onObservationsChange={relative ? undefined : changeObservations}/>
+        {relative && <details className="wb-absolute-readings"><summary>Абсолютные измерения в условии</summary>
+          <ObservationEditor lesson={lesson} mode={pane} onChange={changeObservations}/>
+        </details>}
+      </div>}
       <div hidden={pane !== 'notes'}><Notebook lesson={lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seek}
-        canMeasure={shown} events={shown ? simulation.events : []} custom={doc.statementOverride !== undefined}/></div>
+        canSeekProof={canSeekProof} onReplayProof={canSeekProof ? playback.replay : undefined} events={notebookEvents} automatic={automatic} headingRef={analysisHeading}
+        custom={doc.statementOverride !== undefined || ('statement' in doc && doc.statement !== undefined)}/></div>
     </section>
     {!expanded && lesson.parameters.length > 0 && <section className="wb-card wb-quantities" aria-label="Величины задачи">
       <div className="wb-pane-title"><h2>Величины задачи</h2>
@@ -162,7 +230,8 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
       </div>
       <div className="wb-quantity-grid">{lesson.parameters.map(p => <button key={p.id} onClick={() => editValues(p.id)} className="wb-quantity">
         <span>{p.label}</span><strong className={p.given ? '' : 'wb-unknown'}>{p.given ?
-          <>{p.value}<small>{displayUnit(p.unit)}</small></> : 'Неизвестно'}</strong>
+          <>{p.value}<small>{displayUnit(p.unit)}</small></> :
+            inferred && Object.hasOwn(inferred, p.id) ? <>{inferred[p.id]}<small>{displayUnit(p.unit)} · из условия</small></> : 'Неизвестно'}</strong>
       </button>)}</div>
     </section>}
 

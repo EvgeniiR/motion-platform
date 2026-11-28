@@ -26,13 +26,20 @@ interface Props {
   frame: Frame
   onSeek: (time: TimeInput) => void
   mode: 'graph' | 'table'
+  relative?: boolean
+  seedMeasurements?: boolean
   showMeasurements?: boolean
   onRecord?: (observation: Observation) => void
   onObservationsChange?: (observations: GivenObservation[]) => void
 }
 interface Series { id: string; label: string; color: string; index: number; dash?: string }
 const dashStyles = [undefined, '8 4', '2 4', '12 4 2 4']
-function metricLabel(metric: Metric, lesson: Lesson): string {
+function metricLabel(metric: Metric, lesson: Lesson, relative: boolean): string {
+  if (relative) {
+    if (metric === 'rate') return 'Относительная скорость'
+    if (metric === 'distance') return 'Путь в подвижной системе'
+    return 'Относительная развёрнутая координата'
+  }
   if (metric === 'stock') return lesson.scene.environment === 'work' ? 'Выполненная работа' : 'Объём'
   if (metric === 'rate') return isAccumulation(lesson.scene.environment) ? 'Производительность' : 'Скорость'
   if (metric === 'distance') return 'Путь'
@@ -242,7 +249,7 @@ export default function Views(props: Props) {
   return <MeasurementView key={props.lesson.id + '/' + props.lesson.scene.environment} {...props} />
 }
 
-function MeasurementView({lesson, simulation, mode, frame, onSeek, onRecord, onObservationsChange, showMeasurements = true}: Props) {
+function MeasurementView({lesson, simulation, mode, frame, onSeek, onRecord, onObservationsChange, showMeasurements = true, relative = false, seedMeasurements = true}: Props) {
   const hasStock = isAccumulation(lesson.scene.environment)
   const hasTrain = lesson.scene.actors.some(actor => isMeasuredTrain(lesson.scene.environment, actor))
   const initialMetric: Metric = hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
@@ -262,9 +269,10 @@ function MeasurementView({lesson, simulation, mode, frame, onSeek, onRecord, onO
     [lesson.observations, metric, series, simulation.duration])
   const selected = series.find(s => s.id === selectedId) ?? series[0]
   const unit = metricUnit(metric, lesson)
-  const seed: Omit<GivenObservation,'id'> | undefined = selected && metric !== 'rate' ? {
+  const inLesson = frame.time.cmp(lesson.scene.duration) <= 0
+  const seed: Omit<GivenObservation,'id'> | undefined = selected && metric !== 'rate' && inLesson ? {
     quantity: metric === 'stock' ? {kind: 'stock'} : {kind: metric, actorId: selected.id},
-    minutes: frame.time.toString(), value: showMeasurements ? seriesValue(frame, metric, selected).toString() : '',
+    minutes: frame.time.toString(), value: showMeasurements && seedMeasurements ? seriesValue(frame, metric, selected).toString() : '',
   } : undefined
   function record() {
     if (!showMeasurements || !selected || !onRecord) return
@@ -273,7 +281,7 @@ function MeasurementView({lesson, simulation, mode, frame, onSeek, onRecord, onO
   }
   return <section className="mv-view" aria-label={mode === 'graph' ? 'График' : 'Таблица'}>
     <div className="mv-heading"><label className="mv-metric"><select aria-label="Измеряемая величина" value={metric} onChange={e => setMetric(e.target.value as Metric)}>
-      {metrics.map(value => <option key={value} value={value}>{metricLabel(value, lesson)}</option>)}</select><span>{unit}</span></label>
+      {metrics.map(value => <option key={value} value={value}>{metricLabel(value, lesson, relative)}</option>)}</select><span>{unit}</span></label>
       <span className="mv-axis-label">Время, мин</span></div>
     {!showMeasurements && !points.length && <p className="mv-empty">Для этой величины пока нет данных из условия.</p>}
     {mode === 'graph' ? <Chart showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />

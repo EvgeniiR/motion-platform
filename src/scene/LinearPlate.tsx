@@ -128,7 +128,7 @@ function Traveller({ actor, at, state, lane, axis, index, length, schematic, wid
   </g>;
 }
 
-export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, onSelectActor, controls, proofMoment }: LinearPlateProps & {controls?: LandmarkControls}) {
+export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, onSelectActor, controls, proofMoment, authoredLesson = lesson }: LinearPlateProps & {controls?: LandmarkControls; authoredLesson?: Lesson}) {
   const editing = !!controls;
   const layout = useMemo(() => {
     const {left, right} = routeBounds(lesson, simulation);
@@ -136,7 +136,8 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const x = (v: Rational) => coordinate(v,left,right,margin,width-margin-12);
     const marks = spreadLabels(lesson.scene.landmarks.map(mark => {
       const at = resolveQuantity(mark.at, lesson.parameters, lesson.scene.unit);
-      const source = editing ? landmarkSource(lesson, mark) : undefined;
+      const original = editing && authoredLesson.scene.landmarks.find(item => item.id === mark.id);
+      const source = original ? landmarkSource(authoredLesson, original) : undefined;
       const text = source && !source.editable && source.reason === 'unknown' ? mark.label : mark.label + ' · ' + measure(at) + ' ' + unit;
       const inset = source?.editable ? 32 : 16;
       const maxWidth = Math.min(238, width-12);
@@ -161,7 +162,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       length: actor.length === undefined ? undefined : resolveQuantity(actor.length, lesson.parameters, lesson.scene.unit).div(span).toNumber() * (width - margin*2 - 12),
     }));
     return {x,marks,horizon,lanes,floor,axis,actors,bridge,left,right,rowHeight,markTop,scale:span.div(width-margin*2-12),ticks:scaleTicks(left,right,width-margin*2-12)};
-  }, [lesson,simulation,width,schematic,unit,editing]);
+  }, [lesson,authoredLesson,simulation,width,schematic,unit,editing]);
   const {x,marks,horizon,lanes,floor,axis,actors,ticks} = layout;
   const height = axis+34;
   const current = lesson.scene.current !== undefined && lesson.scene.environment === 'river' ? resolveQuantity(lesson.scene.current, lesson.parameters, sceneUnits(lesson.scene).rate) : undefined;
