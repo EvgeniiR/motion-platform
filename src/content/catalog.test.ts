@@ -17,6 +17,7 @@ describe('the classroom problem book', () => {
     ['track-lap', '20 мин от начала'],
     ['clock-hands', '180/11 мин от начала'],
     ['train-bridge', '600 м'],
+    ['inverse-shared-order', '10 ч'],
   ])('has a valid scene and the authored answer for %s', (id, answer) => {
     const task = lesson(id)
     expect(() => compileScene(task)).not.toThrow()
@@ -79,6 +80,34 @@ describe('the classroom problem book', () => {
     const statement = generateStatement(task)
     expect(statement).toContain('в сторону уменьшения координаты со скоростью 18 км/ч')
     expect(statement).toContain('впервые встретятся после момента 2 мин')
+  })
+
+  it('renders the inverse lesson’s premises while a changed sample leaves its answer intact', () => {
+    const task = lesson('inverse-shared-order')
+    const statement = generateStatement(task)
+    expect(statement).toContain('t > 0 ч')
+    expect(statement).toContain('t + 5')
+    expect(statement).toContain('· 6')
+    expect(statement).toContain('Найдите t (ч).')
+    expect(statement).not.toContain('10 ч')
+    task.parameters.find(entry => entry.id === 'solo-time')!.value = '12'
+    expect(generateStatement(task)).toBe(statement)
+    expect(solve(task).answer).toBe('10 ч')
+    task.parameters.find(entry => entry.id === 'extra-time')!.value = '0'
+    expect(generateStatement(task)).toContain('t + 0')
+    expect(solve(task).answer).toBe('12 ч')
+  })
+
+  it('states standard clock readings from known hands only', () => {
+    const task = lesson('clock-hands')
+    expect(generateStatement(task)).toContain('часы показывают 3:00')
+    expect(generateStatement(task)).toContain('часовая и минутная стрелки впервые совпадут')
+    task.parameters.push({ id: 'hidden-angle', label: 'α', value: '90', unit: 'deg', given: false })
+    task.scene.actors[0].initial = { param: 'hidden-angle' }
+    const statement = generateStatement(task)
+    expect(statement).not.toContain('3:00')
+    expect(statement).not.toContain('90°')
+    expect(statement).toContain('α°')
   })
 
   it('preserves a custom question verbatim, including multiple lines', () => {
