@@ -9,9 +9,10 @@ as `/motion/`. The library control appears after the build receives
 
 The signed-out view offers the shared Math Platform email and password sign-in. A host can
 add the providers it has configured by setting `VITE_MOTION_AUTH_PROVIDERS=google,yandex` at
-build time. Motion starts each provider using the shared sign-in route with `next=/motion/`.
-Account registration, password recovery and provider management remain with the shared account
-service.
+build time. Motion passes `next=/motion/` to the shared sign-in endpoint. Successful provider
+sign-in returns to Motion. The shared host currently opens its stereometry account view when
+provider sign-in is cancelled or fails. Account registration, password recovery and provider
+management remain with the shared account service.
 
 The account dialog opens a private library alongside the device library. A teacher can save the
 current lesson as an account draft or named lesson, open an account version on the device,
@@ -22,8 +23,16 @@ statement, so the dialog requires an explicit action to send a lesson to the acc
 
 Every private data request includes the user ID verified by `GET /api/auth/me`. A write checks
 the session again and the server binds the request to that account before doing any storage
-work. Writes carry either the revision the teacher reviewed or a create-only condition. When
-a competing write wins, the account library preserves its newer version and keeps the attempted
+work. The dialog hides account data while it rechecks the session after the browser regains
+focus. Writes carry either the revision the teacher reviewed or a create-only condition.
+
+A host with a scoped logout adapter advertises `scopedLogout: true` in the capability response.
+Its sign-out control sends the verified account ID to `POST /motion/api/logout` so the host can
+validate and end that session in the same request. Without the adapter, the account dialog offers
+to pause access in the current tab. The shared Math Platform session stays open, and the user can
+resume access in the tab or reload the page.
+
+When a competing write wins, the account library preserves its newer version and keeps the attempted
 document in the tab. The teacher can save this document as a separate account lesson or as a
 named copy on the device. A failed connection similarly keeps the exact attempted operation and
 can retry it with its original ID and revision. Pending actions survive closing the account

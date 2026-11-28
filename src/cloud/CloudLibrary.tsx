@@ -4,7 +4,7 @@ import { generateStatement } from '../content/catalog';
 import { saveLesson, type LessonDocument } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
 import { CloudError, createCloudClient, isAccountChange,
-  type Account, type CloudMutation, type LessonPage, type RemoteLesson } from './client';
+  type Account, type CloudCapabilities, type CloudMutation, type LessonPage, type RemoteLesson } from './client';
 import './cloudLibrary.css';
 
 const cloudEnabled = import.meta.env.VITE_MOTION_CLOUD === 'true';
@@ -49,7 +49,7 @@ function preserveOnDevice(document: LessonDocument): void {
 }
 
 export default function CloudLibrary(props: CloudLibraryProps) {
-  const [client, setClient] = useState<Client>();
+  const [connection, setConnection] = useState<{ client: Client; capabilities: CloudCapabilities }>();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -57,8 +57,8 @@ export default function CloudLibrary(props: CloudLibraryProps) {
     const candidate = createCloudClient();
     let stopped = false;
     const discover = () => {
-      void candidate.available().then(available => {
-        if (available && !stopped) setClient(candidate);
+      void candidate.discover().then(capabilities => {
+        if (capabilities && !stopped) setConnection({ client: candidate, capabilities });
       });
     };
     discover();
@@ -69,7 +69,7 @@ export default function CloudLibrary(props: CloudLibraryProps) {
     };
   }, []);
 
-  if (!client) return null;
+  if (!connection) return null;
   return (
     <>
       <button type="button" className="wb-library-link motion-account-button"
@@ -77,18 +77,23 @@ export default function CloudLibrary(props: CloudLibraryProps) {
         Аккаунт
       </button>
       {createPortal(
-        <CloudDialog {...props} open={open} client={client} onClose={() => setOpen(false)} />,
+        <CloudDialog {...props} {...connection} open={open} onClose={() => setOpen(false)} />,
         window.document.body,
       )}
     </>
   );
 }
 
-function CloudDialog({ document, onOpen, open, client, onClose }:
-  CloudLibraryProps & { open: boolean; client: Client; onClose: () => void }) {
+function CloudDialog({ document, onOpen, open, client, capabilities, onClose }:
+  CloudLibraryProps & { open: boolean; client: Client; capabilities: CloudCapabilities; onClose: () => void }) {
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const active = useRef(false);
+  const verifiedAccount = useRef<Account | null | undefined>(undefined);
+  const verification = useRef<'check' | 'refresh' | undefined>(undefined);
+  const viewGeneration = useRef(0);
+  const [checking, setChecking] = useState(false);
+  const [paused, setPaused] = useState(false);
   const currentDocument = useRef(document);
   const [account, setAccount] = useState<Account | null>();
   const [collection, setCollection] = useState<Collection>();
@@ -105,37 +110,69 @@ function CloudDialog({ document, onOpen, open, client, onClose }:
   }, [document]);
 
   useLayoutEffect(() => {
-    if (open) dialog.current?.showModal();
-    else dialog.current?.close();
+    const element = dialog.current;
+    if (!element) return;
+    if (open) {
+      if (!paused) queueVerification('refresh');
+      if (!element.open) element.showModal();
+    } else {
+      element.close();
+    }
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
-    void run(refresh);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
+    if (!open || paused) return;
     function verifyOnReturn() {
-      if (window.document.visibilityState !== 'visible') return;
-      void run(async () => {
-        const user = await client.account().catch(failure => {
-          forgetView();
-          throw failure;
-        });
-        if (account !== undefined && user?.uid === account?.uid) return;
-        await showAccount(user);
-      });
+      if (window.document.visibilityState === 'visible') queueVerification('check');
     }
     window.addEventListener('focus', verifyOnReturn);
-    return () => window.removeEventListener('focus', verifyOnReturn);
-  }, [account, open]);
+    window.document.addEventListener('visibilitychange', verifyOnReturn);
+    return () => {
+      window.removeEventListener('focus', verifyOnReturn);
+      window.document.removeEventListener('visibilitychange', verifyOnReturn);
+    };
+  }, [open, paused]);
+
+  function updateAccount(user?: Account | null) {
+    verifiedAccount.current = user;
+    setAccount(user);
+  }
 
   function forgetView() {
-    setAccount(undefined);
+    updateAccount();
     setCollection(undefined);
     select(undefined);
     setConfirmDelete(false);
+    setNewTitle('');
+  }
+
+  // Keep previous-account data hidden while a request finishes and the queued check runs.
+  function queueVerification(kind: 'check' | 'refresh') {
+    viewGeneration.current += 1;
+    if (verification.current !== 'refresh') verification.current = kind;
+    setChecking(true);
+    void run();
+  }
+
+  async function verifyQueuedSession() {
+    while (verification.current) {
+      const kind = verification.current;
+      verification.current = undefined;
+      const previous = verifiedAccount.current;
+      try {
+        const user = await client.account();
+        const changed = previous !== undefined && user?.uid !== previous?.uid;
+        if (kind === 'refresh' || previous === undefined || changed) await showAccount(user);
+        if (changed) {
+          setMessage('');
+          setError('Сеанс аккаунта изменился. Проверьте, в какой аккаунт вы вошли.');
+        }
+      } catch (failure) {
+        forgetView();
+        setError(cloudErrorMessage(failure));
+      }
+    }
+    setChecking(false);
   }
 
   async function loadCollection(user: Account) {
@@ -145,7 +182,7 @@ function CloudDialog({ document, onOpen, open, client, onClose }:
 
   async function showAccount(user: Account | null) {
     forgetView();
-    setAccount(user);
+    updateAccount(user);
     if (user) await loadCollection(user);
   }
 
@@ -155,18 +192,27 @@ function CloudDialog({ document, onOpen, open, client, onClose }:
   }
 
   function close() {
+    viewGeneration.current += 1;
     forgetView();
     onClose();
   }
 
-  async function run(task: () => Promise<void>) {
+  function pause() {
+    viewGeneration.current += 1;
+    forgetView();
+    setError('');
+    setMessage('');
+    setPaused(true);
+  }
+
+  async function run(task?: () => Promise<void>) {
     if (active.current) return;
     active.current = true;
     setBusy(true);
     setError('');
     setMessage('');
     try {
-      await task();
+      await task?.();
     } catch (failure) {
       if (isAccountChange(failure)) {
         forgetView();
@@ -180,8 +226,10 @@ function CloudDialog({ document, onOpen, open, client, onClose }:
         setError(cloudErrorMessage(failure));
       }
     } finally {
+      await verifyQueuedSession();
       active.current = false;
       setBusy(false);
+      if (verification.current) void run();
     }
   }
 
@@ -227,9 +275,10 @@ function CloudDialog({ document, onOpen, open, client, onClose }:
   }
 
   function openOnDevice(user: Account, item: Selected) {
+    const generation = viewGeneration.current;
     void run(async () => {
       await client.verifyAccount(user);
-      if (!dialog.current?.open) return;
+      if (generation !== viewGeneration.current || !dialog.current?.open) return;
       try {
         if (JSON.stringify(currentDocument.current) !== JSON.stringify(item.record.document)) {
           preserveOnDevice(currentDocument.current);
@@ -270,8 +319,17 @@ function CloudDialog({ document, onOpen, open, client, onClose }:
       <div className="motion-cloud__body" aria-busy={busy}>
         {error && <p role="alert" className="motion-cloud__error">{error}</p>}
         {message && <p role="status">{message}</p>}
-        {account === undefined && <p>{busy ? 'Проверяем сеанс…' : 'Сеанс аккаунта недоступен.'}</p>}
-        {account === undefined && !busy && (
+        {paused && <section aria-label="Доступ к аккаунту приостановлен">
+          <p>Доступ к урокам в этой вкладке приостановлен. Сеанс Math Platform остаётся открытым.</p>
+          <button type="button" onClick={() => {
+            setPaused(false);
+            queueVerification('refresh');
+          }}>Возобновить доступ к аккаунту</button>
+        </section>}
+        {!paused && (checking || account === undefined) && (
+          <p>{busy ? 'Проверяем сеанс…' : 'Сеанс аккаунта недоступен.'}</p>
+        )}
+        {!paused && account === undefined && !busy && (
           <button type="button" onClick={() => void run(refresh)}>Проверить ещё раз</button>
         )}
         {account === null && <SignIn busy={busy} onSignIn={(email, password) => void run(async () => {
@@ -279,30 +337,33 @@ function CloudDialog({ document, onOpen, open, client, onClose }:
             if (failure instanceof CloudError && failure.status === 401) throw new CloudError('bad-credentials');
             throw failure;
           });
-          setAccount(user);
-          await loadCollection(user);
+          await showAccount(user);
         })} />}
-        {account && (
+        {account && !checking && (
           <>
             <div className="motion-cloud__account">
               <p><strong>{account.email}</strong></p>
               <div className="motion-cloud__actions">
                 <button type="button" disabled={busy} onClick={() => void run(refresh)}>Обновить</button>
-                <button type="button" disabled={busy} onClick={() => void run(async () => {
-                  forgetView();
-                  try {
-                    await client.signOut(account);
-                  } finally {
-                    await refresh();
-                  }
-                })}>Выйти</button>
+                {capabilities.scopedLogout ? (
+                  <button type="button" disabled={busy} onClick={() => void run(async () => {
+                    forgetView();
+                    try {
+                      await client.signOut(account);
+                    } finally {
+                      await refresh();
+                    }
+                  })}>Выйти из аккаунта</button>
+                ) : (
+                  <button type="button" disabled={busy} onClick={pause}>Приостановить доступ в этой вкладке</button>
+                )}
               </div>
             </div>
             <p>Уроки и черновик в аккаунте доступны вам на других устройствах.</p>
             {pending && (
               <section className="motion-cloud__pending" aria-label="Незавершённое действие">
                 <p>{pending.conflict
-                  ? 'Эта попытка сохранения встретила более новую версию в аккаунте.'
+                  ? 'В аккаунте есть более новая версия.'
                   : 'У предыдущего действия нет подтверждения.'}</p>
                 <div className="motion-cloud__actions">
                   {!pending.conflict && <button type="button" disabled={busy}
