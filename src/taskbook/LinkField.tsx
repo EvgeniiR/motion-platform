@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-export default function LinkField({ url }: { url: string }) {
+export default function LinkField({ url, label = 'Ссылка на задачу' }: { url: string; label?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState('');
 
@@ -17,7 +17,7 @@ export default function LinkField({ url }: { url: string }) {
 
   return <div className="taskbook-link">
     <label className="taskbook-field">
-      Ссылка на задачу
+      {label}
       <input ref={input} readOnly value={url} onFocus={event => event.currentTarget.select()}/>
     </label>
     <div className="taskbook-actions">
