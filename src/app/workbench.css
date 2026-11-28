@@ -268,7 +268,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .wb-workspace:has(.mp-scene[data-round]):has(.wb-statement) > .wb-quantities { grid-column: 2; grid-row: 2; }
 }
 @media (min-width: 851px) and (max-width: 1024px) {
-  :root[data-display-size="large"] .wb-workspace:has(.mp-scene[data-round]) > :is(.wb-stage,.wb-inspector,.wb-quantities) {
+  :root[data-display-size="large"] .wb-workspace:has(.mp-scene[data-round]):has(.wb-statement) > :is(.wb-stage,.wb-inspector,.wb-quantities) {
     grid-area: auto / 1;
   }
 }
