@@ -53,7 +53,7 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
   const origin = mark.terms.size ? 'entry' : 'scene'
   const rows: TrainEvidence['rows'] = []
   const steps: Step[] = [{
-    title: 'Каким концом поезд входит',
+    title: 'Каким концом поезд входит', moment:entryMoment,
     body: (direction === 1 ? 'Поезд идёт вправо. Правый конец' : 'Поезд идёт влево. Левый конец') +
       ' достигает отметки «' + entryName + '» в ' + format(entry) + ' мин. Прохождение заканчивается, когда другой конец достигает ' +
       (oneMark ? 'той же отметки.' : 'отметки «' + exitName + '».'),
@@ -99,7 +99,7 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
     }
     if (to.cmp(exit) === 0) row(exit, right.add(dx), 'exit')
   }
-  steps.push({title:'Время прохождения', body:'Последний конец достигает отметки «' + exitName + '» в ' + format(exit) + ' мин. Вычитаем момент входа: ' +
+  steps.push({title:'Время прохождения', moment:exitMoment, body:'Последний конец достигает отметки «' + exitName + '» в ' + format(exit) + ' мин. Вычитаем момент входа: ' +
     format(exit) + ' − ' + format(entry) + ' = ' + format(elapsed) + ' мин = ' + format(seconds) + ' с.'})
   return {status:'solved', answer, steps, moment:exitMoment, evidence: {
     kind:'trainPassage', unit, origin, direction, entry:entry.toString(), exit:exit.toString(), elapsed:elapsed.toString(), entryMoment, exitMoment, rows,

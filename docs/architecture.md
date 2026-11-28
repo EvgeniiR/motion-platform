@@ -97,11 +97,14 @@ the scene's disclosure requirements and leaves the authored question unchanged.
 `src/solver/evidence.ts` carries proved stage boundaries and quantities for supported pursuit
 and accumulation problems. `src/app/SolutionMethods.tsx` uses this evidence to show a table
 with the remaining gap and a graph with the exact intersection. The workspace computes the
-solution on request and clears disclosure when the lesson changes. The statement opens the
-first semantic step directly. `src/app/ClassroomProof.tsx` presents the current solver step
-alongside the existing scene, or its verified table or graph. Changing the method, enlarging
-the reader or choosing a step from the overview preserves the reading position and the shared
-scene cursor. Navigation stays local to the reader. The editable notebook and answer-only view
+solution on request and clears disclosure when the lesson changes. The statement can open the complete worked solution or start a guided reading at
+its first step. The complete view lays short solutions out in numbered reading order across
+the available width. Guided reading retains its step and answer visibility across method and
+notebook changes. Selecting a step leaves the time cursor in place. Each seekable step
+carries its exact `ProofMoment` from the solver. An evidence control explicitly moves the
+scene to that time. A route table and its graph share the same exact rows of cumulative path,
+signed offset from a landmark, or absolute separation. Evidence from distinct admissible
+roots is available for replay only when they agree. The editable notebook and answer-only view
 remain available independently of solver status and retain the learner's work. A proved
 event can move the cursor to its exact time and mark the corresponding location. When the
 event is beyond the lesson horizon, playback temporarily extends the authored scene and

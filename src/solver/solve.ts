@@ -105,18 +105,22 @@ function branch(problem: Problem, depth = 0): Solution {
     }
     if (uncertain) return { ...uncertain, steps: [...steps, ...uncertain.steps] };
     if (!viable.length) return { status: 'inconsistent', answer: 'Ни один корень не удовлетворяет исходным данным.', steps };
+    // Equal answers can come from different trajectories. Intermediate cue
+    // times describe the scene only when the branches share the proved figure.
+    const {evidence, moment, ...answer} = viable[0].result;
+    const commonFigure = evidence && viable.every(w => JSON.stringify(w.result.evidence) === JSON.stringify(evidence));
+    const commonMoment = moment && viable.every(w => JSON.stringify(w.result.moment) === JSON.stringify(moment));
     for (const witness of viable) {
       steps.push({ title: 'Проверяем допустимый корень', body: witness.conditions + '.' });
-      steps.push(...witness.result.steps);
+      for (const step of witness.result.steps) {
+        const {moment:cue, ...text} = step;
+        const shared = viable.length === 1 || !cue ||
+          (commonMoment && cue.minutes === moment.minutes && cue.markId === moment.markId && cue.caption === moment.caption) ||
+          (commonFigure && viable.every(w => w.result.steps.some(s => JSON.stringify(s.moment) === JSON.stringify(cue))));
+        steps.push(shared ? step : text);
+      }
     }
-    const first = viable[0].result;
-    // Distinct admissible roots can give the same elapsed time but different
-    // entry instants or endpoint coordinates. Only common evidence is seekable.
-    if (first.evidence?.kind === 'trainPassage' &&
-        viable.some(w => JSON.stringify(w.result.evidence) !== JSON.stringify(first.evidence))) {
-      return {status: first.status, answer: first.answer, steps};
-    }
-    return { ...first, steps };
+    return {...answer, steps, ...(commonFigure && {evidence}), ...(commonMoment && {moment})};
   } catch (error) {
     return diagnose(error);
   }

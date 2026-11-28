@@ -88,7 +88,8 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
     ? events.filter(event => event.time.cmp(lesson.scene.duration) <= 0) : undefined, [basis, events, lesson.scene.duration])
   const canSeekProof = basis === 'absolute' || relative
   const automatic = useAutomaticSolution(lesson, playback.reset)
-  const inferred = automatic.visible && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
+  const disclosed = automatic.visible && (automatic.visible.mode === 'answer' || automatic.visible.method !== 'steps' || automatic.visible.answerVisible)
+  const inferred = disclosed && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
     ? proof.inferred : undefined
   const analysisHeading = useRef<HTMLHeadingElement>(null)
   const reading = automatic.visible?.mode === 'proof' ? automatic.visible : undefined
@@ -98,16 +99,16 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
     analysisHeading.current?.focus({preventScroll:true})
     workspace.current?.scrollIntoView({block:'start'})
   }
-  function openAnalysis() {
+  function openAnalysis(method?: 'steps'|'whole') {
     origin.current = pane
     setExpanded(false)
     setEditingLesson(undefined)
     timeline.current?.seek(store.get().time)
-    automatic.reveal(true)
+    automatic.reveal(true, method)
     requestAnimationFrame(returnToProof)
   }
   function leaveProof(notes = false) {
-    if (notes) automatic.reveal(false)
+    if (notes) automatic.leaveForNotes()
     else automatic.hide()
     const destination = notes ? 'notes' : origin.current
     setPane(destination)
@@ -178,7 +179,8 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
     notify('Наблюдение добавлено в своё решение')
   }
   const custom = doc.statementOverride !== undefined || ('statement' in doc && doc.statement !== undefined)
-  const entry = <button type="button" className="wb-primary" data-open-proof onClick={openAnalysis}><Icon name="bulb"/>Разобрать задачу</button>
+  const entry = <div className="cp-entry-actions"><button type="button" className="wb-primary" data-open-proof onClick={() => openAnalysis('whole')}><Icon name="bulb"/>Разобрать задачу</button>
+    <button type="button" className="wb-text" onClick={() => openAnalysis('steps')}>По шагам</button></div>
   const solo = reading && (reading.wide || reading.method !== 'steps' || !canSeekProof)
   return <div ref={workspace} className={'wb-workspace' + (expanded ? ' wb-expanded' : '') + (reading ? ' cp-open' : '') + (solo ? ' cp-solo' : '')}>
     {!reading && !expanded && pane === 'statement' && <div className="cp-mobile-entry">{entry}</div>}
@@ -230,7 +232,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
         </details>}
       </div>}
       <div hidden={pane !== 'notes'}><Notebook lesson={lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seek}
-        events={notebookEvents} automatic={automatic} openProof={openAnalysis} reading={!!reading}
+        events={notebookEvents} automatic={automatic} openProof={() => openAnalysis()} reading={!!reading}
         custom={custom}/></div>
     </section>
     {!expanded && lesson.parameters.length > 0 && <section className="wb-card wb-quantities" aria-label="Величины задачи">

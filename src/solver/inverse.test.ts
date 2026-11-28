@@ -91,6 +91,23 @@ describe('inverse algebra from stated equations', () => {
     expect(result.steps.map(s => s.body).join(' ')).toContain('(x − 10)·(x + 3) = 0');
   });
 
+  it('withholds a step cue when two admissible roots give different positions at the same time', () => {
+    const u = variable('u');
+    const problem = inverse([parameter('u','')], 'u');
+    given(problem, operation('mul', operation('sub', u, '1'), operation('sub', u, '3')), '0');
+    problem.scene = {environment:'road', unit:'m', period:'minute', duration:'3', extent:'6', landmarks:[], actors:[{
+      id:'r', name:'R', glyph:'runner', color:'#228866', initial:'0', stages:[
+        {id:'start', start:{kind:'time',minutes:'0'}, rate:u},
+        {id:'change', start:{kind:'time',minutes:'1'}, rate:operation('sub','4',u)},
+      ],
+    }]};
+    problem.question = {kind:'position', actorId:'r', minutes:'2'};
+    const result = solve(problem);
+    expect(result).toMatchObject({status:'solved',answer:'4 м'});
+    expect(result.steps.some(step => step.moment?.minutes === '1')).toBe(false);
+    expect(result.steps.filter(step => step.title === 'От 0 до 1 мин')).toHaveLength(2);
+  });
+
   it('intersects duration and authored bounds when building a feasible witness', () => {
     const duration = parameter('elapsed', 'min');
     duration.role = 'duration';

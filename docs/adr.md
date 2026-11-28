@@ -62,17 +62,20 @@ could move nearby controls. Giving only the numbers a slower clock separated the
 events, including a valve closing. The selected readout still changes at high speeds. The class
 can slow, step, or pause the scene for close reading without changing the stated problem.
 
-## Read the worked solution one step at a time
+## Open the whole derivation and offer guided reading
 
-Give the current proof step space in the main workspace and keep its evidence available.
-Open it directly from the condition and offer an overview for comparing or jumping between
-steps. The notebook continues to hold the class's own work. An automatic response reports an
-unsupported or indeterminate question in the same path.
+Open the complete worked solution when the teacher chooses **Разобрать задачу**. A short
+derivation uses the full workspace width and a numbered two-column layout on wider screens.
+Long and narrow views keep natural scrolling and the device's chosen text size. Teachers
+can also start **По шагам** directly from the statement, keeping the final answer hidden
+while the class discusses each step. They decide when to reveal the answer and when to
+move the scene to a proved event.
 
-A full solution in the side inspector was convenient to scan on a desk but narrowed the
-explanation and its visual evidence when projected. A separate presentation-only entry added
-a step before the first explanation. Focused reading uses the workspace width and gives up
-immediate access to every paragraph. The overview restores that access on demand.
+Showing one large step beside the scene made individual formulas easy to project, but
+required four separate frames for the bicycle chase. The narrow overview also pushed its
+answer below the screen. A full-width derivation keeps the argument available for comparison.
+The scene moves below the complete reading. Guided reading retains the side-by-side view
+where space permits and needs a further action to show the answer.
 
 ## Store classroom appearance on the device
 
