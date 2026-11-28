@@ -1,4 +1,5 @@
 import { parameterIds, type Lesson, type Parameter, type Scalar } from '../domain/model'
+import { workerForOrderRate } from '../domain/workRate'
 import { DomainError } from '../domain/errors'
 
 export const sections = ['Сцена', 'Участники', 'Отметки', 'Величины', 'Равенства', 'Вопрос'] as const
@@ -70,6 +71,11 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
 export function quantityCardLabel(lesson: Lesson, parameter: Parameter): string {
   const {label} = parameter
   if (parameter.given || !/^\p{L}[₀-₉0-9]*$/u.test(label.trim())) return label
+  if (parameter.role === 'duration' && lesson.scene.environment === 'work') {
+    const order = lesson.scene.extent
+    const worker = workerForOrderRate(lesson.scene, order, {op:'div', left:order, right:{param:parameter.id}})
+    if (worker) return label + ' — ' + worker.name + ' · время на весь заказ'
+  }
   const use = parameterUses(lesson, parameter.id).find(entry =>
     entry.direct && (entry.section === 'Сцена' || entry.section === 'Участники' || entry.section === 'Отметки'))
   const meaning = use?.label ?? (parameter.role === 'duration' ? 'длительность' : undefined)
