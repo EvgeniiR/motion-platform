@@ -27,7 +27,11 @@ export interface VariantResult {
 
 export interface VariantProgress { attempts:number; found:number; requested:number }
 export interface VariantOptions {signal?:AbortSignal; onProgress?:(progress:VariantProgress)=>void}
-export type WorkerUpdate = {result:VariantResult} | {progress:VariantProgress; snapshot?:VariantResult}
+export type WorkerUpdate = {result:VariantResult} | {
+  progress:VariantProgress
+  existing?:Pick<VariantResult, 'entries'|'invalid'>
+  accepted?:CheckedVariant
+}
 
 export { approximateVariantAnswer } from './search'
 
@@ -43,7 +47,7 @@ export async function runVariants(doc:StatementSource, request:VariantRequest, o
   }
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), {type:'module'})
-    let latest:VariantResult | undefined
+    const latest:VariantResult = {entries:[], added:[], invalid:[], status:'ok', message:''}
     function finish() {
       worker.terminate()
       options.signal?.removeEventListener('abort', abort)
@@ -58,7 +62,11 @@ export async function runVariants(doc:StatementSource, request:VariantRequest, o
         finish()
         resolve(data.result)
       } else {
-        if (data.snapshot) latest = data.snapshot
+        if (data.existing) {
+          latest.entries = data.existing.entries
+          latest.invalid = data.existing.invalid
+        }
+        if (data.accepted) latest.added.push(data.accepted)
         options.onProgress?.(data.progress)
       }
     }
