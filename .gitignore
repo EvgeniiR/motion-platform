@@ -1,0 +1,4 @@
+/AGENTS.local.md
+.env
+.env.*
+!.env.example
