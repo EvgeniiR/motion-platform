@@ -628,3 +628,39 @@ test('redacts unlisted bearer tokens and owner cursors from Fastify request logs
     await loggingHost.close()
   }
 })
+
+test('preserves linked statements in cloud documents and public links', async () => {
+  const source = lesson('Linked statement');
+  const { statementOverride, ...base } = source;
+  expect(statementOverride).toBeTypeOf('string');
+  const linked: LessonDocument = {
+    ...base, version: 3,
+    statement: {
+      version: 1,
+      nodes: [
+        { id: 'sentence', kind: 'text', text: '  Участник: ' },
+        { id: 'actor', kind: 'reference', reference: { kind: 'actor', actorId: 'one' } },
+        { id: 'break', kind: 'text', text: '\n ' },
+      ],
+    },
+  };
+  const saved = await save('/draft', alice, linked);
+  expect(saved.statusCode).toBe(200);
+  expect(saved.json().document).toMatchObject({ version: 3, statement: linked.statement });
+  const load = await request('GET', '/draft', { headers: userHeaders(alice) });
+  expect(load.json()).toEqual(saved.json());
+  const invalidLegacy = await save('/draft', alice, { ...linked, version: 2 }, 1);
+  expect(invalidLegacy.statusCode).toBe(400);
+  expect((await request('GET', '/draft', { headers: userHeaders(alice) })).json()).toEqual(saved.json());
+
+  const publicCopy = createTaskSnapshot(linked);
+  const created = await postSnapshot('/shares', alice, requestId(120), publicCopy);
+  expect(created.statusCode).toBe(200);
+  const link = '/shares/' + created.json().token;
+  const guest = await request('GET', link);
+  expect(guest.json().snapshot).toEqual(publicCopy);
+  expect(openTaskCopy(guest.json().snapshot)).toMatchObject({ version: 3, statement: linked.statement });
+
+  expect((await save('/draft', alice, lesson('Plain replacement'), 1)).statusCode).toBe(200);
+  expect((await request('GET', link)).json()).toEqual(guest.json());
+});

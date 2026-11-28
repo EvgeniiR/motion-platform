@@ -34,7 +34,8 @@ and continue with `nextCursor` until it is `null`. Clients may sort the collecte
 
 A PUT body is JSON with the shape `{"document":{…}}` and a request limit of 1 MiB. The
 device library and cloud use the same versioned document decoder, including the notebook
-and authored statement. PostgreSQL stores the validated document in JSONB.
+and authored statement. Version 3 documents require a structured statement and version 1–2
+documents retain their original plain wording. PostgreSQL stores the validated document in JSONB.
 
 - Send `If-None-Match: *` to create a draft or named lesson.
 - Send `If-Match: "<revision>"` to update or delete a live record.
@@ -102,7 +103,8 @@ A publication may include `"byline":…` with a public name explicitly entered b
 sender. Its trimmed length is 1–100 characters. The account's email, profile, and private
 lesson identifiers stay outside the publication. Task titles can contain up to 160 characters. The shared snapshot codec defines the
 reviewed wire content. It rejects extra fields, validates author-selected illustration
-values, and accepts notebook material only when selected for the copy. The request limit
+values, and accepts notebook material only when selected for the copy. Public snapshot version 1
+supports plain authored text, and version 2 requires typed statement nodes. The request limit
 is 1 MiB.
 
 Guest readers return `200 {"token":…,"snapshot":…,"createdAt":…,"byline":…}` and use
