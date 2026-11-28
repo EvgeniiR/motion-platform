@@ -32,7 +32,7 @@ export const QuantityContext = createContext<QuantityEditor | null>(null)
 type ScalarProps = { label: string; value: Scalar; set: (v: Scalar) => void; parameters: Parameter[]; unit?: string; path?: string; depth?: number }
 const operations = [['add', '+'], ['sub', '−'], ['mul', '×'], ['div', '÷']] as const
 
-function formulaText(value: Scalar, parameters: Parameter[]): string {
+export function formulaText(value: Scalar, parameters: Parameter[]): string {
   if (typeof value === 'string') return value
   if ('param' in value) return parameters.find(p => p.id === value.param)?.label ?? 'Величина удалена'
   const sign = operations.find(([op]) => op === value.op)![1]
@@ -70,7 +70,11 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
     setChangeSource(false)
   }
   return <fieldset className="wb-scalar aw-scalar" data-field={depth === 0 ? path : undefined} tabIndex={-1}><legend>{label}</legend>
-    {typeof value === 'string' && <input aria-label={label} value={value} required onChange={e => set(e.target.value)} />}
+    {typeof value === 'string' && <div className="aw-literal">
+      <input aria-label={label} value={value} required onChange={e => set(e.target.value)}/>
+      <button type="button" aria-label={'Источник · ' + label} title="Выбрать величину или формулу"
+        aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>ƒ</button>
+    </div>}
     {bound && editor && <div className="aw-linked">
       <TextField label={bound.label + (bound.unit ? ', ' + displayUnit(bound.unit) : '')} value={bound.value}
         set={amount => editor.change(bound.id, amount)}/>
@@ -88,10 +92,10 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
       <button type="button" className="wb-text" aria-controls={formulaId} aria-expanded={editFormula}
         onClick={() => setEditFormula(!editFormula)}>{editFormula ? 'Свернуть формулу' : 'Изменить формулу'}</button>
     </div>}
-    <button type="button" className="aw-source-toggle" aria-label={'Источник · ' + label}
+    {typeof value !== 'string' && <button type="button" className="aw-source-toggle" aria-label={'Источник · ' + label}
       aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>
-      {typeof value === 'string' ? 'Задано числом' : expression ? 'Задано формулой' : 'Связано с величиной'} <span aria-hidden="true">⌄</span>
-    </button>
+      {expression ? 'Задано формулой' : 'Связано с величиной'} <span aria-hidden="true">⌄</span>
+    </button>}
     {changeSource && <select id={sourceId} aria-label={'Источник · ' + label} value={source} onChange={e => choose(e.target.value)}>
       <option value="number">Отдельное число</option>
       {candidates.length > 0 && <optgroup label="Величины задачи">{candidates.map(p => <option key={p.id} value={'p:' + p.id}>{p.label}</option>)}</optgroup>}

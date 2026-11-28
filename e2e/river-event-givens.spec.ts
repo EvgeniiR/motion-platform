@@ -3,9 +3,9 @@ import { join } from 'node:path'
 
 async function openTask(page: Page, id: string) {
   await page.goto('/motion/?lesson=' + id)
-  const library = page.getByRole('dialog', {name: 'Библиотека'})
-  await library.getByRole('button', {name: 'Открыть урок', exact: true}).click()
-  await expect(library).toBeHidden()
+  const handout = page.getByRole('dialog', {name: 'Предпросмотр урока'})
+  await handout.getByRole('button', {name: 'Открыть урок', exact: true}).click()
+  await expect(handout).toBeHidden()
 }
 
 async function settings(page: Page) {

@@ -245,7 +245,7 @@ export default function App() {
         })}
         onAuthenticated={() => resumeAccountDestination(account.destination)}/>
     </Dialog>}
-    {modal?.kind === 'settings' && <Settings lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter}
+    {modal?.kind === 'settings' && <Settings authoredStatement={modal.fresh ? undefined : doc} lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter}
       onApply={applyLesson} onClose={() => setModal(undefined)}/>}
     {modal?.kind === 'save' && <SaveDialog doc={doc} cloud={cloud} initial={modal.initial} attempts={saveAttempts.current}
       onClose={() => setModal(undefined)}

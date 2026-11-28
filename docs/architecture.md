@@ -27,6 +27,12 @@ from that instant. A relative first stage is invalid. If its predecessor is neve
 the successor stays inactive. A river stop uses the existing docked state for zero shore speed.
 
 The editor validates and compiles the changed lesson before installing it in the live workspace.
+The environment picker starts a new plan with an editable participant, or a conventional pair of clock hands.
+For tanks and work, the initial question asks when a target amount is reached. The plan shows the
+participant, stage changes and question alongside a preview derived from the working lesson.
+An existing authored condition previews its own wording and references and can be compared with
+the generated text. A named quantity opens directly at its source and lists the fields that
+consume it. On compact screens the condition and fields share a switch within the editor.
 Scene settings keep one lesson draft across sections. Editing a linked field writes the named
 parameter in its original unit. The field identifies other direct uses and can open the quantity's
 definition. Changing a source is explicit. Turning a field into a literal resolves its current

@@ -134,4 +134,3 @@ describe('a stage timed from the preceding transition', () => {
     expect(String(compileScene(lesson).stateAt(130).actors[0].rate)).toBe('18')
   })
 })
-
