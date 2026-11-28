@@ -6,6 +6,7 @@ import ObservationEditor from '../observations/ObservationEditor'
 import type { Frame, Simulation } from '../domain/simulation'
 import { q, type Rational } from '../domain/rational'
 import { compact, exact } from './labels'
+import { readingScale, pausedReading } from './readings'
 import { chartScale } from './chart'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { clampTime, fractionSteps, fromSlider, rulerTicks } from './transport'
@@ -21,6 +22,7 @@ export interface Observation {
 }
 type Metric = Observation['quantity']
 interface Props {
+  playing?: boolean
   lesson: Lesson
   simulation: Simulation
   frame: Frame
@@ -127,7 +129,8 @@ interface DataProps {
   points: PointGiven[]
   onSelect: (id: string) => void
 }
-function Chart({simulation, metric, series, frame, onSeek, points, onSelect, showMeasurements}: DataProps & {showMeasurements: boolean}) {
+function Chart({simulation, metric, series, frame, onSeek, points, onSelect, showMeasurements, playing}: DataProps & {showMeasurements: boolean; playing:boolean}) {
+  const timeScale = useMemo(() => readingScale(simulation.duration), [simulation.duration])
   const {wrapper, width} = useChartWidth()
   const knotFrames = useMemo(() => showMeasurements ? simulation.knots.map(time => simulation.stateAt(time)) : [], [simulation, showMeasurements])
   const plot = useMemo<PlotData>(() => {
@@ -170,7 +173,7 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
   return <div ref={wrapper} className="mv-chart">
     <svg viewBox={`0 0 ${width} ${plotHeight}`} role="slider" tabIndex={0} aria-label="График движения"
       aria-valuemin={0} aria-valuemax={simulation.duration.toNumber()} aria-valuenow={frame.time.toNumber()}
-      aria-valuetext={exact(frame.time) + ' мин'} onKeyDown={keyboard}
+      aria-valuetext={(playing ? timeScale.live(frame.time) : exact(frame.time)) + ' мин'} onKeyDown={keyboard}
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return
         const target = e.target as Element
@@ -192,23 +195,23 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
   </div>
 }
 
-const TimeRow = memo(function TimeRow({sample, series, metric, onSeek, onSelect, points, current, live}:
-  Omit<DataProps,'frame'|'simulation'> & {sample: Frame; current: boolean; live: boolean}) {
+const TimeRow = memo(function TimeRow({sample, series, metric, onSeek, onSelect, points, current}:
+  Omit<DataProps,'frame'|'simulation'> & {sample: Frame; current: boolean}) {
   const minute = exact(sample.time)
   return <tr data-time={sample.time.toString()} aria-current={current ? 'time' : undefined} onClick={() => onSeek(sample.time)}>
-    <th scope="row"><button type="button" aria-label={'Перейти к моменту ' + minute + ' мин'}>{live ? compact(sample.time) : minute}</button></th>
+    <th scope="row"><button type="button" aria-label={'Перейти к моменту ' + minute + ' мин'}>{minute}</button></th>
     {series.map(item => {
       const reading = seriesValue(sample,metric,item)
       const givens = points.filter(point => point.seriesId === item.id && point.time.cmp(sample.time) === 0)
       return <td key={item.id} data-series={item.id} data-quantity={metric} title={reading.toString()} onClick={() => onSelect(item.id)}>
-        {live ? compact(reading) : exact(reading)}
+        {exact(reading)}
         {givens.map(point => <small className="mv-table-given" key={point.id}>◇ Дано {exact(point.value)}</small>)}
       </td>
     })}
   </tr>
 })
 
-function ReadingsTable({simulation, frame, series, metric, unit, onSeek, onSelect, points}: DataProps & {unit: string}) {
+function ReadingsTable({simulation, frame, series, metric, unit, onSeek, onSelect, points, playing}: DataProps & {unit: string; playing: boolean}) {
   const [pinned, setPinned] = useState<string[]>([])
   const samples = useMemo(() => {
     const times = Array.from({length: 5}, (_, i) => simulation.duration.mul(i).div(4))
@@ -217,13 +220,13 @@ function ReadingsTable({simulation, frame, series, metric, unit, onSeek, onSelec
     return Array.from(all, t => simulation.stateAt(t)).sort((a,b) => a.time.cmp(b.time))
   }, [simulation, pinned, points])
   const tableHasTime = samples.some(s => s.time.cmp(frame.time) === 0)
-  const rows = tableHasTime ? samples : [...samples, frame].sort((a,b) => a.time.cmp(b.time))
+  const rows = playing || tableHasTime ? samples : [...samples, frame].sort((a,b) => a.time.cmp(b.time))
   return <>
     <div className="mv-table-scroll"><table className="mv-table"><caption className="mv-sr">Таблица наблюдений</caption>
       <thead><tr><th scope="col">Время, мин</th>{series.map(item => <th key={item.id} scope="col"><i style={{background:item.color}} />{item.label}, {unit}</th>)}</tr></thead>
       <tbody>{rows.map(sample => <TimeRow key={sample === frame ? 'current' : sample.time.toString()} sample={sample}
         series={series} metric={metric} onSeek={onSeek} onSelect={onSelect} points={points}
-        current={sample.time.cmp(frame.time) === 0} live={sample === frame && !tableHasTime} />)}</tbody>
+        current={sample.time.cmp(frame.time) === 0} />)}</tbody>
     </table></div>
     <button className="mv-action" type="button" disabled={tableHasTime} onClick={() => setPinned(list => [...list, frame.time.toString()])}>Добавить текущий момент в таблицу</button>
   </>
@@ -249,7 +252,7 @@ export default function Views(props: Props) {
   return <MeasurementView key={props.lesson.id + '/' + props.lesson.scene.environment} {...props} />
 }
 
-function MeasurementView({lesson, simulation, mode, frame, onSeek, onRecord, onObservationsChange, showMeasurements = true, relative = false, seedMeasurements = true}: Props) {
+function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onRecord, onObservationsChange, showMeasurements = true, relative = false, seedMeasurements = true}: Props) {
   const hasStock = isAccumulation(lesson.scene.environment)
   const hasTrain = lesson.scene.actors.some(actor => isMeasuredTrain(lesson.scene.environment, actor))
   const initialMetric: Metric = hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
@@ -268,6 +271,14 @@ function MeasurementView({lesson, simulation, mode, frame, onSeek, onRecord, onO
   const points = useMemo(() => pointsForMetric(lesson.observations ?? [], metric, series, simulation.duration),
     [lesson.observations, metric, series, simulation.duration])
   const selected = series.find(s => s.id === selectedId) ?? series[0]
+  const liveScale = useMemo(() => {
+    if (!selected || !showMeasurements) return readingScale(q(1))
+    const span = simulation.knots.reduce((largest, time) => {
+      const value = seriesValue(simulation.stateAt(time), metric, selected).abs()
+      return largest.cmp(value) > 0 ? largest : value
+    }, q(0))
+    return readingScale(span)
+  }, [simulation, metric, selected, showMeasurements])
   const unit = metricUnit(metric, lesson)
   const inLesson = frame.time.cmp(lesson.scene.duration) <= 0
   const seed: Omit<GivenObservation,'id'> | undefined = selected && metric !== 'rate' && inLesson ? {
@@ -284,16 +295,19 @@ function MeasurementView({lesson, simulation, mode, frame, onSeek, onRecord, onO
       {metrics.map(value => <option key={value} value={value}>{metricLabel(value, lesson, relative)}</option>)}</select><span>{unit}</span></label>
       <span className="mv-axis-label">Время, мин</span></div>
     {!showMeasurements && !points.length && <p className="mv-empty">Для этой величины пока нет данных из условия.</p>}
-    {mode === 'graph' ? <Chart showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
+    {mode === 'graph' ? <Chart playing={playing} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
       : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />
-      : <ReadingsTable simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
+      : <ReadingsTable playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
     {points.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>━ Модель</span>}<span>◇ Дано</span></div>}
     {showMeasurements && <div className="mv-legend" aria-label="Измерения в текущий момент">
       {series.map(item => <button type="button" key={item.id} className="mv-reading" aria-pressed={item.id === selected?.id}
         onClick={() => setSelectedId(item.id)} data-series={item.id} data-quantity={metric}
-        title={item.label + ' · ' + exact(seriesValue(frame,metric,item)) + ' ' + unit}>
+        title={playing ? item.label : item.label + ' · ' + exact(seriesValue(frame,metric,item)) + ' ' + unit}>
         <svg viewBox="0 0 20 8" aria-hidden="true"><path d="M0 4h20" stroke={item.color} strokeWidth="2.8" strokeDasharray={item.dash}/></svg>
-        <span>{item.label}</span><strong>{compact(seriesValue(frame,metric,item))} {unit}</strong>
+        <span>{item.label}</span>{(!playing || item.id === selected?.id) && <strong className="mv-number">
+          <span style={playing ? {minInlineSize:liveScale.width + 'ch'} : undefined}>{playing
+            ? liveScale.live(seriesValue(frame,metric,item)) : pausedReading(seriesValue(frame,metric,item))}</span> {unit}
+        </strong>}
       </button>)}
       {onRecord && selected && <button type="button" className="mv-action mv-record" onClick={record}>Записать наблюдение</button>}
     </div>}

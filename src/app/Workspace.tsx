@@ -25,14 +25,14 @@ type Pane = keyof typeof panes
 type ViewsProps = ComponentProps<typeof Views>
 
 function frameStore(simulation: Simulation) {
-  let frame = simulation.stateAt(0)
+  let frame = {...simulation.stateAt(0), playing:false}
   const listeners = new Set<() => void>()
   return {
     get: () => frame,
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn) } },
-    set(time: Rational) {
-      if (time.cmp(frame.time) === 0) return
-      frame = simulation.stateAt(time)
+    set(time: Rational, playing = false) {
+      if (time.cmp(frame.time) === 0 && playing === frame.playing) return
+      frame = {...simulation.stateAt(time), playing}
       for (const fn of listeners) fn()
     },
   }
@@ -44,12 +44,12 @@ const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schemati
   relative: boolean; proofMoment?: ProofMoment; landmarkEdit?: ComponentProps<typeof SceneView>['landmarkEdit']
 }) {
   const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
-  return <SceneView lesson={lesson} simulation={simulation} frame={frame} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
+  return <SceneView lesson={lesson} simulation={simulation} frame={frame} playing={frame.playing} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
 })
 
 function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}) {
   const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
-  return <Views {...props} frame={frame}/>
+  return <Views {...props} frame={frame} playing={frame.playing}/>
 }
 
 export function Workspace({doc, paused, editActor, editStatement, editValues, changeNotes, changeObservations, changeLesson, notify}: {

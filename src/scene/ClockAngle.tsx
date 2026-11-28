@@ -1,6 +1,7 @@
 import { smallerClockArc } from '../domain/clock'
 import type { Lesson } from '../domain/model'
-import type { Rational } from '../domain/rational'
+import { readingScale } from '../timeline/readings'
+import { q, type Rational } from '../domain/rational'
 import { angle, measure } from './projection'
 import './clockAngle.css'
 
@@ -41,14 +42,17 @@ export function ClockArc({ start, sweep }: ReturnType<typeof clockMeasurement>) 
   </g>
 }
 
-export function ClockAngleControl({ enabled, set, sweep, names }: {
+const angleScale = readingScale(q(180))
+
+export function ClockAngleControl({ enabled, set, sweep, names, playing }: {
   enabled: boolean
+  playing?: boolean
   set: (value: boolean) => void
   sweep?: Rational
   names?: string
 }) {
   const degrees = sweep?.abs()
-  const display = degrees && measure(degrees)
+  const display = degrees && (playing ? angleScale.live(degrees) : measure(degrees))
   const exact = degrees?.toString()
   const long = display?.startsWith('≈') && exact && exact.length > 17
   return <div className="mp-angle-tools">
@@ -59,7 +63,7 @@ export function ClockAngleControl({ enabled, set, sweep, names }: {
     </button>
     {enabled && degrees && <div className="mp-angle-reading" data-testid="clock-angle" data-degrees={exact}>
       <span>{names || 'Меньший угол'}</span>
-      {long ? <details><summary>{display}°</summary><span>Точно {exact}°</span></details> :
+      {playing ? <strong className="mp-live-angle">{display}°</strong> : long ? <details><summary>{display}°</summary><span>Точно {exact}°</span></details> :
         <strong>{display?.startsWith('≈') ? exact : display}°</strong>}
     </div>}
   </div>
