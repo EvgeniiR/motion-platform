@@ -7,7 +7,7 @@ import { q, type Rational } from '../domain/rational'
 import { compact, exact } from './labels'
 import { chartScale } from './chart'
 import { displayUnit, sceneUnits } from '../domain/units'
-import { clampTime, fractionSteps, fromSlider } from './transport'
+import { clampTime, fractionSteps, fromSlider, rulerTicks } from './transport'
 import type { TimeInput } from './transport'
 import './views.css'
 
@@ -133,8 +133,8 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
       if (metric === 'rate') return 'H ' + xs[i] + ' V ' + y(v)
       return 'L ' + xs[i] + ' ' + y(v)
     }).join(' '))
-    const divisions = width < 330 ? 3 : 4
-    const xTicks = Array.from({length: divisions + 1}, (_, i) => simulation.duration.mul(i).div(divisions))
+    const divisions = Math.max(2, Math.min(5, Math.floor((right - left) / 57)))
+    const xTicks = rulerTicks({start: q(0), end: simulation.duration}, divisions)
     return {strokePaths, x, y, left, right, yTicks: scale.ticks, xTicks}
   }, [width, series, metric, knotFrames, simulation, points])
   function scrub(event: PointerEvent<SVGSVGElement>) {
