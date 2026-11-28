@@ -15,6 +15,36 @@ const migrations = [
   create index motion_live_lessons on motion.documents (owner_id, document_key)
     where document_key <> 'draft' and document is not null;
   `,
+  `
+  create table motion.snapshots (
+    token text collate "C" primary key check (token ~ '^[A-Za-z0-9_-]{32}$'),
+    owner_id uuid not null references public.users (id) on delete cascade,
+    kind text not null check (kind in ('share', 'publication')),
+    request_id uuid not null,
+    snapshot jsonb not null check (jsonb_typeof(snapshot) = 'object'),
+    check (coalesce(char_length(snapshot -> 'lesson' ->> 'title'), 0) between 1 and 160),
+    byline text check (byline is null or (kind = 'publication' and char_length(byline) between 1 and 100)),
+    created_at timestamptz not null default clock_timestamp(),
+    active boolean not null default true,
+    unique (owner_id, request_id)
+  );
+
+  create index motion_snapshots_owner on motion.snapshots (owner_id, token);
+  create index motion_taskbook on motion.snapshots (token) where kind = 'publication' and active;
+
+  create function motion.keep_snapshot_content() returns trigger language plpgsql as $$
+  begin
+    if (to_jsonb(new) - 'active') is distinct from (to_jsonb(old) - 'active')
+      or (new.active and not old.active) then
+      raise exception 'Motion snapshot content and identity are immutable';
+    end if;
+    return new;
+  end;
+  $$;
+
+  create trigger motion_snapshot_immutable before update on motion.snapshots
+    for each row execute function motion.keep_snapshot_content();
+  `,
 ]
 
 export async function migrateMotion(database: MotionDatabase): Promise<void> {

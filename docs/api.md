@@ -75,6 +75,69 @@ session cookie from its response so a delayed logout response preserves a more r
 sign-in in another tab. An old revoked cookie is inert until a new sign-in replaces it
 or it expires.
 
+## Share copies and taskbook publications
+
+The capabilities response includes `"snapshots":true` and `"taskbook":true` when the
+publishing routes are available. Paths below are relative to `/motion/api`.
+
+| Method | Path | Access | Success |
+| --- | --- | --- | --- |
+| POST | `/shares` | Same-origin account | Create an unlisted share |
+| POST | `/publications` | Same-origin account | Publish to the public taskbook |
+| GET | `/shares/<token>` | Guest | Read an active share |
+| GET | `/publications/<token>` | Guest | Read the original publication |
+| GET | `/taskbook?q=<text>&after=<token>` | Guest | Public taskbook metadata |
+| GET | `/my-snapshots?after=<token>` | Account | Owner's snapshot metadata |
+| DELETE | `/shares/<token>` | Same-origin owner | Revoke the share link |
+| DELETE | `/publications/<token>` | Same-origin owner | Unlist the publication from the taskbook |
+
+POST accepts `{"requestId":…,"snapshot":…}` and returns `200 {"token":…,"createdAt":…,"active":true}`.
+Generate a lowercase UUID for `requestId` once per deliberate creation, then reuse it to
+retry the same request after an uncertain response. The server generates an opaque
+32-character base64url token. Within one account, replay of the same kind, content and
+byline returns the original token and publication time, with its current `active` flag. Reuse of the ID with different data returns
+`409 request-id-conflict`.
+
+A publication may include `"byline":…` with a public name explicitly entered by the
+sender. Its trimmed length is 1–100 characters. The account's email, profile, and private
+lesson identifiers stay outside the publication. Task titles can contain up to 160 characters. The shared snapshot codec defines the
+reviewed wire content. It rejects extra fields, validates author-selected illustration
+values, and accepts notebook material only when selected for the copy. The request limit
+is 1 MiB.
+
+Guest readers return `200 {"token":…,"snapshot":…,"createdAt":…,"byline":…}` and use
+`null` when no byline was provided. An unavailable share or unknown token returns
+`404 not-found`. An unlisted publication remains readable at its original address with the
+same snapshot. A copy opened into a device document has its own local identity.
+
+A taskbook page contains `{"tasks":[{"token":…,"title":…,"createdAt":…,"byline":…}],"nextCursor":…}`.
+The optional `q` filters listed publication titles by a case-insensitive substring,
+with a maximum of 200 characters. Lesson drafts, named private lessons, unlisted
+publications and share links are outside the taskbook. The authenticated owner list returns
+`{"snapshots":[{"kind":…,"token":…,"title":…,"createdAt":…,"byline":…,"active":…}],"nextCursor":…}`.
+`kind` is `share` or `publication`. An inactive share is revoked, and an inactive
+publication is unlisted. Both lists contain up to 50 records in token order. Omit
+`after` for the first page and use the returned cursor until it is `null`.
+
+DELETE returns `204` for an owner operation or its retry. A missing resource or resource
+owned by another account returns `404 not-found`. Revocation closes a share link for
+subsequent guest requests. Unlisting removes a publication from taskbook searches and
+pages. Retrying a creation after either operation returns the same ID and publication time
+with `active: false`.
+
+PostgreSQL keeps snapshots independent of later edits and deletions in the source library.
+Deleting a shared account also deletes its snapshot records. Copies already opened on a
+recipient's device are independent of the server records.
+
+Requests with invalid bodies or parameters return a `400` error with one of
+`invalid-snapshot`, `invalid-request-id`, `invalid-byline`, `invalid-title`, `invalid-cursor`,
+or `invalid-search`. Publishing retains the shared account, origin, and body-size checks.
+
+Unlisted share addresses grant access to their holders. The API omits these addresses and
+private-list cursors from request logs. Exclude share tokens, copy-page query strings,
+and referrers from proxy access logs. Serve the Motion page with
+`Referrer-Policy: no-referrer`.
+
 ## Mount on a local copy of the shared host
 
 Use the shared Fastify application and a local PostgreSQL database. Both source checkouts

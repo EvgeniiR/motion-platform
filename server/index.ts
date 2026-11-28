@@ -3,6 +3,9 @@ import { decodeLessonDocument } from '../src/library/storage'
 import type { MotionDatabase } from './database'
 import { MotionDocuments, type MutationResult, type Revision } from './documents'
 import { migrateMotion } from './migrations'
+import { isLowercaseUuid, maxDocumentBodyBytes, MotionApiError } from './http'
+import { registerSnapshotOwners, registerSnapshotReaders } from './publishing'
+import { MotionSnapshots } from './snapshots'
 
 export type { MotionDatabase, MotionQueryable } from './database'
 export { migrateMotion } from './migrations'
@@ -17,23 +20,10 @@ export interface MotionRouteOptions {
   }
 }
 
-const safeId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
-const maxDocumentBodyBytes = 1_048_576
 const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-class MotionApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly current?: unknown,
-  ) {
-    super(message)
-  }
-}
-
 function parseId(id: unknown): string {
-  if (typeof id !== 'string' || id.length !== 36 || !safeId.test(id)) {
+  if (!isLowercaseUuid(id)) {
     throw new MotionApiError(400, 'invalid-lesson-id', 'Use a lowercase UUID for the lesson ID.')
   }
   return id
@@ -106,6 +96,7 @@ export const motionRoutes: FastifyPluginAsync<MotionRouteOptions> = async (app, 
 
   await migrateMotion(db)
   const documents = new MotionDocuments(db)
+  const snapshots = new MotionSnapshots(db)
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store')
@@ -127,8 +118,12 @@ export const motionRoutes: FastifyPluginAsync<MotionRouteOptions> = async (app, 
 
   app.get('/capabilities', async () => ({
     privateLibrary: true,
+    snapshots: true,
+    taskbook: true,
     ...(logout && { scopedLogout: true }),
   }))
+
+  registerSnapshotReaders(app, snapshots)
 
   await app.register(async (privateApp) => {
     const accountIds = new WeakMap<FastifyRequest, string>()
@@ -160,6 +155,8 @@ export const motionRoutes: FastifyPluginAsync<MotionRouteOptions> = async (app, 
       })
       return sendMutation(reply, result)
     }
+
+    registerSnapshotOwners(privateApp, snapshots, accountId)
 
     if (logout) {
       privateApp.post('/logout', {
