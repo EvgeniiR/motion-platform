@@ -1,5 +1,8 @@
 .wb-analysis-entry { padding: 16px clamp(12px, 2vw, 24px) 0; }
-.wb-analysis-entry button { width: 100%; min-height: 48px; justify-content: center; }
+@media (min-width: 851px) and (max-height: 850px) {
+  .wb-analysis-entry { padding-top: 8px; }
+  .wb-analysis-entry + .wb-pane-body { padding-top: 9px; }
+}
 .wb-reading-basis { font-weight: 650; color: var(--teal); margin: 0 0 10px; }
 .wb-absolute-readings { margin-top: 14px; }
 .wb-absolute-readings summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
