@@ -224,7 +224,9 @@ export function createTaskSnapshot(doc: LessonDocument, options: TaskSnapshotOpt
     param.given === false ? { ...param, value: publicValue(param, explicitValues) } : param
   ));
   const clean = serializeLessonDocument({
-    ...doc,
+    version: doc.version,
+    statement: doc.statement,
+    statementOverride: doc.statementOverride,
     lesson: { ...doc.lesson, parameters },
     notes: options.includeNotes === true ? doc.notes : [],
   });

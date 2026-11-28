@@ -348,17 +348,32 @@ wording. Version 3 requires typed statement nodes. The reader upgrades version 1
 load. Version 4 carries event facts or typed references to them. Version 5 carries graph givens,
 independent work comparisons, their typed references, or notebook bookmarks scoped to a work run.
 Version 6 is required when an authored graph reference stores both the starting stage and
-the first stage after the graph group. Generated wording and older single-stage references keep their earlier
-versions. Private writers choose the earliest compatible version, including when a reference or bookmark
+the first stage after the graph group. Private version 7 carries a saved set of problem variants.
+Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Older readers preserve the draft and notebook when they encounter
 a newer version. Playback and automatic solution disclosure are kept in memory.
+
+### Saved problem variants
+
+`src/variants/model.ts` owns the retained variant numbers, their origin, excluded
+rows, print settings and card order. It identifies the authored scene, givens, question and
+condition by serializing their current structure deterministically. Editing the private
+illustration for an unknown, notebook, playback horizon or version title keeps the basis.
+A mismatched basis keeps the saved set available as stale until the teacher rebuilds it.
+
+The device, file and account boundaries use the same decoder. Saved rows carry exact
+numerical source maps. The statement, illustration and answer key come from a fresh check
+against the current lesson. Repeated cards keep the number of their corresponding key
+entry. Opening a checked variant creates an independent lesson with an empty notebook.
+Public snapshots project the original lesson and explicitly selected notes.
 
 ## Personal lesson files
 
 `src/library/lessonFile.ts` wraps a full editable lesson document in a UTF-8 JSON
 `motion-lesson-file` envelope at version 1. The file keeps the authored title, literal and linked
-givens with their original units, trial values, scene stages, statement nodes, and all notebook
-entries with their bookmarks. The normal lesson decoder also accepts earlier Motion documents.
+givens with their original units, trial values, scene stages, statement nodes, notebook
+entries with their bookmarks, and any saved variant set. The normal lesson decoder also
+accepts earlier Motion documents.
 Browser display preferences and transport state live separately on each device. The file
 envelope stays at version 1, while the enclosed lesson uses the same private version as other
 storage.

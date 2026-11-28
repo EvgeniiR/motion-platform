@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { catalog } from '../content/catalog';
 import { solve } from '../solver/solve';
 import { decodeLessonFile, encodeLessonFile, readLessonFile } from './lessonFile';
-import { type LessonDocument } from './storage';
+import { LATEST_LESSON_DOCUMENT_VERSION, type LessonDocument } from './storage';
 
 const legacy: LessonDocument = {
   version: 1,
@@ -21,7 +21,7 @@ it('reads earlier Motion documents and preserves exact authored wording', async 
 it('distinguishes newer files and rejects public snapshots', () => {
   const envelope = { format: 'motion-lesson-file', version: 1, document: legacy };
   expect(() => decodeLessonFile({ ...envelope, version: 2 })).toThrow('более новой версии');
-  expect(() => decodeLessonFile({ ...envelope, document: { ...legacy, version: 7 } })).toThrow('более новой версии');
+  expect(() => decodeLessonFile({ ...envelope, document: { ...legacy, version: LATEST_LESSON_DOCUMENT_VERSION + 1 } })).toThrow('более новой версии');
   expect(() => decodeLessonFile({ ...legacy, format: 'motion-task-snapshot' })).toThrow('Выберите файл урока');
 });
 

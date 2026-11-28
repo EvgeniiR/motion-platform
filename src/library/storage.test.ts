@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { catalog } from '../content/catalog';
+import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing/snapshot';
+import { defaultVariantSettings, newVariantSet, removeVariant, variantBasis } from '../variants/model';
+import { encodeLessonFile, readLessonFile } from './lessonFile';
+import { isOriginalBuiltin } from './builtinLinks';
 import {
   DRAFT_STORAGE_KEY,
   SAVED_LESSON_PREFIX,
@@ -8,6 +12,7 @@ import {
   installLessonFile,
   listLessons,
   loadLesson,
+  openVariantDocument,
   readDraft,
   replaceDraft,
   saveLesson,
@@ -372,5 +377,77 @@ describe('versioned event facts', () => {
     expect(replaceDraft(withoutReference, linkedDoc)).toBe(true);
     expect(readDraft()).toMatchObject({ version: 2 });
     expect(loadLesson(listLessons()[0].id)).toMatchObject({ version: 4, statement: linked });
+  });
+});
+
+describe('private variant documents', () => {
+  function variantsFor(source: LessonDocument) {
+    return removeVariant(newVariantSet(variantBasis(source), { ...defaultVariantSettings, print: 'both' }, [
+      { values: { 'stage:rate': '15' }, source: 'generated' },
+      { values: { 'stage:rate': '16' }, source: 'teacher' },
+    ]), 0);
+  }
+
+  it('round-trips through draft, device library, replacement archive and lesson file', async () => {
+    const source: LessonDocument = { ...document(), lesson: structuredClone(catalog[0]) };
+    const classVariants = variantsFor(source);
+    const privateDoc = { ...source, classVariants };
+    const current = { ...privateDoc, version: 7 };
+    writeDraft(privateDoc);
+    expect(readDraft()).toEqual(current);
+    const downloaded = new File([encodeLessonFile(privateDoc)], 'variants.json');
+    const restored = await readLessonFile(downloaded);
+    expect(restored).toEqual(current);
+    const namedId = saveLesson(restored);
+    expect(loadLesson(namedId)).toEqual(current);
+    expect(await installLessonFile(restored)).toEqual({ id: namedId, added: false });
+
+    const withOriginalStatement: LessonDocument = { version: 2, lesson: source.lesson, notes: [] };
+    expect(isOriginalBuiltin(withOriginalStatement, catalog)).toBe(true);
+    expect(isOriginalBuiltin({ ...withOriginalStatement, classVariants }, catalog)).toBe(false);
+    expect(replaceDraft(document('New lesson'), restored)).toBe(true);
+    expect(listLessons().map(({ id }) => id)).toEqual([namedId]);
+    expect(() => decodeLessonDocument({ ...current, version: 6 })).toThrow('version 7');
+    expect(() => decodeLessonDocument({ ...source, version: 7 })).toThrow('version 2');
+  });
+
+  it('retains an unsaved set in the recovery archive when a replacement write fails', () => {
+    const original = document();
+    writeDraft(original);
+    const edited = { ...original, classVariants: variantsFor(original) };
+    const write = storage.setItem.bind(storage);
+    vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+      if (key === DRAFT_STORAGE_KEY) throw new DOMException('Storage quota reached', 'QuotaExceededError');
+      write(key, value);
+    });
+    expect(() => replaceDraft(document('New lesson'), edited)).toThrow('full');
+    expect(readDraft()).toEqual(original);
+    const [backup] = listLessons();
+    expect(loadLesson(backup.id)).toEqual({ ...edited, version: 7 });
+  });
+
+  it('detaches a checked row and leaves public snapshots unchanged', () => {
+    const doc = document();
+    const variantDoc: LessonDocument = { ...doc, version: 7, classVariants: variantsFor(doc) };
+    const row = structuredClone(doc.lesson);
+    row.scene.actors[0].initial = '13';
+    const checked = openVariantDocument(variantDoc, row);
+    expect(checked.lesson.id).not.toBe(doc.lesson.id);
+    expect(checked.lesson.scene).toEqual(row.scene);
+    expect(checked.lesson.scene).not.toBe(row.scene);
+    expect(checked).toMatchObject({ notes: [], version: 2, statementOverride: doc.statementOverride });
+    expect(Object.hasOwn(checked, 'classVariants')).toBe(false);
+    expect(doc.lesson.scene.actors[0].initial).toBe('0');
+
+    for (const includeNotes of [false, true]) {
+      const original = createTaskSnapshot(doc, { includeNotes });
+      const snapshot = createTaskSnapshot(variantDoc, { includeNotes });
+      expect(JSON.stringify(snapshot)).toBe(JSON.stringify(original));
+      expect(() => decodeTaskSnapshot({ ...snapshot, classVariants: variantDoc.classVariants })).toThrow('Unexpected public snapshot field');
+      const guest = openTaskCopy(snapshot);
+      expect(guest.version).toBe(2);
+      expect(Object.hasOwn(guest, 'classVariants')).toBe(false);
+      expect(guest.notes).toEqual(includeNotes ? [{ id: 'note', text: doc.notes[0].text }] : []);
+    }
   });
 });

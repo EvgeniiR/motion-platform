@@ -20,8 +20,9 @@ copies. A later removal or revocation has no effect on copies already saved on a
 Deleting the author's account removes its server snapshots.
 
 The author can include notebook text, formulas, tables, and graphs. Public notebook snapshots
-omit playback anchors. The snapshot preserves authored wording. The preview is the place to
-check the wording and any content intentionally included before sharing.
+omit playback anchors. The snapshot preserves authored wording. The teacher's variant set
+and answer key stay in the teacher's workspace. The preview shows the wording and any
+content intentionally included before sharing.
 
 ## Built-in lesson links
 

@@ -70,8 +70,12 @@ facts or the authored statement has references to them. It supports a generated 
 authored wording, or linked nodes. An event-fact reference can point to a deleted fact so the
 teacher can repair it. Version 5 is required for graph givens, independent work comparisons,
 their typed references, or notebook bookmarks scoped to a work run. Version 6 adds authored
-graph references that store the first stage after the group (`untilStageId`). Writers choose
-the earliest compatible version. PostgreSQL stores the validated document in JSONB.
+graph references that store the first stage after the group (`untilStageId`). Version 7 carries
+a private `classVariants` set. It stores the authored basis, print settings, 2–40 requested
+cards, up to that many rows of exact numerical givens, and up to 200 excluded rows. Each row
+uses matching source IDs and records its generated or teacher origin. A numerical map
+contains up to 64 source IDs and occupies up to 2 KiB of compact UTF-8 JSON. Version selection
+uses the earliest compatible version. PostgreSQL stores the validated document in JSONB.
 
 - Send `If-None-Match: *` to create a draft or named lesson.
 - Send `If-Match: "<revision>"` to update or delete a live record.
@@ -146,7 +150,9 @@ private document version 4, which is the version of a saved recipient copy. Publ
 carries graph givens, independent work comparisons, or their typed references. Its recipient copy
 uses private version 5. Public version 5 carries a grouped authored graph reference, route
 artwork, or both. Route artwork uses `actor.vessel` and `landmark.appearance`. The recipient
-copy uses the private version required by the teaching content, from 2 through 6. Public notebook material excludes private time and work-run bookmarks.
+copy uses the private version required by the teaching content, from 2 through 6. The
+private variant set and its answer key stay outside snapshots and recipient copies. Public
+notebook material excludes private time and work-run bookmarks.
 The request limit is 1 MiB.
 
 Guest readers return `200 {"token":…,"snapshot":…,"createdAt":…,"byline":…}` and use

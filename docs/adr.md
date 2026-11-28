@@ -157,3 +157,18 @@ readers can accept that scene while missing the separate starts and stated compl
 Reusing the event-fact version would also leave those readers unable to distinguish a graph given
 from a regular set of rate stages. Reserving a later version limits these differences to upgraded
 clients while keeping stored event and ordinary publications stable.
+
+## Keep problem variant choices in the private lesson
+
+Persist numerical source values, their origin, excluded rows, print choices and an exact
+identity of the authored problem. Rebuild the statements and check the answers when the
+teacher opens or prints a set. Creating a stand-alone lesson from a checked row gives it
+a fresh document ID and an empty notebook. The public projection still describes the
+original lesson. It keeps the existing snapshot versions and share addresses.
+
+Saving complete student sheets and a rendered key would reproduce the original output
+exactly. It would also preserve old calculation errors and make numerical edits depend
+on a second copy of the scene and condition. Storing choices means a change to the
+authored basis prompts the teacher to rebuild the set and a solver improvement can
+change a subsequently printed result. Private document version 7 prevents older editors
+from silently discarding the saved choices.

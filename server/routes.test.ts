@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { migrateMotion, motionRoutes, type MotionDatabase } from './index'
 import type { MotionQueryable } from './database'
 import type { LessonDocument } from '../src/library/storage'
+import { defaultVariantSettings, newVariantSet, removeVariant, variantBasis } from '../src/variants/model'
 import { createTaskSnapshot, openTaskCopy, type TaskSnapshot } from '../src/sharing/snapshot'
 
 const publicOrigin = 'https://mathplatform.test'
@@ -664,3 +665,41 @@ test('preserves linked statements in cloud documents and public links', async ()
   expect((await save('/draft', alice, lesson('Plain replacement'), 1)).statusCode).toBe(200);
   expect((await request('GET', link)).json()).toEqual(guest.json());
 });
+
+test('keeps problem variants in private drafts and named lessons across revisions and hides them from guest snapshots', async () => {
+  const base: LessonDocument = { ...lesson('Prepared class set'), version: 2 }
+  const classVariants = removeVariant(newVariantSet(variantBasis(base), { ...defaultVariantSettings, print: 'both', decimals: true }, [
+    { values: { 'stage:rate': '15' }, source: 'generated' },
+    { values: { 'stage:rate': '17/3' }, source: 'teacher' },
+  ]), 0)
+  const document: LessonDocument = { ...base, version: 7, classVariants }
+  const namedPath = '/lessons/' + lessonId
+  for (const address of ['/draft', namedPath]) {
+    const saved = await save(address, alice, document)
+    expect(saved.statusCode).toBe(200)
+    expect(saved.json().document).toEqual(document)
+    expect((await save(address, alice, document)).json()).toEqual(saved.json())
+    expect((await request('GET', address, { headers: userHeaders(alice) })).json()).toEqual(saved.json())
+    expect((await request('GET', address, { headers: userHeaders(bob) })).statusCode).toBe(404)
+    const malformed = { ...document, classVariants: { ...classVariants, count: 41 } }
+    expect((await save(address, alice, malformed, 1)).statusCode).toBe(400)
+    expect((await request('GET', address, { headers: userHeaders(alice) })).json()).toEqual(saved.json())
+  }
+
+  const unchanged = JSON.stringify(createTaskSnapshot(base))
+  const snapshot = createTaskSnapshot(document)
+  expect(JSON.stringify(snapshot)).toBe(unchanged)
+  for (const [address, path, id] of [
+    ['/shares', '/shares/', 141],
+    ['/publications', '/publications/', 142],
+  ] as const) {
+    const created = await postSnapshot(address, alice, requestId(id), snapshot)
+    expect(created.statusCode).toBe(200)
+    const guest = await request('GET', path + created.json().token)
+    expect(guest.statusCode).toBe(200)
+    expect(guest.json().snapshot).toEqual(snapshot)
+    const detached = openTaskCopy(guest.json().snapshot)
+    expect(detached.notes).toEqual([])
+    expect(Object.hasOwn(detached, 'classVariants')).toBe(false)
+  }
+})

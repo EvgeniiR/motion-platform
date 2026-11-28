@@ -3,10 +3,11 @@ import type { Lesson } from '../domain/model';
 import { validateLesson } from '../domain/validation';
 
 import { decodeNotebook, type NotebookStep } from '../notebook/model';
+import { decodeClassVariantSet, type ClassVariantSet } from '../variants/model';
 
 export type { NotebookStep } from '../notebook/model';
 
-const lessonDocumentVersions = [1, 2, 3, 4, 5, 6] as const;
+const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7] as const;
 export const LATEST_LESSON_DOCUMENT_VERSION = Math.max(...lessonDocumentVersions);
 
 export interface LessonDocument {
@@ -15,6 +16,7 @@ export interface LessonDocument {
   notes: NotebookStep[];
   statementOverride?: string;
   statement?: LinkedStatement;
+  classVariants?: ClassVariantSet;
 }
 
 interface SavedLesson {
@@ -69,8 +71,9 @@ function isLessonDocumentVersion(value: unknown): value is LessonDocument['versi
 
 /** The earliest wire version that understands all the teaching data in this document. */
 export function requiredLessonDocumentVersion({
-  lesson, statement, notes,
-}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes'>): 2 | 3 | 4 | 5 | 6 {
+  lesson, statement, notes, classVariants,
+}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 {
+  if (classVariants !== undefined) return 7;
   if (statement?.nodes.some(node => node.kind === 'reference'
     && node.reference.kind === 'stage' && node.reference.field === 'graph' && node.reference.untilStageId !== undefined)) {
     return 6;
@@ -103,6 +106,7 @@ export function decodeLessonContent(value: Record<string, unknown>): LessonDocum
     if (typeof value.statementOverride !== 'string') throw new Error('Invalid authored statement');
     doc.statementOverride = value.statementOverride;
   }
+  if (value.classVariants !== undefined) doc.classVariants = decodeClassVariantSet(value.classVariants);
   doc.version = requiredLessonDocumentVersion(doc);
   return doc;
 }
@@ -123,6 +127,22 @@ export function serializeLessonDocument(doc: LessonDocument): LessonDocument {
   const required = requiredLessonDocumentVersion(doc);
   const version = required >= 4 || doc.version >= 4 ? required : doc.version;
   return decodeLessonDocument({ ...doc, version });
+}
+
+/** Open a freshly checked row as its own editable lesson. */
+export function openVariantDocument(source: LessonDocument, checkedLesson: Lesson): LessonDocument {
+  const { lesson, statement, statementOverride } = structuredClone({
+    lesson: checkedLesson, statement: source.statement, statementOverride: source.statementOverride,
+  });
+  lesson.id = 'variant-' + globalThis.crypto.getRandomValues(new Uint32Array(4)).join('-');
+  const notes: NotebookStep[] = [];
+  return {
+    version: requiredLessonDocumentVersion({ lesson, statement, notes }),
+    lesson,
+    notes,
+    ...(statement === undefined ? {} : { statement }),
+    ...(statementOverride === undefined ? {} : { statementOverride }),
+  };
 }
 
 function encodeDocument(doc: LessonDocument): string {
