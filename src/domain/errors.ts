@@ -1,0 +1,26 @@
+const messages = {
+  shape: ['Invalid field', 'Проверьте поле'],
+  number: ['Invalid number or undefined expression', 'Проверьте число или выражение'],
+  reference: ['Unknown reference', 'Не найдена ссылка'],
+  duplicate: ['Duplicate identifier', 'Идентификатор повторяется'],
+  positive: ['Expected a positive value', 'Требуется положительное значение'],
+  nonnegative: ['Expected a nonnegative value', 'Требуется неотрицательное значение'],
+  stock: ['Initial volume exceeds capacity', 'Начальный объём превышает вместимость'],
+  medium: ['Invalid value for the chosen environment', 'Значение не подходит для этой среды'],
+  unreachable: ['Stages cannot start', 'Этапы не могут начаться'],
+  missed: ['The start condition was passed before this stage became active', 'Условие старта пройдено до начала этапа'],
+  simultaneous: ['Incompatible rates for one actor at the same instant', 'В один момент участнику назначены разные скорости'],
+  outside: ['Time outside the scene duration', 'Время за пределами шкалы сцены'],
+} as const
+export type DomainErrorCode = keyof typeof messages
+
+export class DomainError extends Error {
+  constructor(readonly code: DomainErrorCode, readonly detail: string) {
+    super(messages[code][0] + ': ' + detail)
+  }
+}
+
+export function describeDomainError(error: unknown, locale: 'ru' | 'en' = 'ru'): string {
+  if (error instanceof DomainError) return messages[error.code][locale === 'ru' ? 1 : 0] + ': ' + error.detail
+  return locale === 'ru' ? 'Проверьте числа, дроби и ссылки в условии.' : 'Check the numbers, fractions and references.'
+}
