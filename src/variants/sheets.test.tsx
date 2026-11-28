@@ -15,7 +15,10 @@ describe('printed variant premises', () => {
     const lesson = catalog.find(entry => entry.id === 'road-graph-cyclist')!
     const html = card(lesson,false)
     expect(html).toContain('Координата x, км')
-    expect(html).toContain('(0; 2), (10; 5), (20; 5), (30; -1)')
+    expect(html).toContain('(30 мин, −1 км)')
+    expect(html).not.toContain('variant-vertices')
+    const authored = renderToStaticMarkup(<VariantCard number={1} drawing={false} entry={{lesson,statement:'Изучите график.',answer:'18 км/ч'}}/>)
+    expect(authored).toContain('(0; 2), (10; 5), (20; 5), (30; -1)')
     expect(html).toContain('Время t, мин')
     expect(html).not.toContain('FOR THE KEY ONLY')
     expect(html).not.toContain('variant-premises')

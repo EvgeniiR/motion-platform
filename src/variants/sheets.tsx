@@ -20,20 +20,26 @@ interface SheetSettings {
   decimals: boolean
 }
 
+function cardTitle(title:string) {
+  if (title.length <= 140) return title
+  const characters = Array.from(title)
+  return characters.slice(0,104).join('').trimEnd() + '… ' + characters.slice(-30).join('').trimStart()
+}
+
 export function VariantCard({entry,number,drawing,nameLine = false}:{
   entry:SheetEntry; number:number; drawing:boolean; nameLine?:boolean
 }) {
   return <article className="variant-card" data-variant={number}>
-    <header><h3>Вариант {number}</h3>
+    <header><p className="variant-card-title">{cardTitle(entry.lesson.title)}</p><h3>Вариант {number}</h3>
       {nameLine && <p className="variant-name">Фамилия, имя <span/></p>}
     </header>
     <p className="variant-statement">{entry.statement}</p>
-    <CardFigures lesson={entry.lesson} drawing={drawing}/>
+    <CardFigures lesson={entry.lesson} statement={entry.statement} drawing={drawing}/>
   </article>
 }
 
 function AnswerKey({entries,decimals}:{entries:readonly SheetEntry[]; decimals:boolean}) {
-  return <section className="variant-answer-key">
+  return <section className="variant-answer-key" data-short-title={cardTitle(entries[0].lesson.title)}>
     <h2>Ответы для учителя</h2>
     <p>{entries[0].lesson.title}</p>
     <table><thead><tr><th scope="col">Вариант</th><th scope="col">Точный ответ</th></tr></thead>
@@ -52,6 +58,8 @@ export function VariantSheets({entries,plan,settings,preview}:{
   const screen = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const [scale,setScale] = useState(1)
+  const [pageCount,setPageCount] = useState(0)
+  const [zoomMode,setZoomMode] = useState('page')
   const {perPage,drawing,nameLine,print:mode,decimals} = settings
   useLayoutEffect(() => {
     const sourceNode = source.current, printNode = print.current
@@ -60,6 +68,7 @@ export function VariantSheets({entries,plan,settings,preview}:{
     const layout = () => {
       if (!active) return
       paginateVariants(printNode,sourceNode,plan,perPage)
+      setPageCount(printNode.childElementCount)
       screen.current?.replaceChildren(...[...printNode.children].map(page => page.cloneNode(true)))
     }
     layout()
@@ -75,14 +84,20 @@ export function VariantSheets({entries,plan,settings,preview}:{
     if (!node) return
     const fit = () => {
       const paperWidth = 210 * 96 / 25.4
+      const paperHeight = 297 * 96 / 25.4
       const inset = 24
-      if (node.clientWidth > 0) setScale(Math.min(1,(node.clientWidth-inset)/paperWidth))
+      const height = window.innerHeight * .56
+      if (node.clientWidth > inset) setScale(zoomMode === 'actual' ? 1 : Math.min(1,(node.clientWidth-inset)/paperWidth,zoomMode === 'page' ? height/paperHeight : 1))
     }
     fit()
     const observer = new ResizeObserver(fit)
     observer.observe(node)
-    return () => observer.disconnect()
-  },[preview,entries.length])
+    window.addEventListener('resize',fit)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize',fit)
+    }
+  },[preview,entries.length,zoomMode])
   if (!entries.length) return null
   return <>
     {createPortal(<>
@@ -92,8 +107,16 @@ export function VariantSheets({entries,plan,settings,preview}:{
       </div>
       <div ref={print} className="variant-print-root"/>
     </>,document.body)}
-    {preview && <div ref={viewport} className="variant-sheet-preview" role="region" aria-label="Предварительный просмотр листов A4">
-      <div ref={screen} className="variant-preview-pages" style={{zoom:scale}}/>
-    </div>}
+    {preview && <section role="region" aria-label="Предварительный просмотр листов A4">
+      <div className="variant-preview-toolbar"><span>Листов A4 — {pageCount}</span>
+      <label className="variant-preview-scale">Масштаб просмотра
+        <select value={zoomMode} onChange={event => setZoomMode(event.target.value)}>
+          <option value="page">Лист целиком</option><option value="width">По ширине</option><option value="actual">100 %</option>
+        </select>
+      </label></div>
+      <div ref={viewport} className="variant-sheet-preview">
+        <div ref={screen} className="variant-preview-pages" style={{zoom:scale}}/>
+      </div>
+    </section>}
   </>
 }

@@ -8,6 +8,9 @@
   pointer-events: none;
   width: 210mm;
 }
+.variant-preview-toolbar { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; font-size: .875rem; color: var(--muted); }
+.variant-preview-scale { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; color: var(--muted); font-size: .875rem; }
+.variant-preview-scale select { font: inherit; color: var(--ink); min-height: 44px; background: var(--surface); border: 1px solid var(--control-line); border-radius: 6px; padding: .4em .6em; }
 .variant-sheet-preview {
   background: var(--paper, #e9eae7);
   border: 1px solid var(--line, #c6ccc8);
@@ -56,14 +59,20 @@
 .variant-page-4 .variant-card:nth-child(even) { border-left-color: transparent; }
 .variant-page-full .variant-card { height: 100%; }
 .variant-card header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1.2mm 5mm; margin-bottom: 3mm; }
+.variant-card .variant-card-title { flex: 0 0 100%; margin: 0; font: 9pt/1.16 Arial, sans-serif; color: #38463e; }
 .variant-card header h3 { color: inherit; margin: 0; font: bold 15pt/1.15 Arial, sans-serif; letter-spacing: -.02em; }
 .variant-name {
   display: flex; align-items: baseline; gap: 2mm; flex: 1 1 50mm;
   margin: 0; color: #3c4440; font: 9pt/1.35 Arial, sans-serif;
 }
 .variant-name span { flex: 1; border-bottom: .22mm solid #606a64; }
+.variant-card-wide { grid-column: 1 / -1; }
+.variant-page-mixed .variant-card { border: .22mm dashed #89938e; }
 .variant-card .variant-statement { margin: 0; color: inherit; white-space: pre-wrap; font: 11pt/1.34 Georgia, 'Times New Roman', serif; }
 .variant-page-4 .variant-card .variant-statement { font-size: 10.5pt; line-height: 1.28; }
+.variant-page-4 .variant-card-compact .variant-statement { font-size: 10pt; line-height: 1.22; }
+.variant-page-4 .variant-card-compact header { margin-bottom: 2mm; }
+.variant-page-4 .variant-card-compact figure { margin-top: 2mm; }
 .variant-card figure {
   margin: 3mm 0 0;
   border-top: .32mm solid #7a847e;
@@ -76,18 +85,20 @@
 .variant-facts-body dl { margin: 0; flex: 1; min-width: 0; }
 .variant-facts-body dl > div { display: flex; gap: 2mm; justify-content: space-between; border-bottom: .2mm solid #d5dad6; padding: .6mm 0; }
 .variant-facts-body :is(dt,dd) { margin: 0; min-width: 0; }
-.variant-facts-body dd { color: #1b261e; font-variant-numeric: tabular-nums; text-align: right; }
-.variant-start-clock, .variant-route-symbols { flex: 0 0 18mm; width: 18mm; }
-.variant-route-symbols { display: grid; gap: 1mm; color: #45574b; filter: grayscale(1); }
-.variant-route-symbols svg { display: block; width: 100%; height: 8mm; }
+.variant-facts-body dd { flex-shrink: 0; max-width: 48%; color: #1b261e; font-variant-numeric: tabular-nums; text-align: right; }
+.variant-start-clock, .variant-start-stock { flex: 0 0 18mm; width: 18mm; }
+.variant-route-track { display: block; width: 100%; max-height: 7mm; margin: 1mm 0; }
+.variant-route-track text { fill: currentColor; font: 10px Arial, sans-serif; }
+.variant-actor-symbol { display: inline-block; width: 7mm; height: 6mm; margin: -1mm 1mm -1mm 0; vertical-align: middle; color: #45574b; filter: grayscale(1); }
 .variant-card .variant-graph { max-width: 105mm; }
 .variant-graph-plot { display: block; width: 100%; max-height: 40mm; color: #171d19; }
 .variant-graph-plot line { stroke: #c5ccc7; stroke-width: .8; }
 .variant-graph-plot line.gm-zero { stroke: #67756a; stroke-width: 1.3; }
 .variant-graph-plot .variant-segment { stroke: #17251b; stroke-width: 2.4; }
-.variant-graph-plot text { fill: #233328; font: 12.5px Arial, sans-serif; }
+.variant-graph-plot text { fill: #233328; font: 14.5px Arial, sans-serif; }
 .variant-axis-label { text-align: right; }
 .variant-card .variant-vertices { margin: .5mm 0 0; }
+.variant-card .variant-continued-fact { margin: 1mm 0; font: 10pt/1.3 Arial, sans-serif; }
 .variant-answer-key { padding: 3mm; }
 .variant-answer-key h2 { color: inherit; margin: 0 0 2mm; font: bold 20pt/1.15 Arial, sans-serif; }
 .variant-answer-key p { color: #3c473e; margin: 0 0 6mm; font: 12pt/1.3 Georgia, 'Times New Roman', serif; }
