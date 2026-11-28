@@ -133,10 +133,14 @@ export function createTaskbookClient(transport: TaskbookTransport) {
   };
 }
 
+export function isUnavailableTaskLink(error: unknown): boolean {
+  return error instanceof CloudError && (error.status === 404 || error.status === 410 || error.code === 'invalid-token');
+}
+
 export function taskbookError(error: unknown): string {
   if (isAccountChange(error)) return 'Сеанс аккаунта изменился. Проверьте, в какой аккаунт вы вошли.';
+  if (isUnavailableTaskLink(error)) return 'Эта ссылка больше недоступна.';
   if (error instanceof CloudError) {
-    if (error.status === 404 || error.code === 'invalid-token') return 'Эта ссылка больше недоступна.';
     if (error.code === 'invalid-document') return 'Эту задачу нельзя открыть в данной версии приложения.';
     if (error.code === 'invalid-title') return 'Введите название задачи длиной от 1 до 160 знаков.';
     if (error.code === 'invalid-byline') return 'Имя автора должно содержать не более 100 знаков.';

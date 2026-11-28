@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Dialog } from '../app/ui';
 import { CloudError, isAccountChange, type Account } from '../cloud/client';
 import type { LessonDocument } from '../library/storage';
@@ -26,6 +26,7 @@ function recordStatus(task: OwnedTask): string {
 }
 
 export default function OwnerTaskbook({ client, document, onClose, onBack, onRequestSignIn }: OwnerProps) {
+  const withdrawalHint = useId();
   const [account, setAccount] = useState<Account | null>();
   const [checking, setChecking] = useState(true);
   const [page, setPage] = useState<TaskPage<OwnedTask>>();
@@ -47,6 +48,7 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
     const request = ++generation.current;
     setChecking(true);
     setError('');
+    setStatus('');
     try {
       const user = await client.account();
       if (request !== generation.current) return;
@@ -56,7 +58,6 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
         setReview(undefined);
         setLinkToken(undefined);
         setConfirmation(undefined);
-        setStatus('');
       }
       setAccount(user);
       const next = user ? await client.listOwned(user) : undefined;
@@ -191,7 +192,7 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
           <section className="taskbook-owner-section" aria-label="Ваши ссылки и публикации">
             {page?.items.length === 0 && <p>Здесь появятся созданные вами ссылки и публикации.</p>}
             {page && page.items.length > 0 && <ul className="taskbook-list">
-              {page.items.map(task => <li className="taskbook-record" key={task.token}>
+              {page.items.map((task, index) => <li className="taskbook-record" key={task.token}>
                 <strong>{task.title}</strong>
                 <span className="taskbook-meta">{recordStatus(task)}{task.byline && ' · ' + task.byline}</span>
                 <div className="taskbook-actions">
@@ -200,9 +201,13 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
                   {task.state === 'active' && task.kind === 'copy' && <button type="button" className="wb-secondary" disabled={busy}
                     onClick={() => setConfirmation({ action: 'revoke', task })}>Отозвать ссылку</button>}
                   {task.state === 'active' && task.kind === 'task' && <button type="button" className="wb-secondary" disabled={busy}
+                    aria-describedby={withdrawalHint + '-' + index}
                     onClick={() => setConfirmation({ action: 'withdraw', task })}>Убрать из задачника</button>}
                 </div>
-                {confirmation?.task.token === task.token && <section className="taskbook-preview" aria-label="Подтверждение">
+                {task.state === 'active' && task.kind === 'task' && <p id={withdrawalHint + '-' + index} className="taskbook-meta">
+                  После снятия с публикации прямая ссылка останется доступной.
+                </p>}
+                {task.state === 'active' && confirmation?.task.token === task.token && <section className="taskbook-preview" aria-label="Подтверждение">
                   <p>{confirmation.action === 'revoke' ? 'Копия станет недоступна по этой ссылке.' : 'Задача исчезнет из общего списка. Ссылка продолжит работать.'}</p>
                   <div className="taskbook-actions">
                     <button type="button" className="wb-secondary" disabled={busy} onClick={() => setConfirmation(undefined)}>Отмена</button>

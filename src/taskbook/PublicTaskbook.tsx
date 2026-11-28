@@ -5,7 +5,7 @@ import { generateStatement } from '../content/catalog';
 import { type LessonDocument, saveLesson } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
 import { openTaskCopy } from '../sharing/snapshot';
-import { type TaskbookClient, type TaskPage, type PublicTask, type TaskDetails, taskbookError } from './client';
+import { type TaskbookClient, type TaskPage, type PublicTask, type TaskDetails, isUnavailableTaskLink, taskbookError } from './client';
 import type { TaskLink } from './links';
 
 interface BrowseProps {
@@ -90,7 +90,7 @@ interface PreviewProps {
 
 export function PreviewTask({ client, target, document, onOpen, onClose, onBack }: PreviewProps) {
   const [record, setRecord] = useState<TaskDetails>();
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ message: string; unavailable?: boolean }>();
   const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(target !== 'invalid');
 
@@ -98,11 +98,13 @@ export function PreviewTask({ client, target, document, onOpen, onClose, onBack 
     if (target === 'invalid') return;
     let current = true;
     setRecord(undefined);
-    setError('');
+    setError(undefined);
     setLoading(true);
     void client.read(target).then(
       value => { if (current) setRecord(value); },
-      failure => { if (current) setError(taskbookError(failure)); },
+      failure => {
+        if (current) setError({ message: taskbookError(failure), unavailable: isUnavailableTaskLink(failure) });
+      },
     ).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [client, target, retry]);
@@ -114,16 +116,17 @@ export function PreviewTask({ client, target, document, onOpen, onClose, onBack 
       saveLesson(document);
       onOpen(copy);
     } catch (failure) {
-      setError(storageErrorMessage(failure));
+      setError({ message: storageErrorMessage(failure) });
     }
   }
 
   const snapshot = record?.snapshot;
+  const unavailable = target === 'invalid' || error?.unavailable;
+  const message = target === 'invalid' ? 'Эта ссылка больше недоступна.' : error?.message;
   return <Dialog title="Предпросмотр задачи" onClose={onClose} wide>
     <div className="taskbook-content" aria-busy={loading}>
-      {target === 'invalid' && <p role="alert" className="taskbook-error">Эта ссылка больше недоступна.</p>}
       {loading && <p role="status">Загружаем задачу…</p>}
-      {error && <p role="alert" className="taskbook-error">{error}</p>}
+      {message && <p role="alert" className="taskbook-error">{message}</p>}
       {snapshot && <article className="taskbook-preview" aria-label="Условие задачи">
         <p className="taskbook-meta">{environmentLabels[snapshot.lesson.scene.environment]}{record?.byline && ' · ' + record.byline}</p>
         <h3>{snapshot.lesson.title}</h3>
@@ -131,8 +134,9 @@ export function PreviewTask({ client, target, document, onOpen, onClose, onBack 
         {snapshot.notes?.length ? <p className="taskbook-meta">В копии доступны авторские записи.</p> : null}
       </article>}
       <div className="taskbook-actions">
-        {onBack && <button type="button" className="wb-secondary" onClick={onBack}>К списку задач</button>}
-        {error && !snapshot && <button type="button" className="wb-secondary" onClick={() => setRetry(n => n + 1)}>Повторить загрузку</button>}
+        {onBack && !unavailable && <button type="button" className="wb-secondary" onClick={onBack}>К списку задач</button>}
+        {unavailable && <button type="button" className="wb-secondary" aria-label="Закрыть предпросмотр" onClick={onClose}>Закрыть</button>}
+        {error && !unavailable && !snapshot && <button type="button" className="wb-secondary" onClick={() => setRetry(n => n + 1)}>Повторить загрузку</button>}
         {snapshot && <button type="button" className="wb-primary" onClick={openCopy}>Открыть копию</button>}
       </div>
     </div>
