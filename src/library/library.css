@@ -292,9 +292,14 @@
   }
 
   .lesson-library__collections:not(.lesson-library__sources) {
-    display: grid;
-    grid-template-columns: minmax(0, .9fr) minmax(0, 1.05fr) minmax(0, 1.45fr);
+    display: flex;
     gap: 6px;
+  }
+
+  .lesson-library__collections:not(.lesson-library__sources) > button {
+    flex: 1 0 auto;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .lesson-library__collections > button {
