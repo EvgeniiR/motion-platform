@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createCloudClient } from '../cloud/client';
+import { resolveStatement } from '../content/statementBindings';
 import type { Lesson } from '../domain/model';
 import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing/snapshot';
 import { solve } from '../solver/solve';
@@ -179,4 +180,62 @@ it('preserves retained work-run bookmarks privately and chooses a public version
   const publicOrphan = createTaskSnapshot(orphanedReference);
   expect(publicOrphan.version).toBe(4);
   expect(openTaskCopy(publicOrphan).statement).toEqual(work.statement);
+});
+
+
+it('versions a stored graph span while keeping generated and single-stage wording compatible', async () => {
+  const lesson = structuredClone(graph.lesson);
+  const boat = lesson.scene.actors[0];
+  boat.stages[1].start = { kind: 'time', minutes: '20' };
+  boat.stages.splice(1, 0, {
+    id: 'second-segment', start: { kind: 'time', minutes: '10' }, rate: boat.stages[0].rate,
+    graph: { quantity: 'position', from: '5', to: '8', endMinutes: '20' },
+  });
+  lesson.scene.duration = '20';
+  const options = { publicIllustrations: { sample: '1' } };
+  const generated = { ...graph, lesson, statement: undefined };
+  expect(serializeLessonDocument(generated).version).toBe(5);
+  expect(createTaskSnapshot(generated, options).version).toBe(4);
+  expect(createTaskSnapshot({ ...graph, lesson }, options).version).toBe(4);
+
+  const bound: LessonDocument = {
+    ...graph, lesson,
+    statement: { version: 1, nodes: [
+      { id: 'intro', kind: 'text', text: '  Read the complete graph.\n' },
+      { id: 'span', kind: 'reference', reference: {
+        kind: 'stage', field: 'graph', actorId: 'boat', stageId: 'segment', untilStageId: 'stop',
+      } },
+    ] },
+  };
+  const file = new File([await encodeLessonFile(bound).text()], 'graph-span.json');
+  const restored = await readLessonFile(file);
+  expect(restored).toEqual({ ...bound, version: 6 });
+  expect(() => decodeLessonDocument({ ...restored, version: 5 })).toThrow('version 6');
+  const statement = resolveStatement(restored);
+  expect(statement.text).toMatch(/0 мин, 2 км.*10 мин, 5 км.*20 мин, 8 км/s);
+  expect(statement.missing).toBe(0);
+
+  const snapshot = createTaskSnapshot(restored, options);
+  expect(snapshot.version).toBe(5);
+  expect(() => decodeTaskSnapshot({ ...snapshot, version: 4 })).toThrow('version 6');
+  const copy = openTaskCopy(snapshot);
+  expect(copy.version).toBe(6);
+  expect(copy.statement).toEqual(restored.statement);
+  expect(resolveStatement(copy).text).toBe(statement.text);
+  expect(solve(copy.lesson).answer).toBe('3,5 км');
+
+  boat.vessel = 'ship';
+  const artwork = openTaskCopy(createTaskSnapshot(generated, options));
+  expect(artwork.version).toBe(5);
+  expect(artwork.lesson.scene.actors[0].vessel).toBe('ship');
+  const both = openTaskCopy(createTaskSnapshot(bound, options));
+  expect(both.version).toBe(6);
+  expect(both.lesson.scene.actors[0].vessel).toBe('ship');
+
+  const missing = structuredClone(bound);
+  missing.lesson.scene.actors[0].stages[2].id = 'replaced-stop';
+  expect(serializeLessonDocument(missing).version).toBe(6);
+  const orphan = openTaskCopy(createTaskSnapshot(missing, options));
+  expect(orphan.statement).toEqual(bound.statement);
+  expect(resolveStatement(orphan).missing).toBe(1);
 });

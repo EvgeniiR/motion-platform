@@ -21,7 +21,7 @@ it('reads earlier Motion documents and preserves exact authored wording', async 
 it('distinguishes newer files and rejects public snapshots', () => {
   const envelope = { format: 'motion-lesson-file', version: 1, document: legacy };
   expect(() => decodeLessonFile({ ...envelope, version: 2 })).toThrow('более новой версии');
-  expect(() => decodeLessonFile({ ...envelope, document: { ...legacy, version: 6 } })).toThrow('более новой версии');
+  expect(() => decodeLessonFile({ ...envelope, document: { ...legacy, version: 7 } })).toThrow('более новой версии');
   expect(() => decodeLessonFile({ ...legacy, format: 'motion-task-snapshot' })).toThrow('Выберите файл урока');
 });
 

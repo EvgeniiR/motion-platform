@@ -167,7 +167,7 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
   const required = requiredLessonDocumentVersion({ lesson, statement, notes });
   const routeArtwork = lesson.scene.landmarks.some(mark => mark.appearance !== undefined)
     || lesson.scene.actors.some(vesselStyle);
-  const semanticVersion = routeArtwork ? 5 as const : required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
+  const semanticVersion = routeArtwork || required === 6 ? 5 as const : required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
   const statementContent = statement === undefined
     ? { version: semanticVersion ?? 1 as const, ...(statementOverride === undefined ? {} : { statementOverride }) }
     : { version: semanticVersion ?? 2 as const, statement };

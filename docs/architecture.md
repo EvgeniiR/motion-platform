@@ -323,8 +323,9 @@ draft is saved. Version 2 documents include structured notebook steps and option
 wording. Version 3 requires typed statement nodes. The reader upgrades version 1 text steps on
 load. Version 4 carries event facts or typed references to them. Version 5 carries graph givens,
 independent work comparisons, their typed references, or notebook bookmarks scoped to a work run.
-Versions 4 and 5 support generated wording, plain authored wording, and linked statement nodes.
-Private writers choose the earliest compatible version, including when a reference or bookmark
+Version 6 is required when an authored graph reference stores both the starting stage and
+the first stage after the graph group. Generated wording and older single-stage references keep their earlier
+versions. Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Older readers preserve the draft and notebook when they encounter
 a newer version. Playback and automatic solution disclosure are kept in memory.
 
@@ -377,8 +378,10 @@ server validates the same public shape independently. Snapshot version 1 carries
 wording. Version 2 carries typed statement nodes and opens as a version 3 document. Version 3
 carries event facts or typed references to them and opens as a version 4 document. Snapshot
 version 4 carries graph givens, independent work comparisons, or their typed references and
-opens as a version 5 document. Public version selection uses the projected notebook, whose
-entries carry no work-run playback anchors. Earlier snapshots retain their shape and original
+opens as a version 5 document. Snapshot version 5 covers grouped authored graph references and
+optional route artwork. A recipient's private document uses the version required by its content.
+Public version selection uses the projected notebook, whose entries carry no work-run playback
+anchors. Earlier snapshots retain their shape and original
 tokens.
 `src/sharing/PublishPreview.tsx` displays
 the snapshot before the teacher creates a link or publication. It resolves the scene from the

@@ -6,7 +6,7 @@ import { decodeNotebook, type NotebookStep } from '../notebook/model';
 
 export type { NotebookStep } from '../notebook/model';
 
-const lessonDocumentVersions = [1, 2, 3, 4, 5] as const;
+const lessonDocumentVersions = [1, 2, 3, 4, 5, 6] as const;
 export const LATEST_LESSON_DOCUMENT_VERSION = Math.max(...lessonDocumentVersions);
 
 export interface LessonDocument {
@@ -70,7 +70,11 @@ function isLessonDocumentVersion(value: unknown): value is LessonDocument['versi
 /** The earliest wire version that understands all the teaching data in this document. */
 export function requiredLessonDocumentVersion({
   lesson, statement, notes,
-}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes'>): 2 | 3 | 4 | 5 {
+}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes'>): 2 | 3 | 4 | 5 | 6 {
+  if (statement?.nodes.some(node => node.kind === 'reference'
+    && node.reference.kind === 'stage' && node.reference.field === 'graph' && node.reference.untilStageId !== undefined)) {
+    return 6;
+  }
   const hasGraph = lesson.scene.actors.some(actor => actor.stages.some(stage => stage.graph !== undefined));
   const hasNewReference = statement?.nodes.some(node => {
     if (node.kind !== 'reference') return false;
