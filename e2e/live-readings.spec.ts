@@ -20,7 +20,7 @@ test('playing keeps one selected live reading and a recorded observation uses th
 
   const second = graph.locator('.mv-reading[data-series="second"]')
   await second.click()
-  await ruler.getByRole('combobox', { name: 'Темп показа, минут за секунду' }).selectOption('30')
+  await ruler.getByRole('combobox', { name: 'Темп показа, минут за секунду' }).selectOption('5')
   await ruler.getByRole('button', { name: 'Воспроизвести', exact: true }).click()
   await expect(scene).toHaveAttribute('data-playing', 'true')
   await expect(current).toHaveCount(1)
