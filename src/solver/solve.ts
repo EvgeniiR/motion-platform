@@ -106,16 +106,19 @@ function branch(problem: Problem, depth = 0): Solution {
     if (!viable.length) return { status: 'inconsistent', answer: 'Ни один корень не удовлетворяет исходным данным.', steps };
     for (const witness of viable) {
       steps.push({ title: 'Проверяем допустимый корень', body: witness.conditions + '.' });
-      steps.push(...witness.result.steps);
+      steps.push(...witness.result.steps.map(step => {
+        if (!step.moment || viable.every(w => w.result.steps.some(s => JSON.stringify(s.moment) === JSON.stringify(step.moment)))) return step;
+        const {moment, ...text} = step;
+        return text;
+      }));
     }
     const first = viable[0].result;
-    // Distinct admissible roots can give the same elapsed time but different
-    // entry instants or endpoint coordinates. Only common evidence is seekable.
-    if (first.evidence?.kind === 'trainPassage' &&
-        viable.some(w => JSON.stringify(w.result.evidence) !== JSON.stringify(first.evidence))) {
-      return {status: first.status, answer: first.answer, steps};
-    }
-    return { ...first, steps };
+    // A common numerical answer can have different scene times or coordinates.
+    const {evidence, moment, ...answer} = first;
+    return {...answer, steps,
+      ...(evidence && viable.every(w => JSON.stringify(w.result.evidence) === JSON.stringify(evidence)) && {evidence}),
+      ...(moment && viable.every(w => JSON.stringify(w.result.moment) === JSON.stringify(moment)) && {moment}),
+    };
   } catch (error) {
     return diagnose(error);
   }

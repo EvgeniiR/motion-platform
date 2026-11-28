@@ -10,9 +10,9 @@ where a quantity is used and edit its original value. The statement follows thos
 The animation, graph and table share a time cursor. Graph and table observations can become
 givens.
 
-Open a worked explanation from the statement and read one step at a time alongside the
-scene, or browse all steps. Compare a table of stages with a graph where both methods
-are supported. Use **Вид** to choose a theme and reading size for the current device.
+Open the complete worked solution from the statement, or use **По шагам** to discuss
+one step at a time and reveal the answer when the class is ready. A step can take the scene
+to its exact time. Compare the table and graph where both methods are supported. Use **Вид** to choose a theme and reading size for the current device.
 The notebook stays editable throughout, including for questions beyond the solver's coverage.
 
 The app keeps a current draft and named versions in the browser. Built-in problems include a

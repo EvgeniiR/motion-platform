@@ -8,23 +8,36 @@ import { VerifiedFigure } from './SolutionMethods'
 import { Icon } from './ui'
 import './classroomProof.css'
 
-const methodNames = {steps:'По действиям', table:'Таблица', graph:'График'}
-function StepBody({body}: {body:string}) {
-  return <div className="cp-step-body">{body.split(/(?<=[.!?])\s+/u).map((line,i) =>
-    <p key={i} className={line.includes('=') ? 'cp-math' : undefined}>{line}</p>)}</div>
+const methodNames: Record<ProofMethod,string> = {whole:'Целиком', steps:'По шагам', table:'Таблица', graph:'График'}
+
+function SceneCue({moment, show, compact = false}: {moment:ProofMoment; show:(moment:ProofMoment) => void; compact?:boolean}) {
+  const time = exact(q(moment.minutes)) + ' мин'
+  return <button type="button" className="cp-replay" title={moment.caption}
+    aria-label={'Показать на сцене · ' + time + ' · ' + moment.caption} onClick={() => show(moment)}>
+    {!compact && <Icon name="compass" size={18}/>}
+    {compact ? <>{moment.caption} · <strong>{time}</strong></> : <>Показать на сцене · <strong>{time}</strong></>}
+  </button>
 }
 
 export function ClassroomProof({reading, read, headingRef, duration, custom, onClose, onNotes, onSeekMoment}: {
   reading: NonNullable<Automatic['visible']>; read: Automatic['read']; headingRef: Ref<HTMLHeadingElement>
   duration: string; custom: boolean; onClose: () => void; onNotes: () => void; onSeekMoment?: (moment: ProofMoment) => void
 }) {
-  const {result,step,method,overview,wide} = reading
-  const {steps,moment} = result
+  const {result,step,method,wide,answerVisible} = reading
+  const {steps} = result
   const current = steps[step]
   const content = useRef<HTMLElement>(null)
   const evidence = result.status === 'solved' ? result.evidence : undefined
+  const guided = method === 'steps'
+  const check = result.status !== 'solved' && result.status !== 'unreachable'
+  const showAnswer = !guided || answerVisible || check
+  const moments = new Map<string,ProofMoment>()
+  for (const entry of steps) {
+    if (entry.moment && !moments.has(entry.moment.minutes)) moments.set(entry.moment.minutes, entry.moment)
+  }
+  if (result.moment) moments.set(result.moment.minutes, result.moment)
   function showStep(index: number) {
-    read({step:index,method:'steps',overview:false})
+    read({step:index,method:'steps'})
     requestAnimationFrame(() => {
       const article = content.current
       if (!article) return
@@ -37,12 +50,11 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
     if ((event.target as HTMLElement).closest('[role=dialog],dialog,[popover]')) return
     if (event.key === 'Escape' && !event.defaultPrevented) {
       event.preventDefault()
-      if (overview) showStep(step)
-      else onClose()
+      onClose()
       return
     }
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented ||
-      method !== 'steps' || overview || !steps.length || (event.target as HTMLElement).closest('[popover],input,select,textarea')) return
+      !guided || !steps.length || (event.target as HTMLElement).closest('input,select,textarea')) return
     let target = step
     if (event.key === 'ArrowLeft') target = Math.max(0,step-1)
     else if (event.key === 'ArrowRight') target = Math.min(steps.length-1,step+1)
@@ -54,36 +66,42 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
   }
   return <section className="wb-card wb-analysis wb-proof-classroom" aria-label="Автоматический разбор" onKeyDown={keydown}>
     <header className="cp-header"><div className="cp-heading"><Icon name="bulb" size={24}/><h2 ref={headingRef} tabIndex={-1}>Разбор задачи</h2></div>
-      <div className="cp-utilities"><DisplayPreferencesButton/><button type="button" className="wb-icon cp-width" aria-label={wide ? 'Свернуть разбор' : 'Развернуть разбор'} title={wide ? 'Свернуть разбор' : 'Развернуть разбор'} aria-pressed={wide}
-        onClick={() => read({wide:!wide})}><Icon name={wide ? 'collapse' : 'expand'}/></button>
+      <div className="cp-methods" role="group" aria-label="Способ решения">{(Object.keys(methodNames) as ProofMethod[])
+        .filter(id => id === 'whole' || (id === 'steps' && (steps.length > 1 || guided)) || (id === 'table' && evidence) ||
+          (id === 'graph' && evidence && evidence.kind !== 'trainPassage' && evidence.rows.length > 1))
+        .map(id => <button type="button" key={id} aria-pressed={method === id}
+          onClick={() => id === 'steps' ? showStep(step) : read({method:id})}>{methodNames[id]}</button>)}</div>
+      <div className="cp-utilities"><DisplayPreferencesButton/>{guided && <button type="button" className="wb-icon cp-width" aria-label={wide ? 'Свернуть разбор' : 'Развернуть разбор'} title={wide ? 'Свернуть разбор' : 'Развернуть разбор'} aria-pressed={wide}
+        onClick={() => read({wide:!wide})}><Icon name={wide ? 'collapse' : 'expand'}/></button>}
       <button type="button" className="cp-hide" onClick={onClose}>Скрыть</button></div>
     </header>
     {custom && <AuthoredTextNotice/>}
-    {evidence && <div className="cp-methods" role="group" aria-label="Способ решения">{(Object.keys(methodNames) as ProofMethod[])
-      .filter(id => id !== 'graph' || evidence.kind !== 'trainPassage').map(id => <button type="button" key={id}
-        aria-pressed={method === id} onClick={() => read({method:id})}>{methodNames[id]}</button>)}</div>}
-    {method === 'steps' && current && <>
+    {method === 'whole' && <ol className={steps.length >= 3 && steps.length <= 6 ? 'cp-whole cp-whole-short' : 'cp-whole'} aria-label="Все шаги решения">{steps.map((entry,i) =>
+      <li key={i}><article aria-label={'Шаг ' + (i+1)}><h3><span aria-hidden="true">{i+1}.</span> {entry.title}</h3><p>{entry.body}</p></article></li>)}</ol>}
+    {guided && current && <>
       <div className="cp-nav" role="group" aria-label="Навигация по шагам">
-        <button type="button" className="cp-prev" aria-label="Предыдущий шаг" disabled={step === 0} onClick={() => showStep(step-1)}><span aria-hidden="true">←</span></button>
-        <button className="cp-progress" type="button" aria-label="Все шаги" aria-expanded={overview} onClick={() => read({overview:!overview})}>
-          Шаг {step+1} из {steps.length}<span className="cp-overview-label">{overview ? 'К шагу' : 'Все шаги'}</span>
-        </button>
+        <button type="button" className="cp-prev" aria-label="Предыдущий шаг" disabled={step === 0} onClick={() => showStep(step-1)}>←</button>
+        <label className="cp-progress"><select aria-label="Перейти к шагу" value={step} onChange={event => showStep(Number(event.target.value))}>
+          {steps.map((entry,i) => <option key={i} value={i}>Шаг {i+1} из {steps.length} · {entry.title}</option>)}</select></label>
         <button className="cp-next" type="button" aria-label="Следующий шаг" disabled={step === steps.length-1} onClick={() => showStep(step+1)}>Далее <span aria-hidden="true">→</span></button>
       </div>
-      {overview ? <ol className="cp-overview" aria-label="Все шаги решения">{steps.map((entry,i) =>
-        <li key={i}><button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => showStep(i)}>
-          <span className="cp-step-number">{i+1}</span><span><strong>{entry.title}</strong><span>{entry.body}</span></span></button></li>)}</ol> :
-        <article className="cp-step" tabIndex={-1} ref={content} aria-label={'Шаг '+(step+1)} aria-live="polite">
-          <h3>{current.title}</h3><StepBody body={current.body}/>
-        </article>}
+      <article className="cp-step" tabIndex={-1} ref={content} aria-label={'Шаг '+(step+1)} aria-live="polite">
+        <h3>{current.title}</h3><div className="cp-step-body">{current.body.split(/(?<=[.!?])\s+/u).map((line,i) =>
+          <p key={i} className={line.includes('=') ? 'cp-math' : undefined}>{line}</p>)}</div>
+        {current.moment && onSeekMoment && <SceneCue moment={current.moment} show={onSeekMoment}/>}
+      </article>
     </>}
-    {method !== 'steps' && <VerifiedFigure method={method} result={result} duration={duration} onReplayProof={onSeekMoment}/>}
-    <footer className="cp-footer"><div className="cp-answer">
-      <h3>{result.status === 'solved' || result.status === 'unreachable' ? 'Ответ' : 'Результат проверки'}</h3>
-      <p data-testid="solver-answer">{result.answer}</p></div>
-      <div className="cp-actions">{moment && onSeekMoment && <button type="button" className="cp-replay" aria-label="Показать момент на сцене"
-        onClick={() => onSeekMoment(moment)}><Icon name="compass" size={19}/><span>Показать момент на сцене</span><strong>{exact(q(moment.minutes))} мин</strong></button>}
-        <button type="button" className="cp-notes" onClick={onNotes}><Icon name="notes" size={17}/>Своё решение</button></div>
+    {(method === 'table' || method === 'graph') && <VerifiedFigure method={method} result={result} duration={duration} onReplayProof={onSeekMoment}/>}
+    <footer className="cp-footer">
+      {showAnswer && <div className="cp-answer"><h3>{check ? 'Результат проверки' : 'Ответ'}</h3><p data-testid="solver-answer">{result.answer}</p></div>}
+      <div className="cp-actions">
+        {guided && !check && <button type="button" className="cp-hide-answer" aria-expanded={answerVisible}
+          onClick={() => read({answerVisible:!answerVisible})}>{answerVisible ? 'Скрыть ответ' : 'Показать ответ'}</button>}
+        {method === 'whole' && moments.size > 0 && onSeekMoment && <div className="cp-moments" role="group" aria-label="Показать на сцене">
+          <span>Показать на сцене</span>{Array.from(moments.values(), moment => <SceneCue key={moment.minutes} moment={moment} show={onSeekMoment} compact/>)}
+        </div>}
+        <button type="button" className="cp-notes" onClick={onNotes}><Icon name="notes" size={17}/>Своё решение</button>
+      </div>
     </footer>
   </section>
 }

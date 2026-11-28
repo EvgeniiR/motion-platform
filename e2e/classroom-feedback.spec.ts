@@ -13,7 +13,7 @@ function solveEntry(page: Page) {
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('a fresh classroom sees the statement and can open the first worked step in one click', async ({ page }) => {
+test('a fresh classroom sees the statement and can open the complete worked solution in one click', async ({ page }) => {
   await page.goto('/motion/')
   await expect(page.getByRole('heading', { name: 'Условие задачи', exact: true })).toBeInViewport()
   await expect(solveEntry(page)).toBeInViewport({ ratio: 1 })
@@ -26,9 +26,8 @@ test('a fresh classroom sees the statement and can open the first worked step in
   const step = proof.getByRole('article', { name: 'Шаг 1', exact: true })
   await expect(step.getByRole('heading', { name: 'Начало этапа', exact: true })).toBeVisible()
   await capture(page, 'solver-direct-proof-desktop')
-  await proof.getByRole('button', { name: 'Все шаги', exact: true }).click()
   const overview = proof.getByRole('list', { name: 'Все шаги решения' })
-  await expect(overview.getByText('Относительная скорость', { exact: true })).toBeVisible()
+  await expect(overview.getByRole('heading', { name:'Относительная скорость', exact:true })).toBeVisible()
   await proof.getByRole('button', { name: 'Своё решение', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Своё решение', exact: true })).toBeVisible()
 })

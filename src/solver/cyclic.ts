@@ -58,7 +58,7 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     if (shorter.cmp(0) === 0) configuration = hands ? 'стрелки совпадают' : 'участники находятся в одной точке';
     const excluded = start.cmp(after) === 0 && shorter.cmp(separation) === 0
       ? ' Этот момент не входит в счёт, потому что в вопросе сказано «после».' : '';
-    steps.push({ title: 'Начальное положение на этапе', body: moment + ' ' + configuration + '.' + excluded });
+    steps.push({ title: 'Начальное положение на этапе', moment:{minutes:start.toString(), caption:'Начальное положение на этапе'}, body: moment + ' ' + configuration + '.' + excluded });
     const firstRate = label(first.rate.times(scale), problem);
     const secondRate = label(second.rate.times(scale), problem);
     const operand = (text: string) => /[ +−×/]|^-/u.test(text) ? '(' + text + ')' : text;
@@ -119,9 +119,10 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     const duration = magnitude(distance) + ' ÷ ' + operand(magnitude(speed.abs())) + (perHour ? ' × 60' : '') + ' = ' + format(wait) + ' мин.';
     const fromStart = start.cmp(0) === 0 ? '' : ' От начала прошло ' + format(start) + ' + ' + format(wait) + ' = ' + format(time) + ' мин.';
     const speedMagnitude = speed.cmp(0) < 0 ? 'Для времени берём модуль относительной скорости ' + magnitude(speed.abs()) + rateUnit + '. ' : '';
-    steps.push({ title: 'Время от начала', body: speedMagnitude + duration + fromStart });
+    const finalMoment = {minutes:time.toString(), caption:event + (ordinal > 1 ? ' № ' + ordinal : '')};
+    steps.push({ title: 'Время от начала', moment:finalMoment, body: speedMagnitude + duration + fromStart });
     return { status: 'solved', answer: format(time) + ' мин от начала', steps,
-      moment: {minutes:time.toString(), caption:event + (ordinal > 1 ? ' № ' + ordinal : '')} };
+      moment: finalMoment };
   }
   return { status: 'unreachable', answer: 'Момент № ' + ordinal + ' при заданном движении не наступит.', steps };
 }
