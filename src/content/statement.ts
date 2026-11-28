@@ -6,7 +6,7 @@ import {
   type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage,
 } from '../domain/model'
 import { isMeasuredTrain } from '../domain/train'
-import type { Rational } from '../domain/rational'
+import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
 import { resolveStatementAtom, resolveStatementQuantity, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
 
@@ -410,9 +410,14 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         const unitSuffix = unit ? phrase` (${bind({ kind: 'parameter', paramId: entry.id, field: 'unit' }, unit)})` : ''
         if (scene.environment === 'river' && lesson.eventFacts?.length) {
           const usesTarget = (value?: Scalar) => typeof value === 'object' && 'param' in value && value.param === entry.id
-          if (usesTarget(scene.current)) return phrase`Найдите скорость течения ${parameterLabel(entry)}${unitSuffix}.`
+          const lower = parameterDomain(entry)?.min
+          const magnitude = entry.given ? q(entry.value).cmp(0) >= 0 : lower !== undefined && q(lower).cmp(0) >= 0
+          if (usesTarget(scene.current)) {
+            const quantity = magnitude ? 'скорость течения' : 'направленную скорость течения'
+            return phrase`Найдите ${quantity} ${parameterLabel(entry)}${unitSuffix}.`
+          }
           const boats = scene.actors.filter(a => a.glyph === 'boat' && a.stages.some(stage => usesTarget(stage.rate)))
-          if (boats.length === 1) return phrase`Найдите собственную скорость ${eventActorName(boats[0])} ${parameterLabel(entry)}${unitSuffix}.`
+          if (magnitude && boats.length === 1) return phrase`Найдите собственную скорость ${eventActorName(boats[0])} ${parameterLabel(entry)}${unitSuffix}.`
         }
         const train = scene.actors.find(subject => subject.glyph === 'train' &&
           subject.length && typeof subject.length === 'object' && 'param' in subject.length && subject.length.param === entry.id)

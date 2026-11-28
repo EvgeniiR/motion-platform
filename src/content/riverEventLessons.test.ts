@@ -32,6 +32,13 @@ describe('observed river return lessons', () => {
       expect(solve(lesson)).toMatchObject({status:'solved', answer:newSpeed + ' км/ч'})
     })
 
+  it('asks for a signed current when the direction is no longer specified', () => {
+    const lesson = original('river-current-from-return')
+    delete lesson.parameters.find(p => p.id === 'current')!.domain
+    expect(generateStatement(lesson)).toContain('Найдите направленную скорость течения c')
+    expect(solve(lesson).status).toBe('underdetermined')
+  })
+
   it('keeps the event itself bound in a public copy as actors, marks and measurements change', () => {
     const lesson = original('river-boat-from-raft')
     const doc = openTaskCopy(createTaskSnapshot({version: 3, lesson, notes: [], statement: {
