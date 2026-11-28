@@ -1,3 +1,4 @@
+import { eventActorName, eventStages } from './eventStage'
 import { conventionalClockStart } from '../domain/clock'
 import { isAccumulation, parameterIds, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -13,6 +14,7 @@ export type StatementReference =
   | { kind: 'scene'; field: 'extent' | 'initialStock' }
   | { kind: 'scene'; field: 'current'; absolute?: true }
   | { kind: 'clockStart' }
+  | { kind: 'eventFact'; factId: string }
   | { kind: 'relation'; relationId: string }
   | { kind: 'question' }
 
@@ -121,6 +123,9 @@ function readReference(input: unknown): StatementReference {
     case 'clockStart':
       exactKeys(ref, ['kind'])
       return { kind }
+    case 'eventFact':
+      exactKeys(ref, ['kind', 'factId'])
+      return {kind, factId: readId(ref.factId)}
     case 'relation':
       exactKeys(ref, ['kind', 'relationId'])
       return { kind, relationId: readId(ref.relationId) }
@@ -270,6 +275,24 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       const clock = conventionalClockStart(lesson)
       return clock === undefined ? missing : resolved(clock)
     }
+    case 'eventFact': {
+      const fact = lesson.eventFacts?.find(entry => entry.id === ref.factId)
+      if (!fact) return missing
+      const stages = eventStages(lesson)
+      const onset = (id: string) => stages.find(stage => stage.stageId === id)?.description
+      if (fact.kind === 'elapsed') {
+        const from = onset(fact.fromStageId)
+        const to = onset(fact.toStageId)
+        const amount = resolveStatementQuantity(lesson, fact.minutes, 'min')
+        if (!from || !to || amount.status === 'missing') return missing
+        return {...amount, text: 'От ' + from + ' до ' + to + ' прошло ' + amount.text + '.'}
+      }
+      const to = onset(fact.stageId)
+      const actor = lesson.scene.actors.find(actor => actor.id === fact.actorId)
+      const amount = resolveStatementQuantity(lesson, fact.distance, lesson.scene.unit)
+      if (!to || !actor || amount.status === 'missing') return missing
+      return {...amount, text: 'К моменту ' + to + ' путь ' + eventActorName(actor) + ' составил ' + amount.text + '.'}
+    }
     case 'relation': {
       const relation = lesson.relations?.find(({ id }) => id === ref.relationId)
       if (!relation) return missing
@@ -338,6 +361,10 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
   if (conventionalClockStart(lesson) !== undefined) append('Сцена', 'Начальное время на часах', { kind: 'clockStart' })
   lesson.relations?.forEach(({ id: relationId }, index) => {
     append('Равенства', 'Равенство ' + (index + 1), { kind: 'relation', relationId })
+  })
+  lesson.eventFacts?.forEach((fact, index) => {
+    append('Данные о событиях', (index + 1) + '. ' + (fact.kind === 'elapsed' ? 'Время между событиями' : 'Путь к событию'),
+      {kind: 'eventFact', factId: fact.id})
   })
   append('Задача', 'Вопрос задачи', { kind: 'question' })
   return result
