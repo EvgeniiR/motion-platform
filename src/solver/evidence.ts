@@ -1,6 +1,9 @@
 import type { Rational } from '../domain/rational'
 
+import type { WorkRun } from '../domain/model'
+
 export interface ProofMoment {
+  workRun?: WorkRun
   minutes: string
   caption: string
   markId?: string

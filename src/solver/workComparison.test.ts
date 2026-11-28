@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest'
+import { type Lesson, type WorkComparisonFact, type WorkRun } from '../domain/model'
+import { validateLesson } from '../domain/validation'
+import { resolveScene } from './sceneInference'
+import { solve } from './solve'
+import { analyzeWorkComparison } from './workComparison'
+
+const completion = (run: WorkRun, value: string, unit: 'min' | 'h' = 'min'): WorkComparisonFact =>
+  ({id: run, kind: 'completion', run, value, unit})
+const difference = (value: string, longer: 'first'|'second' = 'second'): WorkComparisonFact =>
+  ({id: 'gap', kind: 'difference', value, unit: 'min', longer})
+function example(facts: WorkComparisonFact[], questionRun: WorkRun = 'second', tank = true): Lesson {
+  return {id: 'example', title: 'Три опыта', parameters: [],
+    scene: {environment: tank ? 'tank' : 'work', unit: tank ? 'L' : 'item', period: tank ? 'minute' : 'hour',
+      extent: tank ? '120' : '90', initialStock: '0', duration: '10', landmarks: [],
+      actors: ['a', 'b'].map(id => ({id, name: id, color: '#345678', glyph: tank ? 'inlet' : 'worker', stages: [], initial: '0'}))},
+    question: {kind: 'stockTarget', target: tank ? '120' : '90'}, workComparison: {actorIds: ['a', 'b'], questionRun, facts}}
+}
+function display(lesson: Lesson, run: WorkRun) {
+  const result = resolveScene(lesson, run)
+  if (result.kind !== 'absolute') throw new Error(result.kind)
+  return result
+}
+const inverse = () => example([completion('first', '4/5', 'h'), completion('together', '30')])
+
+describe('independent constant-rate experiments with a common quantity', () => {
+  it('infers the second inlet and compiles each local clock through first completion', () => {
+    const lesson = inverse()
+    expect(solve(lesson)).toMatchObject({status: 'solved', answer: '80 мин', moment: {minutes: '80', workRun: 'second'}})
+    for (const [run, duration, stock] of [['first', '48', '30'], ['second', '80', '18'], ['together', '30', '48']] as const) {
+      const {simulation} = display(lesson, run)
+      expect(simulation.duration.toString()).toBe(duration)
+      expect(simulation.stateAt(0).stock?.toString()).toBe('0')
+      expect(simulation.stateAt(12).stock?.toString()).toBe(stock)
+      expect(simulation.stateAt(duration).stock?.toString()).toBe('120')
+    }
+    lesson.workComparison!.facts[1].value = '24'
+    expect(solve(lesson).answer).toBe('48 мин')
+  })
+
+  it('uses named participants after reordering the base actors', () => {
+    const lesson = inverse()
+    lesson.scene.actors.reverse()
+    expect(display(lesson, 'first').lesson.scene.actors.map(actor => actor.id)).toEqual(['a'])
+    expect(display(lesson, 'second').lesson.scene.actors.map(actor => actor.id)).toEqual(['b'])
+  })
+
+  it('uses percent stock when no physical capacity is supplied', () => {
+    const lesson = inverse()
+    lesson.scene.unit = '%'
+    lesson.scene.extent = '100'
+    lesson.question = {kind: 'stockTarget', target: '100'}
+    for (const [run, at12] of [['first','25'], ['second','15'], ['together','40']] as const)
+      expect(display(lesson, run).simulation.stateAt(12).stock?.toString()).toBe(at12)
+    expect(solve(lesson).steps.map(s => s.body).join(' ')).toContain('%/мин')
+  })
+
+  it('adds known solo workshop rates for a common order and preserves a nonzero starting stock', () => {
+    const lesson = example([completion('first','7.5','h'), completion('second','5','h')], 'together', false)
+    const pair = () => display(lesson, 'together').simulation
+    expect(solve(lesson)).toMatchObject({answer: '3 ч', moment: {minutes: '180', workRun: 'together'}})
+    const half = pair().stateAt(90)
+    expect(half.actors.map(a => a.distance.toString())).toEqual(['18','27'])
+    expect(half.stock?.toString()).toBe('45')
+    lesson.scene.extent = '180'
+    lesson.question = {kind: 'stockTarget', target: '180'}
+    expect(pair().stateAt(90).stock?.toString()).toBe('90')
+    lesson.scene.initialStock = '90'
+    expect(pair().stateAt(0).stock?.toString()).toBe('90')
+    expect(pair().stateAt(90).stock?.toString()).toBe('135')
+    expect(pair().duration.toString()).toBe('180')
+  })
+
+  it('uses the rational-equation solver and excludes the negative duration in either direction', () => {
+    for (const longer of ['first','second'] as const) {
+      const lesson = example([completion('together','20'), difference('42',longer)], longer)
+      const result = solve(lesson)
+      expect(result).toMatchObject({status:'solved', answer:'70 мин'})
+      expect(result.steps.some(step => step.body.includes('30 мин не подходит'))).toBe(true)
+      expect(display(lesson, longer === 'first' ? 'second' : 'first').simulation.duration.toString()).toBe('28')
+      expect(display(lesson, 'together').simulation.stateAt(10).stock?.toString()).toBe('60')
+    }
+    expect(solve(example([completion('together','20'),difference('0')])).answer).toBe('40 мин')
+  })
+
+  it('derives one duration from the other and a directed difference', () => {
+    expect(solve(example([completion('first','28'),difference('42')])).answer).toBe('70 мин')
+    expect(solve(example([completion('first','70'),difference('42','first')])).answer).toBe('28 мин')
+  })
+
+  it('draws a proven sum independently of whether the individual rates are known', () => {
+    const lesson = example([completion('together','30')])
+    expect(solve(lesson).status).toBe('underdetermined')
+    expect(resolveScene(lesson, 'first').kind).toBe('underdetermined')
+    const {lesson: joint, simulation} = display(lesson,'together')
+    expect(joint.scene.actors.map(a => a.name)).toEqual(['Обе трубы'])
+    expect(simulation.stateAt(12).stock?.toString()).toBe('48')
+    lesson.workComparison!.questionRun = 'together'
+    expect(solve(lesson).answer).toBe('30 мин')
+    const empty = example([difference('17')])
+    expect(solve(empty).status).toBe('underdetermined')
+    expect(analyzeWorkComparison(empty).rates).toEqual({})
+  })
+
+  it('keeps the aggregate even when the solo times require irrational roots', () => {
+    const lesson = example([completion('together','20'), difference('2')])
+    expect(solve(lesson).status).toBe('unsupported')
+    expect(resolveScene(lesson,'first').kind).toBe('unsupported')
+    expect(display(lesson,'together').simulation.duration.toString()).toBe('20')
+  })
+
+  it.each([
+    [completion('first','30'), completion('together','30')],
+    [completion('first','30'), completion('together','40')],
+    [completion('second','0')],
+    [completion('second','-3')],
+    [completion('first','20'), difference('21','first')],
+    [completion('first','48'), completion('second','80'), completion('together','24')],
+    [completion('first','48'), completion('second','80'), difference('33')],
+    [difference('-1')],
+  ])('rejects incompatible times or nonpositive inferred contributions (%j)', (...facts) => {
+    const lesson = example(facts)
+    expect(solve(lesson).status).toBe('inconsistent')
+    expect(resolveScene(lesson,'together').kind).toBe('inconsistent')
+  })
+
+  it('requires a reachable positive change and isolated durable actor references', () => {
+    const lesson = inverse()
+    for (const target of ['0','130']) {
+      lesson.question = {kind:'stockTarget', target}
+      expect(solve(lesson).status).toBe('inconsistent')
+    }
+    lesson.workComparison!.actorIds = ['a','removed']
+    expect(() => validateLesson(lesson)).toThrow()
+    lesson.workComparison!.actorIds = ['a','b']
+    lesson.scene.actors[1].glyph = 'outlet'
+    expect(() => validateLesson(lesson)).toThrow()
+    lesson.scene.actors[1].glyph = 'inlet'
+    lesson.observations = [{id:'ambiguous', quantity:{kind:'stock'}, minutes:'0', value:'0'}]
+    expect(() => validateLesson(lesson)).toThrow()
+  })
+})

@@ -1,8 +1,9 @@
-import type { Lesson, Scene } from '../domain/model'
+import type { Lesson, Scene, WorkRun } from '../domain/model'
 import { illustrationIssues } from '../domain/illustration'
 import { compileScene, type Simulation } from '../domain/simulation'
 import { DomainError } from '../domain/validation'
 import { Contradiction, project, rawParameter, type Problem, Unproved } from './facts'
+import { analyzeWorkComparison, comparisonScene } from './workComparison'
 import { premises } from './intervals'
 import { assignments, checkedInstance } from './instances'
 import { bindCandidate, reduceGivens } from './relations'
@@ -71,7 +72,7 @@ const unresolved = (): SceneResolution => ({kind:'unsupported', reason:'По э�
  * assignments establish existence or disprove uniqueness; only a symbolic
  * projection shared by every admissible branch may be shown automatically.
  */
-export function resolveScene(lesson: Lesson): SceneResolution {
+export function resolveScene(lesson: Lesson, run?: WorkRun): SceneResolution {
   const families: Family[] = []
   const witnessSignatures = new Set<string>()
   let uncertainBranch = false
@@ -122,6 +123,14 @@ export function resolveScene(lesson: Lesson): SceneResolution {
   }
 
   try {
+    if (lesson.workComparison) {
+      const analysis = analyzeWorkComparison(lesson)
+      const scene = comparisonScene(lesson, run ?? lesson.workComparison.questionRun, analysis)
+      if (!scene) return analysis.limitation ? {kind: 'unsupported', reason: analysis.limitation.message} :
+        {kind: 'underdetermined', reason: 'Для этого опыта возможны разные производительности.'}
+      const display = displayLesson(lesson, scene, true)
+      return {kind: 'absolute', lesson: display, simulation: compileScene(display), inferred: {}}
+    }
     if (lesson.parameters.every(p => p.given)) {
       const simulation = compileScene({...lesson, question:{kind:'custom',text:''}})
       return illustrationIssues(lesson, simulation).length ? inconsistent() :
