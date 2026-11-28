@@ -1,0 +1,197 @@
+import { DomainError } from './errors'
+import { isAccumulation, isCyclic, minutesPerPeriod, resolveScalar, shoreRate, type Lesson, type Scalar } from './model'
+import { q, type Rational, type RationalInput } from './rational'
+import { validateLesson } from './validation'
+
+export { resolveScalar } from './model'
+
+export interface SceneEvent {id: string; time: Rational; actorId: string; stageId: string}
+export interface ActorFrame {id: string; position: Rational; distance: Rational; rate: Rational}
+export interface Frame {time: Rational; actors: ActorFrame[]; stock?: Rational}
+export interface Simulation {
+  duration: Rational
+  extent: Rational
+  events: SceneEvent[]
+  /** Piecewise-linear boundaries, including tank contact with either physical bound. */
+  knots: readonly Rational[]
+  stateAt(time: RationalInput): Frame
+}
+
+type RuleStart =
+  | {kind: 'time'; time: Rational}
+  | {kind: 'distance'; actor: number; target: Rational}
+  | {kind: 'reaches'; actor: number; target: Rational}
+interface Rule {id: string; start: RuleStart; rate: Rational}
+interface Segment {frame: Frame; netRate: Rational}
+const zero = q(0)
+
+function bounded(value: Rational, maximum: Rational): Rational {
+  if (value.cmp(0) < 0) return zero
+  if (value.cmp(maximum) > 0) return maximum
+  return value
+}
+
+/** Return the first instant of occupancy while this trigger is armed. Remaining
+ * candidates are recalculated whenever another rule changes a velocity.
+ */
+function candidate(rule: Rule, frame: Frame, period: number, circumference?: Rational): Rational | undefined {
+  const trigger = rule.start
+  if (trigger.kind === 'time') {
+    if (trigger.time.cmp(frame.time) < 0) throw new DomainError('missed', rule.id)
+    return trigger.time
+  }
+
+  const actor = frame.actors[trigger.actor]
+  let delta: Rational
+  let rate: Rational
+  if (trigger.kind === 'distance') {
+    delta = trigger.target.sub(actor.distance)
+    if (delta.cmp(0) < 0) throw new DomainError('missed', rule.id)
+    rate = actor.rate.abs()
+  } else {
+    delta = trigger.target.sub(actor.position)
+    rate = actor.rate
+    if (circumference) {
+      delta = rate.cmp(0) < 0
+        ? zero.sub(zero.sub(delta).mod(circumference))
+        : delta.mod(circumference)
+    }
+  }
+
+  if (delta.cmp(0) === 0) return frame.time
+  if (rate.cmp(0) === 0 || rate.cmp(0) !== delta.cmp(0)) return undefined
+  return frame.time.add(delta.div(rate).mul(period))
+}
+
+export function compileScene(lesson: Lesson): Simulation {
+  validateLesson(lesson)
+  const { scene, parameters } = lesson
+  const value = (scalar: Scalar) => resolveScalar(scalar, parameters)
+  const period = minutesPerPeriod(scene.period)
+  const current = value(scene.current ?? '0')
+  const duration = q(scene.duration)
+  const extent = value(scene.extent)
+  const tank = scene.environment === 'tank'
+  const sharedStock = isAccumulation(scene.environment)
+  const circumference = isCyclic(scene.environment) ? extent : undefined
+  const actorIndex = new Map(scene.actors.map((actor, i) => [actor.id, i]))
+  const marks = new Map(scene.landmarks.map(mark => [mark.id, value(mark.at)]))
+
+  const rules: Rule[][] = scene.actors.map(actor => actor.stages.map(stage => {
+    const trigger = stage.start
+    let start: RuleStart
+    if (trigger.kind === 'time') start = { kind: 'time', time: value(trigger.minutes) }
+    else {
+      const ref = actorIndex.get(trigger.actorId)!
+      start = trigger.kind === 'distance'
+        ? {kind: 'distance', actor: ref, target: value(trigger.distance)}
+        : {kind: 'reaches', actor: ref, target: marks.get(trigger.markId)!}
+    }
+    return {id: stage.id, start, rate: shoreRate(scene.environment, value(stage.rate), current, stage.docked)}
+  }))
+
+  function segment(frame: Frame): Segment {
+    const netRate = sharedStock ? frame.actors.reduce((sum, actor) => sum.add(actor.rate), zero) : zero
+    return {frame, netRate}
+  }
+
+  function project(start: Segment, time: Rational): Frame {
+    const from = start.frame
+    const elapsed = time.sub(from.time).div(period)
+    const frame: Frame = {
+      time,
+      actors: from.actors.map(actor => {
+        const change = actor.rate.mul(elapsed)
+        return {
+          id: actor.id,
+          rate: actor.rate,
+          position: actor.position.add(change),
+          distance: actor.distance.add(change.abs()),
+        }
+      }),
+    }
+    if (from.stock !== undefined) {
+      const stock = from.stock.add(start.netRate.mul(elapsed))
+      frame.stock = tank ? bounded(stock, extent) : stock
+    }
+    return frame
+  }
+
+  const initial: Frame = {
+    time: zero,
+    actors: scene.actors.map(actor => ({id: actor.id, position: value(actor.initial), distance: zero, rate: zero})),
+  }
+  if (sharedStock) initial.stock = value(scene.initialStock ?? '0')
+  let active = segment(initial)
+  const segments: Segment[] = [active]
+  const events: SceneEvent[] = []
+  const next = rules.map(() => 0)
+  const lastSwitch = rules.map((): SceneEvent | undefined => undefined)
+  while (true) {
+    let earliest: Rational | undefined
+    const batch: number[] = []
+    const pending: string[] = []
+    for (let i = 0; i < rules.length; i++) {
+      const rule = rules[i][next[i]]
+      if (!rule) continue
+      pending.push(rule.id)
+      const time = candidate(rule, active.frame, period, circumference)
+      if (!time || (earliest && time.cmp(earliest) > 0)) continue
+      if (!earliest || time.cmp(earliest) < 0) {
+        earliest = time
+        batch.length = 0
+      }
+      batch.push(i)
+    }
+    if (!earliest) {
+      if (pending.length) throw new DomainError('unreachable', pending.join(', '))
+      break
+    }
+    // Use one common pre-transition state for the entire batch. No actor reads
+    // another actor's freshly assigned velocity at this instant.
+    const frame = project(active, earliest)
+    for (const i of batch) {
+      const rule = rules[i][next[i]++]
+      const previous = lastSwitch[i]
+      if (previous && previous.time.cmp(earliest) === 0 && frame.actors[i].rate.cmp(rule.rate) !== 0) {
+        throw new DomainError('simultaneous', previous.stageId + ', ' + rule.id)
+      }
+      frame.actors[i].rate = rule.rate
+      const event = {id: rule.id, actorId: frame.actors[i].id, stageId: rule.id, time: earliest}
+      lastSwitch[i] = event
+      if (earliest.cmp(duration) <= 0) events.push(event)
+    }
+    active = segment(frame)
+    if (earliest.cmp(duration) <= 0) {
+      if (segments[segments.length - 1].frame.time.cmp(earliest) === 0) segments.pop()
+      segments.push(active)
+    }
+  }
+  const knots: Rational[] = []
+  for (let i = 0; i < segments.length; i++) {
+    const {frame, netRate} = segments[i]
+    knots.push(frame.time)
+    if (!tank || frame.stock === undefined || netRate.cmp(0) === 0) continue
+    const limit = netRate.cmp(0) > 0 ? extent : zero
+    const contact = frame.time.add(limit.sub(frame.stock).div(netRate).mul(period))
+    const end = segments[i + 1]?.frame.time ?? duration
+    if (contact.cmp(frame.time) > 0 && contact.cmp(end) < 0) knots.push(contact)
+  }
+  if (knots[knots.length - 1].cmp(duration) < 0) knots.push(duration)
+
+  return {
+    duration, extent, events, knots,
+    stateAt(input: RationalInput): Frame {
+      const time = q(input)
+      if (time.cmp(0) < 0 || time.cmp(duration) > 0) throw new DomainError('outside', time.toString())
+      let lo = 0
+      let hi = segments.length
+      while (lo + 1 < hi) {
+        const mid = Math.floor((lo + hi) / 2)
+        if (segments[mid].frame.time.cmp(time) <= 0) lo = mid
+        else hi = mid
+      }
+      return project(segments[lo], time)
+    },
+  }
+}

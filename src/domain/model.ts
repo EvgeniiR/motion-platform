@@ -1,0 +1,77 @@
+import { q, type Rational } from './rational'
+
+export const environments = ['road', 'rail', 'river', 'lake', 'ring', 'clock', 'work', 'tank'] as const
+export type Environment = typeof environments[number]
+export const glyphs = ['cyclist', 'car', 'train', 'boat', 'raft', 'runner', 'hourHand', 'minuteHand', 'inlet', 'outlet', 'worker'] as const
+export type Glyph = typeof glyphs[number]
+export type Scalar = string | {param: string} | {op: 'add'|'sub'|'mul'|'div'; left: Scalar; right: Scalar}
+export interface Parameter {id: string; label: string; value: string; unit: string; given: boolean}
+export interface Landmark {id: string; label: string; at: Scalar}
+export type Trigger =
+  | {kind: 'time'; minutes: Scalar}
+  | {kind: 'reaches'; actorId: string; markId: string}
+  | {kind: 'distance'; actorId: string; distance: Scalar}
+export interface Stage {id: string; start: Trigger; rate: Scalar; docked?: boolean}
+export interface Actor {
+  id: string
+  name: string
+  glyph: Glyph
+  color: string
+  initial: Scalar
+  length?: Scalar
+  stages: Stage[]
+}
+export interface Scene {
+  environment: Environment
+  unit: string
+  period: 'hour' | 'minute'
+  extent: Scalar
+  duration: string
+  landmarks: Landmark[]
+  actors: Actor[]
+  current?: Scalar
+  initialStock?: Scalar
+}
+export type Question =
+  | {kind: 'catch'; firstId: string; secondId: string; afterStageId: string}
+  | {kind: 'stockTarget'; target: Scalar}
+  | {kind: 'position'; actorId: string; minutes: Scalar}
+  | {kind: 'firstCoincidence'; firstId: string; secondId: string; afterMinutes: Scalar}
+export interface Lesson {id: string; title: string; parameters: Parameter[]; scene: Scene; question: Question}
+
+export function parameterIds(value: Scalar): string[] {
+  const ids = new Set<string>()
+  function visit(scalar: Scalar) {
+    if (typeof scalar === 'string') return
+    if ('param' in scalar) ids.add(scalar.param)
+    else {
+      visit(scalar.left)
+      visit(scalar.right)
+    }
+  }
+  visit(value)
+  return [...ids]
+}
+
+export function resolveScalar(value: Scalar, parameters: readonly Parameter[]): Rational {
+  if (typeof value === 'string') return q(value)
+  if ('param' in value) {
+    const parameter = parameters.find(p => p.id === value.param)
+    if (!parameter) throw new Error('Unknown parameter: ' + value.param)
+    return q(parameter.value)
+  }
+  return resolveScalar(value.left, parameters)[value.op](resolveScalar(value.right, parameters))
+}
+export function isCyclic(environment: Environment): boolean {
+  return environment === 'ring' || environment === 'clock'
+}
+export function isAccumulation(environment: Environment): boolean {
+  return environment === 'work' || environment === 'tank'
+}
+export function minutesPerPeriod(period: Scene['period']): 60 | 1 {
+  return period === 'hour' ? 60 : 1
+}
+export function shoreRate(environment: Environment, rate: Rational, current: Rational, docked = false): Rational {
+  if (docked) return q(0)
+  return environment === 'river' ? rate.add(current) : rate
+}
