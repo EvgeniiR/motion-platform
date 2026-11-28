@@ -208,3 +208,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.mp-ring-mark-name {
+  display: block;
+  overflow: hidden;
+  color: var(--plate-label, #324a40);
+  font-size: calc(12px * var(--display-label-scale));
+  line-height: calc(18px * var(--display-label-scale));
+  font-weight: 630;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

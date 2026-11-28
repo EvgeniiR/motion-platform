@@ -136,7 +136,10 @@ path, preserving the unit and identity of a referenced given. Formula and hidden
 read-only. Each validated action commits one lesson edit to the existing undo path while the
 current cursor and notebook remain in place.
 
-Circular scenes use one centered track or dial and a shared table below it. Ground
+Circular scenes use one centered track or dial and a shared table below it. A wide
+ring viewport places labels in the available side margins, with leaders ending at
+the fixed marks and the current riders. Narrow or densely marked rings pack their
+landmark labels above and below the track. Ground
 coordinates on the track wrap at the circumference. Complete laps use distance traveled.
 The co-moving view identifies its own origin and omits ground landmarks and lap counts.
 Sampled coordinates display short exact values and small fractions directly. Longer samples
