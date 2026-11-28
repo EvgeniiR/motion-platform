@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Lesson } from '../domain/model'
 import type { SceneEvent } from '../domain/simulation'
 import StudentNotebook from '../notebook/Notebook'
@@ -12,11 +12,14 @@ interface Disclosure extends Reading { lesson: Lesson; result: Solution; mode: '
 
 export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
   const [disclosure, setDisclosure] = useState<Disclosure>()
+  useEffect(() => {
+    setDisclosure(previous => previous?.lesson === lesson ? previous : undefined)
+  }, [lesson])
   const current = disclosure?.lesson === lesson ? disclosure : undefined
   const visible = current?.mode !== 'hidden' ? current : undefined
   function reveal(detailed: boolean, method?: 'steps'|'whole') {
     setDisclosure({lesson, result: current?.result ?? solve(lesson), mode: detailed ? 'proof' : 'answer',
-      step: current?.step ?? 0, method: method ?? current?.method ?? 'whole', wide: current?.wide ?? false,
+      step: method === 'steps' ? 0 : current?.step ?? 0, method: method ?? current?.method ?? 'whole', wide: current?.wide ?? false,
       answerVisible: !detailed || (method !== 'steps' && (current?.answerVisible ?? false))})
   }
   function read(update: Partial<Reading>) {
