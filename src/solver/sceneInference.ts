@@ -3,6 +3,7 @@ import { illustrationIssues } from '../domain/illustration'
 import { compileScene, type Simulation } from '../domain/simulation'
 import { DomainError } from '../domain/validation'
 import { Contradiction, project, rawParameter, type Problem, Unproved } from './facts'
+import { premises } from './intervals'
 import { assignments, checkedInstance } from './instances'
 import { bindCandidate, reduceGivens } from './relations'
 import { absoluteScene, displayLesson, relativeRing } from './sceneProjection'
@@ -17,9 +18,10 @@ export type SceneResolution =
 interface Projection extends Display {signature:string}
 interface Family {absolute?:Projection; relative?:Projection; inferred:Inferred}
 
-function projection(source: Lesson, scene: Scene, absolute: boolean): Projection {
+function projection(source: Lesson, scene: Scene, absolute: boolean, unreached?: readonly string[]): Projection {
   const lesson = displayLesson(source, scene, absolute)
-  const simulation = compileScene(lesson)
+  const compiled = compileScene(lesson)
+  const simulation = unreached ? {...compiled, unreached} : compiled
   // Rates are constant between knots. Together with their boundary frames,
   // switches and geometry these data specify the entire visible process.
   const signature = JSON.stringify([
@@ -34,6 +36,18 @@ function tryProjection(make: () => Projection): Projection | undefined {
     if (error instanceof Unproved) return undefined
     throw error
   }
+}
+
+// When roots agree only inside the window, do not retain either root's
+// unproved future commands in the display document.
+function restrictToWindow(source: Lesson, view: Projection, absolute: boolean): Projection {
+  const scene = view.lesson.scene
+  const starts = new Map(view.simulation.events.map(event => [event.stageId, event.time.toString()]))
+  const actors = scene.actors.map(actor => ({...actor, stages: actor.stages.flatMap(stage => {
+    const minutes = starts.get(stage.id)
+    return minutes === undefined ? [] : [{...stage, start:{kind:'time' as const, minutes}}]
+  })}))
+  return projection(source, {...scene, actors}, absolute, view.simulation.unreached)
 }
 
 function fixedUnknowns(problem: Problem): Inferred {
@@ -63,7 +77,11 @@ export function resolveScene(lesson: Lesson): SceneResolution {
   let uncertainBranch = false
 
   function examine(problem: Problem) {
-    const absolute = tryProjection(() => projection(lesson, absoluteScene(problem), true))
+    const absolute = tryProjection(() => projection(lesson, absoluteScene(problem), true)) ?? tryProjection(() => {
+      const trace = premises(problem)
+      const unreached = problem.scene.actors.flatMap(actor => actor.stages.filter(s => !trace.starts.has(s.id)).map(s => s.id))
+      return projection(lesson, absoluteScene(problem, trace), true, unreached)
+    })
     const relative = problem.scene.environment === 'ring'
       ? tryProjection(() => projection(lesson, relativeRing(problem), false)) : undefined
     const fixed = problem.parameters.every(p => rawParameter(problem, p.id).terms.size === 0)
@@ -105,16 +123,19 @@ export function resolveScene(lesson: Lesson): SceneResolution {
 
   try {
     if (lesson.parameters.every(p => p.given)) {
-      const simulation = compileScene(lesson)
+      const simulation = compileScene({...lesson, question:{kind:'custom',text:''}})
       return illustrationIssues(lesson, simulation).length ? inconsistent() :
         {kind:'absolute', lesson, simulation, inferred:{}}
     }
-    visit(project(lesson), 0)
+    visit({...project(lesson), question:{kind:'custom',text:''}}, 0)
     if (families.length && !uncertainBranch) {
       for (const kind of ['absolute', 'relative'] as const) {
         const view = families[0][kind]
         if (!view || !families.every(family => family[kind]?.signature === view.signature)) continue
-        const common = {lesson:view.lesson, simulation:view.simulation, inferred:commonInferences(families)}
+        const wholeScene = JSON.stringify(view.lesson.scene)
+        const display = families.every(family => JSON.stringify(family[kind]!.lesson.scene) === wholeScene)
+          ? view : restrictToWindow(lesson, view, kind === 'absolute')
+        const common = {lesson:display.lesson, simulation:display.simulation, inferred:commonInferences(families)}
         if (kind === 'absolute') return {kind, ...common}
         return {kind, ...common, referenceActorId:view.lesson.scene.actors[0].id}
       }

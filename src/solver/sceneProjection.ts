@@ -2,11 +2,11 @@ import type { Actor, Lesson, Scene, Trigger } from '../domain/model'
 import { q } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
 import { reader, type Problem, Unproved } from './facts'
-import { participant, premises } from './intervals'
+import { participant, premises, type Premises } from './intervals'
 
 /** Build display-only physical inputs, without substituting an arbitrary value
  * for a free symbol. Cancellations occur after conversion to common units. */
-export function absoluteScene(problem: Problem): Scene {
+export function absoluteScene(problem: Problem, visible?: Premises): Scene {
   const {scene} = problem
   const units = sceneUnits(scene)
   const read = reader(problem)
@@ -24,7 +24,12 @@ export function absoluteScene(problem: Problem): Scene {
     actors: scene.actors.map(actor => ({
       ...actor, initial: exact(actor.initial, units.quantity),
       ...(actor.length !== undefined && {length: exact(actor.length, units.quantity)}),
-      stages: actor.stages.map(stage => ({...stage, start: trigger(stage.start), rate: exact(stage.rate, units.rate)})),
+      stages: actor.stages.flatMap(stage => {
+        const start = visible?.starts.get(stage.id)
+        if (visible && (!start || start.time.cmp(scene.duration) > 0)) return []
+        return [{...stage, start: start ? {kind:'time' as const, minutes:start.time.toString()} : trigger(stage.start),
+          rate: exact(stage.rate, units.rate)}]
+      }),
     })),
   }
 }
@@ -43,8 +48,11 @@ export function relativeRing(problem: Problem): Scene {
     const stages: Actor['stages'] = []
     let previousRate = q(0)
     for (const interval of trace.intervals) {
-      if (interval.start.cmp(scene.duration) > 0) break
-      const rate = participant(interval, actor.id).rate.minus(participant(interval, reference).rate).exact()
+      const difference = participant(interval, actor.id).rate.minus(participant(interval, reference).rate)
+      // A later unproved rate is outside this display's validity. If it is
+      // proved, retain it so an extended proof timeline has the true switch.
+      if (difference.terms.size && interval.start.cmp(scene.duration) > 0) break
+      const rate = difference.exact()
       if (rate.cmp(previousRate) === 0) continue
       stages.push({id: 'relative-' + index + '-' + stages.length, start: {kind:'time', minutes:interval.start.toString()}, rate:rate.toString()})
       previousRate = rate
