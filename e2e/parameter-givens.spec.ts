@@ -4,6 +4,7 @@ test('a teacher saves a bounded unknown, edits an equality and reopens the given
   await page.goto('/motion/')
   await page.getByRole('button', {name:'Новый урок',exact:true}).click()
   const editor = page.getByRole('dialog')
+  await editor.getByRole('button', {name:/Мастерская/}).click()
   await editor.getByRole('textbox', {name:'Название урока'}).fill('Время работы')
   await editor.getByRole('button', {name:'Величины',exact:true}).click()
   await editor.getByRole('button', {name:'Добавить величину'}).click()
