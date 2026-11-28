@@ -7,6 +7,7 @@ import { Choice, Field, QuantityContext, ScalarField, TextField } from './Fields
 import { elapsedLabel, timedStopStages } from './timedStop'
 import { ClockStartField } from './ClockFields'
 import { defaultGlyph, environmentLabels, glyphLabels, newId } from './labels'
+import { EventFactFields } from './EventFactFields'
 import { QuestionFields } from './QuestionFields'
 import { Dialog, Icon } from './ui'
 import { ParameterDomainFields, RelationFields } from './RelationFields'
@@ -271,7 +272,14 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
             </fieldset>
           })()}
         </>}
-        {section === 'Равенства' && <RelationFields lesson={draft} set={relations => update(n => { n.relations = relations })}/>}
+        {section === 'Равенства' && <>
+          <RelationFields lesson={draft} set={relations => update(n => { n.relations = relations })}/>
+          {(scene.environment === 'river' || !!draft.eventFacts?.length) &&
+            <EventFactFields lesson={draft} set={facts => update(n => {
+              if (facts.length) n.eventFacts = facts
+              else delete n.eventFacts
+            })}/>}
+        </>}
         {section === 'Вопрос' && <QuestionFields draft={draft} selectedActorId={actor?.id} set={q => update(n => { n.question=q })}/>}
       </div>
       <div className="aw-footer">{(error || unitNotice) && <div role="alert" className="wb-error">{error || unitNotice}</div>}

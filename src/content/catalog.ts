@@ -534,4 +534,55 @@ export const catalog: readonly Lesson[] = [
     },
     question: { kind: 'separation', firstId: 'raft', secondId: 'boat', minutes: ref('reading') },
   },
+  {
+    id: 'river-current-from-return', title: 'Скорость течения по времени рейса',
+    parameters: [
+      { ...parameter('current', 'c', '2', 'km/h', false), domain: {min: '0'} },
+      parameter('engine', 'Собственная скорость катера', '15', 'km/h'),
+      parameter('span', 'Расстояние между пристанями', '36', 'km'),
+      parameter('dwell', 'Стоянка у мельницы', '40', 'min'),
+      parameter('voyage', 'Время рейса со стоянкой', '340', 'min'),
+    ],
+    scene: {
+      environment: 'river', unit: 'km', period: 'hour', extent: ref('span'), duration: '380', current: ref('current'),
+      landmarks: [{id: 'home', label: 'Набережная', at: '0'}, {id: 'mill', label: 'Мельница', at: ref('span')}],
+      actors: [{
+        id: 'boat', name: 'Катер', glyph: 'boat', color: terra, initial: '0',
+        stages: [
+          {id: 'depart', start: time(), rate: ref('engine')},
+          {id: 'arrive-mill', start: {kind: 'reaches', actorId: 'boat', markId: 'mill'}, rate: '0', docked: true},
+          {id: 'depart-mill', start: {kind: 'afterPrevious', minutes: ref('dwell')}, rate: negative(ref('engine'))},
+          {id: 'arrive-home', start: {kind: 'reaches', actorId: 'boat', markId: 'home'}, rate: '0', docked: true},
+        ],
+      }],
+    },
+    eventFacts: [{id: 'round-trip', kind: 'elapsed', fromStageId: 'depart', toStageId: 'arrive-home', minutes: ref('voyage')}],
+    question: {kind: 'parameter', paramId: 'current'},
+  },
+  {
+    id: 'river-boat-from-raft', title: 'Скорость катера по пути плота',
+    parameters: [
+      parameter('current', 'Скорость течения', '2', 'km/h'),
+      { ...parameter('engine', 'v', '8', 'km/h', false), domain: {min: '0', minExclusive: true} },
+      parameter('span', 'Расстояние между пристанями', '24', 'km'),
+      parameter('delay', 'Отправление катера после плота', '30', 'min'),
+      parameter('path', 'Измеренный путь плота', '11', 'km'),
+    ],
+    scene: {
+      environment: 'river', unit: 'km', period: 'hour', extent: ref('span'), duration: '350', current: ref('current'),
+      landmarks: [{id: 'home', label: 'Лесная пристань', at: '0'}, {id: 'mill', label: 'Паром', at: ref('span')}],
+      actors: [
+        {id: 'boat', name: 'Катер', glyph: 'boat', color: terra, initial: '0', stages: [
+          {id: 'depart', start: time(ref('delay')), rate: ref('engine')},
+          {id: 'turn', start: {kind: 'reaches', actorId: 'boat', markId: 'mill'}, rate: negative(ref('engine'))},
+          {id: 'arrive-home', start: {kind: 'reaches', actorId: 'boat', markId: 'home'}, rate: '0', docked: true},
+        ]},
+        {id: 'raft', name: 'Плот', glyph: 'raft', color: teal, initial: '0', stages: [
+          {id: 'launch-raft', start: time(), rate: '0'},
+        ]},
+      ],
+    },
+    eventFacts: [{id: 'raft-at-return', kind: 'distanceAtStage', stageId: 'arrive-home', actorId: 'raft', distance: ref('path')}],
+    question: {kind: 'parameter', paramId: 'engine'},
+  },
 ]
