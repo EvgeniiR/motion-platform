@@ -4,21 +4,10 @@ import { q } from '../domain/rational';
 import { impose, reduceObservations } from '../observations/equations';
 import { label } from './answers';
 import { Contradiction, format, type Linear, number, type Problem, rawParameter, reader, type Step, unitName, Unproved } from './facts';
+import { expressionText, introduce, symbolFor } from './notation';
 import { polynomialRoots, type RootSet } from './polynomial';
 
 type Relation = NonNullable<Problem['relations']>[number];
-
-function expressionText(term: Scalar, problem: Problem, variable?: string): string {
-  if (typeof term === 'string') return format(q(term));
-  if ('param' in term) {
-    const value = rawParameter(problem, term.param);
-    if (!value.terms.size) return format(value.constant);
-    if (term.param === variable) return 'x';
-    return label(value, problem);
-  }
-  const symbol = { add: '+', sub: '−', mul: '×', div: '/' }[term.op];
-  return '(' + expressionText(term.left, problem, variable) + ' ' + symbol + ' ' + expressionText(term.right, problem, variable) + ')';
-}
 
 export function checkDomains(problem: Problem) {
   for (const parameter of problem.parameters) {
@@ -27,8 +16,9 @@ export function checkDomains(problem: Problem) {
     if (value.terms.size || containsParameterValue(parameter.domain, value.constant)) continue;
     const bound = parameter.domain;
     const limits: string[] = [];
-    if (bound.min !== undefined) limits.push('x ' + (bound.minExclusive ? '> ' : '≥ ') + format(q(bound.min)));
-    if (bound.max !== undefined) limits.push('x ' + (bound.maxExclusive ? '< ' : '≤ ') + format(q(bound.max)));
+    const symbol = symbolFor(parameter);
+    if (bound.min !== undefined) limits.push(symbol + ' ' + (bound.minExclusive ? '> ' : '≥ ') + format(q(bound.min)));
+    if (bound.max !== undefined) limits.push(symbol + ' ' + (bound.maxExclusive ? '< ' : '≤ ') + format(q(bound.max)));
     const quantity = parameter.label + ' = ' + format(value.constant) + (parameter.unit ? ' ' + unitName(parameter.unit) : '');
     const why = parameter.role === 'duration' && value.constant.cmp(0) < 0
       ? 'Длительность не может быть отрицательной.' : 'Значение выходит за заданные границы.';
@@ -168,9 +158,12 @@ export function reduceGivens(problem: Problem): Reduction {
         const param = problem.parameters.find(p => p.id === roots.id)!;
         const method = workEquationStep(problem, relation);
         if (method) projected.observationSteps.push(method);
-        projected.observationSteps.push({ title: 'Составляем уравнение', body: 'Пусть x — ' + param.label + (param.unit ? ', ' + unitName(param.unit) : '')
-          + '. Подставляем известные величины. ' + expressionText(left, projected, roots.id) + ' = ' + expressionText(right, projected, roots.id) + '.' });
-        projected.observationSteps.push({ title: 'Находим возможные корни', body: 'При ненулевых исходных знаменателях переносим всё в одну часть и освобождаемся от знаменателей. ' + roots.explanation });
+        const denominators = new Set<string>();
+        const equation = expressionText(left, projected, roots.id, denominators) + ' = ' + expressionText(right, projected, roots.id, denominators);
+        projected.observationSteps.push({ title: 'Составляем уравнение', body: introduce(param) + equation + '.' });
+        const preparation = denominators.size ? 'Знаменатели должны быть отличны от нуля. ' + [...denominators].join(', ')
+          + '. Умножаем обе части на общий знаменатель и приводим подобные слагаемые. ' : 'Переносим всё в одну часть и приводим подобные слагаемые. ';
+        projected.observationSteps.push({ title: 'Находим возможные корни', body: preparation + roots.explanation });
         return { problem: projected, roots };
       }
     } catch (error) {

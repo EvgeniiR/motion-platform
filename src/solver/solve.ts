@@ -138,7 +138,7 @@ function branch(problem: Problem, depth = 0): Solution {
     let uncertain: Solution | undefined;
     for (const root of roots.roots) {
       const result = branch(bindCandidate(reduced.problem, roots.id, root), depth + 1);
-      const assignment = 'x = ' + format(root);
+      const assignment = roots.symbol + ' = ' + format(root);
       if (result.status === 'inconsistent') {
         steps.push({ title: 'Исключаем корень ' + format(root), body: assignment + '. ' + result.steps.map(step => step.body).join(' ') });
       } else if (result.status === 'unsupported') {
