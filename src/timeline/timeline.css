@@ -98,3 +98,17 @@
   .mt-event-labels summary { min-height: 36px; }
   .mt-event-list button { min-height: 48px; }
 }
+
+/* The ruler keeps the same origin as live time crosses zeroes or powers of ten. */
+.mt-ruler-row .mt-readout {
+  font-size: clamp(20px, 2.1vw, 28px);
+  flex: 0 0 min(40%, calc(var(--mt-digits) * 1ch + 2rem));
+  min-width: 0;
+}
+.mt-readout .mt-open-time {
+  background: none; color: inherit; border: 0; padding: 0; text-align: start;
+  inline-size: fit-content; max-inline-size: 100%; font: inherit;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.mt-open-time output { cursor: pointer; }
+.mt-open-time:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

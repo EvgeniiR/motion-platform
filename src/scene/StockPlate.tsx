@@ -3,9 +3,10 @@ import type { Lesson } from '../domain/model';
 import { q } from '../domain/rational';
 import type { Frame, Simulation } from '../domain/simulation';
 import { Figure } from './Figures';
+import { pausedReading } from '../timeline/readings';
 import { measure } from './projection';
 
-type Props = { lesson: Lesson; simulation: Simulation; frame: Frame; width: number; schematic: boolean; unit: string; onSelectActor?: (id: string) => void };
+type Props = { playing?: boolean; lesson: Lesson; simulation: Simulation; frame: Frame; width: number; schematic: boolean; unit: string; onSelectActor?: (id: string) => void };
 
 const Room = memo(function Room({width,height,schematic,tank}: {width:number;height:number;schematic:boolean;tank:boolean}) {
   const id = useId();
@@ -28,7 +29,7 @@ const Room = memo(function Room({width,height,schematic,tank}: {width:number;hei
   </g>;
 });
 
-function Tank({lesson, simulation, frame, width, unit, schematic, onSelectActor}: Props) {
+function Tank({lesson, simulation, frame, playing, width, unit, schematic, onSelectActor}: Props) {
   const id = useId();
   const amount = frame.stock ?? q(0);
   const top = 85;
@@ -65,11 +66,11 @@ function Tank({lesson, simulation, frame, width, unit, schematic, onSelectActor}
         <rect x={px-15} y={top-45} width="30" height="50" fill="transparent"/>
       </g>;
     })}
-    <text x={x+w/2} y={bottom+30} textAnchor="middle" className="mp-plate-readout">{measure(amount)} {unit}</text>
+    {!playing && <text x={x+w/2} y={bottom+30} textAnchor="middle" className="mp-plate-readout">{pausedReading(amount)} {unit}</text>}
   </svg>;
 }
 
-function Workshop({lesson,simulation,frame,width,schematic,unit,onSelectActor}:Props) {
+function Workshop({lesson,simulation,frame,playing,width,schematic,unit,onSelectActor}:Props) {
   const cols = Math.max(1, Math.min(lesson.scene.actors.length, Math.floor(width/135)));
   const cell = (width-26)/cols;
   const rows = Math.max(1,Math.ceil(lesson.scene.actors.length/cols));
@@ -89,13 +90,13 @@ function Workshop({lesson,simulation,frame,width,schematic,unit,onSelectActor}:P
           <path d="M-11-23h49v5h-49Zm4 5h4v19h-4Zm36 0h4v19h-4Z" fill="#968466" stroke="#6f705c" strokeWidth="1.3"/>
           <path d="M-2-25v-6H9v6m5 0v-10h12v10" fill="#d7b87d" stroke="#897c5e"/><path d="M-3-26h13m4-6h12" stroke="#edcea1"/>
         </> : <g fill="currentColor"><circle cy="-31" r="6"/><path d="M-9-8v-9q9-13 18 0v9Z"/></g>}
-        <text className="mp-plate-mark" textAnchor="middle" y="24">{measure(state.position)} {unit}</text>
+        {!playing && <text className="mp-plate-mark" textAnchor="middle" y="24">{pausedReading(state.position)} {unit}</text>}
         <rect x="-46" y="-57" width="92" height="85" fill="transparent"/>
       </g>;
     })}
     <rect x="17" y={height-52} width={width-34} height="39" rx="5" fill="#f8f4e3" stroke="#b6b69c"/>
     <text className="mp-plate-mark" x="29" y={height-35}>Выполнено</text>
-    <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{measure(amount)} {unit}</text>
+    {!playing && <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{pausedReading(amount)} {unit}</text>}
     <rect x="29" y={height-27} width={width-58} height="5" fill="#d8decc"/><rect x="29" y={height-27} width={(width-58)*full} height="5" fill="#418b7c"/>
   </svg>;
 }

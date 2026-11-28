@@ -28,3 +28,5 @@
 .mp-angle-reading strong, .mp-angle-reading summary { color: #284870; font-size: 16px; font-variant-numeric: tabular-nums; }
 .mp-angle-reading details { min-width: 0; overflow-wrap: anywhere; }
 .mp-angle-reading summary { min-height: 32px; cursor: pointer; }
+
+.mp-angle-reading .mp-live-angle { min-inline-size: 8ch; text-align: end; font-variant-numeric: tabular-nums; }

@@ -3,13 +3,14 @@ import type { CSSProperties, FormEvent, KeyboardEvent } from 'react'
 import { q, type Rational } from '../domain/rational'
 import type { SceneEvent, Simulation } from '../domain/simulation'
 import { compact, exact, parseTime } from './labels'
+import { pausedReading, readingScale } from './readings'
 import { Glyph } from './Glyph'
 import { centeredWindow, clampTime, fractionSteps, fromSlider, rulerTicks, samplePlayback, toSlider } from './transport'
 import type { Direction, Interval, TimeInput } from './transport'
 import './timeline.css'
 
 export interface TimelineHandle { seek: (time: TimeInput) => void }
-interface Props { simulation: Simulation; onTime: (time: Rational) => void; events?: readonly SceneEvent[]; eventLabel?: (event: SceneEvent) => string }
+interface Props { simulation: Simulation; onTime: (time: Rational, playing: boolean) => void; events?: readonly SceneEvent[]; eventLabel?: (event: SceneEvent) => string }
 const emptyEvents: readonly SceneEvent[] = []
 const speeds = [0.25, 0.5, 1, 2, 5, 10, 30]
 const zero = q(0)
@@ -62,6 +63,7 @@ interface Playback {
 
 export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, onTime, events = emptyEvents, eventLabel}, ref) {
   const duration = simulation.duration
+  const scale = useMemo(() => readingScale(duration), [duration])
   const whole = useMemo(() => ({start: zero, end: duration}), [duration])
   const [time, setTime] = useState(zero)
   const [direction, setDirection] = useState<Direction | null>(null)
@@ -89,14 +91,14 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     setWindow(value)
     setZoom(magnification)
   }, [])
-  const publish = useCallback((value: Rational) => {
+  const publish = useCallback((value: Rational, playing = false) => {
     current.current = value
     const view = viewport.current
     if (value.cmp(view.window.start) < 0 || value.cmp(view.window.end) > 0) {
       updateWindow(centeredWindow(value, duration, view.zoom), view.zoom)
     }
     setTime(value)
-    notify.current(value)
+    notify.current(value, playing)
   }, [duration, updateWindow])
   const stop = useCallback(() => {
     active.current = null
@@ -154,14 +156,14 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     if (dir === 1 && (startTime.cmp(bounds.start) < 0 || startTime.cmp(bounds.end) >= 0)) startTime = bounds.start
     if (dir === -1 && (startTime.cmp(bounds.end) > 0 || startTime.cmp(bounds.start) <= 0)) startTime = bounds.end
     stop()
-    publish(startTime)
+    publish(startTime, true)
     const clock: Playback = {modelStart: startTime, realStart: performance.now(), direction: dir, speed: pace, bounds, repeating: repeat}
     active.current = clock
     setDirection(dir)
     function tick(stamp: number) {
       if (active.current !== clock) return
       const sample = samplePlayback(clock.modelStart, stamp - clock.realStart, pace, dir, bounds, repeat)
-      publish(sample.time)
+      publish(sample.time, !sample.finished)
       if (sample.finished) stop()
       else handle.current = requestAnimationFrame(tick)
     }
@@ -211,14 +213,24 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   const next = expanded && eventTimes.find(t => t.cmp(time) > 0)
   const sliderValue = Math.round(toSlider(time, window))
 
+  const timeLabel = direction ? scale.live(time) : pausedReading(time)
+  function openExactTime() {
+    pause()
+    setExpanded(true)
+    setJumpText(current.current.toString())
+    requestAnimationFrame(() => document.getElementById(detailsId + '-jump')?.focus())
+  }
+
   return <section className="mt-transport" aria-label="Управление временем">
     <div className="mt-ruler-row">
-      <div className="mt-readout"><span className="mt-caption"><Glyph name="clock" />Время</span>
-        <output aria-live="off" title={time.toString() + ' мин'}>{compact(time)} <small>мин</small></output>
+      <div className="mt-readout" style={{'--mt-digits': scale.width} as CSSProperties}><span className="mt-caption"><Glyph name="clock" />Время</span>
+        <button type="button" className="mt-open-time" title="Открыть точное время" aria-label="Открыть точное время" onClick={openExactTime}>
+          <output aria-live="off">{timeLabel} <small>мин</small></output>
+        </button>
       </div>
       <div className="mt-ruler-column"><div className="mt-ruler">
         <RulerMarks window={window} times={eventTimes} />
-        <input type="range" aria-label="Шкала времени" aria-valuetext={compact(time) + ' мин'} min="0" max={fractionSteps} step="1"
+        <input type="range" aria-label="Шкала времени" aria-valuetext={timeLabel + ' мин'} min="0" max={fractionSteps} step="1"
           style={{'--mt-progress': sliderValue / 100 + '%'} as CSSProperties}
           value={sliderValue} onKeyDown={keyboard} onChange={e => seek(fromSlider(Number(e.target.value), window))} />
       </div><EventLabels groups={eventGroups} window={window} seek={seek} /></div>
@@ -241,7 +253,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     {expanded && <div className="mt-details" id={detailsId}>
       <div className="mt-inputs">
         <form onSubmit={e => applyInput(e, () => seek(getMinute(jumpText)), 'Введите время от 0 до ' + exact(duration) + ' мин. Можно использовать дробь.')}>
-          <label>Точное время, мин<input type="text" value={jumpText} onChange={e => setJumpText(e.target.value)} /></label><button>Перейти</button>
+          <label>Точное время, мин<input id={detailsId + '-jump'} type="text" value={jumpText} onChange={e => setJumpText(e.target.value)} /></label><button>Перейти</button>
         </form>
         <form onSubmit={e => applyInput(e, () => { const value = parseTime(stepText); if (value.cmp(0) <= 0) throw new Error(); setStep(value) }, 'Введите шаг больше нуля.')}>
           <label>Шаг, мин<input type="text" value={stepText} onChange={e => setStepText(e.target.value)} /></label><button>Задать шаг</button>

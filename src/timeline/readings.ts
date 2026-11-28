@@ -1,0 +1,30 @@
+import { q, type Rational } from '../domain/rational'
+import { decimalMagnitude } from './chart'
+import { compact, exact } from './labels'
+
+/** Select the displayed precision from the whole scale. Frame values never
+ * decide how many digits the next frame will occupy. */
+export function readingScale(span: Rational) {
+  const {exponent, power} = decimalMagnitude(span.cmp(0) ? span.abs() : q(1))
+  const scientific = exponent < -4 || exponent >= 7
+  const digits = scientific ? 2 : 2 + Math.max(0, -exponent)
+  const multiplier = q(10 ** digits).div(scientific ? power : 1)
+  const decimalPlaces = 10n ** BigInt(digits)
+
+  function live(value: Rational): string {
+    const scaled = value.mul(multiplier)
+    const magnitude = scaled.numerator < 0n ? -scaled.numerator : scaled.numerator
+    const rounded = (2n * magnitude + scaled.denominator) / (2n * scaled.denominator)
+    const sign = scaled.numerator < 0n && rounded !== 0n ? '−' : ''
+    const fraction = (rounded % decimalPlaces).toString().padStart(digits, '0')
+    return '≈' + sign + rounded / decimalPlaces + ',' + fraction + (scientific ? '·10^' + exponent : '')
+  }
+  return {live, width: live(span.abs()).length + 1}
+}
+
+/** Short exact values fit directly on the board. A long fraction is available
+ * from the time control or the exact observation at the same instant. */
+export function pausedReading(value: Rational): string {
+  const full = exact(value)
+  return full.length <= 12 ? full : '≈' + compact(value)
+}

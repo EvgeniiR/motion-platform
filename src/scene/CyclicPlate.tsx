@@ -92,7 +92,7 @@ const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, e
   </g>;
 });
 
-export function CyclicPlate({ lesson, simulation, frame, schematic, relative = false, unit, onSelectActor }: { lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; relative?: boolean; width: number; unit: string; onSelectActor?: (id: string) => void }) {
+export function CyclicPlate({ lesson, simulation, frame, playing, schematic, relative = false, unit, onSelectActor }: { lesson: Lesson; simulation: Simulation; frame: Frame; playing?: boolean; schematic: boolean; relative?: boolean; width: number; unit: string; onSelectActor?: (id: string) => void }) {
   const clock = lesson.scene.environment === 'clock';
   const viewport = useRef<HTMLDivElement>(null);
   const [size,setSize] = useState({width:560,height:400});
@@ -178,7 +178,7 @@ export function CyclicPlate({ lesson, simulation, frame, schematic, relative = f
       {clock && <><circle r="5.5" fill="#827958" stroke="#f0deb0" strokeWidth="1.5"/><circle r="2.2" fill="#f6df9f"/></>}
     </g>
   </svg></div>
-    {pair && <ClockAngleControl enabled={measureAngle} set={setMeasureAngle} sweep={measurement?.sweep}
+    {pair && <ClockAngleControl playing={playing} enabled={measureAngle} set={setMeasureAngle} sweep={measurement?.sweep}
       names={actors.length>2 ? lesson.scene.actors[pair.first].name+' и '+lesson.scene.actors[pair.second].name : undefined}/>}
   </>;
 }

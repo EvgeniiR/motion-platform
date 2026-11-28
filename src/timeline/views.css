@@ -38,3 +38,6 @@
 .mv-key { display: flex; gap: 16px; margin: 4px 0 9px; color: #586d67; font-size: 12px; }
 .mv-table-given { display: block; color: #79491d; margin: 3px 0; font-size: 12px; font-weight: 600; }
 .mv-empty { color: #586d67; font-size: 13px; margin: 8px 0 0; }
+
+.mv-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mv-number > span { display: inline-block; text-align: end; }
