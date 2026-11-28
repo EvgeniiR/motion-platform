@@ -1,3 +1,4 @@
+import { WideRingLabels } from './WideRingLabels';
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { ActorMark } from './ActorMark';
 import { seriesColor } from './seriesColor';
@@ -6,15 +7,10 @@ import { resolveQuantity } from '../domain/units';
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Glyph, type Lesson } from '../domain/model';
 import type { Frame, Simulation } from '../domain/simulation';
-import { angle, measure, spreadLabels } from './projection';
+import { angle, measure, roundPoint as point, spreadLabels } from './projection';
 
 const clockHeight = 278;
 const radius = 94;
-
-function point(degrees: number, r: number) {
-  const t = degrees * Math.PI / 180;
-  return { x: r * Math.sin(t), y: -r * Math.cos(t) };
-}
 
 function RacingFigure({ glyph }: { glyph: Glyph }) {
   if (glyph === 'car') return <g strokeLinecap="round" strokeLinejoin="round">
@@ -67,7 +63,7 @@ function RacerLabels({lesson, frame, extent, schematic, labelScale}: {schematic:
   </g>;
 }
 
-function Park({ width, height, prefix }: { width: number; height: number; prefix: string }) {
+function Park({ width, height, prefix, sideLabels }: { sideLabels:boolean; width: number; height: number; prefix: string }) {
   // Props sit on the same bounded field as the track. Omit them when the
   // available margin cannot hold a complete group outside the racing lanes.
   const field = Math.min(595, width - 16);
@@ -88,7 +84,7 @@ function Park({ width, height, prefix }: { width: number; height: number; prefix
     <rect width={width} height={height} fill="#edefe6"/>
     <g transform={`translate(${width/2} ${height/2})`}>
       <rect x={-field/2} y="-131" width={field} height="262" rx="29" fill="#cbd6be" stroke="#bac8b2"/>
-      {field >= 360 && [-1,1].map(sign => <g key={sign} transform={`translate(${sign*side} 0)`}>
+      {!sideLabels && field >= 360 && [-1,1].map(sign => <g key={sign} transform={`translate(${sign*side} 0)`}>
         <use href={'#'+prefix+'grove'} transform={`translate(${sign*3} ${sign*76})`}/>
         <use href={'#'+prefix+'grove'} transform={`translate(${-sign*10} ${sign*90}) scale(.7)`}/>
         <use href={'#'+prefix+'terrace'} transform={`translate(0 ${-sign*38}) rotate(${sign*76})`}/>
@@ -112,10 +108,10 @@ function Desk({ width, prefix }: { width: number; prefix: string }) {
   </g>;
 }
 
-const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, height, extentText, labelScale }: { height:number; labelScale:number; clock: boolean; schematic: boolean; relative: boolean; width: number; extentText: string }) {
+const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, height, extentText, labelScale, sideLabels }: { sideLabels:boolean; height:number; labelScale:number; clock: boolean; schematic: boolean; relative: boolean; width: number; extentText: string }) {
   const prefix = useId();
   return <g>
-    {schematic || relative ? <rect width={width} height={height} fill={relative ? 'var(--plate-paper, #e5ede4)' : 'var(--plate-paper, #f2f3e9)'}/> : clock ? <Desk width={width} prefix={prefix}/> : <Park width={width} height={height} prefix={prefix}/>}
+    {schematic || relative ? <rect width={width} height={height} fill={relative ? 'var(--plate-paper, #e5ede4)' : 'var(--plate-paper, #f2f3e9)'}/> : clock ? <Desk width={width} prefix={prefix}/> : <Park sideLabels={sideLabels} width={width} height={height} prefix={prefix}/>}
     <g transform={`translate(${width/2} ${height/2})`}>
       {!schematic && <circle cx="3" cy="5" r={clock ? 115 : 120} fill="#687b61" opacity=".22"/>}
       {clock ? <>
@@ -135,7 +131,7 @@ const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, h
         <text textAnchor="middle" y={-7 - 3*(labelScale-1)} className="mp-track-caption">Длина круга</text>
         <text textAnchor="middle" y="17" className="mp-track-length" style={extentText.length>11?{fontSize:Math.max(8,170/extentText.length)}:undefined}>{extentText}</text>
         {!relative && <g data-track-start="" aria-hidden="true"><path d="M0-80v-30" stroke="var(--plate-card, #faf6e5)" strokeWidth="5"/><path d="M0-80v-30" stroke="var(--plate-label, #4d6556)" strokeWidth="3.6" strokeDasharray="3 3"/></g>}
-        {relative && <g className="mp-plate-mark" data-reference-origin="true">
+        {relative && !sideLabels && <g className="mp-plate-mark" data-reference-origin="true">
           <path d="M0-117v-6" stroke="var(--plate-axis, #526f60)" strokeWidth="var(--plate-guide-width, 1.5)"/>
           <text textAnchor="middle" y="-125">0</text>
         </g>}
@@ -150,8 +146,6 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
   const labelScale = useDisplayLabelScale();
   const markHeight = 18*labelScale;
   const markRow = 20*labelScale;
-  const cy = clock ? clockHeight/2 : 117 + 11 + markHeight + 4;
-  const height = cy * 2;
   const viewport = useRef<HTMLDivElement>(null);
   const [size,setSize] = useState({width:560,height:400});
   useLayoutEffect(() => {
@@ -167,6 +161,12 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
     return () => observer.disconnect();
   }, []);
   // The screen sets the usable rectangle. The same scale applies to both axes.
+  const fixedCount = relative ? 1 : lesson.scene.landmarks.length;
+  const actorLabels = lesson.scene.actors.length <= 2 ? lesson.scene.actors.length : 0;
+  const sideLabels = !clock && size.width >= 700 && size.width / size.height >= 2.2
+    && (fixedCount+actorLabels) * (markHeight+4) <= 260;
+  const cy = sideLabels ? 135 : clock ? clockHeight/2 : 117 + 11 + markHeight + 4;
+  const height = cy * 2;
   const width = Math.max(264, size.width * height / size.height);
   const [measureAngle, setMeasureAngle] = useState(false);
   const pair = useMemo(() => measuredHands(lesson), [lesson]);
@@ -184,6 +184,7 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
   // Independently pack the north and south label banks. Opposite marks share
   // an x coordinate but never need to take a row away from one another.
   const markLabels = useMemo(() => {
+    if (sideLabels) return [];
     const labels = marks.map(m => {
       const tip = point(m.angle,124);
       const maxLength = Math.min(width < 450 ? 16 : 26, Math.floor((width-16)/(7.1*labelScale)));
@@ -191,7 +192,7 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
       return { ...m, tip, name, x: cx+tip.x, width: (name.length*7.1+10)*labelScale };
     });
     return [true,false].flatMap(north => spreadLabels(labels.filter(m => (m.tip.y<=0)===north),width));
-  },[marks,cx,width,labelScale]);
+  },[marks,cx,width,labelScale,sideLabels]);
   const northRows = Math.max(0,...markLabels.filter(m=>m.tip.y<=0).map(m=>m.row));
   const southRows = Math.max(0,...markLabels.filter(m=>m.tip.y>0).map(m=>m.row));
   const extraTop=northRows*markRow;
@@ -200,8 +201,9 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
   const hitRadius = Math.max(14,22*labelScale / scale);
   return <><div className="mp-round-viewport" ref={viewport}><svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 ${-extraTop} ${width} ${height+extraTop+extraBottom}`}>
     {(extraTop>0 || extraBottom>0) && <rect x="0" y={-extraTop} width={width} height={height+extraTop+extraBottom} fill="var(--plate-paper, #e5ede4)"/>}
-    <RoundBase clock={clock} height={height} width={width} schematic={schematic} relative={relative} extentText={measure(simulation.extent)+' '+unit} labelScale={labelScale}/>
+    <RoundBase sideLabels={sideLabels} clock={clock} height={height} width={width} schematic={schematic} relative={relative} extentText={measure(simulation.extent)+' '+unit} labelScale={labelScale}/>
     <g transform={`translate(${width/2} ${height/2})`}>
+      {sideLabels && relative && <path d="M0 -117v-7" stroke="var(--plate-axis, #526f60)" strokeWidth="1.5"/>}
       {marks.map(m => <g key={m.id} data-landmark-id={m.id}><title>{m.text}</title><path transform={`rotate(${m.angle})`} d="M0-115v-9" stroke="var(--plate-axis, #4f665c)" strokeWidth="2.2"/></g>)}
       {markLabels.map(m => {
         const upper = m.tip.y <= 0;
@@ -213,7 +215,9 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
         </g>;
       })}
       {measurement && <ClockArc {...measurement}/>}
-      {!clock && <RacerLabels schematic={schematic} lesson={lesson} frame={frame} extent={simulation.extent} labelScale={labelScale}/>}
+      {sideLabels && <WideRingLabels lesson={lesson} frame={frame} extent={simulation.extent} marks={marks}
+        relative={relative} schematic={schematic} width={width} height={height} labelScale={labelScale}/>}
+      {!clock && !sideLabels && <RacerLabels schematic={schematic} lesson={lesson} frame={frame} extent={simulation.extent} labelScale={labelScale}/>}
       {actors.map(({actor,i}) => {
         const state = frame.actors[i];
         const degrees = angle(state.position,simulation.extent);
