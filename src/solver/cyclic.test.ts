@@ -25,12 +25,30 @@ describe('numbered instants on exact stage intervals', () => {
   it('counts the second right angle strictly after 03:00, including both quarter-turn phases', () => {
     const problem: Lesson = race('1/2', '6', { ordinal: 2, separation: {param: 'angle'} });
     Object.assign(problem.scene, { environment: 'clock', unit: 'deg', extent: '360' });
-    problem.scene.actors[0].initial = '90';
+    Object.assign(problem.scene.actors[0], { initial: '90', glyph: 'hourHand', name: 'Часовая стрелка' });
+    Object.assign(problem.scene.actors[1], { glyph: 'minuteHand', name: 'Минутная стрелка' });
     problem.parameters = [{ id: 'angle', label: 'Угол', value: '1/4', given: true, unit: 'turn' }];
     time(problem, '720/11');
     const proof = solve(problem).steps.map(step => step.body).join(' ');
-    expect(proof).toContain('90 или 270');
-    expect(proof).toContain('относительный путь равен');
+    expect(proof).toContain('В начале отсчёта угол между стрелками равен 90°');
+    expect(proof).toContain('«Минутная стрелка» поворачивается на 6°, а «Часовая стрелка» — на 0,5°');
+    expect(proof).toContain('5,5°/мин');
+    expect(proof).toContain('До следующего прямого угла требуется относительный поворот на 180°');
+    expect(proof).toContain('180 + 180 = 360°');
+    expect(proof).not.toMatch(/остаток|0·360|Прибавляем к 0 мин/);
+  });
+
+  it('explains a full relative turn between successive coincidences and both uneven gaps for a general angle', () => {
+    const clock: Lesson = race('1/2', '6', { ordinal: 10 });
+    Object.assign(clock.scene, { environment: 'clock', unit: 'deg', extent: '360' });
+    Object.assign(clock.scene.actors[0], { initial: '47.5', glyph: 'hourHand' });
+    Object.assign(clock.scene.actors[1], { initial: '210', glyph: 'minuteHand' });
+    const coincidence = solve(clock);
+    expect(coincidence.answer).toBe('625 мин от начала');
+    expect(coincidence.steps.map(step => step.body).join(' ')).toContain('197,5 + 9·360 = 3437,5°');
+    const arbitrary = solve(race('0', '1', { ordinal: 3, separation: '2' }));
+    expect(arbitrary.steps.map(step => step.body).join(' ')).toContain('смещения по направлению относительного движения равны 2 м и 10 м');
+    expect(arbitrary.answer).toBe('14 мин от начала');
   });
 
   it('cancels a shared hidden speed and skips directly to the requested lap', () => {
