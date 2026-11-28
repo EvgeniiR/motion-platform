@@ -7,12 +7,23 @@ as `/motion/`. The account panel in **Библиотека** → **Мои зад
 build receives `{"privateLibrary":true}` from `GET /motion/api/capabilities`. See the
 [deployment notes](../infra/README.md) for shared-host routing and release checks.
 
-The signed-out view offers the shared Math Platform email and password sign-in. A host can
-expose a provider after verifying that its shared sign-in returns to Motion on success,
-cancellation and error. Set `VITE_MOTION_AUTH_PROVIDERS=google,yandex` at build time for
-the providers that pass those checks. Motion starts each provider with `next=/motion/`.
-The current shared host returns provider cancellations and errors to stereometry. Account
-registration, password recovery and provider management remain with the shared account service.
+The account panel offers email and password sign-in with the same Math Platform account
+used for stereometry. On a host advertising Motion email returns, it also offers account
+creation and password recovery. Both forms ask the teacher to check their inbox without
+revealing whether the address already has an account. A new registration can be confirmed
+in the browser that submitted it. Opening that letter in another browser asks the mailbox
+owner to set a password before signing in. Expired and used links offer a new email.
+Teachers can change their shared password in the signed-in account panel on a supporting host.
+
+The account panel opens the intended account area after the shared session is verified.
+Signing in or changing a password never sends or replaces the current lesson. When a teacher
+opens an email link, Motion removes the token from the address bar and holds it in memory only
+while it is needed. An independent browser opens the account library after authentication.
+
+A supporting host lists the sign-in providers it has configured. Motion also accepts the legacy
+build setting `VITE_MOTION_AUTH_PROVIDERS=google,yandex` on a host without discovery. Only
+use this fallback after checking that the provider returns to Motion on success, cancellation
+and error. Motion starts provider sign-in with `next=/motion/`.
 
 The account panel opens a private library alongside device saves. A teacher can save the
 current lesson as an account draft or named lesson, open an account version on the device,

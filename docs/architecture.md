@@ -203,12 +203,18 @@ version 1 text steps on load. Playback and automatic solution disclosure are kep
 
 ## Private account library
 
-`src/cloud/CloudLibrary.tsx` discovers the storage capability on enabled hosts and provides
-the account panel in personal tasks. It uses the shared account service to identify the teacher. Each
-private request names the account the tab expects. Returning to the account panel revalidates the
-session before showing private records. Explicit writes preserve the current document's authored
-wording and notebook. A conflict keeps the attempted document available to save as its own
-lesson or local copy. These pending operations are scoped to the account in the active tab.
+`src/cloud/CloudLibrary.tsx` discovers storage and account capabilities independently.
+The workspace and library share the latest verified session. The library revalidates the session
+before showing private records. Each private request names the account the tab expects.
+`src/cloud/AccountAccess.tsx` owns the account form transitions. It confirms authentication with
+the shared account service before returning to the intended account area.
+`src/cloud/accountLink.ts` removes callback fragments at entry. The live form holds the token
+only until it has been consumed or discarded. The tab can keep a short-lived destination
+for a sign-in round trip.
+
+Explicit writes preserve the current document's authored wording and notebook. A conflict
+keeps the attempted document available to save as its own lesson or local copy. These pending
+operations are scoped to the account in the active tab.
 
 `server/index.ts` mounts Motion routes in the shared Fastify host. The host owns session
 verification. Motion validates document payloads with the same decoder as device storage,

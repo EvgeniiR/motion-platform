@@ -41,10 +41,12 @@ and proxy logs by redacting token paths, copy-link query parameters and referrer
 Fastify Motion plugin redacts its route logs for unlisted reads and revocations. Include
 logging around browser entry URLs and proxy errors in the host rollout checks.
 
-The shared host needs application-aware return handling for OAuth cancellation and errors and
-for email confirmation and recovery. The existing shared password sign-in can establish a
-session in Motion. Test any configured OAuth provider across success, cancellation and error
-before exposing its button in Motion.
+For native account creation, password recovery and password changes, roll out the shared auth
+routes with the [account lifecycle capabilities](../docs/api.md#shared-account-lifecycle).
+Configure the shared host's mail delivery before enabling account access. In release checks,
+verify delivery for both subjects and confirm that no authentication URL or token is written
+to application or proxy logs. Older shared hosts keep the password sign-in path. Test each
+configured OAuth provider across success, cancellation and error.
 
 ## Release checks
 
