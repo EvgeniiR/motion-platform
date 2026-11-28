@@ -196,7 +196,10 @@ export const catalog: readonly Lesson[] = [
     ],
     scene: {
       environment: 'rail', unit: 'm', period: 'minute', extent: '920', duration: '3/2',
-      landmarks: [{ id: 'entry', label: 'Начало моста', at: '0' }, { id: 'exit', label: 'Конец моста', at: ref('bridge-end') }],
+      landmarks: [
+        { id: 'entry', label: 'Начало моста', at: '0', role: 'bridgeStart' },
+        { id: 'exit', label: 'Конец моста', at: ref('bridge-end'), role: 'bridgeEnd' },
+      ],
       actors: [{
         id: 'train', name: 'Поезд', glyph: 'train', color: teal, initial: '0', length: ref('train-length'),
         stages: [{ id: 'train-motion', start: time(), rate: ref('train-speed') }],
