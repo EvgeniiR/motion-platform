@@ -1,0 +1,199 @@
+.motion-cloud {
+  width: min(700px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 0;
+  color: var(--ink, #182e34);
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 16px;
+  background: var(--surface, #fffefa);
+}
+
+.motion-cloud::backdrop {
+  background: #182e3473;
+}
+
+.motion-cloud[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.motion-cloud__heading,
+.motion-cloud__account,
+.motion-cloud__record {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.motion-cloud__heading {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line, #d9ded6);
+}
+
+.motion-cloud__heading h2,
+.motion-cloud h3,
+.motion-cloud p {
+  margin: 0;
+}
+
+.motion-cloud__body {
+  display: grid;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px 20px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.motion-cloud section {
+  display: grid;
+  gap: 10px;
+}
+
+.motion-cloud__preview,
+.motion-cloud__pending,
+.motion-cloud__error {
+  padding: 12px;
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 10px;
+  background: var(--paper, #f8f7f2);
+}
+
+.motion-cloud__preview p {
+  white-space: pre-wrap;
+}
+
+.motion-cloud__preview,
+.motion-cloud__account strong,
+.motion-cloud__record strong {
+  overflow-wrap: anywhere;
+}
+
+.motion-cloud__record > div {
+  display: grid;
+  gap: 3px;
+}
+
+.motion-cloud time {
+  color: var(--muted, #536865);
+  font-size: 0.87rem;
+}
+
+.motion-cloud__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.motion-cloud__actions p {
+  flex-basis: 100%;
+}
+
+.motion-cloud__records {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.motion-cloud__records li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line, #d9ded6);
+}
+
+.motion-cloud__new,
+.motion-cloud__sign-in,
+.motion-cloud label {
+  display: grid;
+  gap: 8px;
+}
+
+.motion-cloud__new,
+.motion-cloud__sign-in {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.motion-cloud__sign-in > label {
+  grid-column: 1 / -1;
+}
+
+.motion-cloud input,
+.motion-cloud button,
+.motion-cloud a {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: inherit;
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 8px;
+  background: var(--surface, #fffefa);
+  font: inherit;
+  line-height: 1.25;
+}
+
+.motion-cloud a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.motion-cloud button,
+.motion-cloud a {
+  text-align: left;
+  cursor: pointer;
+}
+
+.motion-cloud button:disabled {
+  opacity: 0.54;
+  cursor: default;
+}
+
+.motion-cloud button:enabled:hover,
+.motion-cloud a:hover {
+  border-color: var(--teal, #116b64);
+}
+
+.motion-cloud button:focus-visible,
+.motion-cloud input:focus-visible,
+.motion-cloud a:focus-visible {
+  outline: 3px solid var(--teal, #116b64);
+  outline-offset: 2px;
+}
+
+.motion-cloud button.motion-cloud__close {
+  flex: 0 0 44px;
+  padding: 0;
+  font-size: 1.6rem;
+  text-align: center;
+}
+
+.motion-cloud__error {
+  border-inline-start: 3px solid var(--terra, #b7583b);
+}
+
+@media (max-width: 620px) {
+  .motion-cloud__account,
+  .motion-cloud__record {
+    flex-wrap: wrap;
+  }
+
+  .motion-cloud__new,
+  .motion-cloud__sign-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .motion-cloud__heading,
+  .motion-cloud__body {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  .wb-topbar-inner:has(.motion-account-button) .wb-brand span {
+    display: none;
+  }
+}

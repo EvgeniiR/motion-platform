@@ -1,0 +1,31 @@
+# Private lesson library in Motion
+
+The default frontend build keeps its draft and named lessons on the current device. For a host
+with shared Math Platform authentication and the Motion storage routes, build with
+`VITE_MOTION_CLOUD=true npm run build`. Keep `/motion/api/` and `/api/auth/` on the same origin
+as `/motion/`. The library control appears after the build receives
+`{"privateLibrary":true}` from `GET /motion/api/capabilities`. See the
+[deployment notes](../infra/README.md) for shared-host routing and release checks.
+
+The signed-out view offers the shared Math Platform email and password sign-in. A host can
+add the providers it has configured by setting `VITE_MOTION_AUTH_PROVIDERS=google,yandex` at
+build time. Motion starts each provider using the shared sign-in route with `next=/motion/`.
+Account registration, password recovery and provider management remain with the shared account
+service.
+
+The account dialog opens a private library alongside the device library. A teacher can save the
+current lesson as an account draft or named lesson, open an account version on the device,
+explicitly replace a reviewed version, or delete a named account lesson. Opening a lesson on the
+device creates a device copy of the work already in the editor before switching the draft.
+Automatic device saves use browser storage. Sent lessons include their authored notes and
+statement, so the dialog requires an explicit action to send a lesson to the account.
+
+Every private data request includes the user ID verified by `GET /api/auth/me`. A write checks
+the session again and the server binds the request to that account before doing any storage
+work. Writes carry either the revision the teacher reviewed or a create-only condition. When
+a competing write wins, the account library preserves its newer version and keeps the attempted
+document in the tab. The teacher can save this document as a separate account lesson or as a
+named copy on the device. A failed connection similarly keeps the exact attempted operation and
+can retry it with its original ID and revision. Pending actions survive closing the account
+dialog for as long as the tab stays loaded, and remain available only while signed in to the
+account that made the attempt.
