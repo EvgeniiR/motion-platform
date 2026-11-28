@@ -76,6 +76,9 @@
   .mt-controls .mt-play { min-width: 75px; padding-inline: 10px; }
 }
 @container (max-width: 390px) {
+  /* Fit tick labels below the thumb inside the ruler's 48px touch area. */
+  .mt-ruler { padding-block-end: 0; }
+  .mt-ticks { bottom: 0; }
   .mt-readout { min-width: 65px; }
   .mt-controls .mt-play { min-width: 48px; }
   .mt-play span { display: none; }
