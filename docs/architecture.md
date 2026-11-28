@@ -105,8 +105,9 @@ offer to update it to the new event time.
 ## Lesson library
 
 `src/library/Library.tsx` owns the single library dialog and its primary navigation. The
-taskbook includes two sources. Ready tasks are indexed and filtered in the browser by title,
-statement and topic. Teachers' tasks use the public catalogue on an enabled host. Personal
+taskbook includes two sources. Ready tasks are indexed in the browser by title, statement,
+environment and curated mathematical topics. Topic selection and text search can overlap.
+Assignments belong to the ready catalogue and can place a lesson in several topics. Teachers' tasks use the public catalogue on an enabled host. Personal
 tasks switch between device saves and the account panel, and the publications section manages
 the signed-in teacher's links and listings. Previews and publication review remain within
 this dialog. `src/app/App.tsx` resolves direct built-in, publication and copy links to the

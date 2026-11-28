@@ -11,7 +11,8 @@ export default function StatementPreview({ subject, className }: StatementPrevie
     <>
       {statement.mode !== 'automatic' && (
         <p className="lesson-statement-indicator" data-missing={statement.missing > 0}>
-          {statement.mode === 'plain' ? 'Авторское условие может отличаться от настроек сцены.' : 'Связано с настройками.'}
+          {statement.mode === 'linked' && <><span>Связано с настройками.</span>{' '}</>}
+          Авторское условие может отличаться от настроек сцены.
           {statement.missing > 0 && ' Требует исправления (' + statement.missing + ').'}
         </p>
       )}

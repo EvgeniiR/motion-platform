@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lessonLinkUrl } from '../app/lessonLinks';
-import type { Environment, Lesson } from '../domain/model';
+import type { Lesson } from '../domain/model';
 import { describeDomainError, DomainError } from '../domain/validation';
 import StatementPreview from './StatementPreview';
 import { environmentLabels } from '../app/labels';
@@ -12,7 +12,7 @@ import { BrowseTasks, PreviewTask } from '../taskbook/PublicTaskbook';
 import OwnerTaskbook from '../taskbook/OwnerTaskbook';
 import { createTaskbookClient } from '../taskbook/client';
 import type { TaskLink } from '../taskbook/links';
-import { filterReadyTasks, indexReadyTasks } from './search';
+import { filterReadyTasks, indexReadyTasks, offeredMathTopics, type ReadyTopic } from './search';
 import '../taskbook/taskbook.css';
 import { storageErrorMessage } from './storageMessages';
 import './library.css';
@@ -75,7 +75,7 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
   const [snapshot, setSnapshot] = useState<TaskLink | 'invalid'>();
   const [query, setQuery] = useState('');
   const [teacherQuery, setTeacherQuery] = useState('');
-  const [topic, setTopic] = useState<Environment | ''>('');
+  const [topic, setTopic] = useState<ReadyTopic>('');
   const [listing, setListing] = useState<LibraryListing>({ lessons: [], unreadable: 0 });
   const [preview, setPreview] = useState<{ id: string; doc: LessonDocument }>();
   const [previewError, setPreviewError] = useState<string>();
@@ -85,7 +85,8 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
   const taskbook = useMemo(() => transport && createTaskbookClient(transport), [transport]);
   const readyIndex = useMemo(() => indexReadyTasks(catalog), [catalog]);
   const ready = useMemo(() => filterReadyTasks(readyIndex, query, topic), [readyIndex, query, topic]);
-  const topics = useMemo(() => [...new Set(catalog.map(lesson => lesson.scene.environment))], [catalog]);
+  const mathTopics = useMemo(() => offeredMathTopics(readyIndex), [readyIndex]);
+  const environments = useMemo(() => [...new Set(catalog.map(lesson => lesson.scene.environment))], [catalog]);
   const collection = section === 'mine' ? 'saved' : 'built-in';
   const showLocal = (section === 'taskbook' && source === 'ready') || (section === 'mine' && personal === 'device');
   const showAccount = open && section === 'mine' && personal === 'account';
@@ -265,10 +266,15 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
                 <select value={topic} onChange={event => {
                   resetPreview();
                   clearDirectLink();
-                  setTopic(event.target.value as Environment | '');
+                  setTopic(event.target.value as ReadyTopic);
                 }}>
                   <option value="">Все темы</option>
-                  {topics.map(item => <option key={item} value={item}>{environmentLabels[item]}</option>)}
+                  <optgroup label="Математический сюжет">
+                    {mathTopics.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                  </optgroup>
+                  <optgroup label="Среда">
+                    {environments.map(item => <option key={item} value={item}>{environmentLabels[item]}</option>)}
+                  </optgroup>
                 </select>
               </label>
             </div>
