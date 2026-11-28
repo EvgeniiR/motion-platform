@@ -24,6 +24,10 @@ test('an edited work equality changes the positive solution independently of the
   await openBuiltIn(page, 'Время самостоятельной работы')
   const scene = page.getByTestId('scene-view')
   const answer = page.getByTestId('solver-answer')
+  const namedDuration = page.getByRole('region', { name: 'Величины задачи' })
+    .getByRole('button', { name: /t — Алексей · время на весь заказ/u })
+  await expect(namedDuration).toContainText('Неизвестно')
+  await capture(page, namedDuration, 'w6-inverse-quantity-projection')
   await expect(page.locator('[data-scene-basis="absolute"]')).toBeVisible()
   await expect(scene.locator('[data-actor-id="alex"]')).toHaveAttribute('data-rate', '1/10')
   await expect(scene.locator('[data-actor-id="nina"]')).toHaveAttribute('data-rate', '1/15')
@@ -63,6 +67,7 @@ test('an edited work equality changes the positive solution independently of the
   await capture(page, answer, 'after-inferred-work-updated-answer')
   await page.getByRole('button', { name: 'Настроить сцену', exact: true }).click()
   await editor.getByRole('button', { name: 'Величины', exact: true }).click()
+  await editor.getByRole('combobox', { name: 'Выбранная величина' }).selectOption('solo-time')
   await expect(editor.getByTestId('parameter-solo-time').getByRole('textbox', { name: 'Пробное значение для сцены' })).toHaveValue('10')
 })
 
