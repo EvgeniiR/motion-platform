@@ -50,13 +50,19 @@ function readPublicItem(value: unknown): PublicTask {
   return { token, title: item.title, byline: readByline(item.byline) };
 }
 
+function ownedState(kind: TaskLink['kind'], active: unknown): OwnedTask['state'] {
+  if (typeof active !== 'boolean') throw new CloudError('invalid-response');
+  if (active) return 'active';
+  return kind === 'task' ? 'withdrawn' : 'revoked';
+}
+
 function readOwnedItem(value: unknown): OwnedTask {
   const item = record(value);
-  if ((item.kind !== 'share' && item.kind !== 'publication') || typeof item.active !== 'boolean') {
+  if (item.kind !== 'share' && item.kind !== 'publication') {
     throw new CloudError('invalid-response');
   }
   const kind = item.kind === 'share' ? 'copy' : 'task';
-  return { ...readPublicItem(item), kind, state: item.active ? 'active' : kind === 'task' ? 'withdrawn' : 'revoked' };
+  return { ...readPublicItem(item), kind, state: ownedState(kind, item.active) };
 }
 
 function readPage<T>(value: unknown, field: string, readItem: (value: unknown) => T): TaskPage<T> {
@@ -113,9 +119,9 @@ export function createTaskbookClient(transport: TaskbookTransport) {
       const kind = mode === 'share' ? 'copy' : 'task';
       const author = kind === 'task' ? byline : undefined;
       await transport.verifyAccount(account);
-      const response = await transport.scoped(collectionPath(kind), account, 'POST', {}, { requestId, snapshot, byline: author });
+      const response = record(await transport.scoped(collectionPath(kind), account, 'POST', {}, { requestId, snapshot, byline: author }));
       await transport.verifyAccount(account);
-      return { kind, token: readReceipt(record(response)), title: snapshot.lesson.title, byline: author ?? null, state: 'active' };
+      return { kind, token: readReceipt(response), title: snapshot.lesson.title, byline: author ?? null, state: ownedState(kind, response.active) };
     },
     async change(account: Account, action: 'revoke' | 'withdraw', task: OwnedTask): Promise<void> {
       if ((action === 'revoke') !== (task.kind === 'copy')) throw new CloudError('invalid-action');
@@ -132,6 +138,8 @@ export function taskbookError(error: unknown): string {
   if (error instanceof CloudError) {
     if (error.status === 404 || error.code === 'invalid-token') return 'Эта ссылка больше недоступна.';
     if (error.code === 'invalid-document') return 'Эту задачу нельзя открыть в данной версии приложения.';
+    if (error.code === 'invalid-title') return 'Введите название задачи длиной от 1 до 160 знаков.';
+    if (error.code === 'invalid-byline') return 'Имя автора должно содержать не более 100 знаков.';
     if (error.status === 413) return 'Урок слишком большой для публикации.';
     if (error.status === 429) return 'Слишком много запросов. Попробуйте чуть позже.';
     if (error.code === 'request-id-conflict') return 'С этой попыткой уже связана другая версия. Закройте предпросмотр и начните заново.';
