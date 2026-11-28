@@ -110,3 +110,9 @@
     display: none;
   }
 }
+
+@media (max-width: 1100px) {
+  :root[data-display-size='large'] .wb-topbar-inner:has(.wb-account-trigger) .wb-product-name {
+    display: none;
+  }
+}
