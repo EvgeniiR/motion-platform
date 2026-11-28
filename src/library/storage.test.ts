@@ -426,6 +426,27 @@ describe('private variant documents', () => {
     expect(loadLesson(backup.id)).toEqual({ ...edited, version: 7 });
   });
 
+  it('recovers the explicit scene condition choice and opens a variant with that condition', async () => {
+    const source: LessonDocument = {
+      ...document(), version: 3, statementOverride: undefined,
+      statement: { version: 1, nodes: [{ id: 'text', kind: 'text', text: 'Original wording with literal numbers.' }] },
+    };
+    const basis = variantBasis(source, 'scene');
+    const classVariants = newVariantSet(basis, defaultVariantSettings, [{ values: { 'actor:bicycle:initial': '8' }, source: 'teacher' }]);
+    const restored = await readLessonFile(new File([encodeLessonFile({ ...source, classVariants })], 'scene-variant.json'));
+    expect(restored.statement).toEqual(source.statement);
+    expect(restored.classVariants?.basis).toBe(basis);
+    const checked = structuredClone(restored.lesson);
+    checked.scene.actors[0].initial = '8';
+    const detached = openVariantDocument(restored, checked);
+    expect(detached.version).toBe(2);
+    expect(detached.notes).toEqual([]);
+    expect(detached.lesson.scene.actors[0].initial).toBe('8');
+    expect(detached.statement).toBeUndefined();
+    expect(detached.statementOverride).toBeUndefined();
+    expect(detached.classVariants).toBeUndefined();
+  });
+
   it('detaches a checked row and leaves public snapshots unchanged', () => {
     const doc = document();
     const variantDoc: LessonDocument = { ...doc, version: 7, classVariants: variantsFor(doc) };

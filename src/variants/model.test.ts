@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { catalog } from '../content/catalog';
 import type { LessonDocument } from '../library/storage';
 import {
-  cardPlan, decodeClassVariantSet, defaultVariantSettings, excludedVariantValues, hasVariantRoom, newVariantSet,
+  cardPlan, decodeClassVariantSet, defaultVariantSettings, excludedVariantValues, hasVariantRoom, isSceneVariantBasis, newVariantSet,
   removeVariant, replaceVariant, restoreExcludedVariant, variantBasis, variantShortfall, variantStorageLimits,
   variantValuesKey, withTeacherVariant, withVariantCount, withVariantSettings, type StoredVariant,
 } from './model';
@@ -125,6 +125,17 @@ describe('class variant set basis', () => {
     expect(variantBasis(reversed)).toBe(basis);
     expect(basis).not.toContain('137/123');
     expect(basis).not.toContain('My notes');
+  });
+
+  it('remembers the explicit scene choice while retaining the authored condition in its identity', () => {
+    const sceneBasis = variantBasis(base, 'scene');
+    expect(isSceneVariantBasis(sceneBasis)).toBe(true);
+    expect(isSceneVariantBasis(variantBasis(base))).toBe(false);
+    expect(variantBasis(base)).toBe(variantBasis(base, 'authored'));
+    expect(sceneBasis).not.toBe(variantBasis(base, 'authored'));
+    const changed = structuredClone(base);
+    changed.statement!.nodes[0] = { id: 'prose', kind: 'text', text: 'A new authored condition.' };
+    expect(variantBasis(changed, 'scene')).not.toBe(sceneBasis);
   });
 
   it('changes when a real source, premise, question, reference or authored wording changes', () => {

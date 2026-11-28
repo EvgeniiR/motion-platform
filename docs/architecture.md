@@ -363,6 +363,9 @@ rows, print settings and card order. It identifies the authored scene, givens, q
 condition by serializing their current structure deterministically. Editing the private
 illustration for an unknown, notebook, playback horizon or version title keeps the basis.
 A mismatched basis keeps the saved set available as stale until the teacher rebuilds it.
+The basis records an explicit choice to prepare cards from the generated scene condition.
+Opening a row from that set uses the generated condition in the new lesson. The source
+lesson keeps its authored condition.
 
 The device, file and account boundaries use the same decoder. Saved rows carry changed
 numerical sources. The statement, illustration and answer key come from a fresh check

@@ -3,7 +3,7 @@ import type { Lesson } from '../domain/model';
 import { validateLesson } from '../domain/validation';
 
 import { decodeNotebook, type NotebookStep } from '../notebook/model';
-import { decodeClassVariantSet, type ClassVariantSet } from '../variants/model';
+import { decodeClassVariantSet, isSceneVariantBasis, type ClassVariantSet } from '../variants/model';
 
 export type { NotebookStep } from '../notebook/model';
 
@@ -131,8 +131,11 @@ export function serializeLessonDocument(doc: LessonDocument): LessonDocument {
 
 /** Open a freshly checked row as its own editable lesson. */
 export function openVariantDocument(source: LessonDocument, checkedLesson: Lesson): LessonDocument {
+  const fromScene = source.classVariants !== undefined && isSceneVariantBasis(source.classVariants.basis);
   const { lesson, statement, statementOverride } = structuredClone({
-    lesson: checkedLesson, statement: source.statement, statementOverride: source.statementOverride,
+    lesson: checkedLesson,
+    statement: fromScene ? undefined : source.statement,
+    statementOverride: fromScene ? undefined : source.statementOverride,
   });
   lesson.id = 'variant-' + globalThis.crypto.getRandomValues(new Uint32Array(4)).join('-');
   const notes: NotebookStep[] = [];

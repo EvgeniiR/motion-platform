@@ -47,6 +47,17 @@ export const defaultVariantSettings: Readonly<VariantSettings> = {
 
 type BasisSource = Pick<LessonDocument, 'lesson' | 'statement' | 'statementOverride'>;
 
+export type VariantBasisMode = 'authored' | 'scene';
+
+const basisPrefixes: Record<VariantBasisMode, string> = {
+  authored: 'motion-variants-v1:',
+  scene: 'motion-variants-scene-v1:',
+};
+
+export function isSceneVariantBasis(basis: string): boolean {
+  return basis.startsWith(basisPrefixes.scene);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const prototype: unknown = Object.getPrototypeOf(value);
@@ -54,7 +65,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Preserve the full authored identity so an old set can never match a different question by hash collision. */
-export function variantBasis({ lesson, statement, statementOverride }: BasisSource): string {
+export function variantBasis(
+  { lesson, statement, statementOverride }: BasisSource,
+  mode: VariantBasisMode = 'authored',
+): string {
   const { scene, parameters, question, eventFacts, observations, relations, workComparison } = lesson;
   const { environment, unit, period, extent, current, initialStock } = scene;
   const basis = {
@@ -70,7 +84,7 @@ export function variantBasis({ lesson, statement, statementOverride }: BasisSour
     statement: statement?.nodes.map(({ id: _nodeId, ...node }) => node),
     statementOverride,
   };
-  return 'motion-variants-v1:' + JSON.stringify(basis, (_key: string, value: unknown) => {
+  return basisPrefixes[mode] + JSON.stringify(basis, (_key: string, value: unknown) => {
     if (!isRecord(value)) return value;
     return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
   });
