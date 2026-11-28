@@ -49,6 +49,10 @@ describe('a finite linear law given by graph vertices', () => {
     expect(resolveStatement({lesson:edit,statement:linked}).text).toContain('(10 мин, 4 км)')
     expect(resolveStatement({lesson:edit,statement:linked}).missing).toBe(0)
     expect(vertices(speed)[1].value).toBe('5')
+    const editedSpeed = solve({...edit,question:{kind:'graphSpeed',actorId:'rider',stageId:'leg-0'}})
+    expect(editedSpeed).toMatchObject({answer:'12 км/ч',moment:{minutes:'5'}})
+    expect(frame(edit,editedSpeed.moment!.minutes)[2]).toBe('12')
+    expect(frame(edit,'10')[2]).toBe('6')
   })
 
   it('retains exact fractional times, negative coordinates and independent units of the scene rate', () => {
@@ -57,6 +61,10 @@ describe('a finite linear law given by graph vertices', () => {
     const lesson = declare(initial)
     expect(frame(lesson,'5')).toEqual(['1/6','3/2','-12'])
     expect(vertices(lesson).map(v => v.value)).toEqual(['-1/3','2/3','-1/3'])
+    const short = solve({...lesson,question:{kind:'graphSpeed',actorId:'rider',stageId:'leg-0'}})
+    expect(short.moment?.minutes).toBe('5/4')
+    expect(frame(lesson,short.moment!.minutes)[2]).toBe('24')
+    expect(frame(lesson,'5/2')[2]).toBe('-12')
     const minutes = projectGraphMotion({...lesson, scene:{...lesson.scene,period:'minute'}})
     expect(frame(minutes,'5')).toEqual(['1/6','3/2','-1/5'])
     expect(solve({...minutes, question:{kind:'graphSpeed',actorId:'rider',stageId:'leg-0'}}).answer).toBe('0,4 км/мин')
