@@ -1,0 +1,30 @@
+.mp-angle-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 15px;
+  padding: 4px 14px;
+  border-top: 1px solid #d7dacc;
+  background: #fbfaf4;
+  color: #294237;
+}
+.mp-angle-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 5px 10px;
+  border: 1px solid #b1c2b6;
+  border-radius: 6px;
+  background: #f9faf3;
+  color: #2b524b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mp-angle-tools button[aria-pressed=true] { background: #e1eee5; border-color: #6a9384; }
+.mp-angle-tools button:focus-visible, .mp-angle-reading summary:focus-visible { outline: 2px solid #176f63; outline-offset: 2px; }
+.mp-angle-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; }
+.mp-angle-reading strong, .mp-angle-reading summary { color: #284870; font-size: 16px; font-variant-numeric: tabular-nums; }
+.mp-angle-reading details { min-width: 0; overflow-wrap: anywhere; }
+.mp-angle-reading summary { min-height: 32px; cursor: pointer; }
