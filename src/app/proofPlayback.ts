@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Lesson } from '../domain/model'
 import { q } from '../domain/rational'
 import type { ProofMoment } from '../solver/evidence'
@@ -17,6 +17,12 @@ export function useProofPlayback(lesson: Lesson) {
   const [session, setSession] = useState<ReplaySession>()
   const pending = useRef<{source: Lesson; moment: ProofMoment} | undefined>(undefined)
   const current = session?.source === lesson ? session : undefined
+  useLayoutEffect(() => {
+    if (session && session.source !== lesson) {
+      pending.current = undefined
+      setSession(undefined)
+    }
+  }, [lesson, session])
   const through = current?.through ?? lesson.scene.duration
   const viewSource = useMemo(() => extendForProof(lesson, through), [lesson, through])
   const replay = useCallback((target: ProofMoment) => {
