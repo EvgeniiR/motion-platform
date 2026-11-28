@@ -124,4 +124,3 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
   }
   return { status: 'unreachable', answer: 'Момент № ' + ordinal + ' при заданном движении не наступит.', steps };
 }
-
