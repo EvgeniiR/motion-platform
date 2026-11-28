@@ -23,7 +23,7 @@ class MemoryStorage implements Storage {
 
 function document(title = 'Движение по дороге'): LessonDocument {
   return {
-    version: 1,
+    version: 2,
     lesson: {
       id: 'road',
       title,
@@ -67,7 +67,50 @@ describe('draft storage', () => {
     expect(storage.getItem('stereometry.draft')).toBe('other subject draft');
   });
 
-  it.each(['{ broken', JSON.stringify({ ...document(), version: 2 })])(
+  it('migrates a legacy text step without rewriting the source during a read', () => {
+    const key = SAVED_LESSON_PREFIX + 'legacy';
+    const previous: LessonDocument = { ...document(), version: 1 };
+    const raw = JSON.stringify(previous);
+    const saved = JSON.stringify({ updated: '2026-01-01', doc: previous });
+    storage.setItem(DRAFT_STORAGE_KEY, raw);
+    storage.setItem(key, saved);
+    expect(readDraft()).toEqual(document());
+    expect(loadLesson('legacy')).toEqual(document());
+    expect(storage.getItem(DRAFT_STORAGE_KEY)).toBe(raw);
+    expect(storage.getItem(key)).toBe(saved);
+    writeDraft(previous);
+    expect(JSON.parse(storage.getItem(DRAFT_STORAGE_KEY)!)).toEqual(document());
+  });
+
+  it('reopens editable formula, table, graph and orphaned stage bookmarks as authored', () => {
+    const authored: LessonDocument = {
+      ...document(),
+      notes: [
+        { id: 'formula', kind: 'formula', text: 'Расчёт', formula: ' (18 - 12) * t  ' },
+        {
+          id: 'table', kind: 'table', text: '', at: '3/2', stage: { actorId: 'missing', stageId: 'removed', label: 'Велосипедист · этап 2' },
+          table: {
+            caption: 'Пройденный путь',
+            columns: [{ id: 'c1', label: 'Время', unit: 'мин' }, { id: 'c2', label: 'Путь', unit: 'км' }],
+            rows: [{ id: 'r1', cells: ['3/2', '  1/2  '] }],
+          },
+        },
+        {
+          id: 'graph', kind: 'graph', text: '',
+          graph: {
+            caption: 'Зависимость пути от времени', xAxis: { label: 'Время', unit: 'мин' }, yAxis: { label: 'Путь', unit: 'км' },
+            points: [{ id: 'p1', x: '3/2', y: '1/2' }, { id: 'p2', x: '-', y: '' }], connect: false,
+          },
+        },
+      ],
+    };
+    writeDraft(authored);
+    const id = saveLesson(authored);
+    expect(readDraft()).toEqual(authored);
+    expect(loadLesson(id)).toEqual(authored);
+  });
+
+  it.each(['{ broken', JSON.stringify({ ...document(), version: 3 })])(
     'preserves unreadable drafts across read and attempted write (%s)',
     (original) => {
       storage.setItem(DRAFT_STORAGE_KEY, original);
@@ -120,7 +163,7 @@ describe('named lessons', () => {
 
   it('reports unreadable entries, preserving their data and the rest of the library', () => {
     const key = SAVED_LESSON_PREFIX + 'future';
-    const original = JSON.stringify({ updated: '2026-01-01', doc: { ...document(), version: 2 } });
+    const original = JSON.stringify({ updated: '2026-01-01', doc: { ...document(), version: 3 } });
     storage.setItem(key, original);
     const id = saveLesson(document(), 'future');
     const reportUnreadable = vi.fn();
