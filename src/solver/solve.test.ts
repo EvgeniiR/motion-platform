@@ -49,6 +49,8 @@ describe('stage equations from stated facts', () => {
     problem.parameters[0].value = '12';
     expect(solve(problem).status).toBe('unreachable');
     problem.scene.actors[0].stages[0].rate = '-1';
+    expect(solve(problem).status).toBe('unreachable');
+    problem.scene.actors[0].stages.push(time('conflict', '0', '2'));
     expect(solve(problem).status).toBe('inconsistent');
   });
 
@@ -59,6 +61,20 @@ describe('stage equations from stated facts', () => {
     ], { kind: 'catch', firstId: 'a', secondId: 'b', afterStageId: 'a0' });
     problem.scene.period = 'minute';
     expect(solve(problem).answer).toBe('4 мин от начала, на отметке 8 км');
+  });
+
+  it('derives head-on meeting time and explains uniform separation on the line', () => {
+    const problem = lesson('road', [
+      actor('a', '0', time('a0', '0', '12')), actor('b', '10', time('b0', '0', '-8')),
+    ], { kind: 'firstCoincidence', firstId: 'a', secondId: 'b', afterMinutes: '0' });
+    let result = solve(problem);
+    expect(result).toMatchObject({ status: 'solved', answer: '30 мин от начала' });
+    expect(result.steps.map(step => step.body).join(' ')).toContain('10 ÷ 20 × 60 = 30');
+    problem.scene.actors[0].stages[0].rate = '-12';
+    problem.scene.actors[1].stages[0].rate = '8';
+    result = solve(problem);
+    expect(result.status).toBe('unreachable');
+    expect(result.steps.map(step => step.body).join(' ')).toContain('расстояние между участниками увеличивается');
   });
 
   it('calculates uniform river legs with signed current and docked stops', () => {
@@ -106,6 +122,34 @@ describe('stage equations from stated facts', () => {
     expect(solve(problem).answer).toBe('720/11 мин от начала');
     problem.scene.actors[1].stages[0].rate = '6';
     expect(solve(problem)).toMatchObject({ status: 'unreachable', answer: expect.stringContaining('Первого') });
+  });
+
+  it('converts declared units before solving and rejects incompatible dimensions even on hidden values', () => {
+    const problem = pursuit();
+    problem.parameters[0].value = '5';
+    problem.parameters[0].unit = 'm/s';
+    expect(solve(problem).answer).toBe('90 мин от начала, на отметке 18 км');
+    problem.parameters[0].given = false;
+    problem.parameters[0].unit = 'L';
+    expect(solve(problem).status).toBe('inconsistent');
+  });
+
+  it('checks observation-derived bindings against the original conditions before revealing an answer', () => {
+    const problem = pursuit();
+    problem.parameters[0].given = false;
+    problem.scene.duration = '120';
+    problem.observations = [{ id: 'read', quantity: { kind: 'position', actorId: 'follower' }, minutes: '60', value: '9' }];
+    let result = solve(problem);
+    expect(result.answer).toBe('90 мин от начала, на отметке 18 км');
+    expect(result.steps.map(step => step.body).join(' ')).toContain('Скорость второго');
+    problem.observations.push({ ...problem.observations[0], id: 'other', value: '8' });
+    result = solve(problem);
+    expect(result.status).toBe('inconsistent');
+  });
+
+  it('retains an editable author-defined question outside automatic coverage', () => {
+    const problem = lesson('road', [], { kind: 'custom', text: 'Как изменится график?' });
+    expect(solve(problem).status).toBe('unsupported');
   });
 
   it('reserves unsupported for cases without either a proof or two different witnesses', () => {
