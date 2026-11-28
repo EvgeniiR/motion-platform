@@ -11,9 +11,10 @@ import { takeAccountLink, takeAccountReturn, takeProviderReturn, type AccountDes
   type AccountLink, type ProviderReturn } from '../cloud/accountLink'
 import { createTaskbookClient } from '../taskbook/client'
 import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
-import { readDraft, replaceDraft, writeDraft, type LessonDocument } from '../library/storage'
+import { openVariantDocument, readDraft, replaceDraft, writeDraft, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { parseTaskLink } from '../taskbook/links'
+import { ClassVariantsDialog } from '../variants/ClassVariantsDialog'
 import SaveDialog, { type SaveFields, type SaveAttempts } from './SaveDialog'
 import { StatementDialog } from './StatementDialog'
 import { blankLesson, Settings } from './Settings'
@@ -31,7 +32,8 @@ type Modal =
   | { kind: 'handout'; link: LessonLink; url: string }
   | { kind: 'save'; initial?: SaveFields }
   | { kind: 'statement' }
-  | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; destination?: Destination; fresh?: Lesson }
+  | { kind: 'variants' }
+  | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; destination?: Destination; fresh?: Lesson; fromVariants?: boolean }
 
 function handoutFromLink(url: URL): Modal | undefined {
   const builtin = parseBuiltinLink(url, catalog)
@@ -91,6 +93,7 @@ export default function App() {
   const saveAttempts = useRef<SaveAttempts>(new WeakMap())
   const accountRevision = useRef(0)
   const lessonHeading = useRef<HTMLHeadingElement>(null)
+  const variantTrigger = useRef<HTMLButtonElement>(null)
   const [message,setMessage] = useState('')
   const [undo,setUndo] = useState<Lesson>()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -131,7 +134,16 @@ export default function App() {
   function commit(next: LessonDocument) {
     setDoc(next)
     try { writeDraft(next); setSaved(true); setIssue('') }
-    catch (err) { setSaved(false); setIssue(storageErrorMessage(err)) }
+    catch (err) {
+      const message = storageErrorMessage(err)
+      setSaved(false)
+      setIssue(message)
+      return message
+    }
+  }
+  function closeVariants() {
+    setModal(undefined)
+    requestAnimationFrame(() => variantTrigger.current?.focus({preventScroll:true}))
   }
   function resetWorkspace() {
     setEpoch(n => n+1)
@@ -163,9 +175,9 @@ export default function App() {
       setModal({ kind: 'library', entry: destination })
     }
   }
-  function installLesson(next: LessonDocument) {
+  function installLesson(next: LessonDocument, source = doc) {
     compileScene(next.lesson)
-    const previous = isOriginalBuiltin(doc, catalog) ? undefined : doc
+    const previous = isOriginalBuiltin(source, catalog) ? undefined : source
     const archived = replaceDraft(next, previous)
     setDoc(next)
     setSaved(true)
@@ -173,7 +185,10 @@ export default function App() {
     resetWorkspace()
     if (archived) notify('Предыдущий урок доступен в разделе «Мои задачи»')
     if (modal?.kind === 'handout') closeHandout()
-    else setModal(undefined)
+    else {
+      setModal(undefined)
+      if (modal?.kind === 'variants') requestAnimationFrame(() => lessonHeading.current?.focus())
+    }
   }
   const editActor = useCallback((actor:string) => setModal({kind:'settings', actor}), [])
   function commitLesson(lesson: Lesson) {
@@ -186,7 +201,8 @@ export default function App() {
       return
     } else {
       commitLesson(lesson)
-      setModal(undefined)
+      if (modal?.kind === 'settings' && modal.fromVariants) setModal({kind:'variants'})
+      else setModal(undefined)
     }
     notify('Настройки сцены применены')
   }
@@ -223,7 +239,10 @@ export default function App() {
         <button className="wb-secondary" onClick={() => setModal({kind:'settings'})}><Icon name="sliders"/>Настроить сцену</button>
       </div></div>
       <Workspace key={epoch} doc={doc} paused={!!modal} editActor={editActor} editSource={destination => setModal({kind:'settings',destination})} editValues={parameter => setModal({kind:'settings',section:'Величины',parameter})}
-        editStatement={() => setModal({kind:'statement'})} changeNotes={notes => commit({...doc,notes})} changeObservations={observations} changeLesson={(lesson,message) => {
+        editStatement={() => setModal({kind:'statement'})} openVariants={event => {
+          variantTrigger.current = event.currentTarget
+          setModal({kind:'variants'})
+        }} changeNotes={notes => commit({...doc,notes})} changeObservations={observations} changeLesson={(lesson,message) => {
           commitLesson(lesson)
           notify(message ?? 'Положение отметки изменено')
         }} notify={notify}/>
@@ -247,7 +266,7 @@ export default function App() {
         onAuthenticated={() => resumeAccountDestination(account.destination)}/>
     </Dialog>}
     {modal?.kind === 'settings' && <Settings authoredStatement={modal.fresh ? undefined : doc} lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter} initialDestination={modal.destination}
-      onApply={applyLesson} onClose={() => setModal(undefined)}/>}
+      onApply={applyLesson} onClose={() => setModal(modal.fromVariants ? {kind:'variants'} : undefined)}/>}
     {modal?.kind === 'save' && <SaveDialog doc={doc} cloud={cloud} initial={modal.initial} attempts={saveAttempts.current}
       onClose={() => setModal(undefined)}
       onSignIn={name => {
@@ -258,6 +277,16 @@ export default function App() {
       onSaved={destination => {
         setModal(undefined)
         notify(destination === 'account' ? 'Версия сохранена в аккаунте' : 'Версия добавлена в библиотеку на устройстве')
+      }}/>}
+    {modal?.kind === 'variants' && <ClassVariantsDialog doc={doc} onClose={closeVariants}
+      onEditSource={() => setModal({kind:'settings',fromVariants:true})}
+      onOpen={(lesson,classVariants,number) => installLesson(
+        openVariantDocument(doc,{...lesson,title:`${lesson.title} — вариант № ${number}`}),{...doc,classVariants})}
+      onStore={classVariants => {
+        const next = {...doc}
+        if (classVariants) next.classVariants = classVariants
+        else delete next.classVariants
+        return commit(next)
       }}/>}
     {modal?.kind === 'statement' && <StatementDialog doc={doc} onClose={() => setModal(undefined)} apply={fields => {
       const next = {...doc}

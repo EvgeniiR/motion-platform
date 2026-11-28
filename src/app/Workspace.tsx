@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEventHandler } from 'react'
 import { isAccumulation, isCyclic, type Lesson, type Observation, type WorkRun } from '../domain/model'
 import { workRunChoices, workRunLabel } from '../content/workComparisonText'
 import { Statement } from './Statement'
@@ -58,7 +58,8 @@ function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}
   return <Views {...props} frame={frame} playing={frame.playing}/>
 }
 
-export function Workspace({doc, paused, editActor, editStatement, editValues, editSource, changeNotes, changeObservations, changeLesson, notify}: {
+export function Workspace({doc, paused, editActor, editStatement, openVariants, editValues, editSource, changeNotes, changeObservations, changeLesson, notify}: {
+  openVariants?: MouseEventHandler<HTMLButtonElement>
   doc: LessonDocument; paused: boolean; editActor: (id:string) => void; editStatement: () => void; editValues: (id?: string) => void
   editSource: (source: Destination) => void
   changeLesson: (lesson: Lesson, message?: string) => void
@@ -303,7 +304,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ed
         onClick={() => setPane(p)}><Icon name={p} size={18}/>{panes[p]}</button>)}</nav>
       {pane === 'statement' && !reading && <>
         <div className="wb-analysis-entry">{entry}</div>
-        <Statement doc={doc} edit={editStatement}/>
+        <Statement doc={doc} edit={editStatement} variants={openVariants}/>
       </>}
       {toolPane && !expanded && runSwitch}
       {(pane === 'graph' || pane === 'table') && <div className="wb-view">

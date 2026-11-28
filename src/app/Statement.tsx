@@ -1,11 +1,13 @@
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
-import { Fragment } from 'react'
+import { Fragment, type MouseEventHandler } from 'react'
 import { resolveStatement, resolveStatementReference } from '../content/statementBindings'
 import type { LessonDocument } from '../library/storage'
 import { Icon } from './ui'
 import './statementAuthoring.css'
 
-export function Statement({doc, edit}: {doc: LessonDocument; edit: () => void}) {
+export function Statement({doc, edit, variants}: {
+  doc: LessonDocument; edit: () => void; variants?: MouseEventHandler<HTMLButtonElement>
+}) {
   const result = resolveStatement(doc)
   const authored = result.mode !== 'automatic'
   let paragraphs = [result.text]
@@ -37,5 +39,8 @@ export function Statement({doc, edit}: {doc: LessonDocument; edit: () => void}) 
       <GivenMotionFigures lesson={doc.lesson}/>
       {question && <div className="wb-question"><strong>Вопрос</strong><p>{question}</p></div>}
     </div>
+    {variants && <button type="button" className="wb-secondary wb-statement-variants" aria-haspopup="dialog" onClick={variants}>
+      <Icon name="layers"/>Варианты задачи
+    </button>}
   </div>
 }

@@ -4,6 +4,7 @@ const paths = {
   library: 'M3 5h4v15H3z M10 5h4v15h-4z M16 5l4-1 3 15-4 1z',
   account: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
   arrowRight: 'M4 12h15m-6-6 6 6-6 6',
+  chevron: 'M6 9l6 6 6-6',
   save: 'M4 4h13l3 3v13H4z M8 4v6h8V4 M8 20v-6h8v6',
   sliders: 'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11 M8 3v6m6 0v6M6 15v6',
   expand: 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
@@ -36,8 +37,8 @@ export function Brand() {
   </div>
 }
 
-export function Dialog({ title, onClose, children, wide = false }: {
-  title: string; onClose: () => void; children: ReactNode; wide?: boolean
+export function Dialog({ title, onClose, children, wide = false, className = '' }: {
+  title: string; onClose: () => void; children: ReactNode; wide?: boolean; className?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
@@ -46,7 +47,7 @@ export function Dialog({ title, onClose, children, wide = false }: {
     dialog?.showModal()
     return () => dialog?.close()
   }, [])
-  return <dialog className={'wb-dialog' + (wide ? ' wb-dialog-wide' : '')} ref={ref} aria-labelledby={id}
+  return <dialog className={['wb-dialog',wide ? 'wb-dialog-wide' : '',className].filter(Boolean).join(' ')} ref={ref} aria-labelledby={id}
     onCancel={e => { e.preventDefault(); onClose() }}>
     <div className="wb-dialog-title"><h2 id={id}>{title}</h2><button type="button" className="wb-icon" onClick={onClose} aria-label="Закрыть"><Icon name="close" /></button></div>
     {children}
