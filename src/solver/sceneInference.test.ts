@@ -122,6 +122,56 @@ describe('proof-derived scene inference', () => {
     expect(scene.simulation.stateAt(10).actors.map(a => String(a.rate))).toEqual(['0','-3'])
   })
 
+  it('uses the same physical models even if the question expression is undefined at one admitted root', () => {
+    const lesson = family()
+    lesson.relations = [{id:'roots',left:{op:'mul',left:v,right:{op:'sub',left:v,right:'1'}},right:'0',unit:'1'}]
+    lesson.question = {kind:'position',actorId:'a',minutes:{op:'div',left:'1',right:v}}
+    expect(resolveScene(lesson).kind).toBe('underdetermined')
+    lesson.question.minutes = '0'
+    expect(resolveScene(lesson).kind).toBe('underdetermined')
+  })
+
+  it('keeps unused rates outside the visible interval out of the proved picture and rechecks an extended view', () => {
+    const lesson = family()
+    const actor = lesson.scene.actors[0]
+    actor.stages[0].rate = '3'
+    actor.stages.push({id:'later',start:{kind:'time',minutes:'11'},rate:v})
+    const visible = absolute(lesson)
+    expect(visible.simulation.stateAt(8).actors[0].position.toString()).toBe('24')
+    expect(visible.lesson.scene.actors[0].stages.map(s => s.id)).toEqual(['go'])
+    lesson.relations = [{id:'roots',left:square,right:'4',unit:'1'}]
+    expect(absolute(lesson).lesson.scene.actors[0].stages.map(s => s.id)).toEqual(['go'])
+    lesson.scene.duration = '15'
+    expect(resolveScene(lesson).kind).toBe('underdetermined')
+
+    actor.stages[0].rate = '0'
+    actor.stages[1].start = {kind:'distance',actorId:'a',distance:'1'}
+    lesson.relations = []
+    const stationary = absolute(lesson)
+    expect(stationary.simulation.unreached).toEqual(['later'])
+    expect(stationary.simulation.stateAt(15).actors[0].rate.toString()).toBe('0')
+  })
+
+  it('preserves proved future relative switches and requires proof anew when the visible horizon grows', () => {
+    const lesson = builtIn('track-lap')
+    const [first, second] = lesson.scene.actors
+    lesson.scene.duration = '5'
+    first.stages.push({id:'a2',start:{kind:'time',minutes:'10'},rate:{param:'pace'}})
+    second.stages.push({id:'b2',start:{kind:'time',minutes:'10'},rate:{op:'sub',left:{param:'pace'},right:'3'}})
+    const short = resolveScene(lesson)
+    expect(short.kind).toBe('relative')
+    if (short.kind !== 'relative') throw new Error('Expected a relative view')
+    expect(short.lesson.scene.actors[1].stages.at(-1)?.rate).toBe('-3')
+    lesson.scene.duration = '20'
+    const longer = resolveScene(lesson)
+    if (longer.kind !== 'relative') throw new Error('Expected a relative view at 20 min')
+    expect(longer.simulation.stateAt(20).actors[1].position.toString()).toBe('10')
+    second.stages[1].rate = '0' // The relative process itself is now ambiguous after minute 10.
+    expect(resolveScene(lesson).kind).toBe('underdetermined')
+    lesson.scene.duration = '5'
+    expect(resolveScene(lesson).kind).toBe('relative')
+  })
+
   it('does not promote one successful witness to a unique scene when a constraint exceeds the method', () => {
     const lesson = family()
     lesson.parameters[0].domain = {min:'0'}
