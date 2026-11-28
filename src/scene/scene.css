@@ -71,3 +71,100 @@
   .mp-scene-legend .mp-scene-legend-item { font-size: 12px; gap: 5px; }
 }
 .mp-proof-cue { padding: 9px 15px; font-size: 14px; font-weight: 650; line-height: 1.35; color: #743f21; background: #fff2df; border-bottom: 1px solid #e9c99f; }
+
+/* Circular scenes allocate one measured plane and a separate instrument panel.
+   The art and all of its measured anchors share the same SVG transform. */
+.mp-scene[data-round] {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+}
+.mp-round-viewport {
+  min-width: 0;
+  block-size: min(88cqw, clamp(245px, 40dvh, 390px));
+  background: #eef1e6;
+}
+.mp-round-viewport > svg { height: 100%; }
+.mp-round-viewport .mp-track-caption { fill: #354e3b; font-size: 10.5px; font-weight: 620; }
+.mp-round-viewport .mp-track-length { fill: #233e32; font-size: 20px; font-weight: 690; }
+.mp-scene[data-round] .mp-scene-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(138px, 100%),1fr));
+  padding: 6px 10px;
+  gap: 4px 12px;
+  border-top: 1px solid #ccd4c8;
+}
+.mp-scene[data-round] .mp-scene-legend-item {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-content: center;
+  align-items: baseline;
+  gap: 3px 7px;
+  padding: 6px 4px;
+  font-size: 14px;
+}
+.mp-scene[data-round] .mp-scene-marker { width: 10px; height: 10px; }
+.mp-round-reading, .mp-round-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1px 5px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: #475e54;
+  font-size: 12px;
+  line-height: 1.28;
+}
+.mp-round-reading strong.mp-scene-value, .mp-round-secondary b {
+  font-size: 14px; color: #263f37; font-weight: 650; overflow-wrap: anywhere;
+}
+.mp-scene[data-side-readings] {
+  grid-template-columns: minmax(0,1fr) clamp(172px, 26%, 285px);
+  grid-template-rows: auto minmax(0,1fr) auto;
+  background: #faf9f2;
+}
+.mp-scene[data-side-readings] > .mp-proof-cue { grid-column: 1 / -1; grid-row: 1; }
+.mp-scene[data-side-readings] .mp-round-viewport {
+  grid-column: 1;
+  grid-row: 2 / 4;
+  block-size: var(--mp-round-height, clamp(342px, calc(100dvh - 417px), 660px));
+  max-block-size: 78cqw;
+}
+.mp-scene[data-side-readings] .mp-scene-legend {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  grid-template-columns: minmax(0,1fr);
+  align-content: center;
+  padding: clamp(10px,1.7cqw,25px);
+  gap: 0;
+  border: 0;
+  border-left: 1px solid #cdd5c9;
+  background: #faf9f2;
+}
+.mp-scene[data-side-readings]:has(.mp-angle-tools) .mp-scene-legend { grid-row: 2; }
+.mp-scene[data-side-readings] .mp-angle-tools {
+  grid-column: 2; grid-row: 3;
+  align-content: center;
+  padding: 7px clamp(9px,1.7cqw,25px) 11px;
+  border-left: 1px solid #cdd5c9;
+}
+.mp-scene[data-side-readings] .mp-scene-legend-item {
+  gap: 6px 8px;
+  border-radius: 0;
+  padding: clamp(10px,1.9cqw,24px) 0;
+  font-size: clamp(16px,2cqw,22px);
+  font-weight: 630;
+}
+.mp-scene[data-side-readings] .mp-scene-legend-item + .mp-scene-legend-item { border-top: 1px solid #d3dbce; }
+.mp-scene[data-side-readings] .mp-round-reading {
+  display: grid;
+  gap: 0;
+  justify-content: start;
+  padding-top: 4px;
+}
+.mp-scene[data-side-readings] .mp-round-reading strong.mp-scene-value {
+  font-size: clamp(23px,3.7cqw,39px); line-height: 1.13; letter-spacing: -.04em;
+}
+.mp-scene[data-side-readings] :is(.mp-round-reading,.mp-round-secondary) { font-size: clamp(13px,1.55cqw,17px); }
+.mp-scene[data-side-readings] .mp-round-secondary b { font-size: inherit; }
