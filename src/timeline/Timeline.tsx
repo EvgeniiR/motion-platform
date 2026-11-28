@@ -9,7 +9,7 @@ import type { Direction, Interval, TimeInput } from './transport'
 import './timeline.css'
 
 export interface TimelineHandle { seek: (time: TimeInput) => void }
-interface Props { simulation: Simulation; onTime: (time: Rational) => void; events?: readonly SceneEvent[] }
+interface Props { simulation: Simulation; onTime: (time: Rational) => void; events?: readonly SceneEvent[]; eventLabel?: (event: SceneEvent) => string }
 const emptyEvents: readonly SceneEvent[] = []
 const speeds = [0.25, 0.5, 1, 2, 5, 10, 30]
 const zero = q(0)
@@ -35,6 +35,22 @@ const RulerMarks = memo(function RulerMarks({window, times}: {window: Interval; 
   </>
 })
 
+interface EventGroup {time: Rational; labels: string[]}
+const EventLabels = memo(function EventLabels({groups, window, seek}: {
+  groups: EventGroup[]; window: Interval; seek: (time: Rational) => void
+}) {
+  const disclosure = useRef<HTMLDetailsElement>(null)
+  const visible = groups.filter(group => group.time.cmp(window.start) >= 0 && group.time.cmp(window.end) <= 0)
+  const first = visible.find(group => group.time.cmp(0) > 0) ?? visible[0]
+  if (!first) return null
+  function label(group: EventGroup) { return exact(group.time) + ' мин · ' + group.labels.join(', ') }
+  return <details ref={disclosure} className="mt-event-labels">
+    <summary title={label(first)}><i aria-hidden="true"/><span>{label(first)}</span><Glyph name="down" /></summary>
+    <div className="mt-event-list">{visible.map(group => <button type="button" key={group.time.toString()}
+      onClick={() => { seek(group.time); if (disclosure.current) disclosure.current.open = false }}>{label(group)}</button>)}</div>
+  </details>
+})
+
 interface Playback {
   modelStart: Rational
   realStart: number
@@ -44,7 +60,7 @@ interface Playback {
   repeating: boolean
 }
 
-export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, onTime, events = emptyEvents}, ref) {
+export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, onTime, events = emptyEvents, eventLabel}, ref) {
   const duration = simulation.duration
   const whole = useMemo(() => ({start: zero, end: duration}), [duration])
   const [time, setTime] = useState(zero)
@@ -118,8 +134,19 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [pause])
-  const eventTimes = useMemo(() => [...new Map(events.filter(e => e.time.cmp(0) >= 0 && e.time.cmp(duration) <= 0)
-    .map(event => [event.time.toString(), event.time])).values()].sort((a,b) => a.cmp(b)), [events, duration])
+  const eventGroups = useMemo(() => {
+    const grouped = new Map<string, EventGroup>()
+    for (const event of events) {
+      if (event.time.cmp(0) < 0 || event.time.cmp(duration) > 0) continue
+      const key = event.time.toString()
+      const group = grouped.get(key) ?? {time: event.time, labels: []}
+      const label = eventLabel?.(event) ?? 'Начало этапа'
+      if (!group.labels.includes(label)) group.labels.push(label)
+      grouped.set(key, group)
+    }
+    return [...grouped.values()].sort((a,b) => a.time.cmp(b.time))
+  }, [events, duration, eventLabel])
+  const eventTimes = useMemo(() => eventGroups.map(group => group.time), [eventGroups])
 
   function start(dir: Direction, pace: number) {
     const bounds = repeat ? range : whole
@@ -189,12 +216,12 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
       <div className="mt-readout"><span className="mt-caption"><Glyph name="clock" />Время</span>
         <output aria-live="off" title={time.toString() + ' мин'}>{compact(time)} <small>мин</small></output>
       </div>
-      <div className="mt-ruler">
+      <div className="mt-ruler-column"><div className="mt-ruler">
         <RulerMarks window={window} times={eventTimes} />
         <input type="range" aria-label="Шкала времени" aria-valuetext={compact(time) + ' мин'} min="0" max={fractionSteps} step="1"
           style={{'--mt-progress': sliderValue / 100 + '%'} as CSSProperties}
           value={sliderValue} onKeyDown={keyboard} onChange={e => seek(fromSlider(Number(e.target.value), window))} />
-      </div>
+      </div><EventLabels groups={eventGroups} window={window} seek={seek} /></div>
     </div>
     <div className="mt-controls">
       <div className="mt-play-group">

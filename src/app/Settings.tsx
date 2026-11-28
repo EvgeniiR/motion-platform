@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import type { Actor, Environment, Glyph, Lesson, Question, Scalar, Trigger } from '../domain/model'
+import { useEffect, useRef, useState } from 'react'
+import type { Actor, Environment, Glyph, Landmark, Lesson, Question, Scalar, Trigger } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { describeDomainError } from '../domain/validation'
@@ -27,13 +27,15 @@ export function blankLesson(): Lesson {
       landmarks: [], actors: [] }, question: {kind: 'custom', text: ''} }
 }
 
-export function Settings({ lesson, initialActor, initialSection, isNew, onClose, onApply }: {
-  lesson: Lesson; initialActor?: string; initialSection?: Section; isNew?: boolean; onClose: () => void; onApply: (value: Lesson) => void
+export function Settings({ lesson, initialActor, initialSection, initialParameter, isNew, onClose, onApply }: {
+  lesson: Lesson; initialActor?: string; initialSection?: Section; initialParameter?: string; isNew?: boolean; onClose: () => void; onApply: (value: Lesson) => void
 }) {
   const [draft, setDraft] = useState(() => structuredClone(lesson))
   const [section, setSection] = useState<Section>(initialActor ? 'Участники' : initialSection ?? 'Сцена')
   const [actorId, setActorId] = useState(initialActor ?? draft.scene.actors[0]?.id)
   const [error, setError] = useState('')
+  const selectedParameter = useRef<HTMLFieldSetElement>(null)
+  useEffect(() => { selectedParameter.current?.querySelector<HTMLInputElement>('[data-value] input')?.focus() }, [initialParameter])
   const scene = draft.scene
   const actor = scene.actors.find(a => a.id === actorId) ?? scene.actors[0]
   const choices = actorChoices(draft)
@@ -76,6 +78,7 @@ export function Settings({ lesson, initialActor, initialSection, isNew, onClose,
           <div className="wb-fields">
             <Choice label="Окружение" value={scene.environment} options={Object.entries(environmentLabels)} set={v => update(n => {
               n.scene.environment = v as Environment
+              if (v !== 'rail') n.scene.landmarks.forEach(mark => delete mark.role)
               if (v !== 'river' && v !== 'lake') { delete n.scene.current; n.scene.actors.forEach(a => a.stages.forEach(s => delete s.docked)) }
               if (v !== 'work' && v !== 'tank') delete n.scene.initialStock
             })} />
@@ -127,13 +130,17 @@ export function Settings({ lesson, initialActor, initialSection, isNew, onClose,
           {scene.landmarks.map((m,i) => <fieldset key={m.id} className="wb-group"><legend>{m.label || 'Отметка'}</legend><div className="wb-fields">
             <TextField label="Название отметки" value={m.label} set={v => update(n => { n.scene.landmarks[i].label=v })} />
             {scalar('Координата отметки, ' + displayUnit(units.quantity), m.at, v => update(n => { n.scene.landmarks[i].at=v }))}
+            {scene.environment === 'rail' && <Choice label="Назначение отметки" value={m.role ?? ''} options={[['','Обычная отметка'],['bridgeStart','Начало моста'],['bridgeEnd','Конец моста']]} set={v => update(n => {
+              if (v) n.scene.landmarks[i].role = v as Landmark['role']
+              else delete n.scene.landmarks[i].role
+            })}/>}
           </div><button type="button" className="wb-text" onClick={() => update(n => { n.scene.landmarks.splice(i,1) })}><Icon name="trash"/>Удалить отметку</button></fieldset>)}
           <button type="button" className="wb-secondary" onClick={() => update(n => n.scene.landmarks.push({ id:newId('mark'), label:'Отметка '+(scene.landmarks.length+1), at:'0' }))}><Icon name="plus"/>Добавить отметку</button>
         </>}
         {section === 'Величины' && <>
-          {draft.parameters.map((p,i) => <fieldset key={p.id} data-testid={'parameter-'+p.id} className="wb-group"><legend>{p.label || 'Величина'}</legend>
+          {draft.parameters.map((p,i) => <fieldset key={p.id} ref={p.id === initialParameter ? selectedParameter : undefined} data-testid={'parameter-'+p.id} className="wb-group"><legend>{p.label || 'Величина'}</legend>
             <TextField label="Название величины" value={p.label} set={v => update(n => { n.parameters[i].label=v })}/>
-            <div className="wb-fields"><TextField label={p.given ? "Значение" : "Пробное значение для сцены"} value={p.value} set={v => update(n => { n.parameters[i].value=v })}/>
+            <div className="wb-fields"><div data-value><TextField label={p.given ? "Значение" : "Пробное значение для сцены"} value={p.value} set={v => update(n => { n.parameters[i].value=v })}/></div>
               <TextField label="Единица" required={false} value={p.unit} set={v => update(n => { n.parameters[i].unit=v })}/></div>
             <ParameterDomainFields parameter={p} set={domain => update(n => {
               if (domain) n.parameters[i].domain = domain

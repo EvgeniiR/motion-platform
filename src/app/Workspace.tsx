@@ -1,9 +1,9 @@
-import { memo, useCallback, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { generateStatement } from '../content/catalog'
 import type { Lesson, Observation } from '../domain/model'
 import { displayUnit } from '../domain/units'
 import type { Rational } from '../domain/rational'
-import { compileScene, type Simulation } from '../domain/simulation'
+import { compileScene, type SceneEvent, type Simulation } from '../domain/simulation'
 import type { LessonDocument, NotebookStep } from '../library/storage'
 import SceneView from '../scene/SceneView'
 import Timeline, { type TimelineHandle } from '../timeline/Timeline'
@@ -43,22 +43,30 @@ function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}
   return <Views {...props} frame={frame}/>
 }
 
-function Statement({doc, edit, values}: { doc: LessonDocument; edit: () => void; values: () => void }) {
+function Statement({doc, edit}: { doc: LessonDocument; edit: () => void }) {
   const statement = doc.statementOverride ?? generateStatement(doc.lesson)
-  const paragraphs = doc.statementOverride === undefined ? statement.split(/\n+/).filter(Boolean) : [statement]
-  const question = doc.statementOverride === undefined && paragraphs.length > 1 ? paragraphs.pop() : undefined
+  const custom = doc.lesson.question.kind === 'custom' ? doc.lesson.question.text : undefined
+  let paragraphs = [statement]
+  let question: string | undefined
+  if (doc.statementOverride === undefined) {
+    if (custom !== undefined) {
+      question = custom
+      const body = custom ? statement.slice(0, -custom.length) : statement
+      paragraphs = body.split(/\n\n/).filter(Boolean)
+    } else {
+      paragraphs = statement.split(/\n\n/).filter(Boolean)
+      question = paragraphs.pop()
+    }
+  }
   return <div className="wb-pane-body">
     <div className="wb-pane-title"><h2>Условие задачи</h2><button className="wb-icon" aria-label="Редактировать условие" onClick={edit}><Icon name="edit"/></button></div>
     <div className="wb-statement" data-testid="statement">{paragraphs.map((p,i) => <p key={i}>{p}</p>)}{question && <div className="wb-question"><strong>Вопрос</strong><p>{question}</p></div>}</div>
-    {doc.lesson.parameters.length > 0 && <div className="wb-facts">
-      <div className="wb-pane-title"><h3>Величины</h3><button className="wb-text" onClick={values}>Изменить<Icon name="right" size={14}/></button></div>
-      <dl>{doc.lesson.parameters.map(p => <div key={p.id}><dt>{p.label}</dt><dd className={p.given ? '' : 'wb-unknown'}>{p.given ? p.value+' '+displayUnit(p.unit) : 'Неизвестно'}</dd></div>)}</dl>
-    </div>}
+
   </div>
 }
 
-export function Workspace({doc, editActor, editStatement, editValues, changeNotes, changeObservations, notify}: {
-  doc: LessonDocument; editActor: (id:string) => void; editStatement: () => void; editValues: () => void
+export function Workspace({doc, paused, editActor, editStatement, editValues, changeNotes, changeObservations, notify}: {
+  doc: LessonDocument; paused: boolean; editActor: (id:string) => void; editStatement: () => void; editValues: (id?: string) => void
   changeNotes: (value:NotebookStep[]) => void; changeObservations: (value:Observation[]) => void; notify: (message:string) => void
 }) {
   const { lesson } = doc
@@ -72,6 +80,27 @@ export function Workspace({doc, editActor, editStatement, editValues, changeNote
   // Recording a given in a view keeps the cursor and playback session alive.
   const simulation = useMemo(() => compileScene(lesson), [lesson.scene, lesson.parameters])
   const store = useMemo(() => frameStore(simulation), [simulation])
+  const eventPresentation = useMemo(() => {
+    const labels = new Map<string,string>()
+    for (const event of simulation.events) {
+      const actor = lesson.scene.actors.find(a => a.id === event.actorId)
+      if (!actor) continue
+      const stageIndex = actor.stages.findIndex(s => s.id === event.stageId)
+      const rate = simulation.stateAt(event.time).actors.find(a => a.id === actor.id)?.rate
+      const action = stageIndex === 0 && rate && rate.cmp(0) !== 0 ? 'Старт' : 'Этап ' + (stageIndex + 1)
+      labels.set(event.id, action + ' · ' + actor.name)
+    }
+    return {eventLabel: (event: SceneEvent) => labels.get(event.id) ?? 'Начало этапа'}
+  }, [simulation, lesson.scene.actors])
+  const previousStore = useRef(store)
+  useLayoutEffect(() => {
+    if (previousStore.current !== store) {
+      const previousTime = previousStore.current.get().time
+      timeline.current?.seek(previousTime.cmp(simulation.duration) > 0 ? simulation.duration : previousTime)
+      previousStore.current = store
+    }
+    if (paused) timeline.current?.seek(store.get().time)
+  }, [paused, simulation.duration, store])
   const time = () => store.get().time.toString()
   const seek = useCallback((at: string | number | Rational) => timeline.current?.seek(at), [])
   const record: NonNullable<ViewsProps['onRecord']> = reading => {
@@ -100,16 +129,26 @@ export function Workspace({doc, editActor, editStatement, editValues, changeNote
           <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?
             [<li key={s.id}><button className="wb-text" onClick={() => editActor(a.id)}>{a.name} · этап {i+1}</button></li>] : []))}</ul>
         </details>}
-        <div className="wb-transport"><Timeline ref={timeline} simulation={simulation} onTime={store.set} events={simulation.events}/></div>
+        <div className="wb-transport"><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={simulation.events}/></div>
       </>}
     </section>
     <section hidden={expanded} className="wb-card wb-inspector" aria-label="Инструменты урока">
       <nav className="wb-pane-nav" aria-label="Виды урока">{(Object.keys(panes) as Pane[]).map(p => <button key={p} type="button" aria-pressed={p === pane}
         onClick={() => setPane(p)}><Icon name={p} size={18}/>{panes[p]}</button>)}</nav>
-      {pane === 'statement' && <Statement doc={doc} edit={editStatement} values={editValues}/>}
+      {pane === 'statement' && <Statement doc={doc} edit={editStatement}/>}
       {(pane === 'graph' || pane === 'table') && <div className="wb-view"><LinkedView showMeasurements={shown} mode={pane} lesson={lesson} simulation={simulation} store={store} onSeek={seek} onRecord={record} onObservationsChange={changeObservations}/></div>}
       <div hidden={pane !== 'notes'}><Notebook lesson={lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seek}
         canMeasure={shown} events={shown ? simulation.events : []} custom={doc.statementOverride !== undefined}/></div>
     </section>
+    {!expanded && lesson.parameters.length > 0 && <section className="wb-card wb-quantities" aria-label="Величины задачи">
+      <div className="wb-pane-title"><h2>Величины задачи</h2>
+        <button type="button" className="wb-text" onClick={() => editValues()}><Icon name="sliders" size={15}/>Изменить</button>
+      </div>
+      <div className="wb-quantity-grid">{lesson.parameters.map(p => <button key={p.id} onClick={() => editValues(p.id)} className="wb-quantity">
+        <span>{p.label}</span><strong className={p.given ? '' : 'wb-unknown'}>{p.given ?
+          <>{p.value}<small>{displayUnit(p.unit)}</small></> : 'Неизвестно'}</strong>
+      </button>)}</div>
+    </section>}
+
   </div>
 }

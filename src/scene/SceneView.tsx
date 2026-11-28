@@ -54,7 +54,7 @@ export default function SceneView(props: SceneViewProps) {
         const position = cyclic ? state.position.mod(simulation.extent) : state.position;
         const value = measure(position)+' '+unit;
         const laps = env==='ring' ? ' · кругов: '+state.distance.div(simulation.extent).floor().toString() : '';
-        const amount = env==='tank' ? (state.rate.cmp(0)===0 ? 'Закрыт' : 'Открыт') : value;
+        const amount = env==='tank' ? (state.rate.cmp(0)===0 ? 'кран закрыт' : 'кран открыт') : value;
         const rate = measure(state.rate)+' '+rateUnit;
         const content = <>
           <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:actor.color}} aria-hidden="true"/>

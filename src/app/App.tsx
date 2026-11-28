@@ -14,7 +14,7 @@ import { environmentLabels } from './labels'
 import { Brand, Dialog, Icon } from './ui'
 import './workbench.css'
 
-type Modal = { kind: 'library' | 'save' | 'statement' } | { kind: 'settings'; actor?: string; section?: 'Величины'; fresh?: Lesson }
+type Modal = { kind: 'library' | 'save' | 'statement' } | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; fresh?: Lesson }
 
 function initialDocument() {
   const initial: LessonDocument = {version:2, lesson:catalog[0], notes:[]}
@@ -92,14 +92,14 @@ export default function App() {
         <button className="wb-secondary wb-new" onClick={() => setModal({kind:'settings',fresh:blankLesson()})}><Icon name="plus"/>Новый урок</button>
         <button className="wb-secondary" onClick={() => setModal({kind:'settings'})}><Icon name="sliders"/>Настроить сцену</button>
       </div></div>
-      <Workspace key={epoch} doc={doc} editActor={editActor} editValues={() => setModal({kind:'settings',section:'Величины'})}
+      <Workspace key={epoch} doc={doc} paused={!!modal} editActor={editActor} editValues={parameter => setModal({kind:'settings',section:'Величины',parameter})}
         editStatement={() => setModal({kind:'statement'})} changeNotes={notes => commit({...doc,notes})} changeObservations={observations} notify={notify}/>
       <footer className="wb-footer"><span><Icon name={saved ? 'check' : 'file'} size={15}/>{saved ? 'Черновик сохранён на устройстве' : 'Локальный урок'}</span>
         {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify('Изменение сцены отменено') }}><Icon name="undo" size={15}/>Отменить изменение сцены</button>}
       </footer>
     </main>
     {modal?.kind === 'library' && <Library catalog={catalog} onOpen={open} onClose={() => setModal(undefined)}/>}
-    {modal?.kind === 'settings' && <Settings lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section}
+    {modal?.kind === 'settings' && <Settings lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter}
       onApply={applyLesson} onClose={() => setModal(undefined)}/>}
     {modal?.kind === 'save' && <SaveDialog doc={doc} onClose={() => setModal(undefined)} onSaved={() => { setModal(undefined); notify('Версия добавлена в библиотеку') }}/>}
     {modal?.kind === 'statement' && <StatementDialog doc={doc} onClose={() => setModal(undefined)} apply={text => {

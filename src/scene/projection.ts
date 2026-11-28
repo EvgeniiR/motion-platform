@@ -35,7 +35,7 @@ export function scaleTicks(low: Rational, high: Rational, pixels: number): Ratio
   const magnitude = Math.floor(Math.log10(raw));
   const factor = 10 ** magnitude;
   if (!factor) return [low, high];
-  const steps = [1, 2, 2.5, 5, 6, 10]
+  const steps = [1, 2, 2.5, 5, 6, 10, 1.2, 1.5, 3, 4, 8]
     .filter(n => n * factor >= raw)
     .map(n => q(String(n) + 'e' + magnitude));
   const period = steps.find(s => low.mod(s).cmp(0)===0 && high.mod(s).cmp(0)===0) ?? steps[0] ?? q('1e'+(magnitude+1));
@@ -43,7 +43,10 @@ export function scaleTicks(low: Rational, high: Rational, pixels: number): Ratio
   let at = period.mul(String(low.div(period).floor()));
   if (at.cmp(low) < 0) at = at.add(period);
   for (; at.cmp(high) <= 0 && ticks.length < 32; at = at.add(period)) ticks.push(at);
-  return ticks;
+  // Keep signed route ends visible, replacing a nearby tick if its label would collide.
+  const clearance = high.sub(low).mul(37).div(Math.max(1,pixels));
+  const interior = ticks.filter(t => t.sub(low).cmp(clearance)>=0 && high.sub(t).cmp(clearance)>=0);
+  return [low,...interior,high];
 }
 
 const labels = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
