@@ -35,7 +35,7 @@ export function checkRelations(problem: Problem): Step[] {
     const right = read(relation.right, relation.unit).exact();
     if (left.cmp(right) !== 0) throw new Contradiction('В заданном равенстве получаются разные значения: ' + format(left) + ' и ' + format(right) + ' ' + unitName(relation.unit) + '.');
     return { title: 'Проверка в исходном равенстве', body: expressionText(normalizeScalar(relation.left, problem.parameters, relation.unit), problem) + ' = ' + expressionText(normalizeScalar(relation.right, problem.parameters, relation.unit), problem)
-      + '. После приведения единиц обе части равны ' + format(left) + ' ' + unitName(relation.unit) + '.' };
+      + '. После вычисления получаем ' + format(left) + ' = ' + format(right) + '.' };
   });
 }
 
@@ -90,9 +90,17 @@ function narrowBounds(problem: Problem, bindings: Map<string, Linear>, steps: St
 function isOperation(value: Scalar, kind: 'add' | 'mul' | 'div'): value is Extract<Scalar, {op: string}> {
   return typeof value !== 'string' && 'op' in value && value.op === kind;
 }
-function workEquationStep(problem: Problem, relation: Relation): Step | undefined {
+function sameScalar(a: Scalar, b: Scalar): boolean {
+  if (typeof a === 'string' || typeof b === 'string') return a === b;
+  if ('param' in a || 'param' in b) return 'param' in a && 'param' in b && a.param === b.param;
+  return a.op === b.op && sameScalar(a.left, b.left) && sameScalar(a.right, b.right);
+}
+
+function workEquation(problem: Problem, relation: Relation, target: string) {
   if (problem.scene.environment !== 'work') return;
-  for (const side of [relation.left, relation.right]) {
+  const parameter = problem.parameters.find(p => p.id === target)!;
+  const method = { title: 'Совместная производительность', body: 'Делим объём работы каждого участника на его время. Складываем производительности, затем умножаем сумму на длительность совместной работы.' };
+  for (const [side, total] of [[relation.left, relation.right], [relation.right, relation.left]]) {
     if (!isOperation(side, 'mul')) continue;
     const sum = isOperation(side.left, 'add') ? side.left : side.right;
     if (!isOperation(sum, 'add') || !isOperation(sum.left, 'div') || !isOperation(sum.right, 'div')) continue;
@@ -100,7 +108,25 @@ function workEquationStep(problem: Problem, relation: Relation): Step | undefine
       normalizeScalar(sum, problem.parameters, problem.scene.unit + '/h');
       normalizeScalar(sum === side.left ? side.right : side.left, problem.parameters, 'h');
     } catch { continue; }
-    return { title: 'Совместная производительность', body: 'Делим объём работы каждого участника на его время. Складываем производительности, затем умножаем сумму на длительность совместной работы.' };
+    // Describe a solo duration only when the named actor really works at this rate
+    // for the same order. A resemblance between two formulas is insufficient.
+    if (parameter.role !== 'duration') return { method };
+    const people: { id: string; name: string; duration: string }[] = [];
+    for (const rate of [sum.left, sum.right]) {
+      if (!sameScalar(rate.left, total)) return { method };
+      const matches = problem.scene.actors.filter(actor => actor.stages.length === 1 && sameScalar(actor.stages[0].rate, rate));
+      if (matches.length !== 1) return { method };
+      const actor = matches[0];
+      const denominator = normalizeScalar(rate.right, problem.parameters, parameter.unit);
+      people.push({ id: actor.id, name: actor.name, duration: expressionText(denominator, problem, target) });
+    }
+    if (people[0].id === people[1].id) return { method };
+    const unit = unitName(parameter.unit);
+    const durations: Record<string, string> = { 'ч': 'часов', 'мин': 'минут', 'с': 'секунд', 'сут': 'суток' };
+    const withUnit = (text: string) => text + ' ' + (/\p{L}/u.test(text) ? durations[unit] ?? unit : unit);
+    const [first, second] = people;
+    return { method, meaning: 'При самостоятельной работе ' + first.name + ' выполнит заказ за '
+      + withUnit(first.duration) + ', ' + second.name + ' — за ' + withUnit(second.duration) + '. ' };
   }
 }
 
@@ -156,11 +182,12 @@ export function reduceGivens(problem: Problem): Reduction {
       const roots = polynomialRoots(projected, left, right);
       if (roots) {
         const param = problem.parameters.find(p => p.id === roots.id)!;
-        const method = workEquationStep(problem, relation);
-        if (method) projected.observationSteps.push(method);
+        const work = workEquation(projected, relation, roots.id);
+        if (work) projected.observationSteps.push(work.method);
         const denominators = new Set<string>();
         const equation = expressionText(left, projected, roots.id, denominators) + ' = ' + expressionText(right, projected, roots.id, denominators);
-        projected.observationSteps.push({ title: 'Составляем уравнение', body: introduce(param) + equation + '.' });
+        const definition = work?.meaning && symbolFor(param) === param.label.trim() ? '' : introduce(param);
+        projected.observationSteps.push({ title: 'Составляем уравнение', body: definition + (work?.meaning ?? '') + equation + '.' });
         const preparation = denominators.size ? 'Знаменатели должны быть отличны от нуля. ' + [...denominators].join(', ')
           + '. Умножаем обе части на общий знаменатель и приводим подобные слагаемые. ' : 'Переносим всё в одну часть и приводим подобные слагаемые. ';
         projected.observationSteps.push({ title: 'Находим возможные корни', body: preparation + roots.explanation });
