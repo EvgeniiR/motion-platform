@@ -17,6 +17,7 @@ export interface Parameter {
   value: string
   unit: string
   given: boolean
+  role?: 'duration'
   domain?: ParameterDomain
 }
 export interface Relation {
@@ -72,6 +73,16 @@ export interface Lesson {
   question: Question
   observations?: Observation[]
   relations?: Relation[]
+}
+
+/**
+ * Physical bounds are part of the parameter's meaning. Keep an empty
+ * intersection explicit so a solver can diagnose contradictory premises.
+ */
+export function parameterDomain(parameter: Pick<Parameter, 'role' | 'domain'>): ParameterDomain | undefined {
+  const {role, domain} = parameter
+  if (role !== 'duration' || (domain?.min !== undefined && q(domain.min).cmp(0) >= 0)) return domain
+  return {...domain, min: '0', minExclusive: false}
 }
 
 /** Bounds and candidate are expressed in the original authored parameter unit. */

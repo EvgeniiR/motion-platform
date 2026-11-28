@@ -142,6 +142,11 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
             <TextField label="Название величины" value={p.label} set={v => update(n => { n.parameters[i].label=v })}/>
             <div className="wb-fields"><div data-value><TextField label={p.given ? "Значение" : "Пробное значение для сцены"} value={p.value} set={v => update(n => { n.parameters[i].value=v })}/></div>
               <TextField label="Единица" required={false} value={p.unit} set={v => update(n => { n.parameters[i].unit=v })}/></div>
+            <Choice label="Смысл величины" value={p.role ?? 'ordinary'}
+              options={[['ordinary','Обычная величина'],['duration','Длительность (≥ 0)']]} set={role => update(n => {
+                if (role === 'duration') n.parameters[i].role = 'duration'
+                else delete n.parameters[i].role
+              })}/>
             <ParameterDomainFields parameter={p} set={domain => update(n => {
               if (domain) n.parameters[i].domain = domain
               else delete n.parameters[i].domain
