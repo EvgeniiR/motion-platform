@@ -247,8 +247,12 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       break
     case 'firstCoincidence':
       meetingOrdinal(question.ordinal)
-      if (question.separation !== undefined)
-        checkMeetingSeparation(env, scalar(question.separation, 'question.separation', units.quantity), extent)
+      if (question.separation !== undefined) {
+        const separation = scalar(question.separation, 'question.separation', units.quantity)
+        checkMeetingSeparation(env, separation, extent)
+        if (isLinearRoute(env) && separation.cmp(0) > 0 && question.firstId === question.secondId)
+          fail('duplicate', 'question.secondId')
+      }
       reference(question.firstId, 'question.firstId', actorIds)
       reference(question.secondId, 'question.secondId', actorIds)
       if (scalar(question.afterMinutes, 'question.afterMinutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.afterMinutes')

@@ -65,8 +65,9 @@ accept numbers, parameters in the author's units and expressions. When editing t
 generated statement, a linear route question retains a typed question reference. Renaming the
 selected mark or changing the time, ordinal or question type then updates the question in place.
 
-A meeting question can specify a positive safe-integer ordinal and, on rings and clocks, the
-smaller arc separation. Missing fields select the first coincidence. The solver counts times
+A meeting question can specify a positive safe-integer ordinal and a target separation. On
+rings and clocks the target is the smaller arc. On a linear route it is the absolute difference
+of the two model coordinates. Missing fields select the first coincidence. The solver counts times
 strictly after the specified elapsed minute. A constant-rate interval includes its right endpoint
 and excludes its left endpoint, so a turn at a qualifying instant counts once. Each relative
 revolution has one qualifying phase at zero or half a turn and two at other separations.
@@ -76,6 +77,18 @@ after a cutoff inside such a stretch, the matching times have no first successor
 `src/domain/clock.ts` converts a conventional clock time into the initial positions of both
 hands. The optional angle instrument measures the smaller angle of the current frame. It shares
 the scene's disclosure requirements and leaves the authored question unchanged.
+
+On roads, rails, rivers and lakes, `src/solver/route.ts` answers route questions from the
+proved constant-rate intervals. An arrival is a fresh contact with the named landmark, strictly
+after the stated cutoff. An actor starting at the landmark must leave and return. A stop or
+reversal at the landmark counts once. A measured train arrives when its geometric right
+endpoint reaches the landmark. Fixed-time path adds the magnitude of each stage's displacement,
+including drift relative to the shore. Separation subtracts the two signed coordinates before
+taking an absolute value, so a common unknown speed can cancel. To find the time at a positive
+separation, the solver orders crossings of both signed target levels on each interval. The
+proof graph plots the requested quantity and inserts a corner at every crossing of zero when
+plotting absolute separation. When only the final value is proved, the solver can return the
+value without a graph of intermediate readings.
 
 `src/solver/evidence.ts` carries proved stage boundaries and quantities for supported pursuit
 and accumulation problems. `src/app/SolutionMethods.tsx` uses this evidence to show a table
