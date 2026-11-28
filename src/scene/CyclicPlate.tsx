@@ -7,10 +7,9 @@ import { resolveQuantity } from '../domain/units';
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Glyph, type Lesson } from '../domain/model';
 import type { Frame, Simulation } from '../domain/simulation';
-import { angle, measure, roundPoint as point, spreadLabels } from './projection';
+import { angle, measure, racingLane, ringRadius as radius, roundPoint as point, spreadLabels } from './projection';
 
 const clockHeight = 278;
-const radius = 94;
 
 function RacingFigure({ glyph }: { glyph: Glyph }) {
   if (glyph === 'car') return <g strokeLinecap="round" strokeLinejoin="round">
@@ -36,7 +35,7 @@ function RacerLabels({lesson, frame, extent, schematic, labelScale}: {schematic:
   const labelHeight = 15 + 3*labelScale;
   if (participants.length === 0 || participants.length > 2) return null;
   const labels = participants.map((actor,i) => {
-    const lane = participants.length === 1 ? radius : [82,107][i];
+    const lane = racingLane(i, participants.length);
     const pin = point(angle(frame.actors[i].position,extent),lane);
     const width = Math.min(126, Math.max(34, actor.name.length * (5.8 + 1.3*labelScale) + 15));
     return {actor, pin, width, north: pin.y <= 0};
@@ -221,7 +220,7 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
       {actors.map(({actor,i}) => {
         const state = frame.actors[i];
         const degrees = angle(state.position,simulation.extent);
-        const r = actors.length <= 1 ? radius : 82 + (i/(actors.length-1))*25;
+        const r = racingLane(i, actors.length);
         return <g key={actor.id} data-scene-actor={actor.id} transform={`rotate(${degrees})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} className={onSelectActor ? 'mp-plate-pick' : undefined} onClick={() => onSelectActor?.(actor.id)}>
           <title>{actor.name}</title>
           {clock ? <>
