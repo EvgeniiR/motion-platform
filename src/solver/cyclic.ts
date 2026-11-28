@@ -1,6 +1,5 @@
 import type { Question } from '../domain/model';
 import { q, Rational } from '../domain/rational';
-import { sceneUnits } from '../domain/units';
 import { format, label, type Problem, type Solution, type Step, unitName } from './facts';
 import { participant, type Premises } from './intervals';
 
@@ -21,15 +20,23 @@ function arcOffsets(phase: Rational, direction: number, residues: Rational[], ex
 
 export function cyclicMeeting(problem: Problem, proof: Premises, question: Extract<Question, { kind: 'firstCoincidence' }>,
   after: Rational, separation: Rational, ordinal: number): Solution {
-  const unit = unitName(problem.scene.unit);
-  const rateUnit = unitName(sceneUnits(problem.scene).rate);
+  const clock = problem.scene.environment === 'clock';
   const circle = proof.extent;
+  const scale = clock ? q(360).div(circle) : q(1);
+  const unit = clock ? '°' : ' ' + unitName(problem.scene.unit);
+  const perHour = problem.scene.period === 'hour';
+  const rateUnit = unit + (perHour ? '/ч' : '/мин');
+  const magnitude = (value: Rational) => format(value.mul(scale));
+  const measure = (value: Rational) => magnitude(value) + unit;
+  const overlap = separation.cmp(0) === 0;
+  const opposite = separation.mul(2).cmp(circle) === 0;
+  const quarter = separation.mul(4).cmp(circle) === 0;
   const residues = [separation];
-  if (separation.cmp(0) > 0 && separation.mul(2).cmp(circle) < 0) residues.push(circle.sub(separation));
-  const shown = residues.map(format).join(' или ');
-  const steps: Step[] = [{ title: 'Условие на круге',
-    body: 'Вычтем координату первого участника из координаты второго. Отбросим полные обороты по '
-      + format(circle) + ' ' + unit + '. Подходящий остаток — ' + shown + ' ' + unit + '. Считаем моменты строго после ' + format(after) + ' мин.' }];
+  if (!overlap && !opposite) residues.push(circle.sub(separation));
+  const event = overlap ? (clock ? 'Совпадение' : 'Встреча')
+    : clock ? (quarter ? 'Прямой угол' : opposite ? 'Развёрнутый угол' : 'Угол ' + measure(separation))
+      : opposite ? 'Противоположные точки' : 'Дуга ' + measure(separation);
+  const steps: Step[] = [];
   let remaining = BigInt(ordinal);
   for (const interval of proof.intervals) {
     if (interval.end && interval.end.cmp(after) <= 0) continue;
@@ -41,12 +48,28 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     const phase = second.position.minus(first.position).plus(
       relativeRate.times(start.sub(interval.start).div(proof.period)),
     ).exact().mod(circle);
-    steps.push({ title: 'Относительное движение с ' + format(start) + ' мин',
-      body: 'Разность скоростей (' + label(second.rate, problem) + ') − (' + label(first.rate, problem) + ') = '
-        + format(speed) + ' ' + rateUnit + '. Начальный остаток на этом промежутке равен ' + format(phase) + ' ' + unit + '.' });
+    const shorter = phase.mul(2).cmp(circle) > 0 ? circle.sub(phase) : phase;
+    const moment = start.cmp(0) === 0 ? 'В начале отсчёта' : 'Через ' + format(start) + ' мин от начала';
+    const hand = (glyph: string) => glyph === 'hourHand' || glyph === 'minuteHand';
+    const hands = clock && hand(first.actor.glyph) && hand(second.actor.glyph);
+    const pair = hands ? 'стрелками' : 'участниками';
+    let configuration = clock ? 'угол между ' + pair + ' равен ' + measure(shorter)
+      : 'расстояние по меньшей дуге между участниками равно ' + measure(shorter);
+    if (shorter.cmp(0) === 0) configuration = hands ? 'стрелки совпадают' : 'участники находятся в одной точке';
+    const excluded = start.cmp(after) === 0 && shorter.cmp(separation) === 0
+      ? ' Этот момент не входит в счёт, потому что в вопросе сказано «после».' : '';
+    steps.push({ title: 'Начальное положение на этапе', body: moment + ' ' + configuration + '.' + excluded });
+    const firstRate = label(first.rate.times(scale), problem);
+    const secondRate = label(second.rate.times(scale), problem);
+    const operand = (text: string) => /[ +−×/]|^-/u.test(text) ? '(' + text + ')' : text;
+    const verb = hands ? 'поворачивается' : 'смещается';
+    steps.push({ title: hands ? 'Скорость относительного поворота' : 'Относительная скорость',
+      body: 'За ' + (perHour ? 'час' : 'минуту') + ' «' + second.actor.name + '» ' + verb + ' на ' + secondRate + unit
+        + ', а «' + first.actor.name + '» — на ' + firstRate + unit + '. Разность скоростей равна '
+        + operand(secondRate) + ' − ' + operand(firstRate) + ' = ' + magnitude(speed) + rateUnit + '.' });
     if (speed.cmp(0) === 0) {
       if (residues.some(residue => residue.cmp(phase) === 0)) return continuousMatch(start, steps);
-      steps.push({ title: 'Постоянное расстояние', body: 'При равных скоростях остаток сохраняется. На этом промежутке подходящих моментов нет.' });
+      steps.push({ title: 'Постоянное расстояние', body: 'При равных скоростях расстояние между участниками сохраняется. На этом промежутке нужное положение не возникнет.' });
       continue;
     }
     const offsets = arcOffsets(phase, speed.cmp(0), residues, circle);
@@ -56,7 +79,7 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
       const count = offsets.reduce((n, offset) => travel.cmp(offset) < 0 ? n : n + 1n + travel.sub(offset).div(circle).floor(), 0n);
       if (count < remaining) {
         steps.push({ title: 'До смены движения',
-          body: 'До ' + format(end) + ' мин включительно пройден относительный путь ' + format(travel) + ' ' + unit
+          body: 'До ' + format(end) + ' мин включительно пройден относительный путь ' + measure(travel)
             + '. Подходящих моментов на этом промежутке — ' + count + '. Продолжаем со следующего этапа.' });
         remaining -= count;
         continue;
@@ -69,13 +92,34 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     const distance = circle.mul(new Rational(turns)).add(lastArc);
     const wait = distance.div(speed.abs()).mul(proof.period);
     const time = start.add(wait);
-    steps.push({ title: 'Выбираем момент № ' + ordinal,
-      body: 'На каждом полном относительном обороте подходящих моментов — ' + perTurn + '. От момента ' + format(start) + ' мин до них нужно пройти '
-        + offsets.map(format).join(' и ') + ' ' + unit + ' в направлении относительного движения. Здесь нужен момент № ' + remaining
-        + ', поэтому относительный путь равен ' + turns + '·' + format(circle) + ' + ' + format(lastArc) + ' = ' + format(distance) + ' ' + unit + '.' });
-    steps.push({ title: 'Время от начала',
-      body: format(distance) + ' ÷ ' + format(speed.abs()) + (proof.period.cmp(1) === 0 ? '' : ' × 60') + ' = '
-        + format(wait) + ' мин. Прибавляем к ' + format(start) + ' мин и получаем ' + format(time) + ' мин.' });
+    const equallySpaced = residues.length === 1 || quarter;
+    const recurrence = quarter ? circle.div(2) : circle;
+    let reasoning: string;
+    if (equallySpaced) {
+      const movement = clock ? 'относительный поворот' : 'смещение одного участника относительно другого';
+      const nextEvent = overlap ? (hands ? 'следующего совпадения стрелок' : 'следующей встречи')
+        : clock ? (quarter ? 'следующего прямого угла' : 'следующего развёрнутого угла') : 'следующего такого расположения на трассе';
+      reasoning = 'До ' + nextEvent + ' требуется ' + movement + ' на ' + measure(offsets[0]) + '.';
+      if (remaining > 1n) {
+        const repeats = remaining - 1n;
+        const additional = (repeats === 1n ? '' : repeats + '·') + magnitude(recurrence);
+        const repetition = quarter
+          ? ' Два таких положения лежат на противоположных концах диаметра, поэтому между ними пол-оборота'
+          : ' Для повторения того же положения нужно пройти ещё полный относительный оборот';
+        reasoning += repetition + ' (' + measure(recurrence) + '). ' + (repeats === 1n ? 'Прибавляем ещё один такой промежуток' : 'Число дополнительных промежутков — ' + repeats)
+          + '. Получаем ' + magnitude(offsets[0]) + ' + ' + additional + ' = ' + measure(distance) + '.';
+      }
+    } else {
+      reasoning = 'Дуги ' + measure(separation) + ' по обе стороны от первого участника соответствуют двум положениям за оборот. '
+        + 'Для них смещения по направлению относительного движения равны ' + offsets.map(measure).join(' и ') + '.';
+      reasoning += turns === 0n ? ' Берём ' + measure(lastArc) + '.'
+        : ' Полные обороты и последний участок вместе дают ' + turns + '·' + magnitude(circle) + ' + ' + magnitude(lastArc) + ' = ' + measure(distance) + '.';
+    }
+    steps.push({ title: event + (ordinal > 1 ? ' № ' + ordinal : ''), body: reasoning });
+    const duration = magnitude(distance) + ' ÷ ' + operand(magnitude(speed.abs())) + (perHour ? ' × 60' : '') + ' = ' + format(wait) + ' мин.';
+    const fromStart = start.cmp(0) === 0 ? '' : ' От начала прошло ' + format(start) + ' + ' + format(wait) + ' = ' + format(time) + ' мин.';
+    const speedMagnitude = speed.cmp(0) < 0 ? 'Для времени берём модуль относительной скорости ' + magnitude(speed.abs()) + rateUnit + '. ' : '';
+    steps.push({ title: 'Время от начала', body: speedMagnitude + duration + fromStart });
     return { status: 'solved', answer: format(time) + ' мин от начала', steps };
   }
   return { status: 'unreachable', answer: 'Момент № ' + ordinal + ' при заданном движении не наступит.', steps };
