@@ -69,7 +69,6 @@
 }
 @media(max-width:850px) {
   .cp-mobile-entry { display:block; }
-  .cp-mobile-entry button { min-height:48px; }
   .wb-inspector .wb-analysis-entry { display:none; }
   .wb-workspace.cp-open { grid-template-columns:minmax(0,1fr); }
   .cp-open .wb-stage { grid-column:1; grid-row:auto; }
@@ -121,8 +120,8 @@
 }
 
 .cp-entry-actions { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; }
-.cp-entry-actions .wb-text { min-height:44px; }
-.cp-mobile-entry .wb-primary { flex:1; }
+.cp-entry-actions button { min-height:max(48px,var(--display-control-size)); justify-content:center; }
+.cp-entry-actions .wb-primary { flex:1 0 auto; }
 
 @media(max-width:550px) {
   .cp-header .cp-methods button { padding-inline:.45rem; }
