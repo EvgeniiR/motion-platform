@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { containsParameterValue, type Lesson, type Scalar } from './model'
+import { containsParameterValue, parameterDomain, type Lesson, type Scalar } from './model'
 import { illustrationIssues } from './illustration'
 import { q } from './rational'
 import { compileScene } from './simulation'
@@ -40,6 +40,41 @@ describe('authored algebraic givens', () => {
     expect(illustrationIssues(saved,compileScene(saved))).toEqual([{kind:'domain',id:'t'}])
     saved.parameters[0].value = '0'
     expect(illustrationIssues(saved,compileScene(saved))).toEqual([{kind:'domain',id:'t'},{kind:'undefinedRelation',id:'both'}])
+  })
+
+  it('enforces a typed duration independently of its unit, label, explicit bounds and trial value', () => {
+    const doc = workLesson()
+    const p = doc.parameters[0]
+    delete p.domain
+    p.value = '-3' // signed algebraic solution to the two-worker equality
+    expect(illustrationIssues(doc, compileScene(doc))).toEqual([])
+    p.role = 'duration'
+    expect(containsParameterValue(parameterDomain(p), q('-3'))).toBe(false)
+    expect(containsParameterValue(parameterDomain(p), q('0'))).toBe(true)
+    expect(illustrationIssues(doc, compileScene(doc))).toEqual([{kind:'domain', id:'t'}])
+    p.domain = {min:'0', minExclusive:true}
+    expect(containsParameterValue(parameterDomain(p), q('0'))).toBe(false)
+    p.domain = {min:'-2', minExclusive:true, max:'1/2', maxExclusive:true}
+    expect(parameterDomain(p)).toEqual({min:'0', minExclusive:false, max:'1/2', maxExclusive:true})
+    p.domain = {max:'-1'}
+    validateLesson(doc) // Conflicting premises remain available to the solver.
+    expect(containsParameterValue(parameterDomain(p), q('0'))).toBe(false)
+    expect(parameterDomain(JSON.parse(JSON.stringify(p)))).toEqual({min:'0', minExclusive:false, max:'-1'})
+    // Validation checks the role even when the parameter is unused elsewhere.
+    doc.relations = []
+    for (const valid of ['h','min','s','сутки']) {
+      p.unit = valid
+      validateLesson(doc)
+    }
+    for (const invalid of ['km','km/h','1','']) {
+      p.unit = invalid
+      expect(() => validateLesson(doc)).toThrow(/unit/i)
+    }
+    delete p.role
+    p.unit = 'h'
+    p.label = 'Duration'
+    delete p.domain
+    expect(containsParameterValue(parameterDomain(p), q('-20'))).toBe(true)
   })
 
   it('rejects bad references, duplicate relation IDs and incompatible dimensions', () => {

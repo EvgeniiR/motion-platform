@@ -1,4 +1,4 @@
-import { containsParameterValue, type Lesson } from './model'
+import { containsParameterValue, parameterDomain, type Lesson } from './model'
 import { q } from './rational'
 import type { Simulation } from './simulation'
 import { resolveQuantity } from './units'
@@ -14,7 +14,7 @@ export type IllustrationIssue = {
 export function illustrationIssues(lesson: Lesson, simulation: Simulation): IllustrationIssue[] {
   const issues: IllustrationIssue[] = []
   for (const parameter of lesson.parameters) {
-    if (!containsParameterValue(parameter.domain, q(parameter.value))) {
+    if (!containsParameterValue(parameterDomain(parameter), q(parameter.value))) {
       issues.push({kind: 'domain', id: parameter.id})
     }
   }

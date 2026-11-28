@@ -89,7 +89,12 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     const param = record(p, 'parameter')
     const id = unique(param.id, 'parameter.id', parameterIds)
     text(param.label, id + '.label')
-    text(param.unit, id + '.unit', true)
+    const unit = text(param.unit, id + '.unit', true)
+    if (param.role !== undefined) {
+      oneOf(param.role, ['duration'], id + '.role')
+      if (!unit.trim()) fail('unit', id + '.unit')
+      normalizeScalar({param: id}, [{id, unit}], 'h')
+    }
     literal(param.value, id)
     if (param.domain !== undefined) validateBounds(param.domain, id)
     if (typeof param.given !== 'boolean') fail('shape', id + '.given')
