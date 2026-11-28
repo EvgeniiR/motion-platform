@@ -1,3 +1,4 @@
+import { readLessonLink } from '../app/lessonLinks';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { generateStatement } from '../content/catalog';
@@ -68,6 +69,14 @@ export default function CloudLibrary(props: CloudLibraryProps) {
       stopped = true;
       window.removeEventListener('online', discover);
     };
+  }, []);
+
+  useEffect(() => {
+    const closeOnLessonLink = () => {
+      if (readLessonLink(new URL(window.location.href))) setOpen(false);
+    };
+    window.addEventListener('popstate', closeOnLessonLink);
+    return () => window.removeEventListener('popstate', closeOnLessonLink);
   }, []);
 
   if (!connection) return null;

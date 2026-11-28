@@ -13,7 +13,7 @@ its preview. The author can revoke the link.
 byline is public. **Убрать из задачника** removes the snapshot from browsing and search while
 its original link keeps opening the same snapshot.
 
-Opening any link shows a preview before the recipient chooses **Открыть копию**. Opening a copy
+Opening a snapshot link shows a preview before the recipient chooses **Открыть копию**. Opening a copy
 creates a separate device document and saves the preceding draft to the device library.
 Recipients can edit their copy without changing the author's materials or other recipients'
 copies. A later removal or revocation has no effect on copies already saved on a device.
@@ -22,6 +22,14 @@ Deleting the author's account removes its server snapshots.
 The author can include notebook text, formulas, tables, and graphs. Public notebook snapshots
 omit playback anchors. The snapshot preserves authored wording. The preview is the place to
 check the wording and any content intentionally included before sharing.
+
+## Built-in lesson links
+
+Use **Ссылка на готовый урок** in the device library preview to distribute an original catalog
+problem. The same application opens `/motion/?lesson=<catalog-id>` in the library, including when
+account storage is unavailable. The preview leaves the current lesson in place. Choosing
+**Открыть урок** preserves the superseded authored draft in **Мои уроки** before switching to the
+built-in original.
 
 ## Local verification
 

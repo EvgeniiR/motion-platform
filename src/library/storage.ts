@@ -79,6 +79,17 @@ function encodeDocument(doc: LessonDocument): string {
   }
 }
 
+function canonicalDocument(text: string): string {
+  return JSON.stringify(JSON.parse(text), (_key, value: unknown) => {
+    if (!isRecord(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
+  });
+}
+
+export function sameLessonDocument(left: LessonDocument, right: LessonDocument): boolean {
+  return canonicalDocument(encodeDocument(left)) === canonicalDocument(encodeDocument(right));
+}
+
 function parseDraft(text: string | null): LessonDocument | undefined {
   if (text === null) return undefined;
   try {
@@ -109,18 +120,79 @@ export function readDraft(): LessonDocument | undefined {
   });
 }
 
+function checkDraftConflict(store: Storage, current: string | null): void {
+  if (observedDraft?.store === store) {
+    if (observedDraft.text !== current) throw new LessonStorageError('draft-changed');
+  } else {
+    parseDraft(current);
+  }
+}
+
 export function writeDraft(doc: LessonDocument): void {
   const text = encodeDocument(doc);
   accessStorage((store) => {
     const current = store.getItem(DRAFT_STORAGE_KEY);
     if (current !== text) {
-      if (observedDraft?.store === store && observedDraft.text !== current) {
-        throw new LessonStorageError('draft-changed');
-      }
-      if (observedDraft?.store !== store) parseDraft(current);
+      checkDraftConflict(store, current);
       store.setItem(DRAFT_STORAGE_KEY, text);
     }
     observedDraft = { store, text };
+  });
+}
+
+function* savedLessonRecords(store: Storage) {
+  for (let index = 0; index < store.length; index += 1) {
+    const key = store.key(index);
+    if (!key?.startsWith(SAVED_LESSON_PREFIX)) continue;
+    const text = store.getItem(key);
+    if (text !== null) yield { id: key.slice(SAVED_LESSON_PREFIX.length), text };
+  }
+}
+
+function hasSavedVersion(store: Storage, canonical: string): boolean {
+  for (const { text } of savedLessonRecords(store)) {
+    try {
+      if (canonicalDocument(JSON.stringify(parseSavedLesson(text).doc)) === canonical) return true;
+    } catch {
+      // Unreadable snapshots keep their own keys and are not equivalent to a readable lesson.
+    }
+  }
+  return false;
+}
+
+/** Prepare a replacement only after the active authored lesson has a named copy. */
+export function replaceDraft(next: LessonDocument, previousToPreserve?: LessonDocument): boolean {
+  const text = encodeDocument(next);
+  const previous = previousToPreserve && encodeDocument(previousToPreserve);
+  const canonicalPrevious = previous && canonicalDocument(previous);
+  const shouldPreserve = !!canonicalPrevious && canonicalPrevious !== canonicalDocument(text);
+
+  return accessStorage((store) => {
+    const current = store.getItem(DRAFT_STORAGE_KEY);
+    checkDraftConflict(store, current);
+    const backupId = previous && canonicalPrevious && shouldPreserve && !hasSavedVersion(store, canonicalPrevious)
+      ? storeSavedLesson(store, previous)
+      : undefined;
+
+    try {
+      if (store.getItem(DRAFT_STORAGE_KEY) !== current) throw new LessonStorageError('draft-changed');
+      if (current !== text) store.setItem(DRAFT_STORAGE_KEY, text);
+    } catch (error) {
+      if (backupId) {
+        try {
+          const storedDraft = parseDraft(store.getItem(DRAFT_STORAGE_KEY));
+          if (storedDraft && canonicalDocument(encodeDocument(storedDraft)) === canonicalPrevious) {
+            store.removeItem(SAVED_LESSON_PREFIX + backupId);
+          }
+          // Otherwise the backup may hold the only complete version of the teacher's work.
+        } catch {
+          // Keep the backup if the device can no longer confirm the original is present.
+        }
+      }
+      throw error;
+    }
+    observedDraft = { store, text };
+    return shouldPreserve;
   });
 }
 
@@ -129,14 +201,10 @@ export function listLessons(onUnreadable?: (count: number) => void): SavedLesson
     const entries: SavedLesson[] = [];
     let unreadable = 0;
 
-    for (let index = 0; index < store.length; index += 1) {
-      const key = store.key(index);
-      if (!key?.startsWith(SAVED_LESSON_PREFIX)) continue;
-      const text = store.getItem(key);
-      if (text === null) continue;
+    for (const { id, text } of savedLessonRecords(store)) {
       try {
         const { doc, updated } = parseSavedLesson(text);
-        entries.push({ id: key.slice(SAVED_LESSON_PREFIX.length), title: doc.lesson.title, updated });
+        entries.push({ id, title: doc.lesson.title, updated });
       } catch {
         unreadable += 1;
       }
@@ -147,6 +215,18 @@ export function listLessons(onUnreadable?: (count: number) => void): SavedLesson
 
   if (unreadable) onUnreadable?.(unreadable);
   return entries;
+}
+
+function storeSavedLesson(store: Storage, text: string): string {
+  let id: string;
+  do {
+    const random = globalThis.crypto.getRandomValues(new Uint32Array(4));
+    id = Array.from(random, (part) => part.toString(16).padStart(8, '0')).join('');
+  } while (store.getItem(SAVED_LESSON_PREFIX + id) !== null);
+
+  const updated = new Date().toISOString();
+  store.setItem(SAVED_LESSON_PREFIX + id, JSON.stringify({ updated, doc: JSON.parse(text) }));
+  return id;
 }
 
 // A saved lesson is a snapshot. An exact retry can reuse its ID, and revisions get a new ID.
@@ -163,16 +243,7 @@ export function saveLesson(doc: LessonDocument, id?: string): string {
         }
       }
     }
-
-    let generatedId: string;
-    do {
-      const random = globalThis.crypto.getRandomValues(new Uint32Array(4));
-      generatedId = Array.from(random, (part) => part.toString(16).padStart(8, '0')).join('');
-    } while (store.getItem(SAVED_LESSON_PREFIX + generatedId) !== null);
-
-    const updated = new Date().toISOString();
-    store.setItem(SAVED_LESSON_PREFIX + generatedId, JSON.stringify({ updated, doc: JSON.parse(text) }));
-    return generatedId;
+    return storeSavedLesson(store, text);
   });
 }
 

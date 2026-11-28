@@ -1,0 +1,18 @@
+import { readLessonLink } from '../app/lessonLinks'
+import type { Lesson } from '../domain/model'
+import { sameLessonDocument, type LessonDocument } from './storage'
+
+export type BuiltinLink = { kind: 'found'; lesson: Lesson } | { kind: 'invalid' }
+
+export function parseBuiltinLink(url: URL, catalog: readonly Lesson[]): BuiltinLink | undefined {
+  const link = readLessonLink(url)
+  if (link?.kind !== 'lesson') return undefined
+  const lesson = catalog.find(lesson => lesson.id === link.value)
+  return lesson ? {kind:'found', lesson} : {kind:'invalid'}
+}
+
+export function isOriginalBuiltin(doc: LessonDocument, catalog: readonly Lesson[]): boolean {
+  const lesson = catalog.find(lesson => lesson.id === doc.lesson.id)
+  return !!lesson && !doc.notes.length && doc.statementOverride === undefined &&
+    sameLessonDocument(doc, {version:2, lesson, notes:[]})
+}

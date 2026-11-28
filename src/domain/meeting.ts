@@ -15,4 +15,3 @@ export function checkMeetingSeparation(environment: Environment, separation: Rat
   if (!isCyclic(environment) && separation.cmp(0) !== 0)
     throw new DomainError('medium', 'question.separation')
 }
-
