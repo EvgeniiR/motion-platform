@@ -1,4 +1,4 @@
-import { parameterIds, type Lesson, type Scalar } from '../domain/model'
+import { parameterIds, type Lesson, type Parameter, type Scalar } from '../domain/model'
 import { DomainError } from '../domain/errors'
 
 export const sections = ['Сцена', 'Участники', 'Отметки', 'Величины', 'Равенства', 'Вопрос'] as const
@@ -9,7 +9,7 @@ export interface Destination {
   actor?: string
   parameter?: string
 }
-interface Use extends Destination { label: string }
+interface Use extends Destination { label: string; direct?: boolean }
 
 export function extentName(scene: Lesson['scene']) {
   switch (scene.environment) {
@@ -21,11 +21,18 @@ export function extentName(scene: Lesson['scene']) {
   }
 }
 
+const rateLabel: Record<Lesson['scene']['environment'], string> = {
+  road:'скорость', rail:'скорость', river:'скорость относительно воды', lake:'скорость относительно воды',
+  ring:'скорость на трассе', clock:'скорость вращения', work:'темп работы', tank:'расход',
+}
+
 export function parameterUses(lesson: Lesson, id: string): Use[] {
   const { scene, question } = lesson
   const uses: Use[] = []
   function add(value: Scalar | undefined, section: Section, path: string, label: string, actor?: string) {
-    if (value !== undefined && parameterIds(value).includes(id)) uses.push({section, path, label, actor})
+    if (value === undefined || !parameterIds(value).includes(id)) return
+    const direct = typeof value === 'object' && 'param' in value
+    uses.push({section, path, label, actor, direct})
   }
   add(scene.extent, 'Сцена', 'extent', extentName(scene))
   add(scene.current, 'Сцена', 'current', 'Скорость течения')
@@ -38,8 +45,8 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
     field(actor.initial, actor.id + '.initial', 'начальное положение')
     field(actor.length, actor.id + '.length', 'длина')
     actor.stages.forEach(({id, rate, start}, i) => {
-      const stage = 'этап ' + (i + 1) + ' · '
-      field(rate, id + '.rate', stage + 'скорость / темп')
+      const stage = actor.stages.length > 1 ? 'этап ' + (i + 1) + ' · ' : ''
+      field(rate, id + '.rate', stage + rateLabel[scene.environment])
       if (start.kind === 'time') field(start.minutes, id + '.minutes', stage + 'время начала')
       if (start.kind === 'distance') field(start.distance, id + '.distance', stage + 'путь')
     })
@@ -58,6 +65,15 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
     add(question.separation, 'Вопрос', 'question.separation', 'Вопрос · расстояние по дуге')
   }
   return uses
+}
+
+export function quantityCardLabel(lesson: Lesson, parameter: Parameter): string {
+  const {label} = parameter
+  if (parameter.given || !/^\p{L}[₀-₉0-9]*$/u.test(label.trim())) return label
+  const use = parameterUses(lesson, parameter.id).find(entry =>
+    entry.direct && (entry.section === 'Сцена' || entry.section === 'Участники' || entry.section === 'Отметки'))
+  const meaning = use?.label ?? (parameter.role === 'duration' ? 'длительность' : undefined)
+  return meaning ? label + ' — ' + meaning : label
 }
 
 export function errorDestination(error: unknown, draft: Lesson): Destination | undefined {

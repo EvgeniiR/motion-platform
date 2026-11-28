@@ -17,7 +17,7 @@
   border: 1px solid transparent; border-radius: .5rem; padding: .5rem .7rem; background: transparent; text-align: start;
 }
 .aw-nav-group button:hover, .aw-source-toggle:hover, .aw-link:hover { background: var(--hover, var(--paper)); }
-.aw-nav-group button[aria-current="page"] { color: var(--teal); background: var(--selected, #e3efea); font-weight: 700; }
+.aw-nav-group button[aria-current="page"] { color: var(--teal); background: var(--selected, #e3efea); box-shadow: inset 3px 0 var(--teal); font-weight: 700; }
 .aw-nav-compact { display: none; }
 .aw-body { padding: clamp(1.1rem, 2.4vw, 2rem); min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
 .aw-body h3 { font-size: 1.45rem; line-height: 1.2; margin: 0 0 1.4rem; }

@@ -9,6 +9,7 @@ import type { LessonDocument, NotebookStep } from '../library/storage'
 import SceneView from '../scene/SceneView'
 import Timeline, { type TimelineHandle } from '../timeline/Timeline'
 import Views from '../timeline/Views'
+import { quantityCardLabel } from './authoringNavigation'
 import { IllustrationNotice } from './RelationFields'
 import { Notebook, useAutomaticSolution } from './Notebook'
 import { ClassroomProof } from './ClassroomProof'
@@ -237,7 +238,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
         <button type="button" className="wb-text" onClick={() => editValues()}><Icon name="sliders" size={15}/>Изменить</button>
       </div>
       <div className="wb-quantity-grid">{lesson.parameters.map(p => <button key={p.id} onClick={() => editValues(p.id)} className="wb-quantity">
-        <span>{p.label}</span><strong className={p.given ? '' : 'wb-unknown'}>{p.given ?
+        <span>{quantityCardLabel(lesson, p)}</span><strong className={p.given ? '' : 'wb-unknown'}>{p.given ?
           <>{p.value}<small>{displayUnit(p.unit)}</small></> :
             inferred && Object.hasOwn(inferred, p.id) ? <>{inferred[p.id]}<small>{displayUnit(p.unit)} · из условия</small></> : 'Неизвестно'}</strong>
       </button>)}</div>
