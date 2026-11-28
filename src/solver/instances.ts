@@ -3,7 +3,7 @@ import { q, type Rational } from '../domain/rational';
 import { validateLesson } from '../domain/validation';
 import { reduceObservations } from '../observations/equations';
 import { checkEventFacts } from './eventChecks';
-import { type Problem, Unproved } from './facts';
+import { Contradiction, type Problem, Unproved } from './facts';
 import { premises } from './intervals';
 import { checkRelations } from './relations';
 
@@ -18,6 +18,10 @@ export function checkedInstance(problem: Problem) {
   const checks = checkRelations(problem);
   const reduced = reduceObservations(problem);
   const proof = premises(reduced);
+  for (const anchor of problem.graphAnchors ?? []) {
+    if (proof.starts.get(anchor.id)?.time.cmp(anchor.minutes) !== 0)
+      throw new Contradiction('Этап заданного графика не начинается в указанное время.');
+  }
   checks.push(...checkEventFacts(lesson, proof));
   return { checks, reduced, proof };
 }
