@@ -1,11 +1,11 @@
 import {
-  containsParameterValue, parameterDomain,
+  containsParameterValue, parameterDomain, vesselStyle,
   type EventFact, type Lesson, type Observation, type Parameter, type Question, type Scalar, type Scene, type Trigger, type WorkComparison,
 } from '../domain/model';
 import type { LinkedStatement } from '../content/statementNodes';
 import { q } from '../domain/rational';
 import { compileScene } from '../domain/simulation';
-import { decodeLessonDocument, requiredLessonDocumentVersion, serializeLessonDocument, type LessonDocument, type NotebookStep } from '../library/storage';
+import { decodeLessonContent, decodeLessonDocument, requiredLessonDocumentVersion, serializeLessonDocument, type LessonDocument, type NotebookStep } from '../library/storage';
 
 const format = 'motion-task-snapshot';
 const publicLessonId = 'shared-task';
@@ -20,8 +20,8 @@ interface TaskSnapshotContent {
 export type TaskSnapshot = TaskSnapshotContent & (
   | { version: 1; statementOverride?: string; statement?: never }
   | { version: 2; statement: LinkedStatement; statementOverride?: never }
-  | { version: 3 | 4; statementOverride?: string; statement?: never }
-  | { version: 3 | 4; statement: LinkedStatement; statementOverride?: never }
+  | { version: 3 | 4 | 5; statementOverride?: string; statement?: never }
+  | { version: 3 | 4 | 5; statement: LinkedStatement; statementOverride?: never }
 );
 
 export interface TaskSnapshotOptions {
@@ -128,16 +128,20 @@ function scene(input: Scene): Scene {
     duration: input.duration,
     ...(input.current === undefined ? {} : { current: scalar(input.current) }),
     ...(input.initialStock === undefined ? {} : { initialStock: scalar(input.initialStock) }),
-    landmarks: input.landmarks.map(({ id, label, at, role }) => ({
+    landmarks: input.landmarks.map(({ id, label, at, role, appearance }) => ({
       id, label, at: scalar(at),
+      ...(appearance === undefined ? {} : { appearance }),
       ...(role === undefined ? {} : { role }),
     })),
-    actors: input.actors.map(({ id, name, glyph, color, initial, length, stages }) => {
+    actors: input.actors.map(actor => {
+      const { id, name, glyph, color, initial, length, stages } = actor;
+      const vessel = vesselStyle(actor);
       if (!/^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(color)) {
         throw new Error('Public scenes require hexadecimal actor colors');
       }
       return {
         id, name, glyph, color, initial: scalar(initial),
+        ...(vessel === undefined ? {} : { vessel }),
         ...(length === undefined ? {} : { length: scalar(length) }),
         stages: stages.map(({ id, start, rate, docked, graph }) => ({
           id, start: trigger(start), rate: scalar(rate),
@@ -161,7 +165,9 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
   const { lesson, statement, statementOverride } = doc;
   const notes = doc.notes.map(publicNote);
   const required = requiredLessonDocumentVersion({ lesson, statement, notes });
-  const semanticVersion = required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
+  const routeArtwork = lesson.scene.landmarks.some(mark => mark.appearance !== undefined)
+    || lesson.scene.actors.some(vesselStyle);
+  const semanticVersion = routeArtwork ? 5 as const : required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
   const statementContent = statement === undefined
     ? { version: semanticVersion ?? 1 as const, ...(statementOverride === undefined ? {} : { statementOverride }) }
     : { version: semanticVersion ?? 2 as const, statement };
@@ -251,25 +257,26 @@ function assertPublicShape(input: unknown, projected: unknown, path: string): vo
 }
 
 export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
-  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4)) {
+  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4 && input.version !== 5)) {
     throw new Error('Unsupported public lesson format');
   }
-  const doc = decodeLessonDocument({
-    version: documentVersions[input.version],
+  const content = {
     lesson: input.lesson,
     statementOverride: input.statementOverride,
     statement: input.statement,
     notes: input.notes === undefined ? [] : input.notes,
-  });
+  };
+  const doc = input.version === 5 ? decodeLessonContent(content)
+    : decodeLessonDocument({ ...content, version: documentVersions[input.version] });
   const snapshot = projectDocument(doc);
   assertPublicShape(input, snapshot, 'snapshot');
   return validateProjection(snapshot);
 }
 
 export function openTaskCopy(snapshot: TaskSnapshot): LessonDocument {
-  const { version, lesson, statement, statementOverride, notes = [] } = structuredClone(decodeTaskSnapshot(snapshot));
+  const { lesson, statement, statementOverride, notes = [] } = structuredClone(decodeTaskSnapshot(snapshot));
   return {
-    version: documentVersions[version],
+    version: requiredLessonDocumentVersion({ lesson, statement, notes }),
     lesson: { ...lesson, id: `copy-${globalThis.crypto.getRandomValues(new Uint32Array(4)).join('-')}` },
     notes,
     ...(statement === undefined ? {} : { statement }),

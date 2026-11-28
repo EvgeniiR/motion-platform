@@ -213,7 +213,11 @@ table can seek to a proved time when the current scene represents it on its visi
 
 `src/scene/SceneView.tsx` is the boundary between scene data and the projected artwork. Materials
 and foreground objects carry visual meaning for the environment. SVG anchors place actors and
-landmarks on measured positions. The two named roles on rail landmarks define the physical
+landmarks on measured positions. A route landmark can carry an optional pier, station or sign.
+Its illustrated contact post follows the same projected coordinate and live drag preview as
+its guide. Boat actors can carry a barge or ship illustration. Their signed stage rates,
+heading and shore motion use the same physics as the ordinary boat. A name edit changes
+the authored label independently of these choices. The two named roles on rail landmarks define the physical
 span of the bridge. The schematic switch keeps the scale and removes decorative
 layers. HTML controls and readings make actions and quantities available through accessibility
 roles and keyboard focus. The explicit landmark editor pauses playback and holds the route

@@ -144,7 +144,10 @@ supports plain authored text, and version 2 requires typed statement nodes. Vers
 required for event facts or their statement references. It supports the same statement modes as
 private document version 4, which is the version of a saved recipient copy. Public version 4
 carries graph givens, independent work comparisons, or their typed references. Its recipient copy
-uses private version 5. Public notebook material excludes private time and work-run bookmarks.
+uses private version 5. Public version 5 carries the optional route artwork fields
+`actor.vessel` (barge or ship on a boat) and `landmark.appearance` (pier, station or sign)
+alongside any supported teaching content. Its recipient copy uses the private version
+required by that content. Public notebook material excludes private time and work-run bookmarks.
 The request limit is 1 MiB.
 
 Guest readers return `200 {"token":…,"snapshot":…,"createdAt":…,"byline":…}` and use

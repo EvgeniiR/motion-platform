@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { Glyph } from '../domain/model';
+import type { Glyph, LandmarkAppearance, VesselStyle } from '../domain/model';
 
 const ink = '#344947';
 const skin = '#c68860';
@@ -72,7 +72,30 @@ export function TrainBody({ width }: { width: number }) {
   </g>;
 }
 
-function Boat({ raft, wake }: { raft: boolean; wake: boolean }) {
+function FreightBarge() {
+  return <>
+    <path d="M-39-10h68l10-4-5 11-9 3h-57l-6-4Z" fill="currentColor" stroke={ink} strokeWidth="1.6"/>
+    <path d="M-36-7h60l10-3" stroke={cream} strokeWidth="1.8" fill="none"/>
+    <path d="M-34-11v-10h12l4 10Z" fill="#f2e4c7" stroke={ink} strokeWidth="1.4"/>
+    <path d="M-35-21h14m-10 3h4v4h-4Zm6 0h2l2 4h-4Z" fill="#83a5ac" stroke={ink} strokeWidth="1"/>
+    <path d="m-15-11 3-8H4l3 8Zm23 0 2-8h14l4 8Z" fill="#bb8057" stroke={ink} strokeWidth="1.2"/>
+    <path d="M-10-17H2m10 0h11" stroke="#e4b786" strokeWidth="1.8"/>
+  </>;
+}
+
+function Ship() {
+  return <>
+    <path d="M-37-13h52l23-7-5 12q-3 6-14 8h-45l-8-5Z" fill="currentColor" stroke={ink} strokeWidth="1.5"/>
+    <path d="M-32-8H17l17-5" fill="none" stroke={cream} strokeWidth="2"/>
+    <path d="M-28-14v-8h42l4 8Zm7-9v-7H4l8 7Z" fill="#f4e8cc" stroke={ink} strokeWidth="1.25"/>
+    <path d="M-18-30v-8h7l2 8Z" fill="#b5694e" stroke={ink} strokeWidth="1.3"/>
+    <path d="M-18-37h6" stroke={ink} strokeWidth="2.6"/>
+    <path d="M-18-26h4m4 0h4m4 0h5m-27 8h4m4 0h4m4 0h4m4 0h4m4 0h4" stroke="#587b83" strokeWidth="2.7"/>
+    <path d="M25-17v-12l6 2-6 2" fill="#c88358" stroke={ink} strokeWidth="1"/>
+  </>;
+}
+
+function Boat({ raft, wake, vessel }: { raft: boolean; wake: boolean; vessel?: VesselStyle }) {
   if (raft) return <>
     <path d="M-24-7 13-11l12 6-35 6Z" fill="#ab855d" stroke="#615642" strokeWidth="1.5" />
     <path d="m-23-6 36-4m-32 7 36-5m-30 8 36-5" stroke="#e2bf84" strokeWidth="1.8" />
@@ -80,12 +103,14 @@ function Boat({ raft, wake }: { raft: boolean; wake: boolean }) {
     <path d="M0-6v-20l12 5-12 3" fill="currentColor" stroke={ink} strokeWidth="1.4"/>
   </>;
   return <>
-    <path d="M-27-10h47l10-4q-4 13-14 14h-33q-5-2-10-10Z" fill="currentColor" stroke={ink} strokeWidth="1.4"/>
-    <path d="m-24-8 42-1 9-3" stroke={cream} strokeWidth="2.7" fill="none"/>
-    <path d="m-12-12 4-14h16l8 14Z" fill="#f2e4c7" stroke={ink} strokeWidth="1.5"/>
-    <path d="m-7-23-2 8h7v-8Zm8 0v8h10l-5-8Z" fill="#8faeb4"/>
-    <path d="M-11-26H9m-12 0v-5m20 20v-5h7" fill="none" stroke={ink} strokeWidth="1.5"/>
-    {wake && <path d="M-29 1q-8 3-17 1m7 4q-9 1-14-1" fill="none" stroke="#f3f4de" strokeWidth="1.7"/>}
+    {vessel === 'barge' ? <FreightBarge/> : vessel === 'ship' ? <Ship/> : <>
+      <path d="M-27-10h47l10-4q-4 13-14 14h-33q-5-2-10-10Z" fill="currentColor" stroke={ink} strokeWidth="1.4"/>
+      <path d="m-24-8 42-1 9-3" stroke={cream} strokeWidth="2.7" fill="none"/>
+      <path d="m-12-12 4-14h16l8 14Z" fill="#f2e4c7" stroke={ink} strokeWidth="1.5"/>
+      <path d="m-7-23-2 8h7v-8Zm8 0v8h10l-5-8Z" fill="#8faeb4"/>
+      <path d="M-11-26H9m-12 0v-5m20 20v-5h7" fill="none" stroke={ink} strokeWidth="1.5"/>
+    </>}
+    {wake && <path transform={vessel ? 'translate(-11)' : undefined} d="M-29 1q-8 3-17 1m7 4q-9 1-14-1" fill="none" stroke="#f3f4de" strokeWidth="1.7"/>}
   </>;
 }
 
@@ -99,15 +124,49 @@ function Runner({ worker }: { worker: boolean }) {
   </>;
 }
 
-export const Figure = memo(function Figure({ glyph, touring = false, wake = false }: { glyph: Glyph; touring?: boolean; wake?: boolean }) {
+export const Figure = memo(function Figure({ glyph, vessel, touring = false, wake = false }: { glyph: Glyph; vessel?: VesselStyle; touring?: boolean; wake?: boolean }) {
   let body;
   switch (glyph) {
     case 'cyclist': body = <Cyclist touring={touring}/>; break;
     case 'car': body = <Car/>; break;
     case 'train': body = <g transform="translate(-30)"><TrainBody width={60}/></g>; break;
-    case 'boat': case 'raft': body = <Boat raft={glyph === 'raft'} wake={wake}/>; break;
+    case 'boat': case 'raft': body = <Boat raft={glyph === 'raft'} wake={wake} vessel={vessel}/>; break;
     case 'worker': case 'runner': body = <Runner worker={glyph === 'worker'}/>; break;
     default: body = <path d="m0-23 9 12-9 11-9-11Z" fill="currentColor" stroke={ink}/>;
   }
-  return <g strokeLinecap="round" strokeLinejoin="round">{body}</g>;
+  return <g data-figure={vessel ?? glyph} strokeLinecap="round" strokeLinejoin="round">{body}</g>;
 });
+
+export function LandmarkFigure({ appearance, x, bank, direction }: {
+  appearance: LandmarkAppearance; x: number; bank: number; direction: number;
+}) {
+  return <g data-landmark-appearance={appearance} transform={`translate(${x} ${bank}) scale(${direction} 1)`}
+    aria-hidden="true" pointerEvents="none" strokeLinejoin="round" strokeLinecap="round">
+    {appearance === 'pier' ? <>
+      <path d="M-4 5 24 5 40-2H12Z" fill="#a3b2a1" opacity=".5"/>
+      <path d="M0 0v8m15-9v7m18-10v6" stroke="#6c6352" strokeWidth="3.2"/>
+      <path d="m-5-3 23-7h17l6 3-23 8H-5Z" fill="#c9a476" stroke="#73634c" strokeWidth="1.25"/>
+      <path d="M-4-1h22l21-7M5-5l12 4m-2-7 12 4" fill="none" stroke="#876d50" strokeWidth="1.3"/>
+      <path d="M0 0v-12m33 4v-8" stroke="#675746" strokeWidth="3"/>
+      <path d="M-2-12h4m29-4h4" stroke="#ebd7a6" strokeWidth="2"/>
+      <path d="M1-10q15 6 31-4" fill="none" stroke="#7d7157" strokeWidth="1.35"/>
+    </> : appearance === 'station' ? <>
+      <path d="M0-1h18v3H0Z" fill="#b0ab92" stroke="#807f6b"/>
+      <g transform="translate(15)">
+        <path d="M-9-1v-18h30v18Z" fill="#e0c49b" stroke="#8b795e" strokeWidth="1.15"/>
+        <path d="m-13-19 7-9h21l11 9Z" fill="#a87155" stroke="#705e50" strokeWidth="1.3"/>
+        <path d="M-12-18h37" stroke="#665e50" strokeWidth="2"/>
+        <path d="M-3-1v-12h6v12m6-13h7v7H9Z" fill="#738f87" stroke="#f0dbb4" strokeWidth="1.1"/>
+        <path d="M37-12v11m-12-10 9-1" stroke="#677767" strokeWidth="1.9"/>
+        <path d="m21-13 17-2 8 4H21Z" fill="#748674" stroke="#606f5e"/>
+        <path d="M-13-1h60v3h-60Z" fill="#b0ab92" stroke="#807f6b" strokeWidth="1"/>
+      </g>
+      <path d="M0 1v-11" stroke="#635d4b" strokeWidth="3"/>
+      <path d="M-2-10h4" stroke="#e3c998" strokeWidth="2"/>
+    </> : <>
+      <path d="M0 1v-25" stroke="#686f5c" strokeWidth="3"/>
+      <path d="M-8-25H6l6 5-6 5H-8Z" fill="#e6cb87" stroke="#696850" strokeWidth="1.5"/>
+      <path d="M-4-20h10" stroke="#8d774d" strokeWidth="1.4"/>
+    </>}
+  </g>;
+}

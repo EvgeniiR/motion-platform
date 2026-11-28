@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isLinearRoute } from '../domain/model'
 import type { Actor, Environment, Landmark, Lesson, Scalar } from '../domain/model'
 import type { StatementSource } from '../content/statementBindings'
 import { LessonStorageError } from '../library/storage'
@@ -13,7 +14,7 @@ import { newWorkComparison, WorkComparisonEditor } from './WorkComparisonEditor'
 import { EventFactFields } from './EventFactFields'
 import { PreparationPreview } from './PreparationPreview'
 import { addStandardClock, ClockStartField } from './ClockFields'
-import { environmentLabels, newId } from './labels'
+import { environmentLabels, landmarkAppearanceLabels, newId } from './labels'
 import { GraphStageEditor, type GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { projectGraphMotion } from '../domain/graphSegment'
 import { QuestionFields } from './QuestionFields'
@@ -246,6 +247,11 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
           {scene.landmarks.map((m,i) => <fieldset key={m.id} className="wb-group"><legend>{m.label || 'Отметка'}</legend><div className="wb-fields">
             <TextField path={m.id + '.label'} label="Название отметки" value={m.label} set={v => update(n => { n.scene.landmarks[i].label=v })} />
             {scalar(m.id + '.at', 'Координата отметки, ' + displayUnit(units.quantity), m.at, units.quantity, v => update(n => { n.scene.landmarks[i].at=v }))}
+            {isLinearRoute(scene.environment) && !m.role && <Choice path={m.id + '.appearance'} label="Вид отметки" value={m.appearance ?? ''}
+              options={[['', 'Обычная отметка'], ...Object.entries(landmarkAppearanceLabels)]} set={v => update(n => {
+                if (v) n.scene.landmarks[i].appearance = v as Landmark['appearance']
+                else delete n.scene.landmarks[i].appearance
+              })}/>}
             {scene.environment === 'rail' && <Choice path={m.id + '.role'} label="Назначение отметки" value={m.role ?? ''} options={[['','Обычная отметка'],['bridgeStart','Начало моста'],['bridgeEnd','Конец моста']]} set={v => update(n => {
               if (v) n.scene.landmarks[i].role = v as Landmark['role']
               else delete n.scene.landmarks[i].role

@@ -1,5 +1,5 @@
 import { DomainError, type DomainErrorCode } from './errors'
-import { environments, glyphs, workRuns, isAccumulation, isLinearRoute, type Lesson, type Parameter, type Scalar } from './model'
+import { environments, glyphs, landmarkAppearances, vesselStyles, workRuns, isAccumulation, isLinearRoute, type Lesson, type Parameter, type Scalar } from './model'
 import { meetingOrdinal, checkMeetingSeparation } from './meeting'
 import { q } from './rational'
 import { isMeasuredTrain } from './train'
@@ -160,6 +160,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     text(mark.label, id + '.label')
     const at = scalar(mark.at, id + '.at', units.quantity)
     coordinates.set(id, at)
+    if (mark.appearance !== undefined) oneOf(mark.appearance, landmarkAppearances, id + '.appearance')
     if (mark.role !== undefined) {
       const role = oneOf(mark.role, ['bridgeStart', 'bridgeEnd'] as const, id + '.role')
       if (env !== 'rail') fail('medium', id + '.role')
@@ -181,6 +182,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     text(actor.name, id + '.name')
     text(actor.color, id + '.color')
     oneOf(actor.glyph, glyphs, id + '.glyph')
+    if (actor.vessel !== undefined) oneOf(actor.vessel, vesselStyles, id + '.vessel')
     scalar(actor.initial, id + '.initial', units.quantity)
     if (actor.length !== undefined && scalar(actor.length, id + '.length', units.quantity).cmp(0) <= 0) fail('positive', id + '.length')
     for (const [index, item] of list(actor.stages, id + '.stages').entries()) {

@@ -150,7 +150,7 @@ describe('public lesson wire decoder', () => {
 
   it('rejects future wire formats, invalid geometry and arbitrary CSS colors', () => {
     const input = JSON.parse(outgoingJSON().data);
-    expect(() => decodeTaskSnapshot({ ...input, version: 5 })).toThrow('Unsupported');
+    expect(() => decodeTaskSnapshot({ ...input, version: 6 })).toThrow('Unsupported');
     input.lesson.scene.actors[0].color = 'url(https://example.invalid/paint.svg)';
     expect(() => decodeTaskSnapshot(input)).toThrow('hexadecimal');
     input.lesson.scene.actors[0].color = '#abc';

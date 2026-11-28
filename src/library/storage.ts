@@ -88,25 +88,29 @@ export function requiredLessonDocumentVersion({
   return statement === undefined ? 2 : 3;
 }
 
+export function decodeLessonContent(value: Record<string, unknown>): LessonDocument {
+  const { lesson } = value;
+  validateLesson(lesson);
+  const doc: LessonDocument = { version: 2, lesson, notes: decodeNotebook(value.notes) };
+  if (value.statement !== undefined) {
+    if (value.statementOverride !== undefined) throw new Error('Invalid linked statement version');
+    doc.statement = decodeLinkedStatement(value.statement);
+  } else if (value.statementOverride !== undefined) {
+    if (typeof value.statementOverride !== 'string') throw new Error('Invalid authored statement');
+    doc.statementOverride = value.statementOverride;
+  }
+  doc.version = requiredLessonDocumentVersion(doc);
+  return doc;
+}
+
 export function decodeLessonDocument(value: unknown): LessonDocument {
   if (!isRecord(value) || !isLessonDocumentVersion(value.version)) {
     throw new Error('Invalid lesson document');
   }
-  const { lesson, version } = value;
-  validateLesson(lesson);
-  const doc: LessonDocument = { version: version === 1 ? 2 : version, lesson, notes: decodeNotebook(value.notes) };
-  if (version === 3 || (version >= 4 && value.statement !== undefined)) {
-    if (value.statementOverride !== undefined) throw new Error('Invalid linked statement version');
-    doc.statement = decodeLinkedStatement(value.statement);
-  } else {
-    if (value.statement !== undefined) throw new Error('Linked statements require document version 3 or later');
-    if (value.statementOverride !== undefined) {
-      if (typeof value.statementOverride !== 'string') throw new Error('Invalid authored statement');
-      doc.statementOverride = value.statementOverride;
-    }
+  const doc = decodeLessonContent(value);
+  if ((value.version === 1 ? 2 : value.version) !== doc.version) {
+    throw new Error('The lesson requires document version ' + doc.version);
   }
-  const required = requiredLessonDocumentVersion(doc);
-  if (doc.version !== required) throw new Error('The lesson requires document version ' + required);
   return doc;
 }
 

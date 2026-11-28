@@ -4,6 +4,10 @@ export const environments = ['road', 'rail', 'river', 'lake', 'ring', 'clock', '
 export type Environment = typeof environments[number]
 export const glyphs = ['cyclist', 'car', 'train', 'boat', 'raft', 'runner', 'hourHand', 'minuteHand', 'inlet', 'outlet', 'worker'] as const
 export type Glyph = typeof glyphs[number]
+export const vesselStyles = ['barge', 'ship'] as const
+export type VesselStyle = typeof vesselStyles[number]
+export const landmarkAppearances = ['pier', 'station', 'sign'] as const
+export type LandmarkAppearance = typeof landmarkAppearances[number]
 export type Scalar = string | {param: string} | {op: 'add'|'sub'|'mul'|'div'; left: Scalar; right: Scalar}
 export interface ParameterDomain {
   min?: string
@@ -26,7 +30,7 @@ export interface Relation {
   right: Scalar
   unit: string
 }
-export interface Landmark {id: string; label: string; at: Scalar; role?: 'bridgeStart' | 'bridgeEnd'}
+export interface Landmark {id: string; label: string; at: Scalar; role?: 'bridgeStart' | 'bridgeEnd'; appearance?: LandmarkAppearance}
 export type Trigger =
   | {kind: 'time'; minutes: Scalar}
   | {kind: 'afterPrevious'; minutes: Scalar}
@@ -46,10 +50,14 @@ export interface Actor {
   id: string
   name: string
   glyph: Glyph
+  vessel?: VesselStyle
   color: string
   initial: Scalar
   length?: Scalar
   stages: Stage[]
+}
+export function vesselStyle(actor: Actor): VesselStyle | undefined {
+  return actor.glyph === 'boat' ? actor.vessel : undefined
 }
 export interface Scene {
   environment: Environment

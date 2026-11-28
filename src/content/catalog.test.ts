@@ -4,7 +4,7 @@ import { compileScene } from '../domain/simulation'
 import { generatedStatementNodes } from './generatedStatementNodes'
 import { resolveStatement, resolveStatementReference } from './statementBindings'
 import { decodeLessonFile, encodeLessonFile } from '../library/lessonFile'
-import { createTaskSnapshot, decodeTaskSnapshot } from '../sharing/snapshot'
+import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
 import { solve } from '../solver/solve'
 import { catalog, generateStatement } from './catalog'
 
@@ -19,6 +19,37 @@ describe('the classroom problem book', () => {
     for (const environment of environments) {
       expect(catalog.filter(entry => entry.scene.environment === environment).length).toBeGreaterThanOrEqual(2)
     }
+  })
+
+  it('moves the physical turning pier without tying the river calculation to the artwork', async () => {
+    const river = lesson('river-turn')
+    const boat = river.scene.actors[0]
+    const pier = river.scene.landmarks.find(mark => mark.id === 'b')!
+    boat.vessel = 'barge'
+    pier.label = 'Б'
+    expect(solve(river)).toMatchObject({status:'solved', answer:'4 км'})
+    const turn = () => compileScene(river).events.find(event => event.stageId === 'boat-turn')!.time.toString()
+    expect(turn()).toBe('30')
+    river.parameters.find(p => p.id === 'pier-b')!.value = '6'
+    expect(turn()).toBe('20')
+    expect(compileScene(river).stateAt('55').actors[0].position.toString()).toBe('-1')
+    expect(solve(river)).toMatchObject({status:'solved', answer:'-1 км'})
+
+    const doc = {version:2 as const, lesson:river, notes:[]}
+    const file = decodeLessonFile(JSON.parse(await encodeLessonFile(doc).text()))
+    const snapshot = createTaskSnapshot(file)
+    expect(snapshot.version).toBe(5)
+    const copy = openTaskCopy(decodeTaskSnapshot(JSON.parse(JSON.stringify(snapshot))))
+    expect(copy.version).toBe(2)
+    expect(copy.lesson.scene).toEqual(river.scene)
+    expect(() => decodeTaskSnapshot({...snapshot, version:1})).toThrow()
+
+    delete pier.appearance
+    // An earlier editor can change the canonical glyph while retaining an unfamiliar field.
+    boat.glyph = 'raft'
+    const fallback = createTaskSnapshot(doc)
+    expect(fallback.version).toBe(1)
+    expect(fallback.lesson.scene.actors[0].vessel).toBeUndefined()
   })
 
   it.each([

@@ -1,10 +1,10 @@
 import type { GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { useState } from 'react'
 import type { Actor, Environment, Glyph, Lesson, Scalar, Stage, Trigger } from '../domain/model'
-import { isAccumulation } from '../domain/model'
+import { isAccumulation, vesselStyle } from '../domain/model'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { Choice, Field, ScalarField, TextField } from './Fields'
-import { defaultGlyph, glyphLabels, newId } from './labels'
+import { defaultGlyph, glyphLabels, vesselLabels, newId } from './labels'
 import { elapsedLabel, timedStopStages } from './timedStop'
 import { Icon } from './ui'
 
@@ -91,7 +91,12 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
       </div>
       <details className="aw-details"><summary>{stock ? 'Другие настройки' : 'Оформление и удаление'}</summary>
         <div className="wb-fields">
-          <Choice label="Значок" value={actor.glyph} options={Object.entries(glyphLabels)} set={v => edit(a => { a.glyph = v as Glyph })}/>
+          <Choice label="Значок" value={vesselStyle(actor) ?? actor.glyph}
+            options={Object.entries(water || actor.vessel ? {...glyphLabels, ...vesselLabels} : glyphLabels)}
+            set={v => edit(a => {
+              if (v === 'barge' || v === 'ship') { a.glyph = 'boat'; a.vessel = v }
+              else { a.glyph = v as Glyph; delete a.vessel }
+            })}/>
           <Field label="Цвет участника"><input type="color" value={actor.color} onChange={e => edit(a => { a.color = e.target.value })}/></Field>
           {stock && position}
         </div>

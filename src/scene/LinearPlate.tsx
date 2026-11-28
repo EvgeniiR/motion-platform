@@ -4,12 +4,12 @@ import { seriesColor } from './seriesColor';
 import type { ProofMoment } from '../solver/evidence';
 import { resolveQuantity } from '../domain/units';
 import { memo, useId, useMemo } from 'react';
-import { type Actor, type Environment, type Lesson } from '../domain/model';
+import { vesselStyle, type Actor, type Environment, type Lesson } from '../domain/model';
 import type { Rational } from '../domain/rational';
 import { velocityThroughWater, type Frame, type Simulation } from '../domain/simulation';
 import { LandmarkHandle, type LandmarkControls } from './LandmarkHandle';
 import { landmarkSource } from './landmarkEditing';
-import { Figure, TrainBody } from './Figures';
+import { Figure, LandmarkFigure, TrainBody } from './Figures';
 import { coordinate, measure, routeBounds, scaleTicks, spreadLabels } from './projection';
 import foothills from './art/foothills.svg';
 
@@ -43,15 +43,7 @@ const Ground = memo(function Ground({ environment, width, horizon, floor, schema
         <use href={'#'+id+'reeds'} transform={`translate(${width*.07} ${horizon+5})`}/>
         <use href={'#'+id+'reeds'} transform={`translate(${width*.09} ${horizon+4}) scale(.68)`}/>
       </> : <path d={`M0 ${floor-13}q${width*.11} 8 ${width*.23} 3t${width*.22} 0m${width*.18} -10q${width*.13} -7 ${width*.23} -2`} fill="none" stroke="#d5e7cf" strokeWidth="1.5"/>}
-      <g transform={`translate(${width*.74} ${horizon+2})`} stroke="#756e52" strokeLinejoin="round"><path d="m0 0 17 0 21 7-14 1Z" fill="#c1aa7f"/><path d="M25 8v6m10-7v5M6 1v-8m14 12v-8"/><path d="m7-5 13 4" fill="none"/></g>
     </> : environment === 'rail' ? <>
-      <g transform={`translate(${width*.72} ${horizon-2})`}>
-        <path d="M-43-2v-21h51v21Z" fill="#dbbd91" stroke="#998d70"/>
-        <path d="m-48-22 9-9h40l13 9Z" fill="#986e55"/><path d="M-46-21h60" stroke="#6c6855" strokeWidth="2"/>
-        <g fill="#71938b" stroke="#f0dbb4" strokeWidth="1.2"><path d="M-38-15h8v8h-8Zm13 0h8v8h-8Zm17 0h9v14h-9Z"/></g>
-        <path d="m10-15 26-1 9 3H10Z" fill="#758573"/><path d="M37-13v12" stroke="#677b6c" strokeWidth="2"/>
-        <path d="M-49-1h95v3h-95Z" fill="#a4a38b"/>
-      </g>
       <rect y={horizon-2} width={width} height="4" fill="#adaf86"/>
       {bridge && <RailBridge left={bridge[0]} right={bridge[1]} track={lanes.at(-1) ?? horizon+24} floor={floor}/>}
       {lanes.map(y => <g key={y}><rect y={y-5} width={width} height="11" fill={`url(#${id}sleepers)`}/><path d={`M0 ${y-4}h${width}M0 ${y+4}h${width}`} stroke="#74776e" strokeWidth="2"/><path d={`M0 ${y-5}h${width}M0 ${y+3}h${width}`} stroke="#e3e1c9"/></g>)}
@@ -97,6 +89,7 @@ const Ordinate = memo(function Ordinate({ ticks, x, y, width, unit, labelScale }
 });
 
 function Traveller({ actor, at, state, current, lane, axis, index, length, schematic, width, pick, labelScale }: { labelScale: number; actor: Actor; at: number; state: Frame['actors'][number]; current?: Rational; lane: number; axis: number; index: number; length?: number; schematic: boolean; width: number; pick?: (id: string) => void }) {
+  const vessel = vesselStyle(actor);
   const hasLength = length !== undefined;
   const span = length ?? 0;
   const afloat = state.waterMotion === 'afloat';
@@ -106,8 +99,11 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
   const limit = Math.max(1,Math.min(width < 400 ? 24 : 32, Math.floor((width-24)/(7.6*labelScale))));
   const name = actor.name.length > limit ? actor.name.slice(0,limit-1)+'…' : actor.name;
   const labelWidth = Math.min(width-12, (name.length*7.6+14)*labelScale);
-  const right = at + 31 + labelWidth <= width-4;
-  const labelX = Math.max(3-at, right ? 29 : -labelWidth-29);
+  const hullGap = state.waterMotion === 'moored' ? 55 : 38;
+  const labelGap = !schematic && vessel ? hullGap : 29;
+  const hitRadius = vessel && !schematic ? 36 : 24;
+  const right = at + labelGap + labelWidth <= width-4;
+  const labelX = Math.max(3-at, right ? labelGap : -labelWidth-labelGap);
   return <g style={{color:schematic ? seriesColor(actor.color) : actor.color}} data-scene-actor={actor.id}>
     <g transform={`translate(${at})`} fill="currentColor">
       <path d={`M0 ${lane}V${axis}${hasLength ? `M${-span} ${lane}V${axis}` : ''}`} stroke="currentColor" strokeWidth="var(--plate-guide-width, 1)" strokeOpacity="var(--plate-guide-opacity, .8)" strokeDasharray="2 3" fill="none"/>
@@ -115,7 +111,7 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
       {hasLength && <g transform={`translate(${-span} ${axis})`}><circle r={schematic ? 4*labelScale : 3} strokeWidth={schematic ? 2 : 1} stroke="currentColor" fill="var(--plate-paper, #fbf8ec)"/></g>}
     </g>
     <g transform={`translate(${at} ${lane})`} onClick={() => pick?.(actor.id)} className={pick ? 'mp-plate-pick' : undefined}>
-      {state.waterMotion === 'moored' && <g data-mooring="" transform={`scale(${tieSide} 1)`} fill="none" strokeLinecap="round">
+      {state.waterMotion === 'moored' && <g data-mooring="" transform={`scale(${tieSide} 1) translate(${vessel && !schematic ? 15 : 0})`} fill="none" strokeLinecap="round">
         <path d="M14 -5Q26 2 34 -9" stroke="var(--plate-label, #634d39)" strokeWidth="1.7"/>
         <path d="M34 -12v15" stroke="var(--plate-axis, #79614c)" strokeWidth="4"/>
       </g>}
@@ -124,13 +120,13 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
         <path d={`M${-span} -4v9M0 -4v9`} stroke="currentColor" strokeWidth={schematic ? 3 : 2}/>
       </> : schematic ? <g fill="currentColor" stroke="var(--plate-paper, #fff9e8)" strokeWidth="1.5"><ActorMark radius={7*labelScale} index={index}/></g> : <>
         <ellipse cy="1" rx="23" ry="2.3" fill="#53634e" opacity=".18"/>
-        <g transform={`scale(${heading === -1 ? -.87 : .87} .87)`}><Figure glyph={actor.glyph} touring={index%2===0} wake={afloat && !!heading}/></g>
+        <g transform={`scale(${heading === -1 ? -.87 : .87} .87)`}><Figure glyph={actor.glyph} vessel={vessel} touring={index%2===0} wake={afloat && !!heading}/></g>
       </>}
       <g className="mp-plate-traveller-label" transform={`translate(${labelX} ${-20*labelScale})`}>
         <rect width={labelWidth} height={20*labelScale} rx="4" fill="var(--plate-card, #f9f7e9)" fillOpacity="var(--plate-label-opacity, .93)" stroke="var(--plate-axis, #aeb9a8)" strokeWidth=".8"/>
         <text x={7*labelScale} y={14*labelScale}>{name}</text>
       </g>
-      <rect x={hasLength ? -span-10 : -24*labelScale} y={-40*labelScale} width={hasLength ? span+20 : 48*labelScale} height={48*labelScale} fill="transparent"/>
+      <rect x={hasLength ? -span-10 : -hitRadius*labelScale} y={-40*labelScale} width={hasLength ? span+20 : 2*hitRadius*labelScale} height={48*labelScale} fill="transparent"/>
     </g>
   </g>;
 }
@@ -152,7 +148,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const inset = (source?.editable ? 32 : 16)*labelScale;
       const maxWidth = Math.min(238*labelScale, width-12);
       const display = text.length > Math.floor((maxWidth-inset)/glyphWidth) ? text.slice(0,Math.floor((maxWidth-inset-10)/glyphWidth))+'…' : text;
-      return { id: mark.id, inset, label:mark.label, at, editable:source?.editable ?? false, role:mark.role, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*glyphWidth+inset)) };
+      return { id: mark.id, inset, label:mark.label, at, editable:source?.editable ?? false, role:mark.role, appearance:mark.role ? undefined : mark.appearance, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*glyphWidth+inset)) };
     }),width);
     const rows = marks.reduce((n,m) => Math.max(n,m.row+1),0);
     const rowHeight = (editing ? 50 : 24)*labelScale;
@@ -160,7 +156,8 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const horizon = (schematic ? (editing ? 62 : 54) : 143) + Math.max(0, rows-1)*rowHeight + (markHeight-21);
     // A helmet and both wheels must remain separate even at a shared coordinate.
     const laneSpacing = !schematic && lesson.scene.actors.some(actor => actor.glyph === 'cyclist') ? 62 : 43;
-    const lanes = lesson.scene.actors.map((_,i) => horizon+24+i*laneSpacing);
+    const shoreClearance = !schematic && lesson.scene.actors.some(vesselStyle) ? 44 : 24;
+    const lanes = lesson.scene.actors.map((_,i) => horizon+shoreClearance+i*laneSpacing);
     const start = marks.find(m => m.role==='bridgeStart');
     const end = marks.find(m => m.role==='bridgeEnd');
     const bridge = start && end ? [start.x,end.x] as const : undefined;
@@ -177,7 +174,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
   const {x,marks,horizon,lanes,floor,axis,actors,ticks} = layout;
   const height = axis+34*labelScale;
   const current = frame.current;
-  // Keep the projection fixed during a drag. Only the selected guide previews the edit.
+  // Keep the projection fixed during a drag. The selected guide and its illustration follow the preview together.
   const displayed = controls?.preview ? marks.map(m => {
     if (m.id !== controls.selected || !m.editable) return m;
     const preview = controls.preview!;
@@ -188,8 +185,19 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const display = text.length*glyphWidth+m.inset > box ? text.slice(0,Math.max(1,Math.floor((box-m.inset-10)/glyphWidth)))+'…' : text;
     return {...m, x:pos, left:Math.max(3,Math.min(width-box-3,pos-box/2)), width:box, text, display};
   }) : marks;
+  const landmarkArt = useMemo(() => {
+    if (schematic) return null;
+    const illustrated = displayed.flatMap(mark => mark.appearance ? [{ id: mark.id, x: mark.x, appearance: mark.appearance }] : [])
+      .sort((a,b) => a.x-b.x);
+    return illustrated.map((mark, index) => {
+      const leftSpace = mark.x - (illustrated[index-1]?.x ?? 0);
+      const rightSpace = (illustrated[index+1]?.x ?? width) - mark.x;
+      return <LandmarkFigure key={mark.id} appearance={mark.appearance} x={mark.x} bank={horizon} direction={rightSpace >= leftSpace ? 1 : -1}/>;
+    });
+  }, [displayed, horizon, width, schematic]);
   return <svg className="mp-scene-plate" data-testid="scene-plate" role={editing ? 'group' : 'img'} aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <Ground environment={lesson.scene.environment} width={width} horizon={horizon} floor={floor} schematic={schematic} lanes={lanes} bridge={layout.bridge}/>
+    {landmarkArt}
     <Ordinate ticks={ticks} x={x} y={axis} width={width} unit={unit} labelScale={labelScale}/>
     {displayed.map(mark => {
       const y = layout.markTop + mark.row * layout.rowHeight;
@@ -198,7 +206,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const labelX = Math.max(mark.left+4,Math.min(mark.left+mark.width-4,mark.x));
       return <g key={mark.id} data-landmark-id={editing ? undefined : mark.id} data-proof-landmark={proofMark ? mark.id : undefined} className="mp-plate-mark">
         <path d={`M${labelX} ${y+markHeight}L${mark.x} ${y+markHeight+5}V${axis-1}`} fill="none" stroke={proofMark ? 'var(--plate-proof, #a9502f)' : 'var(--plate-axis, #52685b)'} strokeWidth={proofMark ? 2.5 : 'var(--plate-guide-width, 1)'} strokeDasharray={proofMark ? '5 2' : '3 4'} strokeOpacity={proofMark ? 1 : 'var(--plate-guide-opacity, .52)'}/>
-        {!schematic && <path d={`M${mark.x} ${y+markHeight+3}V${horizon}`} stroke="#7a7b62" strokeWidth="2.4"/>}
+        {!schematic && <path d={`M${mark.x} ${y+markHeight+3}V${horizon - (mark.appearance === 'sign' ? 26 : mark.appearance ? 12 : 0)}`} stroke="#7a7b62" strokeWidth="2.4"/>}
         <rect x={mark.left} y={y} width={mark.width} height={markHeight} rx="4" fill={proofMark ? 'var(--plate-proof-bg, #ffead7)' : active ? 'var(--plate-accent, #116b64)' : 'var(--plate-card, #fbf8ed)'} fillOpacity="var(--plate-label-opacity, .96)"
           stroke={proofMark ? 'var(--plate-proof, #a9502f)' : active ? 'var(--plate-accent, #116b64)' : 'var(--plate-axis, #93a69b)'} strokeWidth={active ? 2 : 1}/>
         {editing && mark.editable && <path data-drag-grip="" aria-hidden="true" transform={`translate(${mark.left+6} ${y+markHeight/2})`}

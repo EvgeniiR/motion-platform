@@ -137,7 +137,7 @@ export const catalog: readonly Lesson[] = [
     ],
     scene: {
       environment: 'river', unit: 'km', period: 'hour', extent: '12', duration: '75', current: ref('flow'),
-      landmarks: [{ id: 'a', label: 'А', at: '0' }, { id: 'b', label: 'Б', at: ref('pier-b') }],
+      landmarks: [{ id: 'a', label: 'А', at: '0' }, { id: 'b', label: 'Б', at: ref('pier-b'), appearance: 'pier' }],
       actors: [{
         id: 'boat', name: 'Катер', glyph: 'boat', color: teal, initial: '0',
         stages: [
@@ -419,7 +419,7 @@ export const catalog: readonly Lesson[] = [
     ],
     scene: {
       environment: 'rail', unit: 'm', period: 'minute', extent: '600', duration: '2',
-      landmarks: [{ id: 'pole', label: 'Столб', at: '180' }],
+      landmarks: [{ id: 'pole', label: 'Столб', at: '180', appearance: 'sign' }],
       actors: [{
         id: 'train', name: 'Поезд', glyph: 'train', color: teal, initial: '0', length: ref('train-length'),
         stages: [
@@ -440,7 +440,7 @@ export const catalog: readonly Lesson[] = [
     ],
     scene: {
       environment: 'road', unit: 'm', period: 'minute', extent: '6500', duration: '60',
-      landmarks: [{ id: 'camp', label: 'Лагерь', at: '1000' }, { id: 'checkpoint', label: 'Контрольный пункт', at: '4000' }],
+      landmarks: [{ id: 'camp', label: 'Лагерь', at: '1000' }, { id: 'checkpoint', label: 'Контрольный пункт', at: '4000', appearance: 'sign' }],
       actors: [{
         id: 'rider', name: 'Велосипедист', glyph: 'cyclist', color: teal, initial: '1000',
         stages: [
@@ -461,7 +461,7 @@ export const catalog: readonly Lesson[] = [
     ],
     scene: {
       environment: 'river', unit: 'km', period: 'hour', extent: '12', duration: '195', current: ref('current'),
-      landmarks: [{ id: 'home', label: 'Причал', at: '0' }, { id: 'island', label: 'Остров', at: '12' }],
+      landmarks: [{ id: 'home', label: 'Причал', at: '0', appearance: 'pier' }, { id: 'island', label: 'Остров', at: '12' }],
       actors: [{
         id: 'boat', name: 'Катер', glyph: 'boat', color: teal, initial: '0',
         stages: [
@@ -483,7 +483,7 @@ export const catalog: readonly Lesson[] = [
     ],
     scene: {
       environment: 'lake', unit: 'km', period: 'hour', extent: '12', duration: '110',
-      landmarks: [{ id: 'base', label: 'Лодочная станция', at: '2' }, { id: 'buoy', label: 'Буй', at: '11' }],
+      landmarks: [{ id: 'base', label: 'Лодочная станция', at: '2', appearance: 'pier' }, { id: 'buoy', label: 'Буй', at: '11' }],
       actors: [{
         id: 'kayak', name: 'Байдарка', glyph: 'boat', color: teal, initial: '2',
         stages: [
@@ -504,7 +504,7 @@ export const catalog: readonly Lesson[] = [
     ],
     scene: {
       environment: 'road', unit: 'km', period: 'hour', extent: '3', duration: '24',
-      landmarks: [{ id: 'station', label: 'Станция', at: '0' }],
+      landmarks: [{ id: 'station', label: 'Станция', at: '0', appearance: 'station' }],
       actors: [
         { id: 'sasha', name: 'Саша', glyph: 'runner', color: teal, initial: '0',
           stages: [{ id: 'sasha-start', start: time(), rate: ref('pace') }] },
@@ -524,7 +524,7 @@ export const catalog: readonly Lesson[] = [
     ],
     scene: {
       environment: 'river', unit: 'km', period: 'hour', extent: '12', duration: '100', current: ref('current'),
-      landmarks: [{ id: 'upper', label: 'Верхняя пристань', at: '0' }, { id: 'lower', label: 'Нижняя пристань', at: '12' }],
+      landmarks: [{ id: 'upper', label: 'Верхняя пристань', at: '0', appearance: 'pier' }, { id: 'lower', label: 'Нижняя пристань', at: '12', appearance: 'pier' }],
       actors: [
         { id: 'raft', name: 'Плот', glyph: 'raft', color: teal, initial: '0',
           stages: [{ id: 'float', start: time(), rate: '0' }] },
@@ -586,7 +586,7 @@ export const catalog: readonly Lesson[] = [
     ],
     scene: {
       environment: 'river', unit: 'km', period: 'hour', extent: ref('span'), duration: '350', current: ref('current'),
-      landmarks: [{id: 'home', label: 'Лесная пристань', at: '0'}, {id: 'mill', label: 'Паром', at: ref('span')}],
+      landmarks: [{id: 'home', label: 'Лесная пристань', at: '0', appearance: 'pier'}, {id: 'mill', label: 'Паром', at: ref('span')}],
       actors: [
         {id: 'boat', name: 'Катер', glyph: 'boat', color: terra, initial: '0', stages: [
           {id: 'depart', start: time(ref('delay')), rate: ref('engine')},
