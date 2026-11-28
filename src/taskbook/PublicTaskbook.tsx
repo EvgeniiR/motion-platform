@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { environmentLabels } from '../app/labels';
-import { generateStatement } from '../content/catalog';
+import StatementPreview from '../library/StatementPreview';
 import { type LessonDocument, saveLesson } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
 import { openTaskCopy } from '../sharing/snapshot';
@@ -9,12 +9,14 @@ import type { TaskLink } from './links';
 
 interface BrowseProps {
   client: TaskbookClient;
+  initialQuery: string;
+  onQuery: (text: string) => void;
   onInspect: (target: TaskLink) => void;
 }
 
-export function BrowseTasks({ client, onInspect }: BrowseProps) {
-  const [text, setText] = useState('');
-  const [query, setQuery] = useState({ text: '' });
+export function BrowseTasks({ client, initialQuery, onQuery, onInspect }: BrowseProps) {
+  const [text, setText] = useState(initialQuery);
+  const [query, setQuery] = useState({ text: initialQuery });
   const [page, setPage] = useState<TaskPage<PublicTask>>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -45,9 +47,14 @@ export function BrowseTasks({ client, onInspect }: BrowseProps) {
   }, [client, query]);
 
   return <section className="taskbook-content" aria-label="Задачи учителей">
-      <form className="taskbook-search" onSubmit={event => { event.preventDefault(); setQuery({ text: text.trim() }); }}>
+      <form className="taskbook-search" onSubmit={event => {
+        event.preventDefault();
+        const term = text.trim();
+        onQuery(term);
+        setQuery({ text: term });
+      }}>
         <label className="taskbook-field">
-          Поиск задач
+          Поиск задач учителей
           <input type="search" maxLength={120} value={text} onChange={event => setText(event.target.value)}/>
         </label>
         <button className="wb-primary" type="submit">Найти</button>
@@ -126,7 +133,7 @@ export function PreviewTask({ client, target, document, onOpen, onClose, onBack 
       {snapshot && <article className="taskbook-preview" aria-label="Условие задачи">
         <p className="taskbook-meta">{environmentLabels[snapshot.lesson.scene.environment]}{record?.byline && ' · ' + record.byline}</p>
         <h3 tabIndex={-1} ref={heading}>{snapshot.lesson.title}</h3>
-        <p className="taskbook-statement">{snapshot.statementOverride ?? generateStatement(snapshot.lesson)}</p>
+        <StatementPreview subject={snapshot} className="taskbook-statement" />
         {snapshot.notes?.length ? <p className="taskbook-meta">В копии доступны авторские записи.</p> : null}
       </article>}
       <div className="taskbook-actions">

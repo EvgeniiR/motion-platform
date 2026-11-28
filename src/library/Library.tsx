@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { lessonLinkUrl } from '../app/lessonLinks';
 import type { Environment, Lesson } from '../domain/model';
 import { describeDomainError, DomainError } from '../domain/validation';
-import { generateStatement } from '../content/catalog';
+import StatementPreview from './StatementPreview';
 import { environmentLabels } from '../app/labels';
 import { listLessons, loadLesson, SAVED_LESSON_PREFIX, type LessonDocument } from './storage';
 import LinkField from '../taskbook/LinkField';
@@ -74,6 +74,7 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
   const [linked, setLinked] = useState(false);
   const [snapshot, setSnapshot] = useState<TaskLink | 'invalid'>();
   const [query, setQuery] = useState('');
+  const [teacherQuery, setTeacherQuery] = useState('');
   const [topic, setTopic] = useState<Environment | ''>('');
   const [listing, setListing] = useState<LibraryListing>({ lessons: [], unreadable: 0 });
   const [preview, setPreview] = useState<{ id: string; doc: LessonDocument }>();
@@ -105,6 +106,7 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
     setSource(initialLink && 'snapshot' in initialLink ? 'teachers' : 'ready');
     setPersonal('device');
     setQuery('');
+    setTeacherQuery('');
     setTopic('');
     goToPublicationsAfterSignIn.current = false;
     if (initialLink && 'builtin' in initialLink) {
@@ -175,13 +177,15 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
     goToPublicationsAfterSignIn.current = true;
   }
 
+  function backToTeachers() {
+    clearDirectLink();
+    setSnapshot(undefined);
+    requestAnimationFrame(() => teacherCard.current?.focus());
+  }
+
   function dismissSnapshot() {
-    if (linked) {
-      onClose();
-    } else {
-      setSnapshot(undefined);
-      requestAnimationFrame(() => teacherCard.current?.focus());
-    }
+    if (linked) onClose();
+    else backToTeachers();
   }
 
   function previewSaved(id: string) {
@@ -321,9 +325,7 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
               </button>
               <p className="lesson-library__preview-topic">{environmentLabels[preview.doc.lesson.scene.environment]}</p>
               <h3 ref={previewHeading} tabIndex={-1}>{preview.doc.lesson.title}</h3>
-              <p className="lesson-library__statement">
-                {preview.doc.statementOverride ?? generateStatement(preview.doc.lesson)}
-              </p>
+              <StatementPreview subject={preview.doc} className="lesson-library__statement" />
               {preview.doc.notes.length > 0 && (
                 <p className="lesson-library__preview-notes">
                   {preview.doc.notes.length} {noteLabels[plural.select(preview.doc.notes.length)]}
@@ -358,13 +360,18 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
         <div className="lesson-library__wide">
           {taskbook ? (
             <>
-              <div hidden={Boolean(snapshot)}><BrowseTasks client={taskbook} onInspect={target => {
-                teacherCard.current = window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null;
-                setSnapshot(target);
-              }} /></div>
+              {(!snapshot || !linked) && (
+                <div hidden={Boolean(snapshot)}>
+                  <BrowseTasks client={taskbook} initialQuery={teacherQuery} onQuery={setTeacherQuery} onInspect={target => {
+                    const focused = window.document.activeElement;
+                    teacherCard.current = focused instanceof HTMLElement ? focused : null;
+                    setSnapshot(target);
+                  }} />
+                </div>
+              )}
               {snapshot && <PreviewTask key={snapshot === 'invalid' ? snapshot : snapshot.token} client={taskbook}
                 document={document} target={snapshot} onClose={dismissSnapshot}
-                onBack={linked ? undefined : dismissSnapshot}
+                onBack={backToTeachers}
                 onOpen={copy => onOpen(copy, 'saved')} />}
             </>
           ) : snapshot && !checking ? (

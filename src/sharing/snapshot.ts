@@ -2,6 +2,7 @@ import {
   containsParameterValue, parameterDomain,
   type Lesson, type Observation, type Parameter, type Question, type Scalar, type Scene, type Trigger,
 } from '../domain/model';
+import type { LinkedStatement } from '../content/statementNodes';
 import { q } from '../domain/rational';
 import { compileScene } from '../domain/simulation';
 import { decodeLessonDocument, type LessonDocument, type NotebookStep } from '../library/storage';
@@ -9,13 +10,16 @@ import { decodeLessonDocument, type LessonDocument, type NotebookStep } from '..
 const format = 'motion-task-snapshot';
 const publicLessonId = 'shared-task';
 
-export interface TaskSnapshot {
+interface TaskSnapshotContent {
   format: typeof format;
-  version: 1;
   lesson: Lesson;
-  statementOverride?: string;
   notes?: NotebookStep[];
 }
+
+export type TaskSnapshot = TaskSnapshotContent & (
+  | { version: 1; statementOverride?: string; statement?: never }
+  | { version: 2; statement: LinkedStatement; statementOverride?: never }
+);
 
 export interface TaskSnapshotOptions {
   includeNotes?: boolean;
@@ -127,10 +131,13 @@ function publicNote({ at: _at, stage: _stage, ...content }: NotebookStep): Noteb
 }
 
 function projectDocument(doc: LessonDocument): TaskSnapshot {
-  const { lesson } = doc;
+  const { lesson, statement, statementOverride } = doc;
+  const statementContent = statement === undefined
+    ? { version: 1 as const, ...(statementOverride === undefined ? {} : { statementOverride }) }
+    : { version: 2 as const, statement };
   return {
     format,
-    version: 1,
+    ...statementContent,
     lesson: {
       id: publicLessonId,
       title: lesson.title,
@@ -142,7 +149,6 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
         relations: lesson.relations.map(({ id, left, right, unit }) => ({ id, left: scalar(left), right: scalar(right), unit })),
       }),
     },
-    ...(doc.statementOverride === undefined ? {} : { statementOverride: doc.statementOverride }),
     ...(doc.notes.length ? { notes: doc.notes.map(publicNote) } : {}),
   };
 }
@@ -183,6 +189,7 @@ export function createTaskSnapshot(doc: LessonDocument, options: TaskSnapshotOpt
     version: doc.version,
     lesson: { ...doc.lesson, parameters },
     statementOverride: doc.statementOverride,
+    statement: doc.statement,
     notes: options.includeNotes === true ? doc.notes : [],
   });
   return validateProjection(projectDocument(clean));
@@ -214,13 +221,14 @@ function assertPublicShape(input: unknown, projected: unknown, path: string): vo
 }
 
 export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
-  if (!isObject(input) || input.format !== format || input.version !== 1) {
+  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2)) {
     throw new Error('Unsupported public lesson format');
   }
   const doc = decodeLessonDocument({
-    version: 2,
+    version: input.version === 2 ? 3 : 2,
     lesson: input.lesson,
     statementOverride: input.statementOverride,
+    statement: input.statement,
     notes: input.notes === undefined ? [] : input.notes,
   });
   const snapshot = projectDocument(doc);
@@ -229,11 +237,12 @@ export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
 }
 
 export function openTaskCopy(snapshot: TaskSnapshot): LessonDocument {
-  const { lesson, statementOverride, notes = [] } = structuredClone(decodeTaskSnapshot(snapshot));
+  const { lesson, statement, statementOverride, notes = [] } = structuredClone(decodeTaskSnapshot(snapshot));
   return {
-    version: 2,
+    version: statement === undefined ? 2 : 3,
     lesson: { ...lesson, id: `copy-${globalThis.crypto.getRandomValues(new Uint32Array(4)).join('-')}` },
     notes,
+    ...(statement === undefined ? {} : { statement }),
     ...(statementOverride === undefined ? {} : { statementOverride }),
   };
 }

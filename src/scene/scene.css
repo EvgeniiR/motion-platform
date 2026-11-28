@@ -186,3 +186,15 @@
   --plate-focus: var(--focus);
   --plate-angle: var(--angle-ink);
 }
+
+.mp-racer-name {
+  display: block;
+  overflow: hidden;
+  color: var(--plate-label, #284438);
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 650;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

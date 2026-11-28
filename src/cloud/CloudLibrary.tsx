@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { generateStatement } from '../content/catalog';
+import StatementPreview from '../library/StatementPreview';
 import { saveLesson, type LessonDocument } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
 import { CloudError, createCloudClient, isAccountChange,
@@ -419,7 +419,7 @@ export default function CloudLibrary({ document, onOpen, open, client, capabilit
                 }}>К списку уроков</button></div>
                 <h3>{selected.record.document.lesson.title}</h3>
                 <time dateTime={selected.record.updatedAt}>{lessonDate(selected.record)}</time>
-                <p>{selected.record.document.statementOverride ?? generateStatement(selected.record.document.lesson)}</p>
+                <StatementPreview subject={selected.record.document} />
                 <p>При открытии текущий урок останется отдельной копией в библиотеке устройства.</p>
                 <div className="motion-cloud__actions">
                   <button type="button" disabled={busy} onClick={() => openOnDevice(account, selected)}>

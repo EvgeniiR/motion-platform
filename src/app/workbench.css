@@ -312,7 +312,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 @media (max-width: 600px) {
   .wb-stage:has(.mp-scene[data-round]) .wb-disclosure button {
-    max-inline-size: 10.5em;
+    max-inline-size: 8.8em;
+    padding-inline: 5px;
     white-space: normal;
     line-height: 1.2;
   }
