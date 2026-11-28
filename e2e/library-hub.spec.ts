@@ -73,9 +73,14 @@ test('wide browse uses the library width and preserves the filtered selection wh
   const theme = library.getByRole('combobox', { name: 'Тема', exact: true });
   await theme.selectOption('math:opposite');
   const card = ready.getByRole('button', { name: 'Встреча после остановки', exact: true });
-  await card.click();
+  await card.focus();
+  await page.keyboard.press('Enter');
+  await expect(library.getByRole('heading', { name: 'Встреча после остановки', exact: true })).toBeFocused();
   await expect(library.getByRole('button', { name: 'Открыть урок', exact: true })).toBeInViewport({ ratio: 1 });
-  await library.getByRole('button', { name: 'К списку', exact: false }).click();
+  await page.keyboard.press('Tab');
+  const back = library.getByRole('button', { name: 'К списку', exact: false });
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(theme).toHaveValue('math:opposite');
   await expect(card).toBeFocused();
 });

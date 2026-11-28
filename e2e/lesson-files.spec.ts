@@ -81,6 +81,18 @@ test('downloads an editable saved lesson and imports it on a second device with 
   await seed(page, source);
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
   const save = page.getByRole('dialog', { name: 'Сохранить урок' });
+  const versionName = save.getByRole('textbox', { name: 'Название версии' });
+  const fileTitle = 'Версия для класса';
+  await versionName.fill(fileTitle);
+  const currentDownload = page.waitForEvent('download');
+  await save.getByRole('button', { name: 'Скачать файл урока' }).click();
+  const currentFile = await currentDownload;
+  expect(currentFile.suggestedFilename()).toBe('motion-' + fileTitle + '.json');
+  expect(JSON.parse(await readFile(await currentFile.path(), 'utf8'))).toEqual({
+    format: 'motion-lesson-file', version: 1, document: { ...source, lesson: { ...source.lesson, title: fileTitle } },
+  });
+  expect(await readDraftAndSaves(page)).toEqual({ draft: source, saves: [] });
+  await versionName.fill(source.lesson.title);
   await save.getByRole('button', { name: 'Сохранить версию' }).click();
 
   const library = await libraryOnDevice(page);
@@ -128,7 +140,7 @@ test('downloads an editable saved lesson and imports it on a second device with 
     expect(await readDraftAndSaves(board)).toEqual({ draft: priorDraft, saves: [source] });
     await expect(board.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(board.locator('html')).toHaveAttribute('data-display-size', 'larger');
-    await preview.getByRole('button', { name: 'Назад к списку' }).tap();
+    await preview.getByRole('button', { name: 'К списку' }).tap();
     await input.setInputFiles(path);
     await preview.getByRole('button', { name: 'Добавить на устройство' }).tap();
     await expect(preview).toContainText('Такая версия урока уже есть на этом устройстве.');

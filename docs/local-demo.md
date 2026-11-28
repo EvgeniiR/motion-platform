@@ -18,8 +18,9 @@ direct link, including after a restart with the same demo data.
 The command runs the shared Fastify app and its password sign-in with embedded PostgreSQL
 stored in the ignored, owner-only `.motion-demo/` directory. It applies both applications'
 migrations and serves the compiled Motion assets at their usual paths. The account is created through the shared registration and confirmation
-routes. The demo's mail callback collects that local confirmation and discards subsequent
-mail. The worker starts with an isolated environment and leaves OAuth unconfigured. All
+routes. The demo's mail callback collects that local confirmation before the listener starts.
+The running demo offers password sign-in for the printed account. The worker starts with an
+isolated environment and leaves OAuth unconfigured. All
 HTTP routes listen on loopback port 4180. Compiled assets live in a temporary
 `motion-account-demo-*` directory. The ordinary `npm run dev` command still runs the
 standalone Motion app on port 4174.
@@ -44,7 +45,7 @@ npm run test:e2e:account-journey
 ```
 
 Set `MOTION_SHARED_PLATFORM=/path/to/3d-platform` to use a specific shared-host checkout.
-The check listens on loopback port 4196. Set `MOTION_ACCOUNT_JOURNEY_PORT` to an unused test
+The check listens on loopback port 4286. Set `MOTION_ACCOUNT_JOURNEY_PORT` to an unused test
 port if needed. It builds Motion in a temporary directory and starts each scenario with
 its own in-memory PostgreSQL database. The test process captures the actual service letters
 in memory and follows their links in Chromium. The OAuth return scenario simulates provider

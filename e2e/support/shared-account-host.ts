@@ -10,7 +10,7 @@ import {
 export const oauthTeacher = 'provider-teacher@motion.example.test'
 
 function e2ePort(): number {
-  const port = Number(process.env.MOTION_ACCOUNT_JOURNEY_PORT ?? 4196)
+  const port = Number(process.env.MOTION_ACCOUNT_JOURNEY_PORT ?? 4286)
   if (!Number.isInteger(port) || port < 1024 || port > 65_535 || port === 4180) {
     throw new Error('Set MOTION_ACCOUNT_JOURNEY_PORT to an unused local test port other than 4180.')
   }
@@ -21,7 +21,7 @@ const fakeConsentPath = '/__test-oauth-consent'
 type ConsentResult = { code: 'approved' | 'refused' } | { error: 'access_denied' }
 
 type MailAction = 'confirm' | 'reset'
-type LocalHostFixture = Pick<LocalMotionHost, 'db' | 'origin'> & {
+type LocalHostFixture = Pick<LocalMotionHost, 'origin'> & {
   takeLink(mailbox: string, pathname: string, action: MailAction, subject: RegExp): URL
   expireLink(link: URL, action: MailAction): Promise<void>
   configureConsent(result: ConsentResult): void
@@ -48,9 +48,10 @@ export const test = base.extend<{
 
   motionHost: async ({ sharedMotion, fakeGoogle, context }, use) => {
     const letters: LocalLetter[] = []
+    const port = e2ePort()
     let consentResult: ConsentResult = { code: 'approved' }
     const host = await sharedMotion.createHost({
-      port: e2ePort(),
+      port,
       mailer: {
         async send(letter) {
           if (letter.to.endsWith('.test')) letters.push(letter)
@@ -60,7 +61,7 @@ export const test = base.extend<{
         if (!fakeGoogle) return
         app.get<{ Querystring: { state?: string; redirect_uri?: string } }>(fakeConsentPath, (request, reply) => {
           const { state, redirect_uri: redirectUri } = request.query
-          const origin = 'http://127.0.0.1:' + e2ePort()
+          const origin = 'http://127.0.0.1:' + port
           const callback = new URL('/api/auth/google/callback', origin)
           if (!state || redirectUri !== callback.href) return reply.code(400).send()
           callback.search = new URLSearchParams({ state, ...consentResult }).toString()
@@ -100,7 +101,6 @@ export const test = base.extend<{
       await keepRequestsLocal(context)
       await use({
         origin: host.origin,
-        db: host.db,
         takeLink(mailbox, pathname, action, subject) {
           const index = letters.findIndex(letter => letter.to === mailbox)
           if (index < 0) throw new Error('The local mailer did not receive the expected letter.')
@@ -128,7 +128,11 @@ export const test = base.extend<{
       })
     } finally {
       letters.length = 0
-      await host.stop()
+      try {
+        await context.close()
+      } finally {
+        await host.stop()
+      }
     }
   },
 })

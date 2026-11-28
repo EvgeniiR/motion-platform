@@ -134,10 +134,8 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     if (!open) return;
     if (preview) {
       if (detailPane.current) detailPane.current.scrollTop = 0;
-      if ('fromFile' in preview || preview.installed || window.matchMedia('(max-width: 740px)').matches) {
-        previewHeading.current?.focus({ preventScroll: true });
-      }
-      else if (lastCard.current && listingPane.current) lastCard.current.scrollIntoView({ block: 'nearest' });
+      if (listingPane.current?.clientHeight) lastCard.current?.scrollIntoView({ block: 'nearest' });
+      previewHeading.current?.focus({ preventScroll: true });
     } else {
       lastCard.current?.focus();
     }
