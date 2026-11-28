@@ -31,6 +31,12 @@
   max-width: 100%;
 }
 
+.publish-scene .wb-disclosure {
+  padding: 10px 14px;
+  margin-block-end: 8px;
+  border-radius: 8px;
+}
+
 .publish-review-header h3,
 .publish-notes h3 {
   margin: 0;

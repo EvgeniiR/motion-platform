@@ -1,7 +1,7 @@
-import { isLinearRoute, minutesPerPeriod, type EventFact, type Scalar, type Stage } from '../domain/model'
+import { isLinearRoute, minutesPerPeriod, type EventFact, type ParameterDomain, type Scalar, type Stage } from '../domain/model'
 import { q } from '../domain/rational'
 import { normalizeScalar, sceneUnits } from '../domain/units'
-import { Contradiction, rawReader, Unproved, unitName, type Problem, type Step } from './facts'
+import { Contradiction, format, rawReader, Unproved, type Problem, type Step } from './facts'
 import { expressionText } from './notation'
 
 type Operation = Extract<Scalar, {op: string}>['op']
@@ -20,7 +20,33 @@ function arithmetic(op: Operation, left: Scalar, right: Scalar): Scalar {
   return {op, left, right}
 }
 
-export interface EventEquation {left: Scalar; right: Scalar; method: Step}
+export interface EventEquation {left: Scalar; right: Scalar; method: Step; towardMark: Scalar[]}
+
+/** Each nonzero trip to a mark needs a strictly positive shore velocity along
+ * that leg. Convert a + b·x > 0 to an open bound on the original parameter. */
+export function passageDomain(problem: Problem, target: string, rates: Scalar[]): ParameterDomain | undefined {
+  const read = rawReader(problem)
+  const domain = {...problem.parameters.find(p => p.id === target)?.domain}
+  let applicable = false
+  for (const rate of rates) {
+    let expression
+    try { expression = read(rate) } catch (error) {
+      if (error instanceof Unproved) continue
+      throw error
+    }
+    const coefficient = expression.terms.get(target)
+    if (!coefficient || expression.terms.size !== 1) continue
+    applicable = true
+    const limit = expression.constant.mul(-1).div(coefficient)
+    const side = coefficient.cmp(0) > 0 ? 'min' : 'max'
+    const previous = domain[side]
+    if (previous === undefined || (side === 'min' ? limit.cmp(previous) >= 0 : limit.cmp(previous) <= 0)) {
+      domain[side] = limit.toString()
+      domain[side === 'min' ? 'minExclusive' : 'maxExclusive'] = true
+    }
+  }
+  return applicable ? domain : undefined
+}
 
 /** A necessary equation for an observed stage start. The concrete event trace
  * subsequently checks that all referenced stages actually start in order. */
@@ -49,20 +75,26 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
     return stage.docked ? '0' : simplified(arithmetic('add', directed(own), directed(current)))
   }
   const reasons = new Set<string>()
+  const towardMark: Scalar[] = []
+  let knownWait = q(0)
   function stageTime(id: string, since?: string): Scalar {
     const actor = scene.actors.find(a => a.stages.some(stage => stage.id === id))
     if (!actor) throw new Contradiction('В измерении указан отсутствующий этап.')
     let position = value(actor.initial, units.quantity)
     let t: Scalar = '0'
     let previous: Stage | undefined
+    let afterStart = false
     for (const stage of actor.stages) {
       const trigger = stage.start
       if (trigger.kind === 'time' && !previous) {
         t = time(trigger.minutes)
       } else if (trigger.kind === 'afterPrevious' && previous?.docked) {
         const wait = time(trigger.minutes)
-        t = arithmetic('add', t, wait)
-        reasons.add('Стоянка у берега добавляет ' + expressionText(wait, problem) + ' ' + periodUnit + ' к общему времени.')
+        if (afterStart && typeof wait === 'string') knownWait = knownWait.add(wait)
+        else {
+          t = arithmetic('add', t, wait)
+          if (wait !== '0' && (!since || afterStart)) reasons.add('Стоянка у берега добавляет ' + expressionText(wait, problem) + ' ' + periodUnit + ' к общему времени.')
+        }
       } else if (trigger.kind === 'reaches' && trigger.actorId === actor.id && previous) {
         const mark = scene.landmarks.find(m => m.id === trigger.markId)
         if (!mark) throw new Contradiction('В измерении указана отсутствующая отметка.')
@@ -84,15 +116,16 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
             numerator = q(gap).abs().toString()
             denominator = shore(previous, true)
           }
+          if (typeof gap === 'string' && typeof denominator !== 'string') towardMark.push(denominator)
           const elapsed = arithmetic('div', numerator, denominator)
           t = arithmetic('add', t, elapsed)
-          reasons.add('До отметки «' + mark.label + '» время в пути равно ' + expressionText(elapsed, problem) + ' ' + periodUnit + '.')
+          if (!since || afterStart) reasons.add('До отметки «' + mark.label + '» время в пути равно ' + expressionText(elapsed, problem) + ' ' + periodUnit + '.')
         }
         position = destination
       } else {
         throw new Unproved('Для этого порядка этапов выражение времени пока не построено.')
       }
-      if (stage.id === since) t = '0'
+      if (stage.id === since) { t = '0'; afterStart = true }
       if (stage.id === id) return t
       previous = stage
     }
@@ -108,7 +141,17 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       ? stageTime(fact.toStageId, fact.fromStageId)
       : arithmetic('sub', stageTime(fact.toStageId), stageTime(fact.fromStageId))
     right = time(fact.minutes)
-    reasons.add('Считаем время между указанными событиями.')
+    if (knownWait.cmp(0) > 0) {
+      const total = value(fact.minutes, units.time)
+      right = arithmetic('sub', right, knownWait.toString())
+      const remaining = arithmetic('sub', total, knownWait.mul(period).toString())
+      reasons.add('Стоянка у берега входит в общее время. Вычитаем её длительность и получаем '
+        + expressionText(total, problem) + ' − ' + format(knownWait.mul(period))
+        + (typeof remaining === 'string' ? ' = ' + format(q(remaining)) : '') + ' мин'
+        + (period !== '1' && typeof right === 'string' ? ', или ' + format(q(right)) + ' ч.' : '.'))
+    } else {
+      reasons.add(fromIndex >= 0 && toIndex >= fromIndex ? 'Складываем длительности между указанными событиями.' : 'Вычитаем момент первого события из момента второго.')
+    }
   } else {
     const at = stageTime(fact.stageId)
     const actor = scene.actors.find(a => a.id === fact.actorId)
@@ -152,12 +195,10 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
     reasons.add('Путь участника «' + actor.name + '» равен модулю скорости относительно берега, умноженному на время от его старта до наблюдаемого события.')
   }
   const river = scene.environment === 'river' ? 'Складываем собственную скорость и скорость течения с учётом их направлений. ' : ''
-  const method = {title:'Время и путь по этапам', body:river + [...reasons].join(' ')
-    + ' Получаем ' + expressionText(left, problem) + ' = ' + expressionText(right, problem)
-    + ' (' + (fact.kind === 'elapsed' ? periodUnit : unitName(scene.unit)) + ').'}
+  const method = {title:'Время и путь по этапам', body:river + [...reasons].join(' ')}
   // One timed passage gives a linear shore-speed equation even when both
   // medium and native speed are unknown. Check every root on the actual trace.
   if (fact.kind === 'elapsed' && typeof left !== 'string' && 'op' in left && left.op === 'div')
-    return {left:left.left, right:arithmetic('mul', right, left.right), method}
-  return {left, right, method}
+    return {left:left.left, right:arithmetic('mul', right, left.right), method, towardMark}
+  return {left, right, method, towardMark}
 }

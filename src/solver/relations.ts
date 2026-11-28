@@ -6,11 +6,22 @@ import { impose, reduceObservations } from '../observations/equations';
 import { label } from './answers';
 import { Contradiction, format, type Linear, number, type Problem, rawParameter, rawReader, reader, type Step, unitName, Unproved } from './facts';
 import { graphPathRoots } from './graphPath';
-import { eventEquation } from './eventEquations';
+import { eventEquation, passageDomain } from './eventEquations';
 import { expressionText, introduce, symbolFor } from './notation';
 import { polynomialRoots, type RootSet } from './polynomial';
 
 type Relation = NonNullable<Problem['relations']>[number];
+
+function intervalText(symbol: string, domain: NonNullable<Parameter['domain']>) {
+  const {min, max, minExclusive, maxExclusive} = domain;
+  const low = min === undefined ? '' : format(q(min)).replace(/^-/, '−');
+  const high = max === undefined ? '' : format(q(max)).replace(/^-/, '−');
+  if (!high) return symbol + (minExclusive ? ' > ' : ' ≥ ') + low;
+  if (!low) return symbol + (maxExclusive ? ' < ' : ' ≤ ') + high;
+  if (minExclusive === maxExclusive && q(min!).cmp(0) < 0 && q(min!).add(max!).cmp(0) === 0)
+    return '|' + symbol + '|' + (maxExclusive ? ' < ' : ' ≤ ') + high;
+  return low + (minExclusive ? ' < ' : ' ≤ ') + symbol + (maxExclusive ? ' < ' : ' ≤ ') + high;
+}
 
 export function checkDomains(problem: Problem) {
   for (const parameter of problem.parameters) {
@@ -135,7 +146,7 @@ export function reduceGivens(problem: Problem): Reduction {
   const bindings = new Map<string, Linear>(problem.substitutions);
   const projected: Problem = { ...problem, substitutions: bindings, observationSteps: undefined };
   const algebra: Step[] = [];
-  type Equation = {left: Scalar; right: Scalar; authored?: Relation; method?: Step};
+  type Equation = {left: Scalar; right: Scalar; authored?: Relation; method?: Step; towardMark?: Scalar[]};
   const authored: Equation[] = (problem.relations ?? []).map(relation => ({
     left: normalizeScalar(relation.left, problem.parameters, relation.unit),
     right: normalizeScalar(relation.right, problem.parameters, relation.unit),
@@ -194,15 +205,41 @@ export function reduceGivens(problem: Problem): Reduction {
       if (roots) {
         const param = problem.parameters.find(p => p.id === roots.id)!;
         const work = relation.authored && workEquation(projected, relation.authored, roots.id);
-        if (relation.method) projected.observationSteps.push(relation.method);
         if (work) projected.observationSteps.push(work.method);
         const denominators = new Set<string>();
         const equation = expressionText(left, projected, roots.id, denominators) + ' = ' + expressionText(right, projected, roots.id, denominators);
         const definition = work?.meaning && symbolFor(param) === param.label.trim() ? '' : introduce(param);
-        projected.observationSteps.push({ title: 'Составляем уравнение', body: definition + (work?.meaning ?? '') + equation + '.' });
-        const preparation = denominators.size ? 'Знаменатели должны быть отличны от нуля. ' + [...denominators].join(', ')
-          + '. Умножаем обе части на общий знаменатель и приводим подобные слагаемые. ' : 'Переносим всё в одну часть и приводим подобные слагаемые. ';
-        projected.observationSteps.push({ title: 'Находим возможные корни', body: preparation + roots.explanation });
+        const meaning = relation.method ? relation.method.body + ' ' : work?.meaning ?? '';
+        projected.observationSteps.push({ title: relation.method?.title ?? 'Составляем уравнение', body: definition + meaning + equation + '.' });
+        const hasDenominators = denominators.size > 0;
+        const rates = relation.towardMark ?? [];
+        const domain = passageDomain(projected, param.id, rates);
+        let feasibility = '';
+        if (domain) {
+          projected.parameters = projected.parameters.map(p => p.id === param.id ? {...p, domain} : p);
+          // Positivity of a directed shore speed already rules out its zero.
+          for (const rate of rates) denominators.delete(expressionText(rate, projected, roots.id) + ' ≠ 0');
+          feasibility = 'Чтобы дойти до каждой отметки, скорость в её сторону должна быть положительной. '
+            + 'С учётом условия ' + intervalText(roots.symbol, domain) + '. ';
+        }
+        const remaining = denominators.size ? 'Знаменатели должны быть отличны от нуля. ' + [...denominators].join(', ') + '. ' : '';
+        const preparation = hasDenominators ? 'Умножаем обе части на общий знаменатель и приводим подобные слагаемые. '
+          : 'Переносим всё в одну часть и приводим подобные слагаемые. ';
+        let explanation = roots.explanation;
+        if (roots.square && roots.roots.length === 2) {
+          const bounds = domain ?? param.domain;
+          const allowed = roots.roots.filter(root => containsParameterValue(bounds, root));
+          if (bounds && allowed.length === 1) {
+            const value = allowed[0];
+            const radicand = format(roots.square);
+            const radical = '√' + (radicand.includes('/') ? '(' + radicand + ')' : radicand);
+            const restriction = domain ? 'В этом промежутке' : 'При ' + intervalText(roots.symbol, bounds);
+            explanation = roots.symbol + '² = ' + radicand + '. ' + restriction + ' подходит ' + roots.symbol
+              + ' = ' + (value.cmp(0) < 0 ? '−' : '') + radical + ' = ' + format(value) + '.';
+            roots.roots = allowed;
+          }
+        }
+        projected.observationSteps.push({ title: 'Находим возможные корни', body: feasibility + remaining + preparation + (roots.clearing ?? '') + explanation });
         return { problem: projected, roots };
       }
     } catch (error) {

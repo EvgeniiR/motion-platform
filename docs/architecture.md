@@ -211,7 +211,8 @@ The active graph, measurement table or student notebook takes the main working a
 The statement editor and device storage consume document updates.
 `src/notebook/` implements student-authored text, formulas, tables and graphs. Steps can keep a
 fixed time or name a stage with its recorded time. Stage edits preserve the old attachment and
-offer to update it to the new event time. Authored table column names wrap in their editable
+offer to update it to the new event time. The bookmark resolves the current participant name
+and stage number from their IDs, with the recorded label as a fallback for removed stages. Authored table column names wrap in their editable
 fields while the table retains its own horizontal scroll area. Student plots use the shared
 exact chart scale. The available plot width determines which numeric labels fit. The plot
 keeps all grid lines and the stored coordinates of its points.
@@ -319,7 +320,10 @@ opens as a version 5 document. Public version selection uses the projected noteb
 entries carry no work-run playback anchors. Earlier snapshots retain their shape and original
 tokens.
 `src/sharing/PublishPreview.tsx` displays
-the snapshot before the teacher creates a link or publication.
+the snapshot before the teacher creates a link or publication. It resolves the scene from the
+sanitized snapshot using the same premises as the recipient workspace. The author can open
+the public trial separately. The preview labels that trial by the picture and uses the
+workspace diagnostic when the illustrated movement disagrees with a given.
 
 `src/taskbook/` browses the public catalogue, previews snapshots, and manages the current
 account's links and listings. Opening a direct link or selecting a task card leaves the

@@ -9,7 +9,7 @@ import {
 import { isMeasuredTrain } from '../domain/train'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
-import { resolveStatementAtom, resolveStatementQuantity, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
+import { resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
 
 interface AtomPart {
   reference: StatementReference
@@ -211,10 +211,11 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         return data.length ? data : 'Движение происходит по прямому железнодорожному пути.'
       case 'river': {
         const flow = scene.current ?? '0'
-        const sign = known(flow, units.rate)?.cmp(0)
+        const sign = statementDirection(lesson, flow, units.rate)
         const direction = sign === 1 ? ' в сторону роста координаты' : sign === -1 ? ' в сторону уменьшения координаты' : ''
+        const quantity = sign === undefined ? 'Проекция скорости течения на ось' : 'Скорость течения'
         const current = sign === 0 ? 'Скорость течения равна нулю.'
-          : line(phrase`Скорость течения${direction} — ${amount(flow, units.rate, sign !== undefined, {
+          : line(phrase`${quantity}${direction} — ${amount(flow, units.rate, sign !== undefined, {
             kind: 'scene', field: 'current', ...(sign !== undefined && { absolute: true as const }),
           })}`)
         return join([data, current], ' ')
@@ -260,11 +261,29 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     return phrase`${action}${speed}`
   }
 
+  function riverCourse(subject: Actor, stage: Stage, sign: number): Phrase {
+    const index = subject.stages.indexOf(stage)
+    const next = subject.stages[index + 1]?.start
+    if (next?.kind === 'reaches' && next.actorId === subject.id) {
+      const target = landmark(next.markId)
+      const previous = subject.stages[index - 1]
+      const anchor = stage.start.kind === 'afterPrevious' && previous?.docked ? previous.start : stage.start
+      const origin = index === 0 ? subject.initial : anchor.kind === 'reaches' && anchor.actorId === subject.id
+        ? landmark(anchor.markId)?.at : undefined
+      const from = origin !== undefined ? known(origin, units.quantity) : undefined
+      const to = target && known(target.at, units.quantity)
+      if (from && to && to.cmp(from) === sign) return phrase`к отметке ${markName(next.markId, 'не указана')}`
+    }
+    return sign === 1 ? 'в сторону роста координаты' : 'в сторону уменьшения координаты'
+  }
+
   function motionAction(subject: Actor, stage: Stage, isFirst: boolean): Phrase {
-    const sign = known(stage.rate, units.rate)?.cmp(0)
+    const river = scene.environment === 'river'
+    const sign = river ? statementDirection(lesson, stage.rate, units.rate) : known(stage.rate, units.rate)?.cmp(0)
+    const flow = river ? statementDirection(lesson, scene.current ?? '0', units.rate) : undefined
     const initial = isFirst ? phrase` ${location(subject.initial)}` : ''
     if (stage.docked) return isFirst ? phrase`остаётся${initial} без движения относительно берега` : 'останавливается относительно берега'
-    if (sign === 0 && (scene.environment !== 'river' || known(scene.current ?? '0', units.rate)?.cmp(0) === 0)) {
+    if (sign === 0 && (!river || flow === 0)) {
       return isFirst ? phrase`находится${initial} без движения` : 'останавливается'
     }
     const verb = subject.glyph === 'cyclist' && isFirst ? 'выезжает' : isFirst ? 'начинает движение' : 'движется'
@@ -273,10 +292,12 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     const speed = stageRate(subject, stage, sign !== undefined)
     if (scene.environment === 'river') {
       if (sign === 0) return phrase`дрейфует${departure} вместе с водой`
-      const flow = known(scene.current ?? '0', units.rate)?.cmp(0)
       if (sign !== undefined && flow) {
         const direction = sign === flow ? ' по течению' : ' курсом против течения'
         return phrase`${base}${direction} с собственной скоростью ${speed}`
+      }
+      if (sign !== undefined) {
+        return phrase`берёт курс${departure} ${riverCourse(subject, stage, sign)} с собственной скоростью ${speed}`
       }
       return phrase`${base} с направленной скоростью относительно воды ${stageRate(subject, stage)}`
     }

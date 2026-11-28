@@ -1,7 +1,7 @@
 import { eventActorName, eventStages } from './eventStage'
 import { comparisonFactText, comparisonSetupText } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
-import { isAccumulation, parameterIds, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
+import { isAccumulation, parameterDomain, parameterIds, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
 
@@ -200,6 +200,38 @@ function expression(term: Scalar, parameter: (id: string) => Parameter | undefin
   return nested ? '(' + text + ')' : text
 }
 
+// Negative stage rates are authored as a subtraction from zero. Keep the
+// parameter identity and authored unit while presenting the directed quantity.
+function directedTerm(value: Scalar): {operand: Scalar; negative: boolean} {
+  let negative = false
+  while (typeof value === 'object' && 'op' in value && value.op === 'sub' &&
+      typeof value.left === 'string' && q(value.left).cmp(0) === 0) {
+    negative = !negative
+    value = value.right
+  }
+  return {operand:value, negative}
+}
+
+function boundSign(entry: Parameter, strict: boolean): -1 | 0 | 1 | undefined {
+  const domain = parameterDomain(entry)
+  const lower = domain?.min === undefined ? undefined : q(domain.min).cmp(0)
+  const upper = domain?.max === undefined ? undefined : q(domain.max).cmp(0)
+  if (lower === 0 && upper === 0) return 0
+  if (lower === 1 || (lower === 0 && (!strict || domain?.minExclusive))) return 1
+  if (upper === -1 || (upper === 0 && (!strict || domain?.maxExclusive))) return -1
+}
+
+/** A direction requires a strict sign. A nonnegative bound also allows still water. */
+export function statementDirection(lesson: Lesson, value: Scalar, unit: string): -1 | 0 | 1 | undefined {
+  if (parameterIds(value).every(id => lesson.parameters.some(p => p.id === id && p.given)))
+    return resolveQuantity(value, lesson.parameters, unit).cmp(0)
+  const {operand, negative} = directedTerm(value)
+  if (typeof operand === 'string' || !('param' in operand)) return
+  const entry = lesson.parameters.find(p => p.id === operand.param)
+  const sign = entry && boundSign(entry, true)
+  return negative && sign ? (sign === 1 ? -1 : 1) : sign
+}
+
 /** Format a statement quantity from given values and symbolic labels alone. */
 export function resolveStatementQuantity(
   lesson: Lesson,
@@ -219,17 +251,24 @@ export function resolveStatementQuantity(
   if (typeof value === 'object' && 'param' in value) {
     const entry = parameter(value.param)!
     if (entry.given) return resolved(withUnit(formatMagnitude(q(entry.value)), entry.unit || unit))
-    const label = symbol(entry.label)
-    return { text: withUnit(absolute ? '|' + label + '|' : label, entry.unit || unit), status: 'unknown' }
   }
 
   if (dependencies.every((entry) => entry?.given)) {
     return resolved(withUnit(formatMagnitude(resolveQuantity(value, parameters, unit)), unit))
   }
 
-  const symbolic = expression(normalizeScalar(value, parameters, unit), parameter)
-  const magnitude = absolute ? '|' + symbolic + '|' : '(' + symbolic + ')'
-  return { text: withUnit(magnitude, unit), status: 'unknown' }
+  const {operand, negative} = directedTerm(value)
+  if (typeof operand === 'object' && 'param' in operand) {
+    const entry = parameter(operand.param)!
+    const label = symbol(entry.label)
+    const sign = boundSign(entry, false)
+    let valueText = negative ? '−' + label : label
+    if (absolute) valueText = sign === undefined ? '|' + label + '|' : sign === -1 ? '−' + label : label
+    return {text:withUnit(valueText, entry.unit || unit), status:'unknown'}
+  }
+  const symbolic = expression(normalizeScalar(operand, parameters, unit), parameter)
+  const formatted = absolute ? '|' + symbolic + '|' : (negative ? '−' : '') + '(' + symbolic + ')'
+  return { text: withUnit(formatted, unit), status: 'unknown' }
 }
 
 function resolveStageStart(lesson: Lesson, start: Trigger, previous?: Stage): ResolvedReference {

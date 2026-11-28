@@ -141,6 +141,23 @@ describe('inverse algebra from stated equations', () => {
     expect(solve(problem).status).toBe('inconsistent');
   });
 
+  it('uses the elementary square root with signed roots and a lawful zero', () => {
+    const problem = inverse([parameter('x', 'h')], 'x');
+    const x = variable('x');
+    given(problem, operation('mul', x, x), '1/9', 'h*h');
+    let result = solve(problem);
+    expect(result.status).toBe('underdetermined');
+    expect(result.steps.map(s => s.body).join(' ')).toContain('±1/3');
+    problem.parameters[0].domain = {max:'0'};
+    result = solve(problem);
+    expect(result.answer).toBe('-1/3 ч');
+    expect(result.steps.map(s => s.body).join(' ')).toContain('−√(1/9)');
+    problem.relations![0].right = '0';
+    result = solve(problem);
+    expect(result.answer).toBe('0 ч');
+    expect(result.steps.map(s => s.body).join(' ')).not.toContain('Дискриминант');
+  });
+
   it('reports irrational roots honestly, and detects no real roots', () => {
     const problem = inverse([parameter('x')], 'x');
     const square = operation('mul', variable('x'), variable('x'));

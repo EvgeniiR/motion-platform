@@ -91,7 +91,8 @@ function branch(problem: Problem, depth = 0): Solution {
     let uncertain: Solution | undefined;
     for (const root of roots.roots) {
       const result = branch(bindCandidate(reduced.problem, roots.id, root), depth + 1);
-      const assignment = roots.symbol + ' = ' + format(root);
+      const unit = problem.parameters.find(p => p.id === roots.id)!.unit;
+      const assignment = roots.symbol + ' = ' + format(root) + (unit && unit !== '1' ? ' ' + unitName(unit) : '');
       if (result.status === 'inconsistent') {
         steps.push({ title: 'Исключаем корень ' + format(root), body: result.steps.map(step => step.body).join(' ') });
       } else if (result.status === 'unsupported') {
@@ -114,8 +115,10 @@ function branch(problem: Problem, depth = 0): Solution {
     const commonFigure = evidence && viable.every(w => JSON.stringify(w.result.evidence) === JSON.stringify(evidence));
     const commonMoment = moment && viable.every(w => JSON.stringify(w.result.moment) === JSON.stringify(moment));
     for (const witness of viable) {
-      steps.push({ title: 'Проверяем допустимый корень', body: witness.conditions + '.' });
-      for (const step of witness.result.steps) {
+      if (viable.length > 1) steps.push({title:'Проверяем допустимый корень', body:witness.conditions + '.'});
+      for (const [index, source] of witness.result.steps.entries()) {
+        const step = viable.length === 1 && index === 0 && source.title !== 'Искомая величина'
+          ? {...source, body:'Подставим ' + witness.conditions + '. ' + source.body} : source;
         const {moment:cue, ...text} = step;
         const shared = viable.length === 1 || !cue ||
           (commonMoment && cue.minutes === moment.minutes && cue.markId === moment.markId && cue.caption === moment.caption) ||

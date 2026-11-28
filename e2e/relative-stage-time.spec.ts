@@ -36,6 +36,13 @@ test('inserting a five-minute stop preserves Nadia’s existing stop at twenty m
   await page.setViewportSize({width:1440, height:900})
   await page.goto('/motion/?lesson=road-meeting-stop')
   await page.getByRole('button', {name:'Открыть урок', exact:true}).click()
+  await page.getByRole('button', {name:'Решение', exact:true}).click()
+  await page.getByRole('button', {name:'Добавить шаг', exact:true}).click()
+  const note = 'На 20-й минуте Надя остановилась. Отметим её положение на дороге.'
+  await page.getByRole('textbox', {name:'Шаг 1', exact:true}).fill(note)
+  const bookmark = page.locator('.notebook-bookmark').first()
+  await bookmark.locator('summary').click()
+  await bookmark.getByRole('combobox', {name:'Привязать к этапу'}).selectOption('nadya-stop')
   await page.getByRole('button', {name:'Настроить сцену', exact:true}).click()
   const editor = page.getByRole('dialog', {name:'Настроить сцену'})
   await editor.getByRole('button', {name:'Участники', exact:true}).click()
@@ -56,4 +63,13 @@ test('inserting a five-minute stop preserves Nadia’s existing stop at twenty m
   for (const [index, time] of [[2,10],[3,15],[4,20]]) {
     await expect(events.getByRole('button', {name:new RegExp('^' + time + ' мин · .*Этап ' + index + ' · Надя')})).toBeVisible()
   }
+  await page.reload()
+  await page.getByRole('button', {name:'Решение', exact:true}).click()
+  await bookmark.locator('summary').click()
+  await expect(bookmark.getByText('Надя · этап 4', {exact:true})).toBeVisible()
+  await expect(page.getByRole('textbox', {name:'Шаг 1', exact:true})).toHaveValue(note)
+  expect(stored.notes[0]).toMatchObject({text:note, at:'20', stage:{stageId:'nadya-stop', label:'Надя · этап 2'}})
+  await bookmark.getByRole('button', {name:'Перейти к моменту', exact:true}).click()
+  await expect(page.getByRole('slider', {name:'Шкала времени'})).toHaveAttribute('aria-valuetext','20 мин')
+  if (process.env.MOTION_QA_DIR) await page.screenshot({path:process.env.MOTION_QA_DIR + '/cyclist-notebook-after-insertion.png'})
 })
