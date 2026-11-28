@@ -1,4 +1,4 @@
-import type { Lesson, Parameter, Scalar, Trigger } from '../domain/model'
+import type { Lesson, Parameter, Scalar, Scene, Trigger } from '../domain/model'
 
 export { generateStatement } from './statement'
 
@@ -23,6 +23,23 @@ const slowerTime: Scalar = { op: 'add', left: soloTime, right: ref('extra-time')
 const firstRate: Scalar = { op: 'div', left: wholeOrder, right: soloTime }
 const secondRate: Scalar = { op: 'div', left: wholeOrder, right: slowerTime }
 const combinedRate: Scalar = { op: 'add', left: firstRate, right: secondRate }
+
+function clockAtThree(): Scene {
+  return {
+    environment: 'clock', unit: 'deg', period: 'minute', extent: '360', duration: '90',
+    landmarks: [],
+    actors: [
+      {
+        id: 'hour-hand', name: 'Часовая стрелка', glyph: 'hourHand', color: teal, initial: '90',
+        stages: [{ id: 'hour-motion', start: time(), rate: '1/2' }],
+      },
+      {
+        id: 'minute-hand', name: 'Минутная стрелка', glyph: 'minuteHand', color: terra, initial: '0',
+        stages: [{ id: 'minute-motion', start: time(), rate: '6' }],
+      },
+    ],
+  }
+}
 
 export const catalog: readonly Lesson[] = [
   {
@@ -174,24 +191,41 @@ export const catalog: readonly Lesson[] = [
     question: { kind: 'firstCoincidence', firstId: 'first', secondId: 'second', afterMinutes: '0' },
   },
   {
-    id: 'clock-hands',
-    title: 'Совпадение стрелок',
+    id: 'ring-repeated-meetings',
+    title: 'Повторные встречи бегунов',
     parameters: [],
     scene: {
-      environment: 'clock', unit: 'deg', period: 'minute', extent: '360', duration: '90',
-      landmarks: [],
+      environment: 'ring', unit: 'm', period: 'minute', extent: '750', duration: '15',
+      landmarks: [{ id: 'start', label: 'Старт', at: '0' }],
       actors: [
         {
-          id: 'hour-hand', name: 'Часовая стрелка', glyph: 'hourHand', color: teal, initial: '90',
-          stages: [{ id: 'hour-motion', start: time(), rate: '1/2' }],
+          id: 'first', name: 'Первый бегун', glyph: 'runner', color: teal, initial: '0',
+          stages: [{ id: 'first-start', start: time(), rate: '150' }],
         },
         {
-          id: 'minute-hand', name: 'Минутная стрелка', glyph: 'minuteHand', color: terra, initial: '0',
-          stages: [{ id: 'minute-motion', start: time(), rate: '6' }],
+          id: 'second', name: 'Второй бегун', glyph: 'runner', color: terra, initial: '0',
+          stages: [{ id: 'second-start', start: time(), rate: '-100' }],
         },
       ],
     },
+    question: { kind: 'firstCoincidence', firstId: 'first', secondId: 'second', afterMinutes: '3', ordinal: 3 },
+  },
+  {
+    id: 'clock-hands',
+    title: 'Совпадение стрелок',
+    parameters: [],
+    scene: clockAtThree(),
     question: { kind: 'firstCoincidence', firstId: 'hour-hand', secondId: 'minute-hand', afterMinutes: '0' },
+  },
+  {
+    id: 'clock-right-angle',
+    title: 'Прямой угол между стрелками',
+    parameters: [],
+    scene: clockAtThree(),
+    question: {
+      kind: 'firstCoincidence', firstId: 'hour-hand', secondId: 'minute-hand',
+      afterMinutes: '0', ordinal: 2, separation: '90',
+    },
   },
   {
     id: 'train-bridge',
@@ -212,7 +246,30 @@ export const catalog: readonly Lesson[] = [
         stages: [{ id: 'train-motion', start: time(), rate: ref('train-speed') }],
       }],
     },
-    question: { kind: 'position', actorId: 'train', minutes: '1' },
+    question: { kind: 'trainPassage', actorId: 'train', entryMarkId: 'entry', exitMarkId: 'exit' },
+  },
+  {
+    id: 'train-length-observation',
+    title: 'Длина поезда по последнему вагону',
+    parameters: [
+      parameter('train-length', 'L', '180', 'm', false),
+      parameter('train-speed', 'Скорость поезда', '54', 'km/h'),
+    ],
+    scene: {
+      environment: 'rail', unit: 'm', period: 'minute', extent: '1000', duration: '1',
+      landmarks: [
+        { id: 'entry', label: 'Начало моста', at: '0', role: 'bridgeStart' },
+        { id: 'exit', label: 'Конец моста', at: '450', role: 'bridgeEnd' },
+      ],
+      actors: [{
+        id: 'train', name: 'Поезд', glyph: 'train', color: teal, initial: '0', length: ref('train-length'),
+        stages: [{ id: 'train-motion', start: time(), rate: ref('train-speed') }],
+      }],
+    },
+    observations: [
+      { id: 'left-end-at-exit', quantity: { kind: 'leftEnd', actorId: 'train' }, minutes: '3/4', value: '450' },
+    ],
+    question: { kind: 'parameter', paramId: 'train-length' },
   },
   {
     id: 'inverse-shared-order',
