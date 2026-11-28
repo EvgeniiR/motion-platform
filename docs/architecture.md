@@ -215,11 +215,14 @@ A class set belongs to the current private lesson. The variant sources in `src/v
 identify editable numerical givens by their semantic owners. A shared source varies once,
 including when a landmark, a scene rule, and a statement reference all depend on it. The engine
 rebuilds a candidate lesson, resolves its actual student-facing statement, and uses the ordinary
-solver to check its exact answer. The search runs in a browser worker with progress, cancellation,
-and a bounded candidate budget. It may return fewer cards than requested. Teacher-entered numbers
+solver to check its exact answer. For authored wording, the check requires the linked mathematical
+text of the original task. The teacher can explicitly prepare cards from the scene if the authored
+wording cannot be checked. That choice keeps the original wording in the source lesson and uses
+the generated condition for the cards and any lesson opened from them. The search runs in a
+browser worker with progress, cancellation, and a bounded candidate budget. It may return fewer cards than requested. Teacher-entered numbers
 use the same checks and surface differences in difficulty for the teacher to consider.
 
-The set stores numerical choices, print settings, excluded rows, and a fingerprint of the source.
+The set stores changed numerical choices, print settings, excluded rows, and a fingerprint of the source.
 The dialog rechecks stored rows before offering print or opening a variant. Changes to the source
 can leave an older set available for explicit recalculation. Card conditions and answers are derived
 for the current check and stay in memory. Private draft, file, device and account saves carry the set.

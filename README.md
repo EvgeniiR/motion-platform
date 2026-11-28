@@ -20,7 +20,8 @@ The notebook stays editable throughout, including for questions beyond the solve
 Under **Условие → Варианты задачи**, prepare cards with new numbers for the same problem.
 Inspect the checked givens, add your own numbers, and open a card as an independent lesson.
 With at least two checked variants, print two or four cards to an A4 page, with an optional
-separate answer key. The set follows the
+separate answer key. If the authored condition cannot be checked, choose **Подготовить по сцене**
+to make cards with the generated text while preserving the original lesson. The set follows the
 private lesson when you save it or download its file. An edit to the source can make the set
 require recalculation. Public copies carry the source problem only.
 

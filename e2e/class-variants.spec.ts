@@ -1,0 +1,532 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { catalog } from '../src/content/catalog'
+import { generatedStatementNodes } from '../src/content/statement'
+import { q } from '../src/domain/rational'
+import { DRAFT_STORAGE_KEY, SAVED_LESSON_PREFIX, type LessonDocument } from '../src/library/storage'
+import { startPublishingHost, teacher, demoPassword } from './support/publishing-host'
+
+const qa = process.env.MOTION_QA_DIR
+const notebook = 'На доске сравним два способа.'
+const lessonNamed = (id: string, title?: string) => {
+  const lesson = structuredClone(catalog.find(entry => entry.id === id)!)
+  if (title) Object.assign(lesson, { id: 'teacher-' + id, title })
+  return lesson
+}
+const button = (root: Page | Locator, name: string) => root.getByRole('button', { name, exact: true })
+const rows = (dialog: Locator) => dialog.locator('[data-variant-number]')
+const printRoot = (page: Page) => page.locator('body > .variant-print-root')
+
+async function seed(page: Page, document: LessonDocument, path = '/motion/') {
+  await page.addInitScript(({ key, document }) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(document))
+  }, { key: DRAFT_STORAGE_KEY, document })
+  await page.goto(path)
+  await expect(page.getByRole('heading', { name: document.lesson.title, exact: true })).toBeVisible()
+}
+
+function draft(page: Page): Promise<LessonDocument> {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)!), DRAFT_STORAGE_KEY)
+}
+
+function deviceSaves(page: Page): Promise<LessonDocument[]> {
+  return page.evaluate(prefix => Object.keys(localStorage).filter(key => key.startsWith(prefix))
+    .map(key => JSON.parse(localStorage.getItem(key)!).doc), SAVED_LESSON_PREFIX)
+}
+
+async function variants(page: Page, count?: number) {
+  await button(page, 'Варианты задачи').click()
+  const dialog = page.getByRole('dialog', { name: 'Варианты задачи', exact: true })
+  await expect(dialog).toBeVisible()
+  if (count !== undefined) await expect(rows(dialog)).toHaveCount(count, { timeout: 20_000 })
+  return dialog
+}
+
+async function requestPrint(page: Page, dialog: Locator) {
+  await page.evaluate(() => {
+    window.print = () => document.documentElement.setAttribute('data-native-print-request', 'true')
+  })
+  await button(dialog, 'Печать').click()
+  await expect(page.locator('html')).toHaveAttribute('data-native-print-request', 'true')
+}
+
+async function closeVariants(dialog: Locator) {
+  await dialog.press('Escape')
+  await expect(dialog).toBeHidden()
+}
+
+async function deviceLibrary(page: Page) {
+  await button(page, 'Библиотека').click()
+  const library = page.getByRole('dialog', { name: 'Библиотека', exact: true })
+  await button(library, 'Мои задачи').click()
+  return library
+}
+
+async function capture(page: Page, name: string) {
+  if (qa) await page.screenshot({ path: join(qa, name + '.png'), animations: 'disabled' })
+}
+
+async function addTeacherNumbers(dialog: Locator, label: RegExp, value: string) {
+  await button(dialog, 'Добавить свой вариант').click()
+  await dialog.getByRole('textbox', { name: label }).fill(value)
+  await button(dialog, 'Проверить вариант').click()
+}
+
+test.use({ viewport: { width: 1440, height: 900 } })
+
+test('a linked condition yields an exact fresh answer and the previous lesson can be recovered after opening a variant', async ({ page }) => {
+  const source = lessonNamed('cyclist-pursuit', 'Два велосипедиста у отметки М')
+  await seed(page, { version: 2, lesson: source, notes: [{ id: 'teacher-method', text: notebook }] })
+  await button(page, 'Редактировать условие').click()
+  const editor = page.getByRole('dialog', { name: 'Редактировать условие' })
+  const input = editor.getByRole('textbox', { name: 'Текст условия', exact: true })
+  await expect(input.locator('[data-reference-id]').filter({ hasText: /^6\s*км$/ }).first()).toBeVisible()
+  await button(editor, 'Применить').click()
+
+  const statement = page.getByTestId('statement')
+  await expect(page.getByTestId('statement-origin')).toContainText('Авторское условие')
+  await expect(statement.locator('[data-reference-id]').filter({ hasText: /^6\s*км$/ }).first()).toBeVisible()
+  const dialog = await variants(page, 4)
+  await expect(dialog).not.toContainText('90 мин от начала, на отметке 18 км')
+  await requestPrint(page, dialog)
+  expect((await draft(page)).classVariants?.variants).toHaveLength(4)
+  await capture(page, 'workbench-cyclists-1440')
+  if (qa) {
+    for (const width of [1024, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      await capture(page, 'workbench-cyclists-' + width)
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+  }
+
+  await addTeacherNumbers(dialog, /Координата отметки М/, '25/7')
+  await expect(button(dialog, 'Добавить в набор')).toBeEnabled()
+  await expect(dialog.getByText(/Запись точного ответа отличается по сложности/)).toBeVisible()
+  await capture(page, 'teacher-numbers-exact-1440')
+  await button(dialog, 'Добавить в набор').click()
+  await expect(rows(dialog)).toHaveCount(5)
+  const teacherRow = rows(dialog).last()
+  await teacherRow.getByText('Показать условие', { exact: true }).click()
+  await expect(teacherRow).toContainText('Координата отметки «М»')
+  await expect(teacherRow).toContainText(/25\s*\/\s*7\s*км/)
+  await expect(teacherRow.getByText(/375\s*\/\s*7\s*мин/)).toBeHidden()
+  await teacherRow.getByText('Показать ответ', { exact: true }).click()
+  // The first cyclist reaches M after 125/7 minutes. At 18−12 km/h,
+  // the pursuer covers the 25/7 km lead in another 250/7 minutes.
+  await expect(teacherRow).toContainText(/375\s*\/\s*7\s*мин/)
+  const checked = (await draft(page)).classVariants!
+  expect(checked.variants.at(-1)).toMatchObject({ source: 'teacher', values: { 'parameter:marker-m': '25/7' } })
+  expect(JSON.stringify(checked.variants)).not.toMatch(/ответ|375\/7|Координата отметки/)
+  await page.evaluate(prefix => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith(prefix)) throw new DOMException('Quota reached', 'QuotaExceededError')
+      return write.call(this, key, value)
+    }
+    window.addEventListener('restore-variant-storage', () => {
+      Storage.prototype.setItem = write
+    }, { once: true })
+  }, SAVED_LESSON_PREFIX)
+  await button(teacherRow, 'Открыть в песочнице').click()
+  await expect(dialog.getByRole('alert').filter({ hasText: /закончилось место/ })).toBeVisible()
+  const preserved = await draft(page)
+  expect(preserved.lesson.id).toBe(source.id)
+  expect(preserved.classVariants).toEqual(checked)
+  expect(await deviceSaves(page)).toEqual([])
+  await page.evaluate(() => window.dispatchEvent(new Event('restore-variant-storage')))
+  await button(teacherRow, 'Открыть в песочнице').click()
+  await expect(dialog).toBeHidden({ timeout: 20_000 })
+  const child = await draft(page)
+  expect(child.lesson.id).not.toBe(source.id)
+  expect(child.lesson.parameters.find(parameter => parameter.id === 'marker-m')?.value).toBe('25/7')
+  expect(child.classVariants).toBeUndefined()
+  expect(child.notes).toEqual([])
+  await expect(statement).toContainText(/25\s*\/\s*7\s*км/)
+  await expect(page.getByTestId('solver-answer')).toBeHidden()
+
+  const library = await deviceLibrary(page)
+  await button(library, source.title).click()
+  const preview = library.getByRole('region', { name: 'Предпросмотр урока' })
+  await button(preview, 'Открыть урок').click()
+  await expect(library).toBeHidden()
+  await expect(page.getByRole('heading', { name: source.title, exact: true })).toBeVisible()
+  expect((await draft(page)).classVariants).toEqual(checked)
+  expect((await draft(page)).notes).toMatchObject([{ text: notebook }])
+  const restored = await variants(page, 5)
+  await expect(restored).not.toContainText(/375\s*\/\s*7/)
+  await closeVariants(restored)
+
+  await button(page, 'Настроить сцену').click()
+  const settings = page.getByRole('dialog', { name: 'Настроить сцену' })
+  await button(settings, 'Величины').click()
+  await settings.getByRole('combobox', { name: 'Выбранная величина' }).selectOption('marker-m')
+  await settings.getByTestId('parameter-marker-m').getByLabel('Значение', { exact: true }).fill('9')
+  await button(settings, 'Применить').click()
+  await expect(statement).toContainText(/9\s*км/)
+  const stale = await variants(page)
+  await expect(button(stale, 'Пересчитать набор')).toBeEnabled()
+  await expect(button(stale, 'Печать')).toBeDisabled()
+  expect((await draft(page)).classVariants).toEqual(checked)
+  await capture(page, 'source-changed-1440')
+  await button(stale, 'Пересчитать набор').click()
+  await expect(rows(stale)).toHaveCount(5, { timeout: 20_000 })
+  expect((await draft(page)).classVariants?.basis).not.toBe(checked.basis)
+})
+
+test('replacement remembers excluded values and a private set round-trips through saved and imported lessons', async ({ page, browser }, testInfo) => {
+  // Independent solo/joint durations model the same rate relation as Reshu EGE exercise 513622.
+  const source = lessonNamed('tank-compared-inlets', 'Две трубы заполняют школьный бак')
+  await seed(page, { version: 5, lesson: source, notes: [] })
+  const dialog = await variants(page, 4)
+  await requestPrint(page, dialog)
+  const original = (await draft(page)).classVariants!
+  const first = rows(dialog).first()
+  await first.getByRole('button', { name: /Вариант № 1/ }).click()
+  const values = original.variants[0].values
+  const north = q(values['work:north-alone:value'] ?? '4/5').mul(60)
+  const together = q(values['work:both-inlets:value'] ?? '30')
+  const expected = north.mul(together).div(north.sub(together)).toString()
+  expect(expected).not.toBe('80')
+  await first.getByText('Показать ответ', { exact: true }).click()
+  await expect(first.getByText(expected + ' мин', { exact: true })).toBeVisible()
+  await capture(page, 'workbench-inlets-1440')
+  await button(first, 'Заменить').click()
+  await expect.poll(async () => (await draft(page)).classVariants!.excluded).toContainEqual(original.variants[0].values)
+  const replacement = (await draft(page)).classVariants!
+  expect(replacement.variants[0].values).not.toEqual(original.variants[0].values)
+  expect(replacement.variants).toHaveLength(4)
+  const second = rows(dialog).nth(1)
+  await second.getByRole('button', { name: /Вариант № 2/ }).click()
+  await button(second, 'Убрать').click()
+  await expect(rows(dialog)).toHaveCount(3)
+  expect((await draft(page)).classVariants!.excluded).toContainEqual(replacement.variants[1].values)
+  await button(dialog, 'Отменить изменение набора').click()
+  await expect(rows(dialog)).toHaveCount(4)
+  expect((await draft(page)).classVariants).toEqual(replacement)
+  await closeVariants(dialog)
+
+  await button(page, 'Сохранить').click()
+  const save = page.getByRole('dialog', { name: 'Сохранить урок' })
+  const downloadEvent = page.waitForEvent('download')
+  await button(save, 'Скачать файл урока').click()
+  const download = await downloadEvent
+  const path = testInfo.outputPath(download.suggestedFilename())
+  await download.saveAs(path)
+  const file = JSON.parse(await readFile(path, 'utf8')) as { document: LessonDocument }
+  expect(file.document.classVariants).toEqual(replacement)
+  await button(save, 'Сохранить версию').click()
+  expect(await deviceSaves(page)).toContainEqual(file.document)
+
+  const boardContext = await browser.newContext({ baseURL: new URL(page.url()).origin })
+  try {
+    const board = await boardContext.newPage()
+    await board.goto('/motion/')
+    await expect(button(board, 'Библиотека')).toBeVisible()
+    await boardContext.setOffline(true)
+    const library = await deviceLibrary(board)
+    await library.locator('input[type=file]').setInputFiles(path)
+    await button(library, 'Добавить на устройство').click()
+    await expect(library.getByText('Урок добавлен на это устройство.')).toBeVisible()
+    expect(await deviceSaves(board)).toContainEqual(file.document)
+    await button(library, 'К списку').click()
+    await button(library, source.title).click()
+    await button(library.getByRole('region', { name: 'Предпросмотр урока' }), 'Открыть урок').click()
+    expect((await draft(board)).classVariants).toEqual(replacement)
+    await boardContext.setOffline(false)
+    await variants(board, 4)
+  } finally {
+    await boardContext.close()
+  }
+})
+
+test('student and teacher print modes share checked graph material and keep answers private by default', async ({ page }) => {
+  const lesson = lessonNamed('road-graph-cyclist', 'Велосипедист между тремя отметками')
+  lesson.scene.landmarks = [
+    { id: 'home', label: 'Школа', at: '-1', appearance: 'station' },
+    { id: 'bridge', label: 'Мост', at: '2' },
+    { id: 'park', label: 'Парк', at: '5' },
+  ]
+  await seed(page, { version: 5, lesson, notes: [] })
+  const dialog = await variants(page, 4)
+  await addTeacherNumbers(dialog, /вершина 2, координата/i, '25/7')
+  await expect(button(dialog, 'Добавить в набор')).toBeEnabled()
+  await button(dialog, 'Добавить в набор').click()
+  await expect(rows(dialog)).toHaveCount(5)
+  await button(dialog, 'Настроить печать').click()
+  const preview = dialog.getByRole('region', { name: 'Предварительный просмотр листов A4' })
+  await expect(preview).toBeVisible()
+  const ink = await preview.locator('.variant-page').first().evaluate(page => getComputedStyle(page).color)
+  const cards = preview.locator('.variant-card')
+  const answer = /66\s*\/\s*7\s*км/
+  await expect(cards).toHaveCount(5)
+  await expect(preview.locator('.variant-page')).toHaveCount(3)
+  await expect(dialog.getByLabel('На листе A4')).toHaveValue('2')
+  await expect(dialog.getByLabel('Печатать')).toHaveValue('cards')
+  await expect(dialog.getByLabel('Строка для имени')).toBeChecked()
+  const teacherCard = cards.last()
+  await expect(teacherCard.locator('.variant-statement')).toContainText(/25\s*\/\s*7\s*км/)
+  await expect(teacherCard.locator('figure.variant-graph')).toBeVisible()
+  await expect(teacherCard.locator('figure.variant-graph svg circle')).toHaveCount(4)
+  for (const landmark of ['Школа', 'Мост', 'Парк']) await expect(teacherCard).toContainText(landmark)
+  await expect(preview).not.toContainText('Ответы для учителя')
+  await expect(preview).not.toContainText(answer)
+  const drawing = dialog.getByLabel('Схема в карточке')
+  await expect(drawing).toBeChecked()
+  await drawing.uncheck()
+  await expect(teacherCard.locator('figure.variant-graph')).toBeVisible()
+  await expect(teacherCard.locator('figure.variant-premises')).toHaveCount(0)
+  await drawing.check()
+  await expect(teacherCard.locator('figure.variant-premises')).toBeVisible()
+  await capture(page, 'print-two-cards-1440')
+
+  // PDF uses Chromium's native print pipeline and the same printable DOM as window.print.
+  if (qa) await page.pdf({ path: join(qa, 'student-two-a4.pdf'), preferCSSPageSize: true })
+
+  await dialog.getByLabel('На листе A4').selectOption('4')
+  await dialog.getByLabel('Печатать').selectOption('both')
+  await expect(preview.locator('.variant-page')).toHaveCount(3)
+  await expect(preview.getByRole('heading', { name: 'Ответы для учителя' })).toBeVisible()
+  await expect(preview.locator('.variant-answer-key')).toContainText(answer)
+  if (qa) await page.pdf({ path: join(qa, 'student-four-plus-key-a4.pdf'), preferCSSPageSize: true })
+  for (const width of [1024, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await expect(preview).toBeVisible()
+    await capture(page, 'print-four-plus-key-' + width)
+  }
+  await preview.getByLabel('Масштаб просмотра').selectOption('width')
+  await expect(preview.locator('.variant-page').first()).toBeVisible()
+  await capture(page, 'print-fit-width-390')
+  await preview.getByLabel('Масштаб просмотра').selectOption('page')
+
+  await dialog.getByLabel('Печатать').selectOption('answers')
+  await expect(cards).toHaveCount(0)
+  await expect(preview.locator('.variant-page')).toHaveCount(1)
+  await expect(preview.locator('.variant-answer-key')).toContainText(answer)
+  await expect(preview.locator('.variant-answer-key')).not.toContainText('≈')
+  await dialog.getByLabel('Приближения в ключе ответов').check()
+  await expect(preview.locator('.variant-answer-key')).toContainText(answer)
+  await expect(preview.locator('.variant-answer-key')).toContainText(/≈\s*9,429\s*км/)
+  if (qa) await page.pdf({ path: join(qa, 'teacher-key-a4.pdf'), preferCSSPageSize: true })
+  await capture(page, 'print-key-only-390')
+  await closeVariants(dialog)
+  await expect(printRoot(page)).toHaveCount(0)
+  await button(page.getByRole('banner'), 'Вид').click()
+  const preferences = page.getByRole('dialog', { name: 'Вид', exact: true })
+  await preferences.getByRole('radio', { name: 'Тёмная', exact: true }).check()
+  await page.keyboard.press('Escape')
+  await expect(preferences).toBeHidden()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await variants(page, 5)
+  await page.emulateMedia({ media: 'print' })
+  const paper = printRoot(page).locator('.variant-page')
+  await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(paper).toHaveCSS('color', ink)
+  await expect(page.locator('.wb-app')).toBeHidden()
+})
+
+test('a bounded set reports a shortfall and repeats only its checked cards when asked', async ({ page }) => {
+  const lesson = lessonNamed('cyclist-pursuit', 'Догоняем между двумя разрешёнными отметками')
+  for (const value of lesson.parameters) {
+    value.domain = value.id === 'marker-m' ? { min: '5', max: '7' } : { min: value.value, max: value.value }
+  }
+  await seed(page, { version: 2, lesson, notes: [] })
+  const dialog = await variants(page, 2)
+  await expect(dialog.getByRole('status').filter({ hasText: /найдено меньше/i })).toBeVisible({ timeout: 20_000 })
+  await requestPrint(page, dialog)
+  const set = (await draft(page)).classVariants!
+  expect(set.variants.map(row => row.values['parameter:marker-m']).sort()).toEqual(['5', '7'])
+  expect(set.repeat).toBe(false)
+  await button(dialog, 'Настроить печать').click()
+  const preview = dialog.getByRole('region', { name: 'Предварительный просмотр листов A4' })
+  await expect(preview.locator('.variant-card')).toHaveCount(2)
+  await dialog.getByLabel(/повторными карточками/).check()
+  await expect(preview.locator('.variant-card')).toHaveCount(4)
+  expect(await preview.locator('.variant-card').evaluateAll(cards => cards.map(card => card.getAttribute('data-variant'))))
+    .toEqual(['1', '2', '1', '2'])
+  await dialog.getByLabel('Печатать').selectOption('answers')
+  await expect(preview.locator('.variant-answer-key tbody tr')).toHaveCount(2)
+  await button(dialog, 'К вариантам').click()
+  const second = rows(dialog).nth(1)
+  await second.getByRole('button', { name: /Вариант № 2/ }).click()
+  await button(second, 'Убрать').click()
+  await expect(rows(dialog)).toHaveCount(1)
+  await expect(button(dialog, 'Печать')).toBeDisabled()
+  await expect(dialog.getByText('Для печати нужны хотя бы два разных проверенных варианта.')).toBeVisible()
+})
+
+test('an authored lesson with disconnected wording explains why it cannot generate a set', async ({ page }) => {
+  const lesson = lessonNamed('river-turn', 'Катер возвращается из похода')
+  await seed(page, {
+    version: 2, lesson, notes: [],
+    statementOverride: 'Катер проходит 9 км до пристани, разворачивается и плывёт обратно. Где катер через 55 минут?',
+  })
+  const dialog = await variants(page)
+  await expect(dialog.getByRole('status').filter({ hasText: /Числа в текстовом условии не связаны/ })).toBeVisible({ timeout: 20_000 })
+  await expect(button(dialog, 'Печать')).toBeDisabled()
+  expect((await draft(page)).classVariants).toBeUndefined()
+  await capture(page, 'unsupported-authored-condition-1440')
+})
+
+test('contradictory linked wording requires an explicit switch to scene cards and survives source recovery', async ({ page }) => {
+  const lesson = lessonNamed('cyclist-pursuit', 'Велосипедисты с перепутанными скоростями')
+  const nodes = generatedStatementNodes(lesson)
+  const speeds = nodes.flatMap(node => node.kind === 'reference' && node.reference.kind === 'stage'
+    && node.reference.field === 'rate' ? [node] : [])
+  expect(speeds).toHaveLength(2)
+  const [first, second] = speeds
+  const originalFirst = first.reference
+  first.reference = second.reference
+  second.reference = originalFirst
+  const introduction = 'Первый велосипедист стоит. Обсудите, что изменилось.'
+  nodes.unshift({ id: 'author-introduction', kind: 'text', text: introduction + '\n\n' })
+  await seed(page, { version: 3, lesson, notes: [], statement: { version: 1, nodes } })
+  const statement = page.getByTestId('statement')
+  await expect(statement).toContainText(/Первый велосипедист[^.]+18\s*км\/ч/)
+  await expect(statement).toContainText(/Второй велосипедист[^.]+12\s*км\/ч/)
+  const dialog = await variants(page)
+  await expect(dialog.getByText('Подбор недоступен', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(button(dialog, 'Печать')).toBeDisabled()
+  await expect(rows(dialog)).toHaveCount(0)
+  expect((await draft(page)).classVariants).toBeUndefined()
+
+  await button(dialog, 'Подготовить по сцене').click()
+  await expect(rows(dialog)).toHaveCount(4, { timeout: 20_000 })
+  const first = rows(dialog).first()
+  await first.getByRole('button', { name: /Вариант № 1/ }).click()
+  await first.getByText('Показать условие', { exact: true }).click()
+  await expect(first.locator('.variant-statement')).not.toContainText(introduction)
+  await expect(first.locator('.variant-statement')).toContainText('выезжает от отметки')
+  await expect(first.getByText('Показать ответ', { exact: true })).toBeVisible()
+  await button(first, 'Открыть в песочнице').click()
+  await expect(dialog).toBeHidden()
+  const child = await draft(page)
+  expect(child.statement).toBeUndefined()
+  expect(child.classVariants).toBeUndefined()
+  await expect(statement).not.toContainText(introduction)
+  await expect(page.getByTestId('solver-answer')).toBeHidden()
+
+  const library = await deviceLibrary(page)
+  await button(library, lesson.title).click()
+  await button(library.getByRole('region', { name: 'Предпросмотр урока' }), 'Открыть урок').click()
+  const restored = await draft(page)
+  expect(restored.statement).toEqual({ version: 1, nodes })
+  expect(restored.classVariants?.variants).toHaveLength(4)
+  await expect(statement).toContainText(introduction)
+  const reopened = await variants(page, 4)
+  await expect(button(reopened, 'Печать')).toBeEnabled()
+})
+
+test('zero eligible cards stay unavailable for print and invalid teacher numbers are rejected', async ({ page }) => {
+  const lesson = lessonNamed('cyclist-pursuit', 'Догоняем на размеченном учебном маршруте')
+  for (const value of lesson.parameters) {
+    value.domain = value.id === 'marker-m' ? { min: '5999/1000', max: '6001/1000' } : { min: value.value, max: value.value }
+  }
+  await seed(page, { version: 2, lesson, notes: [] })
+  const dialog = await variants(page)
+  await expect(dialog.getByRole('status').filter({ hasText: /не найдено новых карточек/i })).toBeVisible({ timeout: 20_000 })
+  await expect(button(dialog, 'Печать')).toBeDisabled()
+  await expect(rows(dialog)).toHaveCount(0)
+  await addTeacherNumbers(dialog, /Координата отметки М/, '-1')
+  await expect(dialog.getByRole('alert').filter({ hasText: /Недопустимое значение/ })).toBeVisible()
+  await expect(button(dialog, 'Печать')).toBeDisabled()
+  expect((await draft(page)).classVariants).toBeUndefined()
+})
+
+test('a production account keeps the private set while both kinds of public copy omit it', async ({ page, browser }) => {
+  test.skip(process.env.MOTION_E2E_PUBLISHING !== '1', 'Requires the opt-in production build')
+  test.setTimeout(75_000)
+  const site = await startPublishingHost()
+  const reader = await browser.newPage({ locale: 'ru-RU' })
+  const guest = await browser.newPage({ locale: 'ru-RU' })
+  const lesson = lessonNamed('track-lap', 'Первые встречи на круговой трассе')
+  const signIn = async (target: Page) => {
+    const response = await target.request.post(site.origin + '/api/auth/login', {
+      data: { email: teacher.email, password: demoPassword },
+    })
+    expect(response.status()).toBe(204)
+  }
+  const responseFor = (target: Page, method: string, path: RegExp) => target.waitForResponse(response =>
+    response.request().method() === method && path.test(new URL(response.url()).pathname))
+  async function accountLibrary(target: Page) {
+    const library = await deviceLibrary(target)
+    await button(library, 'В аккаунте').click()
+    await expect(library.getByText(teacher.email, { exact: true })).toBeVisible()
+    return library
+  }
+
+  try {
+    // This is the same 14 km, 21 km/h ring-motion setup as Reshu EGE exercise 99596.
+    await signIn(page)
+    await seed(page, { version: 2, lesson, notes: [{ id: 'private-method', text: notebook }] }, site.address)
+    const dialog = await variants(page, 4)
+    await requestPrint(page, dialog)
+    const set = (await draft(page)).classVariants!
+    await closeVariants(dialog)
+
+    const library = await accountLibrary(page)
+    const saveDraft = responseFor(page, 'PUT', /\/motion\/api\/draft$/)
+    await button(library, 'Сохранить текущий урок как черновик').click()
+    expect((await saveDraft).ok()).toBe(true)
+    await expect(button(library, 'Просмотреть черновик')).toBeVisible()
+    const title = 'Подготовка к уроку на круге'
+    await library.getByRole('textbox', { name: 'Название нового урока' }).fill(title)
+    const saveNamed = responseFor(page, 'PUT', /\/motion\/api\/lessons\/[^/]+$/)
+    await button(library, 'Сохранить текущий урок в аккаунте').click()
+    expect((await saveNamed).ok()).toBe(true)
+    await expect(button(library, 'Просмотреть урок «' + title + '»')).toBeVisible()
+
+    await signIn(reader)
+    await reader.goto(site.address)
+    const remote = await accountLibrary(reader)
+    const draftResponse = responseFor(reader, 'GET', /\/motion\/api\/draft$/)
+    await button(remote, 'Просмотреть черновик').click()
+    expect((await (await draftResponse).json()).document.classVariants).toEqual(set)
+    await button(remote, 'К списку уроков').click()
+    const savedResponse = responseFor(reader, 'GET', /\/motion\/api\/lessons\/[^/]+$/)
+    await button(remote, 'Просмотреть урок «' + title + '»').click()
+    expect((await (await savedResponse).json()).document.classVariants).toEqual(set)
+    await button(remote, 'Открыть в редакторе на этом устройстве').click()
+    await expect(reader.getByRole('heading', { name: title, exact: true })).toBeVisible()
+    expect((await draft(reader)).classVariants).toEqual(set)
+    await variants(reader, 4)
+
+    await button(library, 'Мои публикации').click()
+    for (const mode of [
+      { action: 'Создать ссылку на копию', region: 'Поделиться копией', submit: 'Создать ссылку', param: 'copy', collection: 'shares' },
+      { action: 'Опубликовать задачу', region: 'Опубликовать в задачнике', submit: 'Опубликовать', param: 'task', collection: 'publications' },
+    ]) {
+      await button(library, mode.action).click()
+      const publish = library.getByRole('region', { name: mode.region })
+      // The source deliberately leaves absolute rider speed unknown. Sharing still requires a public illustration value.
+      await publish.getByRole('textbox', { name: /Публичное значение/ }).fill('42')
+      await publish.getByRole('checkbox', { name: 'Подтверждаю содержание публичной копии' }).check()
+      const post = responseFor(page, 'POST', new RegExp('/motion/api/' + mode.collection + '$'))
+      await button(publish, mode.submit).click()
+      const posted = await post
+      expect(posted.ok()).toBe(true)
+      const payload = posted.request().postDataJSON()
+      expect(payload.snapshot.classVariants).toBeUndefined()
+      expect(JSON.stringify(payload)).not.toMatch(/classVariants|variants|answer|Ответы для учителя|На доске сравним/)
+      const link = library.getByRole('textbox', { name: 'Ссылка на задачу', exact: true }).first()
+      await expect(link).toHaveValue(new RegExp('\\?' + mode.param + '='))
+      const url = await link.inputValue()
+      const read = responseFor(guest, 'GET', new RegExp('/motion/api/' + mode.collection + '/[^/]+$'))
+      await guest.goto(url)
+      const handout = guest.getByRole('region', { name: 'Предпросмотр задачи' })
+      await expect(handout.getByRole('heading', { name: lesson.title, exact: true })).toBeVisible()
+      const snapshot = (await (await read).json()).snapshot
+      expect(snapshot.classVariants).toBeUndefined()
+      expect(snapshot.notes).toBeUndefined()
+      expect(JSON.stringify(snapshot)).not.toMatch(/classVariants|variants|answer|Ответы для учителя/)
+      await expect(button(handout, 'Варианты задачи')).toHaveCount(0)
+      await button(handout, 'Открыть копию').click()
+      expect((await draft(guest)).classVariants).toBeUndefined()
+    }
+    expect((await draft(page)).classVariants).toEqual(set)
+  } finally {
+    await reader.close()
+    await guest.close()
+    await site.close()
+  }
+})
