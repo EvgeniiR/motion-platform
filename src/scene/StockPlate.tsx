@@ -1,4 +1,5 @@
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
+import { ActorMark } from './ActorMark';
 import { seriesColor } from './seriesColor';
 import { memo, useId } from 'react';
 import type { Lesson } from '../domain/model';
@@ -44,17 +45,23 @@ function Tank({lesson, simulation, frame, playing, width, unit, schematic, onSel
   const y = bottom - level * (bottom-top);
   return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <Room width={width} height={height} schematic={schematic} tank/>
-    <defs><linearGradient id={id+'water'} x2="0" y2="1"><stop stopColor="#8bc3b7"/><stop offset="1" stopColor="#51958e"/></linearGradient></defs>
-    <path d={`M${x-3} ${bottom+6}h${w+6}l8 6h${-w-11}Z`} fill="#a3ac98"/>
-    <rect x={x} y={top} width={w} height={bottom-top} fill={schematic ? 'var(--plate-card, #f5f7ee)' : '#d3e4d9'} fillOpacity=".9"/>
+    <defs>{schematic
+      ? <pattern id={id+'water'} width="22" height="12" patternUnits="userSpaceOnUse">
+          <rect width="22" height="12" fill="var(--plate-water)"/>
+          <path d="M4 7h8" stroke="var(--plate-waterline)" strokeOpacity=".46" strokeWidth="1.6"/>
+        </pattern>
+      : <linearGradient id={id+'water'} x2="0" y2="1"><stop stopColor="#8bc3b7"/><stop offset="1" stopColor="#51958e"/></linearGradient>}
+    </defs>
+    <path d={`M${x-3} ${bottom+6}h${w+6}l8 6h${-w-11}Z`} fill="var(--plate-track, #a3ac98)"/>
+    <rect x={x} y={top} width={w} height={bottom-top} fill={schematic ? 'var(--plate-card, #f5f7ee)' : '#d3e4d9'} fillOpacity="var(--plate-label-opacity, .9)"/>
     <rect x={x} y={y} width={w} height={bottom-y} fill={`url(#${id}water)`}/>
-    {level > 0 && <path d={`M${x} ${y}h${w}`} stroke="#3d857e" strokeWidth="2"/>}
+    {level > 0 && <path className="mp-waterline" d={`M${x} ${y}h${w}`} stroke="var(--plate-waterline, #3d857e)" strokeWidth={schematic ? 3 : 2}/>}
     {!schematic && <g fill="none" stroke="#eff1d9" opacity=".55" strokeWidth="2"><path d={`M${x+8} ${top+7}v${bottom-top-19}m5-49v20m${w-25} -74v77`}/></g>}
-    <path d={`M${x} ${top-4}v${bottom-top+4}h${w}V${top-4}`} stroke="#627c6e" strokeWidth="5" fill="none"/>
-    <path d={`M${x-3} ${top}h${w+6}`} stroke="#839b88" strokeWidth="2"/>
+    <path d={`M${x} ${top-4}v${bottom-top+4}h${w}V${top-4}`} stroke="var(--plate-waterline, #627c6e)" strokeWidth="5" fill="none"/>
+    <path d={`M${x-3} ${top}h${w+6}`} stroke="var(--plate-axis, #839b88)" strokeWidth="2"/>
     <g className="mp-plate-axis">{[0,.25,.5,.75,1].map(f => {
       const ay = bottom-f*(bottom-top);
-      return <g key={f}><path d={`M${x+w+1} ${ay}h7`} stroke="var(--plate-axis, #536c5d)"/><text x={x+w+12} y={ay+4*labelScale}>{measure(simulation.extent.mul(f))}</text></g>;
+      return <g key={f}><path d={`M${x+w+1} ${ay}h7`} stroke="var(--plate-axis, #536c5d)" strokeWidth="var(--plate-axis-width, 1)"/><text x={x+w+12} y={ay+4*labelScale}>{measure(simulation.extent.mul(f))}</text></g>;
     })}<text x={x+w+12} y={top-13*labelScale}>{unit}</text></g>
     {lesson.scene.actors.map((actor,i) => {
       const px = x + w*(i+.5)/(lesson.scene.actors.length||1);
@@ -63,10 +70,10 @@ function Tank({lesson, simulation, frame, playing, width, unit, schematic, onSel
       const outlet = actor.glyph==='outlet';
       const pipe = outlet ? `M${px-15} ${bottom-10}h15v-128q0-6 5-6h9v-7` : `M${px-14} ${top-38}h10q5 0 5 6v29`;
       return <g key={actor.id} data-scene-actor={actor.id} style={{color:schematic ? seriesColor(actor.color) : actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
-        <path d={pipe} fill="none" stroke="#647d70" strokeWidth="7" strokeLinejoin="round"/>
-        <path d={pipe} fill="none" stroke="#b2c3b1" strokeWidth="3" strokeLinejoin="round"/>
+        <path d={pipe} fill="none" stroke="var(--plate-waterline, #647d70)" strokeWidth="7" strokeLinejoin="round"/>
+        <path d={pipe} fill="none" stroke="var(--plate-pipe, #b2c3b1)" strokeWidth="3" strokeLinejoin="round"/>
         <g transform={`translate(${px} ${top-24})`}><circle r="7.3" fill="var(--plate-card, #e7e7cd)" stroke="currentColor" strokeWidth="2.8"/><path d={direction ? 'M-6 0H6M0-6V6' : 'm-5-5 10 10m-10 0 10-10'} stroke="currentColor" strokeWidth="2.2"/><circle r="2" fill="currentColor"/></g>
-        {direction!==0 && <g transform={`translate(${px+8} ${top+13}) scale(1 ${direction>0?1:-1})`} fill="none" stroke="currentColor" strokeWidth="2"><path d="M0-8V6m-4-4 4 5 4-5"/></g>}
+        {direction!==0 && <g transform={`translate(${px+8} ${top+13}) scale(1 ${direction>0?1:-1})`} fill="none" stroke="currentColor" strokeWidth="2">{schematic && <rect className="mp-flow-arrow-field" x="-7" y="-11" width="14" height="21" rx="4" fill="var(--plate-card)" stroke="none"/>}<path d="M0-8V6m-4-4 4 5 4-5"/></g>}
         <rect x={px-15*labelScale} y={top-45} width={30*labelScale} height={50+11*(labelScale-1)} fill="transparent"/>
       </g>;
     })}
@@ -95,7 +102,10 @@ function Workshop({lesson,simulation,frame,playing,width,schematic,unit,onSelect
           <g transform="translate(-23 0) scale(1.18)"><Figure glyph="worker"/></g>
           <path d="M-11-23h49v5h-49Zm4 5h4v19h-4Zm36 0h4v19h-4Z" fill="#968466" stroke="#6f705c" strokeWidth="1.3"/>
           <path d="M-2-25v-6H9v6m5 0v-10h12v10" fill="#d7b87d" stroke="#897c5e"/><path d="M-3-26h13m4-6h12" stroke="#edcea1"/>
-        </> : <g fill="currentColor"><circle cy="-31" r="6"/><path d="M-9-8v-9q9-13 18 0v9Z"/></g>}
+        </> : <g fill="currentColor" transform="translate(0 -22)"><ActorMark index={i} radius={10}/></g>}
+        {schematic && <foreignObject x={-cell/2+2} y="-5" width={cell-4} height={18*labelScale}>
+          <span className="mp-racer-name">{actor.name}</span>
+        </foreignObject>}
         {!playing && <text className="mp-plate-mark" textAnchor="middle" y={24*labelScale}>{pausedReading(state.position)} {unit}</text>}
         <rect x="-46" y="-57" width="92" height="85" fill="transparent"/>
       </g>;
@@ -103,7 +113,7 @@ function Workshop({lesson,simulation,frame,playing,width,schematic,unit,onSelect
     <rect x="17" y={height-band} width={width-34} height={band-13} rx="5" fill="var(--plate-card, #f8f4e3)" stroke="var(--plate-axis, #b6b69c)"/>
     <text className="mp-plate-mark" x="29" y={height-35}>Выполнено</text>
     {!playing && <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{pausedReading(amount)} {unit}</text>}
-    <rect x="29" y={height-27} width={width-58} height="5" fill="var(--plate-lane, #d8decc)"/><rect x="29" y={height-27} width={(width-58)*full} height="5" fill="var(--plate-accent, #418b7c)"/>
+    <rect x="29" y={height-27} width={width-58} height="5" stroke={schematic ? 'var(--plate-axis)' : 'none'} strokeWidth="1.5" fill="var(--plate-card, #d8decc)"/><rect x="29" y={height-27} width={(width-58)*full} height="5" fill="var(--plate-accent, #418b7c)"/>
   </svg>;
 }
 

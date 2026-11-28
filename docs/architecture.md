@@ -152,7 +152,9 @@ Reading sizes set root type and control metrics and separate visual label metric
 renderers reserve label space and choose tick density using the latter. Rendering and pointer
 conversion continue to use the same exact coordinates. Light is the initial palette for classroom
 projection. `src/app/palette.css` supplies interface and graph tokens. Schematic materials have
-individual theme colors and illustrations retain local daylight ink. `src/scene/seriesColor.ts`
+individual theme colors for paper, axes, lanes, water and waterline. The course, coordinate guides
+and tank boundary use opaque strokes. Schematic actors match the legend silhouettes, and flow
+arrows have an opaque field over the water texture. Illustrations retain local daylight ink. `src/scene/seriesColor.ts`
 adjusts the rendered color range while retaining the authored actor color.
 
 ## Device storage

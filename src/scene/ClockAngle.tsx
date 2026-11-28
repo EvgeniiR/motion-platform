@@ -35,7 +35,7 @@ export function ClockArc({ start, sweep }: ReturnType<typeof clockMeasurement>) 
     {sweep.cmp(0) === 0
       ? <circle cy={-radius} r="6" fill="none" stroke="var(--plate-angle, #385a84)" strokeWidth="2.5"/>
       : <>
-        <path d={arc+'L0 0Z'} fill="#6989b4" fillOpacity=".24"/>
+        <path d={arc+'L0 0Z'} fill="var(--plate-angle, #6989b4)" fillOpacity=".24"/>
         <path d={arc} fill="none" stroke="var(--plate-paper, #fff9e9)" strokeWidth="4.5"/>
         <path d={arc} fill="none" stroke="var(--plate-angle, #385a84)" strokeWidth="2.5"/>
       </>}
