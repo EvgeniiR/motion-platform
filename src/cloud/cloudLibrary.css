@@ -76,20 +76,14 @@
 }
 
 .motion-cloud__new,
-.motion-cloud__sign-in,
 .motion-cloud label {
   display: grid;
   gap: 8px;
 }
 
-.motion-cloud__new,
-.motion-cloud__sign-in {
+.motion-cloud__new {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-}
-
-.motion-cloud__sign-in > label {
-  grid-column: 1 / -1;
 }
 
 .motion-cloud input,
@@ -145,9 +139,89 @@
     flex-wrap: wrap;
   }
 
-  .motion-cloud__new,
-  .motion-cloud__sign-in {
+  .motion-cloud__new {
     grid-template-columns: minmax(0, 1fr);
   }
 
+}
+
+.motion-cloud .motion-auth {
+  box-sizing: border-box;
+  width: min(100%, 31rem);
+  margin-inline: auto;
+  padding: clamp(14px, 3vw, 24px);
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.motion-auth h3 {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.motion-auth h3:focus {
+  outline: none;
+}
+
+.motion-auth p,
+.motion-auth input {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.motion-auth__form {
+  display: grid;
+  gap: 14px;
+}
+
+.motion-auth__form label {
+  font-weight: 650;
+}
+
+.motion-auth__form input {
+  width: 100%;
+  font-weight: 400;
+}
+
+.motion-auth__password {
+  display: grid;
+  gap: 6px;
+}
+
+.motion-auth__hint {
+  color: var(--muted);
+  font-size: .9em;
+  font-weight: 400;
+}
+
+.motion-auth button.motion-auth__primary {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--on-accent);
+  text-align: center;
+  font-weight: 700;
+}
+
+.motion-auth button.motion-auth__primary:enabled:hover {
+  background: var(--accent-hover);
+}
+
+.motion-auth__options:empty {
+  display: none;
+}
+
+.motion-auth__providers {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.motion-auth__providers a[aria-disabled='true'] {
+  opacity: .54;
+  cursor: default;
+}
+
+.motion-auth__status {
+  color: var(--muted);
 }

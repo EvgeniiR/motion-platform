@@ -8,6 +8,36 @@ returns `200 {"privateLibrary":true}`. A host providing scoped logout includes
 `X-Expected-Account` with the `uid` from the shared `GET /api/auth/me` response. All Motion
 responses on these routes use `Cache-Control: private, no-store`.
 
+## Shared account lifecycle
+
+When hosted together, discover the following shared capabilities with
+`GET /api/auth/capabilities`. Only show the new email forms when `emailReturnSubjects`
+includes `motion` and `authAccountResponse` is true. `providers` lists the enabled
+Google or Yandex providers. `passwordAccountScope` enables account-scoped password changes.
+Older shared hosts can still sign users in with email and password.
+
+| Method | Shared path | Request body |
+| --- | --- | --- |
+| POST | `/api/auth/login` | `{email,password}` |
+| POST | `/api/auth/register` | `{email,password,subject:"motion"}` |
+| POST | `/api/auth/send-link` | `{email,subject:"motion"}` |
+| POST | `/api/auth/confirm` | `{token}` |
+| POST | `/api/auth/reset` | `{token,password}` |
+| POST | `/api/auth/password` | `{current,next}`, and `X-Expected-Account` |
+
+The shared server owns password rules, one-time link lifetimes, browser binding and session
+rotation. Include `current` when `/api/auth/me` reports `hasPassword:true`. A mismatched
+scope rejects a password change with `409 account-mismatch`. Registration and recovery
+requests return neutral `204` responses. The mail lands at `/motion/#confirm=…` or
+`/motion/#reset=…`, optionally with `?lang=en` before the fragment. For
+`409 confirm-elsewhere` use the same token to set a password through `/reset`. For
+`400 reset-token` the teacher needs a new link.
+
+Successful sign-in, email completion and password changes return `204` and, when advertised,
+`X-Auth-Account`. Match this identity against a fresh `GET /api/auth/me` response before
+continuing to a private area. A retry of that session check does not repeat a one-time link
+submission. The authenticated account response omits session tokens.
+
 ## Draft and named lessons
 
 Paths below are relative to `/motion/api`.

@@ -12,6 +12,23 @@ export interface CloudCapabilities {
 export interface Account {
   uid: string;
   email: string;
+  hasPassword?: boolean;
+  emailVerified?: boolean;
+}
+
+export const authProviders = ['google', 'yandex'] as const;
+export type AuthProvider = (typeof authProviders)[number];
+
+export interface AuthCapabilities {
+  motionEmail: boolean;
+  passwordAccountScope: boolean;
+  authAccountResponse: boolean;
+  providers: AuthProvider[];
+}
+
+export interface SessionIdentity {
+  uid?: string;
+  email?: string;
 }
 
 interface Revision {
@@ -87,19 +104,19 @@ function readSummary(value: unknown): LessonSummary {
 }
 
 export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(globalThis)) {
-  async function request(
+  async function sendRequest(
     path: string,
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     headers: Record<string, string> = {},
     body?: unknown,
-  ): Promise<unknown> {
-    let response: Response;
+  ): Promise<Response> {
     try {
-      response = await send(path, {
+      return await send(path, {
         method,
         credentials: 'same-origin',
         cache: 'no-store',
         redirect: 'error',
+        referrerPolicy: 'no-referrer',
         headers: body === undefined
           ? { Accept: 'application/json', ...headers }
           : { Accept: 'application/json', 'Content-Type': 'application/json', ...headers },
@@ -109,6 +126,9 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
     } catch (error) {
       throw new CloudError('offline', undefined, error);
     }
+  }
+
+  async function readResponse(response: Response): Promise<unknown> {
     if (response.status === 204) return undefined;
     const payload: unknown = await response.json().catch(() => null);
     if (response.ok) return payload;
@@ -116,13 +136,56 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
     throw new CloudError(typeof code === 'string' ? code : 'request-failed', response.status);
   }
 
+  async function request(
+    path: string,
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    headers?: Record<string, string>,
+    body?: unknown,
+  ): Promise<unknown> {
+    return readResponse(await sendRequest(path, method, headers, body));
+  }
+
+  async function authForm(
+    path: string,
+    body: object,
+    headers?: Record<string, string>,
+  ): Promise<string | null> {
+    const response = await sendRequest(authApi + path, 'POST', headers, body);
+    await readResponse(response);
+    if (response.status !== 204) throw new CloudError('invalid-response');
+    return response.headers.get('X-Auth-Account');
+  }
+
+  function sessionIdentity(uid: string | null, requireHeader: boolean): SessionIdentity {
+    if (!uid && requireHeader) throw new CloudError('login-unverified');
+    return uid ? { uid } : {};
+  }
+
+  async function verifyAuthSession(expected: SessionIdentity): Promise<Account> {
+    let user: Account | null;
+    try {
+      user = await account();
+    } catch (failure) {
+      throw new CloudError('session-check-failed', undefined, failure);
+    }
+    if (!user || user.emailVerified === false || (expected.uid !== undefined && user.uid !== expected.uid)
+      || (expected.email !== undefined && user.email.toLowerCase() !== expected.email)) {
+      throw new CloudError('login-unverified');
+    }
+    return user;
+  }
+
   async function account(): Promise<Account | null> {
     try {
-      const { uid, email } = asRecord(await request(authApi + '/me', 'GET'));
+      const { uid, email, emailVerified, hasPassword } = asRecord(await request(authApi + '/me', 'GET'));
       if (typeof uid !== 'string' || !uid || typeof email !== 'string' || !email) {
         throw new CloudError('invalid-response');
       }
-      return { uid, email };
+      return {
+        uid, email,
+        ...(typeof hasPassword === 'boolean' ? { hasPassword } : {}),
+        ...(typeof emailVerified === 'boolean' ? { emailVerified } : {}),
+      };
     } catch (error) {
       if (error instanceof CloudError && error.status === 401) return null;
       throw error;
@@ -166,15 +229,46 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
       }
       return null;
     },
+    async discoverAuth(): Promise<AuthCapabilities | null> {
+      try {
+        const capabilities = asRecord(await request(authApi + '/capabilities', 'GET'));
+        const { emailReturnSubjects, providers } = capabilities;
+        if (!Array.isArray(emailReturnSubjects) || !Array.isArray(providers)) return null;
+        return {
+          motionEmail: emailReturnSubjects.includes('motion'),
+          passwordAccountScope: capabilities.passwordAccountScope === true,
+          authAccountResponse: capabilities.authAccountResponse === true,
+          providers: authProviders.filter(provider => providers.includes(provider)),
+        };
+      } catch {
+        return null;
+      }
+    },
     account,
+    verifyAuthSession,
     motionRequest,
     scoped,
     verifyAccount,
-    async signIn(email: string, password: string): Promise<Account> {
-      await request(authApi + '/login', 'POST', {}, { email, password });
-      const user = await account();
-      if (!user) throw new CloudError('login-unverified');
-      return user;
+    async loginWithPassword(email: string, password: string, requireHeader: boolean): Promise<SessionIdentity> {
+      const uid = await authForm('/login', { email, password });
+      return { ...sessionIdentity(uid, requireHeader), email: email.trim().toLowerCase() };
+    },
+    async register(email: string, password: string): Promise<void> {
+      await authForm('/register', { email, password, subject: 'motion' }, { 'Accept-Language': 'ru' });
+    },
+    async sendRecoveryLink(email: string): Promise<void> {
+      await authForm('/send-link', { email, subject: 'motion' }, { 'Accept-Language': 'ru' });
+    },
+    async confirmEmail(token: string, requireHeader: boolean): Promise<SessionIdentity> {
+      return sessionIdentity(await authForm('/confirm', { token }), requireHeader);
+    },
+    async resetPassword(token: string, password: string, requireHeader: boolean): Promise<SessionIdentity> {
+      return sessionIdentity(await authForm('/reset', { token, password }), requireHeader);
+    },
+    async changePassword(user: Account, current: string | undefined, next: string, requireHeader: boolean): Promise<SessionIdentity> {
+      const uid = await authForm('/password', { current, next }, { 'X-Expected-Account': user.uid });
+      if ((uid !== null || requireHeader) && uid !== user.uid) throw new CloudError('login-unverified');
+      return { uid: user.uid };
     },
     async signOut(account: Account): Promise<void> {
       if (await scoped('/logout', account, 'POST') !== undefined) throw new CloudError('invalid-response');
