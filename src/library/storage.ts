@@ -6,7 +6,7 @@ import { decodeNotebook, type NotebookStep } from '../notebook/model';
 
 export type { NotebookStep } from '../notebook/model';
 
-const lessonDocumentVersions = [1, 2, 3, 4] as const;
+const lessonDocumentVersions = [1, 2, 3, 4, 5] as const;
 export const LATEST_LESSON_DOCUMENT_VERSION = Math.max(...lessonDocumentVersions);
 
 export interface LessonDocument {
@@ -63,40 +63,57 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function usesEventFacts(lesson: Lesson, statement?: LinkedStatement): boolean {
-  return Boolean(lesson.eventFacts?.length)
-    || Boolean(statement?.nodes.some(node => node.kind === 'reference' && node.reference.kind === 'eventFact'));
+function isLessonDocumentVersion(value: unknown): value is LessonDocument['version'] {
+  return lessonDocumentVersions.some(version => version === value);
+}
+
+/** The earliest wire version that understands all the teaching data in this document. */
+export function requiredLessonDocumentVersion({
+  lesson, statement, notes,
+}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes'>): 2 | 3 | 4 | 5 {
+  const hasGraph = lesson.scene.actors.some(actor => actor.stages.some(stage => stage.graph !== undefined));
+  const hasNewReference = statement?.nodes.some(node => {
+    if (node.kind !== 'reference') return false;
+    const reference = node.reference;
+    return reference.kind === 'workComparisonSetup'
+      || reference.kind === 'workComparisonFact'
+      || (reference.kind === 'stage' && reference.field === 'graph');
+  });
+  if (lesson.workComparison !== undefined || hasGraph || hasNewReference || notes.some(note => note.workRun !== undefined)) {
+    return 5;
+  }
+
+  if (lesson.eventFacts?.length
+    || statement?.nodes.some(node => node.kind === 'reference' && node.reference.kind === 'eventFact')) return 4;
+  return statement === undefined ? 2 : 3;
 }
 
 export function decodeLessonDocument(value: unknown): LessonDocument {
-  if (!isRecord(value) || !lessonDocumentVersions.some(version => version === value.version)) {
+  if (!isRecord(value) || !isLessonDocumentVersion(value.version)) {
     throw new Error('Invalid lesson document');
   }
   const { lesson, version } = value;
   validateLesson(lesson);
-  const doc: LessonDocument = { version: version === 4 ? 4 : 2, lesson, notes: decodeNotebook(value.notes) };
-  if (version === 3 || (version === 4 && value.statement !== undefined)) {
+  const doc: LessonDocument = { version: version === 1 ? 2 : version, lesson, notes: decodeNotebook(value.notes) };
+  if (version === 3 || (version >= 4 && value.statement !== undefined)) {
     if (value.statementOverride !== undefined) throw new Error('Invalid linked statement version');
-    doc.version = version;
     doc.statement = decodeLinkedStatement(value.statement);
   } else {
-    if (value.statement !== undefined) throw new Error('Linked statements require document version 3 or 4');
+    if (value.statement !== undefined) throw new Error('Linked statements require document version 3 or later');
     if (value.statementOverride !== undefined) {
       if (typeof value.statementOverride !== 'string') throw new Error('Invalid authored statement');
       doc.statementOverride = value.statementOverride;
     }
   }
-  if (usesEventFacts(lesson, doc.statement) !== (version === 4)) {
-    throw new Error('Event facts and their statement references require document version 4');
-  }
+  const required = requiredLessonDocumentVersion(doc);
+  if (doc.version !== required) throw new Error('The lesson requires document version ' + required);
   return doc;
 }
 
 /** Choose the wire version when serializing the current editable lesson. */
 export function serializeLessonDocument(doc: LessonDocument): LessonDocument {
-  const version = usesEventFacts(doc.lesson, doc.statement)
-    ? 4
-    : doc.version === 4 ? (doc.statement === undefined ? 2 : 3) : doc.version;
+  const required = requiredLessonDocumentVersion(doc);
+  const version = required >= 4 || doc.version >= 4 ? required : doc.version;
   return decodeLessonDocument({ ...doc, version });
 }
 

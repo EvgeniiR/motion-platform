@@ -244,11 +244,12 @@ replacement operation. It preserves the preceding authored draft as a named devi
 an equivalent copy if one already exists. The current workspace changes after the replacement
 draft is saved. Version 2 documents include structured notebook steps and optional plain authored
 wording. Version 3 requires typed statement nodes. The reader upgrades version 1 text steps on
-load. Private document version 4 carries event facts or typed references to them. It supports
-generated wording, plain authored wording, or linked statement nodes. All private writers choose
-the version from the editable document at serialization, including when a linked reference
-survives removal of its fact. Older readers reject version 4 and keep the existing draft and its
-notebook in storage. Playback and automatic solution disclosure are kept in memory.
+load. Version 4 carries event facts or typed references to them. Version 5 carries graph givens,
+independent work comparisons, their typed references, or notebook bookmarks scoped to a work run.
+Versions 4 and 5 support generated wording, plain authored wording, and linked statement nodes.
+Private writers choose the earliest compatible version, including when a reference or bookmark
+survives removal of its target. Older readers preserve the draft and notebook when they encounter
+a newer version. Playback and automatic solution disclosure are kept in memory.
 
 ## Personal lesson files
 
@@ -297,8 +298,11 @@ The projection keeps lesson content and optional authored notes, drops playback 
 device lesson ID, and uses explicit public illustration values for hidden parameters. The
 server validates the same public shape independently. Snapshot version 1 carries optional plain
 wording. Version 2 carries typed statement nodes and opens as a version 3 document. Version 3
-carries event facts or typed references to them and opens as a version 4 document. Each earlier
-snapshot retains its existing shape and original token.
+carries event facts or typed references to them and opens as a version 4 document. Snapshot
+version 4 carries graph givens, independent work comparisons, or their typed references and
+opens as a version 5 document. Public version selection uses the projected notebook, whose
+entries carry no work-run playback anchors. Earlier snapshots retain their shape and original
+tokens.
 `src/sharing/PublishPreview.tsx` displays
 the snapshot before the teacher creates a link or publication.
 

@@ -35,10 +35,10 @@ routes. Each subject owns its draft and library for the same account. Motion kee
 documents, drafts and migration journal in the `motion` schema. See the [API contract](../docs/api.md)
 and [the decision record](../docs/adr.md).
 
-Deploy Motion's API and browser support for private document version 4 and public snapshot
-version 3 before teachers save lessons with event facts. Earlier readers reject the new versions.
-Keep a compatible API available to read the new records after they are written. Existing records
-and links keep their stored formats.
+Deploy the Motion API and browser together for new teaching formats. Event facts use private
+document version 4 and public snapshot version 3. Graph givens and independent work comparisons
+use private version 5 and public version 4. Keep a compatible API available to read each format
+after teachers save it. Existing records and links keep their stored formats.
 
 The taskbook and unlisted copy links read immutable snapshots through the Motion API.
 The application sets a no-referrer policy. Keep unlisted tokens out of shared access

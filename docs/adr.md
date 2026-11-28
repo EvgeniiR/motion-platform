@@ -123,3 +123,18 @@ without rewriting their published data.
 
 The new versions require a compatible client and API when used with an account. Keeping the old
 versions for ordinary lessons limits that requirement to lessons that use the new semantics.
+
+
+## Keep later teaching semantics in a separate wire version
+
+Graph givens and independent work comparisons use private document version 5 and public snapshot
+version 4. The shared codec chooses the earliest compatible version from the teaching data,
+including linked references that still need repair. Public version selection happens after
+projecting the lesson notebook, so a work-run bookmark carried only in a private file or draft
+does not raise the version of a publication.
+
+An independent work comparison has a valid still scene before the comparison is applied. Earlier
+readers can accept that scene while missing the separate starts and stated completion times.
+Reusing the event-fact version would also leave those readers unable to distinguish a graph given
+from a regular set of rate stages. Reserving a later version limits these differences to upgraded
+clients while keeping stored event and ordinary publications stable.

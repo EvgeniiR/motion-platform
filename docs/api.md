@@ -68,7 +68,10 @@ and authored statement. Version 3 documents require a structured statement and v
 documents retain their original plain wording. Version 4 is required when the lesson has event
 facts or the authored statement has references to them. It supports a generated statement, plain
 authored wording, or linked nodes. An event-fact reference can point to a deleted fact so the
-teacher can repair it. PostgreSQL stores the validated document in JSONB.
+teacher can repair it. Version 5 is required for graph givens, independent work comparisons,
+their typed references, or notebook bookmarks scoped to a work run. Versions 4 and 5 admit all
+three statement modes, and clients send the earliest compatible version. PostgreSQL stores the
+validated document in JSONB.
 
 - Send `If-None-Match: *` to create a draft or named lesson.
 - Send `If-Match: "<revision>"` to update or delete a live record.
@@ -139,8 +142,10 @@ reviewed wire content. It rejects extra fields, validates author-selected illust
 values, and accepts notebook material only when selected for the copy. Public snapshot version 1
 supports plain authored text, and version 2 requires typed statement nodes. Version 3 is
 required for event facts or their statement references. It supports the same statement modes as
-private document version 4. Copying an event-fact snapshot produces a version 4 private
-document. The request limit is 1 MiB.
+private document version 4, which is the version of a saved recipient copy. Public version 4
+carries graph givens, independent work comparisons, or their typed references. Its recipient copy
+uses private version 5. Public notebook material excludes private time and work-run bookmarks.
+The request limit is 1 MiB.
 
 Guest readers return `200 {"token":…,"snapshot":…,"createdAt":…,"byline":…}` and use
 `null` when no byline was provided. An unavailable share or unknown token returns

@@ -1,0 +1,182 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { createCloudClient } from '../cloud/client';
+import type { Lesson } from '../domain/model';
+import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing/snapshot';
+import { solve } from '../solver/solve';
+import { encodeLessonFile, readLessonFile } from './lessonFile';
+import {
+  decodeLessonDocument, DRAFT_STORAGE_KEY, installLessonFile, listLessons, loadLesson, readDraft, serializeLessonDocument,
+  writeDraft, type LessonDocument,
+} from './storage';
+
+const notes: LessonDocument['notes'] = [
+  { id: 'student', kind: 'formula', text: '  My draft calculations\n', at: '5/2', formula: '  120 / t  ' },
+];
+
+const graphLesson: Lesson = {
+  id: 'prepared-graph', title: 'A stated coordinate graph',
+  parameters: [{ id: 'sample', label: 'u', unit: 'km/h', value: '777/200', given: false }],
+  scene: {
+    environment: 'river', period: 'hour', unit: 'km', extent: '12', duration: '10', landmarks: [],
+    current: { param: 'sample' },
+    actors: [{
+      id: 'boat', name: 'Boat', glyph: 'boat', color: '#123456', initial: '2',
+      stages: [
+        { id: 'segment', start: { kind: 'time', minutes: '0' },
+          rate: { op: 'sub', left: '18', right: { param: 'sample' } },
+          graph: { quantity: 'position', from: '2', to: '5', endMinutes: '10' } },
+        { id: 'stop', start: { kind: 'time', minutes: '10' }, rate: '0', docked: true },
+      ],
+    }],
+  },
+  question: { kind: 'position', actorId: 'boat', minutes: '5' },
+};
+
+const graph: LessonDocument = {
+  version: 3,
+  lesson: graphLesson,
+  notes,
+  statement: {
+    version: 1,
+    nodes: [
+      { id: 'prose', kind: 'text', text: ' Read the stated graph.\n' },
+      { id: 'segment', kind: 'reference', reference: { kind: 'stage', actorId: 'boat', stageId: 'segment', field: 'graph' } },
+      { id: 'question', kind: 'reference', reference: { kind: 'question' } },
+    ],
+  },
+};
+
+const workLesson: Lesson = {
+  id: 'prepared-comparison', title: 'Separate runs and the same target',
+  parameters: [],
+  scene: {
+    environment: 'tank', period: 'minute', unit: 'L', extent: '120', duration: '120', initialStock: '0', landmarks: [],
+    actors: [
+      { id: 'first', name: 'First inlet', glyph: 'inlet', color: '#123456', initial: '0', stages: [] },
+      { id: 'second', name: 'Second inlet', glyph: 'inlet', color: '#345678', initial: '0', stages: [] },
+    ],
+  },
+  question: { kind: 'stockTarget', target: '120' },
+  workComparison: {
+    actorIds: ['first', 'second'], questionRun: 'second',
+    facts: [
+      { id: 'first-time', kind: 'completion', value: '4/5', unit: 'h', run: 'first' },
+      { id: 'together-time', kind: 'completion', value: '30', unit: 'min', run: 'together' },
+    ],
+  },
+};
+
+const work: LessonDocument = {
+  version: 3,
+  lesson: workLesson,
+  notes: notes.map(note => ({ ...note, workRun: 'second' })),
+  statement: {
+    version: 1,
+    nodes: [
+      { id: 'setup', kind: 'reference', reference: { kind: 'workComparisonSetup' } },
+      { id: 'first', kind: 'reference', reference: { kind: 'workComparisonFact', factId: 'first-time' } },
+      { id: 'joint', kind: 'reference', reference: { kind: 'workComparisonFact', factId: 'together-time' } },
+      { id: 'question', kind: 'reference', reference: { kind: 'question' } },
+    ],
+  },
+};
+
+class MemoryStorage implements Storage {
+  private readonly entries = new Map<string, string>();
+  get length() { return this.entries.size; }
+  key(index: number) { return [...this.entries.keys()][index] ?? null; }
+  getItem(key: string) { return this.entries.get(key) ?? null; }
+  setItem(key: string, value: string) { this.entries.set(key, value); }
+  removeItem(key: string) { this.entries.delete(key); }
+  clear() { this.entries.clear(); }
+}
+
+const account = { uid: '11111111-0000-4000-8000-000000000000', email: 'teacher@example.test' };
+const draftRevision = { revision: 2, updatedAt: '2026-11-28T16:00:00.000Z' };
+
+afterEach(() => vi.unstubAllGlobals());
+
+const cases: {
+  label: string;
+  document: LessonDocument;
+  publicIllustrations: Record<string, string>;
+  answer: string;
+}[] = [
+  { label: 'graph', document: graph, publicIllustrations: { sample: '1' }, answer: '3,5 км' },
+  { label: 'work comparison', document: work, publicIllustrations: {}, answer: '80 мин' },
+];
+
+it.each(cases)('transfers a $label through device, file, account and public copies', async ({ document, publicIllustrations, answer }) => {
+  const store = new MemoryStorage();
+  vi.stubGlobal('window', { localStorage: store });
+  const expected = { ...document, version: 5 };
+  writeDraft(document);
+  expect(readDraft()).toEqual(expected);
+  const previousDraft = store.getItem(DRAFT_STORAGE_KEY);
+
+  const file = new File([await encodeLessonFile(document).text()], 'comparison.json');
+  const read = await readLessonFile(file);
+  expect(read).toEqual(expected);
+  expect(solve(read.lesson)).toMatchObject({ status: 'solved', answer });
+  const installed = await installLessonFile(read);
+  expect(await installLessonFile(read)).toEqual({ id: installed.id, added: false });
+  expect(listLessons()).toHaveLength(1);
+  expect(loadLesson(installed.id)).toEqual(read);
+  expect(store.getItem(DRAFT_STORAGE_KEY)).toBe(previousDraft);
+  expect(() => decodeLessonDocument({ ...read, version: 4 })).toThrow('version 5');
+
+  const remoteRecord = { ...draftRevision, document: expected };
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(account))
+    .mockResolvedValueOnce(Response.json(remoteRecord))
+    .mockResolvedValueOnce(Response.json(remoteRecord));
+  const cloud = createCloudClient(send);
+  await cloud.mutate(account, { kind: 'draft', revision: 1, document });
+  expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toEqual({ document: expected });
+  await expect(cloud.getDraft(account)).resolves.toEqual(remoteRecord);
+
+  const snapshot = createTaskSnapshot(document, { publicIllustrations, includeNotes: true });
+  expect(snapshot.version).toBe(4);
+  expect(snapshot.statement).toEqual(document.statement);
+  expect(snapshot.notes).toEqual([{ id: 'student', kind: 'formula', text: notes[0].text, formula: '  120 / t  ' }]);
+  expect(JSON.stringify(snapshot)).not.toMatch(/777\/200|workRun|prepared-/);
+  expect(decodeTaskSnapshot(JSON.parse(JSON.stringify(snapshot)))).toEqual(snapshot);
+  expect(() => decodeTaskSnapshot({ ...snapshot, version: 3 })).toThrow('version 5');
+  const opened = openTaskCopy(snapshot);
+  expect(opened.version).toBe(5);
+  expect(opened.lesson.id).not.toBe(document.lesson.id);
+  expect(opened.statement).toEqual(document.statement);
+  expect(opened.lesson.scene).toEqual(document.lesson.scene);
+  expect(opened.lesson.workComparison).toEqual(document.lesson.workComparison);
+  expect(solve(opened.lesson)).toMatchObject({ status: 'solved', answer });
+});
+
+it('keeps a graph and an event measurement in one document', () => {
+  const lesson = {
+    ...graphLesson,
+    eventFacts: [{ kind: 'elapsed' as const, id: 'graph-time', fromStageId: 'segment', toStageId: 'stop', minutes: '10' }],
+  };
+  const doc = serializeLessonDocument({ ...graph, lesson });
+  expect(doc.version).toBe(5);
+  const copy = openTaskCopy(createTaskSnapshot(doc, { publicIllustrations: { sample: '1' } }));
+  expect(copy.lesson.eventFacts).toEqual(lesson.eventFacts);
+  expect(copy.lesson.scene.actors[0].stages[0].graph).toEqual(lesson.scene.actors[0].stages[0].graph);
+  expect(solve(copy.lesson)).toMatchObject({ status: 'solved', answer: '3,5 км' });
+});
+
+it('preserves retained work-run bookmarks privately and chooses a public version from published content', () => {
+  const { workComparison, ...ordinary } = workLesson;
+  expect(workComparison).toBeDefined();
+  const copy = serializeLessonDocument({ ...work, lesson: ordinary, statement: undefined });
+  expect(copy.version).toBe(5);
+  expect(copy.notes[0].workRun).toBe('second');
+  const shared = createTaskSnapshot(copy, { includeNotes: true });
+  expect(shared.version).toBe(1);
+  expect(shared.notes?.[0]).not.toHaveProperty('workRun');
+
+  const orphanedReference = serializeLessonDocument({ ...work, lesson: ordinary, notes: [] });
+  expect(orphanedReference.version).toBe(5);
+  const publicOrphan = createTaskSnapshot(orphanedReference);
+  expect(publicOrphan.version).toBe(4);
+  expect(openTaskCopy(publicOrphan).statement).toEqual(work.statement);
+});

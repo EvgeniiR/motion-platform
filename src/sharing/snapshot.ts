@@ -5,11 +5,11 @@ import {
 import type { LinkedStatement } from '../content/statementNodes';
 import { q } from '../domain/rational';
 import { compileScene } from '../domain/simulation';
-import { decodeLessonDocument, serializeLessonDocument, type LessonDocument, type NotebookStep } from '../library/storage';
+import { decodeLessonDocument, requiredLessonDocumentVersion, serializeLessonDocument, type LessonDocument, type NotebookStep } from '../library/storage';
 
 const format = 'motion-task-snapshot';
 const publicLessonId = 'shared-task';
-const documentVersions = { 1: 2, 2: 3, 3: 4 } as const;
+const documentVersions = { 1: 2, 2: 3, 3: 4, 4: 5 } as const;
 
 interface TaskSnapshotContent {
   format: typeof format;
@@ -20,8 +20,8 @@ interface TaskSnapshotContent {
 export type TaskSnapshot = TaskSnapshotContent & (
   | { version: 1; statementOverride?: string; statement?: never }
   | { version: 2; statement: LinkedStatement; statementOverride?: never }
-  | { version: 3; statementOverride?: string; statement?: never }
-  | { version: 3; statement: LinkedStatement; statementOverride?: never }
+  | { version: 3 | 4; statementOverride?: string; statement?: never }
+  | { version: 3 | 4; statement: LinkedStatement; statementOverride?: never }
 );
 
 export interface TaskSnapshotOptions {
@@ -159,9 +159,12 @@ function publicNote({ at: _at, stage: _stage, workRun: _workRun, ...content }: N
 
 function projectDocument(doc: LessonDocument): TaskSnapshot {
   const { lesson, statement, statementOverride } = doc;
+  const notes = doc.notes.map(publicNote);
+  const required = requiredLessonDocumentVersion({ lesson, statement, notes });
+  const semanticVersion = required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
   const statementContent = statement === undefined
-    ? { version: doc.version === 4 ? 3 as const : 1 as const, ...(statementOverride === undefined ? {} : { statementOverride }) }
-    : { version: doc.version === 4 ? 3 as const : 2 as const, statement };
+    ? { version: semanticVersion ?? 1 as const, ...(statementOverride === undefined ? {} : { statementOverride }) }
+    : { version: semanticVersion ?? 2 as const, statement };
   return {
     format,
     ...statementContent,
@@ -178,7 +181,7 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
         relations: lesson.relations.map(({ id, left, right, unit }) => ({ id, left: scalar(left), right: scalar(right), unit })),
       }),
     },
-    ...(doc.notes.length ? { notes: doc.notes.map(publicNote) } : {}),
+    ...(notes.length ? { notes } : {}),
   };
 }
 
@@ -248,7 +251,7 @@ function assertPublicShape(input: unknown, projected: unknown, path: string): vo
 }
 
 export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
-  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3)) {
+  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4)) {
     throw new Error('Unsupported public lesson format');
   }
   const doc = decodeLessonDocument({
