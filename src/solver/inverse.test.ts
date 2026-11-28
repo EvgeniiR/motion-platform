@@ -41,6 +41,7 @@ describe('inverse algebra from stated equations', () => {
     expect(proof).toContain('6·(1/10 + 1/(10 + 5)) = 1');
     expect(proof).not.toMatch(/\bx\b/);
     expect(proof).toContain('Проверка в исходном равенстве');
+    expect(result.steps.filter(step => step.title === 'Составляем уравнение')).toHaveLength(1);
   });
 
   it('keeps the nonnegative duration premise when an explicit lower bound is removed', () => {

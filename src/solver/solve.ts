@@ -140,7 +140,7 @@ function branch(problem: Problem, depth = 0): Solution {
       const result = branch(bindCandidate(reduced.problem, roots.id, root), depth + 1);
       const assignment = roots.symbol + ' = ' + format(root);
       if (result.status === 'inconsistent') {
-        steps.push({ title: 'Исключаем корень ' + format(root), body: assignment + '. ' + result.steps.map(step => step.body).join(' ') });
+        steps.push({ title: 'Исключаем корень ' + format(root), body: result.steps.map(step => step.body).join(' ') });
       } else if (result.status === 'unsupported') {
         uncertain = result;
       } else if (result.status === 'underdetermined') {

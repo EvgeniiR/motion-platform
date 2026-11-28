@@ -111,7 +111,7 @@ interface Reduction {
 }
 export function reduceGivens(problem: Problem): Reduction {
   const bindings = new Map<string, Linear>(problem.substitutions);
-  const projected: Problem = { ...problem, substitutions: bindings };
+  const projected: Problem = { ...problem, substitutions: bindings, observationSteps: undefined };
   const algebra: Step[] = [];
   let nonlinear: Relation[];
   let limitation: Unproved | undefined;
