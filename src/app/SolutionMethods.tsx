@@ -4,6 +4,7 @@ import type { MethodEvidence, ProofRow, ProofSeries } from '../solver/evidence'
 import { q } from '../domain/rational'
 import { chartScale } from '../timeline/chart'
 import { compact, exact } from '../timeline/labels'
+import { proofGraphLabels } from './proofGraphLabels'
 import './solutionMethods.css'
 
 interface Props { result: Solution; duration: string; onSeek?: (minutes: string) => void }
@@ -73,7 +74,16 @@ function ProofGraph({evidence, duration, onSeek}: FigureProps) {
   const right = 333, top = 12, bottom = 146
   const x = (t: string) => left + q(t).div(answerTime).toNumber() * (right - left)
   const y = (value: string) => bottom - q(value).sub(scale.min).div(scale.max.sub(scale.min)).toNumber() * (bottom - top)
-  const times = [q(0),answerTime.div(2),answerTime]
+  const labels = proofGraphLabels(rows,x,y,{left,right,top,bottom},unit)
+  function knotCaption(row: ProofRow, i: number) {
+    if (row.reason === 'answer') return chase ? 'Встреча' : 'Цель достигнута'
+    if (row.reason === 'stage' && !chase && rows[i+1]) {
+      const next = rows[i+1]
+      const rate = q(next.values[0]).sub(row.values[0]).div(q(next.minutes).sub(row.minutes))
+      return 'Новый темп ' + exact(rate) + ' ' + unit + '/мин'
+    }
+    return reasons[row.reason]
+  }
   return <div className="ms-graph-method">
     <div className="ms-axis-names"><span>{chase ? 'Координата' : series[0].name}, {unit}</span><span>Время, мин</span></div>
     <svg viewBox="0 0 360 170" role="img" aria-label="Графическое решение">
@@ -82,21 +92,41 @@ function ProofGraph({evidence, duration, onSeek}: FigureProps) {
         <line x1={left} x2={right} y1={y(tick.toString())} y2={y(tick.toString())} />
         <text x={left-6} y={y(tick.toString())} textAnchor="end" dominantBaseline="middle">{compact(tick)}</text>
       </g>)}
-      {times.map(tick => <g className="ms-grid" key={tick.toString()}>
-        <line x1={x(tick.toString())} x2={x(tick.toString())} y1={top} y2={bottom} />
-        <text x={x(tick.toString())} y={bottom+16} textAnchor="middle">{compact(tick)}</text>
+      {rows.map(row => <g className="ms-grid" key={row.minutes} data-axis-knot={row.minutes}>
+        <line x1={x(row.minutes)} x2={x(row.minutes)} y1={top} y2={bottom} />
+        {labels.times.has(row.minutes) && <text x={x(row.minutes)} y={bottom+16} textAnchor="middle">{n(row.minutes)}</text>}
       </g>)}
       {!chase && <line x1={left} x2={right} y1={y(evidence.target)} y2={y(evidence.target)} className="ms-target"/>}
       {series.map((line,i) => <polyline key={i} fill="none" stroke={colors[i]} strokeWidth={2.8} strokeLinejoin="round"
         strokeDasharray={i ? '7 3' : undefined} aria-label={line.name}
         points={rows.map(row => x(row.minutes) + ',' + y(row.values[i])).join(' ')} />)}
       <line x1={right} x2={right} y1={y(last.values[0])} y2={bottom} stroke="#536861" strokeDasharray="2 3"/>
-      <circle cx={right} cy={y(last.values[0])} r="5" fill="#fff" stroke="#253f37" strokeWidth="2.4" />
+      {rows.map(row => <g key={row.minutes} data-knot-time={row.minutes}>
+        {Array.from(new Set(row.values)).map(value => <circle key={value} cx={x(row.minutes)} cy={y(value)}
+          r={row.reason === 'answer' ? 4.8 : 3.4} fill="#fff" stroke="#253f37" strokeWidth="1.8">
+          <title>{n(row.minutes) + ' мин · ' + n(value) + ' ' + unit}</title>
+        </circle>)}
+      </g>)}
+      {labels.values.map(label => <text key={label.minutes+'/'+label.value} x={label.x} y={label.y} className="ms-value-label">{label.label}</text>)}
     </svg>
     <ul className="ms-lines">{series.map((line,i) => <li key={i}>
       <i style={{borderColor: colors[i], borderTopStyle: i ? 'dashed' : 'solid'}}/><span>{line.name}</span></li>)}
       {!chase && <li><i className="ms-goal-line"/><span>Цель {n(evidence.target)} {unit}</span></li>}
     </ul>
+    <div className="ms-knots" aria-label="Точки смены этапов и ответа">{rows.map((row,i) => {
+      if (row.reason === 'start') return null
+      const caption = knotCaption(row,i)
+      const quantities = chase && row.values[0] !== row.values[1]
+        ? row.values.map((value,j) => axes[j] + ' = ' + n(value) + ' ' + unit).join(', ')
+        : n(row.values[0]) + ' ' + unit
+      const reading = n(row.minutes) + ' мин · ' + quantities
+      const content = <><strong>{caption}</strong><span>{reading}</span></>
+      return onSeek && q(row.minutes).cmp(duration) <= 0
+        ? <button type="button" key={row.minutes} data-proof-knot={row.minutes}
+          aria-label={row.reason === 'answer' ? 'Перейти к ответу на шкале' : caption + ', ' + reading + ', перейти на шкалу'}
+          onClick={() => onSeek(row.minutes)}>{content}</button>
+        : <div key={row.minutes} data-proof-knot={row.minutes}>{content}</div>
+    })}</div>
     <p>{chase ? 'На каждом этапе скорости постоянны, поэтому соединяем его крайние точки отрезками. После ' + n(evidence.after) + ' мин ищем первое пересечение двух графиков.'
       : 'Между отмеченными моментами темп постоянен. Проводим горизонталь на уровне цели и ищем её первое пересечение с графиком.'}</p>
     <div className="ms-equations"><span>На последнем участке, t в минутах</span>
@@ -109,7 +139,6 @@ function ProofGraph({evidence, duration, onSeek}: FigureProps) {
       {' Получаем t = ' + n(last.minutes) + ' мин.'}</p>}
     <p>{'Точка пересечения (' + n(last.minutes) + '; ' + n(last.values[0]) + ') даёт время ' + n(last.minutes) + ' мин и ' +
       (chase ? 'координату ' : 'количество ') + n(last.values[0]) + ' ' + unit + '.'}</p>
-    {onSeek && answerTime.cmp(duration) <= 0 && <button type="button" className="ms-seek" onClick={() => onSeek(last.minutes)}>Перейти к ответу на шкале</button>}
   </div>
 }
 
