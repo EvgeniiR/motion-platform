@@ -1,4 +1,5 @@
 import { containsParameterValue, type Parameter, type Scalar } from '../domain/model';
+import { workerForOrderRate } from '../domain/workRate';
 import { normalizeScalar } from '../domain/units';
 import { q } from '../domain/rational';
 import { impose, reduceObservations } from '../observations/equations';
@@ -90,11 +91,6 @@ function narrowBounds(problem: Problem, bindings: Map<string, Linear>, steps: St
 function isOperation(value: Scalar, kind: 'add' | 'mul' | 'div'): value is Extract<Scalar, {op: string}> {
   return typeof value !== 'string' && 'op' in value && value.op === kind;
 }
-function sameScalar(a: Scalar, b: Scalar): boolean {
-  if (typeof a === 'string' || typeof b === 'string') return a === b;
-  if ('param' in a || 'param' in b) return 'param' in a && 'param' in b && a.param === b.param;
-  return a.op === b.op && sameScalar(a.left, b.left) && sameScalar(a.right, b.right);
-}
 
 function workEquation(problem: Problem, relation: Relation, target: string) {
   if (problem.scene.environment !== 'work') return;
@@ -113,10 +109,8 @@ function workEquation(problem: Problem, relation: Relation, target: string) {
     if (parameter.role !== 'duration') return { method };
     const people: { id: string; name: string; duration: string }[] = [];
     for (const rate of [sum.left, sum.right]) {
-      if (!sameScalar(rate.left, total)) return { method };
-      const matches = problem.scene.actors.filter(actor => actor.stages.length === 1 && sameScalar(actor.stages[0].rate, rate));
-      if (matches.length !== 1) return { method };
-      const actor = matches[0];
+      const actor = workerForOrderRate(problem.scene, total, rate);
+      if (!actor) return { method };
       const denominator = normalizeScalar(rate.right, problem.parameters, parameter.unit);
       people.push({ id: actor.id, name: actor.name, duration: expressionText(denominator, problem, target) });
     }
