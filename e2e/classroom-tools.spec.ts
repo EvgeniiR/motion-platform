@@ -53,11 +53,11 @@ async function seek(page: Page, value: string) {
   await toggle.click()
 }
 
-async function startSolver(page: Page, expected: RegExp) {
+async function startSolver(page: Page, expected: RegExp, action = 'Показать разбор') {
   await button(page, 'Решение').click()
   const answer = page.getByTestId('solver-answer')
   await expect(answer).toBeHidden()
-  await button(page, 'Показать разбор').click()
+  await button(page, action).click()
   await expect(answer).toContainText(expected)
 }
 
@@ -87,7 +87,7 @@ test('exact landmark editing with the keyboard preserves units, notes and time t
   await page.goto('/motion/')
   await seek(page, '60')
   await expect(actor(page, 'second')).toHaveAttribute('data-position', '9')
-  await startSolver(page, /90\s*мин/)
+  await startSolver(page, /90\s*мин/, 'Показать ответ')
   const step = page.getByRole('textbox', { name: 'Шаг 1', exact: true })
   await expect(step).toHaveValue(note)
 
@@ -114,7 +114,7 @@ test('exact landmark editing with the keyboard preserves units, notes and time t
   await button(page, 'График').click()
   await expect(page.getByRole('slider', { name: 'График движения' })).toHaveAttribute('aria-valuenow', '60')
   await expect(page.getByRole('region', { name: 'График', exact: true }).locator('[data-series="second"][data-quantity="position"]')).toContainText(/4,5\s*км/)
-  await startSolver(page, /135\s*мин/)
+  await startSolver(page, /135\s*мин/, 'Показать ответ')
 
   await button(page, undoLabel).click()
   await expect(actor(page, 'second')).toHaveAttribute('data-position', '9')
@@ -318,6 +318,7 @@ test('a left-end observation determines the length independently of the trial tr
   await seek(page, '3/4')
   await expect(actor(page, 'train')).toHaveAttribute('data-position', '675')
   await shot(page, 'after-train-inferred-225')
+  await button(page, 'Скрыть').click()
 
   await button(page, 'График').click()
   const chart = page.getByRole('region', { name: 'График', exact: true })
@@ -340,6 +341,7 @@ test('a left-end observation determines the length independently of the trial tr
   await seek(page, '2/3')
   await expect(actor(page, 'train')).toHaveAttribute('data-position', '600')
   await shot(page, 'after-train-inferred-150')
+  await button(page, 'Скрыть').click()
   await button(page, 'График').click()
   await expect(leftEnd).toContainText(/450\s*м/)
 })

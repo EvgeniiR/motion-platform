@@ -109,6 +109,7 @@ test('edited chase follows the same scene, graph, statement and reasoning', asyn
   await page.getByRole('button', { name: 'Показать разбор', exact: true }).click()
   await capture(page, 'road-original-solution')
   await capture(page, 'road-original-explanation', answer)
+  await page.getByRole('button', { name: 'Своё решение', exact: true }).click()
 
   await page.getByRole('button', { name: 'Настроить сцену', exact: true }).click()
   const settings = page.getByRole('dialog')
@@ -273,6 +274,9 @@ test.describe('touch layouts', () => {
       expect(playBox.height).toBeGreaterThanOrEqual(48)
       expect(playBox.width).toBeGreaterThanOrEqual(48)
       expect(playBox.y + playBox.height).toBeLessThanOrEqual(height)
+      if (name === 'phone') {
+        await expect(page.getByRole('button', { name: 'Разобрать задачу', exact: true })).toBeInViewport({ ratio: 1 })
+      }
       await capture(page, 'road-' + name)
       const toggle = page.getByRole('button', { name: 'Схема', exact: true })
       await toggle.tap()

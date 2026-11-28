@@ -5,11 +5,15 @@ motion and work rates. A teacher prepares scenes on a PC. During a lesson, teach
 a PC or interactive whiteboard to change givens, explore the process and record their own solution.
 
 Open a built-in lesson or create a scene with your own participants, landmarks, stage rules and
-question. Edit route landmarks directly in the scene or enter their exact coordinates. The
-statement updates with the scene. Move through the animation, graph and table with one time
-cursor. Graph and table observations can become givens. The notebook stays editable
-throughout, including for questions beyond the solver's coverage. Open the worked explanation from the statement when the class is ready. Compare a table of stages with a graphical
-construction when the problem supports both methods.
+question. Edit route landmarks in the scene or enter exact coordinates. Linked settings show
+where a quantity is used and edit its original value. The statement follows those givens.
+The animation, graph and table share a time cursor. Graph and table observations can become
+givens.
+
+Open a worked explanation from the statement and read one step at a time alongside the
+scene, or browse all steps. Compare a table of stages with a graph where both methods
+are supported. Use **Вид** to choose a theme and reading size for the current device.
+The notebook stays editable throughout, including for questions beyond the solver's coverage.
 
 The app keeps a current draft and named versions in the browser. Built-in problems include a
 bicycle chase, water motion, numbered clock and circular encounters, train passage, a tank with

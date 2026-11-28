@@ -207,10 +207,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 @media (pointer: coarse) and (max-width: 600px) and (max-height: 880px) {
   .wb-topbar-inner { min-height: 54px; }
-  .wb-main { padding-top: 11px; }
+  .wb-main { padding-top: 5px; }
   .wb-context { margin-bottom: 5px; }
+  .wb-context:has(.wb-message:empty) {
+    position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%);
+  }
   .wb-lesson-header { gap: 7px; margin-bottom: 8px; }
-  .wb-stage-header { padding-block: 4px; }
+  .wb-workspace:has(> .cp-mobile-entry) { row-gap: 8px; }
+  .wb-stage-header { padding-block: 2px; }
   .wb-transport { padding: 7px 3px 9px; }
 }
 @media (pointer: coarse) and (min-width: 601px) and (max-height: 800px) {
@@ -284,7 +288,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .wb-app:has(.wb-expanded) .wb-lesson-heading h1 { font-size: clamp(1.4375rem,calc(2.1vw * var(--display-scale)),2.25rem); }
 .wb-expanded .mp-scene[data-side-readings] { --mp-round-height: clamp(358px, calc(100dvh - 275px), 900px); }
 @media (max-width: 600px) {
-  .wb-main:has(.mp-scene[data-round]) .wb-context { display: none; }
+  .wb-main:has(.mp-scene[data-round]) .wb-context:has(.wb-message:empty) {
+    position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%);
+  }
   .wb-main:has(.mp-scene[data-round]) .wb-lesson-heading h1 { font-size: 1.8125rem; }
   .wb-stage:has(.mp-scene[data-round]) .wb-transport { padding: 2px 7px 5px; }
   .wb-stage:has(.mp-scene[data-round]) .mt-readout { min-width: 52px; }

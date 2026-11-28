@@ -13,7 +13,7 @@ function solveEntry(page: Page) {
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('a fresh classroom sees the statement and can open the full automatic proof in one click', async ({ page }) => {
+test('a fresh classroom sees the statement and can open the first worked step in one click', async ({ page }) => {
   await page.goto('/motion/')
   await expect(page.getByRole('heading', { name: 'Условие задачи', exact: true })).toBeInViewport()
   await expect(solveEntry(page)).toBeInViewport({ ratio: 1 })
@@ -21,10 +21,16 @@ test('a fresh classroom sees the statement and can open the full automatic proof
   await capture(page, 'statement-solver-desktop')
 
   await solveEntry(page).click()
-  await expect(page.getByTestId('solver-answer')).toContainText(/90\s*мин.*18\s*км/u)
-  await expect(page.getByText('Относительная скорость', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Своё решение', exact: true })).toBeVisible()
+  const proof = page.getByRole('region', { name: 'Автоматический разбор' })
+  await expect(proof.getByTestId('solver-answer')).toContainText(/90\s*мин.*18\s*км/u)
+  const step = proof.getByRole('article', { name: 'Шаг 1', exact: true })
+  await expect(step.getByRole('heading', { name: 'Начало этапа', exact: true })).toBeVisible()
   await capture(page, 'solver-direct-proof-desktop')
+  await proof.getByRole('button', { name: 'Все шаги', exact: true }).click()
+  const overview = proof.getByRole('list', { name: 'Все шаги решения' })
+  await expect(overview.getByText('Относительная скорость', { exact: true })).toBeVisible()
+  await proof.getByRole('button', { name: 'Своё решение', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Своё решение', exact: true })).toBeVisible()
 })
 
 test('the single library keeps platform tasks, teacher tasks and local copies in their own sections', async ({ page }) => {
@@ -94,7 +100,10 @@ test('authored wording keeps live generated and manually inserted references acr
   const settings = page.getByRole('dialog', { name: 'Настроить сцену', exact: true })
   await page.getByRole('button', { name: 'Настроить сцену', exact: true }).click()
   await settings.getByRole('button', { name: 'Величины', exact: true }).click()
+  const quantities = settings.getByRole('combobox', { name: 'Выбранная величина' })
+  await quantities.selectOption('marker-m')
   await settings.getByTestId('parameter-marker-m').getByRole('textbox', { name: 'Значение', exact: true }).fill('9')
+  await quantities.selectOption('second-speed')
   const secondSpeed = settings.getByTestId('parameter-second-speed')
   await secondSpeed.getByRole('checkbox', { name: 'Дано в условии' }).uncheck()
   await secondSpeed.getByRole('textbox', { name: 'Пробное значение для сцены' }).fill('987')

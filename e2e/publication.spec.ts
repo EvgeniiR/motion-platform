@@ -355,6 +355,7 @@ test('a published bound statement retains its references in an independent guest
     await guest.getByRole('button', { name: 'Настроить сцену', exact: true }).click()
     const settings = guest.getByRole('dialog', { name: 'Настроить сцену', exact: true })
     await settings.getByRole('button', { name: 'Величины', exact: true }).click()
+    await settings.getByRole('combobox', { name: 'Выбранная величина' }).selectOption('marker-m')
     await settings.getByTestId('parameter-marker-m').getByRole('textbox', { name: 'Значение', exact: true }).fill('9')
     await settings.getByRole('button', { name: 'Применить', exact: true }).click()
     await expect(bound.locator('[data-reference-id="bound-mark"]')).toHaveText('9 км')

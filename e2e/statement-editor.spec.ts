@@ -85,6 +85,7 @@ test('editing a word in the generated chase keeps its existing coordinate bound'
   await page.getByRole('button',{name:'Настроить сцену',exact:true}).click()
   const settings = page.getByRole('dialog',{name:'Настроить сцену'})
   await settings.getByRole('button',{name:'Величины',exact:true}).click()
+  await settings.getByRole('combobox',{name:'Выбранная величина'}).selectOption('marker-m')
   await settings.getByTestId('parameter-marker-m').getByLabel('Значение',{exact:true}).fill('9')
   await settings.getByRole('button',{name:'Применить',exact:true}).click()
   await expect(statement.locator('[data-reference-id="'+id+'"]')).toHaveText(/9\s*км/)
