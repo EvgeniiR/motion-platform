@@ -9,7 +9,7 @@ import {
 import { isMeasuredTrain } from '../domain/train'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
-import { resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
+import { graphRunEnd, resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
 
 interface AtomPart {
   reference: StatementReference
@@ -313,16 +313,23 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   }
 
   function actorFacts(subject: Actor): Phrase {
-    const facts = subject.stages.map((stage, index) => {
-      if (stage.graph) return bind({kind:'stage', actorId:subject.id, stageId:stage.id, field:'graph'})
+    const facts:Phrase[] = []
+    for (let index=0; index<subject.stages.length; index++) {
+      const stage = subject.stages[index]
+      if (stage.graph) {
+        const end = graphRunEnd(subject.stages,index)
+        facts.push(bind({kind:'stage', actorId:subject.id, stageId:stage.id, field:'graph', untilStageId:subject.stages[end+1]?.id}))
+        index = end
+        continue
+      }
       const action = isAccumulation(scene.environment)
         ? accumulationAction(subject, stage, index === 0)
         : motionAction(subject, stage, index === 0)
       const startsAtZero = stage.start.kind === 'time' && known(stage.start.minutes, units.time)?.cmp(0) === 0
       const when = startsAtZero ? '' : trigger(stage, subject, true)
       const separator = !when ? '' : text(when).startsWith('когда ') ? ', ' : ' '
-      return line(phrase`${actorName(subject)} ${action}${separator}${when}`)
-    })
+      facts.push(line(phrase`${actorName(subject)} ${action}${separator}${when}`))
+    }
     if (subject.stages[0]?.graph?.quantity === 'distance') {
       facts.unshift(line(phrase`В начале отсчёта ${actorName(subject)} находится ${location(subject.initial)}`))
     }

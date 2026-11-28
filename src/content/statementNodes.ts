@@ -1,7 +1,7 @@
 import { eventActorName, eventStages } from './eventStage'
 import { comparisonFactText, comparisonSetupText } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
-import { isAccumulation, parameterDomain, parameterIds, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
+import { isAccumulation, parameterDomain, parameterIds, type Actor, type GraphSegment, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
 
@@ -12,7 +12,7 @@ export type StatementReference =
   | { kind: 'landmark'; markId: string; field: 'name' | 'coordinate' }
   | { kind: 'stage'; actorId: string; stageId: string; field: 'rate'; absolute?: true }
   | { kind: 'stage'; actorId: string; stageId: string; field: 'start' }
-  | { kind: 'stage'; actorId: string; stageId: string; field: 'graph' }
+  | { kind: 'stage'; actorId: string; stageId: string; field: 'graph'; untilStageId?: string }
   | { kind: 'scene'; field: 'extent' | 'initialStock' }
   | { kind: 'scene'; field: 'current'; absolute?: true }
   | { kind: 'clockStart' }
@@ -106,6 +106,10 @@ function readReference(input: unknown): StatementReference {
     case 'stage': {
       const { field, absolute } = ref
       const stage = { actorId: readId(ref.actorId), stageId: readId(ref.stageId) }
+      if (field === 'graph' && 'untilStageId' in ref) {
+        exactKeys(ref, ['kind', 'actorId', 'stageId', 'field', 'untilStageId'])
+        return {kind, ...stage, field, untilStageId:readId(ref.untilStageId)}
+      }
       if (field === 'rate' && absolute === true) {
         exactKeys(ref, ['kind', 'actorId', 'stageId', 'field', 'absolute'])
         return { kind, ...stage, field, absolute }
@@ -303,6 +307,46 @@ function resolveStageStart(lesson: Lesson, start: Trigger, previous?: Stage): Re
   return distance.status === 'missing' ? distance : { ...distance, text: prefix + ' пройдёт суммарно ' + distance.text }
 }
 
+type GraphStage = Stage & {graph:GraphSegment; start:{kind:'time'; minutes:string}}
+
+function isGraphStage(stage?:Stage): stage is GraphStage {
+  return !!stage?.graph && stage.start.kind === 'time' && typeof stage.start.minutes === 'string'
+}
+
+/** Adjacent graphical stages share one vertex only on the same ordinate axis. */
+export function graphRunEnd(stages:readonly Stage[], first:number):number {
+  let last = first
+  while (last+1 < stages.length) {
+    const left = stages[last], right = stages[last+1]
+    if (!isGraphStage(left) || !isGraphStage(right) || left.graph.quantity !== right.graph.quantity ||
+      q(left.graph.endMinutes).cmp(right.start.minutes) !== 0 || q(left.graph.to).cmp(right.graph.from) !== 0) break
+    last++
+  }
+  return last
+}
+
+function graphRunText(lesson:Lesson, actor:Actor, first:number, untilStageId:string):ResolvedReference {
+  const last = actor.stages.findIndex(stage => stage.id === untilStageId) - 1
+  // A missing endpoint or detached interval needs the author's attention.
+  if (last < first || last > graphRunEnd(actor.stages,first)) return missing
+  const stages = actor.stages.slice(first,last+1)
+  if (!stages.every(isGraphStage)) return missing
+  const start = stages[0]
+  const point = (minutes:string,value:string) => '(' + renderNumber(q(minutes)) + ' мин, ' +
+    renderNumber(q(value)) + ' ' + displayUnit(lesson.scene.unit) + ')'
+  const points = [point(start.start.minutes,start.graph.from), ...stages.map(s => point(s.graph.endMinutes,s.graph.to))]
+  const axis = start.graph.quantity === 'position' ? 'координаты x(t)' : 'пути s(t)'
+  const frame = ['river','lake'].includes(lesson.scene.environment) ? ' относительно берега' : ''
+  const who = actor.glyph === 'cyclist' && actor.name === 'Велосипедист' ? 'велосипедиста' : eventActorName(actor)
+  const text = 'График ' + axis + ' ' + who + frame + ' проходит через точки ' +
+    points.slice(0,-1).join(', ') + ' и ' + points.at(-1) + '. Соседние точки соединены отрезками.'
+  const directions = stages.flatMap(({start,graph}) => graph.direction === undefined ? [] : [
+    'С ' + renderNumber(q(start.minutes)) + ' до ' + renderNumber(q(graph.endMinutes)) +
+    ' мин координата ' + (graph.direction > 0 ? 'возрастает.' : 'убывает.'),
+  ])
+  return resolved([text,...directions].join(' '))
+}
+
 export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): ResolvedReference {
   switch (ref.kind) {
     case 'scene': {
@@ -378,6 +422,7 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       const stage = actor?.stages.find((entry) => entry.id === ref.stageId)
       if (!actor || !stage) return missing
       if (ref.field === 'graph') {
+        if (ref.untilStageId !== undefined) return graphRunText(lesson,actor,actor.stages.indexOf(stage),ref.untilStageId)
         if (!stage.graph || stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string') return missing
         const g = stage.graph
         const unit = displayUnit(lesson.scene.unit)
@@ -420,6 +465,16 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
       else append('Этапы', label + ' — темп', { kind: 'stage', actorId, stageId, field: 'rate' })
       append('Этапы', label + ' — начало', { kind: 'stage', actorId, stageId, field: 'start' })
     })
+    for (let i=0; i<stages.length; i++) {
+      if (!stages[i].graph) continue
+      const end = graphRunEnd(stages,i)
+      const next = stages[end+1]
+      const axis = stages[i].graph?.quantity === 'position' ? 'x(t)' : 's(t)'
+      const label = i === end ? 'этап ' + (i+1) : 'этапы ' + (i+1) + '–' + (end+1)
+      if (next) append('Графики',name + ' · ' + axis + ' · ' + label,
+        {kind:'stage',actorId,stageId:stages[i].id,field:'graph',untilStageId:next.id})
+      i=end
+    }
   }
   append('Сцена', 'Размер сцены', { kind: 'scene', field: 'extent' })
   if (lesson.scene.environment === 'river') append('Сцена', 'Скорость течения', { kind: 'scene', field: 'current' })

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { environments } from '../domain/model'
 import { compileScene } from '../domain/simulation'
+import { generatedStatementNodes } from './generatedStatementNodes'
+import { resolveStatement, resolveStatementReference } from './statementBindings'
 import { decodeLessonFile, encodeLessonFile } from '../library/lessonFile'
 import { createTaskSnapshot, decodeTaskSnapshot } from '../sharing/snapshot'
 import { solve } from '../solver/solve'
@@ -60,6 +62,45 @@ describe('the classroom problem book', () => {
       expect(generateStatement(restored)).toEqual(generateStatement(original))
       expect(solve(restored).answer).toBe('18 км/ч')
     }
+  })
+
+  it('preserves grouped vertex bindings and existing single-stage and handwritten conditions', async () => {
+    const original = lesson('road-graph-cyclist')
+    const rider = original.scene.actors[0]
+    const [first,middle,final] = rider.stages
+    const legacy = resolveStatementReference(original,{kind:'stage',actorId:rider.id,stageId:first.id,field:'graph'})
+    expect(legacy.text).toBe('График x(t) участника «Велосипедист» (координата) — отрезок с вершинами (0 мин, 2 км) и (10 мин, 5 км).')
+    expect(resolveStatement({lesson:original,statementOverride:'Моё условие.'}).text).toBe('Моё условие.')
+
+    const doc = {version:3 as const, lesson:original, statement:{version:1 as const,nodes:generatedStatementNodes(original)}, notes:[]}
+    for (const restored of [decodeLessonFile(JSON.parse(await encodeLessonFile(doc).text())),decodeTaskSnapshot(createTaskSnapshot(doc))]) {
+      expect(resolveStatement(restored).text).toBe(generateStatement(original))
+    }
+    // Inserting a vertex in the final edge retains the original terminal point.
+    const inserted = structuredClone(final)
+    inserted.id = 'return-remaining'
+    inserted.start = {kind:'time',minutes:'25'}
+    inserted.graph!.from = '2'
+    final.graph!.endMinutes = '25'
+    final.graph!.to = '2'
+    rider.stages.splice(3,0,inserted)
+    expect(resolveStatement(doc).text).toContain('(25 мин, 2 км) и (30 мин, −1 км)')
+    delete middle.graph
+    expect(generateStatement(original).match(/График координаты/g)).toHaveLength(2)
+    expect(resolveStatement(doc).missing).toBe(1)
+    middle.graph = {quantity:'distance',from:'3',to:'3',endMinutes:'20'}
+    const mixed = generateStatement(original)
+    expect(mixed.match(/График координаты/g)).toHaveLength(2)
+    expect(mixed.match(/График пути/g)).toHaveLength(1)
+
+    const other = structuredClone(rider)
+    other.id = 'walker'
+    other.name = 'Марина'
+    other.stages = other.stages.map(s => ({...s,id:'walker-'+s.id}))
+    original.scene.actors.push(other)
+    expect(generateStatement(original)).toContain('График пути s(t) участника «Марина»')
+    middle.graph = {quantity:'distance',from:'3',to:'4',endMinutes:'20',direction:-1}
+    expect(generateStatement(original)).toContain('С 10 до 20 мин координата убывает.')
   })
 
   it('follows edited landmark, rate, name, and delayed-start event data', () => {

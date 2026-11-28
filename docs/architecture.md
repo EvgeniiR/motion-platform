@@ -257,6 +257,10 @@ source rules in scene settings. Labeled touch handles and exact input cells edit
 local list of vertices. Apply submits one lesson edit to the existing undo stack.
 The statement, handout and publication preview render the declared segments, including
 their endpoints and units, even when other motion in the scene is undetermined.
+The generated condition lists shared vertices once per contiguous run on one axis.
+A graph reference can bound that run by the first stage and the stage starting at its
+terminal vertex. Inserting a vertex keeps both endpoints linked. A graph reference
+without the terminal boundary continues to describe its single authored stage.
 
 `src/app/App.tsx` connects document edits, workspace views, transport, solution and library.
 `src/app/Workspace.tsx` publishes exact frame changes to the active scene and measurement view.
