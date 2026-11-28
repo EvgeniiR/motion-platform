@@ -1,4 +1,6 @@
 import { ScrollableTable } from '../app/ScrollableTable'
+import { declaredGraphSegments } from '../domain/graphMotion'
+import type { GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { seriesColor } from '../scene/seriesColor'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
@@ -35,6 +37,7 @@ interface Props {
   seedMeasurements?: boolean
   showMeasurements?: boolean
   onRecord?: (observation: Observation) => void
+  onEditGraph?: (choice:GraphChoice) => void
   onObservationsChange?: (observations: GivenObservation[]) => void
 }
 interface Series { id: string; label: string; color: string; index: number; dash?: string }
@@ -76,7 +79,29 @@ function useChartWidth() {
   return {wrapper, width}
 }
 
-interface PointGiven { id: string; seriesId: string; time: Rational; value: Rational }
+interface PointGiven { id: string; seriesId: string; time: Rational; value: Rational; vertex?: boolean }
+interface GivenLine {id:string; series:Series; start:Rational; end:Rational; from:Rational; to:Rational}
+
+function graphFacts(lesson:Lesson, metric:Metric, series:Series[], duration:Rational) {
+  const vertices = new Map<string,PointGiven>()
+  const lines:GivenLine[] = []
+  if (metric === 'position' || metric === 'distance') {
+    for (const item of series) for (const {stageId, minutes, graph} of declaredGraphSegments(lesson,item.id,metric)) {
+      const start = q(minutes), end = q(graph.endMinutes), from = q(graph.from), to = q(graph.to)
+      for (const [time,value] of [[start,from],[end,to]]) {
+        if (time.cmp(duration) > 0) continue
+        const id = JSON.stringify([item.id,time.toString()])
+        vertices.set(id,{id,seriesId:item.id,time,value,vertex:true})
+      }
+      if (start.cmp(duration) < 0) {
+        const right = end.cmp(duration) > 0 ? duration : end
+        const last = from.add(to.sub(from).mul(right.sub(start)).div(end.sub(start)))
+        lines.push({id:stageId,series:item,start,end:right,from,to:last})
+      }
+    }
+  }
+  return {vertices:[...vertices.values()],lines}
+}
 
 function pointsForMetric(givens: readonly GivenObservation[], metric: Metric, series: Series[], duration: Rational) {
   return givens.flatMap<PointGiven>(given => {
@@ -102,7 +127,7 @@ interface PlotData {
   xTicks: Rational[]
 }
 
-const ChartPaper = memo(function ChartPaper({plot, series, points}: {plot: PlotData; series: Series[]; points: PointGiven[]}) {
+const ChartPaper = memo(function ChartPaper({plot, series, points, lines}: {plot: PlotData; series: Series[]; points: PointGiven[]; lines:GivenLine[]}) {
   return <>
     {plot.yTicks.map(tick => <g key={tick.toString()} className="mv-grid">
       <line x1={plot.left} y1={plot.y(tick)} x2={plot.right} y2={plot.y(tick)} className={tick.cmp(0) === 0 ? 'mv-zero' : undefined} />
@@ -117,11 +142,15 @@ const ChartPaper = memo(function ChartPaper({plot, series, points}: {plot: PlotD
         strokeWidth={2.7} strokeDasharray={series[i].dash} strokeLinejoin="round" strokeLinecap="round" />
       <path d={path} fill="none" stroke="transparent" strokeWidth="16"/>
     </g>)}
-    {points.map(point => <g key={point.id} data-given={point.id} data-series={point.seriesId}
+    {lines.map(line => <line key={line.id} data-series={line.series.id} data-graph-stage={line.id}
+      x1={plot.x(line.start)} x2={plot.x(line.end)} y1={plot.y(line.from)} y2={plot.y(line.to)}
+      stroke={line.series.color} strokeWidth="3" strokeDasharray="9 4"/>)}
+    {points.map(point => <g key={(point.vertex ? 'vertex:' : 'point:') + point.id} data-given={point.vertex ? undefined : point.id} data-graph-vertex={point.vertex ? point.id : undefined} data-series={point.seriesId}
       transform={`translate(${plot.x(point.time)} ${plot.y(point.value)})`}>
-      <circle r={11 * plot.labelScale} fill="transparent" />
-      <path transform={`scale(${plot.labelScale})`} d="M0 -8 8 0 0 8 -8 0Z" fill="var(--surface)" stroke="var(--notice-ink)" strokeWidth="2"/>
-      <title>{'Дано · ' + exact(point.time) + ' мин · ' + exact(point.value)}</title>
+      <circle r={point.vertex ? 18 : 11 * plot.labelScale} fill="transparent" />
+      {point.vertex ? <circle r={5 * plot.labelScale} fill="var(--surface)" stroke="var(--teal)" strokeWidth="2.5"/> :
+        <path transform={`scale(${plot.labelScale})`} d="M0 -8 8 0 0 8 -8 0Z" fill="var(--surface)" stroke="var(--notice-ink)" strokeWidth="2"/>}
+      <title>{(point.vertex ? 'Вершина · ' : 'Дано · ') + exact(point.time) + ' мин · ' + exact(point.value)}</title>
     </g>)}
   </>
 })
@@ -135,7 +164,7 @@ interface DataProps {
   points: PointGiven[]
   onSelect: (id: string) => void
 }
-function Chart({simulation, metric, series, frame, onSeek, points, onSelect, showMeasurements, playing}: DataProps & {showMeasurements: boolean; playing:boolean}) {
+function Chart({simulation, metric, series, frame, onSeek, points, onSelect, showMeasurements, playing, lines}: DataProps & {showMeasurements: boolean; playing:boolean; lines:GivenLine[]}) {
   const timeScale = useMemo(() => readingScale(simulation.duration), [simulation.duration])
   const {wrapper, width} = useChartWidth()
   const labelScale = useDisplayLabelScale()
@@ -143,7 +172,7 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
   const knotFrames = useMemo(() => showMeasurements ? simulation.knots.map(time => simulation.stateAt(time)) : [], [simulation, showMeasurements])
   const plot = useMemo<PlotData>(() => {
     const values = knotFrames.length ? series.map(item => knotFrames.map(sample => seriesValue(sample, metric, item))) : []
-    const scale = chartScale([...values.flat(), ...points.map(point => point.value)])
+    const scale = chartScale([...values.flat(), ...points.map(point => point.value), ...lines.flatMap(l => [l.from,l.to])])
     const left = Math.min(width / 3, Math.max(40, ...scale.ticks.map(t => (compact(t).length * 8 + 13) * labelScale)))
     const right = width - Math.min(width / 4, Math.max(18, compact(simulation.duration).length * 4 * labelScale))
     const x = (time: Rational) => left + time.div(simulation.duration).toNumber() * (right - left)
@@ -158,7 +187,7 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
     const divisions = Math.max(2, Math.min(5, Math.floor((right - left) / (57 * labelScale))))
     const xTicks = rulerTicks({start: q(0), end: simulation.duration}, divisions)
     return {strokePaths, x, y, left, right, top, bottom, labelScale, yTicks: scale.ticks, xTicks}
-  }, [width, series, metric, knotFrames, simulation, points, labelScale, top, bottom])
+  }, [width, series, metric, knotFrames, simulation, points, lines, labelScale, top, bottom])
   function scrub(event: PointerEvent<SVGSVGElement>) {
     const bounds = event.currentTarget.getBoundingClientRect()
     const local = (event.clientX - bounds.left) / bounds.width * width
@@ -188,14 +217,22 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
         const seriesId = target.closest('[data-series]')?.getAttribute('data-series')
         if (seriesId) onSelect(seriesId)
         const givenId = target.closest('[data-given]')?.getAttribute('data-given')
-        const given = givenId && points.find(p => p.id === givenId)
+        const vertexId = target.closest('[data-graph-vertex]')?.getAttribute('data-graph-vertex')
+        const given = points.find(p => p.seriesId === seriesId && p.id === (p.vertex ? vertexId : givenId))
         if (given) { onSeek(given.time); return }
+        if (showMeasurements && seriesId) {
+          const box = e.currentTarget.getBoundingClientRect()
+          const x = (e.clientX-box.left)*width/box.width
+          const nearest = simulation.events.filter(event => event.actorId === seriesId && Math.abs(plot.x(event.time)-x) <= 10)
+            .sort((a,b) => Math.abs(plot.x(a.time)-x)-Math.abs(plot.x(b.time)-x))[0]
+          if (nearest) {onSeek(nearest.time); return}
+        }
         e.currentTarget.setPointerCapture(e.pointerId)
         scrub(e)
       }}
       onPointerMove={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e)}}
       onPointerUp={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)}}>
-      <ChartPaper plot={plot} series={series} points={points} />
+      <ChartPaper plot={plot} series={series} points={points} lines={lines} />
       <line x1={cursor} x2={cursor} y1={top - 6} y2={bottom + 2} className="mv-cursor" pointerEvents="none" />
       {showMeasurements && series.map(item => <circle key={item.id} cx={cursor} cy={plot.y(seriesValue(frame,metric,item))}
         r={4 * labelScale} fill={item.color} stroke="var(--surface)" strokeWidth="1.5" pointerEvents="none" />)}
@@ -213,7 +250,7 @@ const TimeRow = memo(function TimeRow({sample, series, metric, onSeek, onSelect,
       const givens = points.filter(point => point.seriesId === item.id && point.time.cmp(sample.time) === 0)
       return <td key={item.id} data-series={item.id} data-quantity={metric} title={reading.toString()} onClick={() => onSelect(item.id)}>
         {exact(reading)}
-        {givens.map(point => <small className="mv-table-given" key={point.id}>◇ Дано {exact(point.value)}</small>)}
+        {givens.map(point => <small className="mv-table-given" key={(point.vertex ? 'v:' : 'p:')+point.id}>{point.vertex ? '○ Вершина' : '◇ Дано'} {exact(point.value)}</small>)}
       </td>
     })}
   </tr>
@@ -260,7 +297,7 @@ export default function Views(props: Props) {
   return <MeasurementView key={props.lesson.id + '/' + props.lesson.scene.environment} {...props} />
 }
 
-function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onRecord, onObservationsChange, showMeasurements = true, relative = false, seedMeasurements = true}: Props) {
+function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, relative = false, seedMeasurements = true}: Props) {
   const hasStock = isAccumulation(lesson.scene.environment)
   const hasTrain = lesson.scene.actors.some(actor => isMeasuredTrain(lesson.scene.environment, actor))
   const initialMetric: Metric = hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
@@ -276,9 +313,14 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
     if (metric === 'leftEnd' && !isMeasuredTrain(lesson.scene.environment, actor)) return []
     return [{id: actor.id, label: actor.name, color: seriesColor(actor.color), index, dash: dashStyles[index % dashStyles.length]}]
   }), [lesson.scene.actors, lesson.scene.environment, metric])
-  const points = useMemo(() => pointsForMetric(lesson.observations ?? [], metric, series, simulation.duration),
+  const facts = useMemo(() => graphFacts(lesson,metric,series,simulation.duration),[lesson,metric,series,simulation.duration])
+  const isolated = useMemo(() => pointsForMetric(lesson.observations ?? [], metric, series, simulation.duration),
     [lesson.observations, metric, series, simulation.duration])
+  const points = useMemo(() => [...facts.vertices,...isolated],[facts,isolated])
   const selected = series.find(s => s.id === selectedId) ?? series[0]
+  const actorEvents = useMemo(() => simulation.events.filter(event => event.actorId === selected?.id).reverse(), [simulation,selected])
+  const active = showMeasurements ? actorEvents.find(event => event.time.cmp(frame.time) <= 0) : undefined
+  const stageOrdinal = active && lesson.scene.actors.find(a => a.id === active.actorId)?.stages.findIndex(s => s.id === active.stageId)
   const liveScale = useMemo(() => {
     if (!selected || !showMeasurements) return readingScale(q(1))
     const span = simulation.knots.reduce((largest, time) => {
@@ -303,10 +345,10 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
       {metrics.map(value => <option key={value} value={value}>{metricLabel(value, lesson, relative)}</option>)}</select><span>{unit}</span></label>
       <span className="mv-axis-label">Время, мин</span></div>
     {!showMeasurements && !points.length && <p className="mv-empty">Для этой величины пока нет данных из условия.</p>}
-    {mode === 'graph' ? <Chart playing={playing} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
+    {mode === 'graph' ? <Chart playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
       : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />
       : <ReadingsTable playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
-    {points.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>━ Модель</span>}<span>◇ Дано</span></div>}
+    {points.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>━ Модель</span>}{facts.lines.length > 0 && <span>○ Ломаная из условия</span>}{isolated.length > 0 && <span>◇ Дано</span>}</div>}
     {showMeasurements && <div className="mv-legend" aria-label="Измерения в текущий момент">
       {series.map(item => <button type="button" key={item.id} className="mv-reading" aria-pressed={item.id === selected?.id}
         onClick={() => setSelectedId(item.id)} data-series={item.id} data-quantity={metric}
@@ -318,6 +360,10 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
         </strong>}
       </button>)}
       {onRecord && selected && <button type="button" className="mv-action mv-record" onClick={record}>Записать наблюдение</button>}
+    </div>}
+    {onEditGraph && selected && (metric === 'position' || metric === 'distance') && <div className="mv-author-graph">
+      {stageOrdinal !== undefined && stageOrdinal >= 0 && <span>{selected.label} · этап {stageOrdinal+1}</span>}
+      <button type="button" className="mv-action" onClick={() => onEditGraph({actorId:selected.id,quantity:metric,stageId:active?.stageId})}>Задать ломаной</button>
     </div>}
     {onObservationsChange && metric !== 'rate' && <ObservationEditor lesson={lesson} mode={mode} seed={seed} onChange={onObservationsChange} />}
   </section>

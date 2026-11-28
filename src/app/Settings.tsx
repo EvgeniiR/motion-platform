@@ -14,6 +14,8 @@ import { EventFactFields } from './EventFactFields'
 import { PreparationPreview } from './PreparationPreview'
 import { addStandardClock, ClockStartField } from './ClockFields'
 import { environmentLabels, newId } from './labels'
+import { GraphStageEditor, type GraphChoice } from '../graphAuthoring/GraphStageEditor'
+import { projectGraphMotion } from '../domain/graphSegment'
 import { QuestionFields } from './QuestionFields'
 import { Dialog, Icon } from './ui'
 import { ParameterDomainFields, RelationFields } from './RelationFields'
@@ -39,6 +41,7 @@ export function blankLesson(): Lesson {
 export function Settings({ lesson, initialActor, initialSection, initialParameter, initialDestination, isNew, authoredStatement, onClose, onApply }: {
   lesson: Lesson; initialActor?: string; initialSection?: Section; initialParameter?: string; initialDestination?: Destination; isNew?: boolean; authoredStatement?: Omit<StatementSource, 'lesson'>; onClose: () => void; onApply: (value: Lesson) => void
 }) {
+  const [graphEdit,setGraphEdit] = useState<GraphChoice>()
   const [draft, setDraft] = useState(() => structuredClone(lesson))
   const beforeComparison = useRef<Lesson>(undefined)
   const [section, setSection] = useState<Section>(initialDestination?.section ?? (initialActor ? 'Участники' : initialSection ?? 'Сцена'))
@@ -90,7 +93,8 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
       try { validateLesson(next) } catch (err) { if (err instanceof DomainError && err.code === 'unit') message = describeDomainError(err) }
       setUnitNotice(message)
     }
-    setDraft(next)
+    try { setDraft(projectGraphMotion(next)) }
+    catch { setDraft(next) } // Incomplete draft fields stay editable until Apply.
     setError('')
   }
   function editActor(edit: (a: Actor) => void) {
@@ -132,8 +136,9 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
     const incomplete = form.current?.querySelector<HTMLInputElement>('input[data-transient]:invalid')
     if (incomplete) { incomplete.reportValidity(); return }
     try {
-      compileScene(draft)
-      onApply(draft)
+      const next = projectGraphMotion(draft)
+      compileScene(next)
+      onApply(next)
     } catch (err) {
       if (err instanceof LessonStorageError) { setError(storageErrorMessage(err)); return }
       const destination = errorDestination(err, draft)
@@ -141,7 +146,10 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
       setError(describeDomainError(err))
     }
   }
-  const planActors = <ActorPlan draft={draft} actor={actor} select={setActorId} edit={editActor}
+  const planActors = <ActorPlan draft={draft} actor={actor} select={setActorId} edit={editActor} editGraph={choice => {
+      try { compileScene(draft); setGraphEdit(choice) }
+      catch (err) {setError(describeDomainError(err))}
+    }}
     add={() => {
       const nextActor = createActor(scene.environment, scene.actors.length)
       update(n => n.scene.actors.push(nextActor))
@@ -218,7 +226,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
               scene.actors.length > 0 && <section className="aw-plan-block"><h4>{participantHeading(scene.environment)}</h4>
                 <div className="aw-roster">{scene.actors.map(a => <button type="button" key={a.id}
                   onClick={() => navigate({section:'Участники', actor:a.id, path:a.id + '.name'})}>
-                  <strong>{a.name}</strong><small>{a.stages[0] && formulaText(a.stages[0].rate, draft.parameters) + ' ' + displayUnit(units.rate) + ' · '}этапов: {a.stages.length}</small><Icon name="edit" size={16}/></button>)}</div>
+                  <strong>{a.name}</strong><small>{a.stages[0]?.graph ? 'Ломаная · ' : a.stages[0] && formulaText(a.stages[0].rate, draft.parameters) + ' ' + displayUnit(units.rate) + ' · '}этапов: {a.stages.length}</small><Icon name="edit" size={16}/></button>)}</div>
               </section>}
             <details className="aw-details"><summary>Окружение, единицы и время показа</summary>
               <div className="wb-fields">
@@ -300,5 +308,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
           onClick={() => setPreviewOpen(!previewOpen)}>{previewOpen ? 'К полям' : 'Условие'}</button>}
         <button type="button" className="wb-secondary" onClick={onClose}>Отмена</button>{!pickingSubject && <button className="wb-primary" type="submit">Применить</button>}</div></div>
     </form></QuantityContext.Provider>
+    {graphEdit && <GraphStageEditor lesson={draft} initial={graphEdit} close={() => setGraphEdit(undefined)}
+      openSource={source => {setGraphEdit(undefined); navigate(source)}} apply={next => {setDraft(next); setError(''); setGraphEdit(undefined)}}/>}
   </Dialog>
 }

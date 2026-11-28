@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { environments } from '../domain/model'
 import { compileScene } from '../domain/simulation'
+import { decodeLessonFile, encodeLessonFile } from '../library/lessonFile'
+import { createTaskSnapshot, decodeTaskSnapshot } from '../sharing/snapshot'
 import { solve } from '../solver/solve'
 import { catalog, generateStatement } from './catalog'
 
@@ -18,6 +20,7 @@ describe('the classroom problem book', () => {
   })
 
   it.each([
+    ['road-graph-cyclist', '18 км/ч'],
     ['cyclist-pursuit', '90 мин от начала, на отметке 18 км'],
     ['tank-valves', '7,5 мин от начала'],
     ['shared-order', '336 мин от начала'],
@@ -44,6 +47,19 @@ describe('the classroom problem book', () => {
     const task = lesson(id)
     expect(() => compileScene(task)).not.toThrow()
     expect(solve(task)).toMatchObject({ status: 'solved', answer })
+  })
+
+  it('restores the graphic cycling problem and vertex-derived answer from a file and a public copy', async () => {
+    const original = lesson('road-graph-cyclist')
+    const doc = {version:2 as const, lesson:original, notes:[]}
+    const file = decodeLessonFile(JSON.parse(await encodeLessonFile(doc).text())).lesson
+    const snapshot = decodeTaskSnapshot(JSON.parse(JSON.stringify(createTaskSnapshot(doc)))).lesson
+    for (const restored of [file,snapshot]) {
+      expect(restored.scene.actors[0].stages).toEqual(original.scene.actors[0].stages)
+      expect(restored.question).toEqual(original.question)
+      expect(generateStatement(restored)).toEqual(generateStatement(original))
+      expect(solve(restored).answer).toBe('18 км/ч')
+    }
   })
 
   it('follows edited landmark, rate, name, and delayed-start event data', () => {

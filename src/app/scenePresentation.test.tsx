@@ -65,7 +65,7 @@ it('puts the worked solution action beside the statement and keeps the answer fo
   const source = lesson('train-length-observation')
   const ignore = () => {}
   const html = renderToStaticMarkup(<Workspace doc={{version:2, lesson:source, notes:[]}} paused={false}
-    editActor={ignore} editStatement={ignore} editValues={ignore} changeLesson={ignore}
+    editSource={ignore} editActor={ignore} editStatement={ignore} editValues={ignore} changeLesson={ignore}
     changeNotes={ignore} changeObservations={ignore} notify={ignore}/>)
   expect(html).toContain('data-scene-basis="absolute"')
   expect(html.indexOf('Разобрать задачу')).toBeGreaterThan(0)

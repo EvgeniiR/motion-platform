@@ -8,7 +8,8 @@ Open a built-in lesson or create a scene with your own participants, landmarks, 
 question. Edit route landmarks in the scene or enter exact coordinates. Linked settings show
 where a quantity is used and edit its original value. The statement follows those givens.
 The animation, graph and table share a time cursor. Graph and table observations can become
-givens.
+givens. In **График** or **Таблица**, choose **Задать ломаной** to state a motion law from
+exact vertices. The condition includes its graph, and the class can find a speed from its slope.
 
 Open the complete worked solution from the statement, or use **По шагам** to discuss
 one step at a time and reveal the answer when the class is ready. A step can take the scene

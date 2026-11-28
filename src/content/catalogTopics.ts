@@ -34,6 +34,7 @@ const topicsByLesson: Readonly<Partial<Record<string, readonly MathTopicId[]>>> 
   'river-raft-meeting': ['math:opposite', 'math:current'],
   'lake-return-stop': ['math:stages'],
   'tank-fill-and-drain': ['math:rates', 'math:stages'],
+  'road-graph-cyclist': ['math:route', 'math:stages', 'math:inference'],
   'road-second-checkpoint': ['math:route', 'math:stages'],
   'river-current-from-return': ['math:current', 'math:stages', 'math:inference', 'math:route'],
   'river-boat-from-raft': ['math:current', 'math:inference', 'math:route'],

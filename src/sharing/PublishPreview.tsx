@@ -1,3 +1,4 @@
+import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { IllustrationNotice } from '../app/RelationFields';
 import { SceneBasis } from '../app/SceneBasis';
@@ -161,6 +162,7 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
                 {review.statement.missing > 0 && (
                   <p className="publish-access">В условии остались недоступные ссылки на настройки.</p>
                 )}
+                <GivenMotionFigures lesson={review.snapshot.lesson}/>
                 <p className="publish-statement">{review.statement.text}</p>
                 {review.snapshot.lesson.scene.actors.length > 0 && <PublicScene lesson={review.snapshot.lesson} />}
                 {review.snapshot.lesson.parameters.some(({ given }) => given) && (

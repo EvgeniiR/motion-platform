@@ -1,3 +1,4 @@
+import type { GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { useState } from 'react'
 import type { Actor, Environment, Glyph, Lesson, Scalar, Stage, Trigger } from '../domain/model'
 import { isAccumulation } from '../domain/model'
@@ -36,9 +37,10 @@ interface ActorPlanProps {
   remove: () => void
   edit: (change: (actor: Actor) => void) => void
   focusField: (path: string) => void
+  editGraph:(choice:GraphChoice) => void
 }
 
-export function ActorPlan({draft, actor, select, add, remove, edit, focusField}: ActorPlanProps) {
+export function ActorPlan({draft, actor, select, add, remove, edit, focusField, editGraph}: ActorPlanProps) {
   const scene = draft.scene
   const env = scene.environment
   const stock = isAccumulation(env)
@@ -64,7 +66,13 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField}:
     edit(a => a.stages.splice(index + 1, 0, stop, resume))
     focusField(stop.id + '.start')
   }
-  const position = actor && scalar(actor.id + '.initial', 'Начальное положение, ' + displayUnit(units.quantity), actor.initial, units.quantity, v => edit(a => { a.initial = v }))
+  const firstStage = actor?.stages[0]
+  const initialGraph = firstStage?.graph?.quantity === 'position' && typeof actor?.initial === 'string'
+  const position = actor && initialGraph && firstStage ? <div className="wb-field" data-field={actor.id+'.initial'}>
+    <span>Начальное положение, {displayUnit(units.quantity)}</span>
+    <button type="button" className="wb-secondary" onClick={() => editGraph({actorId:actor.id,stageId:firstStage.id,quantity:'position'})}>
+      {firstStage.graph!.from} · Первая вершина графика</button>
+    </div> : actor && scalar(actor.id + '.initial', 'Начальное положение, ' + displayUnit(units.quantity), actor.initial, units.quantity, v => edit(a => { a.initial = v }))
   return <div className="aw-actor-plan">
     <div className="aw-participants">
       {choices.length > 1 && <Choice label="Выбранный участник" value={actor?.id ?? ''} options={choices} set={select}/>}
@@ -76,7 +84,7 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField}:
         {!stock && position}
         {(actor.glyph === 'train' || actor.length !== undefined) && scalar(actor.id + '.length', 'Длина участника, ' + displayUnit(units.quantity), actor.length ?? '0', units.quantity, v => edit(a => { a.length = v }))}
       </div>
-      {actor.stages.map((s,i) => <StageFields key={s.id} {...{s, i, actor, draft, edit, rateName, changeAction, addTimedStop}}/>)}
+      {actor.stages.map((s,i) => <StageFields key={s.id} {...{s, i, actor, draft, edit, rateName, changeAction, addTimedStop, editGraph}}/>)}
       <div className="wb-actions"><button type="button" className="wb-secondary" onClick={() => addStage(false)}><Icon name="plus"/>{changeAction}</button>
         <button type="button" className="wb-secondary" onClick={() => addStage(true)}>{pauseAction}</button>
         {actor.stages.length > 0 && <button type="button" className="wb-secondary" onClick={() => addTimedStop(actor.stages.length - 1)}>{stock ? 'Перерыв на время' : 'Остановка на время'}</button>}
@@ -94,8 +102,8 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField}:
 }
 
 
-function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimedStop}: {
-  s: Stage; i: number; actor: Actor; draft: Lesson; edit: ActorPlanProps['edit']; rateName: string; changeAction: string; addTimedStop: (index: number) => void
+function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimedStop, editGraph}: {
+  editGraph:ActorPlanProps['editGraph']; s: Stage; i: number; actor: Actor; draft: Lesson; edit: ActorPlanProps['edit']; rateName: string; changeAction: string; addTimedStop: (index: number) => void
 }) {
   const scene = draft.scene
   const env = scene.environment
@@ -111,6 +119,16 @@ function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimed
   const [hideRate] = useState(i > 0 && s.rate === '0')
   const label = s.rate === '0' ? (env === 'tank' ? 'Закрытие трубы' : env === 'work' ? 'Перерыв' : water && !s.docked ? 'Дрейф' : 'Остановка') :
     i === 0 ? (env === 'tank' ? 'Подача или слив воды' : env === 'work' ? 'Начало работы' : 'Начало движения') : changeAction
+  if (s.graph && tr.kind === 'time' && typeof tr.minutes === 'string') {
+    const graph = s.graph
+    const source = () => editGraph({actorId:actor.id,stageId:s.id,quantity:graph.quantity})
+    return <fieldset className="aw-stage"><legend>Этап {i+1} · Участок ломаной</legend>
+      <div data-field={s.id+'.start'}><span data-field={s.id+'.minutes'}>{tr.minutes}–{graph.endMinutes} мин</span>
+        <p>{graph.quantity === 'position' ? 'Координата' : 'Путь'}: {graph.from} → {graph.to} {displayUnit(units.quantity)}</p></div>
+      <div className="wb-actions" data-field={s.id+'.rate'}><button type="button" className="wb-secondary" onClick={source}>Изменить вершины</button>
+        <button type="button" className="wb-text" onClick={() => edit(a => {delete a.stages[i].graph})}>Задать скоростью</button></div>
+    </fieldset>
+  }
   function changeTrigger(value: Trigger) { edit(a => { a.stages[i].start = value }) }
   const trigger = <Choice path={s.id + '.start'} label="Начало этапа" value={tr.kind} options={Object.entries(triggerNames).filter(([kind]) => i > 0 || kind !== 'afterPrevious')} set={v => {
     if (v === 'time') changeTrigger({kind:'time', minutes:'0'})

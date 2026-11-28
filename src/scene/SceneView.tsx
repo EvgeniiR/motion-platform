@@ -27,6 +27,7 @@ interface SceneViewProps {
   schematic: boolean;
   landmarkEdit?: EditLandmarks;
   relative?: boolean;
+  hiddenRateActor?: string;
   onSelectActor?: (id: string) => void;
   proofMoment?: ProofMoment;
 }
@@ -63,13 +64,14 @@ export default function SceneView(props: SceneViewProps) {
         const position = state.position;
         const value = props.playing ? '' : pausedReading(position)+' '+unit;
         const amount = env==='tank' ? (state.rate.cmp(0)===0 ? 'кран закрыт' : 'кран открыт') : value;
-        const rate = pausedReading(state.rate)+' '+rateUnit;
+        const hideRate = props.hiddenRateActor === actor.id;
+        const rate = hideRate ? '' : pausedReading(state.rate)+' '+rateUnit;
         const content = <>
           <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:seriesColor(actor.color)}} aria-hidden="true"/>
           <span className="mp-scene-name">{actor.name}</span>
-          <span className="mp-scene-value" title={props.playing ? undefined : position.toString()+' '+unit}>{(!props.playing || env==='tank') && <>{amount} · </>}{rate}</span>
+          <span className="mp-scene-value" title={props.playing ? undefined : position.toString()+' '+unit}>{(!props.playing || env==='tank') && <>{amount}{rate && ' · '}</>}{rate}</span>
         </>;
-        const metadata = { 'data-actor-id':actor.id, 'data-position': state.position.toString(), 'data-distance':state.distance.toString(), 'data-rate':state.rate.toString() };
+        const metadata = { 'data-actor-id':actor.id, 'data-position': state.position.toString(), 'data-distance':state.distance.toString(), 'data-rate':hideRate ? undefined : state.rate.toString() };
         return onSelectActor ? <button type="button" key={actor.id} {...metadata} aria-label={'Выбрать: '+actor.name} className="mp-scene-legend-item" onClick={() => onSelectActor(actor.id)}>{content}</button> : <span key={actor.id} {...metadata} className="mp-scene-legend-item">{content}</span>;
       })}
     </div>;

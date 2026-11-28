@@ -535,6 +535,22 @@ export const catalog: readonly Lesson[] = [
     question: { kind: 'separation', firstId: 'raft', secondId: 'boat', minutes: ref('reading') },
   },
   {
+    id: 'road-graph-cyclist', title: 'Скорость велосипедиста по графику', parameters: [],
+    scene: {
+      environment: 'road', unit: 'km', period: 'hour', extent: '7', duration: '30', landmarks: [],
+      actors: [{
+        id: 'rider', name: 'Велосипедист', glyph: 'cyclist', color: teal, initial: '2',
+        stages: [
+          {id:'out', start:time(), rate:'18', graph:{quantity:'position',from:'2',to:'5',endMinutes:'10'}},
+          {id:'rest', start:time('10'), rate:'0', graph:{quantity:'position',from:'5',to:'5',endMinutes:'20'}},
+          {id:'back', start:time('20'), rate:'-36', graph:{quantity:'position',from:'5',to:'-1',endMinutes:'30'}},
+          {id:'finish', start:time('30'), rate:'0'},
+        ],
+      }],
+    },
+    question: {kind:'graphSpeed', actorId:'rider', stageId:'out'},
+  },
+  {
     id: 'river-current-from-return', title: 'Скорость течения по времени рейса',
     parameters: [
       { ...parameter('current', 'c', '2', 'km/h', false), domain: {min: '0'} },

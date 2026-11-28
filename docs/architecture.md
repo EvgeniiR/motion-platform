@@ -249,6 +249,13 @@ time and value. Teachers can enter, edit and remove stated coordinates, train le
 distances or stock values through `src/observations/ObservationEditor.tsx`.
 `src/observations/equations.ts` feeds supported givens into the solver's affine equations.
 
+The normal graph and table open `src/graphAuthoring/GraphStageEditor.tsx` for the selected
+participant. It queries the authored lesson for editable stage spans and links to protected
+source rules in scene settings. Labeled touch handles and exact input cells edit the same
+local list of vertices. Apply submits one lesson edit to the existing undo stack.
+The statement, handout and publication preview render the declared segments, including
+their endpoints and units, even when other motion in the scene is undetermined.
+
 `src/app/App.tsx` connects document edits, workspace views, transport, solution and library.
 `src/app/Workspace.tsx` publishes exact frame changes to the active scene and measurement view.
 The active graph, measurement table or student notebook takes the main working area. Large boards keep the scene alongside it. Opening the scene from a tool keeps the same mounted editor and transport, including the current selection and exact cursor. Wide tables scroll inside their labeled region.

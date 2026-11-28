@@ -4,7 +4,7 @@ import { Choice, Field, ScalarField } from './Fields'
 import { ParameterTargetField } from './RelationFields'
 
 const questionNames: Record<Question['kind'], string> = {
-  graphSpeed: 'Скорость на участке графика',
+  graphSpeed:'Скорость на участке ломаной',
   trainPassage: 'Полный проход поезда',
   arrival: 'Прибытие или возвращение к отметке', distance: 'Пройденный путь к заданному моменту',
   separation: 'Расстояние между участниками в заданный момент',
@@ -41,6 +41,8 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
   const markChoices = marks.map((mark): [string, string] => [mark.id, mark.label])
   const linear = isLinearRoute(draft.scene.environment)
   const cyclic = isCyclic(draft.scene.environment)
+  const graphStages = draft.scene.actors.flatMap(actor => actor.stages.flatMap((stage,i) => stage.graph
+    ? [{actorId:actor.id, stageId:stage.id, label:actor.name+' · этап '+(i+1)}] : []))
   const previouslySelected = 'actorId' in q ? q.actorId : 'firstId' in q ? q.firstId : selectedActorId
   const first = actors.find(([id]) => id === previouslySelected)?.[0] ?? actors[0]?.[0] ?? ''
   const partners = actors.filter(([id]) => id !== first)
@@ -54,6 +56,10 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     ? (angle ? 'Меньший угол' : 'Длина меньшей дуги')
     : 'Расстояние между участниками'
   function defaultQuestion(kind: string) {
+    if (kind === 'graphSpeed') {
+      const chosen = graphStages.find(s => s.actorId === first) ?? graphStages[0]
+      if (chosen) set({kind,actorId:chosen.actorId,stageId:chosen.stageId})
+    }
     if (kind === 'parameter') set({kind, paramId: (draft.parameters.find(p => !p.given) ?? draft.parameters[0])?.id ?? ''})
     if (kind === 'custom') set({kind, text:''})
     if (kind === 'position') set({kind, actorId:first, minutes:'minutes' in q ? q.minutes : '0'})
@@ -78,6 +84,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     if (kind === q.kind || kind === 'custom' || kind === 'parameter') return true
     if (kind === 'stockTarget') return stock
     if (stock) return false
+    if (kind === 'graphSpeed') return graphStages.length > 0
     if (kind === 'trainPassage') return rail
     if (['arrival','distance','separation'].includes(kind)) return linear
     return true
@@ -87,6 +94,11 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     <Choice label="Что найти" value={q.kind} set={defaultQuestion} options={Object.entries(questionNames)
       .filter(([kind]) => available(kind))
       .map(([id, name]) => [id, linear && id === 'firstCoincidence' ? 'Момент встречи или заданного расстояния' : id === 'stockTarget' ? (draft.scene.environment === 'tank' ? 'Время до нужного объёма' : 'Время на заданную работу') : name])}/>
+    {q.kind === 'graphSpeed' && <Choice path="question.stageId" label="Участок ломаной" value={q.stageId}
+      options={graphStages.map(s => [s.stageId,s.label])} set={stageId => {
+        const chosen = graphStages.find(s => s.stageId === stageId)
+        if (chosen) set({...q,actorId:chosen.actorId,stageId})
+      }}/>}
     {q.kind === 'parameter' && <ParameterTargetField lesson={draft} value={q.paramId} set={paramId => set({...q, paramId})}/>}
     {q.kind === 'custom' && <Field label="Текст вопроса"><textarea rows={3} value={q.text} onChange={e => set({...q,text:e.target.value})}/></Field>}
     {(q.kind === 'position' || q.kind === 'distance' || q.kind === 'arrival') && <Choice path="question.actorId" label="Участник" value={q.actorId} options={actors} set={v => set({...q,actorId:v})}/>}

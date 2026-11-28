@@ -49,3 +49,7 @@
 .mv-table thead th { white-space: normal; overflow-wrap: anywhere; min-width: 6.5em; }
 .mv-table thead th:first-child { min-width: 5em; }
 .mv-heading, .mv-metric { min-width: 0; flex-wrap: wrap; }
+
+.mv-author-graph { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: .6rem; }
+.mv-author-graph span { color: var(--muted); font-size: .875rem; }
+.mv-author-graph .mv-action { min-height: max(48px,var(--display-control-size)); color: var(--teal); }

@@ -1,3 +1,4 @@
+import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { Fragment } from 'react'
 import { resolveStatement, resolveStatementReference } from '../content/statementBindings'
 import type { LessonDocument } from '../library/storage'
@@ -33,6 +34,7 @@ export function Statement({doc, edit}: {doc: LessonDocument; edit: () => void}) 
         return <span key={node.id} className="sa-chip" data-reference-id={node.id} data-status={part.status}
           title={part.status === 'missing' ? 'Источник отсутствует' : part.status === 'unknown' ? 'Значение не задано в условии' : 'Связано с настройками сцены'}>{part.text}</span>
       })}</p> : paragraphs.map((p,i) => <p key={i}>{p}</p>)}
+      <GivenMotionFigures lesson={doc.lesson}/>
       {question && <div className="wb-question"><strong>Вопрос</strong><p>{question}</p></div>}
     </div>
   </div>

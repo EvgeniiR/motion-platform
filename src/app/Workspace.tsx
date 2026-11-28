@@ -10,7 +10,8 @@ import type { LessonDocument, NotebookStep } from '../library/storage'
 import SceneView from '../scene/SceneView'
 import Timeline, { type TimelineHandle } from '../timeline/Timeline'
 import Views from '../timeline/Views'
-import { quantityCardLabel } from './authoringNavigation'
+import { GraphStageEditor, type GraphChoice } from '../graphAuthoring/GraphStageEditor'
+import { quantityCardLabel, type Destination } from './authoringNavigation'
 import { IllustrationNotice } from './RelationFields'
 import { Notebook, useAutomaticSolution } from './Notebook'
 import { ClassroomProof } from './ClassroomProof'
@@ -42,12 +43,15 @@ function frameStore(simulation: Simulation) {
 }
 type Store = ReturnType<typeof frameStore>
 
-const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, onSelectActor, landmarkEdit, relative, proofMoment}: {
+const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, onSelectActor, landmarkEdit, relative, proofMoment, speedExercise}: {
   lesson: Lesson; simulation: Simulation; store: Store; schematic: boolean; onSelectActor: (id: string) => void
+  speedExercise?: {actorId:string; start:Rational; end:Rational}
   relative: boolean; proofMoment?: ProofMoment; landmarkEdit?: ComponentProps<typeof SceneView>['landmarkEdit']
 }) {
   const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
-  return <SceneView lesson={lesson} simulation={simulation} frame={frame} playing={frame.playing} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
+  const hiddenRateActor = speedExercise && frame.time.cmp(speedExercise.start) >= 0 && frame.time.cmp(speedExercise.end) < 0
+    ? speedExercise.actorId : undefined
+  return <SceneView hiddenRateActor={hiddenRateActor} lesson={lesson} simulation={simulation} frame={frame} playing={frame.playing} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
 })
 
 function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}) {
@@ -55,9 +59,10 @@ function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}
   return <Views {...props} frame={frame} playing={frame.playing}/>
 }
 
-export function Workspace({doc, paused, editActor, editStatement, editValues, changeNotes, changeObservations, changeLesson, notify}: {
+export function Workspace({doc, paused, editActor, editStatement, editValues, editSource, changeNotes, changeObservations, changeLesson, notify}: {
   doc: LessonDocument; paused: boolean; editActor: (id:string) => void; editStatement: () => void; editValues: (id?: string) => void
-  changeLesson: (lesson: Lesson) => void
+  editSource: (source: Destination) => void
+  changeLesson: (lesson: Lesson, message?: string) => void
   changeNotes: (value:NotebookStep[]) => void; changeObservations: (value:Observation[]) => void; notify: (message:string) => void
 }) {
   const { lesson } = doc
@@ -70,6 +75,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
     return () => media.removeEventListener('change', update)
   }, [])
   const [pane, setPane] = useState<Pane>('statement')
+  const [graphEditor,setGraphEditor] = useState<GraphChoice>()
   const [schematic, setSchematic] = useState(false)
   const [expanded,setExpanded] = useState(false)
   const stageRef = useRef<HTMLElement>(null)
@@ -131,6 +137,14 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   const disclosed = automatic.visible && (automatic.visible.mode === 'answer' || automatic.visible.method !== 'steps' || automatic.visible.answerVisible)
   const inferred = disclosed && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
     ? proof.inferred : undefined
+  const speedExercise = useMemo(() => {
+    const question = lesson.question
+    if (disclosed || question.kind !== 'graphSpeed') return
+    const stage = lesson.scene.actors.find(a => a.id === question.actorId)?.stages.find(s => s.id === question.stageId)
+    if (stage?.graph && stage.start.kind === 'time' && typeof stage.start.minutes === 'string') {
+      return {actorId:question.actorId,start:q(stage.start.minutes),end:q(stage.graph.endMinutes)}
+    }
+  },[disclosed,lesson])
   const analysisHeading = useRef<HTMLHeadingElement>(null)
   const reading = automatic.visible?.mode === 'proof' ? automatic.visible : undefined
   const origin = useRef<Pane>('statement')
@@ -253,7 +267,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   const picture = <Fragment key="picture">
     {shown && <>
       {trial && <IllustrationNotice lesson={lesson} simulation={simulation}/>}
-      <SceneFrame relative={relative} proofMoment={canSeekProof ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}
+      <SceneFrame speedExercise={speedExercise} relative={relative} proofMoment={canSeekProof ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}
         landmarkEdit={editing ? {authoredLesson: lesson, apply: changeLesson, close: closeLandmarks} : undefined}/>
       {!relative && simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
         <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?
@@ -305,6 +319,10 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
         {reference && <p className="wb-reading-basis">В системе отсчёта участника «{reference}»</p>}
         <LinkedView showMeasurements={shown} mode={pane} lesson={relative || run ? display.lesson : lesson} simulation={simulation}
           store={store} onSeek={seek} onRecord={record} relative={relative} seedMeasurements={!trial}
+          onEditGraph={!isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
+            seek(store.get().time)
+            setGraphEditor(choice)
+          } : undefined}
           onObservationsChange={relative || run ? undefined : changeObservations}/>
         {relative && <details className="wb-absolute-readings"><summary>Абсолютные измерения в условии</summary>
           <ObservationEditor lesson={lesson} mode={pane} onChange={changeObservations}/>
@@ -314,6 +332,9 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
         events={run ? undefined : notebookEvents} automatic={automatic} openProof={() => openAnalysis()} reading={!!reading}
         custom={custom}/></div>
     </section>
+    {graphEditor && <GraphStageEditor lesson={lesson} initial={graphEditor} close={() => setGraphEditor(undefined)}
+      apply={next => {changeLesson(next,'Закон движения задан ломаной'); setGraphEditor(undefined)}}
+      openSource={source => {setGraphEditor(undefined); editSource(source)}}/>}
     {!expanded && lesson.parameters.length > 0 && <section className="wb-card wb-quantities" aria-label="Величины задачи">
       <div className="wb-pane-title"><h2>Величины задачи</h2>
         <button type="button" className="wb-text" onClick={() => editValues()}><Icon name="sliders" size={15}/>Изменить</button>

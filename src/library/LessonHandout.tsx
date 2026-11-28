@@ -1,3 +1,4 @@
+import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { useLayoutEffect, useRef, useState } from 'react';
 import { resolveStatement } from '../content/statementBindings';
 import { Brand, Icon } from '../app/ui';
@@ -72,6 +73,7 @@ function Handout({ onOpen, onClose, hasDraft, subject, byline, source, loading, 
         {byline && <p className="lesson-handout__byline">{byline}</p>}
         {message && <p className="lesson-handout__message" role="alert">{message}</p>}
         {subject && <p className="lesson-handout__statement">{resolveStatement(subject).text}</p>}
+        {subject && <GivenMotionFigures lesson={subject.lesson}/>}
         {copy && Boolean(subject?.notes?.length) && <p className="lesson-handout__byline">В копии доступны авторские записи.</p>}
         {subject && copy && <p className="lesson-handout__byline">Вы откроете свою копию урока.</p>}
       </div>

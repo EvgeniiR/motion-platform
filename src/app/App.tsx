@@ -17,6 +17,7 @@ import { parseTaskLink } from '../taskbook/links'
 import SaveDialog, { type SaveFields, type SaveAttempts } from './SaveDialog'
 import { StatementDialog } from './StatementDialog'
 import { blankLesson, Settings } from './Settings'
+import type { Destination } from './authoringNavigation'
 import { Workspace } from './Workspace'
 import { environmentLabels } from './labels'
 import { readLessonLink, withoutLessonLink } from './lessonLinks'
@@ -30,7 +31,7 @@ type Modal =
   | { kind: 'handout'; link: LessonLink; url: string }
   | { kind: 'save'; initial?: SaveFields }
   | { kind: 'statement' }
-  | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; fresh?: Lesson }
+  | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; destination?: Destination; fresh?: Lesson }
 
 function handoutFromLink(url: URL): Modal | undefined {
   const builtin = parseBuiltinLink(url, catalog)
@@ -221,10 +222,10 @@ export default function App() {
         <button className="wb-secondary wb-new" onClick={() => setModal({kind:'settings',fresh:blankLesson()})}><Icon name="plus"/>Новый урок</button>
         <button className="wb-secondary" onClick={() => setModal({kind:'settings'})}><Icon name="sliders"/>Настроить сцену</button>
       </div></div>
-      <Workspace key={epoch} doc={doc} paused={!!modal} editActor={editActor} editValues={parameter => setModal({kind:'settings',section:'Величины',parameter})}
-        editStatement={() => setModal({kind:'statement'})} changeNotes={notes => commit({...doc,notes})} changeObservations={observations} changeLesson={lesson => {
+      <Workspace key={epoch} doc={doc} paused={!!modal} editActor={editActor} editSource={destination => setModal({kind:'settings',destination})} editValues={parameter => setModal({kind:'settings',section:'Величины',parameter})}
+        editStatement={() => setModal({kind:'statement'})} changeNotes={notes => commit({...doc,notes})} changeObservations={observations} changeLesson={(lesson,message) => {
           commitLesson(lesson)
-          notify('Положение отметки изменено')
+          notify(message ?? 'Положение отметки изменено')
         }} notify={notify}/>
       <footer className="wb-footer"><span><Icon name={saved ? 'check' : 'file'} size={15}/>{saved ? 'Черновик сохранён на устройстве' : 'Локальный урок'}</span>
         {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify('Изменение сцены отменено') }}><Icon name="undo" size={15}/>Отменить изменение сцены</button>}
@@ -245,7 +246,7 @@ export default function App() {
         })}
         onAuthenticated={() => resumeAccountDestination(account.destination)}/>
     </Dialog>}
-    {modal?.kind === 'settings' && <Settings authoredStatement={modal.fresh ? undefined : doc} lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter}
+    {modal?.kind === 'settings' && <Settings authoredStatement={modal.fresh ? undefined : doc} lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter} initialDestination={modal.destination}
       onApply={applyLesson} onClose={() => setModal(undefined)}/>}
     {modal?.kind === 'save' && <SaveDialog doc={doc} cloud={cloud} initial={modal.initial} attempts={saveAttempts.current}
       onClose={() => setModal(undefined)}
