@@ -1,19 +1,44 @@
-import type { Parameter } from '../domain/model';
+import { eventFactReading } from '../domain/eventFacts';
+import { compileScene } from '../domain/simulation';
+import type { Lesson, Parameter } from '../domain/model';
 import { q, type Rational } from '../domain/rational';
 import { validateLesson } from '../domain/validation';
 import { reduceObservations } from '../observations/equations';
-import { type Problem, Unproved } from './facts';
+import { Contradiction, format, type Problem, type Step, unitName, Unproved } from './facts';
 import { premises } from './intervals';
 import { checkRelations } from './relations';
 
 /** Establish existence by checking a complete, proposed assignment against the
  * original lesson and its physical process. No stored illustration is used. */
 export function checkedInstance(problem: Problem) {
-  validateLesson({
+  const lesson: Lesson = {
     ...problem, id: 'proof', title: 'Proof',
     parameters: problem.parameters.map(p => ({ ...p, value: p.value!.toString(), given: true })),
-  });
+  };
+  validateLesson(lesson);
   const checks = checkRelations(problem);
+  if (lesson.eventFacts?.length) {
+    const simulation = compileScene(lesson);
+    for (const fact of lesson.eventFacts) {
+      const {actual, expected, unit} = eventFactReading(lesson, simulation, fact);
+      if (!actual) throw new Contradiction('Указанное в условии событие не наступает при этих значениях.');
+      if (actual.cmp(expected) !== 0) throw new Contradiction('При указанном событии получается '
+        + format(actual) + ' ' + unitName(unit) + ', а в условии дано ' + format(expected) + ' ' + unitName(unit) + '.');
+      let body: string;
+      if (fact.kind === 'elapsed') {
+        const from = simulation.observedFrames!.get(fact.fromStageId)!;
+        const to = simulation.observedFrames!.get(fact.toStageId)!;
+        body = 'По движению участников два события наступают на ' + format(from.time) + '-й и ' + format(to.time)
+          + '-й минутах. Разность ' + format(to.time) + ' − ' + format(from.time) + ' = ' + format(actual) + ' мин.';
+      } else {
+        const at = simulation.observedFrames!.get(fact.stageId)!;
+        const name = lesson.scene.actors.find(a => a.id === fact.actorId)!.name;
+        body = 'По движению участников событие наступает на ' + format(at.time) + '-й минуте. К этому моменту «'
+          + name + '» проходит ' + format(actual) + ' ' + unitName(unit) + '.';
+      }
+      checks.push({title:'Проверяем измерение по этапам', body} satisfies Step);
+    }
+  }
   const reduced = reduceObservations(problem);
   return { checks, reduced, proof: premises(reduced) };
 }

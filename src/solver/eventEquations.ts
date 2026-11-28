@@ -1,0 +1,143 @@
+import { isLinearRoute, minutesPerPeriod, type EventFact, type Scalar, type Stage } from '../domain/model'
+import { q } from '../domain/rational'
+import { normalizeScalar, sceneUnits } from '../domain/units'
+import { Contradiction, rawReader, Unproved, unitName, type Problem, type Step } from './facts'
+import { expressionText } from './notation'
+
+type Operation = Extract<Scalar, {op: string}>['op']
+
+function arithmetic(op: Operation, left: Scalar, right: Scalar): Scalar {
+  if (typeof left === 'string' && typeof right === 'string') {
+    if (op === 'div' && q(right).cmp(0) === 0) throw new Contradiction('Нельзя пройти участок с нулевой скоростью относительно берега.')
+    return q(left)[op](right).toString()
+  }
+  if (op === 'sub' && left === '0' && typeof right !== 'string' && 'op' in right && right.op === 'sub' && right.left === '0') return right.right
+  if (op === 'add' && typeof right !== 'string' && 'op' in right && right.op === 'sub' && right.left === '0') return arithmetic('sub', left, right.right)
+  if (op === 'add' && left === '0') return right
+  if ((op === 'sub' || op === 'add') && right === '0') return left
+  if ((op === 'div' || op === 'mul') && right === '1') return left
+  return {op, left, right}
+}
+
+export interface EventEquation {left: Scalar; right: Scalar; method: Step}
+
+/** A necessary equation for an observed stage start. The concrete event trace
+ * subsequently checks that all referenced stages actually start in order. */
+export function eventEquation(problem: Problem, fact: EventFact): EventEquation {
+  const {scene} = problem
+  if (!isLinearRoute(scene.environment)) throw new Unproved('Вывод неизвестных по этапам поддерживается для прямого маршрута.')
+  const units = sceneUnits(scene)
+  const period = String(minutesPerPeriod(scene.period))
+  const periodUnit = scene.period === 'hour' ? 'ч' : 'мин'
+  const read = rawReader(problem)
+  function simplified(s: Scalar): Scalar {
+    try {
+      const value = read(s)
+      if (!value.terms.size) return value.constant.toString()
+    } catch (error) {
+      if (!(error instanceof Unproved)) throw error
+    }
+    return s
+  }
+  const value = (s: Scalar, unit: string) => simplified(normalizeScalar(s, problem.parameters, unit))
+  const time = (s: Scalar) => arithmetic('div', value(s, units.time), period)
+  const current = scene.environment === 'river' ? value(scene.current ?? '0', units.rate) : '0'
+  function shore(stage: Stage, reversed = false): Scalar {
+    const own = value(stage.rate, units.rate)
+    const directed = (s: Scalar) => reversed ? arithmetic('sub', '0', s) : s
+    return stage.docked ? '0' : simplified(arithmetic('add', directed(own), directed(current)))
+  }
+  const reasons = new Set<string>()
+  function stageTime(id: string, since?: string): Scalar {
+    const actor = scene.actors.find(a => a.stages.some(stage => stage.id === id))
+    if (!actor) throw new Contradiction('В измерении указан отсутствующий этап.')
+    let position = value(actor.initial, units.quantity)
+    let t: Scalar = '0'
+    let previous: Stage | undefined
+    for (const stage of actor.stages) {
+      const trigger = stage.start
+      if (trigger.kind === 'time' && !previous) {
+        t = time(trigger.minutes)
+      } else if (trigger.kind === 'afterPrevious' && previous?.docked) {
+        const wait = time(trigger.minutes)
+        t = arithmetic('add', t, wait)
+        reasons.add('Стоянка у берега добавляет ' + expressionText(wait, problem) + ' ' + periodUnit + ' к общему времени.')
+      } else if (trigger.kind === 'reaches' && trigger.actorId === actor.id && previous) {
+        const mark = scene.landmarks.find(m => m.id === trigger.markId)
+        if (!mark) throw new Contradiction('В измерении указана отсутствующая отметка.')
+        const destination = value(mark.at, units.quantity)
+        const gap = simplified(arithmetic('sub', destination, position))
+        const rate = shore(previous)
+        if (gap !== '0') {
+          // At a coincident mark a stationary actor also triggers the stage.
+          // Never divide two potentially zero quantities and lose that case.
+          if (typeof gap !== 'string' && typeof rate !== 'string')
+            throw new Unproved('Для неизвестных положения и скорости нужно учесть совпадающие отметки.')
+          if (rate === '0' && typeof gap !== 'string')
+            throw new Unproved('При нулевой скорости нужно установить, совпадают ли отметки.')
+          if (rate === '0' || (typeof gap === 'string' && typeof rate === 'string' && q(gap).cmp(0) !== q(rate).cmp(0)))
+            throw new Contradiction(actor.name + ' не достигнет отметки «' + mark.label + '» с заданной скоростью относительно берега.')
+          let numerator = gap
+          let denominator = rate
+          if (typeof gap === 'string' && q(gap).cmp(0) < 0) {
+            numerator = q(gap).abs().toString()
+            denominator = shore(previous, true)
+          }
+          const elapsed = arithmetic('div', numerator, denominator)
+          t = arithmetic('add', t, elapsed)
+          reasons.add('До отметки «' + mark.label + '» время в пути равно ' + expressionText(elapsed, problem) + ' ' + periodUnit + '.')
+        }
+        position = destination
+      } else {
+        throw new Unproved('Для этого порядка этапов выражение времени пока не построено.')
+      }
+      if (stage.id === since) t = '0'
+      if (stage.id === id) return t
+      previous = stage
+    }
+    throw new Contradiction('В измерении указан отсутствующий этап.')
+  }
+  let left: Scalar
+  let right: Scalar
+  if (fact.kind === 'elapsed') {
+    const actor = scene.actors.find(a => a.stages.some(s => s.id === fact.fromStageId))
+    const fromIndex = actor?.stages.findIndex(s => s.id === fact.fromStageId) ?? -1
+    const toIndex = actor?.stages.findIndex(s => s.id === fact.toStageId) ?? -1
+    left = fromIndex >= 0 && toIndex >= fromIndex
+      ? stageTime(fact.toStageId, fact.fromStageId)
+      : arithmetic('sub', stageTime(fact.toStageId), stageTime(fact.fromStageId))
+    right = time(fact.minutes)
+    reasons.add('Считаем время между указанными событиями.')
+  } else {
+    const at = stageTime(fact.stageId)
+    const actor = scene.actors.find(a => a.id === fact.actorId)
+    if (!actor) throw new Contradiction('В измерении указан отсутствующий участник.')
+    const [stage] = actor.stages
+    if (actor.stages.length !== 1 || stage.start.kind !== 'time')
+      throw new Unproved('Для вывода по пути пока нужен участник с одной постоянной скоростью.')
+    const speed = shore(stage)
+    right = value(fact.distance, units.quantity)
+    if (typeof speed !== 'string') throw new Unproved('Для пути нужно установить модуль скорости относительно берега.')
+    const release = time(stage.start.minutes)
+    if (speed === '0') {
+      left = '0'
+    } else {
+      // A positive reading proves release occurred. When the release starts at
+      // zero this also holds for a zero reading. Otherwise max(t−release, 0)
+      // has two regimes and the linear path expression would discard one.
+      if (release !== '0' && (typeof right !== 'string' || q(right).cmp(0) <= 0))
+        throw new Unproved('По нулевому пути нельзя установить, успел ли участник начать движение.')
+      left = arithmetic('mul', q(speed).abs().toString(), arithmetic('sub', at, release))
+    }
+    reasons.add('Путь участника «' + actor.name + '» равен модулю скорости относительно берега, умноженному на время от его старта до наблюдаемого события.')
+  }
+  const river = scene.environment === 'river' ? 'Складываем собственную скорость и скорость течения с учётом их направлений. ' : ''
+  const method = {title:'Время и путь по этапам', body:river + [...reasons].join(' ')
+    + ' Получаем ' + expressionText(left, problem) + ' = ' + expressionText(right, problem)
+    + ' (' + (fact.kind === 'elapsed' ? periodUnit : unitName(scene.unit)) + ').'}
+  // One timed passage gives a linear shore-speed equation even when both
+  // medium and native speed are unknown. Check every root on the actual trace.
+  if (fact.kind === 'elapsed' && typeof left !== 'string' && 'op' in left && left.op === 'div')
+    return {left:left.left, right:arithmetic('mul', right, left.right), method}
+  return {left, right, method}
+}
