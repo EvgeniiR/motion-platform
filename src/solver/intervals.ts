@@ -59,6 +59,18 @@ export function premises(problem: Problem): Premises {
     if (!stage) return;
     const trigger = stage.start;
     const id = motion.actor.id;
+    if (trigger.kind === 'afterPrevious') {
+      const previous = switchedAt.get(id);
+      if (!previous) throw new Contradiction('Для отсчёта длительности нужен предыдущий этап.');
+      const duration = read(trigger.minutes, units.time).exact();
+      if (duration.cmp(0) < 0) throw new Contradiction('Длительность этапа должна быть неотрицательной.');
+      const end = previous.add(duration);
+      return { id, stage, delay: end.sub(now), reason: {
+        title: 'Длительность предыдущего этапа',
+        body: 'Участник «' + motion.actor.name + '» начнёт следующий этап через ' + format(duration)
+          + ' мин после предыдущего. От начала отсчёта пройдёт ' + format(previous) + ' + ' + format(duration) + ' = ' + format(end) + ' мин.',
+      } };
+    }
     if (trigger.kind === 'time') {
       const delay = read(trigger.minutes, units.time).exact().sub(now);
       if (delay.cmp(0) < 0)
@@ -125,7 +137,7 @@ export function premises(problem: Problem): Premises {
         throw new Contradiction('На этапе стоянки у берега собственная скорость должна быть нулевой.');
       const rate = water && !stage.docked ? authored.plus(current) : authored;
       const motion = actors.get(id)!;
-      if (switchedAt.get(id)?.cmp(now) === 0 && rate.minus(motion.rate).exact().cmp(0) !== 0)
+      if (stage.start.kind !== 'afterPrevious' && switchedAt.get(id)?.cmp(now) === 0 && rate.minus(motion.rate).exact().cmp(0) !== 0)
         throw new Contradiction('В один момент участнику назначены две разные скорости.');
       actors.set(id, { ...motion, next: motion.next + 1, rate });
       switchedAt.set(id, now);

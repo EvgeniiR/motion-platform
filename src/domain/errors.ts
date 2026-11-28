@@ -16,6 +16,7 @@ const messages = {
   medium: ['Invalid value for the chosen environment', 'Значение не подходит для этой среды'],
   trainEnd: ['A left-end observation requires a rail train with a length', 'Для измерения левого конца нужен поезд с заданной длиной на железной дороге'],
   missed: ['The start condition was passed before this stage became active', 'Условие старта пройдено до начала этапа'],
+  predecessor: ['A relative start needs a preceding stage', 'Для отсчёта длительности нужен предыдущий этап'],
   simultaneous: ['Incompatible rates for one actor at the same instant', 'В один момент участнику назначены разные скорости'],
   outside: ['Time outside the scene duration', 'Время за пределами шкалы сцены'],
 } as const

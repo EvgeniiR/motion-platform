@@ -49,6 +49,7 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
       const stage = actor.stages.length > 1 ? 'этап ' + (i + 1) + ' · ' : ''
       field(rate, id + '.rate', stage + rateLabel[scene.environment])
       if (start.kind === 'time') field(start.minutes, id + '.minutes', stage + 'время начала')
+      if (start.kind === 'afterPrevious') field(start.minutes, id + '.minutes', stage + 'длительность предыдущего этапа')
       if (start.kind === 'distance') field(start.distance, id + '.distance', stage + 'путь')
     })
   }

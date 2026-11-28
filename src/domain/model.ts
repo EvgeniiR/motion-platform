@@ -29,6 +29,7 @@ export interface Relation {
 export interface Landmark {id: string; label: string; at: Scalar; role?: 'bridgeStart' | 'bridgeEnd'}
 export type Trigger =
   | {kind: 'time'; minutes: Scalar}
+  | {kind: 'afterPrevious'; minutes: Scalar}
   | {kind: 'reaches'; actorId: string; markId: string}
   | {kind: 'distance'; actorId: string; distance: Scalar}
 export interface Stage {id: string; start: Trigger; rate: Scalar; docked?: boolean}

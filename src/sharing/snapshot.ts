@@ -47,6 +47,7 @@ function scalar(input: Scalar): Scalar {
 
 function trigger(input: Trigger): Trigger {
   switch (input.kind) {
+    case 'afterPrevious':
     case 'time': return { kind: input.kind, minutes: scalar(input.minutes) };
     case 'reaches': return { kind: input.kind, actorId: input.actorId, markId: input.markId };
     case 'distance': return { kind: input.kind, actorId: input.actorId, distance: scalar(input.distance) };
