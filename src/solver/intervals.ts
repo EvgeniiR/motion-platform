@@ -1,4 +1,5 @@
 import { isCyclic, minutesPerPeriod, type Actor, type Stage } from '../domain/model';
+import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import { Contradiction, format, Linear, number, type Problem, reader, type Step, unitName, Unproved } from './facts';
 
@@ -29,11 +30,12 @@ function later(motion: Motion, minutes: Rational, period: Rational): Motion {
 export function premises(problem: Problem): Premises {
   const { scene } = problem;
   const read = reader(problem);
-  const extent = read(scene.extent).exact();
+  const units = sceneUnits(scene);
+  const extent = read(scene.extent, units.quantity).exact();
   if (extent.cmp(0) <= 0) throw new Contradiction('Размер сцены должен быть положительным.');
   const period = q(minutesPerPeriod(scene.period));
   const unit = unitName(scene.unit);
-  const current = read(scene.current ?? '0');
+  const current = read(scene.current ?? '0', units.rate);
   const water = scene.environment === 'river' || scene.environment === 'lake';
   if (scene.environment !== 'river' && current.exact().cmp(0) !== 0)
     throw new Contradiction('Течение задано только для речной сцены.');
@@ -43,9 +45,9 @@ export function premises(problem: Problem): Premises {
   const marks = new Map(scene.landmarks.map(mark => [mark.id, mark]));
   let actors = new Map<string, Motion>();
   for (const actor of scene.actors) {
-    if (actor.length !== undefined && read(actor.length).exact().cmp(0) <= 0)
+    if (actor.length !== undefined && read(actor.length, units.quantity).exact().cmp(0) <= 0)
       throw new Contradiction('Длина участника должна быть положительной.');
-    actors.set(actor.id, { actor, next: 0, rate: number(0), position: read(actor.initial), distance: q(0) });
+    actors.set(actor.id, { actor, next: 0, rate: number(0), position: read(actor.initial, units.quantity), distance: q(0) });
   }
   let now = q(0);
   function candidate(motion: Motion): Candidate | undefined {
@@ -54,7 +56,7 @@ export function premises(problem: Problem): Premises {
     const trigger = stage.start;
     const id = motion.actor.id;
     if (trigger.kind === 'time') {
-      const delay = read(trigger.minutes).exact().sub(now);
+      const delay = read(trigger.minutes, units.time).exact().sub(now);
       if (delay.cmp(0) < 0)
         throw new Contradiction('Момент начала этапа предшествует началу предыдущего этапа или отсчёта.');
       return { id, stage, delay };
@@ -66,7 +68,7 @@ export function premises(problem: Problem): Premises {
     let destination: string;
     if (trigger.kind === 'distance') {
       if (source.distance === undefined) throw new Unproved('Момент достижения заданного пути зависит от неизвестной скорости.');
-      const target = read(trigger.distance).exact();
+      const target = read(trigger.distance, units.quantity).exact();
       if (target.cmp(0) < 0) throw new Contradiction('Пройденный путь не может быть отрицательным.');
       gap = target.sub(source.distance);
       if (gap.cmp(0) < 0) throw new Contradiction('К началу этапа участник уже прошёл больше указанного пути.');
@@ -76,7 +78,7 @@ export function premises(problem: Problem): Premises {
     } else {
       const mark = marks.get(trigger.markId);
       if (!mark) throw new Contradiction('В правиле начала этапа указана отсутствующая отметка.');
-      gap = read(mark.at).minus(source.position).exact();
+      gap = read(mark.at, units.quantity).minus(source.position).exact();
       const cyclic = isCyclic(scene.environment);
       if (cyclic) gap = gap.mod(extent);
       if (gap.cmp(0) === 0) return { id, stage, delay: q(0) };
@@ -104,7 +106,7 @@ export function premises(problem: Problem): Premises {
     const pending = [...actors.values()].filter(m => m.next < m.actor.stages.length);
     if (pending.length === 0) break;
     const candidates = pending.map(candidate).filter((c): c is Candidate => c !== undefined);
-    if (!candidates.length) throw new Contradiction('Предусмотренный условием этап не может начаться. Его участник не достигнет указанного пути или отметки.');
+    if (!candidates.length) break;
     const delay = candidates.reduce((min, c) => c.delay.cmp(min) < 0 ? c.delay : min, candidates[0].delay);
     if (delay.cmp(0) > 0) {
       const end = now.add(delay);
@@ -114,7 +116,7 @@ export function premises(problem: Problem): Premises {
     }
     for (const { id, stage, reason, delay: d } of candidates) {
       if (d.cmp(delay) !== 0) continue;
-      const authored = read(stage.rate);
+      const authored = read(stage.rate, units.rate);
       if (stage.docked && (!water || authored.exact().cmp(0) !== 0))
         throw new Contradiction('На этапе стоянки у берега собственная скорость должна быть нулевой.');
       const rate = water && !stage.docked ? authored.plus(current) : authored;

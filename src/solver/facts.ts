@@ -1,4 +1,5 @@
 import type { Lesson, Scalar } from '../domain/model';
+import { displayUnit, normalizeScalar } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 
 export type Outcome = 'solved' | 'underdetermined' | 'inconsistent' | 'unsupported' | 'unreachable';
@@ -9,13 +10,21 @@ export class Unproved extends Error {}
 export class Contradiction extends Error {}
 
 // Only disclosed values cross this boundary. A free symbol never carries a sample value.
-export function project(lesson: Lesson) {
+export interface Problem {
+  parameters: { id: string; label: string; unit: string; value?: Rational }[];
+  scene: Lesson['scene'];
+  question: Lesson['question'];
+  observations?: Lesson['observations'];
+  substitutions?: ReadonlyMap<string, Linear>;
+  observationSteps?: Step[];
+}
+
+export function project(lesson: Lesson): Problem {
   const parameters = lesson.parameters.map(p => ({
     id: p.id, label: p.label, unit: p.unit, value: p.given ? q(p.value) : undefined,
   }));
-  return { parameters, scene: lesson.scene, question: lesson.question };
+  return { parameters, scene: lesson.scene, question: lesson.question, observations: lesson.observations ?? [] };
 }
-export type Problem = ReturnType<typeof project>;
 
 export class Linear {
   constructor(readonly constant: Rational, readonly terms = new Map<string, Rational>()) {}
@@ -53,6 +62,8 @@ export function reader(problem: Problem) {
     if (typeof scalar === 'string') return number(scalar);
     if ('param' in scalar) {
       if (!bindings.has(scalar.param)) throw new Contradiction('В условии есть ссылка на удалённую величину.');
+      const substitution = problem.substitutions?.get(scalar.param);
+      if (substitution) return substitution;
       const value = bindings.get(scalar.param);
       return value === undefined ? new Linear(q(0), new Map([[scalar.param, q(1)]])) : number(value);
     }
@@ -71,7 +82,7 @@ export function reader(problem: Problem) {
       }
     }
   }
-  return read;
+  return (value: Scalar, expectedUnit: string) => read(normalizeScalar(value, problem.parameters, expectedUnit));
 }
 
 export function format(x: Rational): string {
@@ -88,8 +99,4 @@ export function format(x: Rational): string {
   }
   return fraction;
 }
-export function unitName(unit: string) {
-  const names: Record<string, string> = { km: 'км', m: 'м', l: 'л', L: 'л', deg: '°', jobs: 'работ', job: 'работы', units: 'ед.' };
-  return names[unit] ?? unit;
-}
-
+export const unitName = displayUnit;
