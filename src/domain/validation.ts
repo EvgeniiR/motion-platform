@@ -1,4 +1,3 @@
-import { isMeasuredTrain } from './train'
 import { DomainError, type DomainErrorCode } from './errors'
 import { environments, glyphs, isAccumulation, type Lesson, type Parameter, type Scalar } from './model'
 import { meetingOrdinal, checkMeetingSeparation } from './meeting'
