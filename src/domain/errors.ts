@@ -8,6 +8,8 @@ const messages = {
   nonnegative: ['Expected a nonnegative value', 'Требуется неотрицательное значение'],
   bounds: ['Invalid parameter interval', 'Проверьте границы допустимых значений'],
   stock: ['Initial volume exceeds capacity', 'Начальный объём превышает вместимость'],
+  train: ['Select a train with a length on a railway', 'Выберите поезд с заданной длиной на железной дороге'],
+  passageMarks: ['Select two distinct positions or the same mark for a post', 'Выберите разные координаты или одну и ту же отметку для столба'],
   bridge: ['A rail bridge needs one start and one end at increasing coordinates', 'Для моста нужны две разные границы в порядке возрастания координат'],
   medium: ['Invalid value for the chosen environment', 'Значение не подходит для этой среды'],
   missed: ['The start condition was passed before this stage became active', 'Условие старта пройдено до начала этапа'],

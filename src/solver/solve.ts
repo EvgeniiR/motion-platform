@@ -159,7 +159,14 @@ function branch(problem: Problem, depth = 0): Solution {
       steps.push({ title: 'Проверяем допустимый корень', body: witness.conditions + '.' });
       steps.push(...witness.result.steps);
     }
-    return { ...viable[0].result, steps };
+    const first = viable[0].result;
+    // Distinct admissible roots can give the same elapsed time but different
+    // entry instants or endpoint coordinates. Only common evidence is seekable.
+    if (first.evidence?.kind === 'trainPassage' &&
+        viable.some(w => JSON.stringify(w.result.evidence) !== JSON.stringify(first.evidence))) {
+      return {status: first.status, answer: first.answer, steps};
+    }
+    return { ...first, steps };
   } catch (error) {
     return diagnose(error);
   }

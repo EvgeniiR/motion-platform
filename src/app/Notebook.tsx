@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Lesson } from '../domain/model'
-import type { SceneEvent } from '../domain/simulation'
+import { compileScene, type SceneEvent } from '../domain/simulation'
+import { illustrationIssues } from '../domain/illustration'
 import StudentNotebook from '../notebook/Notebook'
 import type { NotebookStep } from '../library/storage'
 import { solve } from '../solver/solve'
@@ -15,6 +16,11 @@ export function Notebook({lesson, notes, update, currentTime, seek, canMeasure, 
 }) {
   const [disclosure, setDisclosure] = useState<{lesson: Lesson; result: Result; detailed: boolean}>()
   const visible = disclosure?.lesson === lesson ? disclosure : undefined
+  const canSeekProof = useMemo(() => {
+    if (!canMeasure || !visible?.detailed) return false
+    if (visible.result.evidence?.kind !== 'trainPassage' || lesson.parameters.every(p => p.given)) return true
+    return illustrationIssues(lesson, compileScene(lesson)).length === 0
+  }, [lesson, visible, canMeasure])
   function reveal(detailed: boolean) {
     setDisclosure({lesson, result: visible?.result ?? solve(lesson), detailed})
   }
@@ -28,7 +34,7 @@ export function Notebook({lesson, notes, update, currentTime, seek, canMeasure, 
         <div className="wb-result">
           <strong>{visible.result.status === 'solved' || visible.result.status === 'unreachable' ? 'Ответ' : 'Результат проверки'}</strong>
           <p data-testid="solver-answer">{visible.result.answer}</p>
-          {visible.detailed && <SolutionMethods result={visible.result} duration={lesson.scene.duration} onSeek={canMeasure ? seek : undefined}/>}
+          {visible.detailed && <SolutionMethods result={visible.result} duration={lesson.scene.duration} onSeek={canSeekProof ? seek : undefined}/>}
           <div className="wb-actions">{!visible.detailed && <button className="wb-text" onClick={() => reveal(true)}>Показать разбор</button>}
             <button className="wb-text" onClick={() => setDisclosure(undefined)}>Скрыть</button></div>
         </div>}

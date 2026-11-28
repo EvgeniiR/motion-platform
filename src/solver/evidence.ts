@@ -20,10 +20,24 @@ interface PiecewiseProof {
   segmentStart: string
 }
 
-export type MethodEvidence = PiecewiseProof & (
+export type PiecewiseEvidence = PiecewiseProof & (
   | {kind: 'catch'; after: string; series: [ProofSeries, ProofSeries]}
   | {kind: 'stock'; target: string; series: [ProofSeries]}
 )
+
+export interface TrainEvidence {
+  kind: 'trainPassage'
+  unit: string
+  direction: 1 | -1
+  origin: 'scene' | 'entry'
+  entry: string
+  exit: string
+  elapsed: string
+  /** Endpoint values always run left to right, including when the train reverses. */
+  rows: { minutes: string; values: [string, string]; reason: 'entry' | 'stage' | 'exit' }[]
+}
+
+export type MethodEvidence = PiecewiseEvidence | TrainEvidence
 
 export function proofRow(minutes: Rational, values: Rational[], reason: ProofRow['reason']): ProofRow {
   return {minutes: minutes.toString(), values: values.map(value => value.toString()), reason}

@@ -53,6 +53,7 @@ export interface Scene {
   initialStock?: Scalar
 }
 export type Question =
+  | {kind: 'trainPassage'; actorId: string; entryMarkId: string; exitMarkId: string}
   | {kind: 'parameter'; paramId: string}
   | {kind: 'custom'; text: string}
   | {kind: 'catch'; firstId: string; secondId: string; afterStageId: string}
