@@ -16,7 +16,7 @@ import { IllustrationNotice } from './RelationFields'
 import { Notebook, useAutomaticSolution } from './Notebook'
 import { ClassroomProof } from './ClassroomProof'
 import { SceneBasis } from './SceneBasis'
-import { presentScene } from './scenePresentation'
+import { graphSpeedMask, presentScene } from './scenePresentation'
 import { useProofPlayback } from './proofPlayback'
 import type { ProofMoment } from '../solver/evidence'
 import { resolveScene } from '../solver/sceneInference'
@@ -45,12 +45,11 @@ type Store = ReturnType<typeof frameStore>
 
 const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, onSelectActor, landmarkEdit, relative, proofMoment, speedExercise}: {
   lesson: Lesson; simulation: Simulation; store: Store; schematic: boolean; onSelectActor: (id: string) => void
-  speedExercise?: {actorId:string; start:Rational; end:Rational}
+  speedExercise?: ReturnType<typeof graphSpeedMask>
   relative: boolean; proofMoment?: ProofMoment; landmarkEdit?: ComponentProps<typeof SceneView>['landmarkEdit']
 }) {
   const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
-  const hiddenRateActor = speedExercise && frame.time.cmp(speedExercise.start) >= 0 && frame.time.cmp(speedExercise.end) < 0
-    ? speedExercise.actorId : undefined
+  const hiddenRateActor = speedExercise?.(frame.time)
   return <SceneView hiddenRateActor={hiddenRateActor} lesson={lesson} simulation={simulation} frame={frame} playing={frame.playing} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
 })
 
@@ -137,14 +136,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ed
   const disclosed = automatic.visible && (automatic.visible.mode === 'answer' || automatic.visible.method !== 'steps' || automatic.visible.answerVisible)
   const inferred = disclosed && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
     ? proof.inferred : undefined
-  const speedExercise = useMemo(() => {
-    const question = lesson.question
-    if (disclosed || question.kind !== 'graphSpeed') return
-    const stage = lesson.scene.actors.find(a => a.id === question.actorId)?.stages.find(s => s.id === question.stageId)
-    if (stage?.graph && stage.start.kind === 'time' && typeof stage.start.minutes === 'string') {
-      return {actorId:question.actorId,start:q(stage.start.minutes),end:q(stage.graph.endMinutes)}
-    }
-  },[disclosed,lesson])
+  const speedExercise = useMemo(() => disclosed ? undefined : graphSpeedMask(lesson), [disclosed, lesson])
   const analysisHeading = useRef<HTMLHeadingElement>(null)
   const reading = automatic.visible?.mode === 'proof' ? automatic.visible : undefined
   const origin = useRef<Pane>('statement')
@@ -318,7 +310,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ed
         {trial && <p className="wb-reading-basis">Измерения при пробной подстановке</p>}
         {reference && <p className="wb-reading-basis">В системе отсчёта участника «{reference}»</p>}
         <LinkedView showMeasurements={shown} mode={pane} lesson={relative || run ? display.lesson : lesson} simulation={simulation}
-          store={store} onSeek={seek} onRecord={record} relative={relative} seedMeasurements={!trial}
+          store={store} onSeek={seek} onRecord={record} relative={relative} seedMeasurements={!trial} allowRate={!speedExercise}
           onEditGraph={!isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
             seek(store.get().time)
             setGraphEditor(choice)

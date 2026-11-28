@@ -1,3 +1,4 @@
+import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures';
 import { resolveStatement } from '../content/statementBindings';
 
 interface StatementPreviewProps {
@@ -17,6 +18,7 @@ export default function StatementPreview({ subject, className }: StatementPrevie
         </p>
       )}
       <p className={className}>{statement.text}</p>
+      <GivenMotionFigures lesson={subject.lesson} />
     </>
   );
 }

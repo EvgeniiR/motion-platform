@@ -80,7 +80,7 @@ export default function SceneView(props: SceneViewProps) {
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} proofMoment={cue} width={width} unit={unit}/>}
-    {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current ? <WaterSpeeds key={lesson.id} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
+    {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current ? <WaterSpeeds key={lesson.id} hiddenRateActor={props.hiddenRateActor} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
     {frame.tankFlow && <TankBalance flow={frame.tankFlow} unit={rateUnit}/>}
   </div>;
 }

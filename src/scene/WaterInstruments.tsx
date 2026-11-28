@@ -26,11 +26,11 @@ function Velocity({label, shortLabel = label, value, precise}: {label: string; s
 
 interface WaterProps {
   actors: Actor[]; frame: Frame; playing?: boolean; unit: string; rateUnit: string
-  onSelectActor?: (id: string) => void; children: ReactNode
+  hiddenRateActor?: string; onSelectActor?: (id: string) => void; children: ReactNode
 }
 const columns = ['Относительно воды', 'Течение', 'Относительно берега']
 
-export function WaterSpeeds({actors, frame, playing, unit, rateUnit, onSelectActor, children}: WaterProps) {
+export function WaterSpeeds({actors, frame, playing, unit, rateUnit, hiddenRateActor, onSelectActor, children}: WaterProps) {
   const [open, setOpen] = useState(false)
   const [precise, setPrecise] = useState(false)
   const id = useId()
@@ -51,7 +51,8 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, onSelectAct
         <div className="mp-water-columns" aria-hidden="true"><span>Участник</span>{columns.map(label => <span key={label}>{label}</span>)}</div>
         {actors.map((actor,i) => {
           const state = frame.actors[i]
-          const relative = velocityThroughWater(state, current)
+          const hideRate = actor.id === hiddenRateActor
+          const relative = hideRate ? undefined : velocityThroughWater(state, current)
           const phase = state.waterMotion === 'waiting' ? 'До старта' : state.waterMotion === 'moored' ? 'У причала' :
             relative?.cmp(0) === 0 ? (current.cmp(0) === 0 ? 'Стоит' : 'Дрейфует') : undefined
           const heading = <>
@@ -60,12 +61,12 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, onSelectAct
             <small>{[phase, !playing && read(state.position)+' '+unit].filter(Boolean).join(' · ')}</small>
           </>
           return <div className="mp-water-row" key={actor.id} data-actor-id={actor.id} data-position={state.position.toString()}
-            data-rate={state.rate.toString()} data-distance={state.distance.toString()}>
+            data-rate={hideRate ? undefined : state.rate.toString()} data-distance={state.distance.toString()}>
             {onSelectActor ? <button type="button" className="mp-water-actor" aria-label={'Выбрать: '+actor.name} onClick={() => onSelectActor(actor.id)}>{heading}</button>
               : <span className="mp-water-actor">{heading}</span>}
             <Velocity label={columns[0]} shortLabel="Отн. воды" value={relative} precise={precise}/>
             <Velocity label={columns[1]} value={current} precise={precise}/>
-            <Velocity label={columns[2]} shortLabel="Отн. берега" value={state.rate} precise={precise}/>
+            <Velocity label={columns[2]} shortLabel="Отн. берега" value={hideRate ? undefined : state.rate} precise={precise}/>
           </div>
         })}
       </>}

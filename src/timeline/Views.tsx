@@ -36,6 +36,7 @@ interface Props {
   relative?: boolean
   seedMeasurements?: boolean
   showMeasurements?: boolean
+  allowRate?: boolean
   onRecord?: (observation: Observation) => void
   onEditGraph?: (choice:GraphChoice) => void
   onObservationsChange?: (observations: GivenObservation[]) => void
@@ -297,7 +298,7 @@ export default function Views(props: Props) {
   return <MeasurementView key={props.lesson.id + '/' + props.lesson.scene.environment} {...props} />
 }
 
-function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, relative = false, seedMeasurements = true}: Props) {
+function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, allowRate = true, relative = false, seedMeasurements = true}: Props) {
   const hasStock = isAccumulation(lesson.scene.environment)
   const hasTrain = lesson.scene.actors.some(actor => isMeasuredTrain(lesson.scene.environment, actor))
   const initialMetric: Metric = hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
@@ -305,7 +306,7 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   const [selectedId, setSelectedId] = useState<string>()
   const metrics: Metric[] = hasStock ? ['stock'] : ['position','distance']
   if (hasTrain) metrics.push('leftEnd')
-  if (showMeasurements) metrics.push('rate')
+  if (showMeasurements && allowRate) metrics.push('rate')
   const metric = metrics.includes(selectedMetric) ? selectedMetric : initialMetric
   const series = useMemo<Series[]>(() => metric === 'stock' ? [{
     id: 'stock', label: lesson.scene.environment === 'tank' ? 'В баке' : 'Общий результат', index: -1, color: 'var(--teal)',
