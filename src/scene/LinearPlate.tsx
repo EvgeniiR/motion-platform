@@ -1,0 +1,179 @@
+import { resolveQuantity, sceneUnits } from '../domain/units';
+import { memo, useId, useMemo } from 'react';
+import { type Actor, type Environment, type Lesson } from '../domain/model';
+import type { Rational } from '../domain/rational';
+import type { Frame, Simulation } from '../domain/simulation';
+import { Figure, TrainBody } from './Figures';
+import { coordinate, measure, routeBounds, scaleTicks, spreadLabels } from './projection';
+import foothills from './art/foothills.svg';
+
+type PlateProps = { lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; onSelectActor?: (id: string) => void };
+type GroundProps = { environment: Environment; width: number; horizon: number; floor: number; schematic: boolean; lanes: number[]; bridge?: readonly [number,number] };
+
+const Ground = memo(function Ground({ environment, width, horizon, floor, schematic, lanes, bridge }: GroundProps) {
+  const id = useId();
+  if (schematic) return <g aria-hidden="true">
+    <rect width={width} height={floor} fill="#f3f4eb"/>
+    {lanes.map(y => <path key={y} d={`M0 ${y}h${width}`} stroke="#ced6c7" strokeDasharray="4 6"/>)}
+  </g>;
+  const water = environment === 'river' || environment === 'lake';
+  return <g aria-hidden="true">
+    <defs>
+      <linearGradient id={id+'ground'} x2="0" y2="1"><stop stopColor={water ? '#96bbb3' : '#b3b09e'}/><stop offset=".12" stopColor={water ? '#a5c9c0' : '#ceccba'}/><stop offset="1" stopColor={water ? '#78a7a2' : '#e1dcca'}/></linearGradient>
+      <pattern id={id+'sleepers'} width="18" height="13" patternUnits="userSpaceOnUse"><path d="m4-2-5 17m18-17-5 17" stroke="#857f69" strokeWidth="3.2"/></pattern>
+      <g id={id+'reeds'} strokeLinecap="round"><path d="m0 0-4-12m6 13 1-18m0 15 6-12m-8 13-7-7" fill="none" stroke="#7b8b62" strokeWidth="1.5"/><path d="m-4-12-1-3m8-2 1-3" stroke="#857454" strokeWidth="2.6"/></g>
+      <pattern id={id+'ripples'} width="139" height="25" patternUnits="userSpaceOnUse"><g fill="none" strokeLinecap="round"><path d="M3 6q13 1 23-1m43 10 20-1m27 8h13" stroke="#def0d9" strokeWidth="1.3"/><path d="m25 20 12-1m71-12h15" stroke="#759b93"/></g></pattern>
+    </defs>
+    <image href={foothills} width={width} height={horizon} preserveAspectRatio="xMidYMax slice"/>
+    <rect y={horizon-1} width={width} height={floor-horizon+1} fill={`url(#${id}ground)`}/>
+    {water ? <>
+      <path d={`M0 ${horizon} q${width*.2} -3 ${width*.36} 1 t${width*.34} -1 t${width*.3} 1`} fill="none" stroke="#dee0b5" strokeWidth="4"/>
+      <rect y={horizon+5} width={width} height={floor-horizon-5} fill={`url(#${id}ripples)`} opacity=".75"/>
+      {environment === 'lake' ? <>
+        <path d={`M0 ${horizon-12}q${width*.08} 1 ${width*.16} 15l${-width*.08} 3L0 ${horizon+4}Z`} fill="#88a081"/>
+        <path d={`M0 ${horizon+5}q${width*.09} 3 ${width*.16} -2m${width*.45} 14q${width*.06} 1 ${width*.12} -1`} fill="none" stroke="#e4ecce" strokeWidth="2.1"/>
+        <use href={'#'+id+'reeds'} transform={`translate(${width*.07} ${horizon+5})`}/>
+        <use href={'#'+id+'reeds'} transform={`translate(${width*.09} ${horizon+4}) scale(.68)`}/>
+      </> : <path d={`M0 ${floor-13}q${width*.11} 8 ${width*.23} 3t${width*.22} 0m${width*.18} -10q${width*.13} -7 ${width*.23} -2`} fill="none" stroke="#d5e7cf" strokeWidth="1.5"/>}
+      <g transform={`translate(${width*.74} ${horizon+2})`} stroke="#756e52" strokeLinejoin="round"><path d="m0 0 17 0 21 7-14 1Z" fill="#c1aa7f"/><path d="M25 8v6m10-7v5M6 1v-8m14 12v-8"/><path d="m7-5 13 4" fill="none"/></g>
+    </> : environment === 'rail' ? <>
+      <g transform={`translate(${width*.72} ${horizon-2})`}>
+        <path d="M-43-2v-21h51v21Z" fill="#dbbd91" stroke="#998d70"/>
+        <path d="m-48-22 9-9h40l13 9Z" fill="#986e55"/><path d="M-46-21h60" stroke="#6c6855" strokeWidth="2"/>
+        <g fill="#71938b" stroke="#f0dbb4" strokeWidth="1.2"><path d="M-38-15h8v8h-8Zm13 0h8v8h-8Zm17 0h9v14h-9Z"/></g>
+        <path d="m10-15 26-1 9 3H10Z" fill="#758573"/><path d="M37-13v12" stroke="#677b6c" strokeWidth="2"/>
+        <path d="M-49-1h95v3h-95Z" fill="#a4a38b"/>
+      </g>
+      <rect y={horizon-2} width={width} height="4" fill="#adaf86"/>
+      {bridge && <RailBridge left={bridge[0]} right={bridge[1]} track={lanes.at(-1) ?? horizon+24} floor={floor}/>}
+      {lanes.map(y => <g key={y}><rect y={y-5} width={width} height="11" fill={`url(#${id}sleepers)`}/><path d={`M0 ${y-4}h${width}M0 ${y+4}h${width}`} stroke="#74776e" strokeWidth="2"/><path d={`M0 ${y-5}h${width}M0 ${y+3}h${width}`} stroke="#e3e1c9"/></g>)}
+    </> : <>
+      <path d={`M0 ${horizon}h${width}`} stroke="#b6b685" strokeWidth="7"/>
+      {Array.from({length:Math.ceil(width/89)}, (_,i) => <g key={i} transform={`translate(${i*89+26} ${horizon-2})`}><path d="m0 0 1-9 3-1v10Z" fill="#ede9cf" stroke="#a4a78b" strokeWidth=".7"/><path d="m1-6 3-.6" stroke="#626f60" strokeWidth="1.7"/></g>)}
+      {lanes.slice(1).map((y,i) => <path key={y} d={`M0 ${(y+lanes[i])/2-6}h${width}`} stroke="#f3ead4" strokeWidth="2.3" strokeDasharray="30 25"/>)}
+      <path d={`M0 ${horizon+7}H${width}M0 ${floor-6}H${width}`} stroke="#eae5d1" strokeWidth="1.4"/>
+    </>}
+    <path d={`M0 ${floor-1}h${width}`} stroke={water ? '#718f81' : '#959c85'} strokeWidth="2"/>
+  </g>;
+});
+
+function RailBridge({ left, right, track, floor }: { left: number; right: number; track: number; floor: number }) {
+  const width = right-left;
+  const spans = Math.max(1, Math.min(40,Math.round(width/30)));
+  const step = width/spans;
+  const girder = track+8;
+  return <g data-testid="rail-bridge" data-left={left} data-right={right}>
+    <path d={`M${left} ${girder}h${width}v${floor-girder}H${left}Z`} fill="#b4c7ad"/>
+    <path d={`M${left} ${floor-10}q${width*.20} -6 ${width*.5} -3t${width*.5} -1v14H${left}Z`} fill="#8eafa5"/>
+    <path d={`M${left+width*.13} ${floor-8}h${width*.16}m${width*.25} -1h${width*.14}`} stroke="#cddaca" strokeWidth="1.3" fill="none"/>
+    {Array.from({length:spans},(_,i) => <path key={i} d={`M${left+i*step} ${girder}l${step/2} 11 ${step/2} -11`} fill="none" stroke="#698579" strokeWidth="2.2"/>)}
+    <path d={`M${left} ${girder}h${width}m${-width} 12h${width}`} stroke="#5b786c" strokeWidth="3"/>
+    <path d={`M${left-4} ${girder+1}v${floor-girder-1}m${width+8} ${-floor+girder+1}v${floor-girder-1}`} stroke="#a6a58c" strokeWidth="8"/>
+    {Array.from({length:Math.floor(spans/4)},(_,i) => {
+      const pier = left+4*(i+1)*step;
+      return pier < right-3 && <path key={i} d={`M${pier} ${girder+14}v${floor-girder-14}`} stroke="#979e84" strokeWidth="4.5"/>;
+    })}
+  </g>;
+}
+
+const Ordinate = memo(function Ordinate({ ticks, x, y, width, unit }: { ticks: Rational[]; x: (v: Rational) => number; y: number; width: number; unit: string }) {
+  return <g className="mp-plate-axis">
+    <path d={`M12 ${y}H${width-12}`} stroke="#8a9688" />
+    {ticks.map((n, i) => <g key={n.toString()} transform={`translate(${x(n)} ${y})`}>
+      <path d="M0 0v7" stroke="#728477" strokeWidth="1.5"/>
+      {i < ticks.length-1 && <path d={`M${(x(ticks[i+1])-x(n))/2} 0v4`} stroke="#acb4a5"/>}
+      <text y="23" textAnchor="middle">{measure(n)}</text>
+    </g>)}
+    <text x={width-7} y={y+23} textAnchor="end">{unit}</text>
+  </g>;
+});
+
+function MarkShape({ index, radius = 4 }: { index: number; radius?: number }) {
+  if (index % 3 === 0) return <circle r={radius}/>;
+  if (index % 3 === 1) return <path d={`M0 ${-radius-1}l${radius+1} ${radius+1}l${-radius-1} ${radius+1}l${-radius-1} ${-radius-1}Z`}/>;
+  return <rect x={-radius} y={-radius} width={radius*2} height={radius*2} rx="1"/>;
+}
+
+function Traveller({ actor, at, state, lane, axis, index, length, schematic, width, pick }: { actor: Actor; at: number; state: Frame['actors'][number]; lane: number; axis: number; index: number; length?: number; schematic: boolean; width: number; pick?: (id: string) => void }) {
+  const hasLength = length !== undefined;
+  const span = length ?? 0;
+  const limit = width < 400 ? 24 : 32;
+  const name = actor.name.length > limit ? actor.name.slice(0,limit-1)+'…' : actor.name;
+  const labelWidth = Math.min(width-12, name.length*7.6+14);
+  const right = at + 31 + labelWidth <= width-4;
+  const labelX = Math.max(3-at, right ? 29 : -labelWidth-29);
+  return <g style={{color:actor.color}} data-scene-actor={actor.id}>
+    <g transform={`translate(${at})`} fill="currentColor">
+      <path d={`M0 ${lane}V${axis}${hasLength ? `M${-span} ${lane}V${axis}` : ''}`} stroke="currentColor" strokeOpacity=".8" strokeDasharray="2 3" fill="none"/>
+      <g transform={`translate(0 ${axis})`} fill={index % 2 ? '#fbf8ec' : 'currentColor'} stroke="currentColor" strokeWidth="1.8"><MarkShape index={index}/></g>
+      {hasLength && <g transform={`translate(${-span} ${axis})`}><circle r="3" stroke="currentColor" fill="#fbf8ec"/></g>}
+    </g>
+    <g transform={`translate(${at} ${lane})`} onClick={() => pick?.(actor.id)} className={pick ? 'mp-plate-pick' : undefined}>
+      {hasLength ? <>
+        {actor.glyph === 'train' && !schematic ? <g transform={`translate(${-span})`}><TrainBody width={span}/></g> : <path d={`M${-span} 0H0`} stroke="currentColor" strokeWidth="6"/>}
+        <path d={`M${-span} -4v9M0 -4v9`} stroke="currentColor" strokeWidth="2"/>
+      </> : schematic ? <g fill="currentColor" stroke="#fff9e8" strokeWidth="1.5"><MarkShape radius={7} index={index}/></g> : <>
+        <ellipse cy="1" rx="23" ry="2.3" fill="#53634e" opacity=".18"/>
+        <g transform={`scale(${state.rate.cmp(0) < 0 ? -.87 : .87} .87)`}><Figure glyph={actor.glyph} touring={index%2===0}/></g>
+      </>}
+      <g className="mp-plate-traveller-label" transform={`translate(${labelX} -20)`}>
+        <rect width={labelWidth} height="20" rx="4" fill="#f9f7e9" fillOpacity=".93" stroke="#aeb9a8" strokeWidth=".8"/>
+        <text x="7" y="14">{name}</text>
+      </g>
+      <rect x={hasLength ? -span-10 : -24} y={-40} width={hasLength ? span+20 : 48} height="48" fill="transparent"/>
+    </g>
+  </g>;
+}
+
+export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, onSelectActor }: PlateProps) {
+  const layout = useMemo(() => {
+    const {left, right} = routeBounds(lesson, simulation);
+    const margin = width < 460 ? 35 : 48;
+    const x = (v: Rational) => coordinate(v,left,right,margin,width-margin-12);
+    const marks = spreadLabels(lesson.scene.landmarks.map(mark => {
+      const at = resolveQuantity(mark.at, lesson.parameters, lesson.scene.unit);
+      const text = mark.label + ' · ' + measure(at) + ' ' + unit;
+      const maxWidth = Math.min(238, width-12);
+      const display = text.length > Math.floor((maxWidth-16)/7.8) ? text.slice(0,Math.floor((maxWidth-26)/7.8))+'…' : text;
+      return { id: mark.id, role:mark.role, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*7.8+16)) };
+    }),width);
+    const rows = marks.reduce((n,m) => Math.max(n,m.row+1),0);
+    const horizon = (schematic ? 54 : 143) + Math.max(0, rows-1)*24;
+    const lanes = lesson.scene.actors.map((_,i) => horizon+24+i*43);
+    const start = marks.find(m => m.role==='bridgeStart');
+    const end = marks.find(m => m.role==='bridgeEnd');
+    const bridge = start && end ? [start.x,end.x] as const : undefined;
+    const floor = (lanes.at(-1) ?? horizon+20)+(bridge && !schematic ? 39 : 14);
+    const axis = floor + 9;
+    const span = right.sub(left);
+    const actors = lesson.scene.actors.map(actor => ({
+      actor,
+      length: actor.length === undefined ? undefined : resolveQuantity(actor.length, lesson.parameters, lesson.scene.unit).div(span).toNumber() * (width - margin*2 - 12),
+    }));
+    return {x,marks,horizon,lanes,floor,axis,actors,bridge,ticks:scaleTicks(left,right,width-margin*2-12)};
+  }, [lesson,simulation,width,schematic,unit]);
+  const {x,marks,horizon,lanes,floor,axis,actors,ticks} = layout;
+  const height = axis+34;
+  const current = lesson.scene.current !== undefined && lesson.scene.environment === 'river' ? resolveQuantity(lesson.scene.current, lesson.parameters, sceneUnits(lesson.scene).rate) : undefined;
+  return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
+    <Ground environment={lesson.scene.environment} width={width} horizon={horizon} floor={floor} schematic={schematic} lanes={lanes} bridge={layout.bridge}/>
+    <Ordinate ticks={ticks} x={x} y={axis} width={width} unit={unit}/>
+    {marks.map(mark => {
+      const y = (schematic ? 7 : 81) + mark.row*24;
+      const labelX = Math.max(mark.left+4,Math.min(mark.left+mark.width-4,mark.x));
+      return <g key={mark.id} data-landmark-id={mark.id} className="mp-plate-mark">
+        <path d={`M${labelX} ${y+21}L${mark.x} ${y+26}V${axis-1}`} fill="none" stroke="#52685b" strokeDasharray="3 4" strokeOpacity=".52"/>
+        {!schematic && <path d={`M${mark.x} ${y+24}V${horizon}`} stroke="#7a7b62" strokeWidth="2.4"/>}
+        <rect x={mark.left} y={y} width={mark.width} height="21" rx="4" fill="#fbf8ed" fillOpacity=".96" stroke="#93a69b"/>
+        <text x={mark.left+mark.width/2} y={y+14.5} textAnchor="middle">{mark.display}</text><title>{mark.text}</title>
+      </g>;
+    })}
+    {current && current.cmp(0)!==0 && <g transform={`translate(${width-23} ${horizon+15})`} className="mp-plate-mark">
+      <text textAnchor="end" paintOrder="stroke" stroke="#d1e7d6" strokeWidth="3">{current.cmp(0)>0 ? 'Течение →' : '← Течение'}</text>
+    </g>}
+    {actors.map(({actor,length},i) => {
+      const state = frame.actors[i];
+      return <Traveller key={actor.id} actor={actor} at={x(state.position)} state={state} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor}/>;
+    })}
+  </svg>;
+}

@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import type { Lesson } from '../domain/model';
+import { q } from '../domain/rational';
+import { compileScene } from '../domain/simulation';
+import { angle, coordinate, measure, routeBounds, scaleTicks, spreadLabels } from './projection';
+
+describe('scene projection', () => {
+  it('frames both ends of a train throughout forward travel and reversal', () => {
+    const lesson: Lesson = {
+      id:'train', title:'Train', parameters:[],
+      scene:{environment:'rail', unit:'m', period:'minute', extent:'10', duration:'4', landmarks:[], actors:[{
+        id:'train',name:'Train',glyph:'train',color:'#396858', initial:'0',length:'7',
+        stages:[
+          {id:'out',start:{kind:'time',minutes:'0'},rate:'12'},
+          {id:'back',start:{kind:'time',minutes:'2'},rate:'-12'},
+        ],
+      }]},
+      question:{kind:'position',actorId:'train',minutes:'1'},
+    };
+    const simulation = compileScene(lesson);
+    const {left,right} = routeBounds(lesson,simulation);
+    expect(left.toString()).toBe('-7');
+    expect(right.toString()).toBe('24');
+    expect(coordinate(q(0),left,right,10,320)).toBe(80);
+    expect(coordinate(q(12),left,right,10,320) - coordinate(q(5),left,right,10,320)).toBe(70);
+  });
+
+  it('wraps before converting to screen angles, including reverse motion', () => {
+    expect(angle(q('-1/4'),q(1))).toBe(270);
+    expect(angle(q('1e400').add('1/4'),q(1))).toBe(90);
+    expect(coordinate(q('1e400').add(1),q('1e400'),q('1e400').add(2),40,80)).toBe(60);
+  });
+
+  it('keeps distinct labels at coincident coordinates and confines both edges', () => {
+    const labels = spreadLabels([{id:'A',x:0,width:70},{id:'B',x:0,width:60},{id:'C',x:300,width:50}],300);
+    expect(labels.map(l => [l.id,l.left,l.row])).toEqual([['A',3,0],['B',3,1],['C',247,0]]);
+  });
+
+  it('labels a thirty-six kilometre route in whole sixths and marks rounded readings', () => {
+    expect(scaleTicks(q(0),q(36),720).map(n=>n.toString())).toEqual(['0','6','12','18','24','30','36']);
+    expect(measure(q('9/2'))).toBe('4,5');
+    expect(measure(q('1/3'))).toBe('≈0,33');
+  });
+});
