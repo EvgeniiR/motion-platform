@@ -1,3 +1,4 @@
+import { decodeLinkedStatement, type LinkedStatement } from '../content/statementNodes';
 import type { Lesson } from '../domain/model';
 import { validateLesson } from '../domain/validation';
 
@@ -6,10 +7,11 @@ import { decodeNotebook, type NotebookStep } from '../notebook/model';
 export type { NotebookStep } from '../notebook/model';
 
 export interface LessonDocument {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   lesson: Lesson;
   notes: NotebookStep[];
   statementOverride?: string;
+  statement?: LinkedStatement;
 }
 
 interface SavedLesson {
@@ -59,11 +61,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function decodeLessonDocument(value: unknown): LessonDocument {
-  if (!isRecord(value) || (value.version !== 1 && value.version !== 2)) {
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3)) {
     throw new Error('Invalid lesson document');
   }
   validateLesson(value.lesson);
   const doc: LessonDocument = { version: 2, lesson: value.lesson, notes: decodeNotebook(value.notes) };
+  if (value.version === 3) {
+    if (value.statementOverride !== undefined) throw new Error('Invalid linked statement version');
+    return { ...doc, version: 3, statement: decodeLinkedStatement(value.statement) };
+  }
+  if (value.statement !== undefined) throw new Error('Linked statements require document version 3');
   if (value.statementOverride !== undefined) {
     if (typeof value.statementOverride !== 'string') throw new Error('Invalid authored statement');
     doc.statementOverride = value.statementOverride;

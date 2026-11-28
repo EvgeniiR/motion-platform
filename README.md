@@ -5,15 +5,16 @@ motion and work rates. A teacher prepares scenes on a PC. During a lesson, teach
 a PC or interactive whiteboard to change givens, explore the process and record their own solution.
 
 Open a built-in lesson or create a scene with your own participants, landmarks, stage rules and
-question. The statement updates with the scene. Move through the animation, graph and table with
-one time cursor. Graph and table observations can become givens. The notebook stays editable
+question. Edit route landmarks directly in the scene or enter their exact coordinates. The
+statement updates with the scene. Move through the animation, graph and table with one time
+cursor. Graph and table observations can become givens. The notebook stays editable
 throughout, including for questions beyond the solver's coverage. Open the automatic answer or
 worked explanation when the class is ready. Compare a table of stages with a graphical
 construction when the problem supports both methods.
 
 The app keeps a current draft and named versions in the browser. Built-in problems include a
-bicycle chase, water motion, clock hands, a tank with changing flow and an inverse work-rate
-problem. On a host with the shared Math Platform account service, teachers can also save private
+bicycle chase, water motion, numbered clock and circular encounters, train passage, a tank with
+changing flow and an inverse work-rate problem. On a host with the shared Math Platform account service, teachers can also save private
 lessons and a draft to their account. Teachers can preview and share a copy by link or publish
 a lesson to the taskbook. Removing a task from the taskbook preserves its original link and
 recipients' own copies.

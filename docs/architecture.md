@@ -29,10 +29,14 @@ state. A notebook step can explicitly keep its own exact timestamp.
 
 ## Statement, solver and measurement
 
-`src/content/catalog.ts` supplies built-in lessons and generates Russian statements from the
-current facts, stages and question. Authors can edit the wording and return to the generated
-statement. UI labels are localized in presentation modules while documents preserve authored
-names and prose.
+`src/content/catalog.ts` supplies built-in lessons. `src/content/statement.ts` generates Russian
+statements from current facts, stages and questions. An authored statement can keep literal
+prose and references to parameters, actors, landmarks, stages, scene settings, equalities and
+the question. `src/content/statementBindings.ts` resolves these references for the board, library
+and publication views. Typed nodes retain their IDs through edits. Removed targets show a
+repairable placeholder, and hidden quantities render symbolically from their labels. Authors
+can return to the generated statement. UI labels live in presentation modules and documents
+preserve authored words and spacing.
 
 `src/solver/solve.ts` derives answers from the known premises and question. Its event arithmetic
 uses exact numbers. `src/observations/equations.ts` and `src/solver/relations.ts` share affine
@@ -49,6 +53,9 @@ revolution has one qualifying phase at zero or half a turn and two at other sepa
 The solver counts full relative revolutions arithmetically, including beyond the playback window.
 If the condition holds continuously, its onset can be the next instant. After that instant, or
 after a cutoff inside such a stretch, the matching times have no first successor.
+`src/domain/clock.ts` converts a conventional clock time into the initial positions of both
+hands. The optional angle instrument measures the smaller angle of the current frame. It shares
+the scene's disclosure requirements and leaves the authored question unchanged.
 
 `src/solver/evidence.ts` carries proved stage boundaries and quantities for supported pursuit
 and accumulation problems. `src/app/SolutionMethods.tsx` uses this evidence to show a table
@@ -59,6 +66,14 @@ proved time when the scene is open and its time scale includes that time. When p
 hidden, the teacher can explicitly open a sample simulation. Sample values that disagree with
 stated facts produce a warning next to the scene.
 
+The train model treats the measured position `x` as the geometric right endpoint of a rigid
+segment `[x−length, x]`, independently of travel direction. A left-end observation supplies
+the second geometric quantity to the graph, table and premise solver. It can determine an
+unknown length when the right end is known at that time. `src/solver/trainPassage.ts` chooses
+the leading and trailing endpoints from the direction of a complete traversal. Its proof
+includes stops and measures elapsed minutes from entry contact to exit clearance. The endpoint
+table can seek to a proved time when the current scene represents it on its visible scale.
+
 ## Scene, transport and views
 
 `src/scene/SceneView.tsx` is the boundary between scene data and the projected artwork. Materials
@@ -66,12 +81,17 @@ and foreground objects carry visual meaning for the environment. SVG anchors pla
 landmarks on measured positions. The two named roles on rail landmarks define the physical
 span of the bridge. The schematic switch keeps the scale and removes decorative
 layers. HTML controls and readings make actions and quantities available through accessibility
-roles and keyboard focus.
+roles and keyboard focus. The explicit landmark editor pauses playback and holds the route
+projection steady during a drag. Keyboard activation and exact value entry use the same edit
+path, preserving the unit and identity of a referenced given. Formula and hidden sources stay
+read-only. Each validated action commits one lesson edit to the existing undo path while the
+current cursor and notebook remain in place.
 
 `src/timeline/Timeline.tsx` owns transport state, range controls and animation time.
 `src/timeline/Views.tsx` uses the simulation's interval knots to draw piecewise lines and shares
 the current state with the chart cursor and table. Both views can seek the timeline. Teachers can
-enter, edit and remove observed coordinates, distances or stock values via `src/observations/ObservationEditor.tsx`. These exact points are
+enter, edit and remove observed coordinates, train left endpoints, distances or stock values
+via `src/observations/ObservationEditor.tsx`. These exact points are
 stated facts. `src/observations/equations.ts` feeds supported observations into the solver's
 affine equations. A graph alone leaves isolated givens at their stated times.
 
@@ -102,9 +122,10 @@ the same library. It is independent of account availability. Ambiguous selectors
 unavailable-link notice. The library copies only the catalog ID into a built-in link.
 Opening the original of a built-in preserves the superseded authored draft as a named device
 copy first and reuses an equivalent copy if one already exists. The current workspace only changes
-after the replacement draft is saved. The version 2 document includes authored wording and
-structured notebook steps. The reader upgrades version 1 text steps on load. Playback and
-automatic solution disclosure are kept in memory.
+after the replacement draft is saved. Version 2 documents include structured notebook steps
+and optional plain authored wording. Version 3 requires typed statement nodes. Earlier readers
+reject version 3, protecting the bindings from a save they cannot preserve. The reader upgrades
+version 1 text steps on load. Playback and automatic solution disclosure are kept in memory.
 
 ## Private account library
 
@@ -127,7 +148,9 @@ with the original document and revision. See the [API contract](api.md) and the
 `src/sharing/snapshot.ts` projects the device document into a versioned public snapshot.
 The projection keeps lesson content and optional authored notes, drops playback anchors and the
 device lesson ID, and uses explicit public illustration values for hidden parameters. The
-server validates the same public shape independently. `src/sharing/PublishPreview.tsx` displays
+server validates the same public shape independently. Snapshot version 1 carries optional plain
+wording. Version 2 carries typed statement nodes and opens as a version 3 document.
+`src/sharing/PublishPreview.tsx` displays
 the snapshot before the teacher creates a link or publication.
 
 `src/taskbook/` browses the public catalogue, previews snapshots, and manages the current
@@ -143,7 +166,8 @@ the shared session, account scope and origin check.
 
 ## Verification
 
-`npm run check` covers type checking, unit tests, the build and Playwright scenarios. The browser
+`npm run check` covers type checking, frontend and Fastify/PostgreSQL tests, the build and
+Playwright scenarios. The browser
 suite checks the chase against independent arithmetic. At 60 minutes the riders are at 12 and
 9 km when M is 6 km. Changing M to 9 km moves the second start from minute 30 to minute 45
 and its position at minute 60 to 4.5 km. The meeting moves from minute 90 and 18 km to

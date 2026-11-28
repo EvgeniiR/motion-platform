@@ -104,12 +104,15 @@ export default function App() {
     closeLibrary()
   }
   const editActor = useCallback((actor:string) => setModal({kind:'settings', actor}), [])
+  function commitLesson(lesson: Lesson) {
+    setUndo(doc.lesson)
+    commit({...doc,lesson})
+  }
   function applyLesson(lesson: Lesson) {
     if (modal?.kind === 'settings' && modal.fresh) {
       open({version:2,lesson,notes:[]})
     } else {
-      setUndo(doc.lesson)
-      commit({...doc,lesson})
+      commitLesson(lesson)
       setModal(undefined)
     }
     notify('Настройки сцены применены')
@@ -118,8 +121,7 @@ export default function App() {
     const next = {...doc.lesson,observations:value}
     try {
       compileScene(next)
-      commit({...doc,lesson:next})
-      setUndo(doc.lesson)
+      commitLesson(next)
     } catch (err) { setIssue(describeDomainError(err)) }
   }
   return <div className="wb-app">
@@ -140,7 +142,10 @@ export default function App() {
         <button className="wb-secondary" onClick={() => setModal({kind:'settings'})}><Icon name="sliders"/>Настроить сцену</button>
       </div></div>
       <Workspace key={epoch} doc={doc} paused={!!modal} editActor={editActor} editValues={parameter => setModal({kind:'settings',section:'Величины',parameter})}
-        editStatement={() => setModal({kind:'statement'})} changeNotes={notes => commit({...doc,notes})} changeObservations={observations} notify={notify}/>
+        editStatement={() => setModal({kind:'statement'})} changeNotes={notes => commit({...doc,notes})} changeObservations={observations} changeLesson={lesson => {
+          commitLesson(lesson)
+          notify('Положение отметки изменено')
+        }} notify={notify}/>
       <footer className="wb-footer"><span><Icon name={saved ? 'check' : 'file'} size={15}/>{saved ? 'Черновик сохранён на устройстве' : 'Локальный урок'}</span>
         {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify('Изменение сцены отменено') }}><Icon name="undo" size={15}/>Отменить изменение сцены</button>}
       </footer>

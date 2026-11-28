@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { generateStatement } from '../content/statement';
+import { resolveStatement, type ResolvedStatement } from '../content/statementBindings';
 import { describeDomainError, DomainError } from '../domain/errors';
 import { compileScene } from '../domain/simulation';
 import { displayUnit } from '../domain/units';
@@ -50,13 +50,13 @@ function NoteContent({ note }: { note: NotebookStep }) {
 }
 
 type Review =
-  | { snapshot: TaskSnapshot; simulation: ReturnType<typeof compileScene>; statement: string }
+  | { snapshot: TaskSnapshot; simulation: ReturnType<typeof compileScene>; statement: ResolvedStatement }
   | { error: string; waiting?: true };
 
 function reviewSnapshot(doc: LessonDocument, samples: Record<string, string>, includeNotes: boolean): Review {
   try {
     const snapshot = createTaskSnapshot(doc, { includeNotes, publicIllustrations: samples });
-    return { snapshot, simulation: compileScene(snapshot.lesson), statement: snapshot.statementOverride ?? generateStatement(snapshot.lesson) };
+    return { snapshot, simulation: compileScene(snapshot.lesson), statement: resolveStatement(snapshot) };
   } catch (error) {
     if (error instanceof PublicIllustrationError) {
       const label = doc.lesson.parameters.find(({ id }) => id === error.parameterId)?.label;
@@ -136,7 +136,13 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
             </div>
             {'snapshot' in review ? (
               <>
-                <p className="publish-statement">{review.statement}</p>
+                {review.statement.mode !== 'automatic' && (
+                  <p className="publish-access">Авторское условие. Формулировка может отличаться от настроек урока.</p>
+                )}
+                {review.statement.missing > 0 && (
+                  <p className="publish-access">В условии остались недоступные ссылки на настройки.</p>
+                )}
+                <p className="publish-statement">{review.statement.text}</p>
                 {review.snapshot.lesson.scene.actors.length > 0 && (
                   <SceneView
                     lesson={review.snapshot.lesson}

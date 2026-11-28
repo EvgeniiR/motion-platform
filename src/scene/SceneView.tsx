@@ -3,6 +3,7 @@ import { isAccumulation, isCyclic, type Environment, type Lesson } from '../doma
 import type { Frame, Simulation } from '../domain/simulation';
 import { displayUnit, sceneUnits } from '../domain/units';
 import { CyclicPlate } from './CyclicPlate';
+import { LandmarkEditor, type EditLandmarks } from './LandmarkEditor';
 import { LinearPlate } from './LinearPlate';
 import { measure } from './projection';
 import { StockPlate } from './StockPlate';
@@ -18,6 +19,7 @@ interface SceneViewProps {
   simulation: Simulation;
   frame: Frame;
   schematic: boolean;
+  landmarkEdit?: EditLandmarks;
   onSelectActor?: (id: string) => void;
 }
 
@@ -47,7 +49,9 @@ export default function SceneView(props: SceneViewProps) {
   const Plate = cyclic ? CyclicPlate : stock ? StockPlate : LinearPlate;
 
   return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
-    <Plate {...props} width={width} unit={unit}/>
+    {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
+      <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
+      <Plate {...props} width={width} unit={unit}/>}
     <div className="mp-scene-legend" role="group" aria-label={'Участники · '+environmentName[env]}>
       {lesson.scene.actors.map((actor,i) => {
         const state = frame.actors[i];

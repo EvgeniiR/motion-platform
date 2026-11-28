@@ -96,6 +96,7 @@ test('the account library stores authored lessons and protects conflicting and s
     await library.getByRole('button', { name: 'Сохранить текущий урок в аккаунте' }).click()
     await preview(saved).click()
     await expect(library.getByText(statement, { exact: true })).toBeVisible()
+    await expect(library.getByText('Авторское условие может отличаться от настроек сцены.')).toBeVisible()
     const lookup = await host.inject({ url: writes[0], headers: { 'x-expected-account': teacher.uid } })
     expect(lookup.statusCode).toBe(200)
     const record = lookup.json<{ revision: number; document: LessonDocument }>()

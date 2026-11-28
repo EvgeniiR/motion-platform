@@ -291,3 +291,30 @@ describe('device storage failures', () => {
     expect(listLessons()).toEqual([]);
   });
 });
+
+it('keeps linked nodes in device drafts and saved copies while an explicit plain edit stays legacy-compatible', () => {
+  const linked = {
+    ...document(),
+    version: 3 as const,
+    statementOverride: undefined,
+    statement: {
+      version: 1 as const,
+      nodes: [
+        { id: 'prose', kind: 'text' as const, text: '  Имя: ' },
+        { id: 'actor', kind: 'reference' as const, reference: { kind: 'actor' as const, actorId: 'bicycle' } },
+      ],
+    },
+  };
+  writeDraft(linked);
+  const id = saveLesson(linked);
+  expect(readDraft()).toMatchObject({ version: 3, statement: linked.statement });
+  expect(loadLesson(id)).toMatchObject({ version: 3, statement: linked.statement });
+  expect(() => writeDraft({ ...linked, version: 2 })).toThrow();
+  expect(readDraft()).toMatchObject({ version: 3, statement: linked.statement });
+
+  const plain = document();
+  expect(replaceDraft(plain, linked)).toBe(true);
+  expect(readDraft()).toEqual(plain);
+  expect(loadLesson(id)).toMatchObject({ version: 3, statement: linked.statement });
+  expect(listLessons()).toHaveLength(1);
+});

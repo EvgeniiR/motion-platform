@@ -147,4 +147,3 @@ describe('meeting question interchange', () => {
     expect(() => validateLesson(problem)).toThrow(/separation/);
   });
 });
-
