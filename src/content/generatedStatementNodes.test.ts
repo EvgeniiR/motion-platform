@@ -171,3 +171,60 @@ describe('editing an automatic statement', () => {
     expect(resolveStatement({ lesson: task, statement }).text.endsWith(authoredQuestion)).toBe(true)
   })
 })
+
+describe('river headings from disclosed speeds and bounds', () => {
+  it('uses a positive unknown boat speed for both headings and retains the exact stage bindings', () => {
+    const task = lesson('river-boat-from-raft')
+    const engine = task.parameters.find(p => p.id === 'engine')!
+    Object.defineProperty(engine, 'value', {get() {throw Error('Private speed accessed')}, configurable:true})
+    const text = generateStatement(task)
+    expect(text).toContain('по течению с собственной скоростью v км/ч')
+    expect(text).toContain('курсом против течения с собственной скоростью v км/ч')
+    const statement = linked(task)
+    expect(resolveStatement({lesson:task,statement}).text).toBe(text)
+    expect(statement.nodes).toContainEqual(expect.objectContaining({kind:'reference',
+      reference:{kind:'stage',actorId:'boat',stageId:'turn',field:'rate',absolute:true}}))
+    engine.label = 'u'
+    expect(resolveStatement({lesson:task,statement}).text).toContain('курсом против течения с собственной скоростью u км/ч')
+    expect(resolveStatement({lesson:task,statementOverride:'Условие учителя: 0 − v'}).text).toBe('Условие учителя: 0 − v')
+  })
+
+  it('reflects coordinates and headings together; unconstrained signs still use a signed velocity', () => {
+    const task = lesson('river-boat-from-raft')
+    const boat = task.scene.actors[0]
+    const speed = boat.stages[0].rate
+    boat.stages[0].rate = boat.stages[1].rate
+    boat.stages[1].rate = speed
+    task.parameters.find(p => p.id === 'current')!.value = '-2'
+    task.scene.landmarks[1].at = '-24'
+    const reflected = generateStatement(task)
+    expect(reflected).toContain('течения в сторону уменьшения координаты')
+    expect(reflected).toContain('по течению с собственной скоростью v км/ч')
+    expect(reflected).toContain('курсом против течения с собственной скоростью v км/ч')
+    const engine = task.parameters.find(p => p.id === 'engine')!
+    delete engine.domain
+    const text = generateStatement(task)
+    expect(text).toContain('с направленной скоростью относительно воды −v км/ч')
+    expect(text).not.toContain('0 − v')
+    expect(text).not.toContain('курсом против течения')
+    expect(resolveStatement({lesson:task,statement:linked(task)}).text).toBe(text)
+  })
+
+  it('names the destination of each heading when the current may be zero', () => {
+    const task = lesson('river-current-from-return')
+    const text = generateStatement(task)
+    expect(text).toContain('берёт курс от отметки «Набережная» к отметке «Мельница» с собственной скоростью 15 км/ч')
+    expect(text).toContain('берёт курс к отметке «Набережная» с собственной скоростью 15 км/ч')
+    expect(text).not.toContain('курсом против течения')
+    expect(resolveStatement({lesson:task,statement:linked(task)}).text).toBe(text)
+    task.scene.current = {op:'sub',left:'0',right:{param:'current'}}
+    task.scene.landmarks[1].at = '-36'
+    const rate = task.scene.actors[0].stages[0].rate
+    task.scene.actors[0].stages[0].rate = task.scene.actors[0].stages[2].rate
+    task.scene.actors[0].stages[2].rate = rate
+    const reflected = generateStatement(task)
+    expect(reflected).toContain('Проекция скорости течения на ось — −c км/ч')
+    expect(reflected).toContain('берёт курс к отметке «Набережная» с собственной скоростью 15 км/ч')
+    expect(reflected).not.toContain('против течения')
+  })
+})
