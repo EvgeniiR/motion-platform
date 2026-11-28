@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { catalog } from '../content/catalog';
+import { solve } from '../solver/solve';
 import { decodeLessonFile, encodeLessonFile, readLessonFile } from './lessonFile';
 import { type LessonDocument } from './storage';
 
@@ -20,7 +21,7 @@ it('reads earlier Motion documents and preserves exact authored wording', async 
 it('distinguishes newer files and rejects public snapshots', () => {
   const envelope = { format: 'motion-lesson-file', version: 1, document: legacy };
   expect(() => decodeLessonFile({ ...envelope, version: 2 })).toThrow('более новой версии');
-  expect(() => decodeLessonFile({ ...envelope, document: { ...legacy, version: 4 } })).toThrow('более новой версии');
+  expect(() => decodeLessonFile({ ...envelope, document: { ...legacy, version: 5 } })).toThrow('более новой версии');
   expect(() => decodeLessonFile({ ...legacy, format: 'motion-task-snapshot' })).toThrow('Выберите файл урока');
 });
 
@@ -36,4 +37,17 @@ it('rejects oversized and invalid UTF-8 files', async () => {
   await expect(readLessonFile(large)).rejects.toThrow('не больше 4 МБ');
   const broken = new File([Uint8Array.of(255)], 'broken.json');
   await expect(readLessonFile(broken)).rejects.toThrow('Не удалось прочитать файл');
+});
+
+it('keeps private event measurements and the original trial value through a file', async () => {
+  const lesson = structuredClone(catalog.find(item => item.id === 'river-current-from-return')!);
+  const trial = lesson.parameters.find(item => !item.given)!;
+  trial.value = '777/200';
+  const source: LessonDocument = { ...legacy, version: 2, lesson, statementOverride: undefined };
+  const file = new File([await encodeLessonFile(source).text()], 'event-lesson.json');
+  await expect(readLessonFile(file)).resolves.toEqual({ ...source, version: 4 });
+  const opened = await readLessonFile(file);
+  expect(solve(opened.lesson)).toMatchObject({ status: 'solved', answer: '3 км/ч' });
+  const invalid = new File([JSON.stringify(source)], 'wrong-version.json');
+  await expect(readLessonFile(invalid)).rejects.toThrow('Данные урока повреждены');
 });

@@ -1,4 +1,4 @@
-import { decodeLessonDocument, type LessonDocument } from '../library/storage';
+import { decodeLessonDocument, serializeLessonDocument, type LessonDocument } from '../library/storage';
 
 const motionApi = '/motion/api';
 const authApi = '/api/auth';
@@ -294,7 +294,13 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
       if (mutation.kind === 'delete') {
         readRevision(asRecord(await scoped(path, account, 'DELETE', headers)));
       } else {
-        readLesson(await scoped(path, account, 'PUT', headers, { document: mutation.document }));
+        let document: LessonDocument;
+        try {
+          document = serializeLessonDocument(mutation.document);
+        } catch (error) {
+          throw new CloudError('invalid-document', undefined, error);
+        }
+        readLesson(await scoped(path, account, 'PUT', headers, { document }));
       }
     },
   };

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { catalog } from '../content/catalog';
 import {
   DRAFT_STORAGE_KEY,
   SAVED_LESSON_PREFIX,
   type LessonDocument,
+  decodeLessonDocument,
   installLessonFile,
   listLessons,
   loadLesson,
@@ -336,4 +338,39 @@ it('keeps linked nodes in device drafts and saved copies while an explicit plain
   expect(readDraft()).toEqual(plain);
   expect(loadLesson(id)).toMatchObject({ version: 3, statement: linked.statement });
   expect(listLessons()).toHaveLength(1);
+});
+
+
+describe('versioned event facts', () => {
+  const lesson = catalog.find(item => item.id === 'river-current-from-return')!;
+  const linked: LessonDocument['statement'] = {
+    version: 1,
+    nodes: [{ id: 'fact', kind: 'reference', reference: { kind: 'eventFact', factId: lesson.eventFacts![0].id } }],
+  };
+
+  it.each([
+    ['generated', {}],
+    ['plain', { statementOverride: '  Пройдённое время.\n' }],
+    ['linked', { statement: linked }],
+  ] as const)('selects version 4 for an event lesson with %s wording', (_, fields) => {
+    const source: LessonDocument = { ...document(), lesson, statementOverride: undefined, ...fields };
+    const expected = { ...source, version: 4 };
+    writeDraft(source);
+    expect(JSON.parse(storage.getItem(DRAFT_STORAGE_KEY)!)).toEqual(expected);
+    expect(readDraft()).toEqual(expected);
+    expect(loadLesson(saveLesson(source))).toEqual(expected);
+    expect(() => decodeLessonDocument({ ...expected, version: 2 })).toThrow();
+  });
+
+  it('keeps an orphaned event reference and returns to ordinary versions after removal', () => {
+    const plain = document();
+    const linkedDoc: LessonDocument = { ...plain, version: 3, statementOverride: undefined, statement: linked };
+    writeDraft(linkedDoc);
+    expect(readDraft()).toMatchObject({ version: 4, statement: linked });
+    expect(() => decodeLessonDocument(linkedDoc)).toThrow('version 4');
+    const withoutReference: LessonDocument = { ...linkedDoc, version: 4, statement: undefined };
+    expect(replaceDraft(withoutReference, linkedDoc)).toBe(true);
+    expect(readDraft()).toMatchObject({ version: 2 });
+    expect(loadLesson(listLessons()[0].id)).toMatchObject({ version: 4, statement: linked });
+  });
 });

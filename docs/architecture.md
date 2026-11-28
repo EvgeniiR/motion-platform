@@ -224,10 +224,13 @@ unavailable-link notice. A built-in link contains only the catalog ID.
 Opening a lesson from a library or a direct link, or applying a new lesson, uses the same device
 replacement operation. It preserves the preceding authored draft as a named device copy, reusing
 an equivalent copy if one already exists. The current workspace changes after the replacement
-draft is saved. Version 2 documents include structured notebook steps
-and optional plain authored wording. Version 3 requires typed statement nodes. Earlier readers
-reject version 3, protecting the bindings from a save they cannot preserve. The reader upgrades
-version 1 text steps on load. Playback and automatic solution disclosure are kept in memory.
+draft is saved. Version 2 documents include structured notebook steps and optional plain authored
+wording. Version 3 requires typed statement nodes. The reader upgrades version 1 text steps on
+load. Private document version 4 carries event facts or typed references to them. It supports
+generated wording, plain authored wording, or linked statement nodes. All private writers choose
+the version from the editable document at serialization, including when a linked reference
+survives removal of its fact. Older readers reject version 4 and keep the existing draft and its
+notebook in storage. Playback and automatic solution disclosure are kept in memory.
 
 ## Personal lesson files
 
@@ -235,7 +238,9 @@ version 1 text steps on load. Playback and automatic solution disclosure are kep
 `motion-lesson-file` envelope at version 1. The file keeps the authored title, literal and linked
 givens with their original units, trial values, scene stages, statement nodes, and all notebook
 entries with their bookmarks. The normal lesson decoder also accepts earlier Motion documents.
-Browser display preferences and transport state live separately on each device.
+Browser display preferences and transport state live separately on each device. The file
+envelope stays at version 1, while the enclosed lesson uses the same private version as other
+storage.
 
 Saving a lesson offers a download of the current work. Personal library previews can download a
 previously saved version. **Мои задачи → На устройстве** previews a selected file and adds it as
@@ -273,7 +278,9 @@ with the original document and revision. See the [API contract](api.md) and the
 The projection keeps lesson content and optional authored notes, drops playback anchors and the
 device lesson ID, and uses explicit public illustration values for hidden parameters. The
 server validates the same public shape independently. Snapshot version 1 carries optional plain
-wording. Version 2 carries typed statement nodes and opens as a version 3 document.
+wording. Version 2 carries typed statement nodes and opens as a version 3 document. Version 3
+carries event facts or typed references to them and opens as a version 4 document. Each earlier
+snapshot retains its existing shape and original token.
 `src/sharing/PublishPreview.tsx` displays
 the snapshot before the teacher creates a link or publication.
 

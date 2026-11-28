@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Lesson, Scalar, Stage } from '../domain/model'
 import { illustrationIssues } from '../domain/illustration'
 import { compileScene } from '../domain/simulation'
-import { createTaskSnapshot, decodeTaskSnapshot } from '../sharing/snapshot'
+import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
 import { resolveScene } from './sceneInference'
 import { solve } from './solve'
 
@@ -124,10 +124,16 @@ describe('exact inverse trips from named events', () => {
   it('verifies concrete facts beyond the display horizon and retains only public inputs', () => {
     const lesson = river(false)
     lesson.scene.duration = '10'
-    const snap = createTaskSnapshot({version:2,lesson,notes:[]}, {publicIllustrations:{c:'1'}})
-    expect(JSON.stringify(snap)).not.toContain('777/200')
+    const notes = [{ id: 'private-step', text: 'private note', at: '23/7' }]
+    const snap = createTaskSnapshot({version:2,lesson,notes}, {publicIllustrations:{c:'1'}})
+    expect(snap.version).toBe(3)
+    expect(JSON.stringify(snap)).not.toMatch(/777\/200|private note/)
     expect(decodeTaskSnapshot(snap).lesson.eventFacts).toEqual(lesson.eventFacts)
-    expect(solve(snap.lesson)).toMatchObject({status:'solved',answer:'3 км/ч'})
+    expect(() => decodeTaskSnapshot({ ...snap, version: 1 })).toThrow()
+    const copy = openTaskCopy(snap)
+    expect(copy).toMatchObject({version:4, lesson:{eventFacts:lesson.eventFacts}, notes:[]})
+    expect(copy.lesson.id).not.toBe(lesson.id)
+    expect(solve(copy.lesson)).toMatchObject({status:'solved',answer:'3 км/ч'})
     Object.assign(lesson.parameters[0],{value:'3',given:true})
     expect(illustrationIssues(lesson,compileScene(lesson))).toEqual([])
     expect(resolveScene(lesson).kind).toBe('absolute')

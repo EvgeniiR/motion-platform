@@ -6,7 +6,7 @@ import { decodeNotebook, type NotebookStep } from '../notebook/model';
 
 export type { NotebookStep } from '../notebook/model';
 
-const lessonDocumentVersions = [1, 2, 3] as const;
+const lessonDocumentVersions = [1, 2, 3, 4] as const;
 export const LATEST_LESSON_DOCUMENT_VERSION = Math.max(...lessonDocumentVersions);
 
 export interface LessonDocument {
@@ -63,27 +63,46 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function usesEventFacts(lesson: Lesson, statement?: LinkedStatement): boolean {
+  return Boolean(lesson.eventFacts?.length)
+    || Boolean(statement?.nodes.some(node => node.kind === 'reference' && node.reference.kind === 'eventFact'));
+}
+
 export function decodeLessonDocument(value: unknown): LessonDocument {
   if (!isRecord(value) || !lessonDocumentVersions.some(version => version === value.version)) {
     throw new Error('Invalid lesson document');
   }
-  validateLesson(value.lesson);
-  const doc: LessonDocument = { version: 2, lesson: value.lesson, notes: decodeNotebook(value.notes) };
-  if (value.version === 3) {
+  const { lesson, version } = value;
+  validateLesson(lesson);
+  const doc: LessonDocument = { version: version === 4 ? 4 : 2, lesson, notes: decodeNotebook(value.notes) };
+  if (version === 3 || (version === 4 && value.statement !== undefined)) {
     if (value.statementOverride !== undefined) throw new Error('Invalid linked statement version');
-    return { ...doc, version: 3, statement: decodeLinkedStatement(value.statement) };
+    doc.version = version;
+    doc.statement = decodeLinkedStatement(value.statement);
+  } else {
+    if (value.statement !== undefined) throw new Error('Linked statements require document version 3 or 4');
+    if (value.statementOverride !== undefined) {
+      if (typeof value.statementOverride !== 'string') throw new Error('Invalid authored statement');
+      doc.statementOverride = value.statementOverride;
+    }
   }
-  if (value.statement !== undefined) throw new Error('Linked statements require document version 3');
-  if (value.statementOverride !== undefined) {
-    if (typeof value.statementOverride !== 'string') throw new Error('Invalid authored statement');
-    doc.statementOverride = value.statementOverride;
+  if (usesEventFacts(lesson, doc.statement) !== (version === 4)) {
+    throw new Error('Event facts and their statement references require document version 4');
   }
   return doc;
 }
 
+/** Choose the wire version when serializing the current editable lesson. */
+export function serializeLessonDocument(doc: LessonDocument): LessonDocument {
+  const version = usesEventFacts(doc.lesson, doc.statement)
+    ? 4
+    : doc.version === 4 ? (doc.statement === undefined ? 2 : 3) : doc.version;
+  return decodeLessonDocument({ ...doc, version });
+}
+
 function encodeDocument(doc: LessonDocument): string {
   try {
-    return JSON.stringify(decodeLessonDocument(doc));
+    return JSON.stringify(serializeLessonDocument(doc));
   } catch (error) {
     throw new LessonStorageError('invalid-document', error);
   }

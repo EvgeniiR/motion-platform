@@ -218,3 +218,28 @@ it('scopes password setting for a provider account without including an old pass
   })]);
   await expect(client.verifyAuthSession(expected)).resolves.toEqual(changedAccount);
 });
+
+it('sends and reads canonical event documents with their complete private notebook', async () => {
+  const document: LessonDocument = {
+    ...lesson,
+    lesson: catalog.find(item => item.id === 'river-current-from-return')!,
+    notes: [{ id: 'private-step', text: 'My private note', at: '2/3' }],
+  };
+  const eventRecord = { ...saved, document: { ...document, version: 4 } };
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(json(alice))
+    .mockResolvedValueOnce(json(eventRecord))
+    .mockResolvedValueOnce(json(alice))
+    .mockResolvedValueOnce(json(eventRecord))
+    .mockResolvedValueOnce(json(eventRecord))
+    .mockResolvedValueOnce(json(eventRecord));
+  const client = createCloudClient(send);
+  await client.mutate(alice, { kind: 'draft', document, revision: 1 });
+  await client.mutate(alice, { kind: 'lesson', id: lessonId, document, revision: 1 });
+  for (const index of [1, 3]) {
+    const options = send.mock.calls[index][1]!;
+    expect(JSON.parse(String(options.body))).toEqual({ document: eventRecord.document });
+  }
+  await expect(client.getDraft(alice)).resolves.toEqual(eventRecord);
+  await expect(client.getLesson(alice, lessonId)).resolves.toEqual(eventRecord);
+});
