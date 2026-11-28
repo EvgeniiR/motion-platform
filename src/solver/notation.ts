@@ -63,4 +63,3 @@ export function expressionText(term: Scalar, problem: Problem, target?: string, 
   }
   return render(term).value;
 }
-

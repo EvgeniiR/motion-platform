@@ -124,4 +124,3 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   const roots = x1.cmp(x2) === 0 ? [x1] : [x1, x2];
   return { id: variable, symbol, roots, explanation: discriminant + ' По формуле корней ' + symbol + ' = (' + format(b.mul(-1)) + ' ± ' + format(sqrt) + ')/2. Получаем ' + roots.map(format).join(' и ') + '.' };
 }
-

@@ -173,4 +173,3 @@ export function reduceGivens(problem: Problem): Reduction {
   }
   return { problem: projected, limitation };
 }
-

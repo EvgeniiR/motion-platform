@@ -160,4 +160,3 @@ describe('inverse algebra from stated equations', () => {
     expect(solve(problem).status).toBe('underdetermined');
   });
 });
-
