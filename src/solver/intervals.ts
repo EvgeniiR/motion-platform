@@ -1,4 +1,5 @@
-import { isCyclic, minutesPerPeriod, type Actor, type Stage } from '../domain/model';
+import { divisionText } from './notation';
+import { isAccumulation, isCyclic, minutesPerPeriod, type Actor, type Stage } from '../domain/model';
 import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import { Contradiction, format, Linear, number, type Problem, reader, type Step, unitName, Unproved } from './facts';
@@ -93,12 +94,12 @@ export function premises(problem: Problem): Premises {
     if (speed.cmp(0) === 0) return;
     const delay = gap.div(speed).mul(period);
     if (delay.cmp(0) < 0) return;
-    const calculation = format(gap.abs()) + ' ÷ ' + format(speed.abs()) + (period.cmp(1) === 0 ? '' : ' × 60');
+    const calculation = divisionText(gap.abs(), speed.abs()) + (period.cmp(1) === 0 ? '' : ' × 60');
     const reason = {
       title: 'Начало этапа',
       moment: {minutes: now.add(delay).toString(), caption: 'Начало этапа · ' + motion.actor.name, ...(trigger.kind === 'reaches' && {markId: trigger.markId})},
-      body: source.actor.name + ' пройдёт до ' + destination + ' ещё ' + format(gap.abs()) + ' ' + unit
-        + '. Этап участника «' + motion.actor.name + '» начнётся через ' + calculation + ' = ' + format(delay) + ' мин.'
+      body: source.actor.name + ' пройдёт ' + format(gap.abs()) + ' ' + unit + ' до ' + destination + ' за '
+        + calculation + ' = ' + format(delay) + ' мин.'
         + (now.cmp(0) === 0 ? '' : ' От начала отсчёта ' + format(now) + ' + ' + format(delay) + ' = ' + format(now.add(delay)) + ' мин.'),
     };
     return { id, stage, delay, reason };
@@ -130,6 +131,11 @@ export function premises(problem: Problem): Premises {
         throw new Contradiction('В один момент участнику назначены две разные скорости.');
       actors.set(id, { ...motion, next: motion.next + 1, rate });
       switchedAt.set(id, now);
+      if (reason) {
+        const startsMoving = !isAccumulation(scene.environment) && !motion.rate.terms.size && motion.rate.constant.cmp(0) === 0
+          && !rate.terms.size && rate.constant.cmp(0) !== 0;
+        reason.body += ' ' + motion.actor.name + (startsMoving ? ' начинает движение в этот момент.' : ' переходит к следующему этапу.');
+      }
       starts.set(stage.id, { time: now, reason });
     }
   }

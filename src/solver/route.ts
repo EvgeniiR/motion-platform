@@ -1,3 +1,4 @@
+import { differenceText, intervalCalculation, signedValue, timeToLevelText, travelText } from './notation'
 import { meetingOrdinal } from '../domain/meeting'
 import { isLinearRoute, type Question, type Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -44,10 +45,6 @@ function stageTitle(start: Rational, end?: Rational) {
   return end ? 'От ' + format(start) + ' до ' + format(end) + ' мин' : 'После ' + format(start) + ' мин'
 }
 
-function overPeriod(minutes: Rational, period: Rational) {
-  return period.cmp(1) === 0 ? format(minutes) : '(' + format(minutes) + ' ÷ 60)'
-}
-
 function pathAt(problem: Problem, proof: Premises, question: Distance): Solution {
   const time = timeGiven(problem, question.minutes)
   const unit = unitName(problem.scene.unit)
@@ -68,9 +65,9 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
     const endMoment = end.cmp(time) === 0 ? moment : momentAt(end, 'Путь к концу этапа')
     steps.push({title:stageTitle(interval.start, end), moment:endMoment, body:speed.cmp(0) === 0
       ? 'Участник стоит. Пройденный путь остаётся равным ' + format(total) + ' ' + unit + '.'
-      : 'Берём модуль скорости' + (problem.scene.environment === 'river' ? ' относительно берега' : '')
-        + '. Путь за этап: |' + format(speed) + '| × ' + overPeriod(elapsed, proof.period) + ' = ' + format(increment) + ' ' + unit
-        + '. Всего пройдено ' + format(previous) + ' + ' + format(increment) + ' = ' + format(total) + ' ' + unit + '.'})
+      : (speed.cmp(0) < 0 ? 'Для пути берём модуль скорости ' + format(speed.abs()) + ' ' + unitName(sceneUnits(problem.scene).rate) + '. ' : '')
+        + travelText(speed, elapsed, proof.period) + ' = ' + format(increment) + ' ' + unit + '.'
+        + (previous.cmp(0) === 0 ? '' : ' Всего пройдено ' + format(previous) + ' + ' + format(increment) + ' = ' + format(total) + ' ' + unit + '.')})
     append(figure.rows, end, total, endMoment.caption)
     if (end.cmp(time) === 0) break
   }
@@ -97,7 +94,7 @@ function relativeRoute(problem: Problem, question: Arrival | Pair): RelativeRout
       definition:'Вычитаем координату отметки «' + mark.label + '» из координаты участника (' + point(problem, question.actorId) + '). В момент прибытия разность равна нулю.',
       line(interval) {
         const motion = participant(interval, question.actorId)
-        return {initial:motion.position.minus(coordinate), rate:motion.rate, rateExpression:label(motion.rate, problem)}
+        return {initial:motion.position.minus(coordinate), rate:motion.rate, rateExpression:signedValue(motion.rate, problem)}
       },
     }
   }
@@ -108,7 +105,7 @@ function relativeRoute(problem: Problem, question: Arrival | Pair): RelativeRout
     line(interval) {
       const a = participant(interval, question.firstId), b = participant(interval, question.secondId)
       return {initial:b.position.minus(a.position), rate:b.rate.minus(a.rate),
-        rateExpression:'(' + label(b.rate, problem) + ') − (' + label(a.rate, problem) + ')'}
+        rateExpression:differenceText(b.rate, a.rate, problem)}
     },
   }
 }
@@ -144,9 +141,8 @@ function separationAt(problem: Problem, proof: Premises, question: Separation): 
       appendLeg(figure, interval.start, end, initial.constant, rate.constant.div(proof.period), end.cmp(time) === 0 ? moment.caption : 'Смена этапа')
     } else completeFigure = false
     const description = elapsed.cmp(0) === 0 ? 'В начале разность координат равна ' + label(initial, problem) + ' ' + unit + '.'
-      : 'Разность скоростей равна ' + rateExpression + ' = ' + label(rate, problem) + ' ' + unitName(sceneUnits(problem.scene).rate)
-        + '. Новая разность координат равна (' + label(initial, problem) + ') + (' + label(rate, problem) + ') × '
-        + overPeriod(elapsed, proof.period) + ' = ' + label(signed, problem) + ' ' + unit + '.'
+      : 'Разность скоростей равна ' + rateExpression + ' = ' + signedValue(rate, problem) + ' ' + unitName(sceneUnits(problem.scene).rate)
+        + '. Считаем разность координат в конце участка. ' + intervalCalculation(initial, rate, elapsed, proof.period, problem) + ' = ' + label(signed, problem) + ' ' + unit + '.'
     const step: Step = {title:stageTitle(interval.start, end), body:(steps.length ? '' : route.definition + ' ') + description}
     steps.push(step)
     if (end.cmp(time) !== 0) continue
@@ -180,7 +176,7 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
     const perMinute = speed.div(proof.period)
     const definition = !steps.length ? route.definition + ' ' : ''
     const equation = 'В ' + format(start) + ' мин разность координат равна ' + format(offset) + ' ' + figure.unit + '. '
-      + (arrival ? 'Скорость' : 'Разность скоростей') + ' равна ' + rateExpression + (arrival ? '' : ' = ' + format(speed))
+      + (arrival ? 'Скорость' : 'Разность скоростей') + ' равна ' + rateExpression + (arrival ? '' : ' = ' + signedValue(rate, problem))
       + ' ' + unitName(sceneUnits(problem.scene).rate) + '.'
     const step: Step = {title:stageTitle(start, interval.end), body:definition + equation}
     append(figure.rows, start, shown(route.quantity, offset), start.cmp(after) === 0 ? 'Начало отсчёта событий' : 'Смена этапа')
@@ -202,9 +198,9 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
         const moment = momentAt(time, caption, arrival ? question.markId : undefined)
         appendLeg(figure, previous, time, previousOffset, perMinute, caption)
         const wait = time.sub(start)
-        step.body += ' ' + caption + ': (' + format(level) + ' − (' + format(offset) + ')) ÷ (' + format(speed) + ')'
-          + (proof.period.cmp(1) === 0 ? '' : ' × 60') + ' = ' + format(wait) + ' мин. От начала ' + format(start)
-          + ' + ' + format(wait) + ' = ' + format(time) + ' мин.'
+        step.body += ' ' + caption + ' через ' + timeToLevelText(level, offset, speed)
+          + (proof.period.cmp(1) === 0 ? '' : ' × 60') + ' = ' + format(wait) + ' мин.'
+          + (start.cmp(0) === 0 ? '' : ' От начала отсчёта ' + format(start) + ' + ' + format(wait) + ' = ' + format(time) + ' мин.')
         step.moment = moment
         if (count === ordinal) return {status:'solved', answer:format(time) + ' мин от начала', steps, evidence:figure, moment}
         previous = time

@@ -1,6 +1,7 @@
 import type { Question } from '../domain/model';
 import { q, Rational } from '../domain/rational';
 import { format, label, type Problem, type Solution, type Step, unitName } from './facts';
+import { differenceText, divisionText } from './notation';
 import { participant, type Premises } from './intervals';
 
 export function continuousMatch(start: Rational, steps: Step[]): Solution {
@@ -61,12 +62,11 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     steps.push({ title: 'Начальное положение на этапе', moment:{minutes:start.toString(), caption:'Начальное положение на этапе'}, body: moment + ' ' + configuration + '.' + excluded });
     const firstRate = label(first.rate.times(scale), problem);
     const secondRate = label(second.rate.times(scale), problem);
-    const operand = (text: string) => /[ +−×/]|^-/u.test(text) ? '(' + text + ')' : text;
     const verb = hands ? 'поворачивается' : 'смещается';
     steps.push({ title: hands ? 'Скорость относительного поворота' : 'Относительная скорость',
       body: 'За ' + (perHour ? 'час' : 'минуту') + ' «' + second.actor.name + '» ' + verb + ' на ' + secondRate + unit
         + ', а «' + first.actor.name + '» — на ' + firstRate + unit + '. Разность скоростей равна '
-        + operand(secondRate) + ' − ' + operand(firstRate) + ' = ' + magnitude(speed) + rateUnit + '.' });
+        + differenceText(second.rate.times(scale), first.rate.times(scale), problem) + ' = ' + magnitude(speed) + rateUnit + '.' });
     if (speed.cmp(0) === 0) {
       if (residues.some(residue => residue.cmp(phase) === 0)) return continuousMatch(start, steps);
       steps.push({ title: 'Постоянное расстояние', body: 'При равных скоростях расстояние между участниками сохраняется. На этом промежутке нужное положение не возникнет.' });
@@ -116,7 +116,7 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
         : ' Полные обороты и последний участок вместе дают ' + turns + '·' + magnitude(circle) + ' + ' + magnitude(lastArc) + ' = ' + measure(distance) + '.';
     }
     steps.push({ title: event + (ordinal > 1 ? ' № ' + ordinal : ''), body: reasoning });
-    const duration = magnitude(distance) + ' ÷ ' + operand(magnitude(speed.abs())) + (perHour ? ' × 60' : '') + ' = ' + format(wait) + ' мин.';
+    const duration = divisionText(distance.mul(scale), speed.abs().mul(scale)) + (perHour ? ' × 60' : '') + ' = ' + format(wait) + ' мин.';
     const fromStart = start.cmp(0) === 0 ? '' : ' От начала прошло ' + format(start) + ' + ' + format(wait) + ' = ' + format(time) + ' мин.';
     const speedMagnitude = speed.cmp(0) < 0 ? 'Для времени берём модуль относительной скорости ' + magnitude(speed.abs()) + rateUnit + '. ' : '';
     const finalMoment = {minutes:time.toString(), caption:event + (ordinal > 1 ? ' № ' + ordinal : '')};
