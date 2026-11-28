@@ -4,7 +4,7 @@ import { at, label, stockAt } from '../solver/answers'
 import { Contradiction, format, Linear, number, type Problem, type Step, unitName, Unproved } from '../solver/facts'
 import { premises, type Premises } from '../solver/intervals'
 
-function substitute(expression: Linear, bindings: ReadonlyMap<string, Linear>) {
+export function substitute(expression: Linear, bindings: ReadonlyMap<string, Linear>) {
   let reduced = number(expression.constant)
   for (const [id, coefficient] of expression.terms) {
     const binding = bindings.get(id)
@@ -15,7 +15,7 @@ function substitute(expression: Linear, bindings: ReadonlyMap<string, Linear>) {
 }
 
 // Keep every pivot expressed only in the remaining free variables, in its parameter's own units.
-function impose(difference: Linear, bindings: Map<string, Linear>, description: string) {
+export function impose(difference: Linear, bindings: Map<string, Linear>, description: string) {
   const row = substitute(difference, bindings)
   const pivot = row.terms.entries().next()
   if (pivot.done) {
