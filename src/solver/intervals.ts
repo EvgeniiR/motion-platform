@@ -131,3 +131,9 @@ export function premises(problem: Problem): Premises {
   intervals.push({ start: now, actors });
   return { intervals, starts, extent, period };
 }
+
+export function participant(interval: Interval, id: string): Motion {
+  const motion = interval.actors.get(id);
+  if (!motion) throw new Contradiction('В вопросе указан отсутствующий участник.');
+  return motion;
+}

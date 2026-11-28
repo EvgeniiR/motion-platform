@@ -56,7 +56,10 @@ function question(input: Question): Question {
     case 'catch': return { kind: input.kind, firstId: input.firstId, secondId: input.secondId, afterStageId: input.afterStageId };
     case 'stockTarget': return { kind: input.kind, target: scalar(input.target) };
     case 'position': return { kind: input.kind, actorId: input.actorId, minutes: scalar(input.minutes) };
-    case 'firstCoincidence': return { kind: input.kind, firstId: input.firstId, secondId: input.secondId, afterMinutes: scalar(input.afterMinutes) };
+    case 'firstCoincidence': return { kind: input.kind, firstId: input.firstId, secondId: input.secondId, afterMinutes: scalar(input.afterMinutes),
+      ...(input.ordinal === undefined ? {} : { ordinal: input.ordinal }),
+      ...(input.separation === undefined ? {} : { separation: scalar(input.separation) }),
+    };
   }
 }
 
