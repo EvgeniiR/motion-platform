@@ -7,7 +7,8 @@ import { environmentLabels } from '../app/labels';
 import { listLessons, loadLesson, SAVED_LESSON_PREFIX, type LessonDocument } from './storage';
 import LinkField from '../taskbook/LinkField';
 import type { BuiltinLink } from './builtinLinks';
-import CloudLibrary, { useCloudConnection } from '../cloud/CloudLibrary';
+import CloudLibrary, { CallbackAccount, type CloudConnection } from '../cloud/CloudLibrary';
+import type { AccountDestination, AccountLink, ProviderReturn } from '../cloud/accountLink';
 import { BrowseTasks, PreviewTask } from '../taskbook/PublicTaskbook';
 import OwnerTaskbook from '../taskbook/OwnerTaskbook';
 import { createTaskbookClient } from '../taskbook/client';
@@ -25,6 +26,14 @@ interface LibraryProps {
   document: LessonDocument;
   open: boolean;
   initialLink?: LibraryLink;
+  cloud: CloudConnection;
+  accountDestination?: AccountDestination;
+  accountLink?: AccountLink;
+  accountLinkRevision?: number;
+  providerReturn?: boolean;
+  providerOutcome?: ProviderReturn;
+  onDiscardAccountToken: () => void;
+  onFinishAccountLink: () => void;
   onOpen: (doc: LessonDocument, source: 'built-in' | 'saved') => void;
   onClearLink: () => void;
   onClose: () => void;
@@ -61,7 +70,10 @@ function readListing(): LibraryListing {
   }
 }
 
-export default function Library({ catalog, document, open, initialLink, onOpen, onClearLink, onClose }: LibraryProps) {
+export default function Library({
+  catalog, document, open, initialLink, cloud, accountDestination, accountLink, accountLinkRevision,
+  providerReturn, providerOutcome, onDiscardAccountToken, onFinishAccountLink, onOpen, onClearLink, onClose,
+}: LibraryProps) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
@@ -80,7 +92,7 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
   const [preview, setPreview] = useState<{ id: string; doc: LessonDocument }>();
   const [previewError, setPreviewError] = useState<string>();
   const [openError, setOpenError] = useState<string>();
-  const { connection, checking } = useCloudConnection();
+  const { connection, checking } = cloud;
   const transport = connection?.capabilities.taskbook ? connection.client : undefined;
   const taskbook = useMemo(() => transport && createTaskbookClient(transport), [transport]);
   const readyIndex = useMemo(() => indexReadyTasks(catalog), [catalog]);
@@ -89,7 +101,7 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
   const environments = useMemo(() => [...new Set(catalog.map(lesson => lesson.scene.environment))], [catalog]);
   const collection = section === 'mine' ? 'saved' : 'built-in';
   const showLocal = (section === 'taskbook' && source === 'ready') || (section === 'mine' && personal === 'device');
-  const showAccount = open && section === 'mine' && personal === 'account';
+  const showAccount = open && !accountLink && section === 'mine' && personal === 'account';
   const showTeachers = open && section === 'taskbook' && source === 'teachers';
 
   useLayoutEffect(() => {
@@ -103,13 +115,13 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
     if (!open) return;
     resetPreview();
     setLinked(Boolean(initialLink));
-    setSection('taskbook');
+    setSection(accountDestination ? 'mine' : 'taskbook');
     setSource(initialLink && 'snapshot' in initialLink ? 'teachers' : 'ready');
-    setPersonal('device');
+    setPersonal(accountDestination ? 'account' : 'device');
     setQuery('');
     setTeacherQuery('');
     setTopic('');
-    goToPublicationsAfterSignIn.current = false;
+    goToPublicationsAfterSignIn.current = accountDestination === 'publications';
     if (initialLink && 'builtin' in initialLink) {
       const link = initialLink.builtin;
       if (link.kind === 'found') setPreview(previewBuiltin(link.lesson));
@@ -117,7 +129,13 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
     } else if (initialLink) {
       setSnapshot(initialLink.snapshot);
     }
-  }, [open, initialLink]);
+  }, [open, initialLink, accountDestination, accountLinkRevision]);
+
+  useEffect(() => {
+    if (!open || !providerReturn || providerOutcome || accountDestination !== 'publications' || !cloud.session) return;
+    goToPublicationsAfterSignIn.current = false;
+    setSection('publications');
+  }, [open, providerReturn, providerOutcome, accountDestination, cloud.session]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -233,6 +251,11 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
           <span aria-hidden="true">×</span>
         </button>
       </header>
+      {open && accountLink ? <CallbackAccount key={accountLinkRevision} cloud={cloud} link={accountLink}
+        destination={accountDestination ?? 'account'} onDiscardToken={onDiscardAccountToken} onAuthenticated={() => {
+          onFinishAccountLink();
+          if (goToPublicationsAfterSignIn.current) changeSection('publications');
+        }}/> : <>
       <div className="lesson-library__collections" role="group" aria-label="Раздел библиотеки">
         <button type="button" aria-pressed={section === 'taskbook'} onClick={() => changeSection('taskbook')}>Задачник</button>
         <button type="button" aria-pressed={section === 'mine'} onClick={() => changeSection('mine')}>Мои задачи</button>
@@ -388,10 +411,6 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
           ) : <ConnectionNotice checking={checking}>Задачи учителей доступны при подключении к платформе.</ConnectionNotice>}
         </div>
       )}
-      {connection && <CloudLibrary document={document} open={showAccount} {...connection}
-        onOpen={copy => onOpen(copy, 'saved')} onSignedIn={() => {
-          if (goToPublicationsAfterSignIn.current) changeSection('publications');
-        }}/>}
       {showAccount && !connection && (
         <div className="lesson-library__wide">
           <ConnectionNotice checking={checking}>Хранилище аккаунта сейчас недоступно. Сохранённые на устройстве задачи можно открыть здесь же.</ConnectionNotice>
@@ -404,6 +423,12 @@ export default function Library({ catalog, document, open, initialLink, onOpen, 
             : <ConnectionNotice checking={checking}>Для создания ссылок и управления публикациями нужно подключение к платформе.</ConnectionNotice>}
         </div>
       )}
+      </>}
+      {connection && <CloudLibrary document={document} open={showAccount} {...connection} sessionControl={cloud}
+        destination={goToPublicationsAfterSignIn.current ? 'publications' : (accountDestination ?? 'account')}
+        providerOutcome={providerOutcome} onOpen={copy => onOpen(copy, 'saved')} onSignedIn={() => {
+          if (goToPublicationsAfterSignIn.current) changeSection('publications');
+        }}/>}
     </dialog>
   );
 }
