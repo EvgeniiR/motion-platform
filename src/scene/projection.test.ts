@@ -38,6 +38,8 @@ describe('scene projection', () => {
 
   it('labels a thirty-six kilometre route in whole sixths and marks rounded readings', () => {
     expect(scaleTicks(q(0),q(36),720).map(n=>n.toString())).toEqual(['0','6','12','18','24','30','36']);
+    expect(scaleTicks(q(0),q(36),270).map(n=>n.toString())).toEqual(['0','12','24','36']);
+    expect(scaleTicks(q(-180),q(920),720).map(n=>n.toString())).toEqual(['-180','0','200','400','600','800','920']);
     expect(measure(q('9/2'))).toBe('4,5');
     expect(measure(q('1/3'))).toBe('≈0,33');
   });
