@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { environments } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { solve } from '../solver/solve'
 import { catalog, generateStatement } from './catalog'
@@ -8,6 +9,14 @@ function lesson(id: string) {
 }
 
 describe('the classroom problem book', () => {
+  it('contains multiple uniquely named lessons in every supported environment', () => {
+    expect(new Set(catalog.map(entry => entry.id)).size).toBe(catalog.length)
+    expect(new Set(catalog.map(entry => entry.title)).size).toBe(catalog.length)
+    for (const environment of environments) {
+      expect(catalog.filter(entry => entry.scene.environment === environment).length).toBeGreaterThanOrEqual(2)
+    }
+  })
+
   it.each([
     ['cyclist-pursuit', '90 мин от начала, на отметке 18 км'],
     ['tank-valves', '7,5 мин от начала'],
@@ -21,6 +30,11 @@ describe('the classroom problem book', () => {
     ['train-bridge', '72 с (1,2 мин)'],
     ['train-length-observation', '225 м'],
     ['inverse-shared-order', '10 ч'],
+    ['road-meeting-stop', '30 мин от начала'],
+    ['river-raft-meeting', '75 мин от начала'],
+    ['lake-return-stop', '3,5 км'],
+    ['tank-fill-and-drain', '13 мин от начала'],
+    ['train-pole-slowdown', '33 с (0,55 мин)'],
   ])('has a valid scene and the authored answer for %s', (id, answer) => {
     const task = lesson(id)
     expect(() => compileScene(task)).not.toThrow()
@@ -188,6 +202,75 @@ describe('the classroom problem book', () => {
     expect(statement).not.toContain('3:00')
     expect(statement).not.toContain('90°')
     expect(statement).toContain('α°')
+  })
+
+  it('checks the meeting against the stop before applying the closing speed', () => {
+    const task = lesson('road-meeting-stop')
+    const simulation = compileScene(task)
+    const atStop = simulation.stateAt(20)
+    expect(atStop.actors.map(actor => actor.position.toString())).toEqual(['4', '7'])
+    expect(simulation.stateAt(30).actors.map(actor => actor.position.toString())).toEqual(['4', '4'])
+    const statement = generateStatement(task)
+    expect(statement).toContain('Надя останавливается через 20 мин')
+    expect(statement).toContain('Илья выезжает от отметки «Б» в сторону уменьшения координаты со скоростью 18 км/ч через 10 мин')
+
+    task.parameters.find(entry => entry.id === 'stop-time')!.value = '30'
+    expect(solve(task).answer).toBe('26 мин от начала')
+  })
+
+  it('lets the raft drift while the delayed boat waits at its starting point', () => {
+    const task = lesson('river-raft-meeting')
+    const simulation = compileScene(task)
+    expect(simulation.stateAt(20).actors.map(actor => actor.position.toString())).toEqual(['1', '12'])
+    expect(simulation.stateAt(75).actors.map(actor => actor.position.toString())).toEqual(['15/4', '15/4'])
+    const statement = generateStatement(task)
+    expect(statement).toContain('Плот дрейфует от отметки «А» вместе с водой')
+    expect(statement).toContain('курсом против течения с собственной скоростью 12 км/ч')
+
+    task.parameters.find(entry => entry.id === 'flow')!.value = '0'
+    expect(generateStatement(task)).toContain('Плот находится у отметки «А» без движения')
+    expect(solve(task).answer).toBe('80 мин от начала')
+  })
+
+  it('keeps the lake boat at its turning point until the scheduled return', () => {
+    const task = lesson('lake-return-stop')
+    const simulation = compileScene(task)
+    expect(simulation.events.find(event => event.stageId === 'boat-stop')?.time.toString()).toBe('40')
+    expect(simulation.stateAt(50).actors[0].position.toString()).toBe('8')
+    expect(simulation.stateAt(70).actors[0].position.toString()).toBe('7/2')
+    expect(generateStatement(task)).toContain('Лодка останавливается по достижении отметки «Б»')
+
+    task.parameters.find(entry => entry.id === 'return-start')!.value = '60'
+    expect(solve(task).answer).toBe('5 км')
+  })
+
+  it('uses the tank capacity as the stock available to drain after the switch', () => {
+    const task = lesson('tank-fill-and-drain')
+    const simulation = compileScene(task)
+    expect(simulation.stateAt(3).stock?.toString()).toBe('40')
+    expect(simulation.stateAt(5).stock?.toString()).toBe('40')
+    expect(simulation.stateAt(13).stock?.toString()).toBe('0')
+    const statement = generateStatement(task)
+    expect(statement).toContain('При переполнении лишняя вода переливается через край')
+    expect(statement).toContain('Подающая труба закрывается через 5 мин')
+    expect(statement).toContain('бак опустеет')
+
+    task.parameters.find(entry => entry.id === 'tank-volume')!.value = '56'
+    expect(solve(task).answer).toBe('16,2 мин от начала')
+  })
+
+  it('times a crossing of one pole across the speed change', () => {
+    const task = lesson('train-pole-slowdown')
+    const simulation = compileScene(task)
+    expect(simulation.stateAt('9/20').actors[0].position.toString()).toBe('180')
+    expect(simulation.stateAt('1/2').actors[0].position.toString()).toBe('200')
+    expect(simulation.stateAt('1').actors[0].position.toString()).toBe('300')
+    const statement = generateStatement(task)
+    expect(statement).toContain('мимо отметки «Столб»')
+    expect(statement).toContain('переходит на скорость 12 км/ч через 30 с')
+
+    task.parameters.find(entry => entry.id === 'slowdown-time')!.value = '20'
+    expect(solve(task).answer).toBe('36 с (0,6 мин)')
   })
 
   it('preserves a custom question verbatim, including multiple lines', () => {

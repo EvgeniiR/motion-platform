@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest'
+import { catalog, generateStatement } from './catalog'
+import { generatedStatementNodes } from './generatedStatementNodes'
+import { generateStatementQuestion } from './statement'
+import { decodeLinkedStatement, resolveStatement } from './statementBindings'
+
+function lesson(id: string) {
+  return structuredClone(catalog.find(entry => entry.id === id)!)
+}
+
+function linked(task: ReturnType<typeof lesson>) {
+  return decodeLinkedStatement({ version: 1, nodes: generatedStatementNodes(task) })
+}
+
+describe('editing an automatic statement', () => {
+  it.each(catalog.map(task => [task.id, task] as const))('preserves the generated wording and punctuation for %s', (_id, task) => {
+    expect(resolveStatement({ lesson: task, statement: linked(task) })).toMatchObject({
+      mode: 'linked', missing: 0, text: generateStatement(task),
+    })
+  })
+
+  it('keeps the coordinate of M live while unrelated authored numerals stay literal', () => {
+    const task = lesson('cyclist-pursuit')
+    const statement = linked(task)
+    expect(statement.nodes).toContainEqual(expect.objectContaining({
+      kind: 'reference', reference: { kind: 'landmark', markId: 'm', field: 'coordinate' },
+    }))
+    statement.nodes.unshift({ id: 'teacher-note', kind: 'text', text: 'Возьмите 6 карточек.\n  Перед началом обсудите рисунок.\n\n' })
+    task.parameters.find(entry => entry.id === 'marker-m')!.value = '9'
+    const { text } = resolveStatement({ lesson: task, statement })
+    expect(text).toContain('Возьмите 6 карточек.\n  Перед началом обсудите рисунок.')
+    expect(text).toContain('Координата отметки «М» — 9 км.')
+    expect(text).not.toContain('Координата отметки «М» — 6 км.')
+
+    task.scene.landmarks.find(entry => entry.id === 'm')!.at = '11'
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('Координата отметки «М» — 11 км.')
+  })
+
+  it('tracks actor and landmark names as well as both authored stage rates', () => {
+    const task = lesson('cyclist-pursuit')
+    const statement = linked(task)
+    expect(statement.nodes.filter(node => node.kind === 'reference' && node.reference.kind === 'stage' && node.reference.field === 'rate')).toHaveLength(2)
+    task.scene.actors[0].name = 'Саша'
+    task.scene.landmarks.find(entry => entry.id === 'm')!.label = 'Старый дуб'
+    task.parameters.find(entry => entry.id === 'first-speed')!.value = '13'
+    task.parameters.find(entry => entry.id === 'second-speed')!.value = '21'
+    const result = resolveStatement({ lesson: task, statement })
+    expect(result.text).toContain('Саша выезжает от отметки «А» со скоростью 13 км/ч.')
+    expect(result.text).toContain('со скоростью 21 км/ч, когда первый велосипедист достигнет отметки «Старый дуб».')
+  })
+
+  it('keeps the authored units when a quantity uses a different unit than the scene', () => {
+    const task = lesson('train-pole-slowdown')
+    const statement = linked(task)
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('переходит на скорость 12 км/ч через 30 с')
+    task.parameters.find(entry => entry.id === 'slowdown-time')!.value = '25'
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('переходит на скорость 12 км/ч через 25 с')
+  })
+
+  it('can keep a target value live separately from the author’s question wording', () => {
+    const task = lesson('river-turn')
+    const statement = linked(task)
+    expect(generateStatementQuestion(task)).toBe('Где окажется катер через 55 мин от начала отсчёта?')
+    const question = statement.nodes.find(node => node.kind === 'text' && node.text.includes('Где окажется катер'))
+    if (!question || question.kind !== 'text') throw new Error('Missing question wording')
+    question.text = question.text.replace('Где окажется катер', 'Укажите положение катера')
+    task.parameters.find(entry => entry.id === 'observation-time')!.value = '61'
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('Укажите положение катера через 61 мин от начала отсчёта?')
+  })
+
+  it('keeps an unknown rate symbolic and responds to author disclosure', () => {
+    const task = lesson('cyclist-pursuit')
+    const speed = task.parameters.find(entry => entry.id === 'first-speed')!
+    speed.label = 'v₁'
+    speed.given = false
+    speed.value = '1234'
+    const statement = linked(task)
+    const hidden = resolveStatement({ lesson: task, statement })
+    expect(hidden.unknown).toBe(1)
+    expect(hidden.text).toContain('v₁ км/ч')
+    expect(hidden.text).not.toContain('1234')
+    speed.value = '5678'
+    expect(resolveStatement({ lesson: task, statement }).text).toBe(hidden.text)
+    speed.given = true
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('5678 км/ч')
+  })
+
+  it('refreshes equation values and labels without retaining previously given numbers', () => {
+    const task = lesson('inverse-shared-order')
+    const statement = linked(task)
+    expect(statement.nodes).toContainEqual(expect.objectContaining({
+      kind: 'reference', reference: { kind: 'relation', relationId: 'shared-duration' },
+    }))
+    const equation = () => resolveStatement({ lesson: task, statement }).text.split('\n\n').find(paragraph => paragraph.startsWith('Дано равенство'))
+    expect(equation()).toContain('t + 5')
+    expect(JSON.stringify(statement)).not.toContain('t + 5')
+    const delay = task.parameters.find(entry => entry.id === 'extra-time')!
+    delay.given = false
+    delay.value = '72345'
+    delay.label = 'τ'
+    expect(equation()).toContain('t + τ')
+    expect(resolveStatement({ lesson: task, statement }).text).not.toContain('72345')
+    expect(resolveStatement({ lesson: task, statement }).text).not.toContain('t + 5')
+
+    delay.label = 'Разница во времени'
+    expect(equation()).toContain('t + «Разница во времени»')
+    task.relations = []
+    expect(resolveStatement({ lesson: task, statement })).toMatchObject({ missing: 1 })
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('[ссылка недоступна]')
+  })
+
+  it('keeps a negative, calculated current bound when one given becomes unknown', () => {
+    const task = lesson('river-turn')
+    const flow = task.parameters.find(entry => entry.id === 'flow')!
+    flow.value = '-7'
+    flow.label = 'u'
+    task.scene.current = { op: 'add', left: { param: 'flow' }, right: '1' }
+    const statement = linked(task)
+    expect(statement.nodes).toContainEqual(expect.objectContaining({
+      kind: 'reference', reference: { kind: 'scene', field: 'current', absolute: true },
+    }))
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('в сторону уменьшения координаты — 6 км/ч.')
+    flow.given = false
+    flow.value = '-923'
+    const { text } = resolveStatement({ lesson: task, statement })
+    expect(text).toContain('|u + 1| км/ч')
+    expect(text).not.toContain('— 6 км/ч')
+    expect(text).not.toContain('923')
+  })
+
+  it('does not keep a previously derived clock reading when a hand becomes unknown', () => {
+    const task = lesson('clock-hands')
+    task.scene.actors[0].initial = { param: 'opening-angle' }
+    const opening = { id: 'opening-angle', label: 'α', value: '90', unit: 'deg', given: true }
+    task.parameters.push(opening)
+    const statement = linked(task)
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('часы показывают 3:00')
+    opening.given = false
+    opening.value = '199'
+    const result = resolveStatement({ lesson: task, statement })
+    expect(result.missing).toBe(1)
+    expect(result.text).toContain('[ссылка недоступна]')
+    expect(result.text).not.toContain('3:00')
+    expect(result.text).not.toContain('199')
+  })
+
+  it('keeps custom question text and its whitespace verbatim', () => {
+    const task = lesson('road-meeting-stop')
+    const authoredQuestion = ' Запишите условия.\n\nСравните ответы.  '
+    task.question = { kind: 'custom', text: authoredQuestion }
+    const statement = linked(task)
+    expect(generateStatementQuestion(task)).toBe(authoredQuestion)
+    expect(resolveStatement({ lesson: task, statement }).text.endsWith(authoredQuestion)).toBe(true)
+  })
+})

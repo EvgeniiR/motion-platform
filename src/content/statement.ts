@@ -2,73 +2,127 @@ import { conventionalClockStart } from '../domain/clock'
 import { meetingOrdinal } from '../domain/meeting'
 import {
   isAccumulation, parameterDomain, parameterIds,
-  type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage, type Trigger,
+  type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage,
 } from '../domain/model'
-import { q, type Rational } from '../domain/rational'
-import { displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
+import { isMeasuredTrain } from '../domain/train'
+import type { Rational } from '../domain/rational'
+import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
+import { resolveStatementAtom, resolveStatementQuantity, type StatementAtom, type StatementNode } from './statementNodes'
 
-const operations = { add: '+', sub: '−', mul: '·', div: '/' } as const
-
-function withUnit(value: string, unit: string): string {
-  const label = displayUnit(unit)
-  const separator = label === '°' || label === '%' || !label ? '' : ' '
-  return value + separator + label
+interface AtomPart {
+  reference: StatementAtom
+  text: string
 }
 
-function numberText(value: Rational): string {
-  return value.toString().replace('-', '−')
+type Part = string | AtomPart
+type Phrase = string | Part[]
+
+function parts(value: Phrase): Part[] {
+  return typeof value === 'string' ? [value] : value
 }
 
-function quote(value: string): string {
-  return '«' + value + '»'
+function text(value: Phrase): string {
+  return parts(value).map(part => typeof part === 'string' ? part : part.text).join('')
 }
 
-function symbolFor(label: string): string {
-  return /\s/u.test(label) ? quote(label) : label
+function phrase(template: TemplateStringsArray, ...values: Phrase[]): Part[] {
+  const result: Part[] = []
+  for (let index = 0; index < template.length; index++) {
+    result.push(template[index])
+    if (index < values.length) result.push(...parts(values[index]))
+  }
+  return result
 }
 
-function line(value: string): string {
-  return value.endsWith('.') ? value : value + '.'
+function join(phrases: Phrase[], separator: string): Part[] {
+  const result: Part[] = []
+  for (const value of phrases) {
+    if (!text(value)) continue
+    if (result.length) result.push(separator)
+    result.push(...parts(value))
+  }
+  return result
+}
+
+function quote(value: Phrase): Phrase {
+  return phrase`«${value}»`
+}
+
+function line(value: Phrase): Phrase {
+  return text(value).endsWith('.') ? value : phrase`${value}.`
+}
+
+export function generateStatement(lesson: Lesson): string {
+  return text(composeStatement(lesson))
+}
+
+export function generateStatementQuestion(lesson: Lesson): string {
+  return text(composeStatement(lesson, true))
+}
+
+export function generatedStatementNodes(lesson: Lesson): StatementNode[] {
+  const nodes: StatementNode[] = []
+  for (const part of parts(composeStatement(lesson))) {
+    if (part === '') continue
+    const id = 'generated-' + (nodes.length + 1)
+    if (typeof part === 'string') {
+      const previous = nodes.at(-1)
+      if (previous?.kind === 'text') previous.text += part
+      else nodes.push({ id, kind: 'text', text: part })
+    } else {
+      nodes.push({ id, kind: 'reference', reference: part.reference })
+    }
+  }
+  return nodes
 }
 
 /** Compose the condition from problem data. Values chosen to illustrate an unknown
  * are available to the scene, but never read by this presentation path. */
-export function generateStatement(lesson: Lesson): string {
+function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   const { scene, parameters, question } = lesson
   const units = sceneUnits(scene)
   const param = (id: string) => parameters.find(entry => entry.id === id)
   const actor = (id: string) => scene.actors.find(entry => entry.id === id)
-  const name = (id: string) => quote(actor(id)?.name ?? 'участник не указан')
+  const landmark = (id: string) => scene.landmarks.find(entry => entry.id === id)
+
+  function bind(reference: StatementAtom, original?: string): Phrase {
+    const resolved = resolveStatementAtom(lesson, reference)
+    // The caller chooses the source. This check only preserves its wording when
+    // the live field cannot represent the exact quantity displayed in that phrase.
+    return resolved.status !== 'missing' && (original === undefined || resolved.text === original)
+      ? [{ reference, text: resolved.text }]
+      : original ?? resolved.text
+  }
+
+  const actorName = (subject: Actor) => bind({ kind: 'actor', actorId: subject.id }, subject.name)
+  const name = (id: string) => {
+    const subject = actor(id)
+    return quote(subject ? actorName(subject) : 'участник не указан')
+  }
+  const markName = (id: string, fallback: string) => {
+    const mark = landmark(id)
+    return quote(mark ? bind({ kind: 'landmark', markId: id, field: 'name' }, mark.label) : fallback)
+  }
+  const parameterLabel = (entry: Parameter) => {
+    const label = bind({ kind: 'parameter', paramId: entry.id, field: 'label' }, entry.label)
+    return /\s/u.test(entry.label) ? quote(label) : label
+  }
 
   function known(value: Scalar, unit: string): Rational | undefined {
     return parameterIds(value).every(id => param(id)?.given) ? resolveQuantity(value, parameters, unit) : undefined
   }
 
-  function expression(value: Scalar, nested = false): string {
-    if (typeof value === 'string') return numberText(q(value))
-    if ('param' in value) {
-      const entry = param(value.param)
-      if (!entry) return '?'
-      return entry.given ? numberText(q(entry.value)) : symbolFor(entry.label)
+  function amount(value: Scalar, unit: string, absolute = false, reference?: StatementAtom): Phrase {
+    const original = resolveStatementQuantity(lesson, value, unit, absolute).text
+    if (reference) {
+      const field = bind(reference, original)
+      if (typeof field !== 'string') return field
     }
-    const symbol = operations[value.op]
-    const text = expression(value.left, true) + ' ' + symbol + ' ' + expression(value.right, true)
-    return nested ? '(' + text + ')' : text
-  }
-
-  function amount(value: Scalar, unit: string, absolute = false): string {
-    if (typeof value === 'object' && 'param' in value) {
-      const entry = param(value.param)
-      if (!entry) return withUnit('?', unit)
-      const printed = entry.given
-        ? numberText(absolute ? q(entry.value).abs() : q(entry.value))
-        : symbolFor(entry.label)
-      return withUnit(printed, entry.unit || unit)
-    }
-    const magnitude = known(value, unit)
-    if (magnitude) return withUnit(numberText(absolute ? magnitude.abs() : magnitude), unit)
-    const normalized = normalizeScalar(value, parameters, unit)
-    return withUnit('(' + expression(normalized) + ')', unit)
+    // A parameter in its authored units can still be bound when a field normalizes
+    // its display. Compound math stays as the exact phrase the source displays.
+    return typeof value === 'object' && 'param' in value
+      ? bind({ kind: 'parameter', paramId: value.param, field: 'value', ...(absolute && { absolute: true as const }) }, original)
+      : original
   }
 
   function equals(first: Scalar, second: Scalar, unit: string): boolean {
@@ -80,42 +134,46 @@ export function generateStatement(lesson: Lesson): string {
     return a !== undefined && b !== undefined && a.cmp(b) === 0
   }
 
-  function location(at: Scalar): string {
+  function location(at: Scalar, departure = false): Phrase {
     const mark = scene.landmarks.find(point => equals(at, point.at, units.quantity))
-    if (mark) return 'у отметки ' + quote(mark.label)
+    if (mark) return phrase`${departure ? 'от' : 'у'} отметки ${markName(mark.id, 'не указана')}`
     const coordinate = scene.environment === 'clock' ? 'на угле ' : 'в точке с координатой '
-    return coordinate + amount(at, units.quantity)
+    return phrase`${coordinate}${amount(at, units.quantity)}`
   }
 
-  function trigger(start: Trigger, subjectId?: string): string {
+  function trigger(stage: Stage, subject: Actor, ownStage = false): Phrase {
+    const { start } = stage
+    function bindStart(original: Phrase): Phrase {
+      const field = bind({ kind: 'stage', actorId: subject.id, stageId: stage.id, field: 'start' }, text(original))
+      return typeof field === 'string' ? original : field
+    }
     if (start.kind === 'time') {
-      return known(start.minutes, units.time)?.cmp(0) === 0
-        ? 'в начале отсчёта'
-        : 'через ' + amount(start.minutes, units.time) + ' от начала отсчёта'
+      if (known(start.minutes, units.time)?.cmp(0) === 0) return 'в начале отсчёта'
+      return bindStart(phrase`через ${amount(start.minutes, units.time)} от начала отсчёта`)
     }
     if (start.kind === 'distance') {
-      return 'в момент, когда участник ' + name(start.actorId) + ' пройдёт суммарно ' + amount(start.distance, units.quantity)
+      return bindStart(phrase`в момент, когда участник ${name(start.actorId)} пройдёт суммарно ${amount(start.distance, units.quantity)}`)
     }
-    const mark = scene.landmarks.find(point => point.id === start.markId)
-    const markLabel = quote(mark?.label ?? 'не указана')
-    if (start.actorId === subjectId) return 'по достижении отметки ' + markLabel
+    const mark = markName(start.markId, 'не указана')
+    if (ownStage && start.actorId === subject.id) return phrase`по достижении отметки ${mark}`
     const dependency = actor(start.actorId)
-    if (subjectId && hasSameDirectionCyclists && dependency === first && dependency?.name === 'Первый велосипедист') {
-      return 'когда первый велосипедист достигнет отметки ' + markLabel
+    if (ownStage && hasSameDirectionCyclists && dependency === first && dependency?.name === 'Первый велосипедист') {
+      return phrase`когда первый велосипедист достигнет отметки ${mark}`
     }
-    return 'в момент, когда участник ' + name(start.actorId) + ' достигнет отметки ' + markLabel
+    return phrase`в момент, когда участник ${name(start.actorId)} достигнет отметки ${mark}`
   }
 
   function sameDirectionCyclists(first: Actor, second: Actor): boolean {
-    return scene.environment === 'road' && first.glyph === 'cyclist' && second.glyph === 'cyclist' &&
-      first.stages.length === 1 && second.stages.length === 1 &&
+    return first.stages.length === 1 && second.stages.length === 1 &&
       !first.stages[0].docked && !second.stages[0].docked &&
       known(first.stages[0].rate, units.rate)?.cmp(0) === 1 &&
       known(second.stages[0].rate, units.rate)?.cmp(0) === 1
   }
 
   const [first, second] = scene.actors
-  const hasSameDirectionCyclists = scene.actors.length === 2 && !!first && !!second && sameDirectionCyclists(first, second)
+  const twoCyclists = scene.environment === 'road' && scene.actors.length === 2 &&
+    scene.actors.every(subject => subject.glyph === 'cyclist')
+  const hasSameDirectionCyclists = twoCyclists && sameDirectionCyclists(first, second)
 
   function isConventionalHand(subject: Actor): boolean {
     return (subject.glyph === 'hourHand' && subject.name === 'Часовая стрелка') ||
@@ -124,161 +182,176 @@ export function generateStatement(lesson: Lesson): string {
 
   function trainMovesForward(subject: Actor): boolean {
     const signs = subject.stages.map(stage => known(stage.rate, units.rate)?.cmp(0))
-    return scene.environment === 'rail' && signs.includes(1) && signs.every(sign => sign === 0 || sign === 1)
+    return signs.includes(1) && signs.every(sign => sign === 0 || sign === 1)
   }
 
-  function trainNameSuffix(subject: Actor): string {
-    return subject.name === 'Поезд' ? '' : ' ' + quote(subject.name)
+  function trainNameSuffix(subject: Actor): Phrase {
+    return subject.name === 'Поезд' ? '' : phrase` ${quote(actorName(subject))}`
   }
 
-  function context(): string {
+  function context(): Phrase {
     const origin = scene.landmarks.find(point => known(point.at, units.quantity)?.cmp(0) === 0)
-    const points = scene.landmarks.map(point => point === origin
-      ? 'Начало отсчёта — отметка ' + quote(point.label) + '.'
-      : line('Координата отметки ' + quote(point.label) + ' — ' + amount(point.at, units.quantity)))
-    const data = points.join(' ')
+    const points = scene.landmarks.map(point => {
+      const mark = markName(point.id, 'не указана')
+      if (point === origin) return phrase`Начало отсчёта — отметка ${mark}.`
+      const coordinate = amount(point.at, units.quantity, false, { kind: 'landmark', markId: point.id, field: 'coordinate' })
+      return line(phrase`Координата отметки ${mark} — ${coordinate}`)
+    })
+    const data = join(points, ' ')
     switch (scene.environment) {
-      case 'road':
-        return [hasSameDirectionCyclists ? 'Велосипедисты едут по прямой дороге в одном направлении.' : 'Движение происходит по прямой дороге.', data].filter(Boolean).join(' ')
+      case 'road': {
+        const intro = hasSameDirectionCyclists ? 'Велосипедисты едут по прямой дороге в одном направлении.'
+          : twoCyclists ? 'Два велосипедиста движутся по прямой дороге.' : 'Движение происходит по прямой дороге.'
+        return join([intro, data], ' ')
+      }
       case 'rail':
-        return data || 'Движение происходит по прямому железнодорожному пути.'
+        return data.length ? data : 'Движение происходит по прямому железнодорожному пути.'
       case 'river': {
         const flow = scene.current ?? '0'
         const sign = known(flow, units.rate)?.cmp(0)
         const direction = sign === 1 ? ' в сторону роста координаты' : sign === -1 ? ' в сторону уменьшения координаты' : ''
-        const current = sign === 0 ? 'Скорость течения равна нулю.' : line('Скорость течения' + direction + ' — ' + amount(flow, units.rate, sign !== undefined))
-        return [data, current].filter(Boolean).join(' ')
+        const current = sign === 0 ? 'Скорость течения равна нулю.'
+          : line(phrase`Скорость течения${direction} — ${amount(flow, units.rate, sign !== undefined, {
+            kind: 'scene', field: 'current', ...(sign !== undefined && { absolute: true as const }),
+          })}`)
+        return join([data, current], ' ')
       }
       case 'lake':
-        return ['На озере вода неподвижна.', data].filter(Boolean).join(' ')
+        return join(['На озере вода неподвижна.', data], ' ')
       case 'ring':
-        return [line('Длина круговой трассы — ' + amount(scene.extent, units.quantity)), data].filter(Boolean).join(' ')
+        return join([line(phrase`Длина круговой трассы — ${amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })}`), data], ' ')
       case 'clock':
-        return ['Углы отсчитываются от отметки «12» по часовой стрелке.', line('Полный оборот — ' + amount(scene.extent, units.quantity)), data].filter(Boolean).join(' ')
+        return join(['Углы отсчитываются от отметки «12» по часовой стрелке.', line(phrase`Полный оборот — ${amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })}`), data], ' ')
       case 'work':
         return known(scene.initialStock ?? '0', units.quantity)?.cmp(0) === 0
           ? 'Работу начинают с нуля.'
-          : line('К началу выполнено ' + amount(scene.initialStock ?? '0', units.quantity))
-      case 'tank':
-        return line('В баке вместимостью ' + amount(scene.extent, units.quantity) + ' изначально ' + amount(scene.initialStock ?? '0', units.quantity) + ' воды')
+          : line(phrase`К началу выполнено ${amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })}`)
+      case 'tank': {
+        const capacity = amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })
+        const stock = amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })
+        return phrase`${line(phrase`В баке вместимостью ${capacity} изначально ${stock} воды`)} При переполнении лишняя вода переливается через край.`
+      }
     }
   }
 
-  function accumulationAction(subject: Actor, stage: Stage, isFirst: boolean): string {
+  function stageRate(subject: Actor, stage: Stage, absolute = false): Phrase {
+    return amount(stage.rate, units.rate, absolute, {
+      kind: 'stage', actorId: subject.id, stageId: stage.id, field: 'rate', ...(absolute && { absolute: true as const }),
+    })
+  }
+
+  function accumulationAction(subject: Actor, stage: Stage, isFirst: boolean): Phrase {
     const sign = known(stage.rate, units.rate)?.cmp(0)
-    const speed = amount(stage.rate, units.rate, sign !== undefined)
     if (sign === 0) {
-      if (subject.glyph === 'outlet' && scene.environment === 'tank') return 'закрывается'
+      if (scene.environment === 'tank' && (subject.glyph === 'inlet' || subject.glyph === 'outlet')) return 'закрывается'
       return isFirst ? 'не работает' : 'прекращает работу'
     }
+    const speed = stageRate(subject, stage, sign !== undefined)
     if (scene.environment === 'tank') {
-      if (sign === 1) return 'подаёт воду с расходом ' + speed
-      if (sign === -1) return 'отводит воду с расходом ' + speed
-      return 'работает с расходом ' + speed + ' (положительный знак означает приток)'
+      if (sign === 1) return phrase`подаёт воду с расходом ${speed}`
+      if (sign === -1) return phrase`отводит воду с расходом ${speed}`
+      return phrase`работает с расходом ${speed} (положительный знак означает приток)`
     }
-    if (sign === -1) return 'уменьшает выполненный объём с темпом ' + speed
-    return (isFirst ? 'приступает к работе с производительностью ' : 'работает с производительностью ') + speed
+    if (sign === -1) return phrase`уменьшает выполненный объём с темпом ${speed}`
+    const action = isFirst ? 'приступает к работе с производительностью ' : 'работает с производительностью '
+    return phrase`${action}${speed}`
   }
 
-  function motionAction(subject: Actor, stage: Stage, isFirst: boolean): string {
+  function motionAction(subject: Actor, stage: Stage, isFirst: boolean): Phrase {
     const sign = known(stage.rate, units.rate)?.cmp(0)
-    const initial = isFirst ? ' ' + location(subject.initial) : ''
-    if (stage.docked) return (isFirst ? 'остаётся' + initial + ' без движения относительно берега' : 'останавливается относительно берега')
+    const initial = isFirst ? phrase` ${location(subject.initial)}` : ''
+    if (stage.docked) return isFirst ? phrase`остаётся${initial} без движения относительно берега` : 'останавливается относительно берега'
     if (sign === 0 && (scene.environment !== 'river' || known(scene.current ?? '0', units.rate)?.cmp(0) === 0)) {
-      return (isFirst ? 'находится' + initial + ' без движения' : 'останавливается')
+      return isFirst ? phrase`находится${initial} без движения` : 'останавливается'
     }
-    const verb = subject.glyph === 'cyclist' && isFirst ? 'выезжает' : isFirst ? 'начинает движение' : 'продолжает движение'
-    const base = verb + initial.replace(/^ у отметки /u, ' от отметки ')
-    const speed = amount(stage.rate, units.rate, sign !== undefined)
+    const verb = subject.glyph === 'cyclist' && isFirst ? 'выезжает' : isFirst ? 'начинает движение' : 'движется'
+    const departure = isFirst ? phrase` ${location(subject.initial, true)}` : ''
+    const base = phrase`${verb}${departure}`
+    const speed = stageRate(subject, stage, sign !== undefined)
     if (scene.environment === 'river') {
-      if (sign === 0) return base + ' без хода относительно воды'
+      if (sign === 0) return phrase`дрейфует${departure} вместе с водой`
       const flow = known(scene.current ?? '0', units.rate)?.cmp(0)
-      const directedSpeed = sign !== undefined && flow
-        ? (sign === flow ? ' по течению' : ' курсом против течения') + ' с собственной скоростью ' + speed
-        : ' с направленной скоростью относительно воды ' + amount(stage.rate, units.rate)
-      return base + directedSpeed
+      if (sign !== undefined && flow) {
+        const direction = sign === flow ? ' по течению' : ' курсом против течения'
+        return phrase`${base}${direction} с собственной скоростью ${speed}`
+      }
+      return phrase`${base} с направленной скоростью относительно воды ${stageRate(subject, stage)}`
     }
     if (scene.environment === 'clock') {
       const direction = sign === -1 ? ' против часовой стрелки' : sign === 1 ? ' по часовой стрелке' : ''
-      const starts = isFirst ? 'в начале находится' + initial + ' и движется' : 'движется'
-      return starts + direction + ' с угловой скоростью ' + speed
+      const starts = isFirst ? phrase`в начале находится${initial} и движется` : 'движется'
+      return phrase`${starts}${direction} с угловой скоростью ${speed}`
     }
-    if (sign === undefined) return base + ' с направленной скоростью ' + speed
+    if (sign === undefined) return phrase`${base} с направленной скоростью ${speed}`
+    if (!isFirst && sign === 1 && isMeasuredTrain(scene.environment, subject)) return phrase`переходит на скорость ${speed}`
     const direction = sign === -1 ? ' в сторону уменьшения координаты' : ''
-    return base + direction + ' со скоростью ' + speed
+    return phrase`${base}${direction} со скоростью ${speed}`
   }
 
-  function actorFacts(subject: Actor): string {
-    const startsAtZero = (start: Trigger) => start.kind === 'time' && known(start.minutes, units.time)?.cmp(0) === 0
+  function actorFacts(subject: Actor): Phrase {
     const facts = subject.stages.map((stage, index) => {
       const action = isAccumulation(scene.environment)
         ? accumulationAction(subject, stage, index === 0)
         : motionAction(subject, stage, index === 0)
-      const when = startsAtZero(stage.start) ? '' : trigger(stage.start, subject.id)
-      const separator = !when ? '' : when.startsWith('когда ') ? ', ' : ' '
-      return line(subject.name + ' ' + action + separator + when)
+      const startsAtZero = stage.start.kind === 'time' && known(stage.start.minutes, units.time)?.cmp(0) === 0
+      const when = startsAtZero ? '' : trigger(stage, subject, true)
+      const separator = !when ? '' : text(when).startsWith('когда ') ? ', ' : ' '
+      return line(phrase`${actorName(subject)} ${action}${separator}${when}`)
     })
     if (subject.stages.length === 0 && !isAccumulation(scene.environment)) {
-      facts.push(line(subject.name + ' находится ' + location(subject.initial)))
+      facts.push(line(phrase`${actorName(subject)} находится ${location(subject.initial)}`))
     }
     if (subject.length !== undefined) {
       const kind = subject.glyph === 'train' ? 'поезда ' : 'участника '
-      const label = subject.name === 'Поезд' && subject.glyph === 'train' ? '' : quote(subject.name) + ' '
-      facts.push(line('Длина ' + kind + label + '— ' + amount(subject.length, units.quantity)))
+      const label = subject.name === 'Поезд' && subject.glyph === 'train' ? '' : phrase`${quote(actorName(subject))} `
+      facts.push(line(phrase`Длина ${kind}${label}— ${amount(subject.length, units.quantity)}`))
     }
-    if (subject.glyph === 'train') facts.push('Координата поезда' + trainNameSuffix(subject) + ' задаёт положение его правого на схеме конца.')
-    return facts.join(' ')
+    if (isMeasuredTrain(scene.environment, subject)) {
+      facts.push(phrase`Координата поезда${trainNameSuffix(subject)} задаёт положение его правого на схеме конца.`)
+    }
+    return join(facts, ' ')
   }
 
-  function observationText(observation: Observation): string {
+  function observationText(observation: Observation): Phrase {
     const { minutes, quantity, value } = observation
-    let what: string
+    let what: Phrase
     switch (quantity.kind) {
       case 'stock':
         what = scene.environment === 'tank' ? 'объём воды в баке' : 'выполненный объём работы'
         break
       case 'position': {
         const subject = actor(quantity.actorId)
-        what = subject?.glyph === 'train' && subject.length !== undefined
-          ? 'координата правого конца поезда' + trainNameSuffix(subject)
-          : 'координата участника ' + name(quantity.actorId)
+        what = isMeasuredTrain(scene.environment, subject)
+          ? phrase`координата правого конца поезда${trainNameSuffix(subject)}`
+          : phrase`координата участника ${name(quantity.actorId)}`
         break
       }
       case 'leftEnd': {
         const subject = actor(quantity.actorId)
-        what = 'координата левого конца поезда' + (subject ? trainNameSuffix(subject) : '')
+        what = phrase`координата левого конца поезда${subject ? trainNameSuffix(subject) : ''}`
         break
       }
       case 'distance':
-        what = 'путь, пройденный участником ' + name(quantity.actorId)
+        what = phrase`путь, пройденный участником ${name(quantity.actorId)}`
         break
     }
-    return line('Через ' + amount(minutes, units.time) + ' от начала ' + what + ' — ' + amount(value, units.quantity))
+    return line(phrase`Через ${amount(minutes, units.time)} от начала ${what} — ${amount(value, units.quantity)}`)
   }
 
-  function domainText(entry: Parameter): string {
+  function domainText(entry: Parameter): Phrase {
     const domain = parameterDomain(entry)
     if (!domain) return ''
-    const label = symbolFor(entry.label)
+    const label = parameterLabel(entry)
     const min = domain.min !== undefined
-      ? line(label + (domain.minExclusive ? ' > ' : ' ≥ ') + amount(domain.min, entry.unit))
+      ? line(phrase`${label}${domain.minExclusive ? ' > ' : ' ≥ '}${amount(domain.min, entry.unit)}`)
       : ''
     const max = domain.max !== undefined
-      ? line(label + (domain.maxExclusive ? ' < ' : ' ≤ ') + amount(domain.max, entry.unit))
+      ? line(phrase`${label}${domain.maxExclusive ? ' < ' : ' ≤ '}${amount(domain.max, entry.unit)}`)
       : ''
-    return [min, max].filter(Boolean).join(' ')
+    return join([min, max], ' ')
   }
 
-  function relationText(relation: NonNullable<Lesson['relations']>[number]): string {
-    function formula(value: Scalar): string {
-      const normalized = normalizeScalar(value, parameters, relation.unit)
-      return expression(normalized)
-    }
-    const unit = displayUnit(relation.unit)
-    return line('Дано равенство ' + formula(relation.left) + ' = ' + formula(relation.right) + (unit ? ' (единицы «' + unit + '»)' : ''))
-  }
-
-  function ask(): string {
+  function ask(): Phrase {
     switch (question.kind) {
       case 'custom':
         return question.text
@@ -299,51 +372,50 @@ export function generateStatement(lesson: Lesson): string {
           }
         }
         const bound = selected
-          ? 'начала этапа ' + quote(selected.subject.name) + ', который наступает ' + trigger(selected.stage.start)
+          ? phrase`начала этапа ${quote(actorName(selected.subject))}, который наступает ${trigger(selected.stage, selected.subject)}`
           : 'начала выбранного этапа'
-        return 'Когда и где участники ' + name(question.firstId) + ' и ' + name(question.secondId) + ' впервые встретятся после ' + bound + '? Время укажите от начала отсчёта.'
+        return phrase`Когда и где участники ${name(question.firstId)} и ${name(question.secondId)} впервые встретятся после ${bound}? Время укажите от начала отсчёта.`
       }
       case 'stockTarget': {
         if (scene.environment === 'tank') {
+          if (known(question.target, units.quantity)?.cmp(0) === 0) return 'Через сколько времени от начала бак опустеет?'
           return equals(question.target, scene.extent, units.quantity)
             ? 'Через сколько времени от начала бак заполнится полностью?'
-            : 'Через сколько времени от начала объём воды впервые достигнет ' + amount(question.target, units.quantity) + '?'
+            : phrase`Через сколько времени от начала объём воды впервые достигнет ${amount(question.target, units.quantity)}?`
         }
-        return 'Сколько времени от начала потребуется, чтобы выполнить ' + amount(question.target, units.quantity) + '?'
+        return phrase`Сколько времени от начала потребуется, чтобы выполнить ${amount(question.target, units.quantity)}?`
       }
       case 'parameter': {
         const entry = param(question.paramId)
         if (!entry) return 'Найдите значение выбранной величины.'
         const unit = displayUnit(entry.unit)
+        const unitSuffix = unit ? phrase` (${bind({ kind: 'parameter', paramId: entry.id, field: 'unit' }, unit)})` : ''
         const train = scene.actors.find(subject => subject.glyph === 'train' &&
           subject.length && typeof subject.length === 'object' && 'param' in subject.length && subject.length.param === entry.id)
-        if (train) return 'Найдите длину поезда' + trainNameSuffix(train) + (unit ? ' (' + unit + ')' : '') + '.'
+        if (train) return phrase`Найдите длину поезда${trainNameSuffix(train)}${unitSuffix}.`
         const quantity = entry.role === 'duration' ? 'время ' : ''
-        return 'Найдите ' + quantity + symbolFor(entry.label) + (unit ? ' (' + unit + ')' : '') + '.'
+        return phrase`Найдите ${quantity}${parameterLabel(entry)}${unitSuffix}.`
       }
       case 'position': {
         const subject = actor(question.actorId)
         const time = amount(question.minutes, units.time)
         if (subject?.glyph === 'boat' && (subject.name === 'Катер' || subject.name === 'Лодка')) {
-          return 'Где окажется ' + subject.name.toLowerCase() + ' через ' + time + ' от начала отсчёта?'
+          return phrase`Где окажется ${subject.name.toLowerCase()} через ${time} от начала отсчёта?`
         }
-        const reference = subject?.glyph === 'train'
-          ? (trainMovesForward(subject) ? 'переднего' : 'правого') + ' конца поезда' + trainNameSuffix(subject)
-          : 'участника ' + name(question.actorId)
-        return 'Какой будет координата ' + reference + ' через ' + time + ' от начала отсчёта?'
+        const reference = isMeasuredTrain(scene.environment, subject)
+          ? phrase`${trainMovesForward(subject) ? 'переднего' : 'правого'} конца поезда${trainNameSuffix(subject)}`
+          : phrase`участника ${name(question.actorId)}`
+        return phrase`Какой будет координата ${reference} через ${time} от начала отсчёта?`
       }
       case 'trainPassage': {
         const subject = actor(question.actorId)
-        const marks = scene.landmarks
-        const entry = quote(marks.find(mark => mark.id === question.entryMarkId)?.label ?? 'не указана')
-        const exit = quote(marks.find(mark => mark.id === question.exitMarkId)?.label ?? 'не указана')
-        const train = 'поезда' + (subject ? trainNameSuffix(subject) : '')
+        const entry = markName(question.entryMarkId, 'не указана')
+        const exit = markName(question.exitMarkId, 'не указана')
+        const train = phrase`поезда${subject ? trainNameSuffix(subject) : ''}`
         if (question.entryMarkId === question.exitMarkId) {
-          return 'Сколько времени займёт первый полный проход ' + train + ' мимо отметки ' + entry + '? ' +
-            'Считайте от прохождения отметки передним по ходу концом до её прохождения задним.'
+          return phrase`Сколько времени займёт первый полный проход ${train} мимо отметки ${entry}? Считайте от прохождения отметки передним по ходу концом до её прохождения задним.`
         }
-        return 'Сколько времени займёт первый полный проход ' + train + ' от отметки ' + entry + ' до отметки ' + exit + '? ' +
-          'Считайте от достижения первой отметки передним по ходу концом до достижения второй задним.'
+        return phrase`Сколько времени займёт первый полный проход ${train} от отметки ${entry} до отметки ${exit}? Считайте от достижения первой отметки передним по ходу концом до достижения второй задним.`
       }
       case 'firstCoincidence': {
         const ordinal = meetingOrdinal(question.ordinal)
@@ -353,37 +425,37 @@ export function generateStatement(lesson: Lesson): string {
         const extended = ordinal > 1 || distance !== undefined
         const bound = known(question.afterMinutes, units.time)?.cmp(0) === 0
           ? 'начала отсчёта'
-          : 'момента ' + amount(question.afterMinutes, units.time) + ' от начала отсчёта'
-        const after = (extended ? ' строго после ' : ' после ') + bound + '?' +
-          (extended ? ' Время укажите в минутах от начала отсчёта.' : '')
-        const subjects = name(question.firstId) + ' и ' + name(question.secondId)
+          : phrase`момента ${amount(question.afterMinutes, units.time)} от начала отсчёта`
+        const after = phrase`${extended ? ' строго после ' : ' после '}${bound}?${extended ? ' Время укажите в минутах от начала отсчёта.' : ''}`
+        const subjects = phrase`${name(question.firstId)} и ${name(question.secondId)}`
         if (scene.environment === 'clock') {
           const hands = [actor(question.firstId), actor(question.secondId)]
           const conventionalNames = hands.every(hand => hand && isConventionalHand(hand)) && hands[0]?.glyph !== hands[1]?.glyph
           if (distance !== undefined) {
-            const angle = conventionalNames ? 'часовой и минутной стрелками' : 'стрелками ' + subjects
-            return 'Когда меньший угол между ' + angle + ' ' + occurrence + ' будет равен ' + distance + after
+            const angle = conventionalNames ? 'часовой и минутной стрелками' : phrase`стрелками ${subjects}`
+            return phrase`Когда меньший угол между ${angle} ${occurrence} будет равен ${distance}${after}`
           }
-          const labels = conventionalNames ? 'часовая и минутная стрелки' : 'стрелки ' + subjects
-          return 'Когда ' + labels + ' ' + occurrence + ' совпадут' + after
+          const labels = conventionalNames ? 'часовая и минутная стрелки' : phrase`стрелки ${subjects}`
+          return phrase`Когда ${labels} ${occurrence} совпадут${after}`
         }
         if (scene.environment === 'ring') {
           if (distance !== undefined) {
-            return 'Когда длина меньшей дуги между участниками ' + subjects + ' ' + occurrence + ' будет равна ' + distance + after
+            return phrase`Когда длина меньшей дуги между участниками ${subjects} ${occurrence} будет равна ${distance}${after}`
           }
-          return 'Когда участники ' + subjects + ' ' + occurrence + ' окажутся в одной точке трассы' + after
+          return phrase`Когда участники ${subjects} ${occurrence} окажутся в одной точке трассы${after}`
         }
-        return 'Когда участники ' + subjects + ' ' + occurrence + ' встретятся' + after
+        return phrase`Когда участники ${subjects} ${occurrence} встретятся${after}`
       }
     }
   }
 
-  const observations = lesson.observations?.map(observationText).join(' ')
-  const bounds = parameters.map(domainText).filter(Boolean).join(' ')
-  const relations = lesson.relations?.map(relationText).join(' ')
+  if (questionOnly) return ask()
+  const observations = join(lesson.observations?.map(observationText) ?? [], ' ')
+  const bounds = join(parameters.map(domainText), ' ')
+  const relations = join(lesson.relations?.map(relation => bind({ kind: 'relation', relationId: relation.id })) ?? [], ' ')
   const clock = !scene.landmarks.length && scene.actors.every(isConventionalHand) && conventionalClockStart(lesson)
   const sceneFacts = clock
-    ? ['В начале отсчёта часы показывают ' + clock + '. Стрелки движутся равномерно.']
-    : [context(), scene.actors.map(actorFacts).join(' ')]
-  return [...sceneFacts, observations, bounds, relations, ask()].filter(Boolean).join('\n\n')
+    ? [phrase`В начале отсчёта часы показывают ${bind({ kind: 'clockStart' }, clock)}. Стрелки движутся равномерно.`]
+    : [context(), join(scene.actors.map(actorFacts), ' ')]
+  return join([...sceneFacts, observations, bounds, relations, ask()], '\n\n')
 }

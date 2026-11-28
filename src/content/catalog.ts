@@ -10,6 +10,10 @@ function ref(param: string): Scalar {
   return { param }
 }
 
+function negative(value: Scalar): Scalar {
+  return { op: 'sub', left: '0', right: value }
+}
+
 function time(minutes: Scalar = '0'): Trigger {
   return { kind: 'time', minutes }
 }
@@ -300,5 +304,130 @@ export const catalog: readonly Lesson[] = [
       right: wholeOrder,
     }],
     question: { kind: 'parameter', paramId: 'solo-time' },
+  },
+  {
+    id: 'road-meeting-stop',
+    title: 'Встреча после остановки',
+    parameters: [
+      parameter('first-speed', 'Скорость Нади', '12', 'km/h'),
+      parameter('second-speed', 'Скорость Ильи', '18', 'km/h'),
+      parameter('stop-time', 'Время остановки Нади', '20', 'min'),
+      parameter('delayed-start', 'Время выезда Ильи', '10', 'min'),
+    ],
+    scene: {
+      environment: 'road', unit: 'km', period: 'hour', extent: '10', duration: '40',
+      landmarks: [{ id: 'a', label: 'А', at: '0' }, { id: 'b', label: 'Б', at: '10' }],
+      actors: [
+        {
+          id: 'nadya', name: 'Надя', glyph: 'cyclist', color: teal, initial: '0',
+          stages: [
+            { id: 'nadya-departure', start: time(), rate: ref('first-speed') },
+            { id: 'nadya-stop', start: time(ref('stop-time')), rate: '0' },
+          ],
+        },
+        {
+          id: 'ilya', name: 'Илья', glyph: 'cyclist', color: terra, initial: '10',
+          stages: [{ id: 'ilya-departure', start: time(ref('delayed-start')), rate: negative(ref('second-speed')) }],
+        },
+      ],
+    },
+    question: { kind: 'firstCoincidence', firstId: 'nadya', secondId: 'ilya', afterMinutes: '0' },
+  },
+  {
+    id: 'river-raft-meeting',
+    title: 'Встреча катера с плотом',
+    parameters: [
+      parameter('flow', 'Скорость течения', '3', 'km/h'),
+      parameter('boat-speed', 'Собственная скорость катера', '12', 'km/h'),
+      parameter('boat-start', 'Время выезда катера', '20', 'min'),
+    ],
+    scene: {
+      environment: 'river', unit: 'km', period: 'hour', extent: '12', duration: '90', current: ref('flow'),
+      landmarks: [{ id: 'a', label: 'А', at: '0' }, { id: 'b', label: 'Б', at: '12' }],
+      actors: [
+        {
+          id: 'raft', name: 'Плот', glyph: 'raft', color: teal, initial: '0',
+          stages: [{ id: 'raft-departure', start: time(), rate: '0' }],
+        },
+        {
+          id: 'boat', name: 'Катер', glyph: 'boat', color: terra, initial: '12',
+          stages: [{ id: 'boat-departure', start: time(ref('boat-start')), rate: negative(ref('boat-speed')) }],
+        },
+      ],
+    },
+    question: { kind: 'firstCoincidence', firstId: 'raft', secondId: 'boat', afterMinutes: '0' },
+  },
+  {
+    id: 'lake-return-stop',
+    title: 'Возвращение лодки после стоянки',
+    parameters: [
+      parameter('outward-speed', 'Скорость туда', '12', 'km/h'),
+      parameter('return-speed', 'Скорость на обратном пути', '18', 'km/h'),
+      parameter('return-start', 'Начало обратного пути', '55', 'min'),
+    ],
+    scene: {
+      environment: 'lake', unit: 'km', period: 'hour', extent: '8', duration: '80',
+      landmarks: [{ id: 'a', label: 'А', at: '0' }, { id: 'b', label: 'Б', at: '8' }],
+      actors: [{
+        id: 'boat', name: 'Лодка', glyph: 'boat', color: teal, initial: '0',
+        stages: [
+          { id: 'boat-outward', start: time(), rate: ref('outward-speed') },
+          { id: 'boat-stop', start: { kind: 'reaches', actorId: 'boat', markId: 'b' }, rate: '0' },
+          { id: 'boat-return', start: time(ref('return-start')), rate: negative(ref('return-speed')) },
+        ],
+      }],
+    },
+    question: { kind: 'position', actorId: 'boat', minutes: '70' },
+  },
+  {
+    id: 'tank-fill-and-drain',
+    title: 'Опустошение бака после перелива',
+    parameters: [
+      parameter('tank-volume', 'Вместимость бака', '40', 'L'),
+      parameter('initial-stock', 'Начальный объём воды', '16', 'L'),
+      parameter('fill-rate', 'Расход подачи', '8', 'L/min'),
+      parameter('drain-rate', 'Расход слива', '5', 'L/min'),
+      parameter('switch-time', 'Момент переключения', '5', 'min'),
+    ],
+    scene: {
+      environment: 'tank', unit: 'L', period: 'minute', extent: ref('tank-volume'), duration: '18',
+      initialStock: ref('initial-stock'), landmarks: [],
+      actors: [
+        {
+          id: 'inlet', name: 'Подающая труба', glyph: 'inlet', color: teal, initial: '0',
+          stages: [
+            { id: 'inlet-open', start: time(), rate: ref('fill-rate') },
+            { id: 'inlet-close', start: time(ref('switch-time')), rate: '0' },
+          ],
+        },
+        {
+          id: 'outlet', name: 'Слив', glyph: 'outlet', color: terra, initial: '0',
+          stages: [{ id: 'outlet-open', start: time(ref('switch-time')), rate: negative(ref('drain-rate')) }],
+        },
+      ],
+    },
+    question: { kind: 'stockTarget', target: '0' },
+  },
+  {
+    id: 'train-pole-slowdown',
+    title: 'Поезд у столба',
+    parameters: [
+      parameter('train-length', 'Длина поезда', '120', 'm'),
+      parameter('initial-speed', 'Начальная скорость поезда', '24', 'km/h'),
+      parameter('reduced-speed', 'Скорость после замедления', '12', 'km/h'),
+      parameter('slowdown-time', 'Время замедления', '30', 's'),
+    ],
+    scene: {
+      environment: 'rail', unit: 'm', period: 'minute', extent: '600', duration: '2',
+      landmarks: [{ id: 'pole', label: 'Столб', at: '180' }],
+      actors: [{
+        id: 'train', name: 'Поезд', glyph: 'train', color: teal, initial: '0', length: ref('train-length'),
+        stages: [
+          { id: 'train-approach', start: time(), rate: ref('initial-speed') },
+          { id: 'train-slowdown', start: time(ref('slowdown-time')), rate: ref('reduced-speed') },
+        ],
+      }],
+    },
+    question: { kind: 'trainPassage', actorId: 'train', entryMarkId: 'pole', exitMarkId: 'pole' },
   },
 ]
