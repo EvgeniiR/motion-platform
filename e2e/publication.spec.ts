@@ -1,0 +1,289 @@
+import { expect, test, type Page } from '@playwright/test'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { catalog } from '../src/content/catalog'
+import { DRAFT_STORAGE_KEY, type LessonDocument } from '../src/library/storage'
+import { colleague, demoPassword, startPublishingHost, teacher } from './support/publishing-host'
+
+const taskTitle = 'Догнать велосипедиста после отметки'
+const guestTitle = 'Черновик гостя'
+const privateNote = 'Личная заметка преподавателя для следующего урока'
+const publicNote = 'Сравните пути через один час от старта.'
+const privateSample = '413/17'
+const teacherLessonId = 'teacher-private-draft'
+const publicSample = '18'
+const byline = 'Математический кружок'
+const statement = 'Оба выезжают из пункта А. Найдите момент встречи после второго старта.'
+
+async function screenshot(page: Page, name: string) {
+  const output = process.env.MOTION_QA_DIR
+  if (output) await page.screenshot({ path: join(output, name + '.png'), animations: 'disabled' })
+}
+
+async function seedDraft(page: Page, document: LessonDocument) {
+  await page.addInitScript(({ key, draft }) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(draft))
+  }, { key: DRAFT_STORAGE_KEY, draft: document })
+}
+
+async function readDraft(page: Page): Promise<LessonDocument> {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), DRAFT_STORAGE_KEY)
+}
+
+async function signIn(page: Page, origin: string, account: typeof teacher) {
+  const result = await page.request.post(origin + '/api/auth/login', {
+    data: { email: account.email, password: demoPassword },
+  })
+  expect(result.ok()).toBe(true)
+}
+
+async function browse(page: Page) {
+  await page.getByRole('button', { name: 'Задачник', exact: true }).click()
+  const taskbook = page.getByRole('dialog', { name: 'Задачник движения и работы' })
+  await expect(taskbook.getByRole('region', { name: 'Опубликованные задачи' })).toHaveAttribute('aria-busy', 'false')
+  return taskbook
+}
+
+async function owner(page: Page) {
+  const taskbook = await browse(page)
+  await taskbook.getByRole('button', { name: 'Мои ссылки и публикации', exact: true }).click()
+  return page.getByRole('dialog', { name: 'Мои ссылки и публикации' })
+}
+
+async function enterPublicSample(page: Page, kind: 'copy' | 'task') {
+  const preview = page.getByRole('dialog', { name: kind === 'copy' ? 'Поделиться копией' : 'Опубликовать в задачнике' })
+  const sample = preview.getByRole('textbox', { name: /Публичное значение · Скорость второго велосипедиста/ })
+  const submit = preview.getByRole('button', { name: kind === 'copy' ? 'Создать ссылку' : 'Опубликовать', exact: true })
+  await expect(sample).toHaveValue('')
+  await expect(submit).toBeDisabled()
+  await sample.fill(publicSample)
+  return { preview, submit, consent: preview.getByRole('checkbox', { name: 'Подтверждаю содержание публичной копии' }) }
+}
+
+function snapshotResponse(page: Page, path: string) {
+  return page.waitForResponse(response =>
+    new URL(response.url()).pathname === path && response.request().method() === 'GET')
+}
+
+function snapshotFrom(body: unknown) {
+  if (!body || typeof body !== 'object' || !('snapshot' in body)) throw new Error('No snapshot in response')
+  const value = body.snapshot
+  if (!value || typeof value !== 'object' || !('lesson' in value)) throw new Error('Malformed snapshot response')
+  return value as { lesson: LessonDocument['lesson']; notes?: LessonDocument['notes']; statementOverride?: string }
+}
+
+test.use({ viewport: { width: 1440, height: 900 } })
+
+test('a teacher and guest share and publish independent snapshots', async ({ page, browser }) => {
+  test.skip(process.env.MOTION_E2E_PUBLISHING !== '1', 'Publishing is enabled by an opt-in production build')
+  test.setTimeout(70_000)
+  const databaseDirectory = await mkdtemp(join(tmpdir(), 'motion-publishing-'))
+  let site = await startPublishingHost({ databaseDirectory })
+  const guest = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'ru-RU' })
+  const other = await browser.newPage({ locale: 'ru-RU' })
+  const linkRecipient = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'ru-RU' })
+  try {
+    const privateLesson = structuredClone(catalog[0])
+    privateLesson.id = teacherLessonId
+    privateLesson.title = taskTitle
+    const hidden = privateLesson.parameters.find(parameter => parameter.id === 'second-speed')
+    if (!hidden) throw new Error('The chase fixture needs a second cyclist')
+    hidden.given = false
+    hidden.value = privateSample
+
+    await signIn(page, site.origin, teacher)
+    await seedDraft(page, {
+      version: 2, lesson: privateLesson, statementOverride: statement,
+      notes: [{ id: 'private-step', text: privateNote, at: '30' }],
+    })
+    await seedDraft(guest, { version: 2, lesson: { ...catalog[0], title: guestTitle }, notes: [] })
+    await page.goto(site.address)
+    await expect(page.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
+    const manage = await owner(page)
+    await manage.getByRole('button', { name: 'Создать ссылку на копию', exact: true }).click()
+    const share = await enterPublicSample(page, 'copy')
+    await expect(share.preview.getByRole('checkbox', { name: 'Включить авторские шаги' })).not.toBeChecked()
+    await expect(share.preview.getByText(privateNote, { exact: true })).toBeHidden()
+    await expect(share.submit).toBeDisabled()
+    await share.consent.check()
+    await screenshot(page, 'teacher-copy-preview')
+    const attempts: string[] = []
+    let tokenFromLostResponse: string | undefined
+    let firstSharePayload: { requestId: string; snapshot: unknown } | undefined
+    const createShare = site.origin + '/motion/api/shares'
+    await page.route(createShare, async route => {
+      const request = route.request()
+      if (request.method() !== 'POST') return route.continue()
+      const payload = request.postDataJSON()
+      attempts.push(payload.requestId)
+      if (attempts.length > 1) return route.continue()
+      firstSharePayload = payload
+      const response = await route.fetch()
+      if (response.ok()) tokenFromLostResponse = (await response.json()).token
+      await route.abort('failed')
+    })
+    await share.submit.click()
+    await expect(share.preview.getByRole('alert')).toBeVisible()
+    expect(tokenFromLostResponse).toMatch(/^[A-Za-z0-9_-]{32}$/)
+    await share.submit.click()
+
+    const linkBox = page.getByRole('textbox', { name: 'Ссылка на задачу', exact: true }).first()
+    await expect(linkBox).toHaveValue(/\?copy=/)
+    const shareUrl = await linkBox.inputValue()
+    expect(new URL(shareUrl).searchParams.get('copy')).toBe(tokenFromLostResponse)
+    expect(attempts).toHaveLength(2)
+    expect(attempts[1]).toBe(attempts[0])
+    await page.unroute(createShare)
+    await expect(manage.getByRole('region', { name: 'Ваши ссылки и публикации' }).getByRole('listitem')).toHaveCount(1)
+    await screenshot(page, 'teacher-copy-link')
+
+    await guest.goto(site.address)
+    const browseGuest = await browse(guest)
+    await expect(browseGuest.getByRole('button', { name: taskTitle, exact: true })).toHaveCount(0)
+    await browseGuest.getByRole('button', { name: 'Закрыть', exact: true }).click()
+
+    const copyResponse = snapshotResponse(guest, '/motion/api/shares/' + tokenFromLostResponse)
+    await guest.goto(shareUrl)
+    await expect(guest.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer')
+    const guestPreview = guest.getByRole('dialog', { name: 'Предпросмотр задачи' })
+    await expect(guestPreview.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
+    await expect(guestPreview.getByText(statement, { exact: true })).toBeVisible()
+    expect((await readDraft(guest)).lesson.title).toBe(guestTitle)
+    const rawCopy: unknown = await (await copyResponse).json()
+    const shareSnapshot = snapshotFrom(rawCopy)
+    expect(shareSnapshot.lesson.id).toBe('shared-task')
+    expect(shareSnapshot.lesson.parameters.find(item => item.id === 'second-speed')).toMatchObject({ value: publicSample, given: false })
+    expect(shareSnapshot.notes).toBeUndefined()
+    expect(JSON.stringify(rawCopy)).not.toContain(privateNote)
+    expect(JSON.stringify(rawCopy)).not.toContain(privateSample)
+    expect(JSON.stringify(rawCopy)).not.toContain(teacherLessonId)
+    expect(JSON.stringify(rawCopy)).not.toContain(teacher.email)
+    expect(JSON.stringify(rawCopy)).not.toContain(teacher.uid)
+    await screenshot(guest, 'guest-copy-preview')
+    await guestPreview.getByRole('button', { name: 'Открыть копию', exact: true }).click()
+    await expect(guest.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
+    const firstCopy = await readDraft(guest)
+    expect(firstCopy.lesson.id).not.toBe(shareSnapshot.lesson.id)
+    await guest.getByRole('button', { name: 'Решение', exact: true }).click()
+    await expect(guest.getByRole('textbox', { name: 'Шаг 1', exact: true })).toHaveCount(0)
+    await guest.getByRole('button', { name: 'Добавить шаг', exact: true }).click()
+    const personalText = 'Мой способ решения в независимой копии.'
+    await guest.getByRole('textbox', { name: 'Шаг 1', exact: true }).fill(personalText)
+    await guest.getByRole('button', { name: 'Сохранить', exact: true }).click()
+    const save = guest.getByRole('dialog', { name: 'Сохранить урок' })
+    const guestCopyTitle = 'Моя копия задачи'
+    await save.getByRole('textbox', { name: 'Название версии' }).fill(guestCopyTitle)
+    await save.getByRole('button', { name: 'Сохранить версию', exact: true }).click()
+    await expect(save).toBeHidden()
+
+    await page.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    expect((await readDraft(page)).notes[0].text).toBe(privateNote)
+    await page.getByRole('button', { name: 'Решение', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Шаг 1', exact: true }).fill(publicNote)
+    const publishOwner = await owner(page)
+    await publishOwner.getByRole('button', { name: 'Опубликовать задачу', exact: true }).click()
+    const publish = await enterPublicSample(page, 'task')
+    await publish.preview.getByRole('checkbox', { name: 'Включить авторские шаги' }).check()
+    await publish.preview.getByRole('textbox', { name: 'Имя автора (необязательно)' }).fill(byline)
+    await publish.consent.check()
+    await screenshot(page, 'teacher-publication-preview')
+    if (process.env.MOTION_QA_DIR) {
+      await publish.preview.locator('.publish-preview-content').evaluate(element => { element.scrollTop = 0 })
+      await screenshot(page, 'teacher-publication-review')
+    }
+    await publish.submit.click()
+    await expect(linkBox).toHaveValue(/\?task=/)
+    const publicUrl = await linkBox.inputValue()
+    expect(publicUrl).not.toBe(shareUrl)
+    await screenshot(page, 'teacher-publication-link')
+
+    const taskbook = await browse(guest)
+    await taskbook.getByRole('searchbox', { name: 'Поиск задач' }).fill('догнать')
+    const search = guest.waitForResponse(response => new URL(response.url()).searchParams.get('q') === 'догнать')
+    await taskbook.getByRole('button', { name: 'Найти', exact: true }).click()
+    expect((await (await search).json()).tasks).toMatchObject([{ title: taskTitle }])
+    await expect(taskbook.getByRole('button', { name: taskTitle, exact: true })).toBeVisible()
+    await expect(taskbook.getByText(byline, { exact: false })).toBeVisible()
+    await screenshot(guest, 'guest-public-taskbook')
+    const publishedToken = new URL(publicUrl).searchParams.get('task')
+    if (!publishedToken) throw new Error('The publication link has no token')
+    const publishedPath = '/motion/api/publications/' + publishedToken
+    const initialPublication = snapshotResponse(guest, publishedPath)
+    await taskbook.getByRole('button', { name: taskTitle, exact: true }).click()
+    await expect(guestPreview.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
+    const publishedSnapshot = snapshotFrom(await (await initialPublication).json())
+    await guestPreview.getByRole('button', { name: 'Открыть копию', exact: true }).click()
+    await guest.getByRole('button', { name: 'Решение', exact: true }).click()
+    await expect(guest.getByRole('textbox', { name: 'Шаг 1', exact: true })).toHaveValue(publicNote)
+    const publishedCopy = await readDraft(guest)
+    expect(publishedCopy.lesson.id).not.toBe(firstCopy.lesson.id)
+    expect(publishedCopy.notes[0].at).toBeUndefined()
+    expect((await readDraft(page)).notes[0].at).toBe('30')
+    const replacementText = 'Проверяю своё решение после снятия задачи.'
+    await guest.getByRole('textbox', { name: 'Шаг 1', exact: true }).fill(replacementText)
+
+    await signIn(other, site.origin, colleague)
+    await other.goto(site.address)
+    const otherOwner = await owner(other)
+    await expect(otherOwner.getByText('Здесь появятся созданные вами ссылки и публикации.')).toBeVisible()
+    await expect(otherOwner.getByText(taskTitle, { exact: true })).toBeHidden()
+    const wrongOwner = await other.request.delete(site.origin + '/motion/api/publications/' + publishedToken, {
+      headers: { origin: site.origin, 'x-expected-account': colleague.uid },
+    })
+    expect(wrongOwner.status()).toBe(404)
+
+    await page.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    const remove = await owner(page)
+    await remove.getByRole('button', { name: 'Убрать из задачника', exact: true }).click()
+    await remove.getByRole('button', { name: 'Подтвердить снятие', exact: true }).click()
+    await expect(remove.getByText('Задача убрана из задачника. Ссылка продолжит работать.')).toBeVisible()
+    const guestList = await browse(guest)
+    await expect(guestList.getByRole('button', { name: taskTitle, exact: true })).toHaveCount(0)
+    await guestList.getByRole('searchbox', { name: 'Поиск задач' }).fill('Догнать')
+    await guestList.getByRole('button', { name: 'Найти', exact: true }).click()
+    await expect(guestList.getByText('По этому запросу задач нет.')).toBeVisible()
+    await guestList.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    expect((await readDraft(guest)).lesson.id).toBe(publishedCopy.lesson.id)
+    expect((await readDraft(guest)).notes[0].text).toBe(replacementText)
+    await site.close()
+    site = await startPublishingHost({ port: site.port, databaseDirectory })
+    const unlistedPublication = snapshotResponse(linkRecipient, publishedPath)
+    await linkRecipient.goto(publicUrl)
+    const retainedPreview = linkRecipient.getByRole('dialog', { name: 'Предпросмотр задачи' })
+    await expect(retainedPreview.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
+    expect(snapshotFrom(await (await unlistedPublication).json())).toEqual(publishedSnapshot)
+    await screenshot(linkRecipient, 'guest-retained-publication-link')
+
+    await remove.getByRole('button', { name: /Отозвать/ }).click()
+    await remove.getByRole('button', { name: 'Подтвердить отзыв', exact: true }).click()
+    await expect(remove.getByText('Ссылка отозвана.', { exact: true })).toBeVisible()
+    const replay = await page.request.post(createShare, {
+      headers: { origin: site.origin, 'x-expected-account': teacher.uid },
+      data: firstSharePayload,
+    })
+    expect(replay.ok()).toBe(true)
+    expect(await replay.json()).toMatchObject({ token: tokenFromLostResponse, active: false })
+    await guest.goto(shareUrl)
+    await expect(guestPreview.getByRole('alert')).toContainText('Эта ссылка больше недоступна.')
+    await screenshot(guest, 'guest-revoked-copy-link')
+    await guestPreview.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    const empty = await browse(guest)
+    await expect(empty.getByRole('button', { name: taskTitle, exact: true })).toHaveCount(0)
+    await empty.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await guest.getByRole('button', { name: 'Библиотека', exact: true }).click()
+    const device = guest.getByRole('dialog', { name: 'Библиотека уроков' })
+    await device.getByRole('button', { name: 'Мои уроки', exact: true }).click()
+    await expect(device.getByRole('button', { name: guestTitle, exact: true })).toBeVisible()
+    await device.getByRole('button', { name: guestCopyTitle, exact: true }).click()
+    await device.getByRole('button', { name: 'Открыть урок', exact: true }).click()
+    await guest.getByRole('button', { name: 'Решение', exact: true }).click()
+    await expect(guest.getByRole('textbox', { name: 'Шаг 1', exact: true })).toHaveValue(personalText)
+  } finally {
+    await linkRecipient.close()
+    await other.close()
+    await guest.close()
+    await site.close()
+    await rm(databaseDirectory, { recursive: true, force: true })
+  }
+})

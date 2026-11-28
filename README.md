@@ -14,7 +14,9 @@ construction when the problem supports both methods.
 The app keeps a current draft and named versions in the browser. Built-in problems include a
 bicycle chase, water motion, clock hands, a tank with changing flow and an inverse work-rate
 problem. On a host with the shared Math Platform account service, teachers can also save private
-lessons and a draft to their account.
+lessons and a draft to their account. Teachers can preview and share a copy by link or publish
+a lesson to the taskbook. Removing a task from the taskbook preserves its original link and
+recipients' own copies.
 
 ## Run locally
 
@@ -25,8 +27,8 @@ npm ci
 npm run dev
 ```
 
-Open `http://127.0.0.1:4174/motion/`. Use `npm run check` for TypeScript, unit tests, the
-production build and browser checks. Browser checks use installed Google Chrome when available.
+Open `http://127.0.0.1:4174/motion/`. Use `npm run check` for TypeScript, frontend and Fastify/PostgreSQL
+tests, the production build and browser checks. Browser checks use installed Google Chrome when available.
 For a machine without Chrome, install Chromium with `npx playwright install chromium`.
 
 The production build is written to `dist/` for the `/motion/` prefix. The default build uses device
@@ -35,4 +37,5 @@ storage. Setup for the optional account library is in the linked guide.
 - [Working agreements](AGENTS.md)
 - [Application architecture](docs/architecture.md)
 - [Private account library](docs/account-library.md)
+- [Sharing and the taskbook](docs/publishing.md)
 - [Deployment notes](infra/README.md)

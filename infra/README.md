@@ -2,7 +2,7 @@
 
 The intended host is the existing Math Platform server in Yandex Cloud, with `mathplatform.app`
 served by the existing Caddy instance. The working application prefix is `/motion/`, with
-`/motion/api/` for private lesson data and the existing `/api/auth/` routes for shared sign-in. Confirm the public application prefix before publishing links that users will rely on.
+`/motion/api/` for private lesson data and public snapshots and the existing `/api/auth/` routes for shared sign-in. Confirm the public application prefix before publishing links that users will rely on.
 
 ## Shared host routing
 
@@ -35,6 +35,12 @@ routes. Each subject owns its draft and library for the same account. Motion kee
 documents, drafts and migration journal in the `motion` schema. See the [API contract](../docs/api.md)
 and [the decision record](../docs/adr.md).
 
+The taskbook and unlisted copy links read immutable snapshots through the Motion API.
+The application sets a no-referrer policy. Keep unlisted tokens out of shared access
+and proxy logs by redacting token paths, copy-link query parameters and referrers. The
+Fastify Motion plugin redacts its route logs for unlisted reads and revocations. Include
+logging around browser entry URLs and proxy errors in the host rollout checks.
+
 The shared host needs application-aware return handling for OAuth cancellation and errors and
 for email confirmation and recovery. The existing shared password sign-in can establish a
 session in Motion. Test any configured OAuth provider across success, cancellation and error
@@ -44,7 +50,9 @@ before exposing its button in Motion.
 
 - Exercise `/motion`, `/motion/`, a direct application URL if applicable, and the production asset
   URLs. Verify that unknown assets return `404`. If there is an API, check that its requests reach
-  the intended backend and receive API responses.
+  the intended backend and receive API responses. Open an unlisted and a published task as a
+  guest, and verify that withdrawing the published task hides it from search while its link
+  still opens the same snapshot.
 - Verify the existing root behavior, an existing stereometry share link and `/api/health`.
 - With one account, save a draft in each app and reopen both. Check the return from sign-in and
   recovery for each subject, along with links that were issued before motion launched.

@@ -33,3 +33,15 @@ A warmed 30-second sample on a Linux PC with an Intel Core Ultra 7 255H and head
 returned a 16.7 ms p95 frame interval at 1440 × 900 with eight road actors, twenty landmarks and
 an open graph. This supports retaining SVG for the current workload. Classroom hardware still
 needs its own measurement. The profiling command is in the [application architecture](architecture.md).
+
+## Preserve publication links after removing the listing
+
+Removing a task from the taskbook hides it from browsing and search and keeps its original
+publication link active. A teacher can pull a task from discovery while existing lesson plans,
+messages and classroom handouts continue to point to the same version. A separately created
+unlisted copy link can be revoked. Recipients' accepted copies belong to their devices.
+
+Disabling the publication link as part of removal would interrupt access for classes already
+using the task. Keeping the immutable snapshot means a removed publication remains accessible
+to anyone who has its link. The teacher preview and the removal confirmation disclose that
+behavior before the author acts.

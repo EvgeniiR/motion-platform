@@ -4,7 +4,7 @@ The shared Math Platform server owns sign-in and session cookies. Motion owns on
 per account and a library of named lesson documents in the `motion` PostgreSQL schema.
 The browser can discover the private library with `GET /motion/api/capabilities`, which
 returns `200 {"privateLibrary":true}`. A host providing scoped logout includes
-`"scopedLogout":true` in this response. The other endpoints require a session and
+`"scopedLogout":true` in this response. Private endpoints require a session and
 `X-Expected-Account` with the `uid` from the shared `GET /api/auth/me` response. All Motion
 responses on these routes use `Cache-Control: private, no-store`.
 

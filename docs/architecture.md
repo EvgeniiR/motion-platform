@@ -98,6 +98,25 @@ schema, and uses conditional revisions for writes and deletes. Duplicate writes 
 with the original document and revision. See the [API contract](api.md) and the
 [private library guide](account-library.md).
 
+## Publication snapshots
+
+`src/sharing/snapshot.ts` projects the device document into a versioned public snapshot.
+The projection keeps lesson content and optional authored notes, drops playback anchors and the
+device lesson ID, and uses explicit public illustration values for hidden parameters. The
+server validates the same public shape independently. `src/sharing/PublishPreview.tsx` displays
+the snapshot before the teacher creates a link or publication.
+
+`src/taskbook/` browses the public catalogue, previews snapshots, and manages the current
+account's links and listings. Opening a direct link or selecting a task card leaves the
+device draft in place. Accepting a copy saves the previous draft to the device library.
+The imported document starts with a fresh ID. Publication edits and removal never rewrite
+that document.
+
+The server stores immutable snapshots under the `motion` schema. Link revocation and listing
+removal change how people discover the saved snapshot. Publication removal leaves its direct
+lookup available. The public read routes return only the public record. Owner mutations use
+the shared session, account scope and origin check.
+
 ## Verification
 
 `npm run check` covers type checking, unit tests, the build and Playwright scenarios. The browser
