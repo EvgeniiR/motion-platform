@@ -145,7 +145,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       const total = value(fact.minutes, units.time)
       right = arithmetic('sub', right, knownWait.toString())
       const remaining = arithmetic('sub', total, knownWait.mul(period).toString())
-      reasons.add('Вычитаем стоянку из общего времени. Остаётся '
+      reasons.add('Стоянка у берега входит в общее время. Вычитаем её длительность и получаем '
         + expressionText(total, problem) + ' − ' + format(knownWait.mul(period))
         + (typeof remaining === 'string' ? ' = ' + format(q(remaining)) : '') + ' мин'
         + (period !== '1' && typeof right === 'string' ? ', или ' + format(q(right)) + ' ч.' : '.'))

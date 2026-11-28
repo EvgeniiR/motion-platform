@@ -209,7 +209,7 @@ export function reduceGivens(problem: Problem): Reduction {
         const equation = expressionText(left, projected, roots.id, denominators) + ' = ' + expressionText(right, projected, roots.id, denominators);
         const definition = work?.meaning && symbolFor(param) === param.label.trim() ? '' : introduce(param);
         const meaning = relation.method ? relation.method.body + ' ' : work?.meaning ?? '';
-        projected.observationSteps.push({ title: 'Составляем уравнение', body: definition + meaning + equation + '.' });
+        projected.observationSteps.push({ title: relation.method?.title ?? 'Составляем уравнение', body: definition + meaning + equation + '.' });
         const hasDenominators = denominators.size > 0;
         const rates = relation.towardMark ?? [];
         const domain = passageDomain(projected, param.id, rates);
