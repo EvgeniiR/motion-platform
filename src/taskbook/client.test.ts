@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createCloudClient } from '../cloud/client';
 import { catalog } from '../content/catalog';
 import { createTaskSnapshot } from '../sharing/snapshot';
-import { createTaskbookClient, taskbookError } from './client';
+import { createTaskbookClient, isUnavailableTaskLink, taskbookError } from './client';
 import { parseTaskLink, taskUrl, withoutTaskLink } from './links';
 
 const token = 'A'.repeat(32);
@@ -52,8 +52,15 @@ describe('public task links', () => {
       Response.json({ error: { code: 'not-found' } }, { status: 404 }),
     );
     const client = createTaskbookClient(createCloudClient(fetchCopy));
-    await expect(client.read({ kind: 'copy', token }).catch(taskbookError)).resolves.toBe('Эта ссылка больше недоступна.');
+    await expect(client.read({ kind: 'copy', token }).catch(error => ({
+      message: taskbookError(error), unavailable: isUnavailableTaskLink(error),
+    }))).resolves.toEqual({ message: 'Эта ссылка больше недоступна.', unavailable: true });
     expect(fetchCopy.mock.calls[0][0]).toBe('/motion/api/shares/' + token);
+  });
+  it('distinguishes a temporary service failure from an unavailable link', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 503 }));
+    const client = createTaskbookClient(createCloudClient(send));
+    await expect(client.read(publication).catch(isUnavailableTaskLink)).resolves.toBe(false);
   });
 });
 
