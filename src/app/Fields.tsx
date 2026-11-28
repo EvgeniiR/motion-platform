@@ -1,55 +1,106 @@
-import type { ReactNode } from 'react'
-import { displayUnit } from '../domain/units'
+import { createContext, useContext, useId, useState, type ReactNode } from 'react'
+import { describeDomainError } from '../domain/errors'
+import { displayUnit, normalizeScalar, resolveQuantity } from '../domain/units'
 import type { Parameter, Scalar } from '../domain/model'
+import type { Destination } from './authoringNavigation'
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="wb-field"><span>{label}</span>{children}</label>
+export function Field({ label, children, path }: { label: string; children: ReactNode; path?: string }) {
+  return <label className="wb-field" data-field={path}><span>{label}</span>{children}</label>
 }
 
-export function TextField({ label, value, set, required = true }: {
-  label: string; value: string; set: (value: string) => void; required?: boolean
+export function TextField({ label, value, set, required = true, path }: {
+  label: string; value: string; set: (value: string) => void; required?: boolean; path?: string
 }) {
-  return <Field label={label}><input value={value} required={required} onChange={e => set(e.target.value)} /></Field>
+  return <Field label={label} path={path}><input value={value} required={required} onChange={e => set(e.target.value)} /></Field>
 }
 
-export function Choice({ label, value, set, options }: {
-  label: string; value: string; set: (value: string) => void; options: readonly (readonly [string, string])[]
+export function Choice({ label, value, set, options, path }: {
+  label: string; value: string; set: (value: string) => void; options: readonly (readonly [string, string])[]; path?: string
 }) {
-  return <Field label={label}><select aria-label={label} value={value} onChange={e => set(e.target.value)}>
+  return <Field label={label} path={path}><select aria-label={label} value={value} onChange={e => set(e.target.value)}>
     {options.every(([id]) => id !== value) && <option value={value}>Выберите из списка</option>}
     {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
   </select></Field>
 }
 
-type ScalarProps = { label: string; value: Scalar; set: (v: Scalar) => void; parameters: Parameter[]; editParameter?: (id:string, value:string) => void; depth?: number }
+export interface QuantityEditor {
+  change: (id: string, value: string) => void
+  navigate: (target: Destination) => void
+  uses: (id: string) => (Destination & {label: string})[]
+}
+export const QuantityContext = createContext<QuantityEditor | null>(null)
+type ScalarProps = { label: string; value: Scalar; set: (v: Scalar) => void; parameters: Parameter[]; unit?: string; path?: string; depth?: number }
 const operations = [['add', '+'], ['sub', '−'], ['mul', '×'], ['div', '÷']] as const
 
-export function ScalarField({ label, value, set, parameters, editParameter, depth = 0 }: ScalarProps) {
+function formulaText(value: Scalar, parameters: Parameter[]): string {
+  if (typeof value === 'string') return value
+  if ('param' in value) return parameters.find(p => p.id === value.param)?.label ?? 'Величина удалена'
+  const sign = operations.find(([op]) => op === value.op)![1]
+  return '(' + formulaText(value.left, parameters) + ' ' + sign + ' ' + formulaText(value.right, parameters) + ')'
+}
+
+export function ScalarField({ label, value, set, parameters, unit, path, depth = 0 }: ScalarProps) {
+  const editor = useContext(QuantityContext)
+  const [changeSource, setChangeSource] = useState(false)
+  const [editFormula, setEditFormula] = useState(false)
+  const sourceId = useId()
+  const formulaId = useId()
   const source = typeof value === 'string' ? 'number' : 'param' in value ? 'p:' + value.param : 'formula'
   const expression = typeof value === 'object' && 'op' in value ? value : undefined
   const bound = typeof value === 'object' && 'param' in value ? parameters.find(p => p.id === value.param) : undefined
-  function choose(next: string) {
-    if (next === 'formula') set({ op: 'add', left: value, right: '0' })
-    else if (next.startsWith('p:')) set({ param: next.slice(2) })
-    else set('0')
+  const linkedUses = bound && editor ? editor.uses(bound.id).filter(use => use.path !== path) : []
+  let unitIssue = ''
+  if (unit !== undefined && typeof value === 'object') {
+    try { normalizeScalar(value, parameters, unit) } catch (err) { unitIssue = describeDomainError(err) }
   }
-  return <fieldset className="wb-scalar"><legend>{label}</legend>
-    <div className="wb-scalar-line">
-      {typeof value === 'string' && <input aria-label={label} value={value} required onChange={e => set(e.target.value)} />}
-      <select aria-label={'Источник · ' + label} value={source} onChange={e => choose(e.target.value)}>
-        <option value="number">Число</option>
-        {parameters.map(p => <option key={p.id} value={'p:' + p.id}>{p.label}</option>)}
-        {(depth < 4 || expression) && <option value="formula">Формула</option>}
-      </select>
-    </div>
-    {bound && editParameter && <div className="wb-bound">
-      <TextField label={bound.label + (bound.unit ? ', ' + displayUnit(bound.unit) : '')} value={bound.value} set={v => editParameter(bound.id, v)}/>
-      <small>{bound.given ? 'Общая величина из условия' : 'Подстановка для иллюстрации'}</small>
+  const candidates = !changeSource || unit === undefined ? parameters : parameters.filter(p => {
+    if (p === bound) return true
+    try { normalizeScalar({param: p.id}, [p], unit); return true } catch { return false }
+  })
+  function choose(next: string) {
+    if (next === 'formula') { set({ op: 'add', left: value, right: '0' }); setEditFormula(true) }
+    else if (next.startsWith('p:')) set({ param: next.slice(2) })
+    else {
+      let literal = ''
+      if (unit !== undefined) {
+        try { literal = resolveQuantity(value, parameters, unit).toString() } catch { /* Let the author enter a replacement. */ }
+      }
+      set(literal)
+    }
+    setChangeSource(false)
+  }
+  return <fieldset className="wb-scalar aw-scalar" data-field={depth === 0 ? path : undefined} tabIndex={-1}><legend>{label}</legend>
+    {typeof value === 'string' && <input aria-label={label} value={value} required onChange={e => set(e.target.value)} />}
+    {bound && editor && <div className="aw-linked">
+      <TextField label={bound.label + (bound.unit ? ', ' + displayUnit(bound.unit) : '')} value={bound.value}
+        set={amount => editor.change(bound.id, amount)}/>
+      <small>{bound.given ? 'Величина из условия' : 'Пробное значение для сцены'}</small>
+      {linkedUses.length > 0 && <div className="aw-uses"><small>Также изменится</small>
+        {linkedUses.map(use => <button type="button" className="aw-link" key={use.path}
+          onClick={() => editor.navigate(use)}>{use.label}</button>)}
+      </div>}
+      <button type="button" className="aw-link" onClick={() => editor.navigate({section:'Величины', parameter:bound.id, path:bound.id + '.value'})}>Настройки величины</button>
     </div>}
-    {expression && <div className="wb-formula">
-      <ScalarField label="Первое значение" value={expression.left} set={v => set({ ...expression, left: v })} parameters={parameters} editParameter={editParameter} depth={depth + 1} />
-      <Choice label="Действие" value={expression.op} set={op => set({ ...expression, op: op as typeof expression.op })} options={operations} />
-      <ScalarField label="Второе значение" value={expression.right} set={v => set({ ...expression, right: v })} parameters={parameters} editParameter={editParameter} depth={depth + 1} />
+    {unitIssue && <small role="status" className="wb-error">{unitIssue}</small>}
+    {source.startsWith('p:') && !bound && <span className="wb-error">Величина удалена. Выберите другой источник.</span>}
+    {expression && <div className="aw-expression">
+      <span>{formulaText(expression, parameters).slice(1,-1)}</span>
+      <button type="button" className="wb-text" aria-controls={formulaId} aria-expanded={editFormula}
+        onClick={() => setEditFormula(!editFormula)}>{editFormula ? 'Свернуть формулу' : 'Изменить формулу'}</button>
+    </div>}
+    <button type="button" className="aw-source-toggle" aria-label={'Источник · ' + label}
+      aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>
+      {typeof value === 'string' ? 'Задано числом' : expression ? 'Задано формулой' : 'Связано с величиной'} <span aria-hidden="true">⌄</span>
+    </button>
+    {changeSource && <select id={sourceId} aria-label={'Источник · ' + label} value={source} onChange={e => choose(e.target.value)}>
+      <option value="number">Отдельное число</option>
+      {candidates.length > 0 && <optgroup label="Величины задачи">{candidates.map(p => <option key={p.id} value={'p:' + p.id}>{p.label}</option>)}</optgroup>}
+      {(depth < 4 || expression) && <option value="formula">Формула</option>}
+    </select>}
+    {expression && editFormula && <div className="wb-formula" id={formulaId}>
+      <ScalarField label="Первое значение" value={expression.left} set={v => set({ ...expression, left: v })} parameters={parameters} depth={depth + 1} path={path}/>
+      <Choice label="Действие" value={expression.op} set={op => set({ ...expression, op: op as typeof expression.op })} options={operations}/>
+      <ScalarField label="Второе значение" value={expression.right} set={v => set({ ...expression, right: v })} parameters={parameters} depth={depth + 1} path={path}/>
     </div>}
   </fieldset>
 }

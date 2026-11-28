@@ -43,6 +43,7 @@ test('an edited work equality changes the positive solution independently of the
   const editor = page.getByRole('dialog')
   await editor.getByRole('button', { name: 'Равенства', exact: true }).click()
   const right = editor.getByRole('group', { name: 'Правая часть', exact: true })
+  await right.getByRole('button', { name: 'Источник · Правая часть', exact: true }).click()
   await right.getByRole('combobox', { name: 'Источник · Правая часть', exact: true }).selectOption('formula')
   await right.getByRole('combobox', { name: 'Действие', exact: true }).selectOption('mul')
   await right.getByRole('textbox', { name: 'Второе значение', exact: true }).fill('7/10')

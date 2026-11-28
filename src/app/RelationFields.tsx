@@ -26,7 +26,7 @@ export function ParameterDomainFields({parameter, set}: {
       const lower = side === 'min'
       const flag = lower ? 'minExclusive' : 'maxExclusive'
       return <div key={side}>
-        <TextField label={lower ? 'Нижняя граница' : 'Верхняя граница'} value={domain[side] ?? ''} required={false} set={v => bound(side, v)}/>
+        <TextField path={parameter.id + '.' + side} label={lower ? 'Нижняя граница' : 'Верхняя граница'} value={domain[side] ?? ''} required={false} set={v => bound(side, v)}/>
         <label className="wb-check"><input type="checkbox" disabled={domain[side] === undefined}
           checked={domain[flag] ?? false} onChange={e => set({...domain, [flag]: e.target.checked})}/>
           {lower ? 'Строго больше' : 'Строго меньше'}</label>
@@ -42,10 +42,10 @@ export function RelationFields({lesson, set}: {lesson: Lesson; set: (next: Relat
   }
   return <>
     {relations.map((relation, index) => <fieldset className="wb-group" key={relation.id}><legend>Равенство {index + 1}</legend>
-      <TextField label="Единица обеих частей" value={relation.unit} required={false} set={unit => update(relation.id, {unit})}/>
+      <TextField path={relation.id + '.unit'} label="Единица обеих частей"  value={relation.unit} required={false} set={unit => update(relation.id, {unit})}/>
       <div className="wb-fields">
-        <ScalarField label="Левая часть" value={relation.left} parameters={lesson.parameters} set={left => update(relation.id, {left})}/>
-        <ScalarField label="Правая часть" value={relation.right} parameters={lesson.parameters} set={right => update(relation.id, {right})}/>
+        <ScalarField path={relation.id + '.left'} unit={relation.unit} label="Левая часть"  value={relation.left} parameters={lesson.parameters} set={left => update(relation.id, {left})}/>
+        <ScalarField path={relation.id + '.right'} unit={relation.unit} label="Правая часть"  value={relation.right} parameters={lesson.parameters} set={right => update(relation.id, {right})}/>
       </div>
       <button type="button" className="wb-text" onClick={() => set(relations.filter(r => r.id !== relation.id))}>Удалить равенство</button>
     </fieldset>)}
@@ -60,7 +60,7 @@ export function RelationFields({lesson, set}: {lesson: Lesson; set: (next: Relat
 }
 
 export function ParameterTargetField({lesson, value, set}: {lesson: Lesson; value: string; set: (id: string) => void}) {
-  return <Choice label="Искомая величина" value={value} set={set}
+  return <Choice path="question.paramId" label="Искомая величина" value={value} set={set}
     options={lesson.parameters.map(p => [p.id, p.label])}/>
 }
 
