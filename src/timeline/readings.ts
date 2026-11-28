@@ -37,3 +37,11 @@ export function pausedReading(value: Rational): string {
   }
   return full.length <= 12 ? full : '≈' + compact(value)
 }
+
+/** A comparison of sampled coordinates uses a common decimal precision.
+ * Small fractions such as a third remain readable in their exact form. */
+export function comparisonReading(value: Rational): string {
+  const full = exact(value)
+  if (!full.includes('/') || (value.denominator <= 12n && value.abs().numerator < 1000n)) return full
+  return '≈' + compact(value)
+}

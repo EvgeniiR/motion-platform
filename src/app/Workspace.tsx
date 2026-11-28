@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { isAccumulation, isCyclic, type Lesson, type Observation } from '../domain/model'
 import { Statement } from './Statement'
 import { isMeasuredTrain } from '../domain/train'
@@ -60,6 +60,14 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   changeNotes: (value:NotebookStep[]) => void; changeObservations: (value:Observation[]) => void; notify: (message:string) => void
 }) {
   const { lesson } = doc
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 600px)').matches)
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 600px)')
+    const update = () => setNarrow(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   const [pane, setPane] = useState<Pane>('statement')
   const [schematic, setSchematic] = useState(false)
   const [expanded,setExpanded] = useState(false)
@@ -208,6 +216,20 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   const toolPane = pane !== 'statement' && !reading
   const returnLabel = pane === 'notes' ? 'К решению' : pane === 'graph' ? 'К графику' : 'К таблице'
   const sceneAction = expanded ? toolPane ? returnLabel : 'Свернуть сцену' : 'Развернуть сцену'
+  const transport = <div key="transport" className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}/></div>
+  const picture = <Fragment key="picture">
+    {shown && <>
+      {trial && <IllustrationNotice lesson={lesson} simulation={simulation}/>}
+      <SceneFrame relative={relative} proofMoment={canSeekProof ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}
+        landmarkEdit={editing ? {authoredLesson: lesson, apply: changeLesson, close: closeLandmarks} : undefined}/>
+      {!relative && simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
+        <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?
+          [<li key={s.id}><button className="wb-text" onClick={() => editActor(a.id)}>{a.name} · этап {i+1}</button></li>] : []))}</ul>
+      </details>}
+    </>}
+    {extended && <div className="wb-proof-window" role="status"><span>Шкала продлена до {simulation.duration.toString()} мин для разбора.</span>
+      <button type="button" className="wb-text" onClick={playback.reset}>Вернуть шкалу урока</button></div>}
+  </Fragment>
   return <div ref={workspace} className={'wb-workspace' + (toolPane && !expanded ? ' wb-tools-open' : '') + (expanded ? ' wb-expanded' : '') + (reading ? ' cp-open' : '') + (solo ? ' cp-solo' : '')}>
     {!reading && !expanded && pane === 'statement' && <div className="cp-mobile-entry">{entry}</div>}
     {reading && <ClassroomProof reading={reading} read={automatic.read} headingRef={analysisHeading} duration={lesson.scene.duration}
@@ -229,18 +251,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
         </div>
       </header>
       <SceneBasis lesson={lesson} proof={proof} trial={trial} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>
-      {shown && <>
-        {trial && <IllustrationNotice lesson={lesson} simulation={simulation}/>}
-        <SceneFrame relative={relative} proofMoment={canSeekProof ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}
-          landmarkEdit={editing ? {authoredLesson: lesson, apply: changeLesson, close: closeLandmarks} : undefined}/>
-        {!relative && simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
-          <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?
-            [<li key={s.id}><button className="wb-text" onClick={() => editActor(a.id)}>{a.name} · этап {i+1}</button></li>] : []))}</ul>
-        </details>}
-      </>}
-      {extended && <div className="wb-proof-window" role="status"><span>Шкала продлена до {simulation.duration.toString()} мин для разбора.</span>
-        <button type="button" className="wb-text" onClick={playback.reset}>Вернуть шкалу урока</button></div>}
-      <div className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}/></div>
+      {narrow && isCyclic(lesson.scene.environment) ? [transport, picture] : [picture, transport]}
     </section>
     <section ref={inspector} hidden={expanded || !!reading} className="wb-card wb-inspector" aria-label="Инструменты урока">
       <nav className="wb-pane-nav" aria-label="Виды урока">
