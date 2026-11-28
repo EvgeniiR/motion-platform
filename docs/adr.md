@@ -55,6 +55,25 @@ returned a 16.7 ms p95 frame interval at 1440 × 900 with eight road actors, twe
 an open graph. This supports retaining SVG for the current workload. Classroom hardware still
 needs its own measurement. The profiling command is in the [application architecture](architecture.md).
 
+## Keep the graph vertices as the teacher's stated condition
+
+A graphical motion stage stores its exact endpoint ordinates and final time. Its absolute
+stage start supplies the first time coordinate. The stage's velocity field is a projection
+that the document validator checks against those data. Graphical givens therefore use the
+same physical stage machinery as existing routes, while the generated statement preserves
+the values the class receives.
+
+Reconstructing vertices entirely from native velocities would save the ordinate fields.
+It would also change a later stated vertex whenever a teacher changed an earlier ordinary
+speed. An unknown preceding leg could leave a graphic condition without an ordinate, even
+when that ordinate is the given that determines the earlier leg. The explicit anchor lets the
+solver write the corresponding equation. A school proof can consequently derive a velocity
+from endpoints without printing that velocity in the condition.
+
+This choice requires validating the stored projection and preserving its provenance at every
+document boundary. Explicit finite ends and an ordinary successor identify which rule governs
+motion past the final vertex. Event-based starts retain their stage identity and timing rule.
+
 ## Preserve publication links after removing the listing
 
 Removing a task from the taskbook hides it from browsing and search and keeps its original

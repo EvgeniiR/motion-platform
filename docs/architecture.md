@@ -98,6 +98,48 @@ one remaining unknown to a polynomial of degree at most two and verify exact rat
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
 
+### Declared linear motion
+
+On a road, railway, river or lake, a teacher can supply a finite straight segment of a
+participant's coordinate or cumulative-path graph. `Stage.graph` owns the two exact
+ordinates, quantity, terminal time and, for an increasing path, the sign of the coordinate
+change. The stage's existing absolute start supplies the first time coordinate. Times are
+minutes and ordinates use the scene's quantity unit. Coordinates may decrease or cross zero.
+Path stays nonnegative and nondecreasing. A flat path needs no direction. On railway scenes
+the train coordinate locates its geometric right endpoint.
+
+`src/domain/graphSegment.ts` projects each segment onto an ordinary velocity command.
+The difference in ordinates is divided by the positive elapsed time and scaled to the scene's
+rate period. A signed path segment supplies its explicit direction. Water graphs measure
+motion relative to the bank. Subtracting the current produces the command relative to the
+water and retains a linked current as a scalar expression. A flat segment can describe
+holding position afloat. Mooring remains an explicit stage rule.
+
+Each graphical stage has a successor starting at its exact terminal time. When converting
+the last ordinary stage over a finite span, the editor restores that stage's original command
+at the right boundary. `src/domain/graphMotion.ts` inspects the selected actor's original
+rules, preserves existing stage identities, and commits both slopes adjacent to an edited
+vertex together. Event triggers and parameter-supplied rates keep their source. An eligible
+literal-time interval with an unknown incoming ordinate opens with an empty value. Entering
+that value explicitly adds information to the problem.
+
+Validation checks the projected stage command, consecutive times and absolute joins.
+`graphAnchorReadings` projects the first ordinate of each graphical run into an equation for
+the solver. An incoming value already fixed by other givens must agree. An unknown incoming
+value can be inferred by the existing affine observation solver. For cumulative path, one
+unknown signed displacement permits two candidates. `src/solver/graphPath.ts` derives both
+signs and the solver checks the full case, including parameter domains, facts and stage
+reachability. Free or unsupported trajectories keep the scene's existing solvability status.
+Illustration diagnostics identify a private trial whose incoming position or path misses a
+declared vertex.
+
+The generated condition binds the declared endpoints to stable stage IDs. `graphSpeed` asks
+for speed magnitude on one named segment. Its solution derives the signed change from the
+endpoints and shows the direction of travel. Its scene cue uses an exact interior midpoint,
+where the stage's signed velocity is active. The normal right-boundary frame exposes the
+next command. Device, file, cloud and public readers use the graph-aware document versions
+described under device storage and publishing.
+
 A stage observation in `Lesson.eventFacts` identifies either the elapsed minutes between two
 stage starts or an actor's cumulative distance at a named stage start. A pier arrival is a
 stage with a landmark-contact trigger. The simulation retains the observed frames even
