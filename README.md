@@ -17,6 +17,13 @@ to its exact time. Compare the table and graph where both methods are supported.
 to choose a theme and reading size for the current device.
 The notebook stays editable throughout, including for questions beyond the solver's coverage.
 
+Under **Условие → Варианты задачи**, prepare cards with new numbers for the same problem.
+Inspect the checked givens, add your own numbers, and open a card as an independent lesson.
+With at least two checked variants, print two or four cards to an A4 page, with an optional
+separate answer key. The set follows the
+private lesson when you save it or download its file. An edit to the source can make the set
+require recalculation. Public copies carry the source problem only.
+
 The app keeps a current draft and named versions in the browser. Personal lesson files can carry
 the editable scene and notebook to another device. Built-in problems cover route arrivals, path
 and separation, water motion, clocks and circular encounters, train passage, changing tank flow

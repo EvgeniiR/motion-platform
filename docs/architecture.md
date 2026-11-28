@@ -209,6 +209,30 @@ the leading and trailing endpoints from the direction of a complete traversal. I
 includes stops and measures elapsed minutes from entry contact to exit clearance. The endpoint
 table can seek to a proved time when the current scene represents it on its visible scale.
 
+## Problem variants
+
+A class set belongs to the current private lesson. The variant sources in `src/variants/`
+identify editable numerical givens by their semantic owners. A shared source varies once,
+including when a landmark, a scene rule, and a statement reference all depend on it. The engine
+rebuilds a candidate lesson, resolves its actual student-facing statement, and uses the ordinary
+solver to check its exact answer. The search runs in a browser worker with progress, cancellation,
+and a bounded candidate budget. It may return fewer cards than requested. Teacher-entered numbers
+use the same checks and surface differences in difficulty for the teacher to consider.
+
+The set stores numerical choices, print settings, excluded rows, and a fingerprint of the source.
+The dialog rechecks stored rows before offering print or opening a variant. Changes to the source
+can leave an older set available for explicit recalculation. Card conditions and answers are derived
+for the current check and stay in memory. Private draft, file, device and account saves carry the set.
+The public snapshot projection omits it so neither a share link nor the taskbook distributes the
+teacher's set or answer key.
+
+Opening a variant uses the usual workspace replacement and recovery operation. The new lesson has
+its own identity and starts with its solution hidden and an empty notebook. The preceding lesson
+and its set remain available through the device library. The same checked cards feed the preview
+and native A4 print layout. A student card shows the condition, optional given-only schematic, and
+any graph required by the condition. The answer key is a separate selection with exact values and
+optional marked approximations.
+
 ## Scene, transport and views
 
 `src/scene/SceneView.tsx` is the boundary between scene data and the projected artwork. Materials
