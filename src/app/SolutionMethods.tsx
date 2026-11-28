@@ -177,7 +177,7 @@ function ProofGraph({evidence, duration, onSeek, onReplayProof}: FigureProps) {
 const routeReading: Record<RouteEvidence['quantity'],string> = {
   landmarkOffset:'Вычитаем координату отметки из координаты участника. Ноль означает, что участник находится у отметки.',
   path:'Складываем длины участков пути. При развороте пройденный путь продолжает расти, во время остановки остаётся прежним.',
-  separation:'Берём модуль разности координат. При встрече расстояние равно нулю. После встречи порядок участников меняется.',
+  separation:'Берём модуль разности координат. При встрече расстояние равно нулю. На участке после разворота расстояние может снова увеличиться или уменьшиться.',
 }
 
 function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'table'|'graph'; evidence:RouteEvidence} & Pick<Props,'duration'|'onReplayProof'|'onSeek'>) {
