@@ -136,6 +136,21 @@ the signed-in teacher's links and listings. Previews and publication review rema
 this dialog. `src/app/App.tsx` resolves direct built-in, publication and copy links to the
 appropriate library detail.
 
+## Classroom display
+
+The **Вид** control is available from the workbench and solution reader. Theme and reading size
+are independent device choices under `mathplatform.motion.display`. The first paint uses the same
+validated choices as the runtime store. A blocked store still allows in-tab changes. Other tabs
+on the same origin receive preference updates. Opening lessons and snapshots uses the viewer's
+display settings without involving the lesson or account formats.
+
+Reading sizes set root type and control metrics and separate visual label metrics. Scene and graph
+renderers reserve label space and choose tick density using the latter. Rendering and pointer
+conversion continue to use the same exact coordinates. Light is the initial palette for classroom
+projection. `src/app/palette.css` supplies interface and graph tokens. Schematic materials have
+individual theme colors and illustrations retain local daylight ink. `src/scene/seriesColor.ts`
+adjusts the rendered color range while retaining the authored actor color.
+
 ## Device storage
 
 `src/library/storage.ts` validates versioned documents at the storage boundary. The draft and

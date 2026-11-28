@@ -1,4 +1,5 @@
 import { forwardRef, memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import type { CSSProperties, FormEvent, KeyboardEvent } from 'react'
 import { q, type Rational } from '../domain/rational'
 import type { SceneEvent, Simulation } from '../domain/simulation'
@@ -16,17 +17,18 @@ const speeds = [0.25, 0.5, 1, 2, 5, 10, 30]
 const zero = q(0)
 
 const RulerMarks = memo(function RulerMarks({window, times}: {window: Interval; times: Rational[]}) {
+  const labelScale = useDisplayLabelScale()
   const labels = useRef<HTMLDivElement>(null)
   const [divisions, setDivisions] = useState(5)
   useLayoutEffect(() => {
     const element = labels.current
     if (!element) return
-    const measure = () => setDivisions(Math.max(2, Math.min(5, Math.floor(element.clientWidth / 57))))
+    const measure = () => setDivisions(Math.max(2, Math.min(5, Math.floor(element.clientWidth / (57 * labelScale)))))
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [])
+  }, [labelScale])
   const ticks = rulerTicks(window, divisions)
   return <>
     <div className="mt-ticks" ref={labels} aria-hidden="true">{ticks.map(time =>

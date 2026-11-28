@@ -1,5 +1,6 @@
 import { seriesColor } from '../scene/seriesColor'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { isMeasuredTrain } from '../domain/train'
 import { isAccumulation, isCyclic, type Lesson, type Observation as GivenObservation } from '../domain/model'
@@ -93,19 +94,22 @@ interface PlotData {
   y: (value: Rational) => number
   left: number
   right: number
+  top: number
+  bottom: number
+  labelScale: number
   yTicks: Rational[]
   xTicks: Rational[]
 }
-const plotTop = 21, plotBottom = 147, plotHeight = 181
+
 const ChartPaper = memo(function ChartPaper({plot, series, points}: {plot: PlotData; series: Series[]; points: PointGiven[]}) {
   return <>
     {plot.yTicks.map(tick => <g key={tick.toString()} className="mv-grid">
       <line x1={plot.left} y1={plot.y(tick)} x2={plot.right} y2={plot.y(tick)} className={tick.cmp(0) === 0 ? 'mv-zero' : undefined} />
-      <text x={plot.left - 9} y={plot.y(tick)} dominantBaseline="middle" textAnchor="end">{compact(tick)}</text>
+      <text x={plot.left - 9 * plot.labelScale} y={plot.y(tick)} dominantBaseline="middle" textAnchor="end">{compact(tick)}</text>
     </g>)}
     {plot.xTicks.map(tick => <g key={tick.toString()} className="mv-grid">
-      <line className={tick.cmp(0) === 0 ? 'mv-zero' : undefined} x1={plot.x(tick)} y1={plotTop} x2={plot.x(tick)} y2={plotBottom} />
-      <text x={plot.x(tick)} y={plotBottom + 23} textAnchor="middle">{compact(tick)}</text>
+      <line className={tick.cmp(0) === 0 ? 'mv-zero' : undefined} x1={plot.x(tick)} y1={plot.top} x2={plot.x(tick)} y2={plot.bottom} />
+      <text x={plot.x(tick)} y={plot.bottom + 23 * plot.labelScale} textAnchor="middle">{compact(tick)}</text>
     </g>)}
     {plot.strokePaths.map((path, i) => <g key={series[i].id} data-series={series[i].id}>
       <path d={path} fill="none" stroke={series[i].color}
@@ -114,7 +118,7 @@ const ChartPaper = memo(function ChartPaper({plot, series, points}: {plot: PlotD
     </g>)}
     {points.map(point => <g key={point.id} data-given={point.id} data-series={point.seriesId}
       transform={`translate(${plot.x(point.time)} ${plot.y(point.value)})`}>
-      <circle r="11" fill="transparent" />
+      <circle r={11 * plot.labelScale} fill="transparent" />
       <path d="M0 -5 5 0 0 5 -5 0Z" fill="var(--surface)" stroke="var(--notice-ink)" strokeWidth="2"/>
       <title>{'Дано · ' + exact(point.time) + ' мин · ' + exact(point.value)}</title>
     </g>)}
@@ -133,25 +137,27 @@ interface DataProps {
 function Chart({simulation, metric, series, frame, onSeek, points, onSelect, showMeasurements, playing}: DataProps & {showMeasurements: boolean; playing:boolean}) {
   const timeScale = useMemo(() => readingScale(simulation.duration), [simulation.duration])
   const {wrapper, width} = useChartWidth()
+  const labelScale = useDisplayLabelScale()
+  const top = 21 * labelScale, bottom = top + 126, height = bottom + 34 * labelScale
   const knotFrames = useMemo(() => showMeasurements ? simulation.knots.map(time => simulation.stateAt(time)) : [], [simulation, showMeasurements])
   const plot = useMemo<PlotData>(() => {
     const values = knotFrames.length ? series.map(item => knotFrames.map(sample => seriesValue(sample, metric, item))) : []
     const scale = chartScale([...values.flat(), ...points.map(point => point.value)])
-    const left = Math.min(width / 3, Math.max(40, ...scale.ticks.map(t => compact(t).length * 8 + 13)))
-    const right = width - Math.min(width / 4, Math.max(18, compact(simulation.duration).length * 4))
+    const left = Math.min(width / 3, Math.max(40, ...scale.ticks.map(t => (compact(t).length * 8 + 13) * labelScale)))
+    const right = width - Math.min(width / 4, Math.max(18, compact(simulation.duration).length * 4 * labelScale))
     const x = (time: Rational) => left + time.div(simulation.duration).toNumber() * (right - left)
     const span = scale.max.sub(scale.min)
-    const y = (value: Rational) => plotBottom - value.sub(scale.min).div(span).toNumber() * (plotBottom - plotTop)
+    const y = (value: Rational) => bottom - value.sub(scale.min).div(span).toNumber() * (bottom - top)
     const xs = simulation.knots.map(x)
     const strokePaths = values.map(line => line.map((v,i) => {
       if (i === 0) return 'M ' + xs[i] + ' ' + y(v)
       if (metric === 'rate') return 'H ' + xs[i] + ' V ' + y(v)
       return 'L ' + xs[i] + ' ' + y(v)
     }).join(' '))
-    const divisions = Math.max(2, Math.min(5, Math.floor((right - left) / 57)))
+    const divisions = Math.max(2, Math.min(5, Math.floor((right - left) / (57 * labelScale))))
     const xTicks = rulerTicks({start: q(0), end: simulation.duration}, divisions)
-    return {strokePaths, x, y, left, right, yTicks: scale.ticks, xTicks}
-  }, [width, series, metric, knotFrames, simulation, points])
+    return {strokePaths, x, y, left, right, top, bottom, labelScale, yTicks: scale.ticks, xTicks}
+  }, [width, series, metric, knotFrames, simulation, points, labelScale, top, bottom])
   function scrub(event: PointerEvent<SVGSVGElement>) {
     const bounds = event.currentTarget.getBoundingClientRect()
     const local = (event.clientX - bounds.left) / bounds.width * width
@@ -172,7 +178,7 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
   }
   const cursor = plot.x(frame.time)
   return <div ref={wrapper} className="mv-chart">
-    <svg viewBox={`0 0 ${width} ${plotHeight}`} role="slider" tabIndex={0} aria-label="График движения"
+    <svg viewBox={`0 0 ${width} ${height}`} role="slider" tabIndex={0} aria-label="График движения"
       aria-valuemin={0} aria-valuemax={simulation.duration.toNumber()} aria-valuenow={frame.time.toNumber()}
       aria-valuetext={(playing ? timeScale.live(frame.time) : exact(frame.time)) + ' мин'} onKeyDown={keyboard}
       onPointerDown={e => {
@@ -189,9 +195,9 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
       onPointerMove={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e)}}
       onPointerUp={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)}}>
       <ChartPaper plot={plot} series={series} points={points} />
-      <line x1={cursor} x2={cursor} y1={plotTop - 6} y2={plotBottom + 2} className="mv-cursor" pointerEvents="none" />
+      <line x1={cursor} x2={cursor} y1={top - 6} y2={bottom + 2} className="mv-cursor" pointerEvents="none" />
       {showMeasurements && series.map(item => <circle key={item.id} cx={cursor} cy={plot.y(seriesValue(frame,metric,item))}
-        r="4" fill={item.color} stroke="var(--surface)" strokeWidth="1.5" pointerEvents="none" />)}
+        r={4 * labelScale} fill={item.color} stroke="var(--surface)" strokeWidth="1.5" pointerEvents="none" />)}
     </svg>
   </div>
 }

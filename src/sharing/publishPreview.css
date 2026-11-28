@@ -34,7 +34,7 @@
 .publish-review-header h3,
 .publish-notes h3 {
   margin: 0;
-  font-size: clamp(1rem, 2.6vw, 1.28rem);
+  font-size: clamp(1rem, calc(2.6vw * var(--display-scale)), 1.28rem);
   overflow-wrap: anywhere;
 }
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { DisplayPreferencesButton } from '../display/DisplayPreferences'
 import { catalog } from '../content/catalog'
 import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
@@ -129,6 +130,7 @@ export default function App() {
     <header className="wb-topbar"><div className="wb-topbar-inner">
       <div className="wb-product"><Brand/><span className="wb-product-name">Движение и работа</span></div>
       <div className="wb-global-actions">
+        <DisplayPreferencesButton/>
         <button className="wb-library-link" onClick={() => setModal({kind:'library'})}><Icon name="library"/>Библиотека</button>
         <button className="wb-primary" onClick={() => setModal({kind:'save'})}><Icon name="save"/>Сохранить</button>
       </div>
@@ -136,7 +138,10 @@ export default function App() {
     <main className="wb-main">
       {issue && <div role="alert" className="wb-error">{issue}<button className="wb-text" onClick={() => setIssue('')}>Закрыть</button></div>}
       <div className="wb-lesson-header"><div className="wb-lesson-heading">
-        <div className="wb-context"><Icon name="layers" size={15}/>Математическая модель<span aria-hidden="true">/</span>{environmentLabels[doc.lesson.scene.environment]}</div>
+        <div className="wb-context">
+          {!message && <><Icon name="layers" size={15}/>Математическая модель<span aria-hidden="true">/</span>{environmentLabels[doc.lesson.scene.environment]}</>}
+          <span className="wb-message" role="status">{message}</span>
+        </div>
         <h1>{doc.lesson.title}</h1>
       </div><div className="wb-lesson-actions">
         <button className="wb-secondary wb-new" onClick={() => setModal({kind:'settings',fresh:blankLesson()})}><Icon name="plus"/>Новый урок</button>
@@ -163,7 +168,6 @@ export default function App() {
       delete next.statement
       commit({...next,...fields,version:fields.statement ? 3 : 2}); setModal(undefined)
     }}/>}
-    <div className={'wb-toast'+(message ? ' is-visible' : '')} role="status">{message}</div>
   </div>
 }
 

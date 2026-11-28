@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { q, type Rational } from '../domain/rational';
 import { parseCoordinate, type Axis, type NotebookGraph } from './model';
 
@@ -42,10 +43,11 @@ function axisLabel(axis: Axis, fallback: string): string {
   return axis.unit ? `${axis.label || fallback}, ${axis.unit}` : axis.label || fallback;
 }
 
-const plot = { left: 63, right: 361, top: 20, bottom: 145 };
-
 export default function GraphPlot({ graph }: { graph: NotebookGraph }) {
   const labelId = useId();
+  const labelScale = useDisplayLabelScale();
+  const top = 20 * labelScale;
+  const plot = { left: 63 * labelScale, right: 361, top, bottom: top + 125 };
   const chartPoints = graph.points.map((point) => {
     const x = parseCoordinate(point.x);
     const y = parseCoordinate(point.y);
@@ -70,14 +72,14 @@ export default function GraphPlot({ graph }: { graph: NotebookGraph }) {
 
   return (
     <figure className="notebook-plot">
-      <svg viewBox="0 0 400 180" role="img" aria-labelledby={labelId}>
+      <svg viewBox={`0 0 400 ${plot.bottom + 35 * labelScale}`} role="img" aria-labelledby={labelId}>
         <title id={labelId}>{graph.caption || 'График по точкам'}</title>
         <desc>{`${xLabel}. ${yLabel}. ${complete.map(({ x, y }) => `(${x}; ${y})`).join(', ')}`}</desc>
         <rect className="notebook-plot-paper" x={plot.left} y={plot.top} width={plot.right - plot.left} height={plot.bottom - plot.top} />
         {ticks(xDomain).map((tick) => (
           <g key={tick.toString()}>
             <line className="notebook-plot-grid" x1={cx(tick)} x2={cx(tick)} y1={plot.top} y2={plot.bottom} />
-            <text x={cx(tick)} y={plot.bottom + 17} textAnchor="middle">{tickLabel(tick)}</text>
+            <text x={cx(tick)} y={plot.bottom + 17 * labelScale} textAnchor="middle">{tickLabel(tick)}</text>
           </g>
         ))}
         {ticks(yDomain).map((tick) => (
@@ -92,7 +94,7 @@ export default function GraphPlot({ graph }: { graph: NotebookGraph }) {
         <text x={cx(q(0))} y={plot.top - 7} textAnchor="middle">y</text>
         {graph.connect && <path className="notebook-plot-line" d={path} />}
         {complete.map((point) => (
-          <circle className="notebook-plot-point" key={point.id} cx={cx(point.xExact)} cy={cy(point.yExact)} r={4}>
+          <circle className="notebook-plot-point" key={point.id} cx={cx(point.xExact)} cy={cy(point.yExact)} r={4 * labelScale}>
             <title>({point.x}; {point.y})</title>
           </circle>
         ))}

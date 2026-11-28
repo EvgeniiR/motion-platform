@@ -30,7 +30,7 @@
 
 .lesson-library__header > h2 {
   margin: 0;
-  font-size: clamp(1.25rem, 4vw, 1.7rem);
+  font-size: clamp(1.25rem, calc(4vw * var(--display-scale)), 1.7rem);
   line-height: 1.25;
   letter-spacing: -0.025em;
 }
@@ -216,7 +216,7 @@
 
 .lesson-library__preview h3 {
   margin: 0 0 12px;
-  font-size: clamp(1.25rem, 3.5vw, 1.65rem);
+  font-size: clamp(1.25rem, calc(3.5vw * var(--display-scale)), 1.65rem);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
