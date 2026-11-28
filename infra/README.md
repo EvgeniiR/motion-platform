@@ -43,8 +43,10 @@ and [the decision record](../docs/adr.md).
 
 Deploy the Motion API and browser together for new teaching formats. Event facts use private
 document version 4 and public snapshot version 3. Graph givens and independent work comparisons
-use private version 5 and public version 4. Explicit route artwork uses public version 5
-and retains the private document version required by the teaching data. Keep a compatible API available to read each format
+use private version 5 and public version 4. Authored graph references that store the first stage
+after a group use private version 6 and public version 5. Explicit route artwork also uses public
+version 5 and retains the private document version required by the teaching data. Keep a
+compatible API available to read each format
 after teachers save it. Existing records and links keep their stored formats.
 
 The taskbook and unlisted copy links read immutable snapshots through the Motion API.
