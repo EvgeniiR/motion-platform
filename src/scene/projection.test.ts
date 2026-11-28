@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Lesson } from '../domain/model';
 import { q } from '../domain/rational';
 import { compileScene } from '../domain/simulation';
-import { angle, coordinate, measure, routeBounds, scaleTicks, spreadLabels } from './projection';
+import { angle, coordinate, faceLandmarks, measure, routeBounds, scaleTicks, spreadLabels, travellerLabelLeft } from './projection';
 
 describe('scene projection', () => {
   it('frames both ends of a train throughout forward travel and reversal', () => {
@@ -34,6 +34,20 @@ describe('scene projection', () => {
   it('keeps distinct labels at coincident coordinates and confines both edges', () => {
     const labels = spreadLabels([{id:'A',x:0,width:70},{id:'B',x:0,width:60},{id:'C',x:300,width:50}],300);
     expect(labels.map(l => [l.id,l.left,l.row])).toEqual([['A',3,0],['B',3,1],['C',247,0]]);
+  });
+
+  it('keeps close buildings apart at a route end and at a shared coordinate', () => {
+    const marks = [0,1,10,10,19,20].map((at,i) => ({at:q(at), id:String(i)}));
+    const directions = (input: typeof marks) => faceLandmarks(input, q(20)).map(mark => mark.direction);
+    expect(directions(marks)).toEqual([-1,1,-1,1,-1,1]);
+    expect(directions([...marks].reverse())).toEqual(directions(marks));
+  });
+
+  it('puts the actor card on a clear side and keeps it on screen near either end', () => {
+    expect(travellerLabelLeft(225,0,38,52,860,[269])).toBe(135);
+    expect(travellerLabelLeft(101,0,38,52,362,[117])).toBe(11);
+    expect(travellerLabelLeft(35,0,38,52,362,[65])).toBe(73);
+    expect(travellerLabelLeft(315,0,38,52,362,[295])).toBe(225);
   });
 
   it('labels a thirty-six kilometre route in whole sixths and marks rounded readings', () => {

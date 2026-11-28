@@ -10,7 +10,7 @@ import { velocityThroughWater, type Frame, type Simulation } from '../domain/sim
 import { LandmarkHandle, type LandmarkControls } from './LandmarkHandle';
 import { landmarkSource } from './landmarkEditing';
 import { Figure, LandmarkFigure, TrainBody } from './Figures';
-import { coordinate, measure, routeBounds, scaleTicks, spreadLabels } from './projection';
+import { coordinate, faceLandmarks, measure, routeBounds, scaleTicks, spreadLabels, travellerLabelLeft } from './projection';
 import foothills from './art/foothills.svg';
 
 export type LinearPlateProps = { lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; proofMoment?: ProofMoment; onSelectActor?: (id: string) => void };
@@ -88,7 +88,7 @@ const Ordinate = memo(function Ordinate({ ticks, x, y, width, unit, labelScale }
   </g>;
 });
 
-function Traveller({ actor, at, state, current, lane, axis, index, length, schematic, width, pick, labelScale }: { labelScale: number; actor: Actor; at: number; state: Frame['actors'][number]; current?: Rational; lane: number; axis: number; index: number; length?: number; schematic: boolean; width: number; pick?: (id: string) => void }) {
+function Traveller({ actor, at, state, current, lane, axis, index, length, schematic, width, pick, labelScale, guides }: { guides: readonly number[]; labelScale: number; actor: Actor; at: number; state: Frame['actors'][number]; current?: Rational; lane: number; axis: number; index: number; length?: number; schematic: boolean; width: number; pick?: (id: string) => void }) {
   const vessel = vesselStyle(actor);
   const hasLength = length !== undefined;
   const span = length ?? 0;
@@ -102,8 +102,7 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
   const hullGap = state.waterMotion === 'moored' ? 55 : 38;
   const labelGap = !schematic && vessel ? hullGap : 29;
   const hitRadius = vessel && !schematic ? 36 : 24;
-  const right = at + labelGap + labelWidth <= width-4;
-  const labelX = Math.max(3-at, right ? labelGap : -labelWidth-labelGap);
+  const labelX = travellerLabelLeft(at, span, labelGap, labelWidth, width, guides) - at;
   return <g style={{color:schematic ? seriesColor(actor.color) : actor.color}} data-scene-actor={actor.id}>
     <g transform={`translate(${at})`} fill="currentColor">
       <path d={`M0 ${lane}V${axis}${hasLength ? `M${-span} ${lane}V${axis}` : ''}`} stroke="currentColor" strokeWidth="var(--plate-guide-width, 1)" strokeOpacity="var(--plate-guide-opacity, .8)" strokeDasharray="2 3" fill="none"/>
@@ -148,7 +147,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const inset = (source?.editable ? 32 : 16)*labelScale;
       const maxWidth = Math.min(238*labelScale, width-12);
       const display = text.length > Math.floor((maxWidth-inset)/glyphWidth) ? text.slice(0,Math.floor((maxWidth-inset-10)/glyphWidth))+'…' : text;
-      return { id: mark.id, inset, label:mark.label, at, editable:source?.editable ?? false, role:mark.role, appearance:mark.role ? undefined : mark.appearance, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*glyphWidth+inset)) };
+      return { id: mark.id, inset, label:mark.label, at, origin:at, editable:source?.editable ?? false, role:mark.role, appearance:mark.role ? undefined : mark.appearance, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*glyphWidth+inset)) };
     }),width);
     const rows = marks.reduce((n,m) => Math.max(n,m.row+1),0);
     const rowHeight = (editing ? 50 : 24)*labelScale;
@@ -183,18 +182,17 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const text = m.label + ' · ' + measure(preview) + ' ' + unit;
     const box = Math.min(width-12, Math.max(48,text.length*glyphWidth+m.inset));
     const display = text.length*glyphWidth+m.inset > box ? text.slice(0,Math.max(1,Math.floor((box-m.inset-10)/glyphWidth)))+'…' : text;
-    return {...m, x:pos, left:Math.max(3,Math.min(width-box-3,pos-box/2)), width:box, text, display};
+    return {...m, at:preview, x:pos, left:Math.max(3,Math.min(width-box-3,pos-box/2)), width:box, text, display};
   }) : marks;
   const landmarkArt = useMemo(() => {
     if (schematic) return null;
-    const illustrated = displayed.flatMap(mark => mark.appearance ? [{ id: mark.id, x: mark.x, appearance: mark.appearance }] : [])
-      .sort((a,b) => a.x-b.x);
-    return illustrated.map((mark, index) => {
-      const leftSpace = mark.x - (illustrated[index-1]?.x ?? 0);
-      const rightSpace = (illustrated[index+1]?.x ?? width) - mark.x;
-      return <LandmarkFigure key={mark.id} appearance={mark.appearance} x={mark.x} bank={horizon} direction={rightSpace >= leftSpace ? 1 : -1}/>;
-    });
-  }, [displayed, horizon, width, schematic]);
+    const illustrated = displayed.flatMap(mark => mark.appearance ? [{
+      id:mark.id, at:mark.at, x:mark.x, appearance:mark.appearance,
+    }] : []);
+    return faceLandmarks(illustrated, simulation.extent).map(({id, appearance, direction, x}) =>
+      <LandmarkFigure key={id} appearance={appearance} x={x} bank={horizon} direction={direction} width={width}/>);
+  }, [displayed, simulation.extent, horizon, width, schematic]);
+  const guides = useMemo(() => displayed.map(mark => mark.x), [displayed]);
   return <svg className="mp-scene-plate" data-testid="scene-plate" role={editing ? 'group' : 'img'} aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <Ground environment={lesson.scene.environment} width={width} horizon={horizon} floor={floor} schematic={schematic} lanes={lanes} bridge={layout.bridge}/>
     {landmarkArt}
@@ -222,10 +220,10 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     </g>}
     {actors.map(({actor,length},i) => {
       const state = frame.actors[i];
-      return <Traveller key={actor.id} actor={actor} at={x(state.position)} state={state} current={current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale}/>;
+      return <Traveller key={actor.id} actor={actor} at={x(state.position)} state={state} current={current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale} guides={guides}/>;
     })}
     {controls && displayed.map(mark => <LandmarkHandle key={mark.id} id={mark.id} label={mark.label}
       left={mark.left} y={layout.markTop + mark.row*layout.rowHeight} width={mark.width} svgWidth={width} labelScale={labelScale}
-      origin={mark.at} scale={layout.scale} min={layout.left} max={layout.right} editable={mark.editable} controls={controls}/>)}
+      origin={mark.origin} scale={layout.scale} min={layout.left} max={layout.right} editable={mark.editable} controls={controls}/>)}
   </svg>;
 }

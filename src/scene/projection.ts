@@ -75,6 +75,46 @@ export function angle(position: Rational, extent: Rational) {
   return position.mod(extent).div(extent).toNumber() * 360;
 }
 
+/** Face neighbouring landmark illustrations into free route space. Use authored distances so
+ * a camera change after a new turning point cannot mirror the same physical place. */
+export function faceLandmarks<T extends { at: Rational; id: string }>(marks: T[], extent: Rational) {
+  const sorted = [...marks].sort((a,b) => a.at.cmp(b.at) || a.id.localeCompare(b.id));
+  const first = sorted[0]?.at;
+  const last = sorted.at(-1)?.at;
+  const low = first && first.cmp(0) < 0 ? first : q(0);
+  const high = last && last.cmp(extent) > 0 ? last : extent;
+  // A close pair at a route end can use the outer margin as well.
+  const endRoom = high.sub(low).div(16);
+  return sorted.map((mark, i) => {
+    const left = mark.at.sub(sorted[i-1]?.at ?? low.sub(endRoom));
+    const right = (sorted[i+1]?.at ?? high.add(endRoom)).sub(mark.at);
+    return {...mark, direction:right.cmp(left) >= 0 ? 1 : -1};
+  });
+}
+
+/** Choose a visible label beside the actor, keeping nearby measured guides legible. */
+export function travellerLabelLeft(at: number, span: number, gap: number, label: number, width: number, guides: readonly number[]) {
+  const left = at - span - gap - label;
+  const right = at + gap;
+  const min = 3;
+  const max = width - label - min;
+  if (left < min || right > max) {
+    const moreRoomOnRight = width-at >= at-span;
+    const preferred = right <= max || (left < min && moreRoomOnRight) ? right : left;
+    return Math.max(min, Math.min(max, preferred));
+  }
+  function countBetween(start: number, end: number) {
+    let count = 0;
+    for (const x of guides) if (start < x && x < end) count++;
+    return count;
+  }
+  const leftCovered = countBetween(left-3, left+label+3);
+  const rightCovered = countBetween(right-3, right+label+3);
+  if (leftCovered !== rightCovered) return leftCovered < rightCovered ? left : right;
+  // A readable guide between the hull and the card can still suggest the wrong attachment.
+  return countBetween(left+label, at-span) < countBetween(at, right) ? left : right;
+}
+
 export function spreadLabels<T extends { x: number; width: number }>(labels: T[], width: number) {
   const ends: number[] = [];
   return [...labels].sort((a, b) => a.x - b.x).map(label => {

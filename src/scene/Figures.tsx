@@ -137,10 +137,13 @@ export const Figure = memo(function Figure({ glyph, vessel, touring = false, wak
   return <g data-figure={vessel ?? glyph} strokeLinecap="round" strokeLinejoin="round">{body}</g>;
 });
 
-export function LandmarkFigure({ appearance, x, bank, direction }: {
-  appearance: LandmarkAppearance; x: number; bank: number; direction: number;
+export function LandmarkFigure({ appearance, x, bank, direction, width }: {
+  appearance: LandmarkAppearance; x: number; bank: number; direction: number; width: number;
 }) {
-  return <g data-landmark-appearance={appearance} transform={`translate(${x} ${bank}) scale(${direction} 1)`}
+  const reach = {pier: 42, station: 63, sign: 13}[appearance];
+  const room = direction > 0 ? width-x : x;
+  const scale = Math.min(1, (room-2)/reach);
+  return <g data-landmark-appearance={appearance} transform={`translate(${x} ${bank}) scale(${direction*scale} ${scale})`}
     aria-hidden="true" pointerEvents="none" strokeLinejoin="round" strokeLinecap="round">
     {appearance === 'pier' ? <>
       <path d="M-4 5 24 5 40-2H12Z" fill="#a3b2a1" opacity=".5"/>
