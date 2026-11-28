@@ -33,7 +33,8 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
     <header><p className="variant-card-title">{cardTitle(entry.lesson.title)}</p><h3>Вариант {number}</h3>
       {nameLine && <p className="variant-name">Фамилия, имя <span/></p>}
     </header>
-    <p className="variant-statement">{entry.statement}</p>
+    <p className="variant-statement">{entry.statement.split(/(?<![\p{L}\p{N}])([\p{L}°%]{1,12}\/[\p{L}]{1,8})(?!\p{L})/u)
+      .map((part,index) => index % 2 ? <span className="variant-unit" key={index}>{part}</span> : part)}</p>
     <CardFigures lesson={entry.lesson} statement={entry.statement} drawing={drawing}/>
   </article>
 }
@@ -82,16 +83,26 @@ export function VariantSheets({entries,plan,settings,preview}:{
   useLayoutEffect(() => {
     const node = viewport.current
     if (!node) return
+    const body = node.closest<HTMLElement>('.cv-body')
     const fit = () => {
       const paperWidth = 210 * 96 / 25.4
       const paperHeight = 297 * 96 / 25.4
-      const inset = 24
-      const height = window.innerHeight * .56
-      if (node.clientWidth > inset) setScale(zoomMode === 'actual' ? 1 : Math.min(1,(node.clientWidth-inset)/paperWidth,zoomMode === 'page' ? height/paperHeight : 1))
+      const rect = node.getBoundingClientRect()
+      const viewportBottom = Math.min(window.innerHeight,body?.getBoundingClientRect().bottom ?? window.innerHeight)
+      // Account for the dialog footer, controls, borders and both paper margins.
+      const maxHeight = parseFloat(getComputedStyle(node).maxHeight)
+      const height = Math.max(1,Math.min(maxHeight,viewportBottom - rect.top) - 28)
+      const width = node.clientWidth - 24
+      if (width > 0) setScale(zoomMode === 'actual' ? 1 : Math.min(1,width/paperWidth,zoomMode === 'page' ? height/paperHeight : 1))
     }
     fit()
     const observer = new ResizeObserver(fit)
     observer.observe(node)
+    if (body) observer.observe(body)
+    const controls = body?.querySelector('.cv-print-controls')
+    if (controls) observer.observe(controls)
+    const toolbar = node.previousElementSibling
+    if (toolbar) observer.observe(toolbar)
     window.addEventListener('resize',fit)
     return () => {
       observer.disconnect()

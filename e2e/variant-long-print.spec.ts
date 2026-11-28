@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test'
 import { catalog } from '../src/content/catalog'
-import { generatedStatementNodes } from '../src/content/statement'
 import { DRAFT_STORAGE_KEY, type LessonDocument } from '../src/library/storage'
 
-test('a long linked condition keeps its text, variant number and paper order on every continuation', async ({page}) => {
+test('a long generated condition keeps its text, variant number and paper order on every continuation', async ({page}) => {
   const lesson = structuredClone(catalog.find(lesson => lesson.id === 'cyclist-pursuit')!)
   lesson.title = 'Встреча у перекрёстка. ' + 'Маршрут школьной экскурсии. '.repeat(7) + 'Обратный путь'
-  const introduction = 'Сравните поездки по одному и тому же маршруту. '.repeat(320)
-  const document:LessonDocument = {version:3,lesson,notes:[],statement:{version:1,nodes:[
-    {kind:'text',id:'teacher-introduction',text:introduction}, ...generatedStatementNodes(lesson),
-  ]}}
+  const landmarkName = (i:number) => 'Контрольный пункт ' + (i+1) +
+    ' экскурсионного маршрута у старой пристани, рядом с пешеходным переходом и остановкой школьного автобуса'
+  lesson.scene.landmarks.push(...Array.from({length:46},(_,i) => ({
+    id:'excursion-' + i, label:landmarkName(i), at:String(i+30),
+  })))
+  const document:LessonDocument = {version:2,lesson,notes:[]}
   await page.addInitScript(({key,document}) => localStorage.setItem(key,JSON.stringify(document)), {key:DRAFT_STORAGE_KEY,document})
   await page.goto('/motion/')
   await page.getByRole('button',{name:'Варианты задачи',exact:true}).click()
@@ -27,17 +28,26 @@ test('a long linked condition keeps its text, variant number and paper order on 
     const fragments = await cards.locator('.variant-statement').allTextContents()
     expect(fragments.length).toBeGreaterThan(1)
     expect(fragments.join('')).toBe(statement)
-    expect(statement.startsWith(introduction)).toBe(true)
+    expect(statement).toContain(landmarkName(0))
+    expect(statement).toContain(landmarkName(45))
     await expect(cards.last().locator('.variant-card-title')).toContainText('Обратный путь')
     await expect(cards.nth(1).locator('h3')).toHaveText('Вариант ' + (i+1) + ' · продолжение 2')
   }
   const onScreen = await preview.locator('.variant-page').allTextContents()
+  const firstFits = () => preview.locator('.variant-page').first().evaluate(first => {
+    const sheet = first.getBoundingClientRect()
+    const pane = first.closest('.variant-sheet-preview')!.getBoundingClientRect()
+    const body = first.closest('.cv-body')!.getBoundingClientRect()
+    return sheet.top >= Math.max(pane.top,body.top) && sheet.bottom <= Math.min(pane.bottom,body.bottom)-3
+  })
+  await expect.poll(firstFits).toBe(true)
   await page.setViewportSize({width:390,height:844})
   const zoom = preview.getByRole('combobox',{name:'Масштаб просмотра'})
   await zoom.selectOption('actual')
   const viewport = preview.locator('.variant-sheet-preview')
   await expect.poll(() => viewport.evaluate(el => el.scrollWidth > el.clientWidth + 300)).toBe(true)
   await zoom.selectOption('page')
+  await expect.poll(firstFits).toBe(true)
   await expect.poll(() => viewport.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   await page.emulateMedia({media:'print'})
   await expect(dialog).toBeHidden()

@@ -6,10 +6,28 @@ import { declaredGraphSegments } from '../domain/graphMotion'
 import { isAccumulation, isCyclic, parameterIds, type Actor, type GraphQuantity, type Lesson, type Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
-import { graphAxes, GraphGrid } from '../graphAuthoring/GraphPaper'
+import { graphAxes } from '../graphAuthoring/GraphPaper'
 import { Figure } from '../scene/Figures'
 import { angle, coordinate, roundPoint } from '../scene/projection'
 import { exact } from '../timeline/labels'
+
+// Give the two vertices used in the question their exact scale readings.
+// A nearby regular tick gives way to the stated vertex. Very long or crowded
+// coordinates remain available as exact pairs below the graph.
+function paperTicks(regular:readonly Rational[], requested:Rational[], position:(v:Rational)=>number, horizontal:boolean) {
+  const ticks:Rational[] = []
+  const candidates = [...new Map([...requested,...regular].map(value => [value.toString(),value])).values()]
+  for (const candidate of candidates) {
+    const text = exact(candidate)
+    if (text.length > 12) continue
+    const fits = ticks.every(tick => {
+      const clearance = horizontal ? (text.length + exact(tick).length) * 4 + 10 : 16
+      return Math.abs(position(tick) - position(candidate)) >= clearance
+    })
+    if (fits) ticks.push(candidate)
+  }
+  return ticks
+}
 
 function MotionGraph({lesson,actor,quantity,statement}: {lesson:Lesson; actor:Actor; quantity:GraphQuantity; statement:string}) {
   const segments = declaredGraphSegments(lesson, actor.id, quantity)
@@ -18,6 +36,18 @@ function MotionGraph({lesson,actor,quantity,statement}: {lesson:Lesson; actor:Ac
   ])
   const points = [...new Map(vertices.map(point => [point.minutes + '/' + point.value, point])).values()]
   const axis = graphAxes(points, 368, .84)
+  const question = lesson.question
+  const chosen = question.kind === 'graphSpeed' && question.actorId === actor.id
+    ? segments.find(segment => segment.stageId === question.stageId) : undefined
+  const times = chosen ? [q(chosen.minutes),q(chosen.graph.endMinutes)] : []
+  const values = chosen ? [q(chosen.graph.from),q(chosen.graph.to)] : []
+  const timeTicks = paperTicks(axis.time.ticks,times,axis.x,true)
+  const valueTicks = paperTicks(axis.value.ticks,values,axis.y,false)
+  const marked = (ticks:Rational[],required:Rational[]) => required.every(v => ticks.some(t => t.cmp(v) === 0))
+  const leftInset = Math.max(0,...valueTicks.map(value => exact(value).length*8+9-axis.left),
+    ...timeTicks.map(time => exact(time).length*4+2-axis.x(time)))
+  const rightInset = Math.max(0,...timeTicks.map(time => axis.x(time)+exact(time).length*4+2-axis.width))
+  const allLabelsFit = marked(timeTicks,times) && marked(valueTicks,values)
   const label = quantity === 'position' ? 'Координата x' : 'Путь s'
   const unit = displayUnit(lesson.scene.unit)
   let hasAllVerticesInText = true
@@ -32,14 +62,21 @@ function MotionGraph({lesson,actor,quantity,statement}: {lesson:Lesson; actor:Ac
   }
   return <figure className="variant-graph">
     <figcaption>{actor.name} · {label}, {unit}</figcaption>
-    <svg className="variant-graph-plot" viewBox={`0 0 ${axis.width} ${axis.height}`} role="img" aria-label={label + ' от времени'}>
-      <GraphGrid axis={axis} labelScale={.84}/>
+    <svg className="variant-graph-plot" viewBox={`${-leftInset} 0 ${axis.width+leftInset+rightInset} ${axis.height}`} role="img" aria-label={label + ' от времени'}>
+      {valueTicks.map(value => <g key={value.toString()}>
+        <line x1={axis.left} x2={axis.right} y1={axis.y(value)} y2={axis.y(value)} className={value.cmp(0) === 0 ? 'gm-zero' : ''}/>
+        <text textAnchor="end" dominantBaseline="middle" x={axis.left-7} y={axis.y(value)}>{exact(value)}</text>
+      </g>)}
+      {timeTicks.map(time => <g key={time.toString()}>
+        <line x1={axis.x(time)} x2={axis.x(time)} y1={axis.top} y2={axis.bottom}/>
+        <text textAnchor="middle" x={axis.x(time)} y={axis.bottom+18}>{exact(time)}</text>
+      </g>)}
       {segments.map(({minutes, graph, stageId}) => <line key={stageId} className="variant-segment"
         x1={axis.x(q(minutes))} y1={axis.y(q(graph.from))} x2={axis.x(q(graph.endMinutes))} y2={axis.y(q(graph.to))}/>)}
       {points.map(({minutes,value},i) => <circle key={i} cx={axis.x(q(minutes))} cy={axis.y(q(value))} r="2.7"/>)}
     </svg>
     <div className="variant-axis-label">Время t, мин</div>
-    {!hasAllVerticesInText && <p className="variant-vertices">Вершины (мин, {unit}) {points.map(({minutes,value}) => '(' + exact(q(minutes)) + '; ' + exact(q(value)) + ')').join(', ')}</p>}
+    {(!hasAllVerticesInText || !allLabelsFit) && <p className="variant-vertices">Вершины (мин, {unit}) {points.map(({minutes,value}) => '(' + exact(q(minutes)) + '; ' + exact(q(value)) + ')').join(', ')}</p>}
   </figure>
 }
 
@@ -152,5 +189,12 @@ export function CardFigures({lesson,drawing,statement}:{lesson:Lesson; drawing:b
     const quantities = [...new Set(actor.stages.flatMap(stage => stage.graph ? [stage.graph.quantity] : []))]
     return quantities.map(quantity => <MotionGraph key={actor.id + quantity} {...{lesson,actor,quantity,statement}}/>)
   })
-  return <Fragment>{graphs}{drawing && (graphs.length === 0 || lesson.scene.landmarks.length > 0) && <InitialData lesson={lesson}/>}</Fragment>
+  if (!graphs.length) return drawing ? <InitialData lesson={lesson}/> : null
+  // The graph already identifies the actor and start. The companion route
+  // legend gives the exact positions of landmarks without a second diagram.
+  return <Fragment>{graphs}{drawing && lesson.scene.landmarks.length > 0 &&
+    <figure className="variant-premises variant-graph-marks"><figcaption>Отметки на оси x</figcaption>
+      <dl>{lesson.scene.landmarks.map(mark => <div key={mark.id}><dt>{mark.label}</dt>
+        <dd>{resolveStatementQuantity(lesson,mark.at,lesson.scene.unit).text}</dd></div>)}</dl>
+    </figure>}</Fragment>
 }

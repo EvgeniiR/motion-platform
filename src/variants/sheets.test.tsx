@@ -22,7 +22,7 @@ describe('printed variant premises', () => {
     expect(html).toContain('Время t, мин')
     expect(html).not.toContain('FOR THE KEY ONLY')
     expect(html).not.toContain('variant-premises')
-    expect(html).not.toContain('18 км/ч')
+    expect(html.replace(/<[^>]*>/gu,'')).not.toContain('18 км/ч')
   })
   it('prints the same condition when only unknown sample values or the animation horizon change', () => {
     for (const original of catalog) {
