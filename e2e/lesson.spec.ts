@@ -263,23 +263,27 @@ test.describe('touch layouts', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       await seek(page, '60')
       await expect(actor(page, 0)).toHaveAttribute('data-position', '12')
+      await region(page).getByRole('button', { name: 'Настройки времени' }).click()
+      await page.evaluate(() => window.scrollTo(0, 0))
+      const transportPlay = region(page).getByRole('button', { name: play, exact: true })
+      const playBox = await transportPlay.boundingBox()
+      if (!playBox) throw new Error('The play target is missing')
+      expect(playBox.height).toBeGreaterThanOrEqual(48)
+      expect(playBox.width).toBeGreaterThanOrEqual(48)
+      expect(playBox.y + playBox.height).toBeLessThanOrEqual(height)
       await capture(page, 'road-' + name)
       const toggle = page.getByRole('button', { name: 'Схема', exact: true })
       await toggle.tap()
       await expect(scene(page)).toHaveAttribute('data-mode', 'schematic')
       await page.getByRole('button', { name: 'Иллюстрация', exact: true }).tap()
       await expect(scene(page)).toHaveAttribute('data-mode', 'illustrated')
-      const transportPlay = region(page).getByRole('button', { name: play, exact: true })
-      const playBox = await transportPlay.boundingBox()
-      expect(playBox?.height).toBeGreaterThanOrEqual(48)
-      expect(playBox?.width).toBeGreaterThanOrEqual(48)
       await transportPlay.tap()
       await expect.poll(async () => fraction(await actor(page, 0).getAttribute('data-position'))).toBeGreaterThan(12)
       await region(page).getByRole('button', { name: 'Пауза', exact: true }).tap()
       await expect(transportPlay).toBeVisible()
       if (qaDir) await writeFile(join(qaDir, 'touch-' + name + '.json'), JSON.stringify({
         viewport: { width, height },
-        playTargetCssPixels: { width: playBox?.width, height: playBox?.height },
+        playTargetCssPixels: { width: playBox.width, height: playBox.height, bottom: playBox.y + playBox.height },
         coarsePointer: await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
         checkedActions: ['schematic', 'illustration', 'play', 'pause'],
       }, null, 2) + '\n')
