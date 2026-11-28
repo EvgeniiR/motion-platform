@@ -33,3 +33,20 @@ the process ID recorded there has stopped before removing only that lock file.
 Browser drafts and named device lessons stay in browser storage for this origin. The adjacent
 checkout is loaded as source with its own dependencies. The command leaves its files and the
 regular Motion build directory untouched.
+
+## Verify account email and return flows
+
+The dedicated browser check uses the production Motion build and a sibling checkout with
+Motion-aware shared authentication. Install dependencies in both checkouts, then run:
+
+```sh
+npm run test:e2e:account-journey
+```
+
+Set `MOTION_SHARED_PLATFORM=/path/to/3d-platform` to use a specific shared-host checkout.
+The check listens on loopback port 4196. Set `MOTION_ACCOUNT_JOURNEY_PORT` to an unused test
+port if needed. It builds Motion in a temporary directory and starts each scenario with
+its own in-memory PostgreSQL database. The test process captures the actual service letters
+in memory and follows their links in Chromium. The OAuth return scenario simulates provider
+consent locally and uses the shared host for the callback and session. The ordinary
+`npm run check` workflow can still run from Motion alone.

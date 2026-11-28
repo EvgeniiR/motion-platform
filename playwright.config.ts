@@ -12,6 +12,7 @@ const executablePath =
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  testIgnore: '**/account-journey/**',
   use: {
     baseURL,
     locale: 'ru-RU',

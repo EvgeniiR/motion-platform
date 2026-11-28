@@ -12,5 +12,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "server", "e2e", "vite.config.ts", "vitest.server.config.ts", "playwright.config.ts"]
+  "include": ["src", "server", "e2e", "vite.config.ts", "vitest.server.config.ts", "playwright.config.ts", "playwright.account-journey.config.ts"]
 }
