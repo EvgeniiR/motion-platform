@@ -17,23 +17,29 @@ function RunPlot({rows, initial, target, amountUnit, timeUnit}: PlotProps) {
   const labels = useDisplayLabelScale()
   const scale = chartScale([initial,target])
   const maxTime = rows.reduce((max,row) => max.cmp(row.elapsed) < 0 ? row.elapsed : max, rows[0].elapsed)
-  const left = Math.min(104, Math.max(36, ...scale.ticks.map(t => compact(t).length * 7 * labels + 10)))
+  const targetText = exact(target) + ' ' + amountUnit
+  const longTarget = targetText.length * 7 * labels > 110
+  const guideText = longTarget ? 'Цель' : targetText
+  const left = Math.max(guideText.length * 7 * labels + 10, Math.min(104, Math.max(36, ...scale.ticks.map(t => compact(t).length * 7 * labels + 10))))
   const right = 400 - 28 * labels, top = 12 * labels, bottom = 180 - 25 * labels
   const x = (t: Rational) => left + t.div(maxTime).toNumber() * (right - left)
   const y = (amount: Rational) => bottom - amount.sub(scale.min).div(scale.max.sub(scale.min)).toNumber() * (bottom - top)
   return <div className="ms-graph-method">
-    <div className="ms-axis-names"><span>Количество, {amountUnit}</span><span>Время от начала опыта, {timeUnit}</span></div>
+    <div className="ms-axis-names"><span>Количество, {amountUnit}{longTarget && ' · Цель ' + targetText}</span><span>Время от начала опыта, {timeUnit}</span></div>
     <svg viewBox="0 0 400 180" role="img" aria-label="Количество в независимых опытах">
       <desc>{rows.map(row => row.name + ' — от ' + exact(initial) + ' до ' + exact(target) + ' ' + amountUnit + ' за ' + exact(row.elapsed) + ' ' + timeUnit).join('. ')}</desc>
       {scale.ticks.map(tick => <g key={tick.toString()} className="ms-grid">
         <line x1={left} x2={right} y1={y(tick)} y2={y(tick)}/>
-        <text x={left-7} y={y(tick)} textAnchor="end" dominantBaseline="middle">{compact(tick)}</text>
+        {Math.abs(y(tick) - y(target)) >= 13 * labels &&
+          <text x={left-7} y={y(tick)} textAnchor="end" dominantBaseline="middle">{compact(tick)}</text>}
       </g>)}
       {[q(0), maxTime.div(2), maxTime].map(t => <g key={t.toString()} className="ms-grid">
         <line x1={x(t)} x2={x(t)} y1={top} y2={bottom}/>
         <text x={x(t)} y={bottom+17*labels} textAnchor="middle">{compact(t)}</text>
       </g>)}
       <line x1={left} x2={right} y1={y(target)} y2={y(target)} className="ms-target"/>
+      <text x={left-7} y={y(target)} textAnchor="end" dominantBaseline="middle" className="ms-value-label wc-target-label"
+        aria-label={'Цель ' + targetText}>{guideText}</text>
       {rows.map(row => <g key={row.run} data-work-run={row.run}>
         <line x1={left} x2={x(row.elapsed)} y1={y(initial)} y2={y(target)} stroke={colors[row.run]} strokeWidth={2.6} strokeDasharray={dashes[row.run]}/>
         <circle cx={x(row.elapsed)} cy={y(target)} r={3.7} fill="var(--surface)" stroke={colors[row.run]} strokeWidth={2}/>
