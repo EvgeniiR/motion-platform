@@ -13,6 +13,7 @@ function arithmetic(op: Operation, left: Scalar, right: Scalar): Scalar {
   }
   if (op === 'sub' && left === '0' && typeof right !== 'string' && 'op' in right && right.op === 'sub' && right.left === '0') return right.right
   if (op === 'add' && typeof right !== 'string' && 'op' in right && right.op === 'sub' && right.left === '0') return arithmetic('sub', left, right.right)
+  if (op === 'add' && typeof right === 'string' && q(right).cmp(0) < 0) return arithmetic('sub', left, q(right).abs().toString())
   if (op === 'add' && left === '0') return right
   if ((op === 'sub' || op === 'add') && right === '0') return left
   if ((op === 'div' || op === 'mul') && right === '1') return left
@@ -117,9 +118,28 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       throw new Unproved('Для вывода по пути пока нужен участник с одной постоянной скоростью.')
     const speed = shore(stage)
     right = value(fact.distance, units.quantity)
-    if (typeof speed !== 'string') throw new Unproved('Для пути нужно установить модуль скорости относительно берега.')
+    let magnitude: Scalar
+    if (typeof speed === 'string') magnitude = q(speed).abs().toString()
+    else {
+      // Bounds are in the original units of the free symbols. Coefficients
+      // already include unit conversions and the sign of the coordinate axis.
+      const affine = read(speed)
+      function bound(side: 'min' | 'max') {
+        let result = affine.constant
+        for (const [id, coefficient] of affine.terms) {
+          const direction = coefficient.cmp(0) > 0 ? side : side === 'min' ? 'max' : 'min'
+          const limit = problem.parameters.find(p => p.id === id)?.domain?.[direction]
+          if (limit === undefined) return
+          result = result.add(coefficient.mul(limit))
+        }
+        return result
+      }
+      if ((bound('min')?.cmp(0) ?? -1) >= 0) magnitude = speed
+      else if ((bound('max')?.cmp(0) ?? 1) <= 0) magnitude = arithmetic('sub', '0', speed)
+      else throw new Unproved('Для пути нужно установить направление скорости относительно берега.')
+    }
     const release = time(stage.start.minutes)
-    if (speed === '0') {
+    if (magnitude === '0') {
       left = '0'
     } else {
       // A positive reading proves release occurred. When the release starts at
@@ -127,7 +147,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       // has two regimes and the linear path expression would discard one.
       if (release !== '0' && (typeof right !== 'string' || q(right).cmp(0) <= 0))
         throw new Unproved('По нулевому пути нельзя установить, успел ли участник начать движение.')
-      left = arithmetic('mul', q(speed).abs().toString(), arithmetic('sub', at, release))
+      left = arithmetic('mul', magnitude, arithmetic('sub', at, release))
     }
     reasons.add('Путь участника «' + actor.name + '» равен модулю скорости относительно берега, умноженному на время от его старта до наблюдаемого события.')
   }

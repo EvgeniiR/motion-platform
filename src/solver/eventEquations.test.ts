@@ -43,6 +43,8 @@ describe('exact inverse trips from named events', () => {
     const result = solve(lesson)
     expect(result).toMatchObject({status:'solved',answer:'3 км/ч'})
     expect(result.steps.map(s => s.body).join(' ')).toMatch(/Стоянка.*340/s)
+    expect(result.steps).toContainEqual(expect.objectContaining({body:expect.stringContaining('36 ÷ 18 = 2 ч'),moment:expect.objectContaining({minutes:'120',markId:'far'})}))
+    expect(result.steps).toContainEqual(expect.objectContaining({moment:expect.objectContaining({minutes:'340',markId:'near'})}))
     const view = resolveScene(lesson)
     expect(view).toMatchObject({kind:'absolute',inferred:{c:'3'}})
     if (view.kind !== 'absolute') throw new Error(view.kind)
@@ -68,6 +70,17 @@ describe('exact inverse trips from named events', () => {
     expect(solve(lesson)).toMatchObject({status:'solved',answer:'10 км/ч'})
   })
 
+  it.each([false,true])('can infer the signed-axis current magnitude from a raft reading (%s)', reverse => {
+    const lesson = river(true,reverse)
+    Object.assign(lesson.parameters[0],{given:false,value:'7'})
+    Object.assign(lesson.parameters[1],{given:true,value:'10'})
+    lesson.scene.actors[0].stages[0].start = {kind:'time',minutes:'0'}
+    lesson.eventFacts = [{kind:'distanceAtStage',id:'raft',stageId:'home',actorId:'float',distance:'10'}]
+    lesson.question = {kind:'parameter',paramId:'c'}
+    expect(solve(lesson)).toMatchObject({status:'solved',answer:'2 км/ч'})
+    expect(resolveScene(lesson)).toMatchObject({kind:'absolute',inferred:{c:'2'}})
+  })
+
   it('determines only the sum of free speeds on a single timed downstream leg', () => {
     const lesson = river(false)
     lesson.parameters[1].given = false
@@ -84,6 +97,11 @@ describe('exact inverse trips from named events', () => {
     delete lesson.parameters[0].domain
     expect(solve(lesson).status).toBe('underdetermined')
     expect(resolveScene(lesson).kind).toBe('underdetermined')
+    lesson.question = {kind:'arrival',actorId:'motor',markId:'near',afterMinutes:'0'}
+    const arrival = solve(lesson)
+    expect(arrival.status).toBe('solved')
+    expect(arrival.steps.flatMap(step => step.moment ? [step.moment.minutes] : [])).not.toContain('120')
+    lesson.question = {kind:'parameter',paramId:'c'}
     lesson.eventFacts = [{kind:'elapsed',id:'too-short',fromStageId:'launch',toStageId:'home',minutes:'300'}]
     expect(solve(lesson).status).toBe('inconsistent')
     if (lesson.eventFacts[0].kind !== 'elapsed') throw new Error('Missing elapsed fact')
