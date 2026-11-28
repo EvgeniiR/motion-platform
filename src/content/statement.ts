@@ -4,6 +4,7 @@ import {
   isAccumulation, parameterDomain, parameterIds,
   type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage, type Trigger,
 } from '../domain/model'
+import { isMeasuredTrain } from '../domain/train'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
 
@@ -107,15 +108,16 @@ export function generateStatement(lesson: Lesson): string {
   }
 
   function sameDirectionCyclists(first: Actor, second: Actor): boolean {
-    return scene.environment === 'road' && first.glyph === 'cyclist' && second.glyph === 'cyclist' &&
-      first.stages.length === 1 && second.stages.length === 1 &&
+    return first.stages.length === 1 && second.stages.length === 1 &&
       !first.stages[0].docked && !second.stages[0].docked &&
       known(first.stages[0].rate, units.rate)?.cmp(0) === 1 &&
       known(second.stages[0].rate, units.rate)?.cmp(0) === 1
   }
 
   const [first, second] = scene.actors
-  const hasSameDirectionCyclists = scene.actors.length === 2 && !!first && !!second && sameDirectionCyclists(first, second)
+  const twoCyclists = scene.environment === 'road' && scene.actors.length === 2 &&
+    scene.actors.every(subject => subject.glyph === 'cyclist')
+  const hasSameDirectionCyclists = twoCyclists && sameDirectionCyclists(first, second)
 
   function isConventionalHand(subject: Actor): boolean {
     return (subject.glyph === 'hourHand' && subject.name === 'Часовая стрелка') ||
@@ -124,7 +126,7 @@ export function generateStatement(lesson: Lesson): string {
 
   function trainMovesForward(subject: Actor): boolean {
     const signs = subject.stages.map(stage => known(stage.rate, units.rate)?.cmp(0))
-    return scene.environment === 'rail' && signs.includes(1) && signs.every(sign => sign === 0 || sign === 1)
+    return signs.includes(1) && signs.every(sign => sign === 0 || sign === 1)
   }
 
   function trainNameSuffix(subject: Actor): string {
@@ -138,8 +140,11 @@ export function generateStatement(lesson: Lesson): string {
       : line('Координата отметки ' + quote(point.label) + ' — ' + amount(point.at, units.quantity)))
     const data = points.join(' ')
     switch (scene.environment) {
-      case 'road':
-        return [hasSameDirectionCyclists ? 'Велосипедисты едут по прямой дороге в одном направлении.' : 'Движение происходит по прямой дороге.', data].filter(Boolean).join(' ')
+      case 'road': {
+        const intro = hasSameDirectionCyclists ? 'Велосипедисты едут по прямой дороге в одном направлении.'
+          : twoCyclists ? 'Два велосипедиста движутся по прямой дороге.' : 'Движение происходит по прямой дороге.'
+        return [intro, data].filter(Boolean).join(' ')
+      }
       case 'rail':
         return data || 'Движение происходит по прямому железнодорожному пути.'
       case 'river': {
@@ -160,7 +165,7 @@ export function generateStatement(lesson: Lesson): string {
           ? 'Работу начинают с нуля.'
           : line('К началу выполнено ' + amount(scene.initialStock ?? '0', units.quantity))
       case 'tank':
-        return line('В баке вместимостью ' + amount(scene.extent, units.quantity) + ' изначально ' + amount(scene.initialStock ?? '0', units.quantity) + ' воды')
+        return line('В баке вместимостью ' + amount(scene.extent, units.quantity) + ' изначально ' + amount(scene.initialStock ?? '0', units.quantity) + ' воды') + ' При переполнении лишняя вода переливается через край.'
     }
   }
 
@@ -168,7 +173,7 @@ export function generateStatement(lesson: Lesson): string {
     const sign = known(stage.rate, units.rate)?.cmp(0)
     const speed = amount(stage.rate, units.rate, sign !== undefined)
     if (sign === 0) {
-      if (subject.glyph === 'outlet' && scene.environment === 'tank') return 'закрывается'
+      if (scene.environment === 'tank' && (subject.glyph === 'inlet' || subject.glyph === 'outlet')) return 'закрывается'
       return isFirst ? 'не работает' : 'прекращает работу'
     }
     if (scene.environment === 'tank') {
@@ -187,11 +192,12 @@ export function generateStatement(lesson: Lesson): string {
     if (sign === 0 && (scene.environment !== 'river' || known(scene.current ?? '0', units.rate)?.cmp(0) === 0)) {
       return (isFirst ? 'находится' + initial + ' без движения' : 'останавливается')
     }
-    const verb = subject.glyph === 'cyclist' && isFirst ? 'выезжает' : isFirst ? 'начинает движение' : 'продолжает движение'
-    const base = verb + initial.replace(/^ у отметки /u, ' от отметки ')
+    const verb = subject.glyph === 'cyclist' && isFirst ? 'выезжает' : isFirst ? 'начинает движение' : 'движется'
+    const departure = initial.replace(/^ у отметки /u, ' от отметки ')
+    const base = verb + departure
     const speed = amount(stage.rate, units.rate, sign !== undefined)
     if (scene.environment === 'river') {
-      if (sign === 0) return base + ' без хода относительно воды'
+      if (sign === 0) return 'дрейфует' + departure + ' вместе с водой'
       const flow = known(scene.current ?? '0', units.rate)?.cmp(0)
       const directedSpeed = sign !== undefined && flow
         ? (sign === flow ? ' по течению' : ' курсом против течения') + ' с собственной скоростью ' + speed
@@ -204,6 +210,7 @@ export function generateStatement(lesson: Lesson): string {
       return starts + direction + ' с угловой скоростью ' + speed
     }
     if (sign === undefined) return base + ' с направленной скоростью ' + speed
+    if (!isFirst && sign === 1 && isMeasuredTrain(scene.environment, subject)) return 'переходит на скорость ' + speed
     const direction = sign === -1 ? ' в сторону уменьшения координаты' : ''
     return base + direction + ' со скоростью ' + speed
   }
@@ -226,7 +233,7 @@ export function generateStatement(lesson: Lesson): string {
       const label = subject.name === 'Поезд' && subject.glyph === 'train' ? '' : quote(subject.name) + ' '
       facts.push(line('Длина ' + kind + label + '— ' + amount(subject.length, units.quantity)))
     }
-    if (subject.glyph === 'train') facts.push('Координата поезда' + trainNameSuffix(subject) + ' задаёт положение его правого на схеме конца.')
+    if (isMeasuredTrain(scene.environment, subject)) facts.push('Координата поезда' + trainNameSuffix(subject) + ' задаёт положение его правого на схеме конца.')
     return facts.join(' ')
   }
 
@@ -239,7 +246,7 @@ export function generateStatement(lesson: Lesson): string {
         break
       case 'position': {
         const subject = actor(quantity.actorId)
-        what = subject?.glyph === 'train' && subject.length !== undefined
+        what = isMeasuredTrain(scene.environment, subject)
           ? 'координата правого конца поезда' + trainNameSuffix(subject)
           : 'координата участника ' + name(quantity.actorId)
         break
@@ -305,6 +312,7 @@ export function generateStatement(lesson: Lesson): string {
       }
       case 'stockTarget': {
         if (scene.environment === 'tank') {
+          if (known(question.target, units.quantity)?.cmp(0) === 0) return 'Через сколько времени от начала бак опустеет?'
           return equals(question.target, scene.extent, units.quantity)
             ? 'Через сколько времени от начала бак заполнится полностью?'
             : 'Через сколько времени от начала объём воды впервые достигнет ' + amount(question.target, units.quantity) + '?'
@@ -327,7 +335,7 @@ export function generateStatement(lesson: Lesson): string {
         if (subject?.glyph === 'boat' && (subject.name === 'Катер' || subject.name === 'Лодка')) {
           return 'Где окажется ' + subject.name.toLowerCase() + ' через ' + time + ' от начала отсчёта?'
         }
-        const reference = subject?.glyph === 'train'
+        const reference = isMeasuredTrain(scene.environment, subject)
           ? (trainMovesForward(subject) ? 'переднего' : 'правого') + ' конца поезда' + trainNameSuffix(subject)
           : 'участника ' + name(question.actorId)
         return 'Какой будет координата ' + reference + ' через ' + time + ' от начала отсчёта?'
