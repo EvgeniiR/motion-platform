@@ -1,10 +1,11 @@
+import type { MethodEvidence } from './evidence';
 import type { Lesson, Scalar } from '../domain/model';
 import { displayUnit, normalizeScalar } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 
 export type Outcome = 'solved' | 'underdetermined' | 'inconsistent' | 'unsupported' | 'unreachable';
 export interface Step { title: string; body: string }
-export interface Solution { status: Outcome; answer: string; steps: Step[] }
+export interface Solution { status: Outcome; answer: string; steps: Step[]; evidence?: MethodEvidence }
 
 export class Unproved extends Error {}
 export class Contradiction extends Error {}

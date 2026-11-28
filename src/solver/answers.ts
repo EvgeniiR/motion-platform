@@ -2,6 +2,7 @@ import { isAccumulation, isCyclic, type Question } from '../domain/model';
 import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import { Contradiction, format, Linear, number, type Problem, reader, type Solution, type Step, unitName, Unproved } from './facts';
+import { proofRow, type MethodEvidence, type ProofRow } from './evidence';
 import { type Interval, type Motion, type Premises } from './intervals';
 
 function participant(interval: Interval, id: string): Motion {
@@ -95,6 +96,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   const unit = unitName(scene.unit);
   const rateUnit = unit + (scene.period === 'hour' ? '/ч' : '/мин');
   const steps: Step[] = [];
+  const rows: ProofRow[] = [proofRow(q(0), [amount], 'start')];
   if (tank && (amount.cmp(0) < 0 || amount.cmp(proof.extent) > 0))
     throw new Contradiction('Начальный объём воды должен быть между нулём и вместимостью бака.');
   if (tank && (target.cmp(0) < 0 || target.cmp(proof.extent) > 0))
@@ -116,18 +118,52 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     if (wait && wait.cmp(0) >= 0 && (!duration || wait.cmp(duration) <= 0)) {
       const result = interval.start.add(wait);
       steps.push({ title: 'Время до цели', body: 'Количество должно измениться на ' + format(remaining.abs()) + ' ' + unit + '. Потребуется ' + timeFromAmount(remaining, rate, proof.period) + ' = ' + format(wait) + ' мин. От начала прошло ' + format(interval.start) + ' + ' + format(wait) + ' = ' + format(result) + ' мин.' });
-      return { status: 'solved', answer: format(result) + ' мин от начала', steps };
+      const evidence: MethodEvidence = {
+        kind: 'stock', unit, target: target.toString(), segmentStart: interval.start.toString(),
+        rows: [...rows, proofRow(result, [target], 'answer')],
+        series: [{name: tank ? 'Объём воды' : 'Выполненная работа', intercept: amount.toString(), perMinute: rate.div(proof.period).toString()}],
+      };
+      return { status: 'solved', answer: format(result) + ' мин от начала', steps, evidence };
     }
     if (duration !== undefined) {
       const unconstrained = amount.add(rate.mul(duration).div(proof.period));
       const end = tank ? boundedStock(unconstrained, proof.extent) : unconstrained;
       const bounds = end.cmp(unconstrained) !== 0 ? ' Учитываем границу бака. Остаётся ' + format(end) + ' ' + unit + '.' : '';
       steps.push({ title: 'К концу этапа', body: format(amount) + ' + (' + format(rate) + ') × ' + durationFactor(duration, proof) + ' = ' + format(unconstrained) + ' ' + unit + '.' + bounds });
+      if (end.cmp(unconstrained) !== 0 && amount.cmp(end) !== 0) {
+        const contact = interval.start.add(end.sub(amount).div(rate).mul(proof.period));
+        rows.push(proofRow(contact, [end], 'bound'));
+      }
+      rows.push(proofRow(interval.end!, [end], 'stage'));
       amount = end;
     }
   }
   steps.push({ title: 'Проверяем последний этап', body: 'При неизменном последнем темпе количество больше не достигнет ' + format(target) + ' ' + unit + '.' });
   return { status: 'unreachable', answer: 'Заданное количество не будет достигнуто.', steps };
+}
+
+/** A coordinate diagram needs each absolute position, even when relative speed is known. */
+function pursuitEvidence(proof: Premises, question: Extract<Question, {kind: 'catch'}>,
+  final: Interval, after: Rational, time: Rational, unit: string): MethodEvidence | undefined {
+  const ids = [question.firstId, question.secondId];
+  const rows: ProofRow[] = [];
+  for (const interval of proof.intervals) {
+    if (interval.start.cmp(time) >= 0) break;
+    const startValues = ids.map(id => participant(interval, id).position);
+    if (startValues.some(value => value.terms.size)) return;
+    const reason = interval.start.cmp(after) === 0 ? 'pursuit' : interval.start.cmp(0) === 0 ? 'start' : 'stage';
+    rows.push(proofRow(interval.start, startValues.map(value => value.constant), reason));
+  }
+  const actors = [participant(final, question.firstId), participant(final, question.secondId)] as const;
+  if (actors.some(actor => actor.rate.terms.size || actor.position.terms.size)) return;
+  const values = actors.map(actor => at(actor, time.sub(final.start), proof).exact());
+  rows.push(proofRow(time, values, 'answer'));
+  const line = (actor: Motion) => ({name: actor.actor.name, intercept: actor.position.constant.toString(),
+    perMinute: actor.rate.constant.div(proof.period).toString()});
+  return {
+    kind: 'catch', unit, rows, segmentStart: final.start.toString(), after: after.toString(),
+    series: [line(actors[0]), line(actors[1])],
+  };
 }
 
 function meeting(problem: Problem, proof: Premises, question: Extract<Question, { kind: 'catch' | 'firstCoincidence' }>): Solution {
@@ -192,6 +228,8 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
       const location = at(left, time.sub(interval.start), proof).exact();
       steps.push({ title: 'Место встречи', body: 'К координате участника «' + left.actor.name + '» прибавляем его перемещение. ' + label(left.position, problem) + ' + (' + label(left.rate, problem) + ') × ' + durationFactor(time.sub(interval.start), proof) + ' = ' + format(location) + ' ' + unit + '.' });
       answer += ', на отметке ' + format(location) + ' ' + unit;
+      const evidence = pursuitEvidence(proof, question, interval, after, time, unit);
+      return { status: 'solved', answer, steps, ...(evidence && {evidence}) };
     }
     return { status: 'solved', answer, steps };
   }

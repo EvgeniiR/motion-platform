@@ -5,6 +5,7 @@ import StudentNotebook from '../notebook/Notebook'
 import type { NotebookStep } from '../library/storage'
 import { solve } from '../solver/solve'
 import { Icon } from './ui'
+import { SolutionMethods } from './SolutionMethods'
 
 type Result = ReturnType<typeof solve>
 
@@ -27,7 +28,7 @@ export function Notebook({lesson, notes, update, currentTime, seek, canMeasure, 
         <div className="wb-result">
           <strong>{visible.result.status === 'solved' || visible.result.status === 'unreachable' ? 'Ответ' : 'Результат проверки'}</strong>
           <p data-testid="solver-answer">{visible.result.answer}</p>
-          {visible.detailed && <ol>{visible.result.steps.map((s,i) => <li key={i}><b>{s.title}</b><p>{s.body}</p></li>)}</ol>}
+          {visible.detailed && <SolutionMethods result={visible.result} duration={lesson.scene.duration} onSeek={canMeasure ? seek : undefined}/>}
           <div className="wb-actions">{!visible.detailed && <button className="wb-text" onClick={() => reveal(true)}>Показать разбор</button>}
             <button className="wb-text" onClick={() => setDisclosure(undefined)}>Скрыть</button></div>
         </div>}
