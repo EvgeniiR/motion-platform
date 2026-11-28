@@ -139,7 +139,9 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     }),width);
     const rows = marks.reduce((n,m) => Math.max(n,m.row+1),0);
     const horizon = (schematic ? 54 : 143) + Math.max(0, rows-1)*24;
-    const lanes = lesson.scene.actors.map((_,i) => horizon+24+i*43);
+    // A helmet and both wheels must remain separate even at a shared coordinate.
+    const laneSpacing = !schematic && lesson.scene.actors.some(actor => actor.glyph === 'cyclist') ? 62 : 43;
+    const lanes = lesson.scene.actors.map((_,i) => horizon+24+i*laneSpacing);
     const start = marks.find(m => m.role==='bridgeStart');
     const end = marks.find(m => m.role==='bridgeEnd');
     const bridge = start && end ? [start.x,end.x] as const : undefined;

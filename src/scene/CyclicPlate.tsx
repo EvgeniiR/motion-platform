@@ -148,8 +148,8 @@ export function CyclicPlate({ lesson, simulation, frame, schematic, width, unit,
         const r = actors.length <= 1 ? radius : 82 + (i/(actors.length-1))*25;
         return <g key={actor.id} data-scene-actor={actor.id} transform={`rotate(${degrees})`} style={{color:actor.color}} className={onSelectActor ? 'mp-plate-pick' : undefined} onClick={() => onSelectActor?.(actor.id)}>
           {clock ? <>
-            <path d={actor.glyph==='hourHand' ? 'M-2 11-5-16-2-51 0-60 2-51 5-16 2 11Z' : 'M-2 14-3-30-1-81 0-90 1-81 3-30 2 14Z'} fill="currentColor" stroke="#f9efda" strokeWidth="1"/>
-            <path d={actor.glyph==='hourHand' ? 'M0-54V9' : 'M0-85V11'} stroke="transparent" strokeWidth="19"/>
+            <path d={actor.glyph==='hourHand' ? 'M-2 11-5-16-2-38 0-47 2-38 5-16 2 11Z' : 'M-2 14-3-26-1-61 0-68 1-61 3-26 2 14Z'} fill="currentColor" stroke="#f9efda" strokeWidth="1"/>
+            <path d={actor.glyph==='hourHand' ? 'M0-47V9' : 'M0-68V11'} stroke="transparent" strokeWidth="19"/>
           </> : <>
             <path d={`M0 ${-radius}V${-r}`} stroke="currentColor" strokeWidth="2"/>
             <circle cy={-radius} r="3" fill="currentColor"/>
