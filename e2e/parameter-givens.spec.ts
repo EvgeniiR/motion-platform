@@ -24,6 +24,7 @@ test('a teacher saves a bounded unknown, edits an equality and reopens the given
   await editor.getByRole('button', {name:'Применить'}).click()
   await expect(editor).toBeHidden()
 
+  await expect(page.locator('[data-scene-basis="absolute"]')).toBeVisible()
   const mismatch = page.getByTestId('illustration-mismatch')
   await expect(mismatch).toBeHidden()
   await page.getByRole('button', {name:'Показать пробную сцену'}).click()

@@ -22,7 +22,14 @@ model. Tank saturation starts a new interval so a graph follows the physical sto
 stage remains inactive when the watched actor never reaches its target.
 
 The editor validates and compiles the changed lesson before installing it in the live workspace.
-The renderer, graph and table query the same compiled model. The playback controls use a clock
+The renderer, graph and table query the same compiled model. `src/solver/sceneInference.ts`
+prepares the display model from the exact givens. A determined scene renders immediately, even
+when the author keeps private sample values for unknowns. When a ring has one common unknown
+rotation, the relative frame keeps one actor at zero and shows proved displacements in that
+frame. Relative readings can be written in the notebook with their frame named. An absolute
+observation still needs explicitly supplied data. A trial scene remains visibly labeled.
+
+The playback controls use a clock
 anchor and query the model at the chosen time, including when a frame is missed, reversed or
 sought directly. On pause the scene can stay static. Time, playback pace and cursor are session
 state. A notebook step can explicitly keep its own exact timestamp.
@@ -33,6 +40,12 @@ state. A notebook step can explicitly keep its own exact timestamp.
 current facts, stages and question. Authors can edit the wording and return to the generated
 statement. UI labels are localized in presentation modules while documents preserve authored
 names and prose.
+
+Linked wording stores literal text and references to stable source identities. The statement
+resolver reads only stated values and symbolic labels. It marks missing sources for repair.
+Editing generated text preserves its semantic references. Authored strings from older documents
+retain their text. The board, device and account previews, and public snapshots use the same
+resolver.
 
 `src/solver/solve.ts` derives answers from the known premises and question. Its event arithmetic
 uses exact numbers. `src/observations/equations.ts` and `src/solver/relations.ts` share affine
@@ -56,9 +69,11 @@ the scene's disclosure requirements and leaves the authored question unchanged.
 `src/solver/evidence.ts` carries proved stage boundaries and quantities for supported pursuit
 and accumulation problems. `src/app/SolutionMethods.tsx` uses this evidence to show a table
 with the remaining gap and a graph with the exact intersection. The workspace computes the
-solution on request and clears disclosure when the lesson changes. The automatic answer is
-separate from the ordinary stage navigation. A disclosed graphical solution can seek to the
-proved time when the scene is open and its time scale includes that time. When parameters are
+solution on request and clears disclosure when the lesson changes. The statement opens the
+detailed automatic solution directly. The student notebook keeps its own controls. A proved
+event can move the cursor to its exact time and mark the corresponding location. When the
+event is beyond the lesson horizon, playback temporarily extends the authored scene and
+resolves it again from the givens. The extension belongs to the session. When parameters are
 hidden, the teacher can explicitly open a sample simulation. Sample values that disagree with
 stated facts produce a warning next to the scene.
 
@@ -118,8 +133,8 @@ the same library. It is independent of account availability. Ambiguous selectors
 unavailable-link notice. The library copies only the catalog ID into a built-in link.
 Opening the original of a built-in preserves the superseded authored draft as a named device
 copy first and reuses an equivalent copy if one already exists. The current workspace only changes
-after the replacement draft is saved. The version 2 document includes authored wording and
-structured notebook steps. The reader upgrades version 1 text steps on load. Playback and
+after the replacement draft is saved. Version 2 supports authored strings and structured notebook steps. Version 3 adds typed
+statement references. The reader upgrades version 1 text steps on load. Playback and
 automatic solution disclosure are kept in memory.
 
 ## Private account library

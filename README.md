@@ -8,8 +8,7 @@ Open a built-in lesson or create a scene with your own participants, landmarks, 
 question. Edit route landmarks directly in the scene or enter their exact coordinates. The
 statement updates with the scene. Move through the animation, graph and table with one time
 cursor. Graph and table observations can become givens. The notebook stays editable
-throughout, including for questions beyond the solver's coverage. Open the automatic answer or
-worked explanation when the class is ready. Compare a table of stages with a graphical
+throughout, including for questions beyond the solver's coverage. Open the worked explanation from the statement when the class is ready. Compare a table of stages with a graphical
 construction when the problem supports both methods.
 
 The app keeps a current draft and named versions in the browser. Built-in problems include a

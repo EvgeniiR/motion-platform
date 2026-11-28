@@ -308,3 +308,63 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     await rm(databaseDirectory, { recursive: true, force: true })
   }
 })
+
+test('a published bound statement retains its references in an independent guest copy', async ({ page, browser }) => {
+  test.skip(process.env.MOTION_E2E_PUBLISHING !== '1', 'Publishing is enabled by an opt-in production build')
+  const host = await startPublishingHost()
+  const guest = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'ru-RU' })
+  try {
+    const lesson = structuredClone(catalog[0])
+    lesson.title = 'Велосипедисты и связанные исходные данные'
+    const speed = lesson.parameters.find(parameter => parameter.id === 'second-speed')!
+    speed.given = false
+    speed.value = privateSample
+    await signIn(page, host.origin, teacher)
+    await seedDraft(page, {
+      version: 3, lesson, notes: [],
+      statement: { version: 1, nodes: [
+        { id: 'intro', kind: 'text', text: 'Проверьте координату отметки ' },
+        { id: 'bound-mark', kind: 'reference', reference: { kind: 'landmark', markId: 'm', field: 'coordinate' } },
+        { id: 'continued', kind: 'text', text: '. Найдите скорость ' },
+        { id: 'bound-speed', kind: 'reference', reference: { kind: 'parameter', paramId: 'second-speed', field: 'value' } },
+        { id: 'end', kind: 'text', text: '.' },
+      ] },
+    })
+    await page.goto(host.address)
+    const publications = await owner(page)
+    await publications.getByRole('button', { name: 'Опубликовать задачу', exact: true }).click()
+    const publish = await enterPublicSample(page, 'task')
+    await expect(publish.preview).toContainText(/Проверьте координату отметки\s*6\s*км/u)
+    await publish.consent.check()
+    await publish.submit.click()
+    const link = page.getByRole('textbox', { name: 'Ссылка на задачу', exact: true })
+    await expect(link).toHaveValue(/\?task=/)
+    const url = await link.inputValue()
+
+    await guest.goto(url)
+    const preview = guest.getByRole('region', { name: 'Предпросмотр задачи', exact: true })
+    await expect(preview).toContainText(/Проверьте координату отметки\s*6\s*км/u)
+    await expect(preview).not.toContainText(privateSample)
+    await screenshot(guest, 'after-linked-public-statement-preview')
+    await preview.getByRole('button', { name: 'Открыть копию', exact: true }).click()
+    const bound = guest.getByTestId('statement')
+    await expect(bound.locator('[data-reference-id="bound-mark"]')).toHaveText('6 км')
+    await expect(bound.locator('[data-reference-id="bound-speed"]')).toHaveAttribute('data-status', 'unknown')
+    expect((await readDraft(guest)).version).toBe(3)
+
+    await guest.getByRole('button', { name: 'Настроить сцену', exact: true }).click()
+    const settings = guest.getByRole('dialog', { name: 'Настроить сцену', exact: true })
+    await settings.getByRole('button', { name: 'Величины', exact: true }).click()
+    await settings.getByTestId('parameter-marker-m').getByRole('textbox', { name: 'Значение', exact: true }).fill('9')
+    await settings.getByRole('button', { name: 'Применить', exact: true }).click()
+    await expect(bound.locator('[data-reference-id="bound-mark"]')).toHaveText('9 км')
+    await expect(bound).not.toContainText(privateSample)
+    await screenshot(guest, 'after-linked-public-copy-edited')
+    await guest.goto(url)
+    await expect(preview).toContainText(/Проверьте координату отметки\s*6\s*км/u)
+    expect((await readDraft(guest)).lesson.parameters.find(parameter => parameter.id === 'marker-m')?.value).toBe('9')
+  } finally {
+    await guest.close()
+    await host.close()
+  }
+})

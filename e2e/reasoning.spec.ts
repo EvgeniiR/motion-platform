@@ -24,7 +24,9 @@ test('an edited work equality changes the positive solution independently of the
   await openBuiltIn(page, 'Время самостоятельной работы')
   const scene = page.getByTestId('scene-view')
   const answer = page.getByTestId('solver-answer')
-  await expect(scene).toBeHidden()
+  await expect(page.locator('[data-scene-basis="absolute"]')).toBeVisible()
+  await expect(scene.locator('[data-actor-id="alex"]')).toHaveAttribute('data-rate', '1/10')
+  await expect(scene.locator('[data-actor-id="nina"]')).toHaveAttribute('data-rate', '1/15')
   await page.getByRole('button', { name: 'Решение', exact: true }).click()
   const analysis = page.locator('section.wb-analysis')
   await expect(answer).toBeHidden()
@@ -48,14 +50,18 @@ test('an edited work equality changes the positive solution independently of the
   await editor.getByRole('button', { name: 'Применить', exact: true }).click()
   await expect(editor).toBeHidden()
   await expect(answer).toBeHidden()
-  await page.getByRole('button', { name: 'Показать пробную сцену', exact: true }).click()
-  await expect(page.getByTestId('illustration-mismatch')).toBeVisible()
+  await expect(page.locator('[data-scene-basis="absolute"]')).toBeVisible()
+  await expect(scene.locator('[data-actor-id="alex"]')).toHaveAttribute('data-rate', '1/15')
+  await expect(scene.locator('[data-actor-id="nina"]')).toHaveAttribute('data-rate', '1/20')
 
   // In six hours the two workers now complete 7/10 of the order.
-  // 6 × (1/15 + 1/20) = 7/10, while the scene still samples 10 hours.
+  // 6 × (1/15 + 1/20) = 7/10.
   await analysis.getByRole('button', { name: 'Показать ответ', exact: true }).click()
   await expect(answer).toContainText(/\b15\s*ч/u)
-  await capture(page, answer, 'inverse-updated-answer')
+  await capture(page, answer, 'after-inferred-work-updated-answer')
+  await page.getByRole('button', { name: 'Настроить сцену', exact: true }).click()
+  await editor.getByRole('button', { name: 'Величины', exact: true }).click()
+  await expect(editor.getByTestId('parameter-solo-time').getByRole('textbox', { name: 'Пробное значение для сцены' })).toHaveValue('10')
 })
 
 test.describe('touch proof controls', () => {

@@ -1,0 +1,130 @@
+import { expect, test, type Page } from '@playwright/test'
+import { join } from 'node:path'
+
+const qaDirectory = process.env.MOTION_QA_DIR
+
+async function capture(page: Page, name: string) {
+  if (qaDirectory) await page.screenshot({ path: join(qaDirectory, `after-${name}.png`), animations: 'disabled' })
+}
+
+function solveEntry(page: Page) {
+  return page.getByRole('button', { name: 'Разобрать задачу', exact: true })
+}
+
+test.use({ viewport: { width: 1440, height: 900 } })
+
+test('a fresh classroom sees the statement and can open the full automatic proof in one click', async ({ page }) => {
+  await page.goto('/motion/')
+  await expect(page.getByRole('heading', { name: 'Условие задачи', exact: true })).toBeInViewport()
+  await expect(solveEntry(page)).toBeInViewport({ ratio: 1 })
+  await expect(page.getByTestId('solver-answer')).toBeHidden()
+  await capture(page, 'statement-solver-desktop')
+
+  await solveEntry(page).click()
+  await expect(page.getByTestId('solver-answer')).toContainText(/90\s*мин.*18\s*км/u)
+  await expect(page.getByText('Относительная скорость', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Своё решение', exact: true })).toBeVisible()
+  await capture(page, 'solver-direct-proof-desktop')
+})
+
+test('the single library keeps platform tasks, teacher tasks and local copies in their own sections', async ({ page }) => {
+  await page.goto('/motion/')
+  const header = page.getByRole('banner')
+  await expect(header.getByRole('button', { name: 'Библиотека', exact: true })).toHaveCount(1)
+  await expect(header.getByRole('button', { name: 'Задачник', exact: true })).toHaveCount(0)
+  await expect(header.getByRole('button', { name: 'Аккаунт', exact: true })).toHaveCount(0)
+  await header.getByRole('button', { name: 'Библиотека', exact: true }).click()
+  const library = page.getByRole('dialog', { name: 'Библиотека', exact: true })
+  await library.getByRole('button', { name: 'Задачник', exact: true }).click()
+  await library.getByRole('button', { name: 'Готовые задачи', exact: true }).click()
+  const topic = library.getByRole('combobox', { name: 'Тема', exact: true })
+  const ready = library.getByRole('list', { name: 'Готовые задачи', exact: true })
+  for (const environment of ['road', 'river', 'lake', 'ring', 'clock', 'work', 'tank', 'rail']) {
+    await topic.selectOption(environment)
+    await expect.poll(() => ready.getByRole('button').count(), { message: environment }).toBeGreaterThanOrEqual(2)
+  }
+  await ready.getByRole('button', { name: 'Поезд у столба', exact: true }).click()
+  await capture(page, 'library-platform-rail-desktop')
+  await library.getByRole('button', { name: 'Открыть урок', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Поезд у столба', exact: true })).toBeVisible()
+
+  await header.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  const save = page.getByRole('dialog', { name: 'Сохранить урок', exact: true })
+  await save.getByRole('textbox', { name: 'Название версии', exact: true }).fill('Личная версия о столбе')
+  await save.getByRole('button', { name: 'Сохранить версию', exact: true }).click()
+  await header.getByRole('button', { name: 'Библиотека', exact: true }).click()
+  await library.getByRole('button', { name: 'Мои задачи', exact: true }).click()
+  await library.getByRole('button', { name: 'На устройстве', exact: true }).click()
+  const devices = library.getByRole('list', { name: 'Мои задачи на устройстве' })
+  await expect(devices.getByRole('button', { name: 'Личная версия о столбе', exact: true })).toBeVisible()
+  await library.getByRole('button', { name: 'Задачник', exact: true }).click()
+  await library.getByRole('button', { name: 'Задачи учителей', exact: true }).click()
+  await expect(library.getByRole('button', { name: 'Личная версия о столбе', exact: true })).toBeHidden()
+  await expect(library.getByRole('button', { name: 'Мои публикации', exact: true })).toBeVisible()
+  await capture(page, 'library-teachers-device-desktop')
+})
+
+test('authored wording keeps live generated and manually inserted references across edits and reopening', async ({ page }) => {
+  await page.goto('/motion/')
+  const statement = page.getByTestId('statement')
+  const edit = page.getByRole('button', { name: 'Редактировать условие', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Редактировать условие', exact: true })
+  const text = dialog.getByRole('textbox', { name: 'Текст условия', exact: true })
+  const introductoryText = 'Обсудите задачу в классе. '
+  await edit.click()
+  await text.press('Control+Home')
+  await page.keyboard.insertText(introductoryText)
+  await dialog.getByRole('button', { name: 'Применить', exact: true }).click()
+  await expect(statement).toContainText(introductoryText.trim())
+  await expect(page.getByText('Авторское условие', { exact: true })).toBeVisible()
+  const firstCoordinate = statement.locator('[data-reference-id]').filter({ hasText: /^6\s*км$/u }).first()
+  await expect(firstCoordinate).toBeVisible()
+  const coordinateId = await firstCoordinate.getAttribute('data-reference-id')
+  const coordinate = statement.locator(`[data-reference-id="${coordinateId}"]`)
+  await capture(page, 'statement-word-edit-keeps-references')
+
+  await edit.click()
+  await text.press('Control+End')
+  await page.keyboard.insertText(' Контрольная точка ')
+  await dialog.getByRole('combobox', { name: 'Значение из настроек', exact: true }).selectOption({ label: 'А — координата' })
+  await dialog.getByRole('button', { name: 'Вставить в текст', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Применить', exact: true }).click()
+  await expect(statement).toContainText(/Контрольная точка\s*0\s*км/u)
+
+  const settings = page.getByRole('dialog', { name: 'Настроить сцену', exact: true })
+  await page.getByRole('button', { name: 'Настроить сцену', exact: true }).click()
+  await settings.getByRole('button', { name: 'Величины', exact: true }).click()
+  await settings.getByTestId('parameter-marker-m').getByRole('textbox', { name: 'Значение', exact: true }).fill('9')
+  const secondSpeed = settings.getByTestId('parameter-second-speed')
+  await secondSpeed.getByRole('checkbox', { name: 'Дано в условии' }).uncheck()
+  await secondSpeed.getByRole('textbox', { name: 'Пробное значение для сцены' }).fill('987')
+  await settings.getByRole('button', { name: 'Отметки', exact: true }).click()
+  await settings.getByRole('group', { name: 'А', exact: true }).getByRole('button', { name: 'Удалить отметку', exact: true }).click()
+  await settings.getByRole('button', { name: 'Применить', exact: true }).click()
+  await expect(settings).toBeHidden()
+  await expect(coordinate).toHaveText(/9\s*км/u)
+  await expect(statement.locator('[data-status="unknown"]').first()).toBeVisible()
+  await expect(statement.locator('[data-status="missing"]').last()).toBeVisible()
+  await expect(statement).not.toContainText('987')
+  await capture(page, 'statement-updated-hidden-and-dangling')
+
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  const save = page.getByRole('dialog', { name: 'Сохранить урок', exact: true })
+  await save.getByRole('textbox', { name: 'Название версии', exact: true }).fill('Условие с живыми величинами')
+  await save.getByRole('button', { name: 'Сохранить версию', exact: true }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Библиотека', exact: true }).click()
+  const library = page.getByRole('dialog', { name: 'Библиотека', exact: true })
+  await library.getByRole('button', { name: 'Мои задачи', exact: true }).click()
+  await library.getByRole('button', { name: 'На устройстве', exact: true }).click()
+  await library.getByRole('button', { name: 'Условие с живыми величинами', exact: true }).click()
+  const preview = library.getByRole('region', { name: 'Предпросмотр урока' })
+  await expect(preview).toContainText(introductoryText.trim())
+  await expect(preview).toContainText(/9\s*км/u)
+  await expect(preview).toContainText('[ссылка недоступна]')
+  await library.getByRole('button', { name: 'Открыть урок', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Условие с живыми величинами', exact: true })).toBeVisible()
+  await expect(statement).toContainText(introductoryText.trim())
+  await expect(coordinate).toHaveText(/9\s*км/u)
+  await expect(statement.locator('[data-status="missing"]').last()).toBeVisible()
+})
