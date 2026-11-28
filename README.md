@@ -12,15 +12,16 @@ givens.
 
 Open the complete worked solution from the statement, or use **По шагам** to discuss
 one step at a time and reveal the answer when the class is ready. A step can take the scene
-to its exact time. Compare the table and graph where both methods are supported. Use **Вид** to choose a theme and reading size for the current device.
+to its exact time. Compare the table and graph where both methods are supported. Use **Вид**
+to choose a theme and reading size for the current device.
 The notebook stays editable throughout, including for questions beyond the solver's coverage.
 
-The app keeps a current draft and named versions in the browser. Built-in problems include a
-bicycle chase, water motion, numbered clock and circular encounters, train passage, a tank with
-changing flow and an inverse work-rate problem. On a host with the shared Math Platform account service, teachers can also save private
-lessons and a draft to their account. Teachers can preview and share a copy by link or publish
-a lesson to the taskbook. Removing a task from the taskbook preserves its original link and
-recipients' own copies.
+The app keeps a current draft and named versions in the browser. Personal lesson files can carry
+the editable scene and notebook to another device. Built-in problems cover route arrivals, path
+and separation, water motion, clocks and circular encounters, train passage, changing tank flow
+and inverse work rates. On a host with the shared Math Platform account service, teachers can
+save private lessons and a draft to their account. They can also share a copy by link or publish
+a lesson to the taskbook. Removing a task keeps its original link and recipients' copies available.
 
 ## Run locally
 

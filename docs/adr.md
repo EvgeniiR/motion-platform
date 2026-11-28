@@ -19,6 +19,14 @@ each subject.
 Both applications depend on the availability and compatibility of the shared sign-in service.
 Changes to sign-in return paths and to the common top bar need verification with both clients.
 
+The shared authentication service uses fixed subject identifiers when it builds email links
+and returns from a provider. Older email callers keep the stereometry destination by default.
+Motion renders its account forms on the same origin as its lessons and the shared session.
+A neutral account application would own these forms in one place and require a new deployable
+entry point with a validated return contract. Subject-specific forms keep the teacher in the
+lesson workflow and require both clients to verify their transitions when the shared contract
+changes.
+
 ## SVG and HTML for classroom scenes
 
 Use SVG for measured graphics and HTML for classroom controls, labels and tables. Keep
