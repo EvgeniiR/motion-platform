@@ -384,7 +384,7 @@ function CloudDialog({ document, onOpen, open, client, capabilities, onClose }:
                   <button type="button" disabled={busy} onClick={() => {
                     remember(account);
                     setError('');
-                  }}>Закрыть попытку</button>
+                  }}>Отменить эту попытку</button>
                 </div>
               </section>
             )}
