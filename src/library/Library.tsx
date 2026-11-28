@@ -263,7 +263,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   }
 
   const filePreview = preview && 'fromFile' in preview ? preview : undefined;
-  const savedPreview = preview && 'id' in preview ? preview : undefined;
+  const indexedPreview = preview && 'id' in preview ? preview : undefined;
 
   const cards = collection === 'built-in'
     ? ready.map((lesson) => ({ id: lesson.id, title: lesson.title, detail: environmentLabels[lesson.scene.environment], lesson }))
@@ -346,7 +346,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
                   <button
                     type="button"
                     aria-label={title}
-                    aria-pressed={savedPreview?.id === id}
+                    aria-pressed={indexedPreview?.id === id}
                     onClick={(event) => {
                       clearFileRead();
                       lastCard.current = event.currentTarget;
@@ -404,7 +404,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
               </div>
             )}
             {openError && <p className="lesson-library__notice" role="alert">{openError}</p>}
-            {savedPreview?.installed && <p className="lesson-file-status" role="status">{savedPreview.installed}</p>}
+            {indexedPreview?.installed && <p className="lesson-file-status" role="status">{indexedPreview.installed}</p>}
             <StatementPreview subject={preview.doc} className="lesson-library__statement" />
             {preview.doc.notes.length > 0 && (
               <p className="lesson-library__preview-notes">
@@ -414,18 +414,18 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
             {filePreview && <p className="lesson-file-hint">
               Записи тетради и пробные значения войдут в копию. Черновик останется открытым.
             </p>}
-            {collection === 'saved' && savedPreview && <LessonFileDownload key={savedPreview.id} doc={preview.doc} />}
-              {collection === 'built-in' && (
-                <div className="lesson-library__link">
-                  <p>По ссылке открывается готовый оригинал урока.</p>
-                  <LinkField
-                    key={preview.id}
-                    url={lessonLinkUrl('lesson', preview.id, window.location.origin)}
-                    label="Ссылка на готовый урок"
-                  />
-                </div>
-              )}
-        </section>}
+            {collection === 'saved' && indexedPreview && <LessonFileDownload key={indexedPreview.id} doc={preview.doc} />}
+            {collection === 'built-in' && indexedPreview && (
+              <div className="lesson-library__link">
+                <p>По ссылке открывается готовый оригинал урока.</p>
+                <LinkField
+                  key={indexedPreview.id}
+                  url={lessonLinkUrl('lesson', indexedPreview.id, window.location.origin)}
+                  label="Ссылка на готовый урок"
+                />
+              </div>
+            )}
+          </section>}
       </div>
       )}
       {showTeachers && (

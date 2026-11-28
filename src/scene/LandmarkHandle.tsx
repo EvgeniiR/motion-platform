@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent } from 'react'
+import { useEffect, useRef, type PointerEvent } from 'react'
 import type { Rational } from '../domain/rational'
 import { dragIncrement, dragPosition } from './landmarkEditing'
 
@@ -19,6 +19,18 @@ interface HandleProps {
 
 export function LandmarkHandle({id, label, left, y, width, svgWidth, labelScale = 1, origin, scale, min, max, editable, controls}: HandleProps) {
   const gesture = useRef<{pointer: number; start: number; moved: boolean; scale: Rational; step: Rational} | null>(null)
+  const handle = useRef<SVGGElement>(null)
+  useEffect(() => {
+    const node = handle.current
+    if (!editable || !node) return
+    // A landmark drag owns this touch. Letting Chrome finish it as a pan can
+    // suppress the next button's native click, even when that button is visible.
+    function keepDragInScene(event: TouchEvent) {
+      if (gesture.current?.moved && event.touches.length === 1 && event.cancelable) event.preventDefault()
+    }
+    node.addEventListener('touchmove', keepDragInScene, {passive:false})
+    return () => node.removeEventListener('touchmove', keepDragInScene)
+  }, [editable])
   function position(e: PointerEvent<SVGGElement>) {
     const drag = gesture.current
     if (!drag || drag.pointer !== e.pointerId) return
@@ -30,7 +42,7 @@ export function LandmarkHandle({id, label, left, y, width, svgWidth, labelScale 
     if (gesture.current) controls.select(id)
     gesture.current = null
   }
-  return <g className="mp-mark-handle" data-landmark-id={id} aria-label={'Отметка ' + label} role="button" tabIndex={0}
+  return <g ref={handle} className="mp-mark-handle" data-landmark-id={id} aria-label={'Отметка ' + label} role="button" tabIndex={0}
     aria-pressed={controls.selected === id} onClick={e => { if (e.detail === 0) controls.select(id, true) }}
     onPointerDown={e => {
       if (!e.isPrimary || e.button !== 0) return
