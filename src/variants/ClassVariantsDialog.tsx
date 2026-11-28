@@ -156,6 +156,7 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
   const [expanded, setExpanded] = useState<number>()
   const [target, setTarget] = useState<number | 'count' | 'excluded'>()
   const countInput = useRef<HTMLInputElement>(null)
+  const sceneFallbackButton = useRef<HTMLButtonElement>(null)
   const excludedSummary = useRef<HTMLElement>(null)
   const printHeading = useRef<HTMLHeadingElement>(null)
   const printOptions = useRef<HTMLButtonElement>(null)
@@ -167,6 +168,8 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
   const set = current?.set
   const found = current?.entries.length ?? 0
   const shortfall = set ? variantShortfall(set) : 0
+  const authored = doc.statement !== undefined || doc.statementOverride !== undefined
+  const fallback = authored && !wb.sceneMode && (view.kind === 'unavailable' || view.kind === 'stale' || shortfall > 0)
   const blocked = !!work || !!partial
   const canPrint = !blocked && !adding && !!set && wb.count === set.count && found >= variantCount.min
   const plan = useMemo(() => set ? cardPlan(set) : [], [set])
@@ -187,7 +190,7 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
     if (target === undefined || work || partial) return
     const control = target === 'count' ? countInput.current :
       target === 'excluded' ? excludedSummary.current : rows.current.get(target)
-    const next = control ?? addButton.current ?? countInput.current
+    const next = control ?? addButton.current ?? countInput.current ?? sceneFallbackButton.current
     next?.focus()
     setTarget(undefined)
   }, [target,work,partial])
@@ -203,6 +206,7 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
         <span>Исходная задача <strong>{doc.lesson.title}</strong></span>
         <button type="button" className="wb-text" onClick={() => { wb.preserve(); onEditSource() }} disabled={blocked || adding}>Изменить исходные данные</button>
       </div>}
+      {!printing && wb.sceneMode && <p className="cv-source-mode">Карточки составлены по данным сцены. Авторское условие сохранено в исходной задаче.</p>}
       {!printing && view.kind !== 'unavailable' && view.kind !== 'check-error' && <form className="cv-count" noValidate
         onSubmit={event => {
           event.preventDefault()
@@ -238,6 +242,13 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
         <strong>{view.kind === 'stale' ? 'Набор устарел' : view.kind === 'unavailable' ? 'Подбор недоступен' : 'Проверка не завершилась'}</strong>
         <p>{view.message}</p>
         {view.kind === 'check-error' && <button type="button" className="wb-secondary" onClick={wb.recheck}>Повторить проверку</button>}
+      </div>}
+      {!printing && fallback && <div className="cv-scene-fallback">
+        <p>Можно попробовать подобрать карточки по данным сцены. Авторский текст сохранится в исходной задаче.</p>
+        <button ref={sceneFallbackButton} type="button" className="wb-secondary" disabled={blocked || adding} onClick={() => {
+          wb.prepareScene()
+          setTarget('count')
+        }}>Подготовить по сцене</button>
       </div>}
       {wb.error && <p className="cv-error" role="alert">{wb.error}</p>}
       {wb.saveError && <p className="cv-error" role="alert">Набор остался в этой вкладке. {wb.saveError}</p>}
@@ -289,6 +300,7 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
 
       {printing && set && <>
         <h3 ref={printHeading} className="cv-print-title" tabIndex={-1}>Настройки печати</h3>
+        {wb.sceneMode && <p className="cv-source-mode">В карточках используется условие, составленное по данным сцены.</p>}
         <PrintOptions settings={set} change={wb.changeSettings}/>
         {shortfall > 0 && <div className="cv-repeat">
           <p>Проверено {found} из {set.count}. {set.repeat ? 'В комплект входят повторные карточки с теми же номерами.' : 'Будут напечатаны доступные карточки.'}</p>

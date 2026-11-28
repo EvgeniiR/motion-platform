@@ -4,7 +4,7 @@ import type { LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { runVariants, type CheckedVariant, type VariantProgress, type VariantRequest, type VariantResult } from './engine'
 import {
-  defaultVariantSettings, excludedVariantValues, newVariantSet, removeVariant, replaceVariant, restoreExcludedVariant,
+  defaultVariantSettings, excludedVariantValues, isSceneVariantBasis, newVariantSet, removeVariant, replaceVariant, restoreExcludedVariant,
   variantBasis, variantCount, variantValuesKey, withTeacherVariant, withVariantCount, withVariantSettings,
   type ClassVariantSet, type StoredVariant, type VariantSettings, type VariantValues,
 } from './model'
@@ -31,9 +31,12 @@ function invalidRows(result: VariantResult) {
 
 function ready(set: ClassVariantSet, candidates: readonly CheckedVariant[]): Ready {
   const checked = new Map(candidates.map(entry => [variantValuesKey(entry.values), entry]))
-  const entries = set.variants.map(row => checked.get(variantValuesKey(row.values)))
-  if (entries.some(entry => !entry)) throw new Error('Variant set requires a checked entry for each row')
-  return {kind:'ready',set,entries:entries as CheckedVariant[]}
+  const entries = set.variants.map(row => {
+    const entry = checked.get(variantValuesKey(row.values))
+    if (!entry) throw new Error('Variant set requires a checked entry for each row')
+    return entry
+  })
+  return {kind:'ready',set,entries}
 }
 
 function stored({values, source}: CheckedVariant): StoredVariant {
@@ -47,8 +50,12 @@ function parseCount(text: string) {
 
 export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProps) {
   const {lesson, statement, statementOverride} = doc
-  const basis = useMemo(() => variantBasis({lesson,statement,statementOverride}), [lesson,statement,statementOverride])
-  const [view, setView] = useState<View>(() => doc.classVariants && doc.classVariants.basis !== basis
+  const authoredBasis = useMemo(() => variantBasis({lesson,statement,statementOverride}), [lesson,statement,statementOverride])
+  const sceneBasis = useMemo(() => variantBasis({lesson}, 'scene'), [lesson])
+  function matchesSource(set: ClassVariantSet) {
+    return set.basis === (isSceneVariantBasis(set.basis) ? sceneBasis : authoredBasis)
+  }
+  const [view, setView] = useState<View>(() => doc.classVariants && !matchesSource(doc.classVariants)
     ? {kind:'stale',message:staleSource} : empty)
   const [countText, setCountText] = useState(String(doc.classVariants?.count ?? defaultVariantSettings.count))
   const [work, setWork] = useState<Work>()
@@ -60,6 +67,7 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
   const running = useRef<AbortController | undefined>(undefined)
   const count = parseCount(countText)
   const current = view.kind === 'ready' ? view : undefined
+  const sceneMode = isSceneVariantBasis(current?.set.basis ?? doc.classVariants?.basis ?? '')
 
   function save(set: ClassVariantSet | undefined) {
     setSaveError(onStore(set) ?? '')
@@ -86,14 +94,15 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
     save(undo.saved)
   }
 
-  function execute(request: VariantRequest, status: Work, accept: (result: VariantResult) => void, fail = () => setError(checkFailed)) {
+  function execute(request: VariantRequest, status: Work, accept: (result: VariantResult) => void,
+    {fail = () => setError(checkFailed), byScene = sceneMode}: {fail?: () => void; byScene?: boolean} = {}) {
     if (running.current) return
     const controller = new AbortController()
     running.current = controller
     setWork(status)
     setNotice('')
     setError('')
-    void runVariants(doc, request, {signal:controller.signal, onProgress: progress => {
+    void runVariants(byScene ? {lesson} : doc, request, {signal:controller.signal, onProgress: progress => {
       if (running.current !== controller || controller.signal.aborted) return
       setWork({...status,progress})
     }}).then(result => {
@@ -128,7 +137,7 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
 
   function searchResult(result: VariantResult, apply: () => void) {
     if (result.invalid.length) {
-      setView({kind:'stale',message:invalidRows(result)})
+      setView({kind:'stale',message:staleRows})
     } else if (result.status === 'cancelled') {
       keepOnStop(result, apply)
     } else if (result.status === 'ok' || result.status === 'short') {
@@ -139,25 +148,31 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
     }
   }
 
-  function searchFresh(target: number, recalculation: boolean) {
+  function searchFresh(target: number, recalculation: boolean, byScene = sceneMode) {
     execute({kind:'search',count:target}, {title:'Подбираем варианты',total:target}, result => {
       if (result.status === 'unavailable') {
         const message = result.message || 'Для этого условия подбор вариантов недоступен.'
-        setView(recalculation ? {kind:'stale',message} : {kind:'unavailable',message})
+        if (current) setError(message)
+        else setView(recalculation ? {kind:'stale',message} : {kind:'unavailable',message})
         return
       }
       searchResult(result, () => {
-        const choices = doc.classVariants ?? defaultVariantSettings
+        const choices = current?.set ?? doc.classVariants ?? defaultVariantSettings
+        const basis = byScene ? sceneBasis : authoredBasis
         const set = newVariantSet(basis, {...choices,count:target}, result.added.map(stored))
         const next = ready(set, result.added)
         if (recalculation || result.status === 'cancelled') commit(next)
         else show(next)
       })
-    })
+    }, {byScene})
+  }
+
+  function prepareScene() {
+    searchFresh(count ?? doc.classVariants?.count ?? defaultVariantSettings.count, !!(doc.classVariants || current), true)
   }
 
   function checkSaved(set: ClassVariantSet) {
-    if (set.basis !== basis) {
+    if (!matchesSource(set)) {
       setView({kind:'stale',message:staleSource})
       return
     }
@@ -167,7 +182,7 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
       } else {
         show(ready(set, result.entries))
       }
-    }, () => setView({kind:'check-error',message:checkFailed}))
+    }, {fail:() => setView({kind:'check-error',message:checkFailed}),byScene:isSceneVariantBasis(set.basis)})
   }
 
   const initialize = useEffectEvent(() => {
@@ -181,7 +196,7 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
       running.current = undefined
       operation?.abort()
     }
-  }, [basis])
+  }, [authoredBasis,sceneBasis])
 
   function applyCount() {
     if (count === undefined) return
@@ -239,7 +254,7 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
         return
       }
       accept(result.status === 'ok' ? result.added[0] : undefined, result.message || checkFailed)
-    }, () => accept(undefined, checkFailed))
+    }, {fail:() => accept(undefined, checkFailed)})
   }
 
   function addTeacher(entry: CheckedVariant) {
@@ -278,7 +293,7 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
   }
 
   return {
-    view, current, countText, count, work, partial, notice, error, saveError, canUndo:!!undo,
+    view, current, countText, count, sceneMode, prepareScene, work, partial, notice, error, saveError, canUndo:!!undo,
     preserve, setCountText, applyCount, settlePartial, stop, undoChange, replace, remove, restoreExcluded,
     checkTeacher, addTeacher, changeSettings, open, print, recheck: () => doc.classVariants && checkSaved(doc.classVariants),
   }

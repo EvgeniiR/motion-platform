@@ -239,7 +239,7 @@ export default function App() {
         <button className="wb-secondary" onClick={() => setModal({kind:'settings'})}><Icon name="sliders"/>Настроить сцену</button>
       </div></div>
       <Workspace key={epoch} doc={doc} paused={!!modal} editActor={editActor} editSource={destination => setModal({kind:'settings',destination})} editValues={parameter => setModal({kind:'settings',section:'Величины',parameter})}
-        editStatement={() => setModal({kind:'statement'})} openVariants={event => {
+        editStatement={() => setModal({kind:'statement'})} openVariants={modal?.kind === 'handout' ? undefined : event => {
           variantTrigger.current = event.currentTarget
           setModal({kind:'variants'})
         }} changeNotes={notes => commit({...doc,notes})} changeObservations={observations} changeLesson={(lesson,message) => {
@@ -280,8 +280,10 @@ export default function App() {
       }}/>}
     {modal?.kind === 'variants' && <ClassVariantsDialog doc={doc} onClose={closeVariants}
       onEditSource={() => setModal({kind:'settings',fromVariants:true})}
-      onOpen={(lesson,classVariants,number) => installLesson(
-        openVariantDocument(doc,{...lesson,title:`${lesson.title} — вариант № ${number}`}),{...doc,classVariants})}
+      onOpen={(lesson,classVariants,number) => {
+        const source = {...doc,classVariants}
+        installLesson(openVariantDocument(source,{...lesson,title:`${lesson.title} — вариант № ${number}`}),source)
+      }}
       onStore={classVariants => {
         const next = {...doc}
         if (classVariants) next.classVariants = classVariants

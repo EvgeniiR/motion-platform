@@ -47,6 +47,34 @@
   overflow-wrap: anywhere;
 }
 
+.cv-source-mode,
+.cv-scene-fallback {
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+.cv-source-mode {
+  color: var(--muted);
+  margin-block: 9px;
+}
+
+.cv-scene-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 13px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.cv-scene-fallback p {
+  flex: 1 1 230px;
+  margin: 0;
+}
+
 .cv-count {
   padding-block: 13px;
 }
