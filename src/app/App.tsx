@@ -5,16 +5,23 @@ import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { describeDomainError } from '../domain/validation'
 import Library from '../library/Library'
-import { readDraft, saveLesson, writeDraft, type LessonDocument } from '../library/storage'
+import { isOriginalBuiltin, parseBuiltinLink, type BuiltinLink } from '../library/builtinLinks'
+import { readDraft, replaceDraft, saveLesson, writeDraft, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { Field, TextField } from './Fields'
 import { blankLesson, Settings } from './Settings'
 import { Workspace } from './Workspace'
 import { environmentLabels } from './labels'
+import { readLessonLink, withoutLessonLink } from './lessonLinks'
 import { Brand, Dialog, Icon } from './ui'
 import './workbench.css'
 
-type Modal = { kind: 'library' | 'save' | 'statement' } | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; fresh?: Lesson }
+type Modal = { kind: 'library'; link?: BuiltinLink } | { kind: 'save' | 'statement' } | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; fresh?: Lesson }
+
+function libraryFromLink(url: URL): Modal | undefined {
+  const link = parseBuiltinLink(url, catalog)
+  return link && {kind:'library', link}
+}
 
 function initialDocument() {
   const initial: LessonDocument = {version:2, lesson:catalog[0], notes:[]}
@@ -31,11 +38,24 @@ export default function App() {
   const [saved,setSaved] = useState(initial.saved)
   const [issue,setIssue] = useState(initial.error)
   const [epoch,setEpoch] = useState(0)
-  const [modal,setModal] = useState<Modal>()
+  const [modal,setModal] = useState<Modal | undefined>(() => libraryFromLink(new URL(window.location.href)))
   const [message,setMessage] = useState('')
   const [undo,setUndo] = useState<Lesson>()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => {
+    function navigate() {
+      const url = new URL(window.location.href)
+      const linked = libraryFromLink(url)
+      setModal(current => {
+        if (linked) return linked
+        if (readLessonLink(url) || (current?.kind === 'library' && current.link)) return undefined
+        return current
+      })
+    }
+    window.addEventListener('popstate', navigate)
+    return () => window.removeEventListener('popstate', navigate)
+  }, [])
   const notify = useCallback((text: string) => {
     clearTimeout(timer.current)
     setMessage(text)
@@ -46,14 +66,39 @@ export default function App() {
     try { writeDraft(next); setSaved(true); setIssue('') }
     catch (err) { setSaved(false); setIssue(storageErrorMessage(err)) }
   }
+  function resetWorkspace() {
+    setEpoch(n => n+1)
+    setUndo(undefined)
+  }
+  function closeLibrary() {
+    const url = new URL(window.location.href)
+    if (modal?.kind === 'library' && modal.link && readLessonLink(url)?.kind === 'lesson') {
+      window.history.replaceState(window.history.state, '', withoutLessonLink(url))
+    }
+    setModal(undefined)
+  }
   function open(next: LessonDocument) {
     try {
       compileScene(next.lesson)
       commit(next)
-      setEpoch(n => n+1)
-      setUndo(undefined)
+      resetWorkspace()
       setModal(undefined)
     } catch (err) { setIssue(describeDomainError(err)); setModal(undefined) }
+  }
+  function openFromLibrary(next: LessonDocument, source: 'built-in' | 'saved') {
+    if (source === 'built-in') {
+      compileScene(next.lesson)
+      const previous = isOriginalBuiltin(doc, catalog) ? undefined : doc
+      const archived = replaceDraft(next, previous)
+      setDoc(next)
+      setSaved(true)
+      setIssue('')
+      resetWorkspace()
+      if (archived) notify('Предыдущий урок доступен в разделе «Мои уроки»')
+    } else {
+      open(next)
+    }
+    closeLibrary()
   }
   const editActor = useCallback((actor:string) => setModal({kind:'settings', actor}), [])
   function commitLesson(lesson: Lesson) {
@@ -103,7 +148,9 @@ export default function App() {
         {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify('Изменение сцены отменено') }}><Icon name="undo" size={15}/>Отменить изменение сцены</button>}
       </footer>
     </main>
-    {modal?.kind === 'library' && <Library catalog={catalog} onOpen={open} onClose={() => setModal(undefined)}/>}
+    {modal?.kind === 'library' && <Library
+      key={modal.link?.kind === 'found' ? modal.link.lesson.id : modal.link?.kind ?? 'library'}
+      catalog={catalog} initialLink={modal.link} onOpen={openFromLibrary} onClose={closeLibrary}/>}
     {modal?.kind === 'settings' && <Settings lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter}
       onApply={applyLesson} onClose={() => setModal(undefined)}/>}
     {modal?.kind === 'save' && <SaveDialog doc={doc} onClose={() => setModal(undefined)} onSaved={() => { setModal(undefined); notify('Версия добавлена в библиотеку') }}/>}

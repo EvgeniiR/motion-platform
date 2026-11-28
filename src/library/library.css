@@ -256,3 +256,15 @@
     background: var(--surface, #fffefa);
   }
 }
+
+.lesson-library__link {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line, #d9ded6);
+  font-size: 0.9rem;
+}
+
+.lesson-library__link > p {
+  margin: 0 0 8px;
+  color: var(--muted, #536865);
+}

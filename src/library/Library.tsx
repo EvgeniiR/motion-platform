@@ -1,14 +1,19 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { lessonLinkUrl } from '../app/lessonLinks';
 import type { Lesson } from '../domain/model';
+import { describeDomainError, DomainError } from '../domain/validation';
 import { generateStatement } from '../content/catalog';
 import { environmentLabels } from '../app/labels';
 import { listLessons, loadLesson, SAVED_LESSON_PREFIX, type LessonDocument } from './storage';
+import LinkField from '../taskbook/LinkField';
+import type { BuiltinLink } from './builtinLinks';
 import { storageErrorMessage } from './storageMessages';
 import './library.css';
 
 interface LibraryProps {
   catalog: readonly Lesson[];
-  onOpen: (doc: LessonDocument) => void;
+  initialLink?: BuiltinLink;
+  onOpen: (doc: LessonDocument, source: 'built-in' | 'saved') => void;
   onClose: () => void;
 }
 
@@ -16,6 +21,10 @@ interface LibraryListing {
   lessons: ReturnType<typeof listLessons>;
   unreadable: number;
   error?: string;
+}
+
+function previewBuiltin(lesson: Lesson): { id: string; doc: LessonDocument } {
+  return { id: lesson.id, doc: { version: 2, lesson, notes: [] } };
 }
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
@@ -39,15 +48,20 @@ function readListing(): LibraryListing {
   }
 }
 
-export default function Library({ catalog, onOpen, onClose }: LibraryProps) {
+export default function Library({ catalog, initialLink, onOpen, onClose }: LibraryProps) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const lastCard = useRef<HTMLButtonElement>(null);
   const [collection, setCollection] = useState<'built-in' | 'saved'>('built-in');
   const [listing, setListing] = useState(readListing);
-  const [preview, setPreview] = useState<{ id: string; doc: LessonDocument }>();
-  const [previewError, setPreviewError] = useState<string>();
+  const [preview, setPreview] = useState<{ id: string; doc: LessonDocument } | undefined>(
+    () => initialLink?.kind === 'found' ? previewBuiltin(initialLink.lesson) : undefined,
+  );
+  const [previewError, setPreviewError] = useState<string | undefined>(
+    () => initialLink?.kind === 'invalid' ? 'Эта ссылка на готовый урок недействительна.' : undefined,
+  );
+  const [openError, setOpenError] = useState<string>();
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -78,6 +92,7 @@ export default function Library({ catalog, onOpen, onClose }: LibraryProps) {
     setCollection(next);
     setPreview(undefined);
     setPreviewError(undefined);
+    setOpenError(undefined);
     if (next === 'saved') setListing(readListing());
   }
 
@@ -96,6 +111,15 @@ export default function Library({ catalog, onOpen, onClose }: LibraryProps) {
       setPreview(undefined);
       setPreviewError(storageErrorMessage(error));
       setListing(readListing());
+    }
+  }
+
+  function openPreview(doc: LessonDocument) {
+    setOpenError(undefined);
+    try {
+      onOpen(structuredClone(doc), collection);
+    } catch (error) {
+      setOpenError(error instanceof DomainError ? describeDomainError(error) : storageErrorMessage(error));
     }
   }
 
@@ -147,8 +171,10 @@ export default function Library({ catalog, onOpen, onClose }: LibraryProps) {
                     aria-pressed={preview?.id === id}
                     onClick={(event) => {
                       lastCard.current = event.currentTarget;
+                      setOpenError(undefined);
                       if (lesson) {
-                        setPreview({ id, doc: { version: 1, lesson, notes: [] } });
+                        setPreviewError(undefined);
+                        setPreview(previewBuiltin(lesson));
                       } else {
                         previewSaved(id);
                       }
@@ -168,7 +194,7 @@ export default function Library({ catalog, onOpen, onClose }: LibraryProps) {
         <section className="lesson-library__preview" aria-label="Предпросмотр урока">
           {preview ? (
             <>
-              <button className="lesson-library__back" type="button" onClick={() => setPreview(undefined)}>
+              <button className="lesson-library__back" type="button" onClick={() => { setPreview(undefined); setOpenError(undefined); }}>
                 <span aria-hidden="true">←</span> Назад к списку
               </button>
               <p className="lesson-library__preview-topic">{environmentLabels[preview.doc.lesson.scene.environment]}</p>
@@ -181,13 +207,24 @@ export default function Library({ catalog, onOpen, onClose }: LibraryProps) {
                   {preview.doc.notes.length} {noteLabels[plural.select(preview.doc.notes.length)]}
                 </p>
               )}
+              {openError && <p className="lesson-library__notice" role="alert">{openError}</p>}
               <button
                 className="lesson-library__open"
                 type="button"
-                onClick={() => onOpen(structuredClone(preview.doc))}
+                onClick={() => openPreview(preview.doc)}
               >
                 Открыть урок <span aria-hidden="true">→</span>
               </button>
+              {collection === 'built-in' && (
+                <div className="lesson-library__link">
+                  <p>По ссылке открывается готовый оригинал урока.</p>
+                  <LinkField
+                    key={preview.id}
+                    url={lessonLinkUrl('lesson', preview.id, window.location.origin)}
+                    label="Ссылка на готовый урок"
+                  />
+                </div>
+              )}
             </>
           ) : (
             <p className="lesson-library__empty">Выберите урок, чтобы прочитать условие.</p>

@@ -6,6 +6,7 @@ import {
   listLessons,
   loadLesson,
   readDraft,
+  replaceDraft,
   saveLesson,
   writeDraft,
 } from './storage';
@@ -173,6 +174,97 @@ describe('named lessons', () => {
     expect(() => loadLesson('future')).toThrow('unreadable-lesson');
     expect(loadLesson('missing')).toBeUndefined();
     expect(storage.getItem(key)).toBe(original);
+  });
+});
+
+describe('opening another built-in lesson', () => {
+  it('archives an older draft with authored text and reuses an identical named copy on later switches', () => {
+    const previous: LessonDocument = { ...document('My lesson'), version: 1 };
+    const next = document('Different lesson');
+    storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(previous));
+    const current = readDraft()!;
+    expect(replaceDraft(next, current)).toBe(true);
+    const [archive] = listLessons();
+    expect(loadLesson(archive.id)).toEqual({ ...previous, version: 2 });
+    expect(readDraft()).toEqual(next);
+    const { title, ...lesson } = current.lesson;
+    const reordered = { ...current, lesson: { title, ...lesson } };
+    writeDraft(reordered);
+    expect(replaceDraft(next, reordered)).toBe(true);
+    expect(listLessons()).toEqual([archive]);
+    expect(replaceDraft(next, next)).toBe(false);
+    expect(listLessons()).toEqual([archive]);
+  });
+
+  it('leaves a pristine draft without a new library copy', () => {
+    writeDraft(document());
+    const next = document('Different lesson');
+    expect(replaceDraft(next)).toBe(false);
+    expect(readDraft()).toEqual(next);
+    expect(listLessons()).toEqual([]);
+  });
+
+  it('preserves the draft if the library copy cannot be saved', () => {
+    const previous = document();
+    writeDraft(previous);
+    const write = storage.setItem.bind(storage);
+    vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+      if (key.startsWith(SAVED_LESSON_PREFIX)) throw new DOMException('Storage quota reached', 'QuotaExceededError');
+      write(key, value);
+    });
+    expect(() => replaceDraft(document('Different lesson'), previous)).toThrow('full');
+    expect(readDraft()).toEqual(previous);
+    expect(listLessons()).toEqual([]);
+  });
+
+  it('discards a redundant temporary copy after a draft write failure', () => {
+    const previous = document();
+    writeDraft(previous);
+    const write = storage.setItem.bind(storage);
+    vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+      if (key === DRAFT_STORAGE_KEY) throw new DOMException('Storage quota reached', 'QuotaExceededError');
+      write(key, value);
+    });
+    expect(() => replaceDraft(document('Different lesson'), previous)).toThrow('full');
+    expect(readDraft()).toEqual(previous);
+    expect(listLessons()).toEqual([]);
+  });
+
+  it('retains the only copy of unsaved edits when the replacement fails', () => {
+    const stored = document('Older draft');
+    const previous = document('Unsaved edits');
+    writeDraft(stored);
+    const write = storage.setItem.bind(storage);
+    vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+      if (key === DRAFT_STORAGE_KEY) throw new DOMException('Storage quota reached', 'QuotaExceededError');
+      write(key, value);
+    });
+    expect(() => replaceDraft(document('Different lesson'), previous)).toThrow('full');
+    expect(readDraft()).toEqual(stored);
+    const [archive] = listLessons();
+    expect(loadLesson(archive.id)).toEqual(previous);
+    vi.restoreAllMocks();
+    expect(replaceDraft(document('Different lesson'), previous)).toBe(true);
+    expect(listLessons()).toEqual([archive]);
+  });
+
+  it.each(['{ damage', JSON.stringify({...document(), version: 3})])(
+    'leaves an unreadable old draft unchanged instead of replacing it', (raw) => {
+      storage.setItem(DRAFT_STORAGE_KEY, raw);
+      expect(() => replaceDraft(document('Different lesson'))).toThrow('unreadable-draft');
+      expect(storage.getItem(DRAFT_STORAGE_KEY)).toBe(raw);
+      expect(listLessons()).toEqual([]);
+    },
+  );
+
+  it('detects a concurrent draft change before adding a library copy', () => {
+    const previous = document();
+    writeDraft(previous);
+    const other = document('Draft changed in another tab');
+    storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(other));
+    expect(() => replaceDraft(document('Different lesson'), previous)).toThrow('draft-changed');
+    expect(readDraft()).toEqual(other);
+    expect(listLessons()).toEqual([]);
   });
 });
 
