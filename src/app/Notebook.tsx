@@ -10,13 +10,17 @@ import { SolutionMethods } from './SolutionMethods'
 
 type Result = ReturnType<typeof solve>
 
-export function useAutomaticSolution(lesson: Lesson) {
+export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
   const [disclosure, setDisclosure] = useState<{lesson: Lesson; result: Result; detailed: boolean; revision: number}>()
   const visible = disclosure?.lesson === lesson ? disclosure : undefined
   function reveal(detailed: boolean) {
     setDisclosure({lesson, result: visible?.result ?? solve(lesson), detailed, revision: (visible?.revision ?? 0) + 1})
   }
-  return { visible, reveal, hide: () => setDisclosure(undefined) }
+  function hide() {
+    setDisclosure(undefined)
+    closeReplay()
+  }
+  return { visible, reveal, hide }
 }
 
 export function Notebook({lesson, notes, update, currentTime, seek, events, custom, automatic, canSeekProof, onReplayProof, headingRef}: {

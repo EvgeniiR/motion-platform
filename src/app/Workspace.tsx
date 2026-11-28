@@ -107,7 +107,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   const notebookEvents = useMemo(() => basis === 'absolute'
     ? events.filter(event => event.time.cmp(lesson.scene.duration) <= 0) : undefined, [basis, events, lesson.scene.duration])
   const canSeekProof = basis === 'absolute' || relative
-  const automatic = useAutomaticSolution(lesson)
+  const automatic = useAutomaticSolution(lesson, playback.reset)
   const inferred = automatic.visible && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
     ? proof.inferred : undefined
   const analysisHeading = useRef<HTMLHeadingElement>(null)
