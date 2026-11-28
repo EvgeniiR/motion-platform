@@ -124,11 +124,11 @@ describe('individual checked problems', () => {
     expect((await runVariants(fixed, {kind:'search', count:4})).status).toBe('short')
   })
 
-  it('keeps handwritten wording on a linked card and rejects missing premises and static text', async () => {
+  it('keeps formatting on a verified linked card and rejects missing or swapped premises and static text', async () => {
     const doc = subject('cyclist-pursuit')
-    doc.statement = {version:1, nodes:[{id:'intro',kind:'text',text:'Обсудим на доске. '}, ...generatedStatementNodes(doc.lesson)]}
+    doc.statement = {version:1, nodes:[{id:'layout',kind:'text',text:'\n\n'}, ...generatedStatementNodes(doc.lesson)]}
     const own = await runVariants(doc, {kind:'teacher',values:{'parameter:marker-m':'25/7'}})
-    expect(own.added[0]?.statement, own.message).toContain('Обсудим на доске.')
+    expect(own.added[0]?.statement, own.message).toMatch(/^\n\n/u)
     expect(own.added[0].statement).toContain('25/7')
     const rateNodes = doc.statement.nodes.filter(n => n.kind === 'reference' && n.reference.kind === 'stage' && n.reference.field === 'rate')
     const [a,b] = rateNodes
@@ -142,6 +142,21 @@ describe('individual checked problems', () => {
     delete doc.statement
     doc.statementOverride = 'Велосипедист едет 12 км/ч.'
     expect((await runVariants(doc, {kind:'search',count:4})).status).toBe('unavailable')
+  })
+
+  it('requires a deliberate scene-only input when arbitrary author framing or added premises cannot be verified', async () => {
+    const doc = subject('cyclist-pursuit')
+    const nodes = generatedStatementNodes(doc.lesson)
+    const request = {kind:'teacher', values:{'parameter:marker-m':'8'}} as const
+    for (const text of [' Для 8 класса.', ' Обсудим на доске.', ' Первый велосипедист едет 0 км/ч.',
+      ' Первый велосипедист стоит.', ' Второй не едет.', ' Его скорость равна нулю.']) {
+      doc.statement = {version:1, nodes:[...nodes, {id:'extra',kind:'text',text}]}
+      expect((await runVariants(doc, request)).status).toBe('unavailable')
+    }
+    const sceneOnly = await runVariants({lesson:doc.lesson}, request)
+    expect(sceneOnly.added[0]?.answer).toBe('120 мин от начала, на отметке 24 км')
+    expect(sceneOnly.added[0]?.statement).not.toContain('равна нулю')
+    expect(doc.statement?.nodes.at(-1)).toMatchObject({text:' Его скорость равна нулю.'})
   })
 
   it('stores only edited numbers even when a large lesson has more than 64 sources', async () => {

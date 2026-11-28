@@ -171,17 +171,12 @@ function inspectStatement(doc:StatementSource) {
   if (rendered.mode === 'plain') throw new Error('Числа в текстовом условии не связаны с задачей. Верните автоматическое условие или добавьте связанные поля.')
   if (rendered.missing) throw new Error('Исправьте отсутствующие ссылки в авторском условии.')
   if (doc.statement) {
-    // A set of references alone cannot certify the printed problem: placing
-    // the slower rider's speed in the pursuer's sentence reverses the result.
-    // Preserve the author's framing around an intact, freshly resolved task.
-    const core = normalizeCondition(generateStatement(doc.lesson))
-    const authored = normalizeCondition(rendered.text)
-    const offset = authored.indexOf(core)
-    const before = offset < 0 ? '' : authored.slice(0, offset).trim()
-    const after = offset < 0 ? '' : authored.slice(offset + core.length).trim()
-    if (offset < 0 || !doc.statement.nodes.some(n => n.kind === 'reference') ||
-        (before && !/[.!?:»)]$/u.test(before)) || /[=<>?]/u.test(before + after)) {
-      throw new Error('Не удалось подтвердить смысл авторского условия. Верните связанные фразы исходной задачи. Вступление можно оставить.')
+    // Exact agreement is checked again with each substitution. A roster of
+    // references cannot tell whether a rider's speed was put in another
+    // rider's sentence or an independent unbound condition was appended.
+    if (!doc.statement.nodes.some(n => n.kind === 'reference') ||
+        normalizeCondition(rendered.text) !== normalizeCondition(generateStatement(doc.lesson))) {
+      throw new Error('Не удалось подтвердить смысл авторского условия. Для карточек можно выбрать условие по сцене.')
     }
   }
   return rendered.text
