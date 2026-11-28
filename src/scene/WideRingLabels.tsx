@@ -1,6 +1,6 @@
 import type { Lesson } from '../domain/model'
 import type { Frame, Simulation } from '../domain/simulation'
-import { angle, roundPoint } from './projection'
+import { angle, racingLane, roundPoint } from './projection'
 import { seriesColor } from './seriesColor'
 
 interface Callout {
@@ -51,7 +51,7 @@ export function WideRingLabels({lesson, frame, extent, marks, relative, schemati
   const participants = lesson.scene.actors
   if (participants.length <= 2) participants.forEach((actor,i) => {
     const degrees = angle(frame.actors[i].position, extent)
-    const tip = roundPoint(degrees, participants.length === 1 ? 94 : [82,107][i])
+    const tip = roundPoint(degrees, racingLane(i, participants.length))
     // At twelve and six both riders can share an angle. Opposite sides keep
     // their two names and the separate lane glyphs identifiable at a meeting.
     const side = Math.abs(tip.x)<18 ? (i === 0 ? -1 : 1) : Math.sign(tip.x)
