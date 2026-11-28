@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { migrateMotion, motionRoutes, type MotionDatabase } from './index'
 import type { MotionQueryable } from './database'
 import type { LessonDocument } from '../src/library/storage'
+import { createTaskSnapshot, openTaskCopy, type TaskSnapshot } from '../src/sharing/snapshot'
 
 const publicOrigin = 'https://mathplatform.test'
 const alice = '11111111-0000-4000-8000-000000000000'
@@ -134,7 +135,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   accountsByCookie.clear()
   for (const [cookie, account] of fixtureCookies) accountsByCookie.set(cookie, account)
-  await database.exec('delete from motion.documents')
+  await database.exec('delete from motion.snapshots; delete from motion.documents')
 })
 
 afterAll(async () => {
@@ -144,7 +145,7 @@ afterAll(async () => {
 
 test('runs retriable migrations in their own schema', async () => {
   await Promise.all([migrateMotion(database), migrateMotion(database)])
-  expect((await database.query('select version from motion.schema_migrations')).rows).toEqual([{ version: 1 }])
+  expect((await database.query('select version from motion.schema_migrations')).rows).toEqual([{ version: 1 }, { version: 2 }])
   expect((await database.query('select payload from public.documents')).rows).toEqual([
     { payload: 'existing stereometry draft' },
   ])
@@ -154,7 +155,7 @@ test('discovers the plugin without a session and enforces host identity on priva
   const capability = await request('GET', '/capabilities')
   expect(capability.statusCode).toBe(200)
   expect(capability.headers['cache-control']).toBe('private, no-store')
-  expect(capability.json()).toEqual({ privateLibrary: true, scopedLogout: true })
+  expect(capability.json()).toEqual({ privateLibrary: true, scopedLogout: true, snapshots: true, taskbook: true })
 
   expect((await request('GET', '/draft')).json()).toEqual({ error: { code: 'unauthenticated' } })
   const unscoped = await request('GET', '/lessons', { headers: { cookie: 'session=alice-test' } })
@@ -353,7 +354,7 @@ test('only revokes the session on a same-origin logout for the expected account'
   })).statusCode).toBe(200)
 })
 
-test('a library-only host advertises only the private library', async () => {
+test('a host without logout advertises its storage and publishing capabilities', async () => {
   const storageHost = Fastify()
   try {
     await storageHost.register(motionRoutes, {
@@ -363,12 +364,267 @@ test('a library-only host advertises only the private library', async () => {
       requireStorageSession: requireFixtureSession,
     })
     const capability = await storageHost.inject('/motion/api/capabilities')
-    expect(capability.json()).toEqual({ privateLibrary: true })
+    expect(capability.json()).toEqual({ privateLibrary: true, snapshots: true, taskbook: true })
     const logout = await storageHost.inject({
       method: 'POST', url: '/motion/api/logout', headers: userHeaders(alice),
     })
     expect(logout.statusCode).toBe(404)
   } finally {
     await storageHost.close()
+  }
+})
+
+function requestId(number: number) {
+  return '40000000-0000-4000-8000-' + String(number).padStart(12, '0')
+}
+
+function snapshot(title: string): TaskSnapshot {
+  return createTaskSnapshot(lesson(title))
+}
+
+function postSnapshot(path: '/shares' | '/publications', owner: string, id: string, document: TaskSnapshot, byline?: string) {
+  return request('POST', path, {
+    headers: userHeaders(owner),
+    payload: { requestId: id, snapshot: document, ...(byline === undefined ? {} : { byline }) },
+  })
+}
+
+test('publishing migrates a private-store database without losing its draft', async () => {
+  const saved = await save('/draft', alice, lesson('Saved before taskbook'))
+  expect(saved.statusCode).toBe(200)
+  await database.exec(`
+    drop table motion.snapshots;
+    drop function motion.keep_snapshot_content();
+    delete from motion.schema_migrations where version = 2;
+  `)
+  await migrateMotion(database)
+  expect((await request('GET', '/draft', { headers: userHeaders(alice) })).json()).toEqual(saved.json())
+  expect((await database.query('select version from motion.schema_migrations order by version')).rows)
+    .toEqual([{ version: 1 }, { version: 2 }])
+})
+
+test('publishing requires the same scoped account and origin as private writes', async () => {
+  const payload = { requestId: requestId(101), snapshot: snapshot('Scoped public task') }
+  const noSession = await request('POST', '/publications', { headers: { origin: publicOrigin }, payload })
+  expect(noSession.statusCode).toBe(401)
+  const foreignOrigin = await request('POST', '/shares', {
+    headers: { ...userHeaders(alice), origin: 'https://another.test' },
+    payload,
+  })
+  expect(foreignOrigin.statusCode).toBe(403)
+  const mismatch = await request('POST', '/publications', {
+    headers: { ...userHeaders(bob), 'x-expected-account': alice },
+    payload,
+  })
+  expect(mismatch.statusCode).toBe(409)
+  expect(mismatch.json().error.code).toBe('account-mismatch')
+  expect((await request('GET', '/my-snapshots')).statusCode).toBe(401)
+  expect((await request('GET', '/taskbook')).json()).toEqual({ tasks: [], nextCursor: null })
+})
+
+test('guest reads use public snapshots and the taskbook lists only explicit publications', async () => {
+  await save('/draft', alice, lesson('Private draft'))
+  await save('/lessons/' + lessonId, alice, lesson('Private named lesson'))
+  const linked = await postSnapshot('/shares', alice, requestId(102), snapshot('Unlisted vector lesson'))
+  const listed = await postSnapshot('/publications', alice, requestId(103), snapshot('Круговое движение'), '  Ms. Reader  ')
+  expect(linked.statusCode).toBe(200)
+  expect(listed.statusCode).toBe(200)
+  const { active: shareActive, ...share } = linked.json()
+  const { active: publicationActive, ...publication } = listed.json()
+  expect(shareActive).toBe(true)
+  expect(publicationActive).toBe(true)
+  expect(share.token).toMatch(/^[A-Za-z0-9_-]{32}$/)
+  expect(publication.token).toMatch(/^[A-Za-z0-9_-]{32}$/)
+  expect(publication.token).not.toBe(share.token)
+  expect(await request('GET', '/publications/' + share.token)).toHaveProperty('statusCode', 404)
+  expect(await request('GET', '/shares/' + publication.token)).toHaveProperty('statusCode', 404)
+
+  const guest = await request('GET', '/shares/' + share.token)
+  expect(guest.statusCode).toBe(200)
+  expect(guest.headers['cache-control']).toBe('private, no-store')
+  expect(guest.json()).toEqual({ ...share, snapshot: snapshot('Unlisted vector lesson'), byline: null })
+  expect(guest.json().snapshot).not.toHaveProperty('notes')
+  expect(guest.json().snapshot.lesson.id).toBe('shared-task')
+  const publicContent = await request('GET', '/publications/' + publication.token)
+  expect(publicContent.json()).toEqual({ ...publication, snapshot: snapshot('Круговое движение'), byline: 'Ms. Reader' })
+  expect((await request('GET', '/taskbook?q=' + encodeURIComponent('ДВИЖЕНИЕ'))).json()).toEqual({
+    tasks: [{ ...publication, title: 'Круговое движение', byline: 'Ms. Reader' }],
+    nextCursor: null,
+  })
+  expect((await request('GET', '/taskbook?q=%25')).json().tasks).toEqual([])
+
+  const ownerRows = (await request('GET', '/my-snapshots', { headers: userHeaders(alice) })).json().snapshots
+  expect(ownerRows).toEqual(expect.arrayContaining([
+    { ...publication, kind: 'publication', active: true, title: 'Круговое движение', byline: 'Ms. Reader' },
+    { ...share, kind: 'share', active: true, title: 'Unlisted vector lesson', byline: null },
+  ]))
+  expect((await request('GET', '/my-snapshots', { headers: userHeaders(bob) })).json()).toEqual({
+    snapshots: [], nextCursor: null,
+  })
+})
+
+test('retries the same creation once and detects changed request IDs and bylines', async () => {
+  const document = snapshot('Discovery and retry')
+  const id = requestId(104)
+  const [first, retry] = await Promise.all([
+    postSnapshot('/publications', alice, id, document, 'Independent byline'),
+    postSnapshot('/publications', alice, id, document, 'Independent byline'),
+  ])
+  expect(first.statusCode).toBe(200)
+  expect(retry.statusCode).toBe(200)
+  expect(retry.json()).toEqual(first.json())
+  for (const attempt of [
+    postSnapshot('/shares', alice, id, document),
+    postSnapshot('/publications', alice, id, snapshot('Different title'), 'Independent byline'),
+    postSnapshot('/publications', alice, id, document, 'A changed byline'),
+  ]) {
+    const conflict = await attempt
+    expect(conflict.statusCode).toBe(409)
+    expect(conflict.json()).toMatchObject({ error: { code: 'request-id-conflict' } })
+  }
+  const otherAccount = await postSnapshot('/shares', bob, id, document)
+  expect(otherAccount.statusCode).toBe(200)
+  expect(otherAccount.json().token).not.toBe(first.json().token)
+  expect((await request('GET', '/taskbook')).json().tasks).toHaveLength(1)
+})
+
+test('unlists only the owner publication and preserves the immutable direct link and local copies', async () => {
+  const original = lesson('Seasonal public task')
+  expect((await save('/lessons/' + lessonId, alice, original)).statusCode).toBe(200)
+  const approvedSnapshot = createTaskSnapshot(original, { includeNotes: true })
+  const post = await postSnapshot('/publications', alice, requestId(105), approvedSnapshot)
+  expect(post.statusCode).toBe(200)
+  const path = '/publications/' + post.json().token
+  const firstGuest = await request('GET', path)
+  expect(firstGuest.statusCode).toBe(200)
+  const openedCopy = openTaskCopy(firstGuest.json().snapshot)
+  expect(openedCopy.lesson.id).not.toBe(original.lesson.id)
+  expect(JSON.stringify(openedCopy.notes)).toContain('Личная запись')
+  expect(JSON.stringify(firstGuest.json().snapshot.notes)).not.toContain('"at"')
+  expect((await request('GET', '/taskbook?q=seasonal')).json().tasks).toHaveLength(1)
+
+  const wrongOwner = await request('DELETE', path, { headers: userHeaders(bob) })
+  expect(wrongOwner.statusCode).toBe(404)
+  const wrongPath = await request('DELETE', '/shares/' + post.json().token, { headers: userHeaders(alice) })
+  expect(wrongPath.statusCode).toBe(404)
+  expect((await request('GET', '/taskbook')).json().tasks).toHaveLength(1)
+  const firstDelete = await request('DELETE', path, { headers: userHeaders(alice) })
+  const repeatedDelete = await request('DELETE', path, { headers: userHeaders(alice) })
+  expect(firstDelete.statusCode).toBe(204)
+  expect(repeatedDelete.statusCode).toBe(204)
+  expect((await request('GET', '/taskbook')).json()).toEqual({ tasks: [], nextCursor: null })
+  expect((await request('GET', '/taskbook?q=seasonal')).json().tasks).toEqual([])
+
+  const updated = await save('/lessons/' + lessonId, alice, lesson('Private title changed'), 1)
+  expect(updated.statusCode).toBe(200)
+  expect((await request('DELETE', '/lessons/' + lessonId, {
+    headers: { ...userHeaders(alice), 'if-match': '"2"' },
+  })).statusCode).toBe(200)
+  await expect(database.query('update motion.snapshots set byline = $1 where token = $2', ['new', post.json().token]))
+    .rejects.toThrow('immutable')
+  const afterGuest = await request('GET', path)
+  expect(afterGuest.statusCode).toBe(200)
+  expect(afterGuest.json()).toEqual(firstGuest.json())
+  expect(openedCopy.lesson.title).toBe(original.lesson.title)
+  const records = (await request('GET', '/my-snapshots', { headers: userHeaders(alice) })).json()
+  expect(records.snapshots).toMatchObject([{ kind: 'publication', active: false }])
+  expect((await postSnapshot('/publications', alice, requestId(105), approvedSnapshot)).json()).toEqual({ ...post.json(), active: false })
+  expect((await request('GET', '/taskbook')).json().tasks).toEqual([])
+})
+
+test('revokes the owner share and retains retries without reactivating guest access', async () => {
+  const outgoing = snapshot('Link copy')
+  const requestKey = requestId(106)
+  const post = await postSnapshot('/shares', alice, requestKey, outgoing)
+  const path = '/shares/' + post.json().token
+  expect((await request('DELETE', path, { headers: userHeaders(bob) })).statusCode).toBe(404)
+  expect((await request('GET', path)).statusCode).toBe(200)
+  expect((await request('DELETE', path, { headers: userHeaders(alice) })).statusCode).toBe(204)
+  expect((await request('DELETE', path, { headers: userHeaders(alice) })).statusCode).toBe(204)
+  const replay = await postSnapshot('/shares', alice, requestKey, outgoing)
+  expect(replay.json()).toEqual({ ...post.json(), active: false })
+  const guest = await request('GET', path)
+  expect(guest.statusCode).toBe(404)
+  expect(guest.json()).toMatchObject({ error: { code: 'not-found' } })
+  const owner = await request('GET', '/my-snapshots', { headers: userHeaders(alice) })
+  expect(owner.json().snapshots).toMatchObject([{ kind: 'share', active: false }])
+})
+
+test('rejects private nested snapshot data and storage metadata without echoing them', async () => {
+  const intact = snapshot('Safe projection')
+  const privateMetadata = 'teacher-private-data-987'
+  const injected = structuredClone(intact)
+  Object.assign(injected.lesson.scene.actors[0], { privateMetadata })
+  const unsafePayloads = [
+    { requestId: requestId(107), snapshot: injected },
+    { requestId: requestId(107), snapshot: intact, privateMetadata },
+  ]
+  for (const payload of unsafePayloads) {
+    const refused = await request('POST', '/publications', { headers: userHeaders(alice), payload })
+    expect(refused.statusCode).toBe(400)
+    expect(refused.json()).toMatchObject({ error: { code: 'invalid-snapshot' } })
+    expect(refused.body).not.toContain(privateMetadata)
+  }
+  const byline = await postSnapshot('/shares', alice, requestId(107), intact, 'Public Name')
+  expect(byline.statusCode).toBe(400)
+  expect(byline.json().error.code).toBe('invalid-byline')
+  const titleTooLong = await postSnapshot('/publications', alice, requestId(107), snapshot('🎓'.repeat(161)))
+  expect(titleTooLong.statusCode).toBe(400)
+  expect(titleTooLong.json().error.code).toBe('invalid-title')
+  const title = 'Public taskbook entry'
+  expect((await postSnapshot('/publications', alice, requestId(107), snapshot(title))).statusCode).toBe(200)
+  expect((await request('GET', '/taskbook')).json().tasks).toMatchObject([{ title, byline: null }])
+})
+
+test('pages taskbook results and removes account-owned snapshots when the host deletes an account', async () => {
+  const retiredOwner = '77777777-0000-4000-8000-000000000000'
+  await database.query('insert into public.users (id, doc_seq) values ($1, 0)', [retiredOwner])
+  await database.query(`
+    insert into motion.snapshots (token, owner_id, kind, request_id, snapshot)
+    select lpad(n::text, 32, '0'), $1, 'publication',
+           ('40000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, $2::jsonb
+    from generate_series(1, 51) as n
+  `, [retiredOwner, JSON.stringify(snapshot('Paged original'))])
+  const firstPage = (await request('GET', '/taskbook')).json()
+  expect(firstPage.tasks).toHaveLength(50)
+  expect(firstPage.nextCursor).toBe(firstPage.tasks.at(-1).token)
+  const secondPage = (await request('GET', '/taskbook?after=' + firstPage.nextCursor)).json()
+  expect(secondPage.tasks).toHaveLength(1)
+  expect(secondPage.nextCursor).toBeNull()
+  const direct = '/publications/' + secondPage.tasks[0].token
+  expect((await request('GET', direct)).statusCode).toBe(200)
+
+  await database.query('delete from public.users where id = $1', [retiredOwner])
+  expect((await request('GET', direct)).statusCode).toBe(404)
+  expect((await request('GET', '/taskbook')).json()).toEqual({ tasks: [], nextCursor: null })
+})
+
+test('redacts unlisted bearer tokens and owner cursors from Fastify request logs', async () => {
+  const lines: string[] = []
+  const loggingHost = Fastify({
+    logger: { stream: { write(line: string) { lines.push(line) } } },
+  })
+  try {
+    await loggingHost.register(motionRoutes, {
+      prefix: '/motion/api',
+      db: database,
+      publicOrigin,
+      requireStorageSession: requireFixtureSession,
+    })
+    const created = await postSnapshot('/shares', alice, requestId(108), snapshot('Unlisted test'))
+    expect(created.statusCode).toBe(200)
+    const token = created.json().token
+    const url = '/motion/api/shares/' + token
+    expect((await loggingHost.inject({ url })).statusCode).toBe(200)
+    expect((await loggingHost.inject({
+      url: '/motion/api/my-snapshots?after=' + token, headers: userHeaders(alice),
+    })).statusCode).toBe(200)
+    expect((await loggingHost.inject({ method: 'DELETE', url, headers: userHeaders(alice) })).statusCode).toBe(204)
+    const logs = lines.join('\n')
+    expect(logs).not.toContain(token)
+    expect(logs).toContain('/motion/api/shares/:token')
+    expect(logs).toContain('/motion/api/my-snapshots')
+  } finally {
+    await loggingHost.close()
   }
 })
