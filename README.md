@@ -34,6 +34,14 @@ For a machine without Chrome, install Chromium with `npx playwright install chro
 The production build is written to `dist/` for the `/motion/` prefix. The default build uses device
 storage. Setup for the optional account library is in the linked guide.
 
+### Shared-account demo
+
+With dependencies installed in both Motion and the adjacent `3d-platform` checkout, run
+`npm run demo` and open `http://127.0.0.1:4180/motion/`. The command prints the local teacher
+credentials. Pass a different shared checkout with `npm run demo -- /path/to/3d-platform`.
+Demo accounts and links persist in the ignored `.motion-demo/` directory.
+See the [demo guide](docs/local-demo.md).
+
 - [Working agreements](AGENTS.md)
 - [Application architecture](docs/architecture.md)
 - [Private account library](docs/account-library.md)
