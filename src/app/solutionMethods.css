@@ -1,0 +1,24 @@
+.ms-methods { min-width: 0; font-variant-numeric: tabular-nums; }
+.ms-switch { display: flex; flex-wrap: wrap; gap: 3px; margin: 12px 0; }
+.ms-switch button, .ms-seek { padding: 6px 10px; min-height: 44px; color: #315650; font: inherit; font-weight: 600; font-size: 13px; border: 1px solid #cad9cf; border-radius: 6px; background: #fff; cursor: pointer; }
+.ms-switch button[aria-pressed=true] { color: #fff; background: #116b64; border-color: #116b64; }
+.ms-table-scroll { max-width: 100%; overflow-x: auto; }
+.ms-table-scroll table { width: 100%; border-collapse: collapse; text-align: right; font-size: 13px; }
+.ms-table-scroll :is(td,th) { padding: 7px 8px; border-bottom: 1px solid #cedbd1; }
+.ms-table-scroll th:first-child { text-align: left; }
+.ms-table-scroll th small { display: block; font-size: 11px; font-weight: 500; color: #54695f; }
+.ms-table-scroll th button { min-height: 36px; padding: 0 4px; border: 0; font: inherit; color: #116b64; text-decoration: underline; text-underline-offset: 2px; background: transparent; cursor: pointer; }
+.ms-final-row { background: #dbece0; font-weight: 650; }
+.ms-symbols, .ms-axis-names { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: #425e53; margin: 7px 0; }
+.ms-axis-names { justify-content: space-between; }
+.ms-graph-method svg { width: 100%; height: auto; display: block; overflow: visible; }
+.ms-grid line { stroke: #cbd8ce; }
+.ms-grid text { font: 11px system-ui,sans-serif; fill: #4b6257; }
+.ms-target { stroke: #75461d; stroke-width: 1.8; stroke-dasharray: 4 3; }
+.ms-lines { display: flex; flex-wrap: wrap; gap: 5px 12px; list-style: none; padding: 0; margin: 5px 0 10px; font-size: 12px; color: #35594e; }
+.ms-lines li { display: inline-flex; align-items: center; gap: 5px; }
+.ms-lines i { width: 19px; height: 0; border-top-width: 3px; }
+.ms-lines .ms-goal-line { border-top: 2px dashed #75461d; }
+.ms-equations { display: grid; gap: 4px; background: #fff; padding: 10px; border-radius: 5px; font-size: 14px; }
+.ms-equations span { font-size: 12px; color: #4a6458; }
+@media (pointer: coarse) { .ms-switch button, .ms-seek, .ms-table-scroll th button { min-height: 48px; } }
