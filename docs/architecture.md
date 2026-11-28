@@ -107,6 +107,13 @@ path, preserving the unit and identity of a referenced given. Formula and hidden
 read-only. Each validated action commits one lesson edit to the existing undo path while the
 current cursor and notebook remain in place.
 
+Circular scenes use one centered track or dial and a shared table below it. Ground
+coordinates on the track wrap at the circumference. Complete laps use distance traveled.
+The co-moving view identifies its own origin and omits ground landmarks and lap counts.
+Sampled coordinates display short exact values and small fractions directly. Longer samples
+use a decimal approximation with an expandable exact value for touch and keyboard users.
+The table reads the supplied frame. Formatting does not change simulation or proof inputs.
+
 `src/timeline/Timeline.tsx` owns transport state, range controls and animation time. It
 publishes exact time and whether playback is running through the workspace's frame store.
 The scene, graph cursor, and active measurements use that frame. During play the scene

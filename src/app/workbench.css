@@ -267,18 +267,23 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .wb-workspace:has(.mp-scene[data-round]):has(.wb-statement):has(.wb-quantities) > .wb-inspector { grid-column: 2; grid-row: 1; }
   .wb-workspace:has(.mp-scene[data-round]):has(.wb-statement) > .wb-quantities { grid-column: 2; grid-row: 2; }
 }
-.wb-stage:has(.mp-scene[data-side-readings]) .mt-transport { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: clamp(8px,1.3vw,20px); }
-.wb-stage:has(.mp-scene[data-side-readings]) .mt-details { grid-column: 1 / -1; }
-.wb-stage:has(.mp-scene[data-side-readings]) .mt-ruler-row { gap: 9px; }
-.wb-stage:has(.mp-scene[data-side-readings]) .mt-readout { min-width: 58px; }
-.wb-stage:has(.mp-scene[data-side-readings]) .mt-controls { display: grid; grid-template-columns: auto auto; gap: 0 3px; margin: 0; }
-.wb-stage:has(.mp-scene[data-side-readings]) :is(.mt-settings,.mt-reverse) { width: 44px; padding: 0; }
-.wb-stage:has(.mp-scene[data-side-readings]) :is(.mt-settings,.mt-reverse) span { display: none; }
-.wb-stage:has(.mp-scene[data-side-readings]) .mt-speed { justify-self: center; margin: 0; }
+@media (min-width: 851px) and (max-width: 1024px) {
+  :root[data-display-size="large"] .wb-workspace:has(.mp-scene[data-round]) > :is(.wb-stage,.wb-inspector,.wb-quantities) {
+    grid-area: auto / 1;
+  }
+}
+.wb-stage:has(.mp-scene[data-wide-round]) .mt-transport { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: clamp(8px,1.3vw,20px); }
+.wb-stage:has(.mp-scene[data-wide-round]) .mt-details { grid-column: 1 / -1; }
+.wb-stage:has(.mp-scene[data-wide-round]) .mt-ruler-row { gap: 9px; }
+.wb-stage:has(.mp-scene[data-wide-round]) .mt-readout { min-width: 58px; }
+.wb-stage:has(.mp-scene[data-wide-round]) .mt-controls { display: grid; grid-template-columns: auto auto; gap: 0 3px; margin: 0; }
+.wb-stage:has(.mp-scene[data-wide-round]) :is(.mt-settings,.mt-reverse) { width: 44px; padding: 0; }
+.wb-stage:has(.mp-scene[data-wide-round]) :is(.mt-settings,.mt-reverse) span { display: none; }
+.wb-stage:has(.mp-scene[data-wide-round]) .mt-speed { justify-self: center; margin: 0; }
 @media (min-width: 851px) {
-  .wb-expanded .wb-stage:has(.mp-scene[data-side-readings]) .mt-controls { display: flex; }
-  .wb-expanded .wb-stage:has(.mp-scene[data-side-readings]) :is(.mt-settings,.mt-reverse) { width: auto; padding-inline: 10px; }
-  .wb-expanded .wb-stage:has(.mp-scene[data-side-readings]) :is(.mt-settings,.mt-reverse) span { display: inline; }
+  .wb-expanded .wb-stage:has(.mp-scene[data-wide-round]) .mt-controls { display: flex; }
+  .wb-expanded .wb-stage:has(.mp-scene[data-wide-round]) :is(.mt-settings,.mt-reverse) { width: auto; padding-inline: 10px; }
+  .wb-expanded .wb-stage:has(.mp-scene[data-wide-round]) :is(.mt-settings,.mt-reverse) span { display: inline; }
 }
 /* Focus view retains the lesson title, playback, view switch and return button.
    Hiding the authoring chrome also removes those buttons from keyboard focus. */
@@ -286,7 +291,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .wb-app:has(.wb-expanded) .wb-main { max-width: none; padding: 9px clamp(8px,1.2vw,23px) 10px; }
 .wb-app:has(.wb-expanded) .wb-lesson-header { margin-bottom: 7px; }
 .wb-app:has(.wb-expanded) .wb-lesson-heading h1 { font-size: clamp(1.4375rem,calc(2.1vw * var(--display-scale)),2.25rem); }
-.wb-expanded .mp-scene[data-side-readings] { --mp-round-height: clamp(358px, calc(100dvh - 275px), 900px); }
+.wb-expanded .mp-scene[data-wide-round] { --mp-round-height: clamp(358px, calc(100dvh - 400px), 900px); }
 @media (max-width: 600px) {
   .wb-main:has(.mp-scene[data-round]) .wb-context:has(.wb-message:empty) {
     position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%);
@@ -298,7 +303,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .wb-stage:has(.mp-scene[data-round]) .mt-event-labels summary { min-height: 26px; }
 }
 @media (min-width: 851px) and (max-width: 1100px) and (min-height: 700px) {
-  .wb-workspace:not(.wb-expanded) .mp-scene[data-side-readings] { --mp-round-height: clamp(350px, 50dvh, 410px); }
+  .wb-workspace:not(.wb-expanded) .mp-scene[data-wide-round] { --mp-round-height: clamp(315px, 43dvh, 410px); }
 }
 @media (min-width: 350px) and (max-width: 600px) {
   .wb-stage:has(.mp-scene[data-round]) .mt-transport {
