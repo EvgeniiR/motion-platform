@@ -112,11 +112,11 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
     editActor(a => a.stages.push({id, start:{kind:'time', minutes:''}, rate:stopped ? '0' : '', ...(stopped && water ? {docked:true} : {})}))
     navigate({section:'Участники', actor:actor.id, path:id + '.minutes'})
   }
-  function addTimedStop() {
-    const previous = actor.stages.at(-1)
+  function addTimedStop(index: number) {
+    const previous = actor.stages[index]
     if (!previous) return
     const [stop, resume] = timedStopStages(previous, scene.environment)
-    editActor(a => a.stages.push(stop, resume))
+    editActor(a => a.stages.splice(index + 1, 0, stop, resume))
     navigate({section:'Участники', actor:actor.id, path:stop.id + '.start'})
   }
   function addActor() {
@@ -209,12 +209,15 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
                   {scalar(s.id + '.rate', rateName + ', ' + displayUnit(units.rate), s.rate, units.rate, v => editActor(a => { a.stages[i].rate=v }))}
                   {water && <label className="wb-check"><input type="checkbox" checked={!!s.docked} onChange={e => editActor(a => { a.stages[i].docked=e.target.checked })}/>Стоит у берега</label>}
                 </div>
+                {i < actor.stages.length - 1 && <button type="button" className="wb-secondary" onClick={() => addTimedStop(i)}>
+                  {stock ? 'Вставить перерыв на время' : 'Вставить остановку на время'}
+                </button>}
                 <button type="button" className="wb-text" onClick={() => editActor(a => { a.stages.splice(i,1) })}><Icon name="trash"/>Удалить этап</button>
               </fieldset>
             })}
             <div className="wb-actions"><button type="button" className="wb-secondary" onClick={() => addStage(false)}><Icon name="plus"/>Добавить этап</button>
               <button type="button" className="wb-secondary" onClick={() => addStage(true)}>Добавить остановку</button>
-              {actor.stages.length > 0 && <button type="button" className="wb-secondary" onClick={addTimedStop}>{stock ? 'Перерыв на время' : 'Остановка на время'}</button>}
+              {actor.stages.length > 0 && <button type="button" className="wb-secondary" onClick={() => addTimedStop(actor.stages.length - 1)}>{stock ? 'Перерыв на время' : 'Остановка на время'}</button>}
               <button type="button" className="wb-text" onClick={() => update(n => { n.scene.actors=n.scene.actors.filter(a => a.id !== actor.id) })}><Icon name="trash"/>Удалить участника</button></div>
           </>}
         </>}
