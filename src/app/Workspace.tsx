@@ -11,6 +11,7 @@ import Timeline, { type TimelineHandle } from '../timeline/Timeline'
 import Views from '../timeline/Views'
 import { IllustrationNotice } from './RelationFields'
 import { Notebook, useAutomaticSolution } from './Notebook'
+import { ClassroomProof } from './ClassroomProof'
 import { SceneBasis } from './SceneBasis'
 import { presentScene } from './scenePresentation'
 import { useProofPlayback } from './proofPlayback'
@@ -89,10 +90,32 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   const inferred = automatic.visible && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
     ? proof.inferred : undefined
   const analysisHeading = useRef<HTMLHeadingElement>(null)
+  const reading = automatic.visible?.mode === 'proof' ? automatic.visible : undefined
+  const origin = useRef<Pane>('statement')
+  const workspace = useRef<HTMLDivElement>(null)
+  function returnToProof() {
+    analysisHeading.current?.focus({preventScroll:true})
+    workspace.current?.scrollIntoView({block:'start'})
+  }
   function openAnalysis() {
+    origin.current = pane
+    setExpanded(false)
+    setEditingLesson(undefined)
+    timeline.current?.seek(store.get().time)
     automatic.reveal(true)
-    setPane('notes')
-    requestAnimationFrame(() => analysisHeading.current?.focus({preventScroll: true}))
+    requestAnimationFrame(returnToProof)
+  }
+  function leaveProof(notes = false) {
+    if (notes) automatic.reveal(false)
+    else automatic.hide()
+    const destination = notes ? 'notes' : origin.current
+    setPane(destination)
+    requestAnimationFrame(() => {
+      const selector = notes ? '.notebook-heading button' : destination === 'notes' ? '[data-notebook-proof]' : '[data-open-proof]'
+      const controls = workspace.current?.querySelectorAll<HTMLButtonElement>(selector)
+      const target = controls && Array.from(controls).find(button => button.getClientRects().length)
+      target?.focus()
+    })
   }
   const modeButton = useRef<HTMLButtonElement>(null)
   const [editingLesson, setEditingLesson] = useState<Lesson>()
@@ -153,18 +176,25 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
     changeNotes([...doc.notes, { id: crypto.randomUUID(), ...anchor, text }])
     notify('Наблюдение добавлено в своё решение')
   }
-  return <div className={'wb-workspace' + (expanded ? ' wb-expanded' : '')}>
+  const custom = doc.statementOverride !== undefined || ('statement' in doc && doc.statement !== undefined)
+  const entry = <button type="button" className="wb-primary" data-open-proof onClick={openAnalysis}><Icon name="bulb"/>Разобрать задачу</button>
+  const solo = reading && (reading.wide || reading.method !== 'steps' || !canSeekProof)
+  return <div ref={workspace} className={'wb-workspace' + (expanded ? ' wb-expanded' : '') + (reading ? ' cp-open' : '') + (solo ? ' cp-solo' : '')}>
+    {!reading && !expanded && pane === 'statement' && <div className="cp-mobile-entry">{entry}</div>}
+    {reading && <ClassroomProof reading={reading} read={automatic.read} headingRef={analysisHeading} duration={lesson.scene.duration}
+      custom={custom} onClose={() => leaveProof()} onNotes={() => leaveProof(true)} onSeekMoment={canSeekProof ? playback.replay : undefined}/>}
     <section ref={stageRef} className="wb-card wb-stage" data-scene-basis={basis} aria-label="Модель и шкала времени">
       <header className="wb-stage-header"><div className="wb-section-title"><span className="wb-heading-icon"><Icon name="compass" size={21}/></span><h2>Сцена</h2></div>
         <div className="wb-stage-tools">
-          {canEditMarks && <button className="mp-landmark-mode" ref={modeButton} type="button" aria-label="Редактировать отметки"
+          {reading && <button type="button" className="cp-back" onClick={returnToProof}>К разбору</button>}
+          {canEditMarks && !reading && <button className="mp-landmark-mode" ref={modeButton} type="button" aria-label="Редактировать отметки"
             title="Редактировать отметки" aria-pressed={editing} onClick={() => setEditingLesson(editing ? undefined : lesson)}>
             <Icon name="edit" size={16}/>Отметки</button>}
           <div className="wb-toggle" aria-label="Вид сцены">
             <button type="button" aria-pressed={!schematic} onClick={() => setSchematic(false)}><Icon name="landscape"/>Иллюстрация</button>
             <button type="button" aria-pressed={schematic} onClick={() => setSchematic(true)}><Icon name="diagram"/>Схема</button>
           </div>
-          <button type="button" className="wb-icon" aria-label={expanded ? 'Свернуть сцену' : 'Развернуть сцену'} title={expanded ? 'Свернуть сцену' : 'Развернуть сцену'} onClick={() => setExpanded(v => !v)}><Icon name={expanded ? 'collapse' : 'expand'}/></button>
+          <button hidden={!!reading} type="button" className="wb-icon" aria-label={expanded ? 'Свернуть сцену' : 'Развернуть сцену'} title={expanded ? 'Свернуть сцену' : 'Развернуть сцену'} onClick={() => setExpanded(v => !v)}><Icon name={expanded ? 'collapse' : 'expand'}/></button>
         </div>
       </header>
       <SceneBasis lesson={lesson} proof={proof} trial={trial} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>
@@ -181,11 +211,11 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
         <button type="button" className="wb-text" onClick={playback.reset}>Вернуть шкалу урока</button></div>}
       <div className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}/></div>
     </section>
-    <section hidden={expanded} className="wb-card wb-inspector" aria-label="Инструменты урока">
+    <section hidden={expanded || !!reading} className="wb-card wb-inspector" aria-label="Инструменты урока">
       <nav className="wb-pane-nav" aria-label="Виды урока">{(Object.keys(panes) as Pane[]).map(p => <button key={p} type="button" aria-pressed={p === pane}
         onClick={() => setPane(p)}><Icon name={p} size={18}/>{panes[p]}</button>)}</nav>
-      {pane === 'statement' && <>
-        <div className="wb-analysis-entry"><button type="button" className="wb-primary" onClick={openAnalysis}><Icon name="bulb"/>Разобрать задачу</button></div>
+      {pane === 'statement' && !reading && <>
+        <div className="wb-analysis-entry">{entry}</div>
         <Statement doc={doc} edit={editStatement}/>
       </>}
       {(pane === 'graph' || pane === 'table') && <div className="wb-view">
@@ -199,8 +229,8 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
         </details>}
       </div>}
       <div hidden={pane !== 'notes'}><Notebook lesson={lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seek}
-        canSeekProof={canSeekProof} onReplayProof={canSeekProof ? playback.replay : undefined} events={notebookEvents} automatic={automatic} headingRef={analysisHeading}
-        custom={doc.statementOverride !== undefined || ('statement' in doc && doc.statement !== undefined)}/></div>
+        events={notebookEvents} automatic={automatic} openProof={openAnalysis} reading={!!reading}
+        custom={custom}/></div>
     </section>
     {!expanded && lesson.parameters.length > 0 && <section className="wb-card wb-quantities" aria-label="Величины задачи">
       <div className="wb-pane-title"><h2>Величины задачи</h2>
