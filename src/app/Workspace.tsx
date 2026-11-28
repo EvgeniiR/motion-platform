@@ -8,6 +8,7 @@ import type { LessonDocument, NotebookStep } from '../library/storage'
 import SceneView from '../scene/SceneView'
 import Timeline, { type TimelineHandle } from '../timeline/Timeline'
 import Views from '../timeline/Views'
+import { IllustrationNotice } from './RelationFields'
 import { Notebook } from './Notebook'
 import { Icon } from './ui'
 
@@ -93,6 +94,7 @@ export function Workspace({doc, editActor, editStatement, editValues, changeNote
       </header>
       {hidden && <div className="wb-disclosure"><div><strong>{shown ? 'Пробная сцена' : 'В условии есть неизвестные'}</strong><p>{shown ? 'Сцена и измерения используют подстановку для неизвестных.' : 'Для иллюстрации можно использовать значения из настроек сцены.'}</p></div><button className="wb-secondary" onClick={() => setIllustration(shown ? undefined : lesson)}>{shown ? 'Скрыть подстановку' : 'Показать пробную сцену'}</button></div>}
       {shown && <>
+        <IllustrationNotice lesson={lesson} simulation={simulation}/>
         <SceneFrame lesson={lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}/>
         {simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
           <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?
