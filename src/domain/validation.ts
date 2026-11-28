@@ -1,5 +1,6 @@
 import { DomainError, type DomainErrorCode } from './errors'
 import { environments, glyphs, isAccumulation, type Lesson, type Parameter, type Scalar } from './model'
+import { meetingOrdinal, checkMeetingSeparation } from './meeting'
 import { q } from './rational'
 import { normalizeScalar, resolveQuantity, sceneUnits } from './units'
 
@@ -226,6 +227,9 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       reference(question.secondId, 'question.secondId', actorIds)
       break
     case 'firstCoincidence':
+      meetingOrdinal(question.ordinal)
+      if (question.separation !== undefined)
+        checkMeetingSeparation(env, scalar(question.separation, 'question.separation', units.quantity), extent)
       reference(question.firstId, 'question.firstId', actorIds)
       reference(question.secondId, 'question.secondId', actorIds)
       if (scalar(question.afterMinutes, 'question.afterMinutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.afterMinutes')

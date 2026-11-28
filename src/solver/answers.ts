@@ -1,27 +1,16 @@
 import { isAccumulation, isCyclic, type Question } from '../domain/model';
+import { checkMeetingSeparation, meetingOrdinal } from '../domain/meeting';
+import { continuousMatch, cyclicMeeting } from './cyclic';
 import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
-import { Contradiction, format, Linear, number, type Problem, rawParameter, reader, type Solution, type Step, unitName, Unproved } from './facts';
+import { Contradiction, format, label, Linear, number, type Problem, rawParameter, reader, type Solution, type Step, unitName, Unproved } from './facts';
 import { proofRow, type MethodEvidence, type ProofRow } from './evidence';
-import { type Interval, type Motion, type Premises } from './intervals';
-
-function participant(interval: Interval, id: string): Motion {
-  const motion = interval.actors.get(id);
-  if (!motion) throw new Contradiction('В вопросе указан отсутствующий участник.');
-  return motion;
-}
+import { participant, type Interval, type Motion, type Premises } from './intervals';
 
 export function at(motion: Motion, elapsed: Rational, proof: Premises) {
   return motion.position.plus(motion.rate.times(elapsed.div(proof.period)));
 }
-export function label(expression: Linear, problem: Problem) {
-  const parts = [...expression.terms].map(([id, coefficient]) => {
-    const name = problem.parameters.find(p => p.id === id)?.label || id;
-    return coefficient.cmp(1) === 0 ? name : format(coefficient) + ' × ' + name;
-  });
-  if (expression.constant.cmp(0) !== 0 || parts.length === 0) parts.push(format(expression.constant));
-  return parts.join(' + ').replace(/\+ -/g, '− ');
-}
+export { label } from './facts';
 function timeFromAmount(amount: Rational, rate: Rational, period: Rational) {
   return format(amount.abs()) + ' ÷ ' + format(rate.abs()) + (period.cmp(1) === 0 ? '' : ' × 60');
 }
@@ -188,6 +177,13 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     after = reader(problem)(question.afterMinutes, sceneUnits(problem.scene).time).exact();
   }
   checkTime(after);
+  const ordinal = question.kind === 'firstCoincidence' ? meetingOrdinal(question.ordinal) : 1;
+  if (question.kind === 'firstCoincidence') {
+    const separation = reader(problem)(question.separation ?? '0', sceneUnits(problem.scene).quantity).exact();
+    checkMeetingSeparation(problem.scene.environment, separation, proof.extent);
+    if (cyclic) return cyclicMeeting(problem, proof, question, after, separation, ordinal);
+  }
+  let remaining = ordinal;
   const unit = unitName(problem.scene.unit);
   const rateUnit = unit + (problem.scene.period === 'hour' ? '/ч' : '/мин');
   for (const interval of proof.intervals) {
@@ -196,33 +192,27 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     const right = participant(interval, question.secondId);
     const start = after.cmp(interval.start) > 0 ? after : interval.start;
     const elapsed = start.sub(interval.start);
-    let gap = at(left, elapsed, proof).minus(at(right, elapsed, proof)).exact();
+    const gap = at(left, elapsed, proof).minus(at(right, elapsed, proof)).exact();
     const rate = right.rate.minus(left.rate).exact();
-    if (cyclic) {
-      gap = gap.mod(proof.extent);
-      if (rate.cmp(0) < 0 && gap.cmp(0) > 0) gap = gap.sub(proof.extent);
-    }
-    const strict = start.cmp(after) === 0;
-    const coincide = gap.cmp(0) === 0;
-    if (strict && coincide && rate.cmp(0) === 0) {
-      steps.push({ title: 'Совместное движение', body: 'В начале промежутка участники совпадают, а их скорости равны. К любому следующему моменту совпадения можно подобрать ещё более ранний.' });
-      return { status: 'unreachable', answer: 'Первого отдельного момента после ' + format(start) + ' мин не существует.', steps };
-    }
-    if (strict && coincide && cyclic && rate.cmp(0) !== 0) gap = proof.extent.mul(rate.cmp(0));
-    const wait = coincide && !strict ? q(0) : rate.cmp(0) === 0 ? undefined : gap.div(rate).mul(proof.period);
+    if (gap.cmp(0) === 0 && rate.cmp(0) === 0) return continuousMatch(start, steps);
+    const wait = rate.cmp(0) === 0 ? undefined : gap.div(rate).mul(proof.period);
     const time = wait === undefined ? undefined : start.add(wait);
-    steps.push({ title: 'Относительная скорость', body: 'Вычитаем скорости. (' + label(right.rate, problem) + ') − (' + label(left.rate, problem) + ') = ' + format(rate) + ' ' + rateUnit + '. На ' + format(start) + '-й минуте ' + (cyclic ? 'для ближайшего совпадения нужно компенсировать ' : 'расстояние между участниками равно ') + format(gap.abs()) + ' ' + unit + '.' });
-    if (!time || !wait || time.cmp(after) <= 0 || wait.cmp(0) < 0 || (interval.end && time.cmp(interval.end) > 0)) {
+    steps.push({ title: 'Относительная скорость', body: 'Вычитаем скорости. (' + label(right.rate, problem) + ') − (' + label(left.rate, problem) + ') = ' + format(rate) + ' ' + rateUnit + '. На ' + format(start) + '-й минуте ' + 'расстояние между участниками равно ' + format(gap.abs()) + ' ' + unit + '.' });
+    if (!time || !wait || wait.cmp(0) <= 0 || (interval.end && time.cmp(interval.end) > 0)) {
       let explanation: string;
       if (rate.cmp(0) === 0) explanation = 'Скорости равны, поэтому исходное расстояние между участниками сохраняется.';
       else if (wait && wait.cmp(0) < 0) explanation = 'При этих направлениях расстояние между участниками увеличивается.';
-      else if (time && time.cmp(after) === 0) explanation = 'Совпадение в сам момент отсчёта не подходит под условие «после». Далее участники расходятся.';
+      else if (wait?.cmp(0) === 0) explanation = 'В начале промежутка участники совпадают, а далее расходятся. Проверяем только последующие моменты.';
       else explanation = 'Расчётное время выходит за пределы этапа.';
       steps.push({ title: interval.end ? 'Проверяем границу этапа' : 'Проверяем возможность встречи', body: explanation });
       continue;
     }
-    const calculation = wait.cmp(0) === 0 ? 'Участники уже совпали на границе этапов.' : timeFromAmount(gap, rate, proof.period) + ' = ' + format(wait) + ' мин.';
-    steps.push({ title: cyclic ? 'Первое совпадение' : 'Время встречи', body: calculation + ' От начала ' + format(start) + ' + ' + format(wait) + ' = ' + format(time) + ' мин.' });
+    if (--remaining > 0) {
+      steps.push({ title: 'Встреча № ' + (ordinal - remaining), body: 'Участники встретятся через ' + format(time) + ' мин от начала. Ищем следующие встречи.' });
+      continue;
+    }
+    const calculation = timeFromAmount(gap, rate, proof.period) + ' = ' + format(wait) + ' мин.';
+    steps.push({ title: 'Время встречи', body: calculation + ' От начала ' + format(start) + ' + ' + format(wait) + ' = ' + format(time) + ' мин.' });
     let answer = format(time) + ' мин от начала';
     if (question.kind === 'catch') {
       const location = at(left, time.sub(interval.start), proof).exact();
@@ -233,7 +223,7 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     }
     return { status: 'solved', answer, steps };
   }
-  return { status: 'unreachable', answer: 'После указанного момента участники не встретятся.', steps };
+  return { status: 'unreachable', answer: ordinal === 1 ? 'После указанного момента участники не встретятся.' : 'Встреча № ' + ordinal + ' не наступит.', steps };
 }
 
 export function parameterAnswer(problem: Problem, question: Extract<Question, { kind: 'parameter' }>): Solution {

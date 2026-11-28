@@ -41,6 +41,15 @@ one remaining unknown to a polynomial of degree at most two and verify exact rat
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
 
+A meeting question can specify a positive safe-integer ordinal and, on rings and clocks, the
+smaller arc separation. Missing fields select the first coincidence. The solver counts times
+strictly after the specified elapsed minute. A constant-rate interval includes its right endpoint
+and excludes its left endpoint, so a turn at a qualifying instant counts once. Each relative
+revolution has one qualifying phase at zero or half a turn and two at other separations.
+The solver counts full relative revolutions arithmetically, including beyond the playback window.
+If the condition holds continuously, its onset can be the next instant. After that instant, or
+after a cutoff inside such a stretch, the matching times have no first successor.
+
 `src/solver/evidence.ts` carries proved stage boundaries and quantities for supported pursuit
 and accumulation problems. `src/app/SolutionMethods.tsx` uses this evidence to show a table
 with the remaining gap and a graph with the exact intersection. The workspace computes the

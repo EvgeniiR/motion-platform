@@ -58,7 +58,7 @@ export type Question =
   | {kind: 'catch'; firstId: string; secondId: string; afterStageId: string}
   | {kind: 'stockTarget'; target: Scalar}
   | {kind: 'position'; actorId: string; minutes: Scalar}
-  | {kind: 'firstCoincidence'; firstId: string; secondId: string; afterMinutes: Scalar}
+  | {kind: 'firstCoincidence'; firstId: string; secondId: string; afterMinutes: Scalar; ordinal?: number; separation?: Scalar}
 export interface Observation {
   id: string
   quantity: {kind: 'position' | 'distance'; actorId: string} | {kind: 'stock'}

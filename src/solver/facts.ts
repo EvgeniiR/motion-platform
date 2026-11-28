@@ -102,3 +102,12 @@ export function format(x: Rational): string {
   return fraction;
 }
 export const unitName = displayUnit;
+
+export function label(expression: Linear, problem: Problem) {
+  const parts = [...expression.terms].map(([id, coefficient]) => {
+    const name = problem.parameters.find(p => p.id === id)?.label || id;
+    return coefficient.cmp(1) === 0 ? name : format(coefficient) + ' × ' + name;
+  });
+  if (expression.constant.cmp(0) !== 0 || parts.length === 0) parts.push(format(expression.constant));
+  return parts.join(' + ').replace(/\+ -/g, '− ');
+}
