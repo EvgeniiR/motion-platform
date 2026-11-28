@@ -134,7 +134,7 @@ test('removing the independent time difference keeps only the known joint trajec
   const proof = page.getByRole('region',{name:'Автоматический разбор'})
   await proof.getByRole('button',{name:'График',exact:true}).click()
   await expect(proof.getByRole('img',{name:'Количество в независимых опытах'}).locator('g[data-work-run]')).toHaveCount(1)
-  await expect(proof.getByText(/иррациональный квадратный корень/)).toBeVisible()
+  await expect(proof.getByText(/Квадратный корень из 1604 иррациональный/)).toBeVisible()
   await button(page,'Скрыть').click()
   await button(page,'Настроить сцену').click()
   await difference.getByRole('button',{name:'Удалить измерение'}).click()
