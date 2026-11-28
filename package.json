@@ -14,18 +14,21 @@
     "test": "npm run test:unit",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "check": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e"
+    "check": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e",
+    "test:server": "vitest run --config vitest.server.config.ts"
   },
   "dependencies": {
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.4",
     "@playwright/test": "1.62.1",
     "@types/node": "22.20.1",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.2.0",
+    "fastify": "5.11.3",
     "typescript": "5.9.3",
     "vite": "7.3.6",
     "vitest": "3.2.7"

@@ -1,0 +1,120 @@
+# Motion account storage API
+
+The shared Math Platform server owns sign-in and session cookies. Motion owns one cloud draft
+per account and a library of named lesson documents in the `motion` PostgreSQL schema.
+The browser can discover the private library with `GET /motion/api/capabilities`, which
+returns `200 {"privateLibrary":true}`. The other endpoints require a session and
+`X-Expected-Account` with the `uid` from the shared `GET /api/auth/me` response. All Motion
+responses on these routes use `Cache-Control: private, no-store`.
+
+## Draft and named lessons
+
+Paths below are relative to `/motion/api`.
+
+| Method | Path | Success |
+| --- | --- | --- |
+| GET | `/draft` | Current cloud draft |
+| PUT | `/draft` | Created or replaced draft |
+| GET | `/lessons?after=<id>` | Page of named lesson metadata |
+| GET | `/lessons/<id>` | Named lesson |
+| PUT | `/lessons/<id>` | Created or updated named lesson |
+| DELETE | `/lessons/<id>` | Deletion receipt |
+
+Each operation returns `200` on success. A draft or lesson response includes
+`{"revision":1,"updatedAt":"2026-11-28T18:00:00.000Z","document":{…}}` and
+`ETag: "1"`. A deletion receipt includes the revision and timestamp of the deletion.
+Clients generate lowercase UUIDs for new named lessons using `crypto.randomUUID()`.
+The draft has its own address. Saving a named lesson does not update the draft.
+
+The lesson list returns `{"lessons":[{"id":…,"title":…,"revision":…,"updatedAt":…}],"nextCursor":…}`.
+It contains up to 100 live lessons in ascending ID order. Omit `after` for the first page,
+and continue with `nextCursor` until it is `null`. Clients may sort the collected metadata by
+`updatedAt` for display.
+
+A PUT body is JSON with the shape `{"document":{…}}` and a request limit of 1 MiB. The
+device library and cloud use the same versioned document decoder, including the notebook
+and authored statement. PostgreSQL stores the validated document in JSONB.
+
+- Send `If-None-Match: *` to create a draft or named lesson.
+- Send `If-Match: "<revision>"` to update or delete a live record.
+- A retry of the same PUT against the immediately preceding revision returns the same
+  result while that change is current. The same DELETE can be retried after a successful
+  deletion. A deleted ID stays reserved with an empty payload so a delayed create cannot
+  resurrect the lesson. A later operation using a stale revision receives `409`.
+- For `409 conflict`, the response includes `current` with `revision`, `updatedAt` and
+  `deleted`, or `null` if the account has no record for that address. Fetch the current
+  document to compare versions. Keep the attempted write on the device until the user
+  chooses the next action.
+
+Motion errors use `{"error":{"code":…,"message":…}}`. Clients can localize by `code`.
+
+| Status | Code | Condition |
+| --- | --- | --- |
+| 400 | `invalid-document` | The lesson document did not pass validation or JSONB encoding |
+| 400 | `invalid-lesson-id` | The address or cursor is not a lowercase UUID |
+| 400 | `invalid-precondition` | Supplied precondition headers are invalid |
+| 401 | `unauthenticated` | The shared session is missing or expired |
+| 403 | `forbidden-origin` | The mutation does not come from the configured origin |
+| 404 | `not-found` | There is no live draft or lesson at that address for the account |
+| 409 | `account-mismatch` | The cookie belongs to another account than the tab expects |
+| 409 | `conflict` | Another revision or a deletion is already present |
+| 413 | `body-too-large` | The request exceeds the PUT body limit |
+| 428 | `account-scope-required` | The tab did not send `X-Expected-Account` |
+| 428 | `missing-precondition` | The mutation did not include a revision precondition |
+
+The shared host formats authentication, JSON parser and infrastructure errors.
+
+## Mount on a local copy of the shared host
+
+Use the shared Fastify application and a local PostgreSQL database. Both source checkouts
+must be available to the host build. For sibling checkouts named `3d-platform` and
+`motion-platform`, add these imports to the local host entry `3d-platform/server/index.ts`.
+
+```ts
+import { requireStorageSession } from './auth/session';
+import { motionRoutes } from '../../motion-platform/server/index';
+```
+
+Register the plugin after the host's existing `await migrate(db)` and before `app.listen`.
+
+```ts
+await app.register(motionRoutes, {
+  prefix: '/motion/api',
+  db,
+  publicOrigin: config.publicOrigin,
+  requireStorageSession: (request) => requireStorageSession(db, request),
+});
+```
+
+The existing `createApp` installs cookie parsing, session refresh and shared error
+handling before registration. The host database supplies `query`, `exec` and
+`transaction`. Its `public.users(id)` table supplies the Motion owner foreign key.
+Mounting applies Motion migrations under a transaction advisory lock. The database role
+needs permission to create the `motion` schema and reference `public.users`. The host's
+migration journal and stereometry tables remain under their existing ownership.
+
+Set the host's `DATABASE_URL` to the local database and set `PUBLIC_ORIGIN` to the exact
+browser-facing origin. In the host checkout run `npm run build:server`, then
+`npm run start:server`. Its build bundles the Motion module and shared document decoder
+from the source path above. Local password sign-in uses the existing host mail workflow.
+
+Route `/api/auth/*` and `/motion/api/*` to that host on the same origin as the Motion
+page. Keep the API paths intact. The Motion plugin verifies the configured origin for
+writes at its own prefix, accepting a same-origin fetch-site header when an Origin header
+is absent. This covers the Motion routes independently of the host's `/api` prefix check.
+For a local Vite session on `http://127.0.0.1:4174`, run the host on loopback port 3000
+with `PUBLIC_ORIGIN=http://127.0.0.1:4174` and use this Vite server proxy in a local config.
+
+```ts
+proxy: {
+  '/api/auth': 'http://127.0.0.1:3000',
+  '/motion/api': 'http://127.0.0.1:3000',
+},
+```
+
+Start the Motion browser app with `VITE_MOTION_CLOUD=true npm run dev` to enable discovery.
+The standalone project defaults to device storage. For release routing and browser
+coexistence checks, see [deployment notes](../infra/README.md).
+
+Run `npm run test:server` from Motion to exercise the Fastify routes and migrations with
+embedded PostgreSQL.
