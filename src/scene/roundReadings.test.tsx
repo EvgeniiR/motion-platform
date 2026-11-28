@@ -35,6 +35,8 @@ describe('classroom ring readings', () => {
   it('interprets a supplied co-moving frame without ground landmarks or ground-speed readouts', () => {
     const html = readings(true)
     expect(html).toContain('data-reference-origin="true"')
+    expect(html).toContain('data-local-label="a"')
+    expect(html).toContain('data-local-label="b"')
     expect(html).toContain('Относительная скорость')
     expect(html).toContain('Относительная координата')
     expect(html).not.toContain('Полных кругов')

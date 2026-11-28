@@ -14,7 +14,6 @@ function point(degrees: number, r: number) {
   return { x: r * Math.sin(t), y: -r * Math.cos(t) };
 }
 
-
 function RacingFigure({ glyph }: { glyph: Glyph }) {
   if (glyph === 'car') return <g strokeLinecap="round" strokeLinejoin="round">
     <path d="M-8-5.5h14q4 0 5 3v5q-1 3-5 3H-8q-3-1-3-4v-3q0-3 3-4Z" fill="currentColor" stroke="#fbf6db" strokeWidth="1.4"/>
@@ -31,6 +30,37 @@ function RacingFigure({ glyph }: { glyph: Glyph }) {
     <path d="m-7-3 3 1 4-4 4 3 4-1m-16 7 5-3 3 4 5-1" fill="none" stroke="#394c42" strokeWidth="2.4" strokeLinecap="round"/>
     <ellipse rx="4.8" ry="5.5" fill="currentColor" stroke="#f7ebcf" strokeWidth="1.25"/><circle cx="2.6" r="2.5" fill="#d8aa7f"/>
   </>;
+}
+
+// The infield fits two direct labels around its central circumference reading.
+function RacerLabels({lesson, frame, extent}: {lesson:Lesson; frame:Frame; extent:Simulation['extent']}) {
+  const participants = lesson.scene.actors;
+  if (participants.length === 0 || participants.length > 2) return null;
+  const labels = participants.map((actor,i) => {
+    const lane = participants.length === 1 ? radius : [82,107][i];
+    const pin = point(angle(frame.actors[i].position,extent),lane);
+    const width = Math.min(106, Math.max(34, actor.name.length * 7 + 11));
+    return {actor, pin, width, north: pin.y <= 0};
+  });
+  const together = labels.length === 2 && labels[0].north === labels[1].north;
+  const callouts = labels.map((label,i) => {
+    const {pin,north,width} = label;
+    const x = together ? (i===0 ? -6 : 6) : Math.max(-10,Math.min(10,pin.x*.18));
+    const shelf = together ? [29,50][i] : 47;
+    const y = (north ? -1 : 1) * shelf;
+    const side = together ? (i===0 ? -1 : 1) : (pin.x<0 ? -1 : 1);
+    const edge = x+side*width/2;
+    return {...label,x,y, leader:`M${pin.x} ${pin.y}L${edge+side*4} ${y}H${edge}`};
+  });
+  return <g className="mp-racer-labels" aria-hidden="true" pointerEvents="none">
+    {callouts.map(({actor,leader}) => <path key={actor.id} d={leader} stroke={actor.color} fill="none" strokeWidth="1.4"/>)}
+    {callouts.map(({actor,width,x,y}) => <g key={actor.id} data-local-label={actor.id} transform={`translate(${x} ${y})`}>
+      <rect x={-width/2} y="-8" width={width} height="16" rx="3" fill="#fbf8e9" stroke={actor.color}/>
+      <foreignObject x={-width/2+2} y="-8" width={width-4} height="16">
+        <span className="mp-racer-name">{actor.name}</span>
+      </foreignObject>
+    </g>)}
+  </g>;
 }
 
 function Park({ width, prefix }: { width: number; prefix: string }) {
@@ -155,6 +185,7 @@ export function CyclicPlate({ lesson, simulation, frame, schematic, relative = f
         </g>;
       })}
       {measurement && <ClockArc {...measurement}/>}
+      {!clock && <RacerLabels lesson={lesson} frame={frame} extent={simulation.extent}/>}
       {actors.map(({actor,i}) => {
         const state = frame.actors[i];
         const degrees = angle(state.position,simulation.extent);

@@ -166,3 +166,15 @@
 }
 .mp-scene[data-side-readings] :is(.mp-round-reading,.mp-round-secondary) { font-size: clamp(13px,1.55cqw,17px); }
 .mp-scene[data-side-readings] .mp-round-secondary b { font-size: inherit; }
+
+.mp-racer-name {
+  display: block;
+  overflow: hidden;
+  color: #284438;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 650;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
