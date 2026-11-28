@@ -1,6 +1,7 @@
 import { DomainError } from './errors'
-import { isAccumulation, isCyclic, minutesPerPeriod, resolveScalar, shoreRate, type Lesson, type Scalar } from './model'
+import { isAccumulation, isCyclic, minutesPerPeriod, shoreRate, type Lesson, type Scalar } from './model'
 import { q, type Rational, type RationalInput } from './rational'
+import { resolveQuantity, sceneUnits } from './units'
 import { validateLesson } from './validation'
 
 export { resolveScalar } from './model'
@@ -12,6 +13,8 @@ export interface Simulation {
   duration: Rational
   extent: Rational
   events: SceneEvent[]
+  /** Stages that can never start, including dependent successors. */
+  unreached: readonly string[]
   /** Piecewise-linear boundaries, including tank contact with either physical bound. */
   knots: readonly Rational[]
   stateAt(time: RationalInput): Frame
@@ -66,28 +69,29 @@ function candidate(rule: Rule, frame: Frame, period: number, circumference?: Rat
 export function compileScene(lesson: Lesson): Simulation {
   validateLesson(lesson)
   const { scene, parameters } = lesson
-  const value = (scalar: Scalar) => resolveScalar(scalar, parameters)
+  const units = sceneUnits(scene)
+  const value = (scalar: Scalar, unit: string) => resolveQuantity(scalar, parameters, unit)
   const period = minutesPerPeriod(scene.period)
-  const current = value(scene.current ?? '0')
+  const current = value(scene.current ?? '0', units.rate)
   const duration = q(scene.duration)
-  const extent = value(scene.extent)
+  const extent = value(scene.extent, units.quantity)
   const tank = scene.environment === 'tank'
   const sharedStock = isAccumulation(scene.environment)
   const circumference = isCyclic(scene.environment) ? extent : undefined
   const actorIndex = new Map(scene.actors.map((actor, i) => [actor.id, i]))
-  const marks = new Map(scene.landmarks.map(mark => [mark.id, value(mark.at)]))
+  const marks = new Map(scene.landmarks.map(mark => [mark.id, value(mark.at, units.quantity)]))
 
   const rules: Rule[][] = scene.actors.map(actor => actor.stages.map(stage => {
     const trigger = stage.start
     let start: RuleStart
-    if (trigger.kind === 'time') start = { kind: 'time', time: value(trigger.minutes) }
+    if (trigger.kind === 'time') start = { kind: 'time', time: value(trigger.minutes, units.time) }
     else {
       const ref = actorIndex.get(trigger.actorId)!
       start = trigger.kind === 'distance'
-        ? {kind: 'distance', actor: ref, target: value(trigger.distance)}
+        ? {kind: 'distance', actor: ref, target: value(trigger.distance, units.quantity)}
         : {kind: 'reaches', actor: ref, target: marks.get(trigger.markId)!}
     }
-    return {id: stage.id, start, rate: shoreRate(scene.environment, value(stage.rate), current, stage.docked)}
+    return {id: stage.id, start, rate: shoreRate(scene.environment, value(stage.rate, units.rate), current, stage.docked)}
   }))
 
   function segment(frame: Frame): Segment {
@@ -119,9 +123,9 @@ export function compileScene(lesson: Lesson): Simulation {
 
   const initial: Frame = {
     time: zero,
-    actors: scene.actors.map(actor => ({id: actor.id, position: value(actor.initial), distance: zero, rate: zero})),
+    actors: scene.actors.map(actor => ({id: actor.id, position: value(actor.initial, units.quantity), distance: zero, rate: zero})),
   }
-  if (sharedStock) initial.stock = value(scene.initialStock ?? '0')
+  if (sharedStock) initial.stock = value(scene.initialStock ?? '0', units.quantity)
   let active = segment(initial)
   const segments: Segment[] = [active]
   const events: SceneEvent[] = []
@@ -130,11 +134,9 @@ export function compileScene(lesson: Lesson): Simulation {
   while (true) {
     let earliest: Rational | undefined
     const batch: number[] = []
-    const pending: string[] = []
     for (let i = 0; i < rules.length; i++) {
       const rule = rules[i][next[i]]
       if (!rule) continue
-      pending.push(rule.id)
       const time = candidate(rule, active.frame, period, circumference)
       if (!time || (earliest && time.cmp(earliest) > 0)) continue
       if (!earliest || time.cmp(earliest) < 0) {
@@ -143,10 +145,7 @@ export function compileScene(lesson: Lesson): Simulation {
       }
       batch.push(i)
     }
-    if (!earliest) {
-      if (pending.length) throw new DomainError('unreachable', pending.join(', '))
-      break
-    }
+    if (!earliest) break
     // Use one common pre-transition state for the entire batch. No actor reads
     // another actor's freshly assigned velocity at this instant.
     const frame = project(active, earliest)
@@ -181,6 +180,7 @@ export function compileScene(lesson: Lesson): Simulation {
 
   return {
     duration, extent, events, knots,
+    unreached: rules.flatMap((stages, i) => stages.slice(next[i]).map(stage => stage.id)),
     stateAt(input: RationalInput): Frame {
       const time = q(input)
       if (time.cmp(0) < 0 || time.cmp(duration) > 0) throw new DomainError('outside', time.toString())

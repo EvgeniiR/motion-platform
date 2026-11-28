@@ -1,6 +1,7 @@
 import { DomainError, type DomainErrorCode } from './errors'
-import { environments, glyphs, isAccumulation, resolveScalar, type Lesson, type Parameter, type Scalar } from './model'
+import { environments, glyphs, isAccumulation, type Lesson, type Parameter, type Scalar } from './model'
 import { q } from './rational'
+import { resolveQuantity, sceneUnits } from './units'
 
 export { DomainError, describeDomainError } from './errors'
 
@@ -78,24 +79,30 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     literal(param.value, id)
     if (typeof param.given !== 'boolean') fail('shape', id + '.given')
   }
-  function scalar(value: unknown, path: string) {
+  function scalar(value: unknown, path: string, unit: string) {
     inspectScalar(value, path, parameterIds)
-    try { return resolveScalar(value, parameters as Parameter[]) } catch { return fail('number', path) }
+    try {
+      return resolveQuantity(value, parameters as Parameter[], unit)
+    } catch (error) {
+      if (error instanceof DomainError) throw error
+      return fail('number', path)
+    }
   }
 
   const scene = record(lesson.scene, 'scene')
   const env = oneOf(scene.environment, environments, 'environment')
-  oneOf(scene.period, ['hour', 'minute'], 'period')
-  text(scene.unit, 'unit')
-  const extent = scalar(scene.extent, 'extent')
+  const period = oneOf(scene.period, ['hour', 'minute'] as const, 'period')
+  const units = sceneUnits({period, unit: text(scene.unit, 'unit')})
+  const extent = scalar(scene.extent, 'extent', units.quantity)
   if (extent.cmp(0) <= 0) fail('positive', 'extent')
-  if (literal(scene.duration, 'duration').cmp(0) <= 0) fail('positive', 'duration')
+  const duration = literal(scene.duration, 'duration')
+  if (duration.cmp(0) <= 0) fail('positive', 'duration')
   if (scene.current !== undefined) {
-    const current = scalar(scene.current, 'current')
+    const current = scalar(scene.current, 'current', units.rate)
     if (env !== 'river' && current.cmp(0) !== 0) fail('medium', 'current')
   }
   if (scene.initialStock !== undefined) {
-    const stock = scalar(scene.initialStock, 'initialStock')
+    const stock = scalar(scene.initialStock, 'initialStock', units.quantity)
     if (!isAccumulation(env)) fail('medium', 'initialStock')
     if (stock.cmp(0) < 0) fail('nonnegative', 'initialStock')
     if (env === 'tank' && stock.cmp(extent) > 0) fail('stock', 'initialStock')
@@ -105,7 +112,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     const mark = record(item, 'landmark')
     const id = unique(mark.id, 'landmark.id', marks)
     text(mark.label, id + '.label')
-    scalar(mark.at, id + '.at')
+    scalar(mark.at, id + '.at', units.quantity)
   }
   const actors = list(scene.actors, 'actors').map(item => record(item, 'actor'))
   const actorIds = new Set<string>()
@@ -116,22 +123,22 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     text(actor.name, id + '.name')
     text(actor.color, id + '.color')
     oneOf(actor.glyph, glyphs, id + '.glyph')
-    scalar(actor.initial, id + '.initial')
-    if (actor.length !== undefined && scalar(actor.length, id + '.length').cmp(0) <= 0) fail('positive', id + '.length')
+    scalar(actor.initial, id + '.initial', units.quantity)
+    if (actor.length !== undefined && scalar(actor.length, id + '.length', units.quantity).cmp(0) <= 0) fail('positive', id + '.length')
     for (const item of list(actor.stages, id + '.stages')) {
       const stage = record(item, id + '.stage')
       const sid = unique(stage.id, 'stage.id', stages)
-      const rate = scalar(stage.rate, sid + '.rate')
+      const rate = scalar(stage.rate, sid + '.rate', units.rate)
       if (stage.docked !== undefined && typeof stage.docked !== 'boolean') fail('shape', sid + '.docked')
       if (stage.docked && ((env !== 'lake' && env !== 'river') || rate.cmp(0) !== 0)) fail('medium', sid + '.docked')
       const trigger = record(stage.start, sid + '.start')
       switch (oneOf(trigger.kind, ['time','distance','reaches'], sid + '.start')) {
         case 'time':
-          if (scalar(trigger.minutes, sid + '.minutes').cmp(0) < 0) fail('nonnegative', sid + '.minutes')
+          if (scalar(trigger.minutes, sid + '.minutes', units.time).cmp(0) < 0) fail('nonnegative', sid + '.minutes')
           break
         case 'distance':
           reference(trigger.actorId, sid + '.actorId', actorIds)
-          if (scalar(trigger.distance, sid + '.distance').cmp(0) < 0) fail('nonnegative', sid + '.distance')
+          if (scalar(trigger.distance, sid + '.distance', units.quantity).cmp(0) < 0) fail('nonnegative', sid + '.distance')
           break
         case 'reaches':
           reference(trigger.actorId, sid + '.actorId', actorIds)
@@ -140,8 +147,29 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       }
     }
   }
+  if (lesson.observations !== undefined) {
+    const observationIds = new Set<string>()
+    for (const item of list(lesson.observations, 'observations')) {
+      const observation = record(item, 'observation')
+      const id = unique(observation.id, 'observation.id', observationIds)
+      const quantity = record(observation.quantity, id + '.quantity')
+      const kind = oneOf(quantity.kind, ['position', 'distance', 'stock'], id + '.quantity.kind')
+      if (kind === 'stock') {
+        if (!isAccumulation(env)) fail('medium', id + '.stock')
+      } else {
+        reference(quantity.actorId, id + '.actorId', actorIds)
+      }
+      const minutes = literal(observation.minutes, id + '.minutes')
+      if (minutes.cmp(0) < 0 || minutes.cmp(duration) > 0) fail('outside', id + '.minutes')
+      const value = literal(observation.value, id + '.value')
+      if (kind === 'distance' && value.cmp(0) < 0) fail('nonnegative', id + '.value')
+    }
+  }
   const question = record(lesson.question, 'question')
-  switch (oneOf(question.kind, ['catch','stockTarget','position','firstCoincidence'], 'question.kind')) {
+  switch (oneOf(question.kind, ['catch','stockTarget','position','firstCoincidence','custom'], 'question.kind')) {
+    case 'custom':
+      text(question.text, 'question.text', true)
+      break
     case 'catch':
       reference(question.afterStageId, 'question.afterStageId', stages)
       reference(question.firstId, 'question.firstId', actorIds)
@@ -150,14 +178,14 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     case 'firstCoincidence':
       reference(question.firstId, 'question.firstId', actorIds)
       reference(question.secondId, 'question.secondId', actorIds)
-      if (scalar(question.afterMinutes, 'question.afterMinutes').cmp(0) < 0) fail('nonnegative', 'question.afterMinutes')
+      if (scalar(question.afterMinutes, 'question.afterMinutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.afterMinutes')
       break
     case 'position':
       reference(question.actorId, 'question.actorId', actorIds)
-      if (scalar(question.minutes, 'question.minutes').cmp(0) < 0) fail('nonnegative', 'question.minutes')
+      if (scalar(question.minutes, 'question.minutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.minutes')
       break
     case 'stockTarget':
-      scalar(question.target, 'question.target')
+      scalar(question.target, 'question.target', units.quantity)
       if (!isAccumulation(env)) fail('medium', 'question.stockTarget')
   }
 }

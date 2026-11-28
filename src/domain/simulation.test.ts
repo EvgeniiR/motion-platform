@@ -90,11 +90,24 @@ describe('piecewise processes', () => {
     expect(sim.events.filter(e => e.stageId === 'B2').map(e => String(e.time))).toEqual(['6'])
     expect(sim.knots.map(String)).toEqual(['0','4','6','180'])
   })
-  it('detects incompatible commands, deadlocked conditions and a missed absolute time by rule ID', () => {
+  it('detects incompatible commands and a missed absolute time by rule ID', () => {
     expect(() => compileScene(lesson([actor('A',[at('go','0','2'),at('stop','0','0')])]))).toThrow(/go, stop/)
-    const waiting = (id: string, other: string): Stage => ({id, start:{kind:'distance',actorId:other,distance:'1'},rate:'5'})
-    expect(() => compileScene(lesson([actor('A',[waiting('A1','B')]),actor('B',[waiting('B1','A')])]))).toThrow(/A1, B1/)
     expect(() => compileScene(lesson([actor('A',[at('A1','5','1'), at('A2','2','1')])]))).toThrow(/A2/)
+  })
+  it('keeps physical motion when a conditional rule can never activate', () => {
+    const waiting = (id: string, other: string): Stage => ({id, start:{kind:'distance',actorId:other,distance:'1'},rate:'5'})
+    const doc = lesson([
+      actor('A',[waiting('A1','B'),at('A2','100','7')]),actor('B',[waiting('B1','A')]),
+      actor('C',[at('C1','0','-3')]),
+      actor('D',[{id:'D1',start:{kind:'reaches',actorId:'C',markId:'M'},rate:'20'}]),
+    ])
+    doc.scene.landmarks = [{id:'M',label:'M',at:'6'}]
+    const sim = compileScene(doc)
+    expect(sim.unreached).toEqual(['A1','A2','B1','D1'])
+    expect(sim.events.map(e => e.stageId)).toEqual(['C1'])
+    for (const t of ['120','9/2','180','0']) {
+      expect(sim.stateAt(t).actors.map(a => String(a.position))).toEqual(['0','0',String(q(t).mul('-1/20')),'0'])
+    }
   })
   it('supports future authored switches outside the visible horizon and rejects invalid seeks', () => {
     const sim = compileScene(lesson([actor('A',[at('go','200','2')])]))
@@ -148,6 +161,17 @@ describe('piecewise processes', () => {
 })
 
 describe('document validation', () => {
+  it('allows an empty board with a free question and preserves its wording', () => {
+    const doc = lesson([actor('A',[])])
+    doc.scene.actors = []
+    for (const text of ['', 'Где поезд окажется завтра?']) {
+      doc.question = {kind:'custom', text}
+      const sim = compileScene(doc)
+      expect(sim.stateAt('45/2').actors).toEqual([])
+      expect(sim.knots.map(String)).toEqual(['0','180'])
+      expect(doc.question.text).toBe(text)
+    }
+  })
   it('checks dynamic expressions, references, unknown tags and duplicate identifiers', () => {
     const doc = lesson([actor('A',[at('go','0','1')])])
     validateLesson(doc)
@@ -161,6 +185,39 @@ describe('document validation', () => {
     expect(() => validateLesson(doc)).toThrow(/go/)
     expect(() => validateLesson({...doc, scene:{...doc.scene, environment:'orbit'}})).toThrow(/environment/)
     expect(() => validateLesson({})).toThrow(/lesson.id/)
+  })
+  it('keeps observation givens even when they conflict with one another or the illustration', () => {
+    const doc = lesson([actor('A',[at('go','0','12')])])
+    const quantity = {kind:'position' as const, actorId:'A'}
+    doc.observations = [
+      {id:'one',quantity, minutes:'30',value:'7'},
+      {id:'two',quantity, minutes:'30',value:'8'},
+    ]
+    const sim = compileScene(doc)
+    expect(String(sim.stateAt(30).actors[0].position)).toBe('6')
+    expect(doc.observations.map(o => o.value)).toEqual(['7','8'])
+    doc.observations[0].minutes = '181'
+    expect(() => validateLesson(doc)).toThrow(/one.minutes/)
+    doc.observations[0].minutes = '1/7'
+    doc.observations[0].quantity = {kind:'stock'}
+    expect(() => validateLesson(doc)).toThrow(/one.stock/)
+    doc.observations[0].quantity = {kind:'distance',actorId:'A'}
+    doc.observations[0].value = '-1/3'
+    expect(() => validateLesson(doc)).toThrow(/one.value/)
+  })
+  it('converts referenced lengths, stage times and speeds before seeking', () => {
+    const doc = lesson([actor('A',[{id:'go',start:{kind:'time',minutes:{param:'t'}},rate:{param:'v'}}])])
+    doc.parameters = [
+      {id:'x', label:'x', unit:'m', value:'250', given:true},
+      {id:'t', label:'t', unit:'h', value:'1/2', given:true},
+      {id:'v', label:'v', unit:'m/s', value:'5', given:true},
+    ]
+    doc.scene.actors[0].initial = {param:'x'}
+    const sim = compileScene(doc)
+    expect(sim.events[0].time.toString()).toBe('30')
+    expect(sim.stateAt(60).actors[0].position.toString()).toBe('37/4')
+    doc.parameters[2].unit = 'min'
+    expect(() => compileScene(doc)).toThrow(/unit/i)
   })
   it('includes conflicting stage IDs in the Russian UI diagnostic', () => {
     let diagnostic = ''
