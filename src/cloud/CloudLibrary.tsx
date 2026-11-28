@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { LessonFileDownload } from '../library/LessonFiles';
 import StatementPreview from '../library/StatementPreview';
 import { LessonStorageError, saveLesson, type LessonDocument } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
@@ -538,6 +539,7 @@ export default function CloudLibrary({
                 <h3>{selected.record.document.lesson.title}</h3>
                 <time dateTime={selected.record.updatedAt}>{lessonDate(selected.record)}</time>
                 <StatementPreview subject={selected.record.document} />
+                <LessonFileDownload doc={selected.record.document} />
                 <p>При открытии текущий урок останется отдельной копией в библиотеке устройства.</p>
                 <div className="motion-cloud__actions">
                   <button type="button" disabled={busy} onClick={() => openOnDevice(account, selected)}>
