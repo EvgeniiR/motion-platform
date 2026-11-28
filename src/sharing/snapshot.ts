@@ -1,14 +1,15 @@
 import {
   containsParameterValue, parameterDomain,
-  type Lesson, type Observation, type Parameter, type Question, type Scalar, type Scene, type Trigger,
+  type EventFact, type Lesson, type Observation, type Parameter, type Question, type Scalar, type Scene, type Trigger,
 } from '../domain/model';
 import type { LinkedStatement } from '../content/statementNodes';
 import { q } from '../domain/rational';
 import { compileScene } from '../domain/simulation';
-import { decodeLessonDocument, type LessonDocument, type NotebookStep } from '../library/storage';
+import { decodeLessonDocument, serializeLessonDocument, type LessonDocument, type NotebookStep } from '../library/storage';
 
 const format = 'motion-task-snapshot';
 const publicLessonId = 'shared-task';
+const documentVersions = { 1: 2, 2: 3, 3: 4 } as const;
 
 interface TaskSnapshotContent {
   format: typeof format;
@@ -19,6 +20,8 @@ interface TaskSnapshotContent {
 export type TaskSnapshot = TaskSnapshotContent & (
   | { version: 1; statementOverride?: string; statement?: never }
   | { version: 2; statement: LinkedStatement; statementOverride?: never }
+  | { version: 3; statementOverride?: string; statement?: never }
+  | { version: 3; statement: LinkedStatement; statementOverride?: never }
 );
 
 export interface TaskSnapshotOptions {
@@ -47,6 +50,7 @@ function scalar(input: Scalar): Scalar {
 
 function trigger(input: Trigger): Trigger {
   switch (input.kind) {
+    case 'afterPrevious':
     case 'time': return { kind: input.kind, minutes: scalar(input.minutes) };
     case 'reaches': return { kind: input.kind, actorId: input.actorId, markId: input.markId };
     case 'distance': return { kind: input.kind, actorId: input.actorId, distance: scalar(input.distance) };
@@ -74,6 +78,12 @@ function question(input: Question): Question {
       ...(input.separation === undefined ? {} : { separation: scalar(input.separation) }),
     };
   }
+}
+
+function eventFact(fact: EventFact): EventFact {
+  return fact.kind === 'elapsed'
+    ? { id: fact.id, kind: fact.kind, fromStageId: fact.fromStageId, toStageId: fact.toStageId, minutes: scalar(fact.minutes) }
+    : { id: fact.id, kind: fact.kind, stageId: fact.stageId, actorId: fact.actorId, distance: scalar(fact.distance) };
 }
 
 function observation({ id, quantity, minutes, value }: Observation): Observation {
@@ -141,8 +151,8 @@ function publicNote({ at: _at, stage: _stage, ...content }: NotebookStep): Noteb
 function projectDocument(doc: LessonDocument): TaskSnapshot {
   const { lesson, statement, statementOverride } = doc;
   const statementContent = statement === undefined
-    ? { version: 1 as const, ...(statementOverride === undefined ? {} : { statementOverride }) }
-    : { version: 2 as const, statement };
+    ? { version: doc.version === 4 ? 3 as const : 1 as const, ...(statementOverride === undefined ? {} : { statementOverride }) }
+    : { version: doc.version === 4 ? 3 as const : 2 as const, statement };
   return {
     format,
     ...statementContent,
@@ -152,6 +162,7 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
       parameters: lesson.parameters.map(parameter),
       scene: scene(lesson.scene),
       question: question(lesson.question),
+      ...(lesson.eventFacts?.length ? { eventFacts: lesson.eventFacts.map(eventFact) } : {}),
       ...(lesson.observations === undefined ? {} : { observations: lesson.observations.map(observation) }),
       ...(lesson.relations === undefined ? {} : {
         relations: lesson.relations.map(({ id, left, right, unit }) => ({ id, left: scalar(left), right: scalar(right), unit })),
@@ -193,11 +204,9 @@ export function createTaskSnapshot(doc: LessonDocument, options: TaskSnapshotOpt
   const parameters = doc.lesson.parameters.map((param) => (
     param.given === false ? { ...param, value: publicValue(param, explicitValues) } : param
   ));
-  const clean = decodeLessonDocument({
-    version: doc.version,
+  const clean = serializeLessonDocument({
+    ...doc,
     lesson: { ...doc.lesson, parameters },
-    statementOverride: doc.statementOverride,
-    statement: doc.statement,
     notes: options.includeNotes === true ? doc.notes : [],
   });
   return validateProjection(projectDocument(clean));
@@ -229,11 +238,11 @@ function assertPublicShape(input: unknown, projected: unknown, path: string): vo
 }
 
 export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
-  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2)) {
+  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3)) {
     throw new Error('Unsupported public lesson format');
   }
   const doc = decodeLessonDocument({
-    version: input.version === 2 ? 3 : 2,
+    version: documentVersions[input.version],
     lesson: input.lesson,
     statementOverride: input.statementOverride,
     statement: input.statement,
@@ -245,9 +254,9 @@ export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
 }
 
 export function openTaskCopy(snapshot: TaskSnapshot): LessonDocument {
-  const { lesson, statement, statementOverride, notes = [] } = structuredClone(decodeTaskSnapshot(snapshot));
+  const { version, lesson, statement, statementOverride, notes = [] } = structuredClone(decodeTaskSnapshot(snapshot));
   return {
-    version: statement === undefined ? 2 : 3,
+    version: documentVersions[version],
     lesson: { ...lesson, id: `copy-${globalThis.crypto.getRandomValues(new Uint32Array(4)).join('-')}` },
     notes,
     ...(statement === undefined ? {} : { statement }),

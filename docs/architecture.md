@@ -19,9 +19,20 @@ exposes exact stage events, knots and random access to frame state in minutes. S
 coordinates and accumulation. Magnitudes feed distance travelled. Water rates are relative to
 the medium until converted to signed shore rates. Cyclic coordinates stay unwrapped in the
 model. Tank saturation starts a new interval so a graph follows the physical stock. A conditional
-stage remains inactive when the watched actor never reaches its target.
+stage remains inactive when the watched actor never reaches its target. An `afterPrevious`
+start measures a nonnegative duration from the preceding stage of the same actor. Both
+the simulator and the proof intervals keep this anchor when another actor switches. A
+zero duration orders the two events at one instant, with the successor's rate applying
+from that instant. A relative first stage is invalid. If its predecessor is never reached,
+the successor stays inactive. A river stop uses the existing docked state for zero shore speed.
 
 The editor validates and compiles the changed lesson before installing it in the live workspace.
+The environment picker starts a new plan with an editable participant, or a conventional pair of clock hands.
+For tanks and work, the initial question asks when a target amount is reached. The plan shows the
+participant, stage changes and question alongside a preview derived from the working lesson.
+An existing authored condition previews its own wording and references and can be compared with
+the generated text. A named quantity opens directly at its source and lists the fields that
+consume it. On compact screens the condition and fields share a switch within the editor.
 Scene settings keep one lesson draft across sections. Editing a linked field writes the named
 parameter in its original unit. The field identifies other direct uses and can open the quantity's
 definition. Changing a source is explicit. Turning a field into a literal resolves its current
@@ -65,6 +76,18 @@ row reduction. After substituting those results, the inverse solver can reduce a
 one remaining unknown to a polynomial of degree at most two and verify exact rational candidates
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
+
+A stage observation in `Lesson.eventFacts` identifies either the elapsed minutes between two
+stage starts or an actor's cumulative distance at a named stage start. A pier arrival is a
+stage with a landmark-contact trigger. The simulation retains the observed frames even
+beyond the presentation horizon. A public snapshot preserves the references and authored
+scalar values. Inverse route equations in `src/solver/eventEquations.ts` trace an actor
+from a timed departure through its own landmark contacts and docked waits. Each moving leg
+contributes the directed displacement divided by its signed shore speed. A positive path
+reading from a single constant-rate actor includes only the time since that actor's release.
+Distances, rates and times are normalized before entering the same affine and rational
+equation reduction used for authored equalities. Every concrete candidate must also realize
+the named events and the stated measurement in the physical scene.
 
 In the question editor, linear routes offer arrival at a named mark, cumulative path by a
 time, separation at a time, and time at a selected separation. Time and separation fields
@@ -173,9 +196,11 @@ taskbook includes two sources. Ready tasks are indexed in the browser by title, 
 environment and curated mathematical topics. Topic selection and text search can overlap.
 Assignments belong to the ready catalogue and can place a lesson in several topics. Teachers' tasks use the public catalogue on an enabled host. Personal
 tasks switch between device saves and the account panel, and the publications section manages
-the signed-in teacher's links and listings. Previews and publication review remain within
-this dialog. `src/app/App.tsx` resolves direct built-in, publication and copy links to the
-appropriate library detail.
+the signed-in teacher's links and listings. The task list uses the available width until a
+teacher selects a task. When space permits, its statement opens alongside the list. On a
+narrow screen, returning from the statement restores the selected result. The account action in
+the workbench opens the account panel inside the same library. `src/library/LessonHandout.tsx`
+renders a focused, read-only preview for direct built-in, publication and copy URLs.
 
 ## Classroom display
 
@@ -199,15 +224,19 @@ adjusts the rendered color range while retaining the authored actor color.
 `src/library/storage.ts` validates versioned documents at the storage boundary. The draft and
 named snapshots have app-specific keys under `mathplatform.motion.`. Writes keep existing
 snapshots and detect a draft changed by another tab. The library previews a saved or built-in
-lesson before the teacher chooses to open it. The `lesson` URL selector preselects a built-in in
-the same library. It is independent of account availability. Ambiguous selectors show a single
-unavailable-link notice. The library copies only the catalog ID into a built-in link.
-Opening the original of a built-in preserves the superseded authored draft as a named device
-copy first and reuses an equivalent copy if one already exists. The current workspace only changes
-after the replacement draft is saved. Version 2 documents include structured notebook steps
-and optional plain authored wording. Version 3 requires typed statement nodes. Earlier readers
-reject version 3, protecting the bindings from a save they cannot preserve. The reader upgrades
-version 1 text steps on load. Playback and automatic solution disclosure are kept in memory.
+lesson before the teacher chooses to open it. The `lesson` URL selector opens the original
+catalog statement in a handout and works with device storage alone. Ambiguous selectors show one
+unavailable-link notice. A built-in link contains only the catalog ID.
+Opening a lesson from a library or a direct link, or applying a new lesson, uses the same device
+replacement operation. It preserves the preceding authored draft as a named device copy, reusing
+an equivalent copy if one already exists. The current workspace changes after the replacement
+draft is saved. Version 2 documents include structured notebook steps and optional plain authored
+wording. Version 3 requires typed statement nodes. The reader upgrades version 1 text steps on
+load. Private document version 4 carries event facts or typed references to them. It supports
+generated wording, plain authored wording, or linked statement nodes. All private writers choose
+the version from the editable document at serialization, including when a linked reference
+survives removal of its fact. Older readers reject version 4 and keep the existing draft and its
+notebook in storage. Playback and automatic solution disclosure are kept in memory.
 
 ## Personal lesson files
 
@@ -215,7 +244,9 @@ version 1 text steps on load. Playback and automatic solution disclosure are kep
 `motion-lesson-file` envelope at version 1. The file keeps the authored title, literal and linked
 givens with their original units, trial values, scene stages, statement nodes, and all notebook
 entries with their bookmarks. The normal lesson decoder also accepts earlier Motion documents.
-Browser display preferences and transport state live separately on each device.
+Browser display preferences and transport state live separately on each device. The file
+envelope stays at version 1, while the enclosed lesson uses the same private version as other
+storage.
 
 Saving a lesson offers a download of the current work. Personal library previews can download a
 previously saved version. **Мои задачи → На устройстве** previews a selected file and adds it as
@@ -253,7 +284,9 @@ with the original document and revision. See the [API contract](api.md) and the
 The projection keeps lesson content and optional authored notes, drops playback anchors and the
 device lesson ID, and uses explicit public illustration values for hidden parameters. The
 server validates the same public shape independently. Snapshot version 1 carries optional plain
-wording. Version 2 carries typed statement nodes and opens as a version 3 document.
+wording. Version 2 carries typed statement nodes and opens as a version 3 document. Version 3
+carries event facts or typed references to them and opens as a version 4 document. Each earlier
+snapshot retains its existing shape and original token.
 `src/sharing/PublishPreview.tsx` displays
 the snapshot before the teacher creates a link or publication.
 

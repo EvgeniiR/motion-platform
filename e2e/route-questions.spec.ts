@@ -3,10 +3,10 @@ import { join } from 'node:path'
 
 async function openReadyTask(page: Page, id: string, title: string) {
   await page.goto('/motion/?lesson=' + id)
-  const library = page.getByRole('dialog', { name: 'Библиотека' })
-  await expect(library.getByRole('heading', { name: title, exact: true })).toBeVisible()
-  await library.getByRole('button', { name: 'Открыть урок', exact: true }).click()
-  await expect(library).toBeHidden()
+  const handout = page.getByRole('dialog', { name: 'Предпросмотр урока' })
+  await expect(handout.getByRole('heading', { name: title, exact: true })).toBeVisible()
+  await handout.getByRole('button', { name: 'Открыть урок', exact: true }).click()
+  await expect(handout).toBeHidden()
 }
 
 async function editQuestion(page: Page) {

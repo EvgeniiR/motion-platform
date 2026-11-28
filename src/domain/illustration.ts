@@ -1,10 +1,11 @@
+import { eventFactReading } from './eventFacts'
 import { containsParameterValue, parameterDomain, type Lesson } from './model'
 import { q } from './rational'
 import type { Simulation } from './simulation'
 import { resolveQuantity } from './units'
 
 export type IllustrationIssue = {
-  kind: 'domain' | 'relation' | 'undefinedRelation' | 'observation'
+  kind: 'domain' | 'relation' | 'undefinedRelation' | 'observation' | 'eventFact'
   id: string
 }
 
@@ -37,6 +38,10 @@ export function illustrationIssues(lesson: Lesson, simulation: Simulation): Illu
     if (!measured || measured.cmp(observation.value) !== 0) {
       issues.push({kind: 'observation', id: observation.id})
     }
+  }
+  for (const fact of lesson.eventFacts ?? []) {
+    const {actual, expected} = eventFactReading(lesson, simulation, fact)
+    if (actual?.cmp(expected) !== 0) issues.push({kind: 'eventFact', id: fact.id})
   }
   return issues
 }

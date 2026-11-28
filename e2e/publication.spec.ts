@@ -269,7 +269,7 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     await expect(retry).toBeVisible()
     await retry.click()
     await expect(guestPreview.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
-    await guest.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
+    await guestPreview.getByRole('button', { name: 'К моему уроку', exact: true }).click()
     expect((await readDraft(guest)).notes[0].text).toBe(replacementText)
 
     await remove.getByRole('button', { name: /Отозвать/ }).click()
@@ -285,7 +285,7 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     await expect(guestPreview.getByRole('alert')).toContainText('Эта ссылка больше недоступна.')
     await expect(retry).toBeHidden()
     await screenshot(guest, 'guest-revoked-copy-link')
-    await guestPreview.getByRole('button', { name: 'Закрыть предпросмотр', exact: true }).click()
+    await guestPreview.getByRole('button', { name: 'К моему уроку', exact: true }).click()
     await expect(guestPreview).toBeHidden()
     await expect(guest).toHaveURL(site.address)
     expect((await readDraft(guest)).notes[0].text).toBe(replacementText)
@@ -366,6 +366,54 @@ test('a published bound statement retains its references in an independent guest
     expect((await readDraft(guest)).lesson.parameters.find(parameter => parameter.id === 'marker-m')?.value).toBe('9')
   } finally {
     await guest.close()
+    await host.close()
+  }
+})
+
+test('the save dialog resumes after sign-in and retries the same account copy', async ({ page }) => {
+  test.skip(process.env.MOTION_E2E_PUBLISHING !== '1', 'The account routes require an opt-in production build')
+  const host = await startPublishingHost()
+  try {
+    const privateTitle = 'Сохранённая версия для класса'
+    const writes: string[] = []
+    await page.route(host.origin + '/motion/api/lessons/*', async route => {
+      if (route.request().method() !== 'PUT') return route.continue()
+      writes.push(route.request().url())
+      if (writes.length > 1) return route.continue()
+      const receipt = await route.fetch()
+      expect(receipt.ok()).toBe(true)
+      await route.fulfill({ status: 503, json: { error: { code: 'temporarily-unavailable' } } })
+    })
+    await page.goto(host.address)
+    const banner = page.getByRole('banner')
+    await expect(banner.getByRole('button', { name: 'Войти', exact: true })).toBeVisible()
+    await banner.getByRole('button', { name: 'Сохранить', exact: true }).click()
+    const save = page.getByRole('dialog', { name: 'Сохранить урок', exact: true })
+    await save.getByRole('textbox', { name: 'Название версии', exact: true }).fill(privateTitle)
+    await save.getByRole('radio', { name: 'В аккаунте', exact: true }).check()
+    await save.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click()
+    const library = page.getByRole('dialog', { name: 'Библиотека', exact: true })
+    const account = library.getByRole('region', { name: 'Вход в Math Platform', exact: true })
+    await account.getByRole('textbox', { name: 'Почта', exact: true }).fill(teacher.email)
+    await account.getByLabel('Пароль', { exact: true }).fill(demoPassword)
+    await account.getByRole('button', { name: 'Войти', exact: true }).click()
+    await expect(save.getByRole('textbox', { name: 'Название версии', exact: true })).toHaveValue(privateTitle)
+    await expect(save.getByRole('radio', { name: 'В аккаунте', exact: true })).toBeChecked()
+    await expect(save.getByText(teacher.email, { exact: true })).toBeVisible()
+
+    expect(writes).toHaveLength(0)
+    const confirm = save.getByRole('button', { name: 'Сохранить версию', exact: true })
+    await confirm.click()
+    await expect(save.getByRole('alert')).toContainText('Связь с аккаунтом прервалась')
+    await confirm.click()
+    await expect(save).toBeHidden()
+    expect(writes).toHaveLength(2)
+    expect(writes[0]).toBe(writes[1])
+
+    await banner.getByRole('button', { name: 'Аккаунт', exact: true }).click()
+    await expect(library.getByRole('button', { name: 'В аккаунте', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(library.getByRole('button', { name: 'Просмотреть урок «' + privateTitle + '»', exact: true })).toHaveCount(1)
+  } finally {
     await host.close()
   }
 })

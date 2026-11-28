@@ -27,7 +27,7 @@ test.describe('classroom view on a touch viewport', () => {
     expect(await page.evaluate(key => localStorage.getItem(key), DRAFT_STORAGE_KEY)).toBe(originalDraft)
 
     await page.goto('/motion/?lesson=track-lap')
-    const library = page.getByRole('dialog', {name: 'Библиотека', exact: true})
+    const library = page.getByRole('dialog', {name: 'Предпросмотр урока', exact: true})
     await expect(library).toBeVisible()
     await expect(root).toHaveAttribute('data-theme', 'dark')
     await expect(root).toHaveAttribute('data-display-size', 'large')

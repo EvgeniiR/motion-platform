@@ -1,5 +1,5 @@
 import { compileScene } from '../domain/simulation';
-import { decodeLessonDocument, LATEST_LESSON_DOCUMENT_VERSION, type LessonDocument } from './storage';
+import { decodeLessonDocument, LATEST_LESSON_DOCUMENT_VERSION, serializeLessonDocument, type LessonDocument } from './storage';
 
 const format = 'motion-lesson-file';
 const version = 1;
@@ -32,15 +32,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function decodePortableDocument(input: unknown): LessonDocument {
-  const doc = decodeLessonDocument(input);
+function validatePortableColors(doc: LessonDocument): void {
   for (const { color } of doc.lesson.scene.actors) {
     // The color picker authors hexadecimal values. SVG paint must not load resources from a file.
     if (!/^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(color)) {
       throw new LessonFileError('invalid');
     }
   }
-  return doc;
 }
 
 function checkedVersion(input: unknown, latest: number): void {
@@ -64,7 +62,8 @@ export function decodeLessonFile(input: unknown): LessonDocument {
   }
   if (isRecord(payload)) checkedVersion(payload.version, LATEST_LESSON_DOCUMENT_VERSION);
   try {
-    const doc = decodePortableDocument(payload);
+    const doc = decodeLessonDocument(payload);
+    validatePortableColors(doc);
     compileScene(doc.lesson);
     return doc;
   } catch {
@@ -87,7 +86,9 @@ export async function readLessonFile(file: File): Promise<LessonDocument> {
 export function encodeLessonFile(doc: LessonDocument): Blob {
   let text: string;
   try {
-    text = JSON.stringify({ format, version, document: decodePortableDocument(doc) });
+    const document = serializeLessonDocument(doc);
+    validatePortableColors(document);
+    text = JSON.stringify({ format, version, document });
   } catch {
     throw new LessonFileError('invalid');
   }

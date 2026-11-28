@@ -183,15 +183,17 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     oneOf(actor.glyph, glyphs, id + '.glyph')
     scalar(actor.initial, id + '.initial', units.quantity)
     if (actor.length !== undefined && scalar(actor.length, id + '.length', units.quantity).cmp(0) <= 0) fail('positive', id + '.length')
-    for (const item of list(actor.stages, id + '.stages')) {
+    for (const [index, item] of list(actor.stages, id + '.stages').entries()) {
       const stage = record(item, id + '.stage')
       const sid = unique(stage.id, 'stage.id', stages)
       const rate = scalar(stage.rate, sid + '.rate', units.rate)
       if (stage.docked !== undefined && typeof stage.docked !== 'boolean') fail('shape', sid + '.docked')
       if (stage.docked && ((env !== 'lake' && env !== 'river') || rate.cmp(0) !== 0)) fail('medium', sid + '.docked')
       const trigger = record(stage.start, sid + '.start')
-      switch (oneOf(trigger.kind, ['time','distance','reaches'], sid + '.start')) {
+      switch (oneOf(trigger.kind, ['time','afterPrevious','distance','reaches'], sid + '.start')) {
+        case 'afterPrevious':
         case 'time':
+          if (trigger.kind === 'afterPrevious' && index === 0) fail('predecessor', sid + '.start')
           if (scalar(trigger.minutes, sid + '.minutes', units.time).cmp(0) < 0) fail('nonnegative', sid + '.minutes')
           break
         case 'distance':
@@ -211,6 +213,23 @@ export function validateLesson(input: unknown): asserts input is Lesson {
   }
   const invalidAnchor = invalidGraphAnchor(typedLesson)
   if (invalidAnchor) fail('graph', invalidAnchor + '.graph')
+  if (lesson.eventFacts !== undefined) {
+    const ids = new Set<string>()
+    for (const item of list(lesson.eventFacts, 'eventFacts')) {
+      const fact = record(item, 'eventFact')
+      const id = unique(fact.id, 'eventFact.id', ids)
+      const kind = oneOf(fact.kind, ['elapsed', 'distanceAtStage'] as const, id + '.kind')
+      if (kind === 'elapsed') {
+        reference(fact.fromStageId, id + '.fromStageId', stages)
+        reference(fact.toStageId, id + '.toStageId', stages)
+        if (scalar(fact.minutes, id + '.minutes', units.time).cmp(0) < 0) fail('nonnegative', id + '.minutes')
+      } else {
+        reference(fact.stageId, id + '.stageId', stages)
+        reference(fact.actorId, id + '.actorId', actorIds)
+        if (scalar(fact.distance, id + '.distance', units.quantity).cmp(0) < 0) fail('nonnegative', id + '.distance')
+      }
+    }
+  }
   if (lesson.observations !== undefined) {
     const observationIds = new Set<string>()
     for (const item of list(lesson.observations, 'observations')) {

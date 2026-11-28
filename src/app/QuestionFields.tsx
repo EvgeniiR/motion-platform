@@ -1,4 +1,4 @@
-import { isCyclic, isLinearRoute, parameterIds, type Lesson, type Question, type Scalar } from '../domain/model'
+import { isAccumulation, isCyclic, isLinearRoute, parameterIds, type Lesson, type Question, type Scalar } from '../domain/model'
 import { displayUnit, resolveQuantity } from '../domain/units'
 import { Choice, Field, ScalarField } from './Fields'
 import { ParameterTargetField } from './RelationFields'
@@ -72,12 +72,21 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     if (kind === 'stockTarget') set({kind, target:draft.scene.extent})
     if (kind === 'firstCoincidence') set({kind, firstId:first, secondId:second, afterMinutes, ordinal})
   }
+  const stock = isAccumulation(draft.scene.environment)
+  const targetLabel = draft.scene.environment === 'tank' ? 'Какой объём воды нужен' : 'Сколько работы выполнить'
+  function available(kind: string) {
+    if (kind === q.kind || kind === 'custom' || kind === 'parameter') return true
+    if (kind === 'stockTarget') return stock
+    if (stock) return false
+    if (kind === 'trainPassage') return rail
+    if (['arrival','distance','separation'].includes(kind)) return linear
+    return true
+  }
   const routePair = linear && (q.kind === 'firstCoincidence' || q.kind === 'separation')
   return <div className="wb-fields aw-question-fields">
     <Choice label="Что найти" value={q.kind} set={defaultQuestion} options={Object.entries(questionNames)
-      .filter(([kind]) => q.kind === kind || (kind === 'trainPassage' ? rail
-        : ['arrival', 'distance', 'separation'].includes(kind) ? linear : true))
-      .map(([id, name]) => [id, linear && id === 'firstCoincidence' ? 'Момент встречи или заданного расстояния' : name])}/>
+      .filter(([kind]) => available(kind))
+      .map(([id, name]) => [id, linear && id === 'firstCoincidence' ? 'Момент встречи или заданного расстояния' : id === 'stockTarget' ? (draft.scene.environment === 'tank' ? 'Когда наберётся заданный объём' : 'Когда работа будет выполнена') : name])}/>
     {q.kind === 'parameter' && <ParameterTargetField lesson={draft} value={q.paramId} set={paramId => set({...q, paramId})}/>}
     {q.kind === 'custom' && <Field label="Текст вопроса"><textarea rows={3} value={q.text} onChange={e => set({...q,text:e.target.value})}/></Field>}
     {(q.kind === 'position' || q.kind === 'distance' || q.kind === 'arrival') && <Choice path="question.actorId" label="Участник" value={q.actorId} options={actors} set={v => set({...q,actorId:v})}/>}
@@ -98,7 +107,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
       {rail && markChoices.length === 0 && <p className="wb-hint">Добавьте хотя бы одну отметку в разделе «Отметки».</p>}
       {rail && markChoices.length > 0 && <p className="wb-hint">Для прохода мимо одной отметки выберите её в обоих полях.</p>}
     </>}
-    {q.kind === 'stockTarget' && <ScalarField path="question.target" unit={draft.scene.unit} label="Целевое количество" value={q.target} parameters={draft.parameters} set={v => set({...q,target:v})}/>}
+    {q.kind === 'stockTarget' && <ScalarField path="question.target" unit={draft.scene.unit} label={targetLabel + ', ' + quantityUnit} value={q.target} parameters={draft.parameters} set={v => set({...q,target:v})}/>}
     {(q.kind === 'catch' || q.kind === 'firstCoincidence' || q.kind === 'separation') && <>
       <Choice path="question.firstId" label="Первый участник" value={q.firstId} options={actors}
         set={firstId => set({...q, firstId, secondId: routePair && firstId === q.secondId ? q.firstId : q.secondId})}/>

@@ -49,6 +49,7 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
       const stage = actor.stages.length > 1 ? 'этап ' + (i + 1) + ' · ' : ''
       field(rate, id + '.rate', stage + rateLabel[scene.environment])
       if (start.kind === 'time') field(start.minutes, id + '.minutes', stage + 'время начала')
+      if (start.kind === 'afterPrevious') field(start.minutes, id + '.minutes', stage + 'длительность предыдущего этапа')
       if (start.kind === 'distance') field(start.distance, id + '.distance', stage + 'путь')
     })
   }
@@ -56,6 +57,11 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
     const label = 'Равенство ' + (i + 1) + ' · '
     add(relation.left, 'Равенства', relation.id + '.left', label + 'левая часть')
     add(relation.right, 'Равенства', relation.id + '.right', label + 'правая часть')
+  })
+  lesson.eventFacts?.forEach((fact, index) => {
+    const label = 'Данное о событии ' + (index + 1) + ' · '
+    if (fact.kind === 'elapsed') add(fact.minutes, 'Равенства', fact.id + '.minutes', label + 'время')
+    else add(fact.distance, 'Равенства', fact.id + '.distance', label + 'путь')
   })
   if (question.kind === 'parameter' && question.paramId === id)
     uses.push({section: 'Вопрос', path: 'question.paramId', label: 'Искомая величина'})
@@ -101,7 +107,7 @@ export function errorDestination(error: unknown, draft: Lesson): Destination | u
     const stage = actor.stages.find(s => matches(s.id) || (error.code === 'simultaneous' && error.detail.split(', ').includes(s.id)))
     if (stage) return {section: 'Участники', actor: actor.id, path: matches(stage.id) && path !== stage.id ? path : stage.id + '.start'}
   }
-  if (draft.relations?.some(r => matches(r.id))) return {section: 'Равенства', path}
+  if (draft.relations?.some(r => matches(r.id)) || draft.eventFacts?.some(fact => matches(fact.id))) return {section: 'Равенства', path}
   if (draft.observations?.some(o => matches(o.id))) {
     if (error.code === 'outside') return {section: 'Сцена', path: 'duration'}
     if (error.code === 'medium') return {section: 'Сцена', path: 'environment'}

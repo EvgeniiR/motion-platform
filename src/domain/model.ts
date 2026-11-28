@@ -29,6 +29,7 @@ export interface Relation {
 export interface Landmark {id: string; label: string; at: Scalar; role?: 'bridgeStart' | 'bridgeEnd'}
 export type Trigger =
   | {kind: 'time'; minutes: Scalar}
+  | {kind: 'afterPrevious'; minutes: Scalar}
   | {kind: 'reaches'; actorId: string; markId: string}
   | {kind: 'distance'; actorId: string; distance: Scalar}
 export type GraphQuantity = 'position' | 'distance'
@@ -79,12 +80,16 @@ export interface Observation {
   minutes: string
   value: string
 }
+export type EventFact =
+  | {id: string; kind: 'elapsed'; fromStageId: string; toStageId: string; minutes: Scalar}
+  | {id: string; kind: 'distanceAtStage'; stageId: string; actorId: string; distance: Scalar}
 export interface Lesson {
   id: string
   title: string
   parameters: Parameter[]
   scene: Scene
   question: Question
+  eventFacts?: EventFact[]
   observations?: Observation[]
   relations?: Relation[]
 }

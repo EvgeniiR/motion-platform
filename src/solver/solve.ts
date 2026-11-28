@@ -5,7 +5,7 @@ import { assignments, checkedInstance } from './instances';
 import { answer, parameterAnswer } from './answers';
 import { Contradiction, format, type Problem, project, type Solution, type Step, unitName, Unproved } from './facts';
 import { premises } from './intervals';
-import { bindCandidate, checkRelations, reduceGivens } from './relations';
+import { bindCandidate, reduceGivens } from './relations';
 
 export type { Solution, Step } from './facts';
 
@@ -15,8 +15,8 @@ function prove(problem: Problem): Solution {
   return answer(problem, premises(problem));
 }
 
-function evaluate(problem: Problem): Solution {
-  const { checks, reduced, proof } = checkedInstance(problem);
+function evaluate(problem: Problem, instance = checkedInstance(problem)): Solution {
+  const { checks, reduced, proof } = instance;
   const result = answer(reduced, proof);
   return { ...result, steps: [...(reduced.observationSteps ?? []), ...checks, ...result.steps] };
 }
@@ -54,8 +54,10 @@ function family(problem: Problem, limitation?: Unproved): Solution {
   let first: Witness | undefined;
   for (const instance of assignments(problem)) {
     let result: Solution;
+    let verified: ReturnType<typeof checkedInstance>;
     try {
-      result = evaluate(instance);
+      verified = checkedInstance(instance);
+      result = evaluate(instance, verified);
     } catch (error) {
       if (fullyBound || (error instanceof DomainError && ['shape', 'unit', 'duplicate', 'reference'].includes(error.code))) throw error;
       if (error instanceof DomainError || error instanceof Contradiction || error instanceof Unproved
@@ -64,9 +66,8 @@ function family(problem: Problem, limitation?: Unproved): Solution {
     }
     // The universal derivation holds on a superset. An admissible witness proves existence.
     if (fullyBound) {
-      const checks = checkRelations(instance);
-      const proof = universal ?? result;
-      return { ...proof, steps: [...derivation, ...checks, ...proof.steps] };
+      if (!universal) return { ...result, steps: [...derivation, ...result.steps] };
+      return { ...universal, steps: [...derivation, ...verified.checks, ...universal.steps] };
     }
     if (universal) return { ...universal, steps: [...derivation, ...universal.steps] };
     const conditions = instance.parameters.filter(p => unknown.some(u => u.id === p.id)).map(p =>

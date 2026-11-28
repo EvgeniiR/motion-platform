@@ -37,6 +37,7 @@
 }
 .taskbook-card { cursor: pointer; }
 .taskbook-card:hover { background: var(--hover); }
+.taskbook-card[aria-pressed='true'] { background: var(--selected); border-color: var(--teal); }
 .taskbook-title { font-weight: 650; }
 .taskbook-meta { color: var(--muted, #536865); font-size: .9rem; }
 .taskbook-preview {
@@ -53,3 +54,5 @@
   background: var(--error-bg);
   color: var(--error-ink);
 }
+
+.taskbook-results .taskbook-card { min-height: 58px; height: 100%; }

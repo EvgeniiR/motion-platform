@@ -4,7 +4,8 @@ import { normalizeScalar } from '../domain/units';
 import { q } from '../domain/rational';
 import { impose, reduceObservations } from '../observations/equations';
 import { label } from './answers';
-import { Contradiction, format, type Linear, number, type Problem, rawParameter, reader, type Step, unitName, Unproved } from './facts';
+import { Contradiction, format, type Linear, number, type Problem, rawParameter, rawReader, reader, type Step, unitName, Unproved } from './facts';
+import { eventEquation } from './eventEquations';
 import { expressionText, introduce, symbolFor } from './notation';
 import { polynomialRoots, type RootSet } from './polynomial';
 
@@ -133,22 +134,38 @@ export function reduceGivens(problem: Problem): Reduction {
   const bindings = new Map<string, Linear>(problem.substitutions);
   const projected: Problem = { ...problem, substitutions: bindings, observationSteps: undefined };
   const algebra: Step[] = [];
-  let nonlinear: Relation[];
+  type Equation = {left: Scalar; right: Scalar; authored?: Relation; method?: Step};
+  const authored: Equation[] = (problem.relations ?? []).map(relation => ({
+    left: normalizeScalar(relation.left, problem.parameters, relation.unit),
+    right: normalizeScalar(relation.right, problem.parameters, relation.unit),
+    authored: relation,
+  }));
+  let nonlinear: Equation[];
   let limitation: Unproved | undefined;
   let observationSteps: Step[] = [];
   do {
     checkDomains(projected);
     const rank = bindings.size;
     nonlinear = [];
-    const read = reader(projected);
-    for (const relation of problem.relations ?? []) {
+    const read = rawReader(projected);
+    const equations = [...authored];
+    for (const fact of problem.eventFacts ?? []) {
       try {
-        const left = read(relation.left, relation.unit);
-        const right = read(relation.right, relation.unit);
+        equations.push(eventEquation(projected, fact));
+      } catch (error) {
+        if (!(error instanceof Unproved)) throw error;
+        limitation = error;
+      }
+    }
+    for (const relation of equations) {
+      try {
+        const left = read(relation.left);
+        const right = read(relation.right);
         const row = left.minus(right);
         const pivot = row.terms.keys().next().value;
         const description = label(left, projected) + ' = ' + label(right, projected);
         impose(row, bindings, 'Равенство ' + description);
+        if (pivot && relation.method) algebra.push(relation.method);
         if (pivot) algebra.push({ title: 'Выражаем неизвестную', body: description + '. Переносим слагаемые и делим на коэффициент неизвестной. '
           + (problem.parameters.find(p => p.id === pivot)?.label ?? pivot) + ' = ' + label(bindings.get(pivot)!, projected) + '.' });
       } catch (error) {
@@ -171,12 +188,12 @@ export function reduceGivens(problem: Problem): Reduction {
   projected.observationSteps = [...algebra, ...observationSteps];
   for (const relation of nonlinear) {
     try {
-      const left = normalizeScalar(relation.left, problem.parameters, relation.unit);
-      const right = normalizeScalar(relation.right, problem.parameters, relation.unit);
+      const {left, right} = relation;
       const roots = polynomialRoots(projected, left, right);
       if (roots) {
         const param = problem.parameters.find(p => p.id === roots.id)!;
-        const work = workEquation(projected, relation, roots.id);
+        const work = relation.authored && workEquation(projected, relation.authored, roots.id);
+        if (relation.method) projected.observationSteps.push(relation.method);
         if (work) projected.observationSteps.push(work.method);
         const denominators = new Set<string>();
         const equation = expressionText(left, projected, roots.id, denominators) + ' = ' + expressionText(right, projected, roots.id, denominators);

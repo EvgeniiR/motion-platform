@@ -1,3 +1,4 @@
+import { eventActorName } from './eventStage'
 import { conventionalClockStart } from '../domain/clock'
 import { meetingOrdinal } from '../domain/meeting'
 import {
@@ -5,7 +6,7 @@ import {
   type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage,
 } from '../domain/model'
 import { isMeasuredTrain } from '../domain/train'
-import type { Rational } from '../domain/rational'
+import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
 import { resolveStatementAtom, resolveStatementQuantity, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
 
@@ -147,6 +148,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       const field = bind({ kind: 'stage', actorId: subject.id, stageId: stage.id, field: 'start' }, text(original))
       return typeof field === 'string' ? original : field
     }
+    if (start.kind === 'afterPrevious') return bind({kind:'stage', actorId:subject.id, stageId:stage.id, field:'start'})
     if (start.kind === 'time') {
       if (known(start.minutes, units.time)?.cmp(0) === 0) return 'в начале отсчёта'
       return bindStart(phrase`через ${amount(start.minutes, units.time)} от начала отсчёта`)
@@ -410,6 +412,17 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         if (!entry) return 'Найдите значение выбранной величины.'
         const unit = displayUnit(entry.unit)
         const unitSuffix = unit ? phrase` (${bind({ kind: 'parameter', paramId: entry.id, field: 'unit' }, unit)})` : ''
+        if (scene.environment === 'river' && lesson.eventFacts?.length) {
+          const usesTarget = (value?: Scalar) => typeof value === 'object' && 'param' in value && value.param === entry.id
+          const lower = parameterDomain(entry)?.min
+          const magnitude = entry.given ? q(entry.value).cmp(0) >= 0 : lower !== undefined && q(lower).cmp(0) >= 0
+          if (usesTarget(scene.current)) {
+            const quantity = magnitude ? 'скорость течения' : 'направленную скорость течения'
+            return phrase`Найдите ${quantity} ${parameterLabel(entry)}${unitSuffix}.`
+          }
+          const boats = scene.actors.filter(a => a.glyph === 'boat' && a.stages.some(stage => usesTarget(stage.rate)))
+          if (magnitude && boats.length === 1) return phrase`Найдите собственную скорость ${eventActorName(boats[0])} ${parameterLabel(entry)}${unitSuffix}.`
+        }
         const train = scene.actors.find(subject => subject.glyph === 'train' &&
           subject.length && typeof subject.length === 'object' && 'param' in subject.length && subject.length.param === entry.id)
         if (train) return phrase`Найдите длину поезда${trainNameSuffix(train)}${unitSuffix}.`
@@ -499,6 +512,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   if (questionOnly) return ask()
   const observations = join(lesson.observations?.map(observationText) ?? [], ' ')
   const bounds = join(parameters.map(domainText), ' ')
+  const eventFacts = join(lesson.eventFacts?.map(fact => bind({kind: 'eventFact', factId: fact.id})) ?? [], ' ')
   const relations = join(lesson.relations?.map(relation => bind({ kind: 'relation', relationId: relation.id })) ?? [], ' ')
   const clock = !scene.landmarks.length && scene.actors.every(isConventionalHand) && conventionalClockStart(lesson)
   const sceneFacts = clock
@@ -507,8 +521,9 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   // Keeping a route question together preserves its ordinal, cutoff, pair and target
   // when the teacher edits the surrounding prose and later changes the question.
   const linkedRouteQuestion = question.kind === 'graphSpeed' || question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
+    (question.kind === 'parameter' && Boolean(lesson.eventFacts?.length)) ||
     (question.kind === 'firstCoincidence' && question.separation !== undefined && isLinearRoute(scene.environment))
   const wording = ask()
   const finalQuestion: Phrase = linkedRouteQuestion ? [{ reference: { kind: 'question' }, text: text(wording) }] : wording
-  return join([...sceneFacts, observations, bounds, relations, finalQuestion], '\n\n')
+  return join([...sceneFacts, observations, eventFacts, bounds, relations, finalQuestion], '\n\n')
 }

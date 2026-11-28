@@ -45,7 +45,7 @@ function restrictToWindow(source: Lesson, view: Projection, absolute: boolean): 
   const starts = new Map(view.simulation.events.map(event => [event.stageId, event.time.toString()]))
   const actors = scene.actors.map(actor => ({...actor, stages: actor.stages.flatMap(stage => {
     const minutes = starts.get(stage.id)
-    return minutes === undefined ? [] : [{...stage, start:{kind:'time' as const, minutes}}]
+    return minutes === undefined ? [] : [{...stage, start:stage.start.kind === 'afterPrevious' ? stage.start : {kind:'time' as const, minutes}}]
   })}))
   return projection(source, {...scene, actors}, absolute, view.simulation.unreached)
 }

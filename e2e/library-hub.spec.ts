@@ -35,19 +35,52 @@ test('the library filters ready tasks and keeps device tasks in their own sectio
   await expect(page.getByRole('heading', { name: 'Погоня велосипедистов', exact: true })).toBeVisible();
 });
 
-test('a built-in link previews within the library and keeps unrelated URL parameters', async ({ page }) => {
-  await page.goto('/motion/?lesson=tank-valves&view=classroom');
-  const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
-  await expect(library.getByRole('heading', { name: 'Наполнение бака', exact: true })).toBeVisible();
-  await expect(library.getByRole('textbox', { name: 'Ссылка на готовый урок' })).toHaveValue(/\/motion\/\?lesson=tank-valves$/);
+test('a built-in handout keeps the task statement and actions in view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/motion/?lesson=tank-valves&view=classroom#tools');
+  const handout = page.getByRole('dialog', { name: 'Предпросмотр урока', exact: true });
+  await expect(handout.getByRole('heading', { name: 'Наполнение бака', exact: true })).toBeFocused();
+  const open = handout.getByRole('button', { name: 'Открыть урок', exact: true });
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await expect(handout.getByRole('button', { name: 'К редактору', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(handout.getByRole('button', { name: 'Задачник', exact: true })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await expect(library).toBeHidden();
-  await expect(page).toHaveURL(/\/motion\/\?view=classroom$/);
-  await expect(page.getByRole('heading', { name: 'Погоня велосипедистов', exact: true })).toBeVisible();
+  await expect(handout).toBeHidden();
+  await expect(page).toHaveURL(/\/motion\/\?view=classroom#tools$/);
+  await expect(page.getByRole('heading', { name: 'Погоня велосипедистов', exact: true })).toBeFocused();
 
   await page.goto('/motion/?lesson=tank-valves&copy=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
-  await expect(library.getByRole('alert')).toContainText('ссылка на готовый урок недействительна');
-  await expect(library.getByRole('button', { name: 'Открыть урок' })).toHaveCount(0);
+  await expect(handout.getByRole('alert')).toContainText('ссылка на готовый урок недействительна');
+  await expect(open).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(1);
+});
+
+test('wide browse uses the library width and preserves the filtered selection when returning', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/motion/');
+  await page.getByRole('button', { name: 'Библиотека', exact: true }).click();
+  const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
+  const ready = library.getByRole('list', { name: 'Готовые задачи', exact: true });
+  const visibleCards = await ready.getByRole('button').evaluateAll(cards => {
+    const list = cards[0]?.closest('.lesson-library__listing')?.getBoundingClientRect();
+    return list && cards.filter(card => {
+      const rect = card.getBoundingClientRect();
+      return rect.top >= list.top && rect.bottom <= list.bottom;
+    }).length;
+  });
+  expect(visibleCards).toBeGreaterThanOrEqual(10);
+  const theme = library.getByRole('combobox', { name: 'Тема', exact: true });
+  await theme.selectOption('math:opposite');
+  const card = ready.getByRole('button', { name: 'Встреча после остановки', exact: true });
+  await card.focus();
+  await page.keyboard.press('Enter');
+  await expect(library.getByRole('heading', { name: 'Встреча после остановки', exact: true })).toBeFocused();
+  await expect(library.getByRole('button', { name: 'Открыть урок', exact: true })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Tab');
+  const back = library.getByRole('button', { name: 'К списку', exact: false });
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(theme).toHaveValue('math:opposite');
+  await expect(card).toBeFocused();
 });

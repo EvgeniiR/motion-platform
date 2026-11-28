@@ -12,7 +12,7 @@ export function absoluteScene(problem: Problem, visible?: Premises): Scene {
   const read = reader(problem)
   const exact = (s: Scene['extent'], unit: string) => read(s, unit).exact().toString()
   function trigger(t: Trigger): Trigger {
-    if (t.kind === 'time') return {...t, minutes: exact(t.minutes, units.time)}
+    if (t.kind === 'time' || t.kind === 'afterPrevious') return {...t, minutes: exact(t.minutes, units.time)}
     if (t.kind === 'distance') return {...t, distance: exact(t.distance, units.quantity)}
     return {...t}
   }
@@ -27,7 +27,7 @@ export function absoluteScene(problem: Problem, visible?: Premises): Scene {
       stages: actor.stages.flatMap(stage => {
         const start = visible?.starts.get(stage.id)
         if (visible && (!start || start.time.cmp(scene.duration) > 0)) return []
-        return [{id:stage.id, ...(stage.docked !== undefined && {docked:stage.docked}), start: start ? {kind:'time' as const, minutes:start.time.toString()} : trigger(stage.start),
+        return [{id:stage.id, ...(stage.docked !== undefined && {docked:stage.docked}), start: start && stage.start.kind !== 'afterPrevious' ? {kind:'time' as const, minutes:start.time.toString()} : trigger(stage.start),
           rate: exact(stage.rate, units.rate)}]
       }),
     })),

@@ -15,6 +15,7 @@ export interface Problem {
   parameters: { id: string; label: string; unit: string; value?: Rational; domain?: Parameter['domain']; role?: Parameter['role'] }[];
   scene: Lesson['scene'];
   question: Lesson['question'];
+  eventFacts?: Lesson['eventFacts'];
   observations?: Lesson['observations'];
   relations?: Lesson['relations'];
   substitutions?: ReadonlyMap<string, Linear>;
@@ -25,7 +26,7 @@ export function project(lesson: Lesson): Problem {
   const parameters = lesson.parameters.map(p => ({
     id: p.id, label: p.label, unit: p.unit, role: p.role, domain: parameterDomain(p), value: p.given ? q(p.value) : undefined,
   }));
-  return { parameters, scene: lesson.scene, question: lesson.question, observations: lesson.observations ?? [], relations: lesson.relations ?? [] };
+  return { parameters, scene: lesson.scene, question: lesson.question, eventFacts: lesson.eventFacts, observations: lesson.observations ?? [], relations: lesson.relations ?? [] };
 }
 
 export class Linear {
@@ -65,8 +66,8 @@ export function rawParameter(problem: Problem, id: string): Linear {
   return parameter.value === undefined ? new Linear(q(0), new Map([[id, q(1)]])) : number(parameter.value);
 }
 
-export function reader(problem: Problem) {
-  function read(scalar: Scalar): Linear {
+export function rawReader(problem: Problem) {
+  return function read(scalar: Scalar): Linear {
     if (typeof scalar === 'string') return number(scalar);
     if ('param' in scalar) return rawParameter(problem, scalar.param);
     const left = read(scalar.left);
@@ -84,6 +85,10 @@ export function reader(problem: Problem) {
       }
     }
   }
+}
+
+export function reader(problem: Problem) {
+  const read = rawReader(problem);
   return (value: Scalar, expectedUnit: string) => read(normalizeScalar(value, problem.parameters, expectedUnit));
 }
 

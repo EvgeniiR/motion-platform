@@ -4,7 +4,8 @@ The default frontend build keeps its draft and named lessons on the current devi
 with shared Math Platform authentication and the Motion storage routes, build with
 `VITE_MOTION_CLOUD=true npm run build`. Keep `/motion/api/` and `/api/auth/` on the same origin
 as `/motion/`. The account panel in **Библиотека** → **Мои задачи** → **В аккаунте** connects after the
-build receives `{"privateLibrary":true}` from `GET /motion/api/capabilities`. See the
+build receives `{"privateLibrary":true}` from `GET /motion/api/capabilities`. **Войти** or
+**Аккаунт** in the workbench opens this same panel. See the
 [deployment notes](../infra/README.md) for shared-host routing and release checks.
 
 The account panel offers email and password sign-in with the same Math Platform account
@@ -29,8 +30,11 @@ The account panel opens a private library alongside device saves. A teacher can 
 current lesson as an account draft or named lesson, open an account version on the device,
 explicitly replace a reviewed version, or delete a named account lesson. Opening a lesson on the
 device creates a device copy of the work already in the editor before switching the draft.
-Automatic device saves use browser storage. Sent lessons include their authored notes and
-statement, so the dialog requires an explicit action to send a lesson to the account.
+Automatic device saves use browser storage. To create a named version, choose **Сохранить**
+and review the destination under **Куда сохранить**. The account destination shows the
+verified email before the teacher confirms the save. If sign-in is needed, Motion returns to
+the save dialog to review the destination before sending the lesson and its authored notes.
+Retrying a failed save of the same named version in the tab reuses its original request.
 
 Every private data request includes the user ID verified by `GET /api/auth/me`. A write checks
 the session again and the server binds the request to that account before doing any storage

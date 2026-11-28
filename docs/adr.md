@@ -27,6 +27,16 @@ entry point with a validated return contract. Subject-specific forms keep the te
 lesson workflow and require both clients to verify their transitions when the shared contract
 changes.
 
+## Open a lesson link in a handout
+
+Show the requested statement, its source and the open action before installing any lesson.
+The open and return actions stay in reach as longer statements scroll. A recipient can return
+to their own draft or deliberately open a copy.
+
+Opening links inside the catalogue reused its tabs and preview, but competing navigation made
+the action hard to reach on phones. The separate view preserves the library for browsing and
+uses the same statement and snapshot reader. The catalogue remains available from the workbench.
+
 ## SVG and HTML for classroom scenes
 
 Use SVG for measured graphics and HTML for classroom controls, labels and tables. Keep
@@ -96,3 +106,20 @@ Attaching these settings to a lesson would reproduce the author's view on anothe
 It would also override a recipient's reading choices when they open an existing task. Device
 preferences remain predictable across tasks. A teacher who moves to a different browser may
 need to choose the local view again.
+
+
+## Version premises that change the answer
+
+A private lesson with event facts or a statement reference to an event fact uses document version
+4. Its public share or publication uses snapshot version 3. A file keeps the private document
+version inside its existing envelope. Lessons without event semantics keep their earlier
+statement-based version.
+
+The earlier private reader accepts extra lesson properties. Adding event facts to that shape
+would let it show a solution without applying all the givens. The public reader checks the
+projected shape, so it would reject extra fields. An explicit version makes the public format
+check consistent for both new givens and linked wording, and keeps earlier snapshots valid
+without rewriting their published data.
+
+The new versions require a compatible client and API when used with an account. Keeping the old
+versions for ordinary lessons limits that requirement to lessons that use the new semantics.

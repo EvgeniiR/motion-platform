@@ -1,5 +1,6 @@
+import { eventActorName, eventStages } from './eventStage'
 import { conventionalClockStart } from '../domain/clock'
-import { isAccumulation, parameterIds, type Lesson, type Parameter, type Scalar, type Trigger } from '../domain/model'
+import { isAccumulation, parameterIds, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
 
@@ -14,6 +15,7 @@ export type StatementReference =
   | { kind: 'scene'; field: 'extent' | 'initialStock' }
   | { kind: 'scene'; field: 'current'; absolute?: true }
   | { kind: 'clockStart' }
+  | { kind: 'eventFact'; factId: string }
   | { kind: 'relation'; relationId: string }
   | { kind: 'question' }
 
@@ -122,6 +124,9 @@ function readReference(input: unknown): StatementReference {
     case 'clockStart':
       exactKeys(ref, ['kind'])
       return { kind }
+    case 'eventFact':
+      exactKeys(ref, ['kind', 'factId'])
+      return {kind, factId: readId(ref.factId)}
     case 'relation':
       exactKeys(ref, ['kind', 'relationId'])
       return { kind, relationId: readId(ref.relationId) }
@@ -220,8 +225,18 @@ export function resolveStatementQuantity(
   return { text: withUnit(magnitude, unit), status: 'unknown' }
 }
 
-function resolveStageStart(lesson: Lesson, start: Trigger): ResolvedReference {
+function resolveStageStart(lesson: Lesson, start: Trigger, previous?: Stage): ResolvedReference {
   const units = sceneUnits(lesson.scene)
+  if (start.kind === 'afterPrevious') {
+    if (!previous) return missing
+    const duration = resolveStatementQuantity(lesson, start.minutes, units.time)
+    if (duration.status === 'missing') return duration
+    const anchor = previous.docked ? 'стоянки у берега' : 'предыдущего этапа'
+    if (duration.status === 'resolved' && resolveQuantity(start.minutes, lesson.parameters, units.time).cmp(0) === 0) {
+      return resolved('сразу после начала ' + anchor)
+    }
+    return {...duration, text:'через ' + duration.text + ' после начала ' + anchor}
+  }
   if (start.kind === 'time') {
     const time = resolveStatementQuantity(lesson, start.minutes, units.time)
     if (time.status === 'missing') return time
@@ -261,6 +276,24 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       const clock = conventionalClockStart(lesson)
       return clock === undefined ? missing : resolved(clock)
     }
+    case 'eventFact': {
+      const fact = lesson.eventFacts?.find(entry => entry.id === ref.factId)
+      if (!fact) return missing
+      const stages = eventStages(lesson)
+      const onset = (id: string) => stages.find(stage => stage.stageId === id)?.description
+      if (fact.kind === 'elapsed') {
+        const from = onset(fact.fromStageId)
+        const to = onset(fact.toStageId)
+        const amount = resolveStatementQuantity(lesson, fact.minutes, 'min')
+        if (!from || !to || amount.status === 'missing') return missing
+        return {...amount, text: 'От ' + from + ' до ' + to + ' прошло ' + amount.text + '.'}
+      }
+      const to = onset(fact.stageId)
+      const actor = lesson.scene.actors.find(actor => actor.id === fact.actorId)
+      const amount = resolveStatementQuantity(lesson, fact.distance, lesson.scene.unit)
+      if (!to || !actor || amount.status === 'missing') return missing
+      return {...amount, text: 'К моменту ' + to + ' путь ' + eventActorName(actor) + ' составил ' + amount.text + '.'}
+    }
     case 'relation': {
       const relation = lesson.relations?.find(({ id }) => id === ref.relationId)
       if (!relation) return missing
@@ -291,7 +324,7 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
     case 'stage': {
       const actor = lesson.scene.actors.find((entry) => entry.id === ref.actorId)
       const stage = actor?.stages.find((entry) => entry.id === ref.stageId)
-      if (!stage) return missing
+      if (!actor || !stage) return missing
       if (ref.field === 'graph') {
         if (!stage.graph || stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string') return missing
         const g = stage.graph
@@ -301,11 +334,11 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
         const frame = lesson.scene.environment === 'river' || lesson.scene.environment === 'lake' ? ' относительно берега' : ''
         const point = (minutes: string, value: string) => '(' + renderNumber(q(minutes)) + ' мин, ' + renderNumber(q(value)) + ' ' + unit + ')'
         const direction = g.direction === undefined ? '' : ' Направление движения — в сторону ' + (g.direction > 0 ? 'роста' : 'уменьшения') + ' координаты.'
-        return resolved('График ' + symbol + ' участника «' + actor!.name + '» (' + axis + frame + ') — отрезок с вершинами '
+        return resolved('График ' + symbol + ' участника «' + actor.name + '» (' + axis + frame + ') — отрезок с вершинами '
           + point(stage.start.minutes, g.from) + ' и ' + point(g.endMinutes, g.to) + '.' + direction)
       }
       return ref.field === 'start'
-        ? resolveStageStart(lesson, stage.start)
+        ? resolveStageStart(lesson, stage.start, actor.stages[actor.stages.indexOf(stage) - 1])
         : resolveStatementQuantity(lesson, stage.rate, sceneUnits(lesson.scene).rate, ref.absolute)
     }
   }
@@ -342,6 +375,10 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
   if (conventionalClockStart(lesson) !== undefined) append('Сцена', 'Начальное время на часах', { kind: 'clockStart' })
   lesson.relations?.forEach(({ id: relationId }, index) => {
     append('Равенства', 'Равенство ' + (index + 1), { kind: 'relation', relationId })
+  })
+  lesson.eventFacts?.forEach((fact, index) => {
+    append('Данные о событиях', (index + 1) + '. ' + (fact.kind === 'elapsed' ? 'Время между событиями' : 'Путь к событию'),
+      {kind: 'eventFact', factId: fact.id})
   })
   append('Задача', 'Вопрос задачи', { kind: 'question' })
   return result
