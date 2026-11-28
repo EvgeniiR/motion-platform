@@ -40,6 +40,8 @@ function Tank({lesson, simulation, frame, playing, width, unit, schematic, onSel
   const bottom = 223;
   const x = width < 440 ? 28 : width*.15;
   const w = width - 2*x-43*labelScale;
+  const overflow = frame.tankFlow?.overflow;
+  const dryWithoutSupply = frame.tankFlow?.dry && !frame.actors.some(actor => actor.rate.cmp(0) > 0);
   const level = Math.max(0,Math.min(1,amount.div(simulation.extent).toNumber()));
   const y = bottom - level * (bottom-top);
   return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
@@ -52,6 +54,15 @@ function Tank({lesson, simulation, frame, playing, width, unit, schematic, onSel
     {!schematic && <g fill="none" stroke="#eff1d9" opacity=".55" strokeWidth="2"><path d={`M${x+8} ${top+7}v${bottom-top-19}m5-49v20m${w-25} -74v77`}/></g>}
     <path d={`M${x} ${top-4}v${bottom-top+4}h${w}V${top-4}`} stroke="#627c6e" strokeWidth="5" fill="none"/>
     <path d={`M${x-3} ${top}h${w+6}`} stroke="#839b88" strokeWidth="2"/>
+    {overflow && overflow.cmp(0) > 0 && <g data-overflow={overflow.toString()} transform={`translate(${x} ${top})`} aria-label="Перелив через край">
+      {schematic ? <path d="M12 -1H-3q-11 0-11 12v29m-5-7 5 8 5-8" fill="none"
+        stroke="var(--plate-waterline, #246e70)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/> : <>
+        <path d="M18 -1C6 -1 -2 -5 -8 -1S-15 9 -16 21l-1 21 4 15 1-28 3 10 1-20C-6 6 -4 2 9 2Z"
+          fill="var(--plate-water, #5baba6)" stroke="var(--plate-waterline, #397a7b)" strokeWidth="1.2"/>
+        <path d="M1 -1q-11-1-13 16l-2 15" fill="none" stroke="#e7f4e8" strokeWidth="1.5"/>
+        <path d="M-15 61q-5 8-1 9t1-9m5-17q-4 5-1 6t1-6" fill="var(--plate-waterline, #3d8482)"/>
+      </>}
+    </g>}
     <g className="mp-plate-axis">{[0,.25,.5,.75,1].map(f => {
       const ay = bottom-f*(bottom-top);
       return <g key={f}><path d={`M${x+w+1} ${ay}h7`} stroke="var(--plate-axis, #536c5d)"/><text x={x+w+12} y={ay+4*labelScale}>{measure(simulation.extent.mul(f))}</text></g>;
@@ -66,7 +77,7 @@ function Tank({lesson, simulation, frame, playing, width, unit, schematic, onSel
         <path d={pipe} fill="none" stroke="#647d70" strokeWidth="7" strokeLinejoin="round"/>
         <path d={pipe} fill="none" stroke="#b2c3b1" strokeWidth="3" strokeLinejoin="round"/>
         <g transform={`translate(${px} ${top-24})`}><circle r="7.3" fill="var(--plate-card, #e7e7cd)" stroke="currentColor" strokeWidth="2.8"/><path d={direction ? 'M-6 0H6M0-6V6' : 'm-5-5 10 10m-10 0 10-10'} stroke="currentColor" strokeWidth="2.2"/><circle r="2" fill="currentColor"/></g>
-        {direction!==0 && <g transform={`translate(${px+8} ${top+13}) scale(1 ${direction>0?1:-1})`} fill="none" stroke="currentColor" strokeWidth="2"><path d="M0-8V6m-4-4 4 5 4-5"/></g>}
+        {direction!==0 && !(direction < 0 && dryWithoutSupply) && <g data-flow-direction={direction} transform={`translate(${px+8} ${top+13}) scale(1 ${direction>0?1:-1})`} fill="none" stroke="currentColor" strokeWidth="2"><path d="M0-8V6m-4-4 4 5 4-5"/></g>}
         <rect x={px-15*labelScale} y={top-45} width={30*labelScale} height={50+11*(labelScale-1)} fill="transparent"/>
       </g>;
     })}
