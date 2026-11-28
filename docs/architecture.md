@@ -59,6 +59,12 @@ one remaining unknown to a polynomial of degree at most two and verify exact rat
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
 
+In the question editor, linear routes offer arrival at a named mark, cumulative path by a
+time, separation at a time, and time at a selected separation. Time and separation fields
+accept numbers, parameters in the author's units and expressions. When editing the surrounding
+generated statement, a linear route question retains a typed question reference. Renaming the
+selected mark or changing the time, ordinal or question type then updates the question in place.
+
 A meeting question can specify a positive safe-integer ordinal and, on rings and clocks, the
 smaller arc separation. Missing fields select the first coincidence. The solver counts times
 strictly after the specified elapsed minute. A constant-rate interval includes its right endpoint

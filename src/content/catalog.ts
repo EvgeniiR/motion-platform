@@ -430,4 +430,108 @@ export const catalog: readonly Lesson[] = [
     },
     question: { kind: 'trainPassage', actorId: 'train', entryMarkId: 'pole', exitMarkId: 'pole' },
   },
+  {
+    id: 'road-second-checkpoint', title: 'Второй проезд у контрольного пункта',
+    parameters: [
+      parameter('outbound', 'Скорость до привала', '12', 'km/h'),
+      parameter('inbound', 'Скорость после привала', '15', 'km/h'),
+      parameter('rest', 'Начало привала', '25', 'min'),
+      parameter('restart', 'Выезд обратно', '40', 'min'),
+    ],
+    scene: {
+      environment: 'road', unit: 'm', period: 'minute', extent: '6500', duration: '60',
+      landmarks: [{ id: 'camp', label: 'Лагерь', at: '1000' }, { id: 'checkpoint', label: 'Контрольный пункт', at: '4000' }],
+      actors: [{
+        id: 'rider', name: 'Велосипедист', glyph: 'cyclist', color: teal, initial: '1000',
+        stages: [
+          { id: 'depart', start: time(), rate: ref('outbound') },
+          { id: 'rest', start: time(ref('rest')), rate: '0' },
+          { id: 'return', start: time(ref('restart')), rate: negative(ref('inbound')) },
+        ],
+      }],
+    },
+    question: { kind: 'arrival', actorId: 'rider', markId: 'checkpoint', afterMinutes: '0', ordinal: 2 },
+  },
+  {
+    id: 'river-pier-return', title: 'Когда катер вернётся к причалу?',
+    parameters: [
+      parameter('still-water', 'Собственная скорость катера', '9', 'km/h'),
+      parameter('current', 'Скорость течения', '3', 'km/h'),
+      parameter('restart', 'Отправление обратно', '75', 'min'),
+    ],
+    scene: {
+      environment: 'river', unit: 'km', period: 'hour', extent: '12', duration: '195', current: ref('current'),
+      landmarks: [{ id: 'home', label: 'Причал', at: '0' }, { id: 'island', label: 'Остров', at: '12' }],
+      actors: [{
+        id: 'boat', name: 'Катер', glyph: 'boat', color: teal, initial: '0',
+        stages: [
+          { id: 'outward', start: time(), rate: ref('still-water') },
+          { id: 'moored', start: {kind: 'reaches', actorId: 'boat', markId: 'island'}, rate: '0', docked: true },
+          { id: 'inward', start: time(ref('restart')), rate: negative(ref('still-water')) },
+        ],
+      }],
+    },
+    question: { kind: 'arrival', actorId: 'boat', markId: 'home', afterMinutes: '0' },
+  },
+  {
+    id: 'lake-paddling-distance', title: 'Путь байдарки с остановкой у буя',
+    parameters: [
+      parameter('outbound', 'Скорость до буя', '9', 'km/h'),
+      parameter('inbound', 'Скорость на обратном пути', '12', 'km/h'),
+      parameter('restart', 'Начало обратного пути', '75', 'min'),
+      parameter('reading', 'Время измерения пути', '95', 'min'),
+    ],
+    scene: {
+      environment: 'lake', unit: 'km', period: 'hour', extent: '12', duration: '110',
+      landmarks: [{ id: 'base', label: 'Лодочная станция', at: '2' }, { id: 'buoy', label: 'Буй', at: '11' }],
+      actors: [{
+        id: 'kayak', name: 'Байдарка', glyph: 'boat', color: teal, initial: '2',
+        stages: [
+          { id: 'paddle', start: time(), rate: ref('outbound') },
+          { id: 'pause', start: {kind: 'reaches', actorId: 'kayak', markId: 'buoy'}, rate: '0' },
+          { id: 'back', start: time(ref('restart')), rate: negative(ref('inbound')) },
+        ],
+      }],
+    },
+    question: { kind: 'distance', actorId: 'kayak', minutes: ref('reading') },
+  },
+  {
+    id: 'road-walking-gap', title: 'Разрыв между пешеходами',
+    parameters: [
+      { ...parameter('pace', 'v', '4', 'km/h', false), domain: { min: '0', minExclusive: true } },
+      parameter('advantage', 'Разность скоростей', '9/4', 'km/h'),
+      parameter('gap', 'Заданное расстояние', '450', 'm'),
+    ],
+    scene: {
+      environment: 'road', unit: 'km', period: 'hour', extent: '3', duration: '24',
+      landmarks: [{ id: 'station', label: 'Станция', at: '0' }],
+      actors: [
+        { id: 'sasha', name: 'Саша', glyph: 'runner', color: teal, initial: '0',
+          stages: [{ id: 'sasha-start', start: time(), rate: ref('pace') }] },
+        { id: 'zhenya', name: 'Женя', glyph: 'runner', color: terra, initial: '0',
+          stages: [{ id: 'zhenya-start', start: time(), rate: {op: 'add', left: ref('pace'), right: ref('advantage')} }] },
+      ],
+    },
+    question: { kind: 'firstCoincidence', firstId: 'sasha', secondId: 'zhenya', afterMinutes: '0', separation: ref('gap') },
+  },
+  {
+    id: 'river-raft-gap', title: 'Расстояние от катера до плота',
+    parameters: [
+      parameter('current', 'Скорость течения', '2', 'km/h'),
+      parameter('boat-speed', 'Собственная скорость катера', '7', 'km/h'),
+      parameter('delay', 'Время выхода катера', '30', 'min'),
+      parameter('reading', 'Время наблюдения', '1', 'h'),
+    ],
+    scene: {
+      environment: 'river', unit: 'km', period: 'hour', extent: '12', duration: '100', current: ref('current'),
+      landmarks: [{ id: 'upper', label: 'Верхняя пристань', at: '0' }, { id: 'lower', label: 'Нижняя пристань', at: '12' }],
+      actors: [
+        { id: 'raft', name: 'Плот', glyph: 'raft', color: teal, initial: '0',
+          stages: [{ id: 'float', start: time(), rate: '0' }] },
+        { id: 'boat', name: 'Катер', glyph: 'boat', color: terra, initial: '12',
+          stages: [{ id: 'upstream', start: time(ref('delay')), rate: negative(ref('boat-speed')) }] },
+      ],
+    },
+    question: { kind: 'separation', firstId: 'raft', secondId: 'boat', minutes: ref('reading') },
+  },
 ]

@@ -1,16 +1,16 @@
 import { conventionalClockStart } from '../domain/clock'
 import { meetingOrdinal } from '../domain/meeting'
 import {
-  isAccumulation, parameterDomain, parameterIds,
+  isAccumulation, isLinearRoute, parameterDomain, parameterIds,
   type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage,
 } from '../domain/model'
 import { isMeasuredTrain } from '../domain/train'
 import type { Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
-import { resolveStatementAtom, resolveStatementQuantity, type StatementAtom, type StatementNode } from './statementNodes'
+import { resolveStatementAtom, resolveStatementQuantity, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
 
 interface AtomPart {
-  reference: StatementAtom
+  reference: StatementReference
   text: string
 }
 
@@ -351,6 +351,22 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     return join([min, max], ' ')
   }
 
+  function separationOf(firstId: string, secondId: string): Phrase {
+    const point = (id: string) => {
+      const subject = actor(id)
+      return isMeasuredTrain(scene.environment, subject)
+        ? phrase`правым концом поезда${trainNameSuffix(subject)}` : phrase`участником ${name(id)}`
+    }
+    return [firstId, secondId].some(id => isMeasuredTrain(scene.environment, actor(id)))
+      ? phrase`между ${point(firstId)} и ${point(secondId)}`
+      : phrase`между участниками ${name(firstId)} и ${name(secondId)}`
+  }
+
+  function occurrenceLabel(value?: number): string {
+    const ordinal = meetingOrdinal(value)
+    return ['впервые', 'во второй раз', 'в третий раз'][ordinal - 1] ?? 'в ' + ordinal + '-й раз'
+  }
+
   function ask(): Phrase {
     switch (question.kind) {
       case 'custom':
@@ -396,6 +412,23 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         const quantity = entry.role === 'duration' ? 'время ' : ''
         return phrase`Найдите ${quantity}${parameterLabel(entry)}${unitSuffix}.`
       }
+      case 'arrival': {
+        const subject = actor(question.actorId)
+        const mark = landmark(question.markId)
+        const returns = subject && mark && equals(subject.initial, mark.at, units.quantity)
+        const target = markName(question.markId, 'не указана')
+        const action = returns ? phrase`вернётся к отметке ${target}` : phrase`достигнет отметки ${target}`
+        const traveller = isMeasuredTrain(scene.environment, subject)
+          ? phrase`правый конец поезда${trainNameSuffix(subject)}` : phrase`участник ${name(question.actorId)}`
+        const occurrence = occurrenceLabel(question.ordinal)
+        const cutoff = known(question.afterMinutes, units.time)?.cmp(0) === 0 ? ''
+          : phrase` Учитывайте только прибытия строго после момента ${amount(question.afterMinutes, units.time)}.`
+        return phrase`Через сколько минут от начала отсчёта ${traveller} ${occurrence} ${action}?${cutoff}`
+      }
+      case 'distance':
+        return phrase`Какой путь пройдёт участник ${name(question.actorId)} с начала отсчёта до момента ${amount(question.minutes, units.time)}?`
+      case 'separation':
+        return phrase`Каким будет расстояние ${separationOf(question.firstId, question.secondId)} через ${amount(question.minutes, units.time)} от начала отсчёта?`
       case 'position': {
         const subject = actor(question.actorId)
         const time = amount(question.minutes, units.time)
@@ -419,7 +452,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       }
       case 'firstCoincidence': {
         const ordinal = meetingOrdinal(question.ordinal)
-        const occurrence = ['впервые', 'во второй раз', 'в третий раз'][ordinal - 1] ?? 'в ' + ordinal + '-й раз'
+        const occurrence = occurrenceLabel(ordinal)
         const separation = question.separation ?? '0'
         const distance = known(separation, units.quantity)?.cmp(0) === 0 ? undefined : amount(separation, units.quantity)
         const extended = ordinal > 1 || distance !== undefined
@@ -444,6 +477,9 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
           }
           return phrase`Когда участники ${subjects} ${occurrence} окажутся в одной точке трассы${after}`
         }
+        if (isLinearRoute(scene.environment) && distance !== undefined) {
+          return phrase`Когда расстояние ${separationOf(question.firstId, question.secondId)} ${occurrence} будет равно ${distance}${after}`
+        }
         return phrase`Когда участники ${subjects} ${occurrence} встретятся${after}`
       }
     }
@@ -457,5 +493,11 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   const sceneFacts = clock
     ? [phrase`В начале отсчёта часы показывают ${bind({ kind: 'clockStart' }, clock)}. Стрелки движутся равномерно.`]
     : [context(), join(scene.actors.map(actorFacts), ' ')]
-  return join([...sceneFacts, observations, bounds, relations, ask()], '\n\n')
+  // Keeping a route question together preserves its ordinal, cutoff, pair and target
+  // when the teacher edits the surrounding prose and later changes the question.
+  const linkedRouteQuestion = question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
+    (question.kind === 'firstCoincidence' && question.separation !== undefined && isLinearRoute(scene.environment))
+  const wording = ask()
+  const finalQuestion: Phrase = linkedRouteQuestion ? [{ reference: { kind: 'question' }, text: text(wording) }] : wording
+  return join([...sceneFacts, observations, bounds, relations, finalQuestion], '\n\n')
 }

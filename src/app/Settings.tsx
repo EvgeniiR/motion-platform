@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Actor, Environment, Glyph, Landmark, Lesson, Question, Scalar, Trigger } from '../domain/model'
+import type { Actor, Environment, Glyph, Landmark, Lesson, Scalar, Trigger } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { describeDomainError, DomainError, validateLesson } from '../domain/validation'
 import { Choice, Field, QuantityContext, ScalarField, TextField } from './Fields'
-import { ClockStartField, CyclicQuestionFields } from './ClockFields'
+import { ClockStartField } from './ClockFields'
 import { defaultGlyph, environmentLabels, glyphLabels, newId } from './labels'
+import { QuestionFields } from './QuestionFields'
 import { Dialog, Icon } from './ui'
-import { ParameterDomainFields, ParameterTargetField, RelationFields } from './RelationFields'
+import { ParameterDomainFields, RelationFields } from './RelationFields'
 
 import { errorDestination, extentName, parameterUses, sections, type Destination, type Section } from './authoringNavigation'
 import './authoring.css'
@@ -24,12 +25,6 @@ const defaults: Record<Environment, [string, 'hour' | 'minute', string]> = {
 const triggerNames: Record<Trigger['kind'], string> = {
   time: 'В заданный момент', reaches: 'При достижении отметки', distance: 'После пройденного пути',
 }
-const questionNames: Record<Question['kind'], string> = {
-  trainPassage: 'Полный проход поезда',
-  parameter: 'Значение величины', position: 'Положение в заданный момент', catch: 'Встреча после начала этапа',
-  stockTarget: 'Достижение заданного объёма / работы', firstCoincidence: 'Момент встречи или заданного взаимного положения', custom: 'Свой вопрос',
-}
-
 function actorChoices(lesson: Lesson): [string, string][] {
   return lesson.scene.actors.map(a => [a.id, a.name])
 }
@@ -267,62 +262,10 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
           })()}
         </>}
         {section === 'Равенства' && <RelationFields lesson={draft} set={relations => update(n => { n.relations = relations })}/>}
-        {section === 'Вопрос' && <QuestionFields draft={draft} set={q => update(n => { n.question=q })}/>}
+        {section === 'Вопрос' && <QuestionFields draft={draft} selectedActorId={actor?.id} set={q => update(n => { n.question=q })}/>}
       </div>
       <div className="aw-footer">{(error || unitNotice) && <div role="alert" className="wb-error">{error || unitNotice}</div>}
       <div className="wb-dialog-actions"><button type="button" className="wb-secondary" onClick={onClose}>Отмена</button><button className="wb-primary" type="submit">Применить</button></div></div>
     </form></QuantityContext.Provider>
   </Dialog>
-}
-
-function QuestionFields({ draft, set }: { draft: Lesson; set: (q: Question) => void }) {
-  const actors = actorChoices(draft)
-  const q = draft.question
-  const rail = draft.scene.environment === 'rail'
-  const trainChoices = draft.scene.actors
-    .filter(actor => actor.glyph === 'train' && actor.length !== undefined)
-    .map((actor): [string, string] => [actor.id, actor.name])
-  const marks = draft.scene.landmarks
-  const markChoices = marks.map((mark): [string, string] => [mark.id, mark.label])
-  const first = actors[0]?.[0] ?? ''
-  const second = actors[1]?.[0] ?? first
-  function defaultQuestion(kind: string) {
-    if (kind === 'parameter') set({kind, paramId: (draft.parameters.find(p => !p.given) ?? draft.parameters[0])?.id ?? ''})
-    if (kind === 'custom') set({kind, text:''})
-    if (kind === 'position') set({kind, actorId:first, minutes:'0'})
-    if (kind === 'trainPassage') {
-      const entry = marks.find(mark => mark.role === 'bridgeStart') ?? marks[0]
-      const exit = marks.find(mark => mark.role === 'bridgeEnd' && mark.id !== entry?.id)
-        ?? marks.find(mark => mark.id !== entry?.id) ?? entry
-      set({kind, actorId:trainChoices[0]?.[0] ?? '', entryMarkId:entry?.id ?? '', exitMarkId:exit?.id ?? ''})
-    }
-    if (kind === 'catch') set({kind, firstId:first, secondId:second, afterStageId:draft.scene.actors.find(a => a.id === second)?.stages[0]?.id ?? ''})
-    if (kind === 'stockTarget') set({kind, target:draft.scene.extent})
-    if (kind === 'firstCoincidence') set({kind, firstId:first, secondId:second, afterMinutes:'0'})
-  }
-  return <div className="wb-fields">
-    <Choice label="Что найти" value={q.kind} set={defaultQuestion} options={Object.entries(questionNames).filter(([kind]) => kind !== 'trainPassage' || rail || q.kind === kind)}/>
-    {q.kind === 'parameter' && <ParameterTargetField lesson={draft} value={q.paramId} set={paramId => set({...q, paramId})}/>}
-    {q.kind === 'custom' && <Field label="Текст вопроса"><textarea rows={3} value={q.text} onChange={e => set({...q,text:e.target.value})}/></Field>}
-    {q.kind === 'position' && <><Choice path="question.actorId" label="Участник" value={q.actorId} options={actors} set={v => set({...q,actorId:v})}/>
-      <ScalarField path="question.minutes" unit={'мин'} label="Момент, мин" value={q.minutes} parameters={draft.parameters} set={v => set({...q,minutes:v})}/></>}
-    {q.kind === 'trainPassage' && <>
-      <Choice path="question.actorId" label="Поезд" value={q.actorId} options={trainChoices} set={actorId => set({...q, actorId})}/>
-      <Choice path="question.entryMarkId" label="Отметка въезда" value={q.entryMarkId} options={markChoices} set={entryMarkId => set({...q, entryMarkId})}/>
-      <Choice path="question.exitMarkId" label="Отметка выезда" value={q.exitMarkId} options={markChoices} set={exitMarkId => set({...q, exitMarkId})}/>
-      {!rail && <p className="wb-hint">Для этой задачи выберите окружение «Железная дорога».</p>}
-      {rail && trainChoices.length === 0 && <p className="wb-hint">Задайте длину поезда в разделе «Участники».</p>}
-      {rail && markChoices.length === 0 && <p className="wb-hint">Добавьте хотя бы одну отметку в разделе «Отметки».</p>}
-      {rail && markChoices.length > 0 && <p className="wb-hint">Для прохода мимо одной отметки выберите её в обоих полях.</p>}
-    </>}
-    {q.kind === 'stockTarget' && <ScalarField path="question.target" unit={draft.scene.unit} label="Целевое количество" value={q.target} parameters={draft.parameters} set={v => set({...q,target:v})}/>}
-    {(q.kind === 'catch' || q.kind === 'firstCoincidence') && <>
-      <Choice path="question.firstId" label="Первый участник" value={q.firstId} options={actors} set={v => set({...q,firstId:v})}/>
-      <Choice path="question.secondId" label="Второй участник" value={q.secondId} options={actors} set={v => set({...q,secondId:v})}/></>}
-    {q.kind === 'catch' && <Choice path="question.afterStageId" label="После начала этапа" value={q.afterStageId} options={draft.scene.actors.flatMap(a => a.stages.map((s,i): [string,string] => [s.id,a.name+' · этап '+(i+1)]))} set={v => set({...q,afterStageId:v})}/>}
-    {q.kind === 'firstCoincidence' && <>
-      <CyclicQuestionFields lesson={draft} question={q} set={set}/>
-      <ScalarField path="question.afterMinutes" unit={'мин'} label="Строго после начала отсчёта, мин" value={q.afterMinutes} parameters={draft.parameters} set={v => set({...q,afterMinutes:v})}/>
-    </>}
-  </div>
 }

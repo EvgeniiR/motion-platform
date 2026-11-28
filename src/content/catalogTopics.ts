@@ -1,6 +1,8 @@
 export const mathTopics = [
   { id: 'math:opposite', label: 'Встречное движение' },
   { id: 'math:pursuit', label: 'Догонка и обгон' },
+  { id: 'math:route', label: 'Путь, прибытие и возвращение' },
+  { id: 'math:gap', label: 'Расстояние между участниками' },
   { id: 'math:stages', label: 'Остановки и смена этапов' },
   { id: 'math:cycle', label: 'Движение по окружности' },
   { id: 'math:current', label: 'По течению и против течения' },
@@ -29,6 +31,11 @@ const topicsByLesson: Readonly<Partial<Record<string, readonly MathTopicId[]>>> 
   'river-raft-meeting': ['math:opposite', 'math:current'],
   'lake-return-stop': ['math:stages'],
   'tank-fill-and-drain': ['math:rates', 'math:stages'],
+  'road-second-checkpoint': ['math:route', 'math:stages'],
+  'river-pier-return': ['math:route', 'math:current', 'math:stages'],
+  'lake-paddling-distance': ['math:route', 'math:stages'],
+  'road-walking-gap': ['math:gap'],
+  'river-raft-gap': ['math:gap', 'math:opposite', 'math:current'],
   'train-pole-slowdown': ['math:passage', 'math:stages'],
 };
 

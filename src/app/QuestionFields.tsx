@@ -1,0 +1,123 @@
+import { isCyclic, isLinearRoute, parameterIds, type Lesson, type Question, type Scalar } from '../domain/model'
+import { displayUnit, resolveQuantity } from '../domain/units'
+import { Choice, Field, ScalarField } from './Fields'
+import { ParameterTargetField } from './RelationFields'
+
+const questionNames: Record<Question['kind'], string> = {
+  trainPassage: 'Полный проход поезда',
+  arrival: 'Прибытие или возвращение к отметке', distance: 'Пройденный путь к заданному моменту',
+  separation: 'Расстояние между участниками в заданный момент',
+  parameter: 'Значение величины', position: 'Положение в заданный момент', catch: 'Встреча после начала этапа',
+  stockTarget: 'Достижение заданного объёма / работы', firstCoincidence: 'Момент встречи или заданного взаимного положения', custom: 'Свой вопрос',
+}
+
+function defaultArrivalMark(lesson: Lesson, actorId: string): string {
+  const { actors, landmarks, unit } = lesson.scene
+  const destination = actors.flatMap(actor => actor.stages).map(stage => stage.start)
+    .find(start => start.kind === 'reaches' && start.actorId === actorId && landmarks.some(mark => mark.id === start.markId))
+  if (destination?.kind === 'reaches') return destination.markId
+
+  function coordinate(value?: Scalar) {
+    if (value === undefined || parameterIds(value).some(id => !lesson.parameters.find(p => p.id === id)?.given)) return
+    try { return resolveQuantity(value, lesson.parameters, unit) } catch { /* A draft may contain an unfinished coordinate. */ }
+  }
+  const origin = coordinate(actors.find(actor => actor.id === actorId)?.initial)
+  const nearby = landmarks.flatMap(mark => {
+    const distance = origin && coordinate(mark.at)?.sub(origin).abs()
+    return distance && distance.cmp(0) > 0 ? [{mark, distance}] : []
+  }).sort((a, b) => a.distance.cmp(b.distance))
+  return (nearby[0]?.mark ?? landmarks[0])?.id ?? ''
+}
+
+export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson; selectedActorId?: string; set: (q: Question) => void }) {
+  const actors = draft.scene.actors.map((actor): [string, string] => [actor.id, actor.name])
+  const q = draft.question
+  const rail = draft.scene.environment === 'rail'
+  const trainChoices = draft.scene.actors
+    .filter(actor => actor.glyph === 'train' && actor.length !== undefined)
+    .map((actor): [string, string] => [actor.id, actor.name])
+  const marks = draft.scene.landmarks
+  const markChoices = marks.map((mark): [string, string] => [mark.id, mark.label])
+  const linear = isLinearRoute(draft.scene.environment)
+  const cyclic = isCyclic(draft.scene.environment)
+  const previouslySelected = 'actorId' in q ? q.actorId : 'firstId' in q ? q.firstId : selectedActorId
+  const first = actors.find(([id]) => id === previouslySelected)?.[0] ?? actors[0]?.[0] ?? ''
+  const partners = actors.filter(([id]) => id !== first)
+  const second = ('secondId' in q && partners.find(([id]) => id === q.secondId)?.[0]) || partners[0]?.[0] || ''
+  const minutes = 'minutes' in q ? q.minutes : draft.scene.duration
+  const afterMinutes = 'afterMinutes' in q ? q.afterMinutes : '0'
+  const ordinal = 'ordinal' in q ? q.ordinal : undefined
+  const quantityUnit = displayUnit(draft.scene.unit)
+  const angle = draft.scene.environment === 'clock' && ['°', 'turn'].includes(displayUnit(draft.scene.unit, 'en'))
+  const separationLabel = cyclic
+    ? (angle ? 'Меньший угол' : 'Длина меньшей дуги')
+    : 'Расстояние между участниками'
+  function defaultQuestion(kind: string) {
+    if (kind === 'parameter') set({kind, paramId: (draft.parameters.find(p => !p.given) ?? draft.parameters[0])?.id ?? ''})
+    if (kind === 'custom') set({kind, text:''})
+    if (kind === 'position') set({kind, actorId:first, minutes:'minutes' in q ? q.minutes : '0'})
+    if (kind === 'distance') set({kind, actorId:first, minutes})
+    if (kind === 'separation') set({kind, firstId:first, secondId:second, minutes})
+    if (kind === 'arrival') {
+      set({kind, actorId:first, markId:defaultArrivalMark(draft, first), afterMinutes, ordinal})
+    }
+    if (kind === 'trainPassage') {
+      const entry = marks.find(mark => mark.role === 'bridgeStart') ?? marks[0]
+      const exit = marks.find(mark => mark.role === 'bridgeEnd' && mark.id !== entry?.id)
+        ?? marks.find(mark => mark.id !== entry?.id) ?? entry
+      set({kind, actorId:trainChoices[0]?.[0] ?? '', entryMarkId:entry?.id ?? '', exitMarkId:exit?.id ?? ''})
+    }
+    if (kind === 'catch') set({kind, firstId:first, secondId:second, afterStageId:draft.scene.actors.find(a => a.id === second)?.stages[0]?.id ?? ''})
+    if (kind === 'stockTarget') set({kind, target:draft.scene.extent})
+    if (kind === 'firstCoincidence') set({kind, firstId:first, secondId:second, afterMinutes, ordinal})
+  }
+  const routePair = linear && (q.kind === 'firstCoincidence' || q.kind === 'separation')
+  return <div className="wb-fields aw-question-fields">
+    <Choice label="Что найти" value={q.kind} set={defaultQuestion} options={Object.entries(questionNames)
+      .filter(([kind]) => q.kind === kind || (kind === 'trainPassage' ? rail
+        : ['arrival', 'distance', 'separation'].includes(kind) ? linear : true))
+      .map(([id, name]) => [id, linear && id === 'firstCoincidence' ? 'Момент встречи или заданного расстояния' : name])}/>
+    {q.kind === 'parameter' && <ParameterTargetField lesson={draft} value={q.paramId} set={paramId => set({...q, paramId})}/>}
+    {q.kind === 'custom' && <Field label="Текст вопроса"><textarea rows={3} value={q.text} onChange={e => set({...q,text:e.target.value})}/></Field>}
+    {(q.kind === 'position' || q.kind === 'distance' || q.kind === 'arrival') && <Choice path="question.actorId" label="Участник" value={q.actorId} options={actors} set={v => set({...q,actorId:v})}/>}
+    {q.kind === 'arrival' && <>
+      <div>
+        <Choice path="question.markId" label="Отметка прибытия" value={q.markId} options={markChoices} set={markId => set({...q, markId})}/>
+        <small>{marks.length ? 'Если участник начинает здесь, считайте возвращения.' : 'Добавьте отметку в разделе «Отметки».'}</small>
+      </div>
+    </>}
+    {(q.kind === 'position' || q.kind === 'distance' || q.kind === 'separation') &&
+      <ScalarField path="question.minutes" unit={'мин'} label="Момент, мин" value={q.minutes} parameters={draft.parameters} set={v => set({...q,minutes:v})}/>}
+    {q.kind === 'trainPassage' && <>
+      <Choice path="question.actorId" label="Поезд" value={q.actorId} options={trainChoices} set={actorId => set({...q, actorId})}/>
+      <Choice path="question.entryMarkId" label="Отметка въезда" value={q.entryMarkId} options={markChoices} set={entryMarkId => set({...q, entryMarkId})}/>
+      <Choice path="question.exitMarkId" label="Отметка выезда" value={q.exitMarkId} options={markChoices} set={exitMarkId => set({...q, exitMarkId})}/>
+      {!rail && <p className="wb-hint">Для этой задачи выберите окружение «Железная дорога».</p>}
+      {rail && trainChoices.length === 0 && <p className="wb-hint">Задайте длину поезда в разделе «Участники».</p>}
+      {rail && markChoices.length === 0 && <p className="wb-hint">Добавьте хотя бы одну отметку в разделе «Отметки».</p>}
+      {rail && markChoices.length > 0 && <p className="wb-hint">Для прохода мимо одной отметки выберите её в обоих полях.</p>}
+    </>}
+    {q.kind === 'stockTarget' && <ScalarField path="question.target" unit={draft.scene.unit} label="Целевое количество" value={q.target} parameters={draft.parameters} set={v => set({...q,target:v})}/>}
+    {(q.kind === 'catch' || q.kind === 'firstCoincidence' || q.kind === 'separation') && <>
+      <Choice path="question.firstId" label="Первый участник" value={q.firstId} options={actors}
+        set={firstId => set({...q, firstId, secondId: routePair && firstId === q.secondId ? q.firstId : q.secondId})}/>
+      <Choice path="question.secondId" label="Второй участник" value={q.secondId} options={actors}
+        set={secondId => set({...q, secondId, firstId: routePair && secondId === q.firstId ? q.secondId : q.firstId})}/>
+      {routePair && actors.length < 2 && <p className="wb-hint">Добавьте двух участников в разделе «Участники».</p>}
+    </>}
+    {q.kind === 'catch' && <Choice path="question.afterStageId" label="После начала этапа" value={q.afterStageId} options={draft.scene.actors.flatMap(a => a.stages.map((s,i): [string,string] => [s.id,a.name+' · этап '+(i+1)]))} set={v => set({...q,afterStageId:v})}/>}
+    {(q.kind === 'firstCoincidence' || q.kind === 'arrival') && <>
+      {q.kind === 'firstCoincidence' && (linear || cyclic) && <div>
+        <ScalarField path="question.separation" unit={draft.scene.unit} label={separationLabel + ', ' + quantityUnit}
+          value={q.separation ?? '0'} parameters={draft.parameters} set={separation => set({...q, separation})}/>
+        <small>{cyclic ? '0 означает совпадение. Наибольшее значение — половина оборота.' : '0 означает встречу.'}</small>
+      </div>}
+      <Field path="question.ordinal" label="Номер события"><input key={q.kind} data-transient type="number" min="1" max={Number.MAX_SAFE_INTEGER} step="1" required
+        defaultValue={q.ordinal ?? 1} onChange={e => {
+          const ordinal = e.currentTarget.valueAsNumber
+          if (Number.isSafeInteger(ordinal) && ordinal > 0) set({...q, ordinal})
+        }}/></Field>
+      <ScalarField path="question.afterMinutes" unit={'мин'} label="Искать строго после момента, мин" value={q.afterMinutes} parameters={draft.parameters} set={v => set({...q,afterMinutes:v})}/>
+    </>}
+  </div>
+}
