@@ -1,0 +1,24 @@
+import { existsSync } from 'node:fs'
+import { defineConfig } from '@playwright/test'
+
+const baseURL = 'http://127.0.0.1:4174/motion/'
+const systemChrome = '/usr/bin/google-chrome'
+const executablePath =
+  process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
+  (existsSync(systemChrome) ? systemChrome : undefined)
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: '**/*.spec.ts',
+  use: {
+    baseURL,
+    locale: 'ru-RU',
+    launchOptions: { executablePath },
+    trace: 'retain-on-failure',
+  },
+  webServer: {
+    command: 'npm run dev',
+    url: baseURL,
+    reuseExistingServer: !process.env.CI,
+  },
+})
