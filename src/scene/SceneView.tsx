@@ -1,0 +1,69 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isAccumulation, isCyclic, type Environment, type Lesson } from '../domain/model';
+import type { Frame, Simulation } from '../domain/simulation';
+import { displayUnit, sceneUnits } from '../domain/units';
+import { CyclicPlate } from './CyclicPlate';
+import { LinearPlate } from './LinearPlate';
+import { measure } from './projection';
+import { StockPlate } from './StockPlate';
+import './scene.css';
+
+const environmentName: Record<Environment,string> = {
+  road:'Дорога', rail:'Железная дорога', river:'Река', lake:'Озеро', ring:'Круговая трасса',
+  clock:'Циферблат', work:'Мастерская', tank:'Резервуар',
+};
+
+interface SceneViewProps {
+  lesson: Lesson;
+  simulation: Simulation;
+  frame: Frame;
+  schematic: boolean;
+  onSelectActor?: (id: string) => void;
+}
+
+export default function SceneView(props: SceneViewProps) {
+  const { lesson, simulation, frame, schematic, onSelectActor } = props;
+  const root = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(720);
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    const update = () => {
+      const measured = node.getBoundingClientRect().width;
+      if (measured > 0) setWidth(Math.max(150,Math.floor(measured)));
+    };
+    update();
+    const size = new ResizeObserver(update);
+    size.observe(node);
+    return () => size.disconnect();
+  }, []);
+  const env = lesson.scene.environment;
+  const { unit, rateUnit } = useMemo(() => {
+    const units = sceneUnits(lesson.scene);
+    return { unit: displayUnit(units.quantity), rateUnit: displayUnit(units.rate) };
+  }, [lesson.scene]);
+  const cyclic = isCyclic(env);
+  const stock = isAccumulation(env);
+  const Plate = cyclic ? CyclicPlate : stock ? StockPlate : LinearPlate;
+
+  return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
+    <Plate {...props} width={width} unit={unit}/>
+    <div className="mp-scene-legend" role="group" aria-label={'Участники · '+environmentName[env]}>
+      {lesson.scene.actors.map((actor,i) => {
+        const state = frame.actors[i];
+        const position = cyclic ? state.position.mod(simulation.extent) : state.position;
+        const value = measure(position)+' '+unit;
+        const laps = env==='ring' ? ' · кругов: '+state.distance.div(simulation.extent).floor().toString() : '';
+        const amount = env==='tank' ? (state.rate.cmp(0)===0 ? 'Закрыт' : 'Открыт') : value;
+        const rate = measure(state.rate)+' '+rateUnit;
+        const content = <>
+          <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:actor.color}} aria-hidden="true"/>
+          <span className="mp-scene-name">{actor.name}</span>
+          <span className="mp-scene-value" title={position.toString()+' '+unit}>{amount}{laps} · {rate}</span>
+        </>;
+        const metadata = { 'data-actor-id':actor.id, 'data-position': state.position.toString(), 'data-distance':state.distance.toString(), 'data-rate':state.rate.toString() };
+        return onSelectActor ? <button type="button" key={actor.id} {...metadata} aria-label={'Выбрать: '+actor.name} className="mp-scene-legend-item" onClick={() => onSelectActor(actor.id)}>{content}</button> : <span key={actor.id} {...metadata} className="mp-scene-legend-item">{content}</span>;
+      })}
+    </div>
+  </div>;
+}

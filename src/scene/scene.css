@@ -1,0 +1,72 @@
+.mp-scene {
+  width: 100%;
+  min-width: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: #faf9f1;
+  color: #263e37;
+  font-family: inherit;
+}
+.mp-scene-plate {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: #faf9f1;
+  user-select: none;
+}
+.mp-scene-plate text {
+  fill: #324a40;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.mp-plate-axis text { font-size: 12px; font-weight: 550; }
+.mp-plate-mark text, text.mp-plate-mark, .mp-plate-traveller-label text { font-size: 12px; font-weight: 630; }
+.mp-plate-readout { font-size: 14px; font-weight: 700; }
+.mp-scene-plate .mp-dial-number { font: 580 19px Georgia, serif; fill: #41534a; }
+.mp-plate-pick { cursor: pointer; }
+.mp-plate-pick:hover .mp-plate-traveller-label rect { stroke: #4b685c; }
+.mp-scene-legend {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  padding: 2px 14px;
+  border-top: 1px solid #d7dacc;
+  background: #fbfaf4;
+}
+.mp-scene-legend .mp-scene-legend-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 40px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 4px;
+  background: transparent;
+  color: #2d463d;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  text-align: start;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.mp-scene-legend button.mp-scene-legend-item { cursor: pointer; }
+.mp-scene-legend button.mp-scene-legend-item:hover { background: #edf1e5; }
+.mp-scene-legend button.mp-scene-legend-item:focus-visible { outline: 2px solid #266d61; outline-offset: -2px; }
+.mp-scene-name { font-weight: 650; overflow-wrap: anywhere; }
+.mp-scene-value { color: #5a6b60; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mp-scene-marker { flex: 0 0 9px; height: 9px; display: inline-block; border: 1px solid #ffffff66; box-shadow: 0 0 0 1px #33483a29; }
+.mp-marker-0 { border-radius: 50%; }
+.mp-marker-1 { transform: rotate(45deg) scale(.88); }
+.mp-marker-2 { border-radius: 1px; }
+@media (pointer: coarse) {
+  .mp-scene-legend .mp-scene-legend-item { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .mp-scene-legend { padding-inline: 7px; gap: 0 7px; }
+  .mp-scene-legend .mp-scene-legend-item { font-size: 12px; gap: 5px; }
+}
