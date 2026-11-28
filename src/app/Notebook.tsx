@@ -49,6 +49,7 @@ export function Notebook({lesson, notes, update, currentTime, seek, events, cust
 }) {
   const { visible, reveal, hide } = automatic
   return <div className="wb-pane-body wb-notebook">
+    <StudentNotebook lesson={lesson} notes={notes} onChange={update} events={events} currentTime={currentTime} onSeek={at => seek(at.toString())}/>
     {!reading && <section className="wb-analysis" aria-label="Автоматический разбор">
       <div className="wb-section-title"><Icon name="bulb"/><h3>Автоматический разбор</h3></div>
       {custom && <AuthoredTextNotice/>}
@@ -62,6 +63,5 @@ export function Notebook({lesson, notes, update, currentTime, seek, events, cust
         {visible && <button type="button" className="wb-text" onClick={hide}>Скрыть</button>}
       </div>
     </section>}
-    <StudentNotebook lesson={lesson} notes={notes} onChange={update} events={events} currentTime={currentTime} onSeek={at => seek(at.toString())}/>
   </div>
 }

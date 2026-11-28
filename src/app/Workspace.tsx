@@ -64,6 +64,29 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   const [schematic, setSchematic] = useState(false)
   const [expanded,setExpanded] = useState(false)
   const stageRef = useRef<HTMLElement>(null)
+  const inspector = useRef<HTMLElement>(null)
+  const sceneShortcut = useRef<HTMLButtonElement>(null)
+  const expandButton = useRef<HTMLButtonElement>(null)
+  const returnScroll = useRef<number | undefined>(undefined)
+  const previousPane = useRef(pane)
+  useLayoutEffect(() => {
+    if (returnScroll.current !== undefined) {
+      if (expanded) {
+        expandButton.current?.focus({preventScroll:true})
+        window.scrollTo(0, 0)
+      } else {
+        sceneShortcut.current?.focus({preventScroll:true})
+        window.scrollTo(0, returnScroll.current)
+        returnScroll.current = undefined
+      }
+    } else if (previousPane.current !== pane) {
+      const bounds = inspector.current?.getBoundingClientRect()
+      if (bounds && (bounds.top < 0 || bounds.top > window.innerHeight / 2)) {
+        inspector.current?.scrollIntoView({block:'start'})
+      }
+    }
+    previousPane.current = pane
+  }, [pane, expanded])
   useEffect(() => {
     if (!expanded || paused) return
     function escape(event: KeyboardEvent) {
@@ -182,7 +205,10 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
   const entry = <div className="cp-entry-actions"><button type="button" className="wb-primary" data-open-proof onClick={() => openAnalysis('whole')}><Icon name="bulb"/>Разобрать задачу</button>
     <button type="button" className="wb-text" onClick={() => openAnalysis('steps')}>По шагам</button></div>
   const solo = reading && (reading.wide || reading.method !== 'steps' || !canSeekProof)
-  return <div ref={workspace} className={'wb-workspace' + (expanded ? ' wb-expanded' : '') + (reading ? ' cp-open' : '') + (solo ? ' cp-solo' : '')}>
+  const toolPane = pane !== 'statement' && !reading
+  const returnLabel = pane === 'notes' ? 'К решению' : pane === 'graph' ? 'К графику' : 'К таблице'
+  const sceneAction = expanded ? toolPane ? returnLabel : 'Свернуть сцену' : 'Развернуть сцену'
+  return <div ref={workspace} className={'wb-workspace' + (toolPane && !expanded ? ' wb-tools-open' : '') + (expanded ? ' wb-expanded' : '') + (reading ? ' cp-open' : '') + (solo ? ' cp-solo' : '')}>
     {!reading && !expanded && pane === 'statement' && <div className="cp-mobile-entry">{entry}</div>}
     {reading && <ClassroomProof reading={reading} read={automatic.read} headingRef={analysisHeading} duration={lesson.scene.duration}
       custom={custom} onClose={() => leaveProof()} onNotes={() => leaveProof(true)} onSeekMoment={canSeekProof ? playback.replay : undefined}/>}
@@ -197,7 +223,9 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
             <button type="button" aria-pressed={!schematic} onClick={() => setSchematic(false)}><Icon name="landscape"/>Иллюстрация</button>
             <button type="button" aria-pressed={schematic} onClick={() => setSchematic(true)}><Icon name="diagram"/>Схема</button>
           </div>
-          <button hidden={!!reading} type="button" className="wb-icon" aria-label={expanded ? 'Свернуть сцену' : 'Развернуть сцену'} title={expanded ? 'Свернуть сцену' : 'Развернуть сцену'} onClick={() => setExpanded(v => !v)}><Icon name={expanded ? 'collapse' : 'expand'}/></button>
+          <button ref={expandButton} hidden={!!reading} type="button" className={expanded && toolPane ? 'wb-secondary' : 'wb-icon'}
+            aria-label={sceneAction} title={sceneAction} onClick={() => setExpanded(v => !v)}>
+            <Icon name={expanded ? 'collapse' : 'expand'}/>{expanded && toolPane && returnLabel}</button>
         </div>
       </header>
       <SceneBasis lesson={lesson} proof={proof} trial={trial} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>
@@ -214,8 +242,13 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
         <button type="button" className="wb-text" onClick={playback.reset}>Вернуть шкалу урока</button></div>}
       <div className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}/></div>
     </section>
-    <section hidden={expanded || !!reading} className="wb-card wb-inspector" aria-label="Инструменты урока">
-      <nav className="wb-pane-nav" aria-label="Виды урока">{(Object.keys(panes) as Pane[]).map(p => <button key={p} type="button" aria-pressed={p === pane}
+    <section ref={inspector} hidden={expanded || !!reading} className="wb-card wb-inspector" aria-label="Инструменты урока">
+      <nav className="wb-pane-nav" aria-label="Виды урока">
+        {toolPane && <button type="button" ref={sceneShortcut} className="wb-to-stage" onClick={() => {
+          returnScroll.current = window.scrollY
+          setExpanded(true)
+        }}><Icon name="compass" size={18}/>К сцене</button>}
+        {(Object.keys(panes) as Pane[]).map(p => <button key={p} type="button" aria-pressed={p === pane}
         onClick={() => setPane(p)}><Icon name={p} size={18}/>{panes[p]}</button>)}</nav>
       {pane === 'statement' && !reading && <>
         <div className="wb-analysis-entry">{entry}</div>
