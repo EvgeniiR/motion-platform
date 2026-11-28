@@ -22,6 +22,11 @@ model. Tank saturation starts a new interval so a graph follows the physical sto
 stage remains inactive when the watched actor never reaches its target.
 
 The editor validates and compiles the changed lesson before installing it in the live workspace.
+Scene settings keep one lesson draft across sections. Editing a linked field writes the named
+parameter in its original unit. The field identifies other direct uses and can open the quantity's
+definition. Changing a source is explicit. Turning a field into a literal resolves its current
+value in the field's own unit. Top-level source choices use the domain's unit rules, while
+formula operands can carry different dimensions. Independent coordinates stay independent.
 The renderer, graph and table query the same compiled model. The playback controls use a clock
 anchor and query the model at the chosen time, including when a frame is missed, reversed or
 sought directly. On pause the scene can stay static. Time, playback pace and cursor are session

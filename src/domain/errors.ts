@@ -22,7 +22,7 @@ const messages = {
 export type DomainErrorCode = keyof typeof messages
 
 export class DomainError extends Error {
-  constructor(readonly code: DomainErrorCode, readonly detail: string) {
+  constructor(readonly code: DomainErrorCode, readonly detail: string, readonly field?: string) {
     super(messages[code][0] + ': ' + detail)
   }
 }

@@ -106,7 +106,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     try {
       return resolveQuantity(value, parameters as Parameter[], unit)
     } catch (error) {
-      if (error instanceof DomainError) throw error
+      if (error instanceof DomainError) throw new DomainError(error.code, error.detail, path)
       return fail('number', path)
     }
   }
@@ -122,7 +122,11 @@ export function validateLesson(input: unknown): asserts input is Lesson {
         inspectScalar(expression, id + '.' + side, parameterIds)
         // Check dimensions without substituting the illustration. Even a zero
         // denominator at the selected trial value can be meaningful in class.
-        normalizeScalar(expression, parameters as Parameter[], unit)
+        try { normalizeScalar(expression, parameters as Parameter[], unit) }
+        catch (error) {
+          if (error instanceof DomainError) throw new DomainError(error.code, error.detail, id + '.' + side)
+          throw error
+        }
       }
     }
   }

@@ -283,6 +283,7 @@ test('train evidence measures the rear boundary and the same mark represents a p
   await settings.getByRole('group', { name: 'Конец моста', exact: true })
     .getByRole('button', { name: 'Удалить отметку', exact: true }).click()
   await settings.getByRole('button', { name: 'Величины', exact: true }).click()
+  await settings.getByRole('combobox', { name: 'Выбранная величина' }).selectOption('bridge-end')
   await settings.getByTestId('parameter-bridge-end').getByRole('button', { name: 'Удалить величину', exact: true }).click()
   await settings.getByRole('button', { name: 'Вопрос', exact: true }).click()
   await settings.getByRole('combobox', { name: 'Отметка выезда', exact: true }).selectOption('entry')

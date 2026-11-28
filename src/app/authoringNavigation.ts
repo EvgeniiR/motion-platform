@@ -1,0 +1,88 @@
+import { parameterIds, type Lesson, type Scalar } from '../domain/model'
+import { DomainError } from '../domain/errors'
+
+export const sections = ['Сцена', 'Участники', 'Отметки', 'Величины', 'Равенства', 'Вопрос'] as const
+export type Section = typeof sections[number]
+export interface Destination {
+  section: Section
+  path?: string
+  actor?: string
+  parameter?: string
+}
+interface Use extends Destination { label: string }
+
+export function extentName(scene: Lesson['scene']) {
+  switch (scene.environment) {
+    case 'ring': return 'Длина полного круга'
+    case 'clock': return 'Полный оборот'
+    case 'work': return 'Объём заказа'
+    case 'tank': return 'Вместимость бассейна'
+    default: return 'Длина маршрута'
+  }
+}
+
+export function parameterUses(lesson: Lesson, id: string): Use[] {
+  const { scene, question } = lesson
+  const uses: Use[] = []
+  function add(value: Scalar | undefined, section: Section, path: string, label: string, actor?: string) {
+    if (value !== undefined && parameterIds(value).includes(id)) uses.push({section, path, label, actor})
+  }
+  add(scene.extent, 'Сцена', 'extent', extentName(scene))
+  add(scene.current, 'Сцена', 'current', 'Скорость течения')
+  add(scene.initialStock, 'Сцена', 'initialStock', 'Исходное количество')
+  for (const mark of scene.landmarks) add(mark.at, 'Отметки', mark.id + '.at', 'Отметка «' + mark.label + '» · координата')
+  for (const actor of scene.actors) {
+    function field(value: Scalar | undefined, path: string, label: string) {
+      add(value, 'Участники', path, actor.name + ' · ' + label, actor.id)
+    }
+    field(actor.initial, actor.id + '.initial', 'начальное положение')
+    field(actor.length, actor.id + '.length', 'длина')
+    actor.stages.forEach(({id, rate, start}, i) => {
+      const stage = 'этап ' + (i + 1) + ' · '
+      field(rate, id + '.rate', stage + 'скорость / темп')
+      if (start.kind === 'time') field(start.minutes, id + '.minutes', stage + 'время начала')
+      if (start.kind === 'distance') field(start.distance, id + '.distance', stage + 'путь')
+    })
+  }
+  lesson.relations?.forEach((relation, i) => {
+    const label = 'Равенство ' + (i + 1) + ' · '
+    add(relation.left, 'Равенства', relation.id + '.left', label + 'левая часть')
+    add(relation.right, 'Равенства', relation.id + '.right', label + 'правая часть')
+  })
+  if (question.kind === 'parameter' && question.paramId === id)
+    uses.push({section: 'Вопрос', path: 'question.paramId', label: 'Искомая величина'})
+  if (question.kind === 'position') add(question.minutes, 'Вопрос', 'question.minutes', 'Вопрос · момент времени')
+  if (question.kind === 'stockTarget') add(question.target, 'Вопрос', 'question.target', 'Вопрос · целевое количество')
+  if (question.kind === 'firstCoincidence') {
+    add(question.afterMinutes, 'Вопрос', 'question.afterMinutes', 'Вопрос · начало отсчёта')
+    add(question.separation, 'Вопрос', 'question.separation', 'Вопрос · расстояние по дуге')
+  }
+  return uses
+}
+
+export function errorDestination(error: unknown, draft: Lesson): Destination | undefined {
+  if (!(error instanceof DomainError)) return
+  const path = error.field ?? error.detail.split(' · ')[0]
+  const matches = (id: string) => path === id || path.startsWith(id + '.')
+  if (matches('question')) return {section: 'Вопрос', path}
+  if (error.code === 'bridge' && !draft.scene.landmarks.some(mark => matches(mark.id))) {
+    const mark = draft.scene.landmarks.find(m => m.role)
+    return {section: 'Отметки', path: mark && mark.id + '.role'}
+  }
+  if (error.code === 'passageMarks') return {section: 'Вопрос', path: 'question.exitMarkId'}
+  const parameter = draft.parameters.find(p => matches(p.id))
+  if (parameter) return {section: 'Величины', parameter: parameter.id, path: path === parameter.id
+    ? parameter.id + (error.code === 'unit' ? '.unit' : error.code === 'bounds' ? '.min' : '.value') : path}
+  if (draft.scene.landmarks.some(m => matches(m.id))) return {section: 'Отметки', path}
+  for (const actor of draft.scene.actors) {
+    if (matches(actor.id)) return {section: 'Участники', actor: actor.id, path}
+    const stage = actor.stages.find(s => matches(s.id) || (error.code === 'simultaneous' && error.detail.split(', ').includes(s.id)))
+    if (stage) return {section: 'Участники', actor: actor.id, path: matches(stage.id) && path !== stage.id ? path : stage.id + '.start'}
+  }
+  if (draft.relations?.some(r => matches(r.id))) return {section: 'Равенства', path}
+  if (draft.observations?.some(o => matches(o.id))) {
+    if (error.code === 'outside') return {section: 'Сцена', path: 'duration'}
+    if (error.code === 'medium') return {section: 'Сцена', path: 'environment'}
+  }
+  if (['extent','duration','current','initialStock','environment','unit','lesson.title','period'].includes(path)) return {section: 'Сцена', path}
+}

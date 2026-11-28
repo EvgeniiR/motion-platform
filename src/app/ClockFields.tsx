@@ -26,7 +26,7 @@ export function ClockStartField({ lesson, update }: { lesson: Lesson; update: Ch
   const clock = clockStartField(lesson)
   if (!clock) return null
   return <Field label="Начальное время на часах">
-    <input defaultValue={clock.time} readOnly={!clock.editable} required placeholder="3:25"
+    <input data-transient defaultValue={clock.time} readOnly={!clock.editable} required placeholder="3:25"
       pattern={clockTimePattern} aria-label="Начальное время на часах"
       onChange={e => { const value = e.target.value; if (e.currentTarget.validity.valid) update(n => { setClockStart(n,value) }) }}/>
     <small>{clock.editable ? 'Часы и минуты, например 3:25.' : 'Начальные положения заданы величинами или формулами. Их можно изменить в разделе «Участники».'}</small>
@@ -41,12 +41,12 @@ export function CyclicQuestionFields({ lesson, question, set }: {
   const unit = displayUnit(lesson.scene.unit, 'en')
   const angular = lesson.scene.environment === 'clock' && (unit === '°' || unit === 'turn')
   return <>
-    <Field label="Номер события"><input type="number" min="1" max={Number.MAX_SAFE_INTEGER} step="1" required
+    <Field path="question.ordinal" label="Номер события"><input data-transient type="number" min="1" max={Number.MAX_SAFE_INTEGER} step="1" required
       defaultValue={question.ordinal ?? 1} onChange={e => {
         const ordinal = e.currentTarget.valueAsNumber
         if (Number.isSafeInteger(ordinal) && ordinal > 0) set({...question, ordinal})
       }}/></Field>
-    {isCyclic(lesson.scene.environment) && <div><ScalarField label={(angular ? 'Меньший угол, ' : 'Длина меньшей дуги, ') + displayUnit(lesson.scene.unit)}
+    {isCyclic(lesson.scene.environment) && <div><ScalarField path="question.separation" unit={lesson.scene.unit} label={(angular ? 'Меньший угол, ' : 'Длина меньшей дуги, ') + displayUnit(lesson.scene.unit)}
       value={question.separation ?? '0'} parameters={lesson.parameters} set={separation => set({...question, separation})}/>
       <small>0 означает совпадение. Наибольшее значение — половина оборота.</small></div>}
   </>
