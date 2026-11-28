@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import CloudLibrary from '../cloud/CloudLibrary'
-import { catalog, generateStatement } from '../content/catalog'
+import { catalog } from '../content/catalog'
 import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { describeDomainError } from '../domain/validation'
 import Library from '../library/Library'
 import { readDraft, saveLesson, writeDraft, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
-import { Field, TextField } from './Fields'
+import { TextField } from './Fields'
+import { StatementDialog } from './StatementDialog'
 import { blankLesson, Settings } from './Settings'
 import { Workspace } from './Workspace'
 import { environmentLabels } from './labels'
@@ -102,11 +103,11 @@ export default function App() {
     {modal?.kind === 'settings' && <Settings lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter}
       onApply={applyLesson} onClose={() => setModal(undefined)}/>}
     {modal?.kind === 'save' && <SaveDialog doc={doc} onClose={() => setModal(undefined)} onSaved={() => { setModal(undefined); notify('Версия добавлена в библиотеку') }}/>}
-    {modal?.kind === 'statement' && <StatementDialog doc={doc} onClose={() => setModal(undefined)} apply={text => {
+    {modal?.kind === 'statement' && <StatementDialog doc={doc} onClose={() => setModal(undefined)} apply={fields => {
       const next = {...doc}
-      if (text === undefined) delete next.statementOverride
-      else next.statementOverride=text
-      commit(next); setModal(undefined)
+      delete next.statementOverride
+      delete next.statement
+      commit({...next,...fields,version:fields.statement ? 3 : 2}); setModal(undefined)
     }}/>}
     <div className={'wb-toast'+(message ? ' is-visible' : '')} role="status">{message}</div>
   </div>
@@ -125,19 +126,5 @@ function SaveDialog({doc, onClose, onSaved}: {doc: LessonDocument; onClose: () =
     <p className="wb-hint">В библиотеке на этом устройстве сохранится копия урока с условием и вашим решением.</p>
     {error && <p role="alert" className="wb-error">{error}</p>}
     <div className="wb-dialog-actions"><button type="button" className="wb-secondary" onClick={onClose}>Отмена</button><button className="wb-primary">Сохранить версию</button></div>
-  </form></Dialog>
-}
-
-function StatementDialog({doc, onClose, apply}: {doc:LessonDocument; onClose: () => void; apply: (text?: string) => void}) {
-  const generated=generateStatement(doc.lesson)
-  const [text,setText]=useState(doc.statementOverride ?? generated)
-  const [automatic,setAutomatic]=useState(doc.statementOverride === undefined)
-  return <Dialog title="Редактировать условие" onClose={onClose}><form className="wb-dialog-form" onSubmit={e => {
-    e.preventDefault(); apply(automatic ? undefined : text)
-  }}>
-    <Field label="Текст условия"><textarea rows={10} value={text} required onChange={e => { setText(e.target.value); setAutomatic(false) }}/></Field>
-    <p className="wb-hint">{automatic ? 'Условие обновляется при изменении сцены.' : 'Авторский текст сохранится при изменении сцены.'}</p>
-    {!automatic && <button type="button" className="wb-text" onClick={() => { setText(generated); setAutomatic(true) }}><Icon name="undo"/>Вернуть текст из сцены</button>}
-    <div className="wb-dialog-actions"><button type="button" className="wb-secondary" onClick={onClose}>Отмена</button><button className="wb-primary">Применить</button></div>
   </form></Dialog>
 }

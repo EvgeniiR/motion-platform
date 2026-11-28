@@ -1,0 +1,129 @@
+import type { Lesson } from '../domain/model'
+import { resolveStatementReference, statementTextNode, type StatementNode } from '../content/statementBindings'
+
+type ReferenceNode = Extract<StatementNode, {kind:'reference'}>
+export type ReferenceMap = Map<string, ReferenceNode>
+
+function chip(lesson: Lesson, node: ReferenceNode) {
+  const resolved = resolveStatementReference(lesson,node.reference)
+  const element = document.createElement('span')
+  element.className = 'sa-chip sa-editor-chip'
+  element.contentEditable = 'false'
+  element.dataset.referenceId = node.id
+  element.dataset.status = resolved.status
+  element.setAttribute('role','button')
+  element.setAttribute('aria-label','Связь «' + resolved.text + '»')
+  element.tabIndex = 0
+  element.textContent = resolved.text
+  return element
+}
+
+export function paintEditor(root: HTMLElement, lesson: Lesson, nodes: readonly StatementNode[]) {
+  root.replaceChildren(...nodes.map(node => {
+    if (node.kind === 'reference') return chip(lesson,node)
+    const span = document.createElement('span')
+    span.dataset.textId = node.id
+    span.textContent = node.text
+    return span
+  }))
+}
+
+/** Browser text edits retain literal characters. A noneditable chip contributes its reference exactly once. */
+export function readEditor(root: HTMLElement, references: ReferenceMap): StatementNode[] {
+  const nodes: StatementNode[] = []
+  const ids = new Set<string>()
+  function text(value: string, id?: string) {
+    if (!value) return
+    const last = nodes.at(-1)
+    if (last?.kind === 'text' && (!id || last.id === id)) { last.text += value; return }
+    const node: StatementNode = id && !ids.has(id) ? {kind:'text',id,text:value} : statementTextNode(value)
+    ids.add(node.id)
+    nodes.push(node)
+  }
+  function visit(element: Node, textId?: string) {
+    if (element.nodeType === Node.TEXT_NODE) { text(element.textContent ?? '',textId); return }
+    if (!(element instanceof HTMLElement)) return
+    const ref = element.dataset.referenceId && references.get(element.dataset.referenceId)
+    if (ref) { nodes.push(ref); return }
+    if (element.tagName === 'BR') {
+      // Chromium leaves one layout break in an empty editing host or empty line.
+      if (element.parentNode?.childNodes.length !== 1) text('\n',textId)
+      return
+    }
+    if (/^(DIV|P)$/.test(element.tagName) && element.previousSibling) text('\n',textId)
+    for (const child of element.childNodes) visit(child,element.dataset.textId ?? textId)
+  }
+  for (const child of root.childNodes) visit(child)
+  return nodes
+}
+
+export function currentRange(root: HTMLElement) {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount) return
+  const range = selection.getRangeAt(0)
+  if (!root.contains(range.commonAncestorContainer)) return
+  const normalized = range.cloneRange()
+  // Native selection occasionally anchors to text inside an atomic token.
+  const containingChip = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('[data-reference-id]')
+  const start = containingChip(range.startContainer)
+  const end = containingChip(range.endContainer)
+  if (range.collapsed && start) normalized.setStartAfter(start)
+  else {
+    if (start) normalized.setStartBefore(start)
+    if (end) normalized.setEndAfter(end)
+  }
+  return normalized
+}
+
+function placeCaret(root: HTMLElement, range: Range) {
+  root.focus({preventScroll:true})
+  const selection = window.getSelection()
+  selection?.removeAllRanges()
+  selection?.addRange(range)
+}
+
+export function insertAtRange(root: HTMLElement, saved: Range | undefined, node: Node) {
+  let range = currentRange(root)
+  if (!range && saved && root.contains(saved.commonAncestorContainer)) range = saved.cloneRange()
+  if (!range) {
+    range = document.createRange()
+    range.selectNodeContents(root)
+    range.collapse(false)
+  }
+  range.deleteContents()
+  range.insertNode(node)
+  range.setStartAfter(node)
+  range.collapse(true)
+  placeCaret(root,range)
+}
+
+export function findChip(root: HTMLElement, id: string) {
+  return [...root.querySelectorAll<HTMLElement>('[data-reference-id]')].find(el => el.dataset.referenceId === id)
+}
+
+export function insertReference(root: HTMLElement, lesson: Lesson, saved: Range | undefined, node: ReferenceNode) {
+  insertAtRange(root,saved,chip(lesson,node))
+}
+
+export function caretAfterChip(root: HTMLElement, id: string) {
+  const element = findChip(root,id)
+  if (!element) return
+  const range = document.createRange()
+  range.setStartAfter(element)
+  range.collapse(true)
+  placeCaret(root,range)
+}
+
+export function replaceChip(root: HTMLElement, lesson: Lesson, id: string, replacement?: ReferenceNode) {
+  const previous = findChip(root,id)
+  if (!previous) return
+  const range = document.createRange()
+  range.setStartBefore(previous)
+  if (replacement) {
+    const next = chip(lesson,replacement)
+    previous.replaceWith(next)
+    range.setStartAfter(next)
+  } else previous.remove()
+  range.collapse(true)
+  placeCaret(root,range)
+}

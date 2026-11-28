@@ -1,5 +1,5 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
-import { generateStatement } from '../content/catalog'
+import { Statement } from './Statement'
 import { isMeasuredTrain } from '../domain/train'
 import type { Lesson, Observation } from '../domain/model'
 import { displayUnit } from '../domain/units'
@@ -42,28 +42,6 @@ const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schemati
 function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}) {
   const frame = useSyncExternalStore(store.subscribe,store.get)
   return <Views {...props} frame={frame}/>
-}
-
-function Statement({doc, edit}: { doc: LessonDocument; edit: () => void }) {
-  const statement = doc.statementOverride ?? generateStatement(doc.lesson)
-  const custom = doc.lesson.question.kind === 'custom' ? doc.lesson.question.text : undefined
-  let paragraphs = [statement]
-  let question: string | undefined
-  if (doc.statementOverride === undefined) {
-    if (custom !== undefined) {
-      question = custom
-      const body = custom ? statement.slice(0, -custom.length) : statement
-      paragraphs = body.split(/\n\n/).filter(Boolean)
-    } else {
-      paragraphs = statement.split(/\n\n/).filter(Boolean)
-      question = paragraphs.pop()
-    }
-  }
-  return <div className="wb-pane-body">
-    <div className="wb-pane-title"><h2>Условие задачи</h2><button className="wb-icon" aria-label="Редактировать условие" onClick={edit}><Icon name="edit"/></button></div>
-    <div className="wb-statement" data-testid="statement">{paragraphs.map((p,i) => <p key={i}>{p}</p>)}{question && <div className="wb-question"><strong>Вопрос</strong><p>{question}</p></div>}</div>
-
-  </div>
 }
 
 export function Workspace({doc, paused, editActor, editStatement, editValues, changeNotes, changeObservations, notify}: {
