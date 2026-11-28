@@ -37,7 +37,7 @@ describe('printed variant premises', () => {
     const html = card(lesson,true)
     expect(html).toContain('Время в опытах')
     expect(html).toContain('Северная')
-    expect(html).toContain('4/5 ч')
+    expect(html).toContain('0,8 ч')
     expect(html).toContain('Вместе')
     expect(html).toContain('30 мин')
     expect(html).not.toContain('80 мин')

@@ -21,6 +21,7 @@
   max-height: 65dvh;
   padding: 12px 0;
 }
+.variant-sheet-preview:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
 .variant-preview-pages { width: 210mm; margin-inline: auto; }
 .variant-preview-pages .variant-page { box-shadow: 0 1px 5px #15252128; margin-bottom: 5mm; }
 .variant-preview-pages .variant-page:last-child { margin-bottom: 0; }

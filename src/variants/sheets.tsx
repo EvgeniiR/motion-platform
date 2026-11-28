@@ -114,7 +114,7 @@ export function VariantSheets({entries,plan,settings,preview}:{
           <option value="page">Лист целиком</option><option value="width">По ширине</option><option value="actual">100 %</option>
         </select>
       </label></div>
-      <div ref={viewport} className="variant-sheet-preview">
+      <div ref={viewport} className="variant-sheet-preview" role="group" aria-label="Прокрутка листов A4" tabIndex={0}>
         <div ref={screen} className="variant-preview-pages" style={{zoom:scale}}/>
       </div>
     </section>}

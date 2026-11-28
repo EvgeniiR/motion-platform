@@ -111,7 +111,7 @@ function InitialData({lesson}: {lesson:Lesson}) {
     for (const fact of workComparison.facts) {
       const label = fact.kind === 'completion' ? workRunLabel(lesson,fact.run)
         : workRunLabel(lesson,fact.longer) + ' дольше на'
-      rows.push([label, amount(fact.value,fact.unit)])
+      rows.push([label, exact(q(fact.value)) + ' ' + displayUnit(fact.unit)])
     }
     return <DataRows title="Время в опытах" rows={rows}/>
   }
