@@ -35,6 +35,7 @@ export function LandmarkHandle({id, label, left, y, width, svgWidth, origin, sca
     onPointerDown={e => {
       if (!e.isPrimary || e.button !== 0) return
       e.preventDefault()
+      e.currentTarget.focus({preventScroll:true})
       controls.select(id)
       if (!editable) return
       const renderedWidth = e.currentTarget.ownerSVGElement?.getBoundingClientRect().width
