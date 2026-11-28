@@ -7,6 +7,7 @@ const messages = {
   positive: ['Expected a positive value', 'Требуется положительное значение'],
   nonnegative: ['Expected a nonnegative value', 'Требуется неотрицательное значение'],
   stock: ['Initial volume exceeds capacity', 'Начальный объём превышает вместимость'],
+  bridge: ['A rail bridge needs one start and one end at increasing coordinates', 'Для моста нужны две разные границы в порядке возрастания координат'],
   medium: ['Invalid value for the chosen environment', 'Значение не подходит для этой среды'],
   missed: ['The start condition was passed before this stage became active', 'Условие старта пройдено до начала этапа'],
   simultaneous: ['Incompatible rates for one actor at the same instant', 'В один момент участнику назначены разные скорости'],
