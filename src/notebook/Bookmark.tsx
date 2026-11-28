@@ -1,0 +1,116 @@
+import { useState } from 'react';
+import type { Lesson } from '../domain/model';
+import type { Rational } from '../domain/rational';
+import type { SceneEvent } from '../domain/simulation';
+import { checkStageBookmark, parseBookmarkTime, type NotebookStage, type NotebookStep } from './model';
+
+export type CurrentTime = string | Rational | (() => string | Rational);
+
+interface BookmarkProps {
+  step: NotebookStep;
+  lesson: Lesson;
+  events?: readonly SceneEvent[];
+  currentTime?: CurrentTime;
+  onChange: (at?: string, stage?: NotebookStage) => void;
+  onSeek: (at: string) => void;
+}
+
+export default function Bookmark({ step, lesson, events, currentTime, onChange, onSeek }: BookmarkProps) {
+  const [edit, setEdit] = useState<{ value: string; from?: string }>();
+  const time = edit && edit.from === step.at ? edit.value : step.at ?? '';
+  const unavailable = currentTime === undefined;
+  const stageState = checkStageBookmark(step, unavailable ? undefined : events);
+  const stageMoved = stageState?.status === 'moved';
+  const stageMissing = stageState?.status === 'missing';
+  const valid = parseBookmarkTime(time);
+
+  function attachStage(event: SceneEvent) {
+    const actor = lesson.scene.actors.find(({ id }) => id === event.actorId);
+    if (!actor) return;
+    const number = actor.stages.findIndex(({ id }) => id === event.stageId) + 1;
+    if (!number) return;
+    setEdit(undefined);
+    onChange(event.time.toString(), { actorId: event.actorId, stageId: event.stageId, label: `${actor.name} · этап ${number}` });
+  }
+
+  function applyTime() {
+    if (!valid || unavailable) return;
+    setEdit(undefined);
+    onChange(time);
+  }
+
+  return (
+    <details className="notebook-bookmark">
+      <summary>
+        Привязка ко времени
+        {step.at !== undefined && <span> · {step.at} мин</span>}
+        {stageMoved && <strong> · Время этапа изменилось</strong>}
+        {stageMissing && <strong> · Этап недоступен</strong>}
+      </summary>
+      {unavailable && <p className="notebook-hint">Привязка доступна, когда открыта шкала времени.</p>}
+      <div className="notebook-actions notebook-bookmark-input">
+        <label className="notebook-field">
+          Время, мин
+          <input
+            value={time}
+            disabled={unavailable}
+            aria-invalid={Boolean(time && !valid)}
+            autoComplete="off"
+            onChange={(event) => setEdit({ value: event.target.value, from: step.at })}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                applyTime();
+              }
+            }}
+          />
+        </label>
+        <button type="button" disabled={!valid || unavailable} onClick={applyTime}>Записать время</button>
+        <button
+          type="button"
+          disabled={unavailable}
+          onClick={() => {
+            if (currentTime === undefined) return;
+            const value = typeof currentTime === 'function' ? currentTime() : currentTime;
+            setEdit(undefined);
+            onChange(value.toString());
+          }}
+        >Текущее время</button>
+      </div>
+      {time && !valid && <p className="notebook-hint">Введите число минут от нуля. Дробь можно записать как 7/3.</p>}
+      {step.stage && <p className="notebook-hint">{step.stage.label}</p>}
+      {stageMoved && <p className="notebook-hint">Начало этапа теперь на {stageState.event.time.toString()} мин. В записи осталось прежнее время.</p>}
+      {stageMissing && <p className="notebook-hint">В записи остались название этапа и прежнее время.</p>}
+      {!unavailable && events && events.length > 0 && (
+        <label className="notebook-field notebook-stage">
+          Привязать к этапу
+          <select
+            value=""
+            onChange={(event) => {
+              const selected = events.find(({ id }) => id === event.target.value);
+              if (selected) attachStage(selected);
+            }}
+          >
+            <option value="">Выберите этап</option>
+            {lesson.scene.actors.flatMap((actor) => actor.stages.map((stage, index) => {
+              const event = events.find(({ actorId, stageId }) => actorId === actor.id && stageId === stage.id);
+              if (!event) return null;
+              return <option key={event.id} value={event.id}>{actor.name} · этап {index + 1} · {event.time.toString()} мин</option>;
+            }))}
+          </select>
+        </label>
+      )}
+      {(step.at !== undefined || stageMoved) && (
+        <div className="notebook-actions">
+          {stageMoved && <button type="button" onClick={() => attachStage(stageState.event)}>Обновить привязку</button>}
+          {step.at !== undefined && (
+            <>
+              <button type="button" disabled={unavailable} onClick={() => { if (step.at !== undefined) onSeek(step.at); }}>Перейти к моменту</button>
+              <button type="button" onClick={() => { setEdit(undefined); onChange(); }}>Убрать привязку</button>
+            </>
+          )}
+        </div>
+      )}
+    </details>
+  );
+}

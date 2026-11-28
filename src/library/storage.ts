@@ -1,15 +1,12 @@
 import type { Lesson } from '../domain/model';
-import { q } from '../domain/rational';
 import { validateLesson } from '../domain/validation';
 
-export interface NotebookStep {
-  id: string;
-  text: string;
-  at?: string;
-}
+import { decodeNotebook, type NotebookStep } from '../notebook/model';
+
+export type { NotebookStep } from '../notebook/model';
 
 export interface LessonDocument {
-  version: 1;
+  version: 1 | 2;
   lesson: Lesson;
   notes: NotebookStep[];
   statementOverride?: string;
@@ -61,30 +58,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function decodeStep(value: unknown): NotebookStep {
-  if (!isRecord(value) || typeof value.id !== 'string' || !value.id || typeof value.text !== 'string') {
-    throw new Error('Invalid notebook step');
-  }
-  const step: NotebookStep = { id: value.id, text: value.text };
-  if (value.at !== undefined) {
-    if (typeof value.at !== 'string' || q(value.at).cmp(0) < 0) {
-      throw new Error('Invalid notebook time');
-    }
-    step.at = value.at;
-  }
-  return step;
-}
-
-function decodeDocument(value: unknown): LessonDocument {
-  if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.notes)) {
+export function decodeLessonDocument(value: unknown): LessonDocument {
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2)) {
     throw new Error('Invalid lesson document');
   }
   validateLesson(value.lesson);
-  const notes = Array.from(value.notes, decodeStep);
-  if (new Set(notes.map((step) => step.id)).size !== notes.length) {
-    throw new Error('Duplicate notebook step ID');
-  }
-  const doc: LessonDocument = { version: 1, lesson: value.lesson, notes };
+  const doc: LessonDocument = { version: 2, lesson: value.lesson, notes: decodeNotebook(value.notes) };
   if (value.statementOverride !== undefined) {
     if (typeof value.statementOverride !== 'string') throw new Error('Invalid authored statement');
     doc.statementOverride = value.statementOverride;
@@ -94,7 +73,7 @@ function decodeDocument(value: unknown): LessonDocument {
 
 function encodeDocument(doc: LessonDocument): string {
   try {
-    return JSON.stringify(decodeDocument(doc));
+    return JSON.stringify(decodeLessonDocument(doc));
   } catch (error) {
     throw new LessonStorageError('invalid-document', error);
   }
@@ -103,7 +82,7 @@ function encodeDocument(doc: LessonDocument): string {
 function parseDraft(text: string | null): LessonDocument | undefined {
   if (text === null) return undefined;
   try {
-    return decodeDocument(JSON.parse(text));
+    return decodeLessonDocument(JSON.parse(text));
   } catch (error) {
     throw new LessonStorageError('unreadable-draft', error);
   }
@@ -115,7 +94,7 @@ function parseSavedLesson(text: string): { updated: string; doc: LessonDocument 
     if (!isRecord(entry) || typeof entry.updated !== 'string' || !Number.isFinite(Date.parse(entry.updated))) {
       throw new Error('Invalid saved lesson record');
     }
-    return { updated: new Date(entry.updated).toISOString(), doc: decodeDocument(entry.doc) };
+    return { updated: new Date(entry.updated).toISOString(), doc: decodeLessonDocument(entry.doc) };
   } catch (error) {
     throw new LessonStorageError('unreadable-lesson', error);
   }

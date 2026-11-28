@@ -1,0 +1,289 @@
+.notebook {
+  min-width: 0;
+  color: var(--ink, #182e34);
+}
+
+.notebook-heading,
+.notebook-step-heading,
+.notebook-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notebook-heading,
+.notebook-step-heading {
+  justify-content: space-between;
+}
+
+.notebook-heading h2 {
+  margin: 0;
+  font-size: clamp(1.2rem, 2.5vw, 1.55rem);
+  letter-spacing: -0.025em;
+}
+
+.notebook-steps,
+.notebook-points {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.notebook-steps {
+  margin: 12px 0 0;
+}
+
+.notebook-step {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 12px;
+  background: var(--surface, #fffefa);
+}
+
+.notebook-step-heading > label {
+  font-weight: 700;
+}
+
+.notebook input,
+.notebook select,
+.notebook textarea,
+.notebook button {
+  box-sizing: border-box;
+  min-height: 44px;
+  color: inherit;
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 8px;
+  background: var(--surface, #fffefa);
+  font: inherit;
+}
+
+.notebook input:not([type='checkbox']),
+.notebook select,
+.notebook textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.notebook textarea {
+  resize: vertical;
+}
+
+.notebook button {
+  padding: 6px 10px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.notebook button:not(:disabled):hover {
+  border-color: var(--teal, #116b64);
+  background: var(--paper, #f8f7f2);
+}
+
+.notebook :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.notebook :focus-visible {
+  outline: 2px solid var(--teal, #116b64);
+  outline-offset: 1px;
+}
+
+.notebook .notebook-icon {
+  min-width: 44px;
+  font-size: 1.15rem;
+}
+
+.notebook .notebook-delete:not(:disabled):hover,
+.notebook [aria-invalid='true'] {
+  border-color: var(--terra, #b7583b);
+}
+
+.notebook-data {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 9px;
+}
+
+.notebook-data > legend {
+  padding: 0 6px;
+  color: var(--teal, #116b64);
+  font-weight: 700;
+}
+
+.notebook-field {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: var(--muted, #536865);
+  font-size: 0.89rem;
+}
+
+.notebook-field input,
+.notebook-field select {
+  color: var(--ink, #182e34);
+  font-size: 1rem;
+}
+
+.notebook-formula {
+  justify-self: start;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-left: 3px solid var(--teal, #116b64);
+  background: var(--paper, #f8f7f2);
+  font: 1.2rem/1.4 Cambria, 'STIX Two Text', Georgia, serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notebook-table-scroll {
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.notebook-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.notebook-table td,
+.notebook-table th {
+  padding: 4px;
+  border: 1px solid var(--line, #d9ded6);
+  text-align: center;
+}
+
+.notebook-table th {
+  background: var(--paper, #f8f7f2);
+}
+
+.notebook-table th[scope='col']:has(.notebook-axis-fields) {
+  min-width: 104px;
+}
+
+.notebook-table th .notebook-delete {
+  display: block;
+  margin: 4px 0 0 auto;
+}
+
+.notebook-axis-fields {
+  display: grid;
+  gap: 4px;
+}
+
+.notebook-axes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.notebook-points {
+  margin: 0;
+}
+
+.notebook-point-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 6px;
+}
+
+.notebook-check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.notebook-check input {
+  min-width: 20px;
+  accent-color: var(--teal, #116b64);
+}
+
+.notebook-plot {
+  min-width: 0;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 8px;
+  background: var(--paper, #f8f7f2);
+}
+
+.notebook-plot svg {
+  display: block;
+  width: 100%;
+}
+
+.notebook-plot text {
+  fill: var(--ink, #182e34);
+  font: 13px system-ui, sans-serif;
+}
+
+.notebook-plot-paper { fill: var(--surface, #fffefa); }
+.notebook-plot-grid { stroke: var(--line, #d9ded6); }
+.notebook-plot-axis { stroke: var(--muted, #536865); stroke-width: 1.5px; }
+.notebook-plot-line { fill: none; stroke: var(--teal, #116b64); stroke-width: 2px; }
+.notebook-plot-point { fill: var(--teal, #116b64); }
+
+.notebook-plot figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 0 6px 6px;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.notebook-bookmark > summary {
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.notebook-bookmark > summary strong {
+  color: var(--terra, #b7583b);
+  font-size: 0.88rem;
+}
+
+.notebook-bookmark[open] > summary,
+.notebook-bookmark > .notebook-stage {
+  margin-bottom: 8px;
+}
+
+.notebook-bookmark-input {
+  align-items: end;
+}
+
+.notebook-bookmark-input > .notebook-field {
+  flex: 1 1 110px;
+}
+
+.notebook-hint {
+  margin: 0 0 8px;
+  color: var(--muted, #536865);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.notebook-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
