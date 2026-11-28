@@ -1,6 +1,6 @@
 import {
-  isAccumulation, parameterIds, resolveScalar,
-  type Actor, type Lesson, type Observation, type Scalar, type Stage, type Trigger,
+  isAccumulation, parameterIds,
+  type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage, type Trigger,
 } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
@@ -97,6 +97,10 @@ export function generateStatement(lesson: Lesson): string {
     const mark = scene.landmarks.find(point => point.id === start.markId)
     const markLabel = quote(mark?.label ?? 'не указана')
     if (start.actorId === subjectId) return 'по достижении отметки ' + markLabel
+    const dependency = actor(start.actorId)
+    if (subjectId && hasSameDirectionCyclists && dependency === first && dependency?.name === 'Первый велосипедист') {
+      return 'когда первый велосипедист достигнет отметки ' + markLabel
+    }
     return 'в момент, когда участник ' + name(start.actorId) + ' достигнет отметки ' + markLabel
   }
 
@@ -110,6 +114,27 @@ export function generateStatement(lesson: Lesson): string {
 
   const [first, second] = scene.actors
   const hasSameDirectionCyclists = scene.actors.length === 2 && !!first && !!second && sameDirectionCyclists(first, second)
+
+  function conventionalClockStart(): string | undefined {
+    if (scene.environment !== 'clock' || scene.actors.length !== 2 || scene.landmarks.length || scene.period !== 'minute' ||
+        displayUnit(scene.unit) !== '°' || known(scene.extent, units.quantity)?.cmp(360) !== 0) return
+    const hour = scene.actors.find(entry => entry.glyph === 'hourHand' && entry.name === 'Часовая стрелка')
+    const minute = scene.actors.find(entry => entry.glyph === 'minuteHand' && entry.name === 'Минутная стрелка')
+    if (hour?.stages.length !== 1 || minute?.stages.length !== 1) return
+    const steadyFromStart = (stage: Stage, rate: string) =>
+      !stage.docked && stage.start.kind === 'time' && known(stage.start.minutes, units.time)?.cmp(0) === 0 &&
+      known(stage.rate, units.rate)?.cmp(rate) === 0
+    if (!steadyFromStart(hour.stages[0], '1/2') || !steadyFromStart(minute.stages[0], '6')) return
+
+    const minutes = known(minute.initial, units.quantity)?.div(6)
+    const hourAngle = known(hour.initial, units.quantity)
+    if (!minutes || !hourAngle || minutes.denominator !== 1n || minutes.cmp(0) < 0 || minutes.cmp(60) >= 0) return
+    const hours = hourAngle.sub(minutes.div(2)).div(30)
+    if (hours.denominator !== 1n || hours.cmp(0) < 0 || hours.cmp(12) >= 0) return
+
+    const faceHour = hours.cmp(0) === 0 ? '12' : hours.toString()
+    return faceHour + ':' + minutes.toString().padStart(2, '0')
+  }
 
   function context(): string {
     const origin = scene.landmarks.find(point => known(point.at, units.quantity)?.cmp(0) === 0)
@@ -136,7 +161,9 @@ export function generateStatement(lesson: Lesson): string {
       case 'clock':
         return ['Углы отсчитываются от отметки «12» по часовой стрелке.', line('Полный оборот — ' + amount(scene.extent, units.quantity)), data].filter(Boolean).join(' ')
       case 'work':
-        return line('К началу выполнено ' + amount(scene.initialStock ?? '0', units.quantity))
+        return known(scene.initialStock ?? '0', units.quantity)?.cmp(0) === 0
+          ? 'Работу начинают с нуля.'
+          : line('К началу выполнено ' + amount(scene.initialStock ?? '0', units.quantity))
       case 'tank':
         return line('В баке вместимостью ' + amount(scene.extent, units.quantity) + ' изначально ' + amount(scene.initialStock ?? '0', units.quantity) + ' воды')
     }
@@ -161,7 +188,7 @@ export function generateStatement(lesson: Lesson): string {
   function motionAction(subject: Actor, stage: Stage, isFirst: boolean): string {
     const sign = known(stage.rate, units.rate)?.cmp(0)
     const initial = isFirst ? ' ' + location(subject.initial) : ''
-    if (stage.docked) return 'остаётся у причала' + initial
+    if (stage.docked) return (isFirst ? 'остаётся' + initial + ' без движения относительно берега' : 'останавливается относительно берега')
     if (sign === 0 && (scene.environment !== 'river' || known(scene.current ?? '0', units.rate)?.cmp(0) === 0)) {
       return (isFirst ? 'находится' + initial + ' без движения' : 'останавливается')
     }
@@ -192,8 +219,9 @@ export function generateStatement(lesson: Lesson): string {
       const action = isAccumulation(scene.environment)
         ? accumulationAction(subject, stage, index === 0)
         : motionAction(subject, stage, index === 0)
-      const begin = startsAtZero(stage.start) ? '' : ' ' + trigger(stage.start, subject.id)
-      return line(subject.name + ' ' + action + begin)
+      const when = startsAtZero(stage.start) ? '' : trigger(stage.start, subject.id)
+      const separator = !when ? '' : when.startsWith('когда ') ? ', ' : ' '
+      return line(subject.name + ' ' + action + separator + when)
     })
     if (subject.stages.length === 0 && !isAccumulation(scene.environment)) {
       facts.push(line(subject.name + ' находится ' + location(subject.initial)))
@@ -224,6 +252,28 @@ export function generateStatement(lesson: Lesson): string {
     return line('Через ' + amount(minutes, units.time) + ' от начала ' + what + ' — ' + amount(value, units.quantity))
   }
 
+  function domainText(entry: Parameter): string {
+    const domain = entry.domain
+    if (!domain) return ''
+    const label = symbolFor(entry.label)
+    const min = domain.min !== undefined
+      ? line(label + (domain.minExclusive ? ' > ' : ' ≥ ') + amount(domain.min, entry.unit))
+      : ''
+    const max = domain.max !== undefined
+      ? line(label + (domain.maxExclusive ? ' < ' : ' ≤ ') + amount(domain.max, entry.unit))
+      : ''
+    return [min, max].filter(Boolean).join(' ')
+  }
+
+  function relationText(relation: NonNullable<Lesson['relations']>[number]): string {
+    function formula(value: Scalar): string {
+      const normalized = normalizeScalar(value, parameters, relation.unit)
+      return expression(normalized)
+    }
+    const unit = displayUnit(relation.unit)
+    return line('Дано равенство ' + formula(relation.left) + ' = ' + formula(relation.right) + (unit ? ' (единицы «' + unit + '»)' : ''))
+  }
+
   function ask(): string {
     switch (question.kind) {
       case 'custom':
@@ -232,7 +282,7 @@ export function generateStatement(lesson: Lesson): string {
         const leader = actor(question.firstId)
         const follower = actor(question.secondId)
         const selected = scene.actors
-          .flatMap(subject => subject.stages.map((stage, index) => ({ stage, subject, index })))
+          .flatMap(subject => subject.stages.map(stage => ({ stage, subject })))
           .find(({ stage }) => stage.id === question.afterStageId)
         if (hasSameDirectionCyclists && leader === first && follower === second && selected?.subject === follower) {
           const leaderStage = leader?.stages[0]
@@ -257,18 +307,34 @@ export function generateStatement(lesson: Lesson): string {
         }
         return 'Сколько времени от начала потребуется, чтобы выполнить ' + amount(question.target, units.quantity) + '?'
       }
+      case 'parameter': {
+        const entry = param(question.paramId)
+        if (!entry) return 'Найдите значение выбранной величины.'
+        const unit = displayUnit(entry.unit)
+        return 'Найдите ' + symbolFor(entry.label) + (unit ? ' (' + unit + ')' : '') + '.'
+      }
       case 'position': {
         const subject = actor(question.actorId)
+        const time = amount(question.minutes, units.time)
+        if (subject?.glyph === 'boat' && (subject.name === 'Катер' || subject.name === 'Лодка')) {
+          return 'Где окажется ' + subject.name.toLowerCase() + ' через ' + time + ' от начала отсчёта?'
+        }
         const reference = subject?.glyph === 'train' ? 'переднего конца поезда' : 'участника'
         const label = subject?.glyph === 'train' && subject.name === 'Поезд' ? '' : ' ' + name(question.actorId)
-        return 'Какой будет координата ' + reference + label + ' через ' + amount(question.minutes, units.time) + ' от начала отсчёта?'
+        return 'Какой будет координата ' + reference + label + ' через ' + time + ' от начала отсчёта?'
       }
       case 'firstCoincidence': {
         const time = known(question.afterMinutes, units.time)?.cmp(0) === 0
           ? 'после начала отсчёта'
           : 'после момента ' + amount(question.afterMinutes, units.time) + ' от начала отсчёта'
         const subjects = name(question.firstId) + ' и ' + name(question.secondId)
-        if (scene.environment === 'clock') return 'Когда стрелки ' + subjects + ' впервые совпадут ' + time + '?'
+        if (scene.environment === 'clock') {
+          const hands = [actor(question.firstId), actor(question.secondId)]
+          const conventionalNames = hands.some(hand => hand?.glyph === 'hourHand' && hand.name === 'Часовая стрелка') &&
+            hands.some(hand => hand?.glyph === 'minuteHand' && hand.name === 'Минутная стрелка')
+          const labels = conventionalNames ? 'часовая и минутная стрелки' : 'стрелки ' + subjects
+          return 'Когда ' + labels + ' впервые совпадут ' + time + '?'
+        }
         if (scene.environment === 'ring') return 'Когда участники ' + subjects + ' впервые окажутся в одной точке трассы ' + time + '?'
         return 'Когда участники ' + subjects + ' впервые встретятся ' + time + '?'
       }
@@ -276,5 +342,11 @@ export function generateStatement(lesson: Lesson): string {
   }
 
   const observations = lesson.observations?.map(observationText).join(' ')
-  return [context(), scene.actors.map(actorFacts).join(' '), observations, ask()].filter(Boolean).join('\n\n')
+  const bounds = parameters.map(domainText).filter(Boolean).join(' ')
+  const relations = lesson.relations?.map(relationText).join(' ')
+  const clock = conventionalClockStart()
+  const sceneFacts = clock
+    ? ['В начале отсчёта часы показывают ' + clock + '. Стрелки движутся равномерно.']
+    : [context(), scene.actors.map(actorFacts).join(' ')]
+  return [...sceneFacts, observations, bounds, relations, ask()].filter(Boolean).join('\n\n')
 }

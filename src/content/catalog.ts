@@ -17,6 +17,13 @@ function time(minutes: Scalar = '0'): Trigger {
 const teal = '#116b64'
 const terra = '#b7583b'
 
+const wholeOrder = ref('whole-order')
+const soloTime = ref('solo-time')
+const slowerTime: Scalar = { op: 'add', left: soloTime, right: ref('extra-time') }
+const firstRate: Scalar = { op: 'div', left: wholeOrder, right: soloTime }
+const secondRate: Scalar = { op: 'div', left: wholeOrder, right: slowerTime }
+const combinedRate: Scalar = { op: 'add', left: firstRate, right: secondRate }
+
 export const catalog: readonly Lesson[] = [
   {
     id: 'cyclist-pursuit',
@@ -206,5 +213,35 @@ export const catalog: readonly Lesson[] = [
       }],
     },
     question: { kind: 'position', actorId: 'train', minutes: '1' },
+  },
+  {
+    id: 'inverse-shared-order',
+    title: 'Время самостоятельной работы',
+    parameters: [
+      parameter('whole-order', 'Весь заказ', '1', 'job'),
+      { ...parameter('solo-time', 't', '10', 'h', false), domain: { min: '0', minExclusive: true } },
+      parameter('extra-time', 'Разница во времени', '5', 'h'),
+      parameter('together-time', 'Время совместной работы', '6', 'h'),
+    ],
+    scene: {
+      environment: 'work', unit: 'job', period: 'hour', extent: wholeOrder, duration: '360',
+      initialStock: '0', landmarks: [],
+      actors: [
+        {
+          id: 'alex', name: 'Алексей', glyph: 'worker', color: teal, initial: '0',
+          stages: [{ id: 'alex-start', start: time(), rate: firstRate }],
+        },
+        {
+          id: 'nina', name: 'Нина', glyph: 'worker', color: terra, initial: '0',
+          stages: [{ id: 'nina-start', start: time(), rate: secondRate }],
+        },
+      ],
+    },
+    relations: [{
+      id: 'shared-duration', unit: 'job',
+      left: { op: 'mul', left: combinedRate, right: ref('together-time') },
+      right: wholeOrder,
+    }],
+    question: { kind: 'parameter', paramId: 'solo-time' },
   },
 ]
