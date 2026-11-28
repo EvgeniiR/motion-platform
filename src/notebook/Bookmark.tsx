@@ -25,13 +25,18 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
   const stageMissing = stageState?.status === 'missing';
   const valid = parseBookmarkTime(time);
 
-  function attachStage(event: SceneEvent) {
-    const actor = lesson.scene.actors.find(({ id }) => id === event.actorId);
+  function stageLabel({actorId, stageId}: Pick<NotebookStage, 'actorId' | 'stageId'>) {
+    const actor = lesson.scene.actors.find(({ id }) => id === actorId);
     if (!actor) return;
-    const number = actor.stages.findIndex(({ id }) => id === event.stageId) + 1;
-    if (!number) return;
+    const index = actor.stages.findIndex(({ id }) => id === stageId);
+    if (index >= 0) return `${actor.name} · этап ${index + 1}`;
+  }
+
+  function attachStage(event: SceneEvent) {
+    const label = stageLabel(event);
+    if (!label) return;
     setEdit(undefined);
-    onChange(event.time.toString(), { actorId: event.actorId, stageId: event.stageId, label: `${actor.name} · этап ${number}` });
+    onChange(event.time.toString(), { actorId: event.actorId, stageId: event.stageId, label });
   }
 
   function applyTime() {
@@ -85,7 +90,7 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
       </div>
       {outsideLesson && <p role="status" className="notebook-hint">Для привязки выберите момент в пределах шкалы урока, до {lesson.scene.duration} мин.</p>}
       {time && !valid && <p className="notebook-hint">Введите число минут от нуля. Дробь можно записать как 7/3.</p>}
-      {step.stage && <p className="notebook-hint">{step.stage.label}</p>}
+      {step.stage && <p className="notebook-hint">{stageLabel(step.stage) ?? step.stage.label}</p>}
       {stageMoved && <p className="notebook-hint">Начало этапа теперь на {stageState.event.time.toString()} мин. В записи осталось прежнее время.</p>}
       {stageMissing && <p className="notebook-hint">В записи остались название этапа и прежнее время.</p>}
       {!unavailable && events && events.length > 0 && (
