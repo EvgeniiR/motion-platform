@@ -1,0 +1,207 @@
+import type { Lesson, Parameter, Scalar, Trigger } from '../domain/model'
+
+export { generateStatement } from './statement'
+
+function parameter(id: string, label: string, value: string, unit: string, given = true): Parameter {
+  return { id, label, value, unit, given }
+}
+
+function ref(param: string): Scalar {
+  return { param }
+}
+
+function time(minutes: Scalar = '0'): Trigger {
+  return { kind: 'time', minutes }
+}
+
+const teal = '#116b64'
+const terra = '#b7583b'
+
+export const catalog: readonly Lesson[] = [
+  {
+    id: 'cyclist-pursuit',
+    title: 'Погоня велосипедистов',
+    parameters: [
+      parameter('marker-m', 'Координата отметки М', '6', 'km'),
+      parameter('first-speed', 'Скорость первого велосипедиста', '12', 'km/h'),
+      parameter('second-speed', 'Скорость второго велосипедиста', '18', 'km/h'),
+    ],
+    scene: {
+      environment: 'road', unit: 'km', period: 'hour', extent: '30', duration: '150',
+      landmarks: [{ id: 'a', label: 'А', at: '0' }, { id: 'm', label: 'М', at: ref('marker-m') }],
+      actors: [
+        {
+          id: 'first', name: 'Первый велосипедист', glyph: 'cyclist', color: teal, initial: '0',
+          stages: [{ id: 'first-departure', start: time(), rate: ref('first-speed') }],
+        },
+        {
+          id: 'second', name: 'Второй велосипедист', glyph: 'cyclist', color: terra, initial: '0',
+          stages: [{
+            id: 'second-departure', start: { kind: 'reaches', actorId: 'first', markId: 'm' }, rate: ref('second-speed'),
+          }],
+        },
+      ],
+    },
+    question: { kind: 'catch', firstId: 'first', secondId: 'second', afterStageId: 'second-departure' },
+  },
+  {
+    id: 'tank-valves',
+    title: 'Наполнение бака',
+    parameters: [
+      parameter('tank-volume', 'Вместимость бака', '60', 'L'),
+      parameter('initial-water', 'Начальный объём воды', '12', 'L'),
+      parameter('inflow', 'Расход подачи', '8', 'L/min'),
+      parameter('outflow', 'Расход через слив', '-3', 'L/min'),
+      parameter('close-drain', 'Время закрытия слива', '4', 'min'),
+    ],
+    scene: {
+      environment: 'tank', unit: 'L', period: 'minute', extent: ref('tank-volume'), initialStock: ref('initial-water'),
+      duration: '10', landmarks: [],
+      actors: [
+        {
+          id: 'inlet', name: 'Подающая труба', glyph: 'inlet', color: teal, initial: '0',
+          stages: [{ id: 'inlet-open', start: time(), rate: ref('inflow') }],
+        },
+        {
+          id: 'outlet', name: 'Слив', glyph: 'outlet', color: terra, initial: '0',
+          stages: [
+            { id: 'outlet-open', start: time(), rate: ref('outflow') },
+            { id: 'outlet-close', start: time(ref('close-drain')), rate: '0' },
+          ],
+        },
+      ],
+    },
+    question: { kind: 'stockTarget', target: ref('tank-volume') },
+  },
+  {
+    id: 'shared-order',
+    title: 'Заказ в мастерской',
+    parameters: [
+      parameter('order-size', 'Размер заказа', '48', 'item'),
+      parameter('alex-rate', 'Темп Алексея', '6', 'item/h'),
+      parameter('nina-rate', 'Темп Нины', '4', 'item/h'),
+      parameter('join-time', 'Время подключения Нины', '2', 'h'),
+    ],
+    scene: {
+      environment: 'work', unit: 'item', period: 'hour', extent: ref('order-size'), duration: '360',
+      initialStock: '0', landmarks: [],
+      actors: [
+        {
+          id: 'alex', name: 'Алексей', glyph: 'worker', color: teal, initial: '0',
+          stages: [{ id: 'alex-start', start: time(), rate: ref('alex-rate') }],
+        },
+        {
+          id: 'nina', name: 'Нина', glyph: 'worker', color: terra, initial: '0',
+          stages: [{ id: 'nina-start', start: time(ref('join-time')), rate: ref('nina-rate') }],
+        },
+      ],
+    },
+    question: { kind: 'stockTarget', target: ref('order-size') },
+  },
+  {
+    id: 'river-turn',
+    title: 'Катер на реке',
+    parameters: [
+      parameter('pier-b', 'Координата причала Б', '9', 'km'),
+      parameter('boat-speed', 'Собственная скорость катера', '15', 'km/h'),
+      parameter('flow', 'Скорость течения', '3', 'km/h'),
+      parameter('observation-time', 'Время наблюдения', '55', 'min'),
+    ],
+    scene: {
+      environment: 'river', unit: 'km', period: 'hour', extent: '12', duration: '75', current: ref('flow'),
+      landmarks: [{ id: 'a', label: 'А', at: '0' }, { id: 'b', label: 'Б', at: ref('pier-b') }],
+      actors: [{
+        id: 'boat', name: 'Катер', glyph: 'boat', color: teal, initial: '0',
+        stages: [
+          { id: 'boat-departure', start: time(), rate: ref('boat-speed') },
+          { id: 'boat-turn', start: { kind: 'reaches', actorId: 'boat', markId: 'b' }, rate: { op: 'sub', left: '0', right: ref('boat-speed') } },
+        ],
+      }],
+    },
+    question: { kind: 'position', actorId: 'boat', minutes: ref('observation-time') },
+  },
+  {
+    id: 'lake-crossing',
+    title: 'Лодка на озере',
+    parameters: [
+      parameter('initial-position', 'x₀', '1', 'km', false),
+      parameter('boat-speed', 'v', '12', 'km/h', false),
+    ],
+    scene: {
+      environment: 'lake', unit: 'km', period: 'hour', extent: '14', duration: '60',
+      landmarks: [],
+      actors: [{
+        id: 'boat', name: 'Лодка', glyph: 'boat', color: teal, initial: ref('initial-position'),
+        stages: [{ id: 'boat-steady', start: time(), rate: ref('boat-speed') }],
+      }],
+    },
+    observations: [
+      { id: 'first-sighting', quantity: { kind: 'position', actorId: 'boat' }, minutes: '10', value: '3' },
+      { id: 'second-sighting', quantity: { kind: 'position', actorId: 'boat' }, minutes: '30', value: '7' },
+    ],
+    question: { kind: 'position', actorId: 'boat', minutes: '50' },
+  },
+  {
+    id: 'track-lap',
+    title: 'Встреча на круге',
+    parameters: [
+      parameter('lap-length', 'Длина круга', '14', 'km'),
+      parameter('pace', 'v', '42', 'km/h', false),
+      parameter('advantage', 'Разность скоростей', '21', 'km/h'),
+      parameter('half-lap', 'Начальная координата второго гонщика', '7', 'km'),
+    ],
+    scene: {
+      environment: 'ring', unit: 'km', period: 'hour', extent: ref('lap-length'), duration: '100',
+      landmarks: [{ id: 'a', label: 'А', at: '0' }, { id: 'b', label: 'Б', at: ref('half-lap') }],
+      actors: [
+        {
+          id: 'first', name: 'Первый гонщик', glyph: 'car', color: teal, initial: '0',
+          stages: [{ id: 'first-start', start: time(), rate: ref('pace') }],
+        },
+        {
+          id: 'second', name: 'Второй гонщик', glyph: 'car', color: terra, initial: ref('half-lap'),
+          stages: [{ id: 'second-start', start: time(), rate: { op: 'add', left: ref('pace'), right: ref('advantage') } }],
+        },
+      ],
+    },
+    question: { kind: 'firstCoincidence', firstId: 'first', secondId: 'second', afterMinutes: '0' },
+  },
+  {
+    id: 'clock-hands',
+    title: 'Совпадение стрелок',
+    parameters: [],
+    scene: {
+      environment: 'clock', unit: 'deg', period: 'minute', extent: '360', duration: '90',
+      landmarks: [],
+      actors: [
+        {
+          id: 'hour-hand', name: 'Часовая стрелка', glyph: 'hourHand', color: teal, initial: '90',
+          stages: [{ id: 'hour-motion', start: time(), rate: '1/2' }],
+        },
+        {
+          id: 'minute-hand', name: 'Минутная стрелка', glyph: 'minuteHand', color: terra, initial: '0',
+          stages: [{ id: 'minute-motion', start: time(), rate: '6' }],
+        },
+      ],
+    },
+    question: { kind: 'firstCoincidence', firstId: 'hour-hand', secondId: 'minute-hand', afterMinutes: '0' },
+  },
+  {
+    id: 'train-bridge',
+    title: 'Поезд на мосту',
+    parameters: [
+      parameter('train-length', 'Длина поезда', '180', 'm'),
+      parameter('train-speed', 'Скорость поезда', '36', 'km/h'),
+      parameter('bridge-end', 'Дальний край моста', '540', 'm'),
+    ],
+    scene: {
+      environment: 'rail', unit: 'm', period: 'minute', extent: '920', duration: '3/2',
+      landmarks: [{ id: 'entry', label: 'Начало моста', at: '0' }, { id: 'exit', label: 'Конец моста', at: ref('bridge-end') }],
+      actors: [{
+        id: 'train', name: 'Поезд', glyph: 'train', color: teal, initial: '0', length: ref('train-length'),
+        stages: [{ id: 'train-motion', start: time(), rate: ref('train-speed') }],
+      }],
+    },
+    question: { kind: 'position', actorId: 'train', minutes: '1' },
+  },
+]
