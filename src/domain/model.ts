@@ -33,11 +33,25 @@ export interface Scene {
   initialStock?: Scalar
 }
 export type Question =
+  | {kind: 'custom'; text: string}
   | {kind: 'catch'; firstId: string; secondId: string; afterStageId: string}
   | {kind: 'stockTarget'; target: Scalar}
   | {kind: 'position'; actorId: string; minutes: Scalar}
   | {kind: 'firstCoincidence'; firstId: string; secondId: string; afterMinutes: Scalar}
-export interface Lesson {id: string; title: string; parameters: Parameter[]; scene: Scene; question: Question}
+export interface Observation {
+  id: string
+  quantity: {kind: 'position' | 'distance'; actorId: string} | {kind: 'stock'}
+  minutes: string
+  value: string
+}
+export interface Lesson {
+  id: string
+  title: string
+  parameters: Parameter[]
+  scene: Scene
+  question: Question
+  observations?: Observation[]
+}
 
 export function parameterIds(value: Scalar): string[] {
   const ids = new Set<string>()
