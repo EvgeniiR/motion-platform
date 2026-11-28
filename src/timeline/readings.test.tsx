@@ -17,6 +17,7 @@ describe('current classroom measurements', () => {
     expect(readingScale(q('1e-20')).live(q('1e-20'))).toBe('≈1,00·10^-20')
     expect(pausedReading(q('1/3'))).toBe('1/3')
     expect(pausedReading(q('5/4'))).toBe('1,25')
+    expect(pausedReading(q('0.333333'))).toBe('0,333333')
   })
 
   const chase = catalog.find(lesson => lesson.id === 'cyclist-pursuit')!

@@ -26,5 +26,14 @@ export function readingScale(span: Rational) {
  * from the time control or the exact observation at the same instant. */
 export function pausedReading(value: Rational): string {
   const full = exact(value)
+  if (!full.includes('/')) return full.length <= 12 ? full : '≈' + compact(value)
+  // A six-place decimal can be much shorter than its reduced fraction.
+  const millionths = value.mul(1000000)
+  if (millionths.denominator === 1n) {
+    const magnitude = millionths.numerator < 0n ? -millionths.numerator : millionths.numerator
+    const decimal = (millionths.numerator < 0n ? '−' : '') + magnitude / 1000000n + ',' +
+      (magnitude % 1000000n).toString().padStart(6, '0').replace(/0+$/, '')
+    if (decimal.length <= 12) return decimal
+  }
   return full.length <= 12 ? full : '≈' + compact(value)
 }
