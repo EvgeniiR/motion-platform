@@ -17,6 +17,7 @@ function given(problem: Lesson, left: Scalar, right: Scalar, unit = '1') {
 }
 function sharedJob() {
   const t = parameter('t', 'h');
+  t.role = 'duration';
   t.domain = { min: '0', minExclusive: true };
   const known = (id: string, value: string, unit: string) => ({ id, label: id, value, unit, given: true });
   const problem = inverse([t, known('job', '1', 'job'), known('joint', '6', 'h'), known('delay', '5', 'h')], 't');
@@ -38,13 +39,39 @@ describe('inverse algebra from stated equations', () => {
     expect(proof).toContain('Проверка в исходном равенстве');
   });
 
-  it('accepts two rational roots when the author states no bound', () => {
+  it('keeps the nonnegative duration premise when an explicit lower bound is removed', () => {
     const problem = sharedJob();
     delete problem.parameters[0].domain;
+    problem.parameters[0].value = '-3';
+    const result = solve(problem);
+    expect(result).toMatchObject({ status: 'solved', answer: '10 ч' });
+    expect(result.steps.find(s => s.title === 'Исключаем корень -3')?.body).toContain('Длительность не может быть отрицательной');
+    problem.parameters[0].given = true;
+    expect(solve(problem).status).toBe('inconsistent');
+  });
+
+  it('accepts positive and negative roots for an ordinary signed time offset', () => {
+    const x = parameter('offset', 'h');
+    x.label = 'Смещение времени';
+    const problem = inverse([x], x.id);
+    const offset = variable(x.id);
+    given(problem, operation('mul', operation('sub', offset, '10'), operation('add', offset, '3')), '0', 'h*h');
     const result = solve(problem);
     expect(result.status).toBe('underdetermined');
-    expect(result.steps.map(s => s.body).join(' ')).toMatch(/10 ч/);
-    expect(result.steps.map(s => s.body).join(' ')).toMatch(/-3 ч/);
+    expect(result.steps.map(s => s.body).join(' ')).toContain('10 ч');
+    expect(result.steps.map(s => s.body).join(' ')).toContain('-3 ч');
+  });
+
+  it('intersects duration and authored bounds when building a feasible witness', () => {
+    const duration = parameter('elapsed', 'min');
+    duration.role = 'duration';
+    duration.domain = { max: '0' };
+    const problem = inverse([duration], duration.id);
+    expect(solve(problem)).toMatchObject({ status: 'solved', answer: '0 мин' });
+    duration.domain = { max: '-1' };
+    const result = solve(problem);
+    expect(result.status).toBe('inconsistent');
+    expect(result.steps[0].body).toContain('Длительность');
   });
 
   it('rejects a pole introduced by clearing a denominator', () => {
