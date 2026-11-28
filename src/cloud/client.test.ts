@@ -205,9 +205,10 @@ it('checks callback identity with a retry of /me instead of reusing a consumed t
 });
 
 it('scopes password setting for a provider account without including an old password', async () => {
+  const changedAccount = { ...alice, hasPassword: true, emailVerified: false };
   const send = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(new Response(null, { status: 204, headers: { 'X-Auth-Account': alice.uid } }))
-    .mockResolvedValueOnce(json({ ...alice, hasPassword: true }));
+    .mockResolvedValueOnce(json(changedAccount));
   const client = createCloudClient(send);
   const expected = await client.changePassword(alice, undefined, 'fixture-password', true);
   expect(send.mock.calls[0]).toEqual(['/api/auth/password', expect.objectContaining({
@@ -215,5 +216,5 @@ it('scopes password setting for a provider account without including an old pass
     headers: expect.objectContaining({ 'X-Expected-Account': alice.uid }),
     body: JSON.stringify({ next: 'fixture-password' }),
   })]);
-  await expect(client.verifyAuthSession(expected)).resolves.toEqual({ ...alice, hasPassword: true });
+  await expect(client.verifyAuthSession(expected)).resolves.toEqual(changedAccount);
 });

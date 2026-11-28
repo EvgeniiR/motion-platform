@@ -29,6 +29,7 @@ export interface AuthCapabilities {
 export interface SessionIdentity {
   uid?: string;
   email?: string;
+  verifiedEmail?: true;
 }
 
 interface Revision {
@@ -158,7 +159,7 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
 
   function sessionIdentity(uid: string | null, requireHeader: boolean): SessionIdentity {
     if (!uid && requireHeader) throw new CloudError('login-unverified');
-    return uid ? { uid } : {};
+    return { ...(uid ? { uid } : {}), verifiedEmail: true };
   }
 
   async function verifyAuthSession(expected: SessionIdentity): Promise<Account> {
@@ -168,7 +169,7 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
     } catch (failure) {
       throw new CloudError('session-check-failed', undefined, failure);
     }
-    if (!user || user.emailVerified === false || (expected.uid !== undefined && user.uid !== expected.uid)
+    if (!user || (expected.verifiedEmail && user.emailVerified === false) || (expected.uid !== undefined && user.uid !== expected.uid)
       || (expected.email !== undefined && user.email.toLowerCase() !== expected.email)) {
       throw new CloudError('login-unverified');
     }
