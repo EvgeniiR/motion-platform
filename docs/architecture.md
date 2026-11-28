@@ -36,16 +36,16 @@ state. A notebook step can explicitly keep its own exact timestamp.
 
 ## Statement, solver and measurement
 
-`src/content/catalog.ts` supplies built-in lessons and generates Russian statements from the
-current facts, stages and question. Authors can edit the wording and return to the generated
-statement. UI labels are localized in presentation modules while documents preserve authored
-names and prose.
+`src/content/catalog.ts` supplies built-in lessons. `src/content/statement.ts` generates Russian
+statements from current facts, stages and questions. An authored statement can keep literal
+prose and references to parameters, actors, landmarks, stages, scene settings, equalities and
+the question. `src/content/statementBindings.ts` resolves these references for the board, library
+and publication views. Typed nodes retain their IDs through edits. Removed targets show a
+repairable placeholder, and hidden quantities render symbolically from their labels. Authors
+can return to the generated statement. UI labels live in presentation modules and documents
+preserve authored words and spacing.
 
-Linked wording stores literal text and references to stable source identities. The statement
-resolver reads only stated values and symbolic labels. It marks missing sources for repair.
-Editing generated text preserves its semantic references. Authored strings from older documents
-retain their text. The board, device and account previews, and public snapshots use the same
-resolver.
+Editing generated text preserves its semantic references. Existing authored strings retain their wording.
 
 `src/solver/solve.ts` derives answers from the known premises and question. Its event arithmetic
 uses exact numbers. `src/observations/equations.ts` and `src/solver/relations.ts` share affine
@@ -133,9 +133,10 @@ the same library. It is independent of account availability. Ambiguous selectors
 unavailable-link notice. The library copies only the catalog ID into a built-in link.
 Opening the original of a built-in preserves the superseded authored draft as a named device
 copy first and reuses an equivalent copy if one already exists. The current workspace only changes
-after the replacement draft is saved. Version 2 supports authored strings and structured notebook steps. Version 3 adds typed
-statement references. The reader upgrades version 1 text steps on load. Playback and
-automatic solution disclosure are kept in memory.
+after the replacement draft is saved. Version 2 documents include structured notebook steps
+and optional plain authored wording. Version 3 requires typed statement nodes. Earlier readers
+reject version 3, protecting the bindings from a save they cannot preserve. The reader upgrades
+version 1 text steps on load. Playback and automatic solution disclosure are kept in memory.
 
 ## Private account library
 
@@ -158,7 +159,9 @@ with the original document and revision. See the [API contract](api.md) and the
 `src/sharing/snapshot.ts` projects the device document into a versioned public snapshot.
 The projection keeps lesson content and optional authored notes, drops playback anchors and the
 device lesson ID, and uses explicit public illustration values for hidden parameters. The
-server validates the same public shape independently. `src/sharing/PublishPreview.tsx` displays
+server validates the same public shape independently. Snapshot version 1 carries optional plain
+wording. Version 2 carries typed statement nodes and opens as a version 3 document.
+`src/sharing/PublishPreview.tsx` displays
 the snapshot before the teacher creates a link or publication.
 
 `src/taskbook/` browses the public catalogue, previews snapshots, and manages the current
