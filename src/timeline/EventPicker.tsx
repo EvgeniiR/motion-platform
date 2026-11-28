@@ -32,9 +32,9 @@ const Menu = memo(function Menu({visible, group, relation, seek}: {
 }) {
   const disclosure = useRef<HTMLDetailsElement>(null)
   const current = relation === 'Сейчас'
-  const summary = current && group.labels.length > 1 ? 'События сейчас (' + group.labels.length + ')'
-    : current && group.labels[0].length <= 28 ? 'Сейчас · ' + group.labels[0]
-    : relation + ' · ' + exact(group.time) + ' мин'
+  const eventName = group.labels[0] + (group.labels.length > 1 ? ' +' + (group.labels.length - 1) : '')
+  const when = current ? relation : relation + ' · ' + exact(group.time) + ' мин'
+  const summary = current && group.labels.length > 1 ? 'События сейчас (' + group.labels.length + ')' : when + ' · ' + eventName
   const full = 'События на шкале. ' + relation + ' · ' + label(group)
   return <details ref={disclosure} className="mt-event-labels">
     <summary aria-label={full} title={full}><i aria-hidden="true"/><span>{summary}</span><Glyph name="down" /></summary>
