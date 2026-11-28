@@ -35,6 +35,7 @@ function position(problem: Problem, proof: Premises, question: Extract<Question,
     coordinate = at(motion, minutes, proof);
     if (minutes.cmp(0) > 0 || steps.length === 0) {
       steps.push({
+        moment: {minutes:end.toString(), caption:'Положение · ' + motion.actor.name},
         title: 'От ' + format(interval.start) + ' до ' + format(end) + ' мин',
         body: motion.actor.name + '. Начальная координата ' + label(motion.position, problem) + ' ' + unit
           + '. Прибавляем перемещение за этот промежуток: (' + label(motion.rate, problem) + ') × '
@@ -47,7 +48,7 @@ function position(problem: Problem, proof: Premises, question: Extract<Question,
   let answer = coordinate.exact();
   if (isCyclic(problem.scene.environment)) {
     answer = answer.mod(proof.extent);
-    steps.push({ title: 'Положение на круге', body: 'Отбрасываем полные обороты длиной ' + format(proof.extent) + ' ' + unit + '. Остаток равен ' + format(answer) + ' ' + unit + '.' });
+    steps.push({ title: 'Положение на круге', moment:{minutes:time.toString(), caption:'Положение на круге'}, body: 'Отбрасываем полные обороты длиной ' + format(proof.extent) + ' ' + unit + '. Остаток равен ' + format(answer) + ' ' + unit + '.' });
   }
   return { status: 'solved', answer: format(answer) + ' ' + unit, steps };
 }
@@ -96,7 +97,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   for (const interval of proof.intervals) {
     const remaining = target.sub(amount);
     if (remaining.cmp(0) === 0) {
-      steps.push({ title: 'Проверяем количество', body: 'В момент ' + format(interval.start) + ' мин уже имеется ' + format(amount) + ' ' + unit + '.' });
+      steps.push({ title: 'Проверяем количество', moment:{minutes:interval.start.toString(), caption:'Цель достигнута'}, body: 'В момент ' + format(interval.start) + ' мин уже имеется ' + format(amount) + ' ' + unit + '.' });
       return { status: 'solved', answer: format(interval.start) + ' мин от начала', steps };
     }
     const contributions = [...interval.actors.values()].map(motion => motion.rate);
@@ -104,10 +105,10 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     const duration = interval.end?.sub(interval.start);
     const wait = rate.cmp(0) !== 0 ? remaining.div(rate).mul(proof.period) : undefined;
     const sum = contributions.map(r => '(' + label(r, problem) + ')').join(' + ') || '0';
-    steps.push({ title: 'Общий темп с ' + format(interval.start) + ' мин', body: 'Складываем вклады участников с учётом направления. ' + sum + ' = ' + format(rate) + ' ' + rateUnit + '.' });
+    steps.push({ title: 'Общий темп с ' + format(interval.start) + ' мин', moment:{minutes:interval.start.toString(), caption:'Общий темп на этапе'}, body: 'Складываем вклады участников с учётом направления. ' + sum + ' = ' + format(rate) + ' ' + rateUnit + '.' });
     if (wait && wait.cmp(0) >= 0 && (!duration || wait.cmp(duration) <= 0)) {
       const result = interval.start.add(wait);
-      steps.push({ title: 'Время до цели', body: 'Количество должно измениться на ' + format(remaining.abs()) + ' ' + unit + '. Потребуется ' + timeFromAmount(remaining, rate, proof.period) + ' = ' + format(wait) + ' мин. От начала прошло ' + format(interval.start) + ' + ' + format(wait) + ' = ' + format(result) + ' мин.' });
+      steps.push({ title: 'Время до цели', moment:{minutes:result.toString(), caption:'Цель достигнута'}, body: 'Количество должно измениться на ' + format(remaining.abs()) + ' ' + unit + '. Потребуется ' + timeFromAmount(remaining, rate, proof.period) + ' = ' + format(wait) + ' мин. От начала прошло ' + format(interval.start) + ' + ' + format(wait) + ' = ' + format(result) + ' мин.' });
       const evidence: MethodEvidence = {
         kind: 'stock', unit, target: target.toString(), segmentStart: interval.start.toString(),
         rows: [...rows, proofRow(result, [target], 'answer')],
@@ -119,7 +120,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
       const unconstrained = amount.add(rate.mul(duration).div(proof.period));
       const end = tank ? boundedStock(unconstrained, proof.extent) : unconstrained;
       const bounds = end.cmp(unconstrained) !== 0 ? ' Учитываем границу бака. Остаётся ' + format(end) + ' ' + unit + '.' : '';
-      steps.push({ title: 'К концу этапа', body: format(amount) + ' + (' + format(rate) + ') × ' + durationFactor(duration, proof) + ' = ' + format(unconstrained) + ' ' + unit + '.' + bounds });
+      steps.push({ title: 'К концу этапа', moment:{minutes:interval.end!.toString(), caption:'Конец этапа'}, body: format(amount) + ' + (' + format(rate) + ') × ' + durationFactor(duration, proof) + ' = ' + format(unconstrained) + ' ' + unit + '.' + bounds });
       if (end.cmp(unconstrained) !== 0 && amount.cmp(end) !== 0) {
         const contact = interval.start.add(end.sub(amount).div(rate).mul(proof.period));
         rows.push(proofRow(contact, [end], 'bound'));
@@ -198,7 +199,7 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     if (gap.cmp(0) === 0 && rate.cmp(0) === 0) return continuousMatch(start, steps);
     const wait = rate.cmp(0) === 0 ? undefined : gap.div(rate).mul(proof.period);
     const time = wait === undefined ? undefined : start.add(wait);
-    steps.push({ title: 'Относительная скорость', body: 'Вычитаем скорости. (' + label(right.rate, problem) + ') − (' + label(left.rate, problem) + ') = ' + format(rate) + ' ' + rateUnit + '. На ' + format(start) + '-й минуте ' + 'расстояние между участниками равно ' + format(gap.abs()) + ' ' + unit + '.' });
+    steps.push({ title: 'Относительная скорость', moment:{minutes:start.toString(), caption:'Расстояние в начале этапа'}, body: 'Вычитаем скорости. (' + label(right.rate, problem) + ') − (' + label(left.rate, problem) + ') = ' + format(rate) + ' ' + rateUnit + '. На ' + format(start) + '-й минуте ' + 'расстояние между участниками равно ' + format(gap.abs()) + ' ' + unit + '.' });
     if (!time || !wait || wait.cmp(0) <= 0 || (interval.end && time.cmp(interval.end) > 0)) {
       let explanation: string;
       if (rate.cmp(0) === 0) explanation = 'Скорости равны, поэтому исходное расстояние между участниками сохраняется.';
@@ -208,21 +209,22 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
       steps.push({ title: interval.end ? 'Проверяем границу этапа' : 'Проверяем возможность встречи', body: explanation });
       continue;
     }
+    const moment = {minutes:time.toString(), caption:'Встреча'};
     if (--remaining > 0) {
-      steps.push({ title: 'Встреча № ' + (ordinal - remaining), body: 'Участники встретятся через ' + format(time) + ' мин от начала. Ищем следующие встречи.' });
+      steps.push({ title: 'Встреча № ' + (ordinal - remaining), moment, body: 'Участники встретятся через ' + format(time) + ' мин от начала. Ищем следующие встречи.' });
       continue;
     }
     const calculation = timeFromAmount(gap, rate, proof.period) + ' = ' + format(wait) + ' мин.';
-    steps.push({ title: 'Время встречи', body: calculation + ' От начала ' + format(start) + ' + ' + format(wait) + ' = ' + format(time) + ' мин.' });
+    steps.push({ title: 'Время встречи', moment, body: calculation + ' От начала ' + format(start) + ' + ' + format(wait) + ' = ' + format(time) + ' мин.' });
     let answer = format(time) + ' мин от начала';
     if (question.kind === 'catch') {
       const location = at(left, time.sub(interval.start), proof).exact();
-      steps.push({ title: 'Место встречи', body: 'К координате участника «' + left.actor.name + '» прибавляем его перемещение. ' + label(left.position, problem) + ' + (' + label(left.rate, problem) + ') × ' + durationFactor(time.sub(interval.start), proof) + ' = ' + format(location) + ' ' + unit + '.' });
+      steps.push({ title: 'Место встречи', moment, body: 'К координате участника «' + left.actor.name + '» прибавляем его перемещение. ' + label(left.position, problem) + ' + (' + label(left.rate, problem) + ') × ' + durationFactor(time.sub(interval.start), proof) + ' = ' + format(location) + ' ' + unit + '.' });
       answer += ', на отметке ' + format(location) + ' ' + unit;
       const evidence = pursuitEvidence(proof, question, interval, after, time, unit);
-      return { status: 'solved', answer, steps, ...(evidence && {evidence}) };
+      return { status: 'solved', answer, steps, moment, ...(evidence && {evidence}) };
     }
-    return { status: 'solved', answer, steps };
+    return { status: 'solved', answer, steps, moment };
   }
   return { status: 'unreachable', answer: ordinal === 1 ? 'После указанного момента участники не встретятся.' : 'Встреча № ' + ordinal + ' не наступит.', steps };
 }

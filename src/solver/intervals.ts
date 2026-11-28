@@ -96,6 +96,7 @@ export function premises(problem: Problem): Premises {
     const calculation = format(gap.abs()) + ' ÷ ' + format(speed.abs()) + (period.cmp(1) === 0 ? '' : ' × 60');
     const reason = {
       title: 'Начало этапа',
+      moment: {minutes: now.add(delay).toString(), caption: 'Начало этапа · ' + motion.actor.name, ...(trigger.kind === 'reaches' && {markId: trigger.markId})},
       body: source.actor.name + ' пройдёт до ' + destination + ' ещё ' + format(gap.abs()) + ' ' + unit
         + '. На это потребуется ' + calculation + ' = ' + format(delay) + ' мин. Этап участника «'
         + motion.actor.name + '» начнётся на ' + format(now.add(delay)) + '-й минуте.',

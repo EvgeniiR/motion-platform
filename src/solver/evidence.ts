@@ -45,7 +45,17 @@ export interface TrainEvidence {
   rows: { minutes: string; values: [string, string]; reason: 'entry' | 'stage' | 'exit' }[]
 }
 
-export type MethodEvidence = PiecewiseEvidence | TrainEvidence
+export interface RouteEvidence {
+  kind: 'route'
+  quantity: 'landmarkOffset' | 'path' | 'separation'
+  unit: string
+  name: string
+  target?: string
+  /** Consecutive rows are joined by straight segments in the proved quantity. */
+  rows: {minutes: string; value: string; caption: string}[]
+}
+
+export type MethodEvidence = PiecewiseEvidence | TrainEvidence | RouteEvidence
 
 export function proofRow(minutes: Rational, values: Rational[], reason: ProofRow['reason']): ProofRow {
   return {minutes: minutes.toString(), values: values.map(value => value.toString()), reason}

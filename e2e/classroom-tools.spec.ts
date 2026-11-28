@@ -235,7 +235,7 @@ test('the clock shows the live smaller angle and solves the second strict event'
   await expect(transport(page).getByRole('slider', { name: 'Шкала времени' })).toBeVisible()
   await shot(page, 'clock-tenth-overlap-proof')
   const authoredDuration = (await draft(page)).lesson.scene.duration
-  await button(page, 'Показать момент на сцене').click()
+  await page.getByRole('button', {name:/Показать на сцене · 625 мин/u}).click()
   await expect(transport(page).getByRole('slider', { name: 'Шкала времени' })).toHaveAttribute('aria-valuetext', '625 мин')
   await expect(actor(page, 'hour-hand')).toHaveAttribute('data-position', '360')
   await expect(actor(page, 'minute-hand')).toHaveAttribute('data-position', '3960')
@@ -261,7 +261,7 @@ test('the third meeting follows known relative speed while individual speeds rem
   await expect(page.getByTestId('solver-answer')).toBeHidden()
   await expect(scene(page)).toBeVisible()
   await startSolver(page, /100\s*мин/)
-  await button(page, 'Показать момент на сцене').click()
+  await page.getByRole('button', {name:/Показать на сцене · 100 мин/u}).click()
   await expect(transport(page).getByRole('slider', { name: 'Шкала времени' })).toHaveAttribute('aria-valuetext', '100 мин')
   await expect(actor(page, 'first')).toHaveAttribute('data-position', '0')
   await expect(actor(page, 'second')).toHaveAttribute('data-position', '42')

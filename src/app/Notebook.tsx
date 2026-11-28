@@ -6,26 +6,31 @@ import type { NotebookStep } from '../library/storage'
 import { solve, type Solution } from '../solver/solve'
 import { Icon } from './ui'
 
-export type ProofMethod = 'steps' | 'table' | 'graph'
-interface Reading { step: number; method: ProofMethod; overview: boolean; wide: boolean }
+export type ProofMethod = 'whole' | 'steps' | 'table' | 'graph'
+interface Reading { step: number; method: ProofMethod; wide: boolean; answerVisible: boolean }
 interface Disclosure extends Reading { lesson: Lesson; result: Solution; mode: 'hidden' | 'answer' | 'proof' }
 
 export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
   const [disclosure, setDisclosure] = useState<Disclosure>()
   const current = disclosure?.lesson === lesson ? disclosure : undefined
   const visible = current?.mode !== 'hidden' ? current : undefined
-  function reveal(detailed: boolean) {
+  function reveal(detailed: boolean, method?: 'steps'|'whole') {
     setDisclosure({lesson, result: current?.result ?? solve(lesson), mode: detailed ? 'proof' : 'answer',
-      step: current?.step ?? 0, method: 'steps', overview: false, wide: current?.wide ?? false})
+      step: current?.step ?? 0, method: method ?? current?.method ?? 'whole', wide: current?.wide ?? false,
+      answerVisible: !detailed || (method !== 'steps' && (current?.answerVisible ?? false))})
   }
   function read(update: Partial<Reading>) {
     setDisclosure(previous => previous?.lesson === lesson ? {...previous, ...update} : previous)
   }
   function hide() {
-    setDisclosure(previous => previous?.lesson === lesson ? {...previous, mode: 'hidden'} : previous)
+    setDisclosure(undefined)
     closeReplay()
   }
-  return { visible, reveal, hide, read }
+  function leaveForNotes() {
+    setDisclosure(previous => previous?.lesson === lesson
+      ? {...previous, mode:previous.answerVisible ? 'answer' : 'hidden'} : previous)
+  }
+  return { visible, reveal, hide, read, leaveForNotes }
 }
 
 export type Automatic = ReturnType<typeof useAutomaticSolution>
