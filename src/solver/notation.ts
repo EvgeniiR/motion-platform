@@ -1,6 +1,6 @@
 import type { Parameter, Scalar } from '../domain/model';
 import { q, type Rational } from '../domain/rational';
-import { format, type Linear, type Problem, rawParameter, unitName } from './facts';
+import { format, number, type Linear, type Problem, rawParameter, unitName } from './facts';
 
 type Quantity = Pick<Parameter, 'role' | 'label' | 'unit'>;
 type Operation = Extract<Scalar, {op: string}>['op'];
@@ -27,7 +27,7 @@ function numeral(value: Rational): Text {
   return { value: text, precedence: text.includes('/') ? 2 : 3, numeric: true };
 }
 
-function join(operation: Operation, left: Text, right: Text): Text {
+function join(operation: Operation, left: Text, right: Text, sign = signs[operation]): Text {
   // Put scalar factors before their expressions, also when checking the numeric substitution.
   if (operation === 'mul' && right.numeric && !left.numeric) [left, right] = [right, left];
   const level = precedence[operation];
@@ -35,7 +35,7 @@ function join(operation: Operation, left: Text, right: Text): Text {
     const sameLevel = child.precedence === level && rightSide && (operation === 'sub' || operation === 'div');
     return child.precedence < level || sameLevel || (rightSide && child.value.startsWith('−')) ? '(' + child.value + ')' : child.value;
   };
-  return { value: group(left, false) + signs[operation] + group(right, true), precedence: level, symbolic: left.symbolic || right.symbolic };
+  return { value: group(left, false) + sign + group(right, true), precedence: level, symbolic: left.symbolic || right.symbolic };
 }
 
 function linearText(value: Linear, problem: Problem, target?: string): Text {
@@ -50,6 +50,58 @@ function linearText(value: Linear, problem: Problem, target?: string): Text {
   if (!result) return numeral(value.constant);
   if (value.constant.cmp(0) === 0) return result;
   return join(value.constant.cmp(0) < 0 ? 'sub' : 'add', result, numeral(value.constant.abs()));
+}
+
+export function signedValue(value: Linear, problem: Problem): string {
+  return linearText(value, problem).value;
+}
+
+export function differenceText(left: Linear, right: Linear, problem: Problem): string {
+  const first = linearText(left, problem);
+  // Keep a participant's compound velocity together when comparing two rates.
+  if (first.precedence === 1) first.value = '(' + first.value + ')';
+  return join('sub', first, linearText(right, problem)).value;
+}
+
+export function rateSumText(rates: Linear[], problem: Problem): string {
+  let total: Text | undefined;
+  for (const rate of rates) {
+    if (!rate.terms.size && rate.constant.cmp(0) === 0) continue;
+    if (!total) total = linearText(rate, problem);
+    else if (!rate.terms.size && rate.constant.cmp(0) < 0) total = join('sub', total, numeral(rate.constant.abs()));
+    else total = join('add', total, linearText(rate, problem));
+  }
+  return total?.value ?? '0';
+}
+
+function elapsedInRateUnit(minutes: Rational, period: Rational) {
+  const duration = minutes.div(period);
+  const conversion = period.cmp(1) === 0 ? '' : format(minutes) + ' мин = ' + format(duration) + ' ч. ';
+  return {duration, conversion};
+}
+
+/** Show the time conversion before inserting a duration into x₀ + v·Δt. */
+export function intervalCalculation(initial: Linear, rate: Linear, minutes: Rational, period: Rational, problem: Problem): string {
+  const {duration, conversion} = elapsedInRateUnit(minutes, period);
+  const negative = !rate.terms.size && rate.constant.cmp(0) < 0;
+  const magnitude = negative ? number(rate.constant.abs()) : rate;
+  const factor = linearText(magnitude, problem);
+  const distance = duration.cmp(1) === 0 ? factor : join('mul', factor, numeral(duration), ' × ');
+  return conversion + join(negative ? 'sub' : 'add', linearText(initial, problem), distance).value;
+}
+
+export function travelText(speed: Rational, minutes: Rational, period: Rational): string {
+  const {duration, conversion} = elapsedInRateUnit(minutes, period);
+  return conversion + 'Путь за это время равен ' + join('mul', numeral(speed.abs()), numeral(duration), ' × ').value;
+}
+
+export function divisionText(dividend: Rational, divisor: Rational): string {
+  return join('div', numeral(dividend), numeral(divisor), ' ÷ ').value;
+}
+
+export function timeToLevelText(level: Rational, offset: Rational, speed: Rational): string {
+  const difference = join('sub', numeral(level), numeral(offset));
+  return join('div', difference, numeral(speed), ' ÷ ').value;
 }
 
 export function expressionText(term: Scalar, problem: Problem, target?: string, denominators?: Set<string>): string {
