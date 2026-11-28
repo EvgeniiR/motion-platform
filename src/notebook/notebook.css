@@ -258,7 +258,7 @@
 
 .notebook-plot text {
   fill: var(--ink, #182e34);
-  font: calc(13px * var(--display-label-scale)) system-ui, sans-serif;
+  font: calc(15px * var(--display-label-scale)) system-ui, sans-serif;
 }
 
 .notebook-plot-paper { fill: var(--surface, #fffefa); }

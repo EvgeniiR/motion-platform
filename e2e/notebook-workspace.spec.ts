@@ -192,3 +192,73 @@ test('authored notebook column names wrap and stay editable at phone and board w
   await expect(field(page,'Единица столбца 3')).toHaveValue('км')
   await expect(field(page,'Строка 1, столбец 3')).toHaveValue('6')
 })
+
+test('the student graph provides readable intermediate readings on its own scale', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/motion/')
+  await button(page,'Вид').tap()
+  await page.getByRole('radio',{name:'Тёмная',exact:true}).check()
+  await page.keyboard.press('Escape')
+  await button(page,'Решение').tap()
+  await button(page,'Добавить график').tap()
+  await field(page,'Название графика').fill('От старта к финишу')
+  await field(page,'Название оси x').fill('Время')
+  await field(page,'Единица оси x').fill('мин')
+  await field(page,'Название оси y').fill('Координата')
+  await field(page,'Единица оси y').fill('км')
+  await field(page,'x · точка 1').fill('0')
+  await field(page,'y · точка 1').fill('0')
+  await button(page,'Добавить точку').tap()
+  await expect(field(page,'x · точка 2')).toBeFocused()
+  await field(page,'x · точка 2').fill('100')
+  await page.keyboard.press('Tab')
+  await expect(field(page,'y · точка 2')).toBeFocused()
+  await field(page,'y · точка 2').fill('20')
+
+  const plot = page.getByRole('img',{name:'От старта к финишу',exact:true})
+  for (const width of [390, 1024]) {
+    await page.setViewportSize({width,height:width === 390 ? 844 : 768})
+    await expect(plot.locator('[data-x-tick="50"] text')).toHaveText('50')
+    await expect(plot.locator('[data-y-tick="10"] text')).toHaveText('10')
+    await expect.poll(() => plot.evaluate(svg => {
+      const matrix = (svg.querySelector('[data-x-tick="50"] text') as SVGTextElement).getScreenCTM()
+      return (matrix?.a ?? 0) * parseFloat(getComputedStyle(svg.querySelector('text')!).fontSize)
+    })).toBeGreaterThanOrEqual(14)
+    const {midpoint, time, coordinate, overlap} = await plot.evaluate(svg => {
+      const route = svg.querySelector<SVGPathElement>('.notebook-plot-line')!
+      const point = route.getPointAtLength(route.getTotalLength() / 2)
+      const timeLine = svg.querySelector<SVGLineElement>('[data-x-tick="50"] line')!
+      const valueLine = svg.querySelector<SVGLineElement>('[data-y-tick="10"] line')!
+      const labels = [...svg.querySelectorAll('[data-x-tick] text')].map(text => text.getBoundingClientRect())
+      return {
+        midpoint: {x:point.x,y:point.y}, time:timeLine.x1.baseVal.value, coordinate:valueLine.y1.baseVal.value,
+        overlap: labels.some((rect,index) => index > 0 && rect.left < labels[index - 1].right),
+      }
+    })
+    expect(midpoint.x).toBeCloseTo(time, 2)
+    expect(midpoint.y).toBeCloseTo(coordinate, 2)
+    expect(overlap).toBe(false)
+    expect(await pageWidth(page)).toBe(width)
+    await plot.evaluate(node => node.scrollIntoView({block:'center'}))
+    await expect(plot).toBeInViewport({ratio:1})
+    await picture(page,`notebook-intermediate-ticks-${width}-dark`)
+  }
+
+  const connect = page.getByRole('checkbox',{name:'Соединить точки',exact:true})
+  await connect.press('Space')
+  await expect(plot.locator('.notebook-plot-line')).toHaveCount(0)
+  await expect(plot.locator('.notebook-plot-point')).toHaveCount(2)
+  await connect.press('Space')
+  await expect(plot.locator('.notebook-plot-line')).toHaveCount(1)
+
+  await page.setViewportSize({width:390,height:844})
+  await button(page,'Вид').tap()
+  await page.getByRole('radio',{name:'Крупный',exact:true}).check()
+  await page.keyboard.press('Escape')
+  await expect(plot.locator('[data-x-tick="50"] text')).toBeVisible()
+  await expect(plot.locator('[data-y-tick="10"] text')).toBeVisible()
+  await plot.evaluate(node => node.scrollIntoView({block:'center'}))
+  await expect(plot).toBeInViewport({ratio:1})
+  expect(await pageWidth(page)).toBe(390)
+  await picture(page,'notebook-intermediate-ticks-390-dark-large')
+})
