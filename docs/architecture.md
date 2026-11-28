@@ -241,7 +241,9 @@ keeps stage rates and valve states visible, and a graph or table shows the selec
 live measurement. Fixed table rows and isolated givens stay at their own times. Pausing
 restores the other instantaneous readings. `src/timeline/readings.ts` formats live readings
 at a precision chosen from the measurement scale and reserves the digit area. Opening the
-time readout pauses and focuses the exact seek input.
+time readout pauses and focuses the exact seek input. The event picker groups the visible
+stage changes by exact time. Its summary follows the cursor, naming a coincidence or the
+next group in the playback direction, with the visible boundary group at either end.
 
 `src/timeline/Views.tsx` draws piecewise lines from the simulation's interval knots. Both
 measurement views can seek the timeline and record an observation with its exact current

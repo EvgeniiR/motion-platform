@@ -89,13 +89,14 @@
 .mt-event-labels summary { display: flex; align-items: center; gap: 5px; cursor: pointer; width: fit-content; max-width: 100%; min-height: 27px; padding: 1px 7px; border-radius: 4px; background: var(--notice-bg); }
 .mt-event-labels summary::-webkit-details-marker { display: none; }
 .mt-event-labels summary i { width: 5px; height: 5px; background: var(--terra); transform: rotate(45deg); flex: none; }
-.mt-event-labels summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-event-labels summary span { min-width: 0; overflow-wrap: anywhere; }
 .mt-event-labels .mt-icon { width: 13px; height: 13px; }
 .mt-event-list { z-index: 4; position: absolute; bottom: 100%; left: 0; max-height: min(18rem, 32dvh); overflow-y: auto; width: max-content; max-width: min(230px,100cqw - 32px); padding: 4px; border: 1px solid var(--mt-line); background: var(--surface); border-radius: 6px; box-shadow: 0 3px 12px #1e3c321a; }
 .mt-event-list button { display: block; width: 100%; min-height: 42px; padding: 5px 7px; border: 0; border-radius: 4px; color: var(--mt-ink); background: transparent; font-size: 0.75rem; text-align: left; overflow-wrap: anywhere; }
+.mt-event-list button[aria-current="time"] { background: var(--notice-bg); font-weight: 600; }
 .mt-event-list button:hover { background: var(--hover); }
-@media (pointer: coarse) {
-  .mt-event-labels summary { min-height: 36px; }
+@media (pointer: coarse), (max-width: 600px) {
+  .mt-event-labels summary { min-height: 44px; min-width: 44px; }
   .mt-event-list button { min-height: 48px; }
 }
 

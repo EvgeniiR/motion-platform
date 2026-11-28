@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { q } from '../domain/rational'
 import type { Simulation } from '../domain/simulation'
 import Timeline from './Timeline'
+import { EventPicker } from './EventPicker'
 
 it('names and groups only events supplied for classroom navigation', () => {
   const events = ['Лодка','Плот'].map(actorId => ({id:actorId, actorId, stageId:'start', time:q(30)}))
@@ -13,4 +14,28 @@ it('names and groups only events supplied for classroom navigation', () => {
   expect(html).toContain('30 мин · Старт · Лодка, Старт · Плот')
   expect(html).not.toContain('Скрытый')
   expect(renderToStaticMarkup(<Timeline simulation={simulation} onTime={() => {}} />)).not.toContain('mt-event-labels')
+})
+
+it('shows the cursor event, the next or earlier visible group, and the boundary after the last switch', () => {
+  const groups = [
+    {time:q(0), labels:['Выезд']}, {time:q('10/3'), labels:['Привал Нади','Выезд Ильи']},
+    {time:q(20), labels:['Этап 4 · Надя']}, {time:q(30), labels:['За пределами окна']},
+  ]
+  const window = {start:q(0), end:q(25)}
+  function render(cursor: string, direction: 1 | -1 | null = null, start = '0') {
+    return renderToStaticMarkup(<EventPicker groups={groups} window={{...window,start:q(start)}} time={q(cursor)}
+      direction={direction} seek={() => {}}/>)
+  }
+  expect(render('0')).toContain('<span>Сейчас · Выезд</span>')
+  expect(render('1')).toContain('<span>Далее · 10/3 мин</span>')
+  const simultaneous = render('10/3')
+  expect(simultaneous).toContain('<span>События сейчас (2)</span>')
+  expect(simultaneous).toContain('aria-current="time">10/3 мин · Привал Нади, Выезд Ильи')
+  expect(render('20')).toContain('<span>Сейчас · Этап 4 · Надя</span>')
+  expect(render('21')).toContain('<span>Последнее · 20 мин</span>')
+  expect(render('19', -1)).toContain('<span>Ранее · 10/3 мин</span>')
+  const zoom = render('12', -1, '10')
+  expect(zoom).toContain('<span>Первое · 20 мин</span>')
+  expect(zoom).not.toContain('Привал Нади')
+  expect(zoom).not.toContain('За пределами окна')
 })

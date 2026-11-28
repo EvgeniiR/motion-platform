@@ -5,6 +5,7 @@ import { q, type Rational } from '../domain/rational'
 import type { SceneEvent, Simulation } from '../domain/simulation'
 import { compact, exact, parseTime } from './labels'
 import { pausedReading, readingScale } from './readings'
+import { EventPicker, type EventGroup } from './EventPicker'
 import { Glyph } from './Glyph'
 import { centeredWindow, clampTime, fractionSteps, fromSlider, rulerTicks, samplePlayback, toSlider } from './transport'
 import type { Direction, Interval, TimeInput } from './transport'
@@ -36,22 +37,6 @@ const RulerMarks = memo(function RulerMarks({window, times}: {window: Interval; 
     <div className="mt-markers" aria-hidden="true">{times.filter(t => t.cmp(window.start) > 0 && t.cmp(window.end) < 0)
       .map(t => <i key={t.toString()} style={{left: toSlider(t, window) / 100 + '%'}} />)}</div>
   </>
-})
-
-interface EventGroup {time: Rational; labels: string[]}
-const EventLabels = memo(function EventLabels({groups, window, seek}: {
-  groups: EventGroup[]; window: Interval; seek: (time: Rational) => void
-}) {
-  const disclosure = useRef<HTMLDetailsElement>(null)
-  const visible = groups.filter(group => group.time.cmp(window.start) >= 0 && group.time.cmp(window.end) <= 0)
-  const first = visible.find(group => group.time.cmp(0) > 0) ?? visible[0]
-  if (!first) return null
-  function label(group: EventGroup) { return exact(group.time) + ' мин · ' + group.labels.join(', ') }
-  return <details ref={disclosure} className="mt-event-labels">
-    <summary title={label(first)}><i aria-hidden="true"/><span>{label(first)}</span><Glyph name="down" /></summary>
-    <div className="mt-event-list">{visible.map(group => <button type="button" key={group.time.toString()}
-      onClick={() => { seek(group.time); if (disclosure.current) disclosure.current.open = false }}>{label(group)}</button>)}</div>
-  </details>
 })
 
 interface Playback {
@@ -235,7 +220,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
         <input type="range" aria-label="Шкала времени" aria-valuetext={timeLabel + ' мин'} min="0" max={fractionSteps} step="1"
           style={{'--mt-progress': sliderValue / 100 + '%'} as CSSProperties}
           value={sliderValue} onKeyDown={keyboard} onChange={e => seek(fromSlider(Number(e.target.value), window))} />
-      </div><EventLabels groups={eventGroups} window={window} seek={seek} /></div>
+      </div><EventPicker groups={eventGroups} window={window} time={time} direction={direction} seek={seek} /></div>
     </div>
     <div className="mt-controls">
       <div className="mt-play-group">

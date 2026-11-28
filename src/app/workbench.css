@@ -300,7 +300,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .wb-stage:has(.mp-scene[data-round]) .wb-transport { padding: 2px 7px 5px; }
   .wb-stage:has(.mp-scene[data-round]) .mt-readout { min-width: 52px; }
   .wb-stage:has(.mp-scene[data-round]) .mt-controls { margin-top: 1px; }
-  .wb-stage:has(.mp-scene[data-round]) .mt-event-labels summary { min-height: 26px; }
 }
 @media (min-width: 851px) and (max-width: 1100px) and (min-height: 700px) {
   .wb-workspace:not(.wb-expanded) .mp-scene[data-wide-round] { --mp-round-height: clamp(315px, 43dvh, 410px); }
