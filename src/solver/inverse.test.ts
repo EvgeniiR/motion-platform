@@ -34,8 +34,12 @@ describe('inverse algebra from stated equations', () => {
     expect(result).toMatchObject({ status: 'solved', answer: '10 ч' });
     const proof = result.steps.map(step => step.title + ' ' + step.body).join('\n');
     expect(proof).toContain('169');
-    expect(proof).toContain('−7x');
-    expect(proof).toContain('x > 0');
+    expect(proof).toContain('6·(1/t + 1/(t + 5)) = 1');
+    expect(proof).toContain('t² − 7t − 30 = 0');
+    expect(proof).toContain('t ≠ 0, t + 5 ≠ 0');
+    expect(proof).toContain('t > 0');
+    expect(proof).toContain('6·(1/10 + 1/(10 + 5)) = 1');
+    expect(proof).not.toMatch(/\bx\b/);
     expect(proof).toContain('Проверка в исходном равенстве');
   });
 
@@ -60,6 +64,8 @@ describe('inverse algebra from stated equations', () => {
     expect(result.status).toBe('underdetermined');
     expect(result.steps.map(s => s.body).join(' ')).toContain('10 ч');
     expect(result.steps.map(s => s.body).join(' ')).toContain('-3 ч');
+    expect(result.steps.map(s => s.body).join(' ')).toContain('Обозначим величину «Смещение времени» через x');
+    expect(result.steps.map(s => s.body).join(' ')).toContain('(x − 10)·(x + 3) = 0');
   });
 
   it('intersects duration and authored bounds when building a feasible witness', () => {
