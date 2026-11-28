@@ -35,6 +35,9 @@ local agreements and keep the file out of Git.
 
 - Use motion and work-rate problems from [Reshu EGE's advanced mathematics collection](https://ege.sdamgia.ru/)
   as reference cases when assessing coverage of these topics.
+- For ambiguous classroom usability feedback, reproduce the issue in a representative lesson.
+  Ask an independent agent to compare plausible alternatives before choosing an implementation.
+  Distinguish browser observations from validation in a classroom.
 - Run the affected checks through the project's normal entry points. Cover the user-facing behavior
   and failure cases relevant to the change. Browser checks should wait for observable state.
 - For deployment changes, use the coexistence checks in the [deployment notes](infra/README.md).

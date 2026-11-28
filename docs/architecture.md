@@ -35,10 +35,9 @@ rotation, the relative frame keeps one actor at zero and shows proved displaceme
 frame. Relative readings can be written in the notebook with their frame named. An absolute
 observation still needs explicitly supplied data. A trial scene remains visibly labeled.
 
-The playback controls use a clock
-anchor and query the model at the chosen time, including when a frame is missed, reversed or
-sought directly. On pause the scene can stay static. Time, playback pace and cursor are session
-state. A notebook step can explicitly keep its own exact timestamp.
+The playback controls use a clock anchor and query the model at the chosen time, including
+when a frame is missed, reversed or sought directly. Time, playback pace and cursor are
+session state. A notebook step can explicitly keep its own exact timestamp.
 
 ## Statement, solver and measurement
 
@@ -104,13 +103,20 @@ path, preserving the unit and identity of a referenced given. Formula and hidden
 read-only. Each validated action commits one lesson edit to the existing undo path while the
 current cursor and notebook remain in place.
 
-`src/timeline/Timeline.tsx` owns transport state, range controls and animation time.
-`src/timeline/Views.tsx` uses the simulation's interval knots to draw piecewise lines and shares
-the current state with the chart cursor and table. Both views can seek the timeline. Teachers can
-enter, edit and remove observed coordinates, train left endpoints, distances or stock values
-via `src/observations/ObservationEditor.tsx`. These exact points are
-stated facts. `src/observations/equations.ts` feeds supported observations into the solver's
-affine equations. A graph alone leaves isolated givens at their stated times.
+`src/timeline/Timeline.tsx` owns transport state, range controls and animation time. It
+publishes exact time and whether playback is running through the workspace's frame store.
+The scene, graph cursor, and active measurements use that frame. During play the scene
+keeps stage rates and valve states visible, and a graph or table shows the selected series'
+live measurement. Fixed table rows and isolated givens stay at their own times. Pausing
+restores the other instantaneous readings. `src/timeline/readings.ts` formats live readings
+at a precision chosen from the measurement scale and reserves the digit area. Opening the
+time readout pauses and focuses the exact seek input.
+
+`src/timeline/Views.tsx` draws piecewise lines from the simulation's interval knots. Both
+measurement views can seek the timeline and record an observation with its exact current
+time and value. Teachers can enter, edit and remove stated coordinates, train left endpoints,
+distances or stock values through `src/observations/ObservationEditor.tsx`.
+`src/observations/equations.ts` feeds supported givens into the solver's affine equations.
 
 `src/app/App.tsx` connects document edits, workspace views, transport, solution and library.
 `src/app/Workspace.tsx` publishes exact frame changes to the active scene and measurement view.

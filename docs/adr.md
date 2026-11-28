@@ -48,3 +48,40 @@ Disabling the publication link as part of removal would interrupt access for cla
 using the task. Keeping the immutable snapshot means a removed publication remains accessible
 to anyone who has its link. The teacher preview and the removal confirmation disclose that
 behavior before the author acts.
+
+## Keep readings on the playback frame
+
+Use one exact frame for the visible scene, timeline cursor, chart marker and current
+measurement. Keep stage rates and valve states visible during playback. The measurement
+view follows one selected series, and pausing brings back the other instantaneous readings.
+A deliberately enabled clock-angle instrument also follows the same frame. The ruler uses a
+stable digit slot, and exact seek and observation recording still use rational time.
+
+Displaying every coordinate at animation speed made the digits change with each frame and
+could move nearby controls. Giving only the numbers a slower clock separated them from visible
+events, including a valve closing. The selected readout still changes at high speeds. The class
+can slow, step, or pause the scene for close reading without changing the stated problem.
+
+## Read the worked solution one step at a time
+
+Give the current proof step space in the main workspace and keep its evidence available.
+Open it directly from the condition and offer an overview for comparing or jumping between
+steps. The notebook continues to hold the class's own work. An automatic response reports an
+unsupported or indeterminate question in the same path.
+
+A full solution in the side inspector was convenient to scan on a desk but narrowed the
+explanation and its visual evidence when projected. A separate presentation-only entry added
+a step before the first explanation. Focused reading uses the workspace width and gives up
+immediate access to every paragraph. The overview restores that access on demand.
+
+## Store classroom appearance on the device
+
+Keep light or dark and the reading size under the same device-wide view control. Start in light
+mode for shared rooms and projectors. The chosen size adapts the workbench, diagram labels and
+controls. Projection maps the same model quantities to the available dimensions. Lesson documents, account
+saves, and public copies carry teaching data only.
+
+Attaching these settings to a lesson would reproduce the author's view on another device.
+It would also override a recipient's reading choices when they open an existing task. Device
+preferences remain predictable across tasks. A teacher who moves to a different browser may
+need to choose the local view again.
