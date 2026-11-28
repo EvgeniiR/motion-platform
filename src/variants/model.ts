@@ -119,11 +119,6 @@ function decodeSettings(value: Record<string, unknown>): VariantSettings {
   return { count, perPage, drawing, nameLine, repeat, print, decimals };
 }
 
-function sameSources(left: VariantValues, right: VariantValues): boolean {
-  const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key));
-}
-
 /** Read the complete private collection before exposing any of it to document callers. */
 export function decodeClassVariantSet(input: unknown): ClassVariantSet {
   if (!isRecord(input) || !exactKeys(input, [...Object.keys(defaultVariantSettings), 'basis', 'variants', 'excluded'])) return invalid();
@@ -135,12 +130,10 @@ export function decodeClassVariantSet(input: unknown): ClassVariantSet {
     || Object.keys(excluded).length !== excluded.length) return invalid();
 
   const seen = new Set<string>();
-  let sources: VariantValues | undefined;
   function decodeValues(value: unknown): VariantValues {
-    if (!fitsVariantValues(value) || (sources && !sameSources(sources, value))) return invalid();
+    if (!fitsVariantValues(value)) return invalid();
     const key = variantValuesKey(value);
     if (seen.has(key)) return invalid();
-    sources ??= value;
     seen.add(key);
     return { ...value };
   }
@@ -221,8 +214,6 @@ export function restoreExcludedVariant(set: ClassVariantSet, index: number): Cla
 
 function canInsert(set: ClassVariantSet, row: StoredVariant, at?: number): boolean {
   if (!fitsVariantValues(row.values)) return false;
-  const sources = set.variants[0]?.values ?? set.excluded[0];
-  if (sources && !sameSources(sources, row.values)) return false;
   const key = variantValuesKey(row.values);
   return !set.variants.some((existing, index) => index !== at && variantValuesKey(existing.values) === key)
     && (row.source === 'teacher' || !set.excluded.some(values => variantValuesKey(values) === key));

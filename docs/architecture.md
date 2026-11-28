@@ -361,9 +361,9 @@ condition by serializing their current structure deterministically. Editing the 
 illustration for an unknown, notebook, playback horizon or version title keeps the basis.
 A mismatched basis keeps the saved set available as stale until the teacher rebuilds it.
 
-The device, file and account boundaries use the same decoder. Saved rows carry exact
-numerical source maps. The statement, illustration and answer key come from a fresh check
-against the current lesson. Repeated cards keep the number of their corresponding key
+The device, file and account boundaries use the same decoder. Saved rows carry changed
+numerical sources. The statement, illustration and answer key come from a fresh check
+against the current lesson and each row's changes. Repeated cards keep the number of their corresponding key
 entry. Opening a checked variant creates an independent lesson with an empty notebook.
 Public snapshots project the original lesson and explicitly selected notes.
 

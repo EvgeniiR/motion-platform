@@ -160,7 +160,7 @@ clients while keeping stored event and ordinary publications stable.
 
 ## Keep problem variant choices in the private lesson
 
-Persist numerical source values, their origin, excluded rows, print choices and an exact
+Persist changed numerical source values, their origin, excluded rows, print choices and an exact
 identity of the authored problem. Rebuild the statements and check the answers when the
 teacher opens or prints a set. Creating a stand-alone lesson from a checked row gives it
 a fresh document ID and an empty notebook. The public projection still describes the

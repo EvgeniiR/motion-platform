@@ -72,9 +72,9 @@ teacher can repair it. Version 5 is required for graph givens, independent work 
 their typed references, or notebook bookmarks scoped to a work run. Version 6 adds authored
 graph references that store the first stage after the group (`untilStageId`). Version 7 carries
 a private `classVariants` set. It stores the authored basis, print settings, 2–40 requested
-cards, up to that many rows of exact numerical givens, and up to 200 excluded rows. Each row
-uses matching source IDs and records its generated or teacher origin. A numerical map
-contains up to 64 source IDs and occupies up to 2 KiB of compact UTF-8 JSON. Version selection
+cards, up to that many rows of exact numerical changes, and up to 200 excluded rows. Each
+retained row records its generated or teacher origin. A numerical map contains up to 64
+changed sources and occupies up to 2 KiB of compact UTF-8 JSON. Version selection
 uses the earliest compatible version. PostgreSQL stores the validated document in JSONB.
 
 - Send `If-None-Match: *` to create a draft or named lesson.

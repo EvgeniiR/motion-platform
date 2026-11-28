@@ -57,6 +57,19 @@ describe('class variant sets', () => {
     expect(decodeClassVariantSet(full)).toEqual(full);
   });
 
+  it('allows different sparse source choices across checked rows', () => {
+    const rows: StoredVariant[] = [
+      { values: { rate: '25' }, source: 'generated' },
+      { values: { distance: '33/7' }, source: 'teacher' },
+    ];
+    const set = newVariantSet('basis', defaultVariantSettings, rows);
+    expect(decodeClassVariantSet(set).variants).toEqual(rows);
+    const removed = removeVariant(set, 0);
+    expect(decodeClassVariantSet(removed).excluded).toEqual([{ rate: '25' }]);
+    const changed = replaceVariant(removed, 0, { values: { minutes: '12' }, source: 'teacher' });
+    expect(decodeClassVariantSet(changed).variants).toEqual([{ values: { minutes: '12' }, source: 'teacher' }]);
+  });
+
   it('archives choices from a checked row and rejects data outside the wire shape', () => {
     const checked = { ...row('25'), answer: 'private exact answer', solution: {}, warnings: [] };
     const set = newVariantSet('basis', defaultVariantSettings, [checked]);
@@ -74,7 +87,6 @@ describe('class variant sets', () => {
       { ...set, variants: [row('1/0')] },
       { ...set, variants: [{ source: 'teacher', values: { ['я'.repeat(520)]: '1', ['ю'.repeat(520)]: '2' } }] },
       { ...set, variants: [row('25'), { source: 'teacher', values: { distance: '17/3', rate: '25' } }] },
-      { ...set, variants: [row('25'), { source: 'teacher', values: { rate: '31' } }] },
       { ...set, excluded: [values('25')] },
       { ...set, excluded: Array.from({ length: 201 }, (_, index) => values(String(index + 100))) },
     ];
