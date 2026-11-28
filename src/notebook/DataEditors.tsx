@@ -8,7 +8,7 @@ function useNewEntryFocus() {
   const pendingId = useRef<string>(undefined);
   useLayoutEffect(() => {
     if (!pendingId.current) return;
-    editor.current?.querySelector<HTMLInputElement>(`[data-entry="${CSS.escape(pendingId.current)}"] input`)?.focus();
+    editor.current?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(pendingId.current)}"] :is(input, textarea)`)?.focus();
     pendingId.current = undefined;
   });
   function newId() {
@@ -23,12 +23,23 @@ interface AxisFieldsProps {
   name: string;
   axis: Axis;
   onChange: (axis: Axis) => void;
+  wrapName?: boolean;
 }
 
-function AxisFields({ name, axis, onChange }: AxisFieldsProps) {
+function AxisFields({ name, axis, onChange, wrapName }: AxisFieldsProps) {
+  const nameField = {
+    'aria-label': `Название ${name}`,
+    value: axis.label,
+    placeholder: 'Название',
+  };
+  const rename = (label: string) => onChange({ ...axis, label });
   return (
     <div className="notebook-axis-fields">
-      <input aria-label={`Название ${name}`} value={axis.label} placeholder="Название" onChange={(event) => onChange({ ...axis, label: event.target.value })} />
+      {wrapName ? (
+        <div className="notebook-column-name" data-value={axis.label}>
+          <textarea {...nameField} rows={1} onChange={(event) => rename(event.target.value)} />
+        </div>
+      ) : <input {...nameField} onChange={(event) => rename(event.target.value)} />}
       <input aria-label={`Единица ${name}`} value={axis.unit} placeholder="Единица" onChange={(event) => onChange({ ...axis, unit: event.target.value })} />
     </div>
   );
@@ -68,7 +79,7 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
               <th scope="col">№</th>
               {columns.map((col, index) => (
                 <th scope="col" key={col.id} data-entry={col.id}>
-                  <AxisFields name={`столбца ${index + 1}`} axis={col} onChange={(axis) => {
+                  <AxisFields name={`столбца ${index + 1}`} axis={col} wrapName onChange={(axis) => {
                     onChange({ ...table, columns: columns.map((item) => item.id === col.id ? { ...col, ...axis } : item) });
                   }} />
                   {columns.length > 1 && (

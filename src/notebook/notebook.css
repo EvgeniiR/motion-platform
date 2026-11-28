@@ -170,7 +170,8 @@
 }
 
 .notebook-table th[scope='col']:has(.notebook-axis-fields) {
-  min-width: 6.5rem;
+  min-width: 8rem;
+  vertical-align: top;
 }
 
 .notebook-table th .notebook-delete {
@@ -181,6 +182,34 @@
 .notebook-axis-fields {
   display: grid;
   gap: 4px;
+}
+
+.notebook-column-name {
+  display: grid;
+  contain: inline-size;
+}
+
+.notebook-column-name textarea {
+  grid-area: 1 / 1;
+  field-sizing: content;
+  resize: none;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+@supports not (field-sizing: content) {
+  /* The invisible text sizes the grid track when the textarea cannot size itself. */
+  .notebook-column-name::after {
+    grid-area: 1 / 1;
+    visibility: hidden;
+    content: attr(data-value) ' ';
+    border: 1px solid transparent;
+    padding: 8px 10px;
+    line-height: 1.25;
+    text-align: start;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }
 
 .notebook-axes {

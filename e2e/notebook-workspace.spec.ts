@@ -126,3 +126,69 @@ test('large touch readings show both cyclists and keep the selected measurement 
   await back.tap()
   await expect(cell).toHaveValue('18')
 })
+
+test('authored notebook column names wrap and stay editable at phone and board widths', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/motion/')
+  await button(page,'Вид').tap()
+  await page.getByRole('radio',{name:'Тёмная',exact:true}).check()
+  await page.keyboard.press('Escape')
+  await button(page,'Решение').tap()
+  await button(page,'Добавить таблицу').tap()
+  await field(page,'Название таблицы').fill('Измерения по этапам')
+  await field(page,'Шаг 1').fill('Сравним координату и путь.')
+  await button(page,'Добавить столбец').tap()
+  const lastName = field(page,'Название столбца 3')
+  await expect(lastName).toBeFocused()
+
+  const names = ['Точное время с начала отсчёта', 'Координата первого велосипедиста',
+    'ПройденноеРасстояниеОтПервойОтметки\nмежду стартом и остановкой']
+  for (const [index, name] of names.entries()) {
+    const column = index + 1
+    await field(page,`Название столбца ${column}`).fill(name)
+    await page.keyboard.press('Tab')
+    const unit = field(page,`Единица столбца ${column}`)
+    await expect(unit).toBeFocused()
+    await unit.fill(column === 1 ? 'мин' : 'км')
+    await field(page,`Строка 1, столбец ${column}`).fill(['30','6','6'][index])
+  }
+
+  const scroll = page.getByRole('region',{name:'Ячейки и заголовки таблицы'})
+  const label = field(page,'Название столбца 2')
+  const exactWidth = async (width: number) => {
+    await expect.poll(() => pageWidth(page)).toBe(width)
+    for (let column = 1; column <= names.length; column += 1) {
+      const input = field(page,`Название столбца ${column}`)
+      await expect(input).toHaveValue(names[column - 1])
+      const clipping = await input.evaluate(node => ({
+        vertical: node.scrollHeight - node.clientHeight,
+        horizontal: node.scrollWidth - node.clientWidth,
+      }))
+      expect(clipping.vertical).toBeLessThanOrEqual(1)
+      expect(clipping.horizontal).toBeLessThanOrEqual(1)
+    }
+  }
+
+  await expect(label).toBeVisible()
+  await exactWidth(390)
+  expect(await scroll.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
+  await scroll.evaluate(node => { node.scrollLeft = 0 })
+  await scroll.scrollIntoViewIfNeeded()
+  await picture(page,'notebook-column-names-390-dark')
+  await scroll.evaluate(node => { node.scrollLeft = node.scrollWidth })
+  await lastName.scrollIntoViewIfNeeded()
+  await expect(lastName).toBeInViewport({ratio:0.98})
+  await picture(page,'notebook-column-names-390-dark-scrolled')
+
+  await page.setViewportSize({width:1024,height:768})
+  await exactWidth(1024)
+  await scroll.scrollIntoViewIfNeeded()
+  await picture(page,'notebook-column-names-1024-dark')
+
+  await page.reload()
+  await button(page,'Решение').tap()
+  await exactWidth(1024)
+  await expect(field(page,'Шаг 1')).toHaveValue('Сравним координату и путь.')
+  await expect(field(page,'Единица столбца 3')).toHaveValue('км')
+  await expect(field(page,'Строка 1, столбец 3')).toHaveValue('6')
+})
