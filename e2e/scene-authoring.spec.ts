@@ -183,3 +183,34 @@ test.describe('touch preparation', () => {
     expect(await saved(page)).toEqual(previous)
   })
 })
+
+test('a long route question stays readable inside the closed native choice at board scale', async ({page}) => {
+  await page.setViewportSize({width:1024, height:768})
+  await page.goto('/motion/')
+  await page.getByRole('button', {name:'Вид',exact:true}).click()
+  await page.getByRole('radio', {name:'Крупный',exact:true}).check()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', {name:'Новый урок',exact:true}).click()
+  const editor = page.getByRole('dialog')
+  await editor.getByRole('button', {name:/Дорога/}).click()
+  const choice = editor.getByRole('combobox', {name:'Что найти'})
+  await choice.selectOption('firstCoincidence')
+  await expect(choice).toHaveValue('firstCoincidence')
+  const visibleValue = editor.locator('.aw-choice-text', {hasText:'Момент встречи или заданного расстояния'})
+  await expect(visibleValue).toBeVisible()
+  const control = (await choice.boundingBox())!
+  const lines = await visibleValue.evaluate(node => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return [...range.getClientRects()].map(line => ({x:line.x, right:line.right, bottom:line.bottom}))
+  })
+  expect(lines.length).toBeGreaterThan(1)
+  for (const line of lines) {
+    expect(line.x).toBeGreaterThanOrEqual(control.x)
+    expect(line.right).toBeLessThanOrEqual(control.x + control.width)
+    expect(line.bottom).toBeLessThanOrEqual(control.y + control.height)
+  }
+  await choice.focus()
+  await page.keyboard.press('Home')
+  await expect(choice).toHaveValue('arrival')
+})

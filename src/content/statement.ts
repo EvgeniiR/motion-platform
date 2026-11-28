@@ -229,7 +229,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       case 'tank': {
         const capacity = amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })
         const stock = amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })
-        return phrase`${line(phrase`В баке вместимостью ${capacity} изначально ${stock} воды`)} При переполнении лишняя вода переливается через край.`
+        return phrase`${line(phrase`Вместимость — ${capacity}. В начале в ёмкости ${stock} воды`)} При переполнении лишняя вода переливается через край.`
       }
     }
   }
@@ -317,7 +317,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     let what: Phrase
     switch (quantity.kind) {
       case 'stock':
-        what = scene.environment === 'tank' ? 'объём воды в баке' : 'выполненный объём работы'
+        what = scene.environment === 'tank' ? 'объём воды в ёмкости' : 'выполненный объём работы'
         break
       case 'position': {
         const subject = actor(quantity.actorId)
@@ -394,9 +394,9 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       }
       case 'stockTarget': {
         if (scene.environment === 'tank') {
-          if (known(question.target, units.quantity)?.cmp(0) === 0) return 'Через сколько времени от начала бак опустеет?'
+          if (known(question.target, units.quantity)?.cmp(0) === 0) return 'Через сколько времени от начала ёмкость опустеет?'
           return equals(question.target, scene.extent, units.quantity)
-            ? 'Через сколько времени от начала бак заполнится полностью?'
+            ? 'Через сколько времени от начала ёмкость заполнится полностью?'
             : phrase`Через сколько времени от начала объём воды впервые достигнет ${amount(question.target, units.quantity)}?`
         }
         return phrase`Сколько времени от начала потребуется, чтобы выполнить ${amount(question.target, units.quantity)}?`
