@@ -53,6 +53,9 @@ export interface Scene {
   initialStock?: Scalar
 }
 export type Question =
+  | {kind: 'arrival'; actorId: string; markId: string; afterMinutes: Scalar; ordinal?: number}
+  | {kind: 'distance'; actorId: string; minutes: Scalar}
+  | {kind: 'separation'; firstId: string; secondId: string; minutes: Scalar}
   | {kind: 'trainPassage'; actorId: string; entryMarkId: string; exitMarkId: string}
   | {kind: 'parameter'; paramId: string}
   | {kind: 'custom'; text: string}
@@ -127,6 +130,9 @@ export function isCyclic(environment: Environment): boolean {
 }
 export function isAccumulation(environment: Environment): boolean {
   return environment === 'work' || environment === 'tank'
+}
+export function isLinearRoute(environment: Environment): boolean {
+  return !isCyclic(environment) && !isAccumulation(environment)
 }
 export function minutesPerPeriod(period: Scene['period']): 60 | 1 {
   return period === 'hour' ? 60 : 1

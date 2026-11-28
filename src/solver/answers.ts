@@ -4,6 +4,7 @@ import { continuousMatch, cyclicMeeting } from './cyclic';
 import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import { Contradiction, format, label, Linear, number, type Problem, rawParameter, reader, type Solution, type Step, unitName, Unproved } from './facts';
+import { linearSeparationTime, routeAnswer } from './route';
 import { trainPassage } from './trainPassage';
 import { proofRow, type MethodEvidence, type ProofRow } from './evidence';
 import { participant, type Interval, type Motion, type Premises } from './intervals';
@@ -183,6 +184,7 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     const separation = reader(problem)(question.separation ?? '0', sceneUnits(problem.scene).quantity).exact();
     checkMeetingSeparation(problem.scene.environment, separation, proof.extent);
     if (cyclic) return cyclicMeeting(problem, proof, question, after, separation, ordinal);
+    if (separation.cmp(0) > 0) return linearSeparationTime(problem, proof, question, separation);
   }
   let remaining = ordinal;
   const unit = unitName(problem.scene.unit);
@@ -240,6 +242,9 @@ export function parameterAnswer(problem: Problem, question: Extract<Question, { 
 export function answer(problem: Problem, proof: Premises): Solution {
   const { question } = problem;
   switch (question.kind) {
+    case 'arrival':
+    case 'distance':
+    case 'separation': return routeAnswer(problem, proof, question);
     case 'trainPassage': return trainPassage(problem, proof, question);
     case 'parameter': return parameterAnswer(problem, question);
     case 'custom': return { status: 'unsupported', answer: 'Для авторского вопроса доступно своё решение.', steps: [{

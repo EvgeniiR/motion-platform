@@ -1,5 +1,5 @@
 import { DomainError, type DomainErrorCode } from './errors'
-import { environments, glyphs, isAccumulation, type Lesson, type Parameter, type Scalar } from './model'
+import { environments, glyphs, isAccumulation, isLinearRoute, type Lesson, type Parameter, type Scalar } from './model'
 import { meetingOrdinal, checkMeetingSeparation } from './meeting'
 import { q } from './rational'
 import { isMeasuredTrain } from './train'
@@ -222,7 +222,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     }
   }
   const question = record(lesson.question, 'question')
-  switch (oneOf(question.kind, ['trainPassage','catch','stockTarget','position','firstCoincidence','custom','parameter'], 'question.kind')) {
+  switch (oneOf(question.kind, ['trainPassage','catch','stockTarget','position','firstCoincidence','custom','parameter','arrival','distance','separation'], 'question.kind')) {
     case 'trainPassage': {
       reference(question.actorId, 'question.actorId', actorIds)
       reference(question.entryMarkId, 'question.entryMarkId', marks)
@@ -253,6 +253,23 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       reference(question.secondId, 'question.secondId', actorIds)
       if (scalar(question.afterMinutes, 'question.afterMinutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.afterMinutes')
       break
+    case 'arrival':
+      if (!isLinearRoute(env)) fail('medium', 'question.arrival')
+      reference(question.actorId, 'question.actorId', actorIds)
+      reference(question.markId, 'question.markId', marks)
+      meetingOrdinal(question.ordinal)
+      if (scalar(question.afterMinutes, 'question.afterMinutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.afterMinutes')
+      break
+    case 'separation':
+      if (!isLinearRoute(env)) fail('medium', 'question.separation')
+      reference(question.firstId, 'question.firstId', actorIds)
+      reference(question.secondId, 'question.secondId', actorIds)
+      if (question.firstId === question.secondId) fail('duplicate', 'question.secondId')
+      if (scalar(question.minutes, 'question.minutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.minutes')
+      break
+    case 'distance':
+      if (!isLinearRoute(env)) fail('medium', 'question.distance')
+      // A coordinate and a path reading take the same actor and time fields.
     case 'position':
       reference(question.actorId, 'question.actorId', actorIds)
       if (scalar(question.minutes, 'question.minutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.minutes')

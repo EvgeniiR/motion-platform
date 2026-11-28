@@ -128,7 +128,7 @@ describe('meeting question interchange', () => {
     time(oldCopy.lesson, '12');
   });
 
-  it('rejects invalid ordinal, units, separation and noncyclic arcs at the domain boundary', () => {
+  it('checks ordinals, units and the separation range for each environment', () => {
     for (const ordinal of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '2', null]) {
       const problem = race('0', '1');
       Object.assign(problem.question, {ordinal});
@@ -144,6 +144,8 @@ describe('meeting question interchange', () => {
     }
     problem.parameters[0].value = '3';
     problem.scene.environment = 'road';
+    expect(() => validateLesson(problem)).not.toThrow();
+    problem.scene.environment = 'work';
     expect(() => validateLesson(problem)).toThrow(/separation/);
   });
 });
