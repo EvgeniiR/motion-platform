@@ -98,8 +98,8 @@ export function premises(problem: Problem): Premises {
       title: 'Начало этапа',
       moment: {minutes: now.add(delay).toString(), caption: 'Начало этапа · ' + motion.actor.name, ...(trigger.kind === 'reaches' && {markId: trigger.markId})},
       body: source.actor.name + ' пройдёт до ' + destination + ' ещё ' + format(gap.abs()) + ' ' + unit
-        + '. На это потребуется ' + calculation + ' = ' + format(delay) + ' мин. Этап участника «'
-        + motion.actor.name + '» начнётся на ' + format(now.add(delay)) + '-й минуте.',
+        + '. Этап участника «' + motion.actor.name + '» начнётся через ' + calculation + ' = ' + format(delay) + ' мин.'
+        + (now.cmp(0) === 0 ? '' : ' От начала отсчёта ' + format(now) + ' + ' + format(delay) + ' = ' + format(now.add(delay)) + ' мин.'),
     };
     return { id, stage, delay, reason };
   }
