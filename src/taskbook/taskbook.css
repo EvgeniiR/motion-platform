@@ -1,0 +1,64 @@
+.taskbook-content {
+  display: grid;
+  gap: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 20px 24px 24px;
+}
+
+.taskbook-content :is(p,h3), .taskbook-link p { margin: 0; }
+.taskbook-content :is(h3, strong, span, p) { overflow-wrap: anywhere; }
+.taskbook-results, .taskbook-preview, .taskbook-link, .taskbook-owner-section { display: grid; gap: 12px; min-width: 0; }
+.taskbook-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+.taskbook-field { display: grid; gap: 5px; min-width: 0; font-weight: 600; }
+.taskbook-field > input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 8px;
+  background: var(--surface, #fffefa);
+  color: var(--ink, #182e34);
+  font: inherit;
+  font-weight: 400;
+}
+
+.taskbook-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.taskbook-actions > a { display: inline-flex; align-items: center; text-decoration: none; }
+.taskbook-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.taskbook-card, .taskbook-record {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 10px;
+  color: var(--ink, #182e34);
+  background: var(--surface, #fffefa);
+  text-align: left;
+}
+.taskbook-card { cursor: pointer; }
+.taskbook-card:hover { background: #edf2ea; }
+.taskbook-title { font-weight: 650; }
+.taskbook-meta { color: var(--muted, #536865); font-size: .9rem; }
+.taskbook-preview {
+  padding: 16px;
+  border: 1px solid var(--line, #d9ded6);
+  border-radius: 10px;
+  background: var(--paper, #f8f7f2);
+}
+.taskbook-statement { white-space: pre-wrap; line-height: 1.5; }
+.taskbook-error {
+  padding: 9px 12px;
+  border: 1px solid #d9aea1;
+  border-radius: 8px;
+  background: #fff4ef;
+  color: #8e3826;
+}
+
+@media (max-width: 600px) {
+  .taskbook-content { padding: 14px 16px 18px; }
+  .wb-global-actions:has(.taskbook-trigger) button { padding-inline: 7px; }
+  .wb-topbar-inner:has(.taskbook-trigger) .wb-product-name { display: none; }
+}

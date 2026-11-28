@@ -6,6 +6,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export interface CloudCapabilities {
   scopedLogout: boolean;
+  taskbook?: true;
 }
 
 export interface Account {
@@ -133,9 +134,14 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
     if (actual?.uid !== expected.uid) throw new CloudError('account-changed');
   }
 
+  function motionRequest(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    headers: Record<string, string> = {}, body?: unknown): Promise<unknown> {
+    return request(motionApi + path, method, headers, body);
+  }
+
   function scoped(path: string, account: Account, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
     headers: Record<string, string> = {}, body?: unknown): Promise<unknown> {
-    return request(motionApi + path, method, { ...headers, 'X-Expected-Account': account.uid }, body);
+    return motionRequest(path, method, { ...headers, 'X-Expected-Account': account.uid }, body);
   }
 
   async function read(path: string, account: Account): Promise<RemoteLesson | null> {
@@ -151,13 +157,18 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
     async discover(): Promise<CloudCapabilities | null> {
       try {
         const capabilities = asRecord(await request(motionApi + '/capabilities', 'GET'));
-        if (capabilities.privateLibrary === true) return { scopedLogout: capabilities.scopedLogout === true };
+        if (capabilities.privateLibrary === true) return {
+          scopedLogout: capabilities.scopedLogout === true,
+          ...(capabilities.taskbook === true && capabilities.snapshots === true ? { taskbook: true as const } : {}),
+        };
       } catch {
         // The build keeps its device library if the optional host is absent.
       }
       return null;
     },
     account,
+    motionRequest,
+    scoped,
     verifyAccount,
     async signIn(email: string, password: string): Promise<Account> {
       await request(authApi + '/login', 'POST', {}, { email, password });

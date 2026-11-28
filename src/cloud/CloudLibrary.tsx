@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { generateStatement } from '../content/catalog';
 import { saveLesson, type LessonDocument } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
+import Taskbook from '../taskbook/Taskbook';
 import { CloudError, createCloudClient, isAccountChange,
   type Account, type CloudCapabilities, type CloudMutation, type LessonPage, type RemoteLesson } from './client';
 import './cloudLibrary.css';
@@ -72,6 +73,8 @@ export default function CloudLibrary(props: CloudLibraryProps) {
   if (!connection) return null;
   return (
     <>
+      {connection.capabilities.taskbook && <Taskbook transport={connection.client} {...props}
+        onRequestSignIn={() => setOpen(true)}/>}
       <button type="button" className="wb-library-link motion-account-button"
         aria-haspopup="dialog" onClick={() => setOpen(true)}>
         Аккаунт
