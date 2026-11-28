@@ -45,15 +45,22 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
   const elapsed = exit.sub(entry)
   const seconds = elapsed.mul(60)
   const answer = format(seconds) + ' с (' + format(elapsed) + ' мин)'
+  const entryName = problem.scene.landmarks.find(m => m.id === passage.entryMarkId)!.label
+  const exitName = problem.scene.landmarks.find(m => m.id === passage.exitMarkId)!.label
+  const oneMark = passage.entryMarkId === passage.exitMarkId
+  const entryMoment = {minutes:entry.toString(), markId:passage.entryMarkId, caption:'Поезд достиг отметки «' + entryName + '»'}
+  const exitMoment = {minutes:exit.toString(), markId:passage.exitMarkId, caption:'Поезд освободил отметку «' + exitName + '»'}
   const origin = mark.terms.size ? 'entry' : 'scene'
   const rows: TrainEvidence['rows'] = []
   const steps: Step[] = [{
     title: 'Каким концом поезд входит',
     body: (direction === 1 ? 'Поезд идёт вправо. Правый конец' : 'Поезд идёт влево. Левый конец') +
-      ' достигает отметки входа в ' + format(entry) + ' мин. Прохождение заканчивается, когда другой конец достигает отметки выхода.',
+      ' достигает отметки «' + entryName + '» в ' + format(entry) + ' мин. Прохождение заканчивается, когда другой конец достигает ' +
+      (oneMark ? 'той же отметки.' : 'отметки «' + exitName + '».'),
+
   }, {
     title: 'От входа до полного выхода',
-    body: span.cmp(0) === 0 ? 'Чтобы весь поезд прошёл мимо столба, его перемещение в сторону выхода должно составить длину поезда — ' + format(length) + ' ' + unit + '.'
+    body: span.cmp(0) === 0 ? 'Чтобы весь поезд прошёл отметку «' + entryName + '», ему нужно переместиться на собственную длину — ' + format(length) + ' ' + unit + '.'
       : 'К расстоянию между отметками прибавляем длину поезда. В сторону выхода нужно сместиться на ' +
         format(span) + ' + ' + format(length) + ' = ' + format(span.add(length)) + ' ' + unit + '.',
   }]
@@ -84,7 +91,7 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
         ? format(parameter.value.abs()) + ' ' + unitName(parameter.unit) + ' = ' + format(rate.abs()) + ' ' + perMinute
         : format(rate.abs()) + ' ' + perMinute
       steps.push({
-        title: rate.cmp(0) === direction ? 'Движение к выходу' : 'Движение обратно',
+        title: rate.cmp(0) === direction ? (oneMark ? 'Движение мимо отметки' : 'Движение к выходу') : 'Движение обратно',
         body: 'От ' + format(from) + ' мин: путь ' + format(dx.abs()) + ' ' + unit +
           ', скорость ' + speed + '. Время на этом участке ' +
           format(dx.abs()) + ' ÷ ' + format(rate.abs()) + ' = ' + format(dt) + ' мин.',
@@ -92,10 +99,10 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
     }
     if (to.cmp(exit) === 0) row(exit, right.add(dx), 'exit')
   }
-  steps.push({title:'Время прохождения', body:'Последний конец достигает выхода в ' + format(exit) + ' мин. Вычитаем момент входа: ' +
+  steps.push({title:'Время прохождения', body:'Последний конец достигает отметки «' + exitName + '» в ' + format(exit) + ' мин. Вычитаем момент входа: ' +
     format(exit) + ' − ' + format(entry) + ' = ' + format(elapsed) + ' мин = ' + format(seconds) + ' с.'})
-  return {status:'solved', answer, steps, evidence: {
-    kind:'trainPassage', unit, origin, direction, entry:entry.toString(), exit:exit.toString(), elapsed:elapsed.toString(), rows,
+  return {status:'solved', answer, steps, moment:exitMoment, evidence: {
+    kind:'trainPassage', unit, origin, direction, entry:entry.toString(), exit:exit.toString(), elapsed:elapsed.toString(), entryMoment, exitMoment, rows,
   }}
 }
 

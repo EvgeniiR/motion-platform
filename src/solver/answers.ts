@@ -232,7 +232,9 @@ export function parameterAnswer(problem: Problem, question: Extract<Question, { 
   if (!parameter) throw new Contradiction('Искомая величина отсутствует в условии.');
   const value = rawParameter(problem, parameter.id).exact();
   const result = format(value) + (parameter.unit && parameter.unit !== '1' ? ' ' + unitName(parameter.unit) : '');
-  return { status: 'solved', answer: result, steps: [{ title: 'Искомая величина', body: parameter.label + ' = ' + result + '.' }] };
+  const alreadyDerived = problem.observationSteps?.some(step =>
+    step.established?.parameterId === parameter.id && step.established.value === value.toString());
+  return { status: 'solved', answer: result, steps: alreadyDerived ? [] : [{ title: 'Искомая величина', body: parameter.label + ' = ' + result + '.' }] };
 }
 
 export function answer(problem: Problem, proof: Premises): Solution {

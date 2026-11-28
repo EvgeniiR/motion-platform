@@ -70,3 +70,4 @@
   .mp-scene-legend { padding-inline: 7px; gap: 0 7px; }
   .mp-scene-legend .mp-scene-legend-item { font-size: 12px; gap: 5px; }
 }
+.mp-proof-cue { padding: 9px 15px; font-size: 14px; font-weight: 650; line-height: 1.35; color: #743f21; background: #fff2df; border-bottom: 1px solid #e9c99f; }

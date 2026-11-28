@@ -29,3 +29,7 @@
 .ms-knots button:hover { background: #f6fbf6; border-color: #90b0a1; }
 .ms-knots strong { font-size: 11px; color: #456557; }
 .ms-knots span { font-size: 13px; }
+.ms-replay { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; margin: 10px 0; padding: 8px 12px; border: 1px solid #8eb5a3; border-radius: 6px; background: #fff; color: #145d50; font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
+.ms-replay span { font-size: 13px; white-space: nowrap; }
+.ms-replay:hover { background: #f6fbf6; }
+.ms-table-method th button { min-height: 48px; }

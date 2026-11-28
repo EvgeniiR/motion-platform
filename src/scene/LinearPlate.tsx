@@ -1,3 +1,4 @@
+import type { ProofMoment } from '../solver/evidence';
 import { resolveQuantity, sceneUnits } from '../domain/units';
 import { memo, useId, useMemo } from 'react';
 import { type Actor, type Environment, type Lesson } from '../domain/model';
@@ -9,7 +10,7 @@ import { Figure, TrainBody } from './Figures';
 import { coordinate, measure, routeBounds, scaleTicks, spreadLabels } from './projection';
 import foothills from './art/foothills.svg';
 
-export type LinearPlateProps = { lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; onSelectActor?: (id: string) => void };
+export type LinearPlateProps = { lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; proofMoment?: ProofMoment; onSelectActor?: (id: string) => void };
 type GroundProps = { environment: Environment; width: number; horizon: number; floor: number; schematic: boolean; lanes: number[]; bridge?: readonly [number,number] };
 
 const Ground = memo(function Ground({ environment, width, horizon, floor, schematic, lanes, bridge }: GroundProps) {
@@ -127,7 +128,7 @@ function Traveller({ actor, at, state, lane, axis, index, length, schematic, wid
   </g>;
 }
 
-export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, onSelectActor, controls }: LinearPlateProps & {controls?: LandmarkControls}) {
+export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, onSelectActor, controls, proofMoment }: LinearPlateProps & {controls?: LandmarkControls}) {
   const editing = !!controls;
   const layout = useMemo(() => {
     const {left, right} = routeBounds(lesson, simulation);
@@ -179,12 +180,13 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     <Ordinate ticks={ticks} x={x} y={axis} width={width} unit={unit}/>
     {displayed.map(mark => {
       const y = layout.markTop + mark.row * layout.rowHeight;
-      const active = controls?.selected === mark.id;
+      const proofMark = !!proofMoment && proofMoment.markId === mark.id;
+      const active = controls?.selected === mark.id || proofMark;
       const labelX = Math.max(mark.left+4,Math.min(mark.left+mark.width-4,mark.x));
-      return <g key={mark.id} data-landmark-id={editing ? undefined : mark.id} className="mp-plate-mark">
-        <path d={`M${labelX} ${y+21}L${mark.x} ${y+26}V${axis-1}`} fill="none" stroke="#52685b" strokeDasharray="3 4" strokeOpacity=".52"/>
+      return <g key={mark.id} data-landmark-id={editing ? undefined : mark.id} data-proof-landmark={proofMark ? mark.id : undefined} className="mp-plate-mark">
+        <path d={`M${labelX} ${y+21}L${mark.x} ${y+26}V${axis-1}`} fill="none" stroke={proofMark ? '#a9502f' : '#52685b'} strokeWidth={proofMark ? 2.5 : 1} strokeDasharray={proofMark ? '5 2' : '3 4'} strokeOpacity={proofMark ? 1 : .52}/>
         {!schematic && <path d={`M${mark.x} ${y+24}V${horizon}`} stroke="#7a7b62" strokeWidth="2.4"/>}
-        <rect x={mark.left} y={y} width={mark.width} height="21" rx="4" fill={active ? "#d9efe2" : "#fbf8ed"} fillOpacity=".96" stroke={active ? "#116b64" : "#93a69b"} strokeWidth={active ? 2 : 1}/>
+        <rect x={mark.left} y={y} width={mark.width} height="21" rx="4" fill={proofMark ? '#ffead7' : active ? "#d9efe2" : "#fbf8ed"} fillOpacity=".96" stroke={proofMark ? '#a9502f' : active ? "#116b64" : "#93a69b"} strokeWidth={active ? 2 : 1}/>
         <text x={mark.left+mark.width/2} y={y+14.5} textAnchor="middle">{mark.display}</text><title>{mark.text}</title>
       </g>;
     })}

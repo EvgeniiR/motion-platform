@@ -1,5 +1,11 @@
 import type { Rational } from '../domain/rational'
 
+export interface ProofMoment {
+  minutes: string
+  caption: string
+  markId?: string
+}
+
 export interface ProofRow {
   minutes: string
   values: string[]
@@ -33,6 +39,8 @@ export interface TrainEvidence {
   entry: string
   exit: string
   elapsed: string
+  entryMoment: ProofMoment
+  exitMoment: ProofMoment
   /** Endpoint values always run left to right, including when the train reverses. */
   rows: { minutes: string; values: [string, string]; reason: 'entry' | 'stage' | 'exit' }[]
 }

@@ -105,7 +105,10 @@ function trainLengthStep(problem: Problem, proof: Premises, reading: Observation
     explanation.push('Из координаты правого конца вычитаем данную координату левого конца. Длина поезда равна '
       + format(right.constant) + ' − ' + (left.cmp(0) < 0 ? '(' + format(left) + ')' : format(left))
       + ' = ' + format(right.constant.sub(left)) + ' ' + unit + '.')
-    return {title: 'Длина по координатам концов', body: explanation.join(' ')}
+    const length = motion.actor.length
+    const parameter = length && typeof length !== 'string' && 'param' in length ? problem.parameters.find(p => p.id === length.param) : undefined
+    const established = parameter && parameter.unit === problem.scene.unit ? {parameterId:parameter.id, value:right.constant.sub(left).toString()} : undefined
+    return {title: 'Длина по координатам концов', body: explanation.join(' '), ...(established && {established})}
   }
 }
 
@@ -188,7 +191,9 @@ export function reduceObservations(problem: Problem): Problem {
   } while (pending.length > 0)
   for (const [id, binding] of bindings) {
     const parameter = problem.parameters.find(item => item.id === id)!
-    steps.push({ title: 'Из уравнений по измерениям',
+    const established = binding.terms.size ? undefined : {parameterId:id, value:binding.constant.toString()}
+    if (established && steps.some(step => step.established?.parameterId === id && step.established.value === established.value)) continue
+    steps.push({ title: 'Из уравнений по измерениям', ...(established && {established}),
       body: parameter.label + ' = ' + label(binding, problem) + (parameter.unit ? ' (' + unitName(parameter.unit) + ')' : '') + '.' })
   }
   const graphical = graphStep(problem, proof, observations)

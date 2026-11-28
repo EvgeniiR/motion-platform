@@ -1,3 +1,4 @@
+import type { ProofMoment } from '../solver/evidence';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isAccumulation, isCyclic, type Environment, type Lesson } from '../domain/model';
 import type { Frame, Simulation } from '../domain/simulation';
@@ -21,6 +22,7 @@ interface SceneViewProps {
   schematic: boolean;
   landmarkEdit?: EditLandmarks;
   onSelectActor?: (id: string) => void;
+  proofMoment?: ProofMoment;
 }
 
 export default function SceneView(props: SceneViewProps) {
@@ -48,10 +50,12 @@ export default function SceneView(props: SceneViewProps) {
   const stock = isAccumulation(env);
   const Plate = cyclic ? CyclicPlate : stock ? StockPlate : LinearPlate;
 
+  const cue = !props.landmarkEdit && props.proofMoment && frame.time.cmp(props.proofMoment.minutes) === 0 ? props.proofMoment : undefined;
   return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
+    {cue && <div className="mp-proof-cue" role="status" data-proof-time={cue.minutes}>{cue.caption} · {measure(frame.time)} мин</div>}
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
-      <Plate {...props} width={width} unit={unit}/>}
+      <Plate {...props} proofMoment={cue} width={width} unit={unit}/>}
     <div className="mp-scene-legend" role="group" aria-label={'Участники · '+environmentName[env]}>
       {lesson.scene.actors.map((actor,i) => {
         const state = frame.actors[i];
