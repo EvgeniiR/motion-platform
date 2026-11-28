@@ -8,10 +8,13 @@ Open a built-in lesson or create a scene with your own participants, landmarks, 
 question. The statement updates with the scene. Move through the animation, graph and table with
 one time cursor. Graph and table observations can become givens. The notebook stays editable
 throughout, including for questions beyond the solver's coverage. Open the automatic answer or
-worked explanation when the class is ready.
+worked explanation when the class is ready. Compare a table of stages with a graphical
+construction when the problem supports both methods.
 
 The app keeps a current draft and named versions in the browser. Built-in problems include a
-bicycle chase, water motion, clock hands and a tank with changing flow.
+bicycle chase, water motion, clock hands, a tank with changing flow and an inverse work-rate
+problem. On a host with the shared Math Platform account service, teachers can also save private
+lessons and a draft to their account.
 
 ## Run locally
 
@@ -26,9 +29,10 @@ Open `http://127.0.0.1:4174/motion/`. Use `npm run check` for TypeScript, unit t
 production build and browser checks. Browser checks use installed Google Chrome when available.
 For a machine without Chrome, install Chromium with `npx playwright install chromium`.
 
-The production build is written to `dist/` for the `/motion/` prefix. Shared account sign-in,
-cloud library and publishing are planned for the Math Platform deployment.
+The production build is written to `dist/` for the `/motion/` prefix. The default build uses device
+storage. Setup for the optional account library is in the linked guide.
 
 - [Working agreements](AGENTS.md)
 - [Application architecture](docs/architecture.md)
+- [Private account library](docs/account-library.md)
 - [Deployment notes](infra/README.md)

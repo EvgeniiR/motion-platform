@@ -8,11 +8,11 @@ as `/motion/`. The library control appears after the build receives
 [deployment notes](../infra/README.md) for shared-host routing and release checks.
 
 The signed-out view offers the shared Math Platform email and password sign-in. A host can
-add the providers it has configured by setting `VITE_MOTION_AUTH_PROVIDERS=google,yandex` at
-build time. Motion passes `next=/motion/` to the shared sign-in endpoint. Successful provider
-sign-in returns to Motion. The shared host currently opens its stereometry account view when
-provider sign-in is cancelled or fails. Account registration, password recovery and provider
-management remain with the shared account service.
+expose a provider after verifying that its shared sign-in returns to Motion on success,
+cancellation and error. Set `VITE_MOTION_AUTH_PROVIDERS=google,yandex` at build time for
+the providers that pass those checks. Motion starts each provider with `next=/motion/`.
+The current shared host returns provider cancellations and errors to stereometry. Account
+registration, password recovery and provider management remain with the shared account service.
 
 The account dialog opens a private library alongside the device library. A teacher can save the
 current lesson as an account draft or named lesson, open an account version on the device,

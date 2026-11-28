@@ -2,8 +2,7 @@
 
 The intended host is the existing Math Platform server in Yandex Cloud, with `mathplatform.app`
 served by the existing Caddy instance. The working application prefix is `/motion/`, with
-`/motion/api/` proposed for motion lesson data and the existing `/api/auth/` routes for shared
-sign-in. Confirm the public application prefix before publishing links that users will rely on.
+`/motion/api/` for private lesson data and the existing `/api/auth/` routes for shared sign-in. Confirm the public application prefix before publishing links that users will rely on.
 
 ## Shared host routing
 
@@ -30,11 +29,16 @@ for drafts, saved lessons and device settings.
 
 ## Accounts and lesson storage
 
-The two apps will share the existing Math Platform sign-in service and PostgreSQL database.
-Sign-in, confirmation and recovery should return the teacher to the app where they started.
-Keep motion documents, drafts, publications and their migrations in a separate database schema.
-Each subject owns its active draft and library for the same account.
-See [the decision record](../docs/adr.md).
+The private library uses the existing Math Platform sign-in service and PostgreSQL database.
+Enable the feature only after mounting the Motion plugin and installing both same-origin API
+routes. Each subject owns its draft and library for the same account. Motion keeps its
+documents, drafts and migration journal in the `motion` schema. See the [API contract](../docs/api.md)
+and [the decision record](../docs/adr.md).
+
+The shared host needs application-aware return handling for OAuth cancellation and errors and
+for email confirmation and recovery. The existing shared password sign-in can establish a
+session in Motion. Test any configured OAuth provider across success, cancellation and error
+before exposing its button in Motion.
 
 ## Release checks
 

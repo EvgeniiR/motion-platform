@@ -4,8 +4,11 @@
 
 `src/domain/model.ts` defines the document's scene, givens and question. Lessons store exact
 decimal or rational strings. A scalar can also refer to a named parameter or express arithmetic
-over scalars. A parameter flags whether it is given in the problem. The model keeps sample
-values for live exploration. The solver reads the givens through a separate premise boundary.
+over scalars. A parameter flags whether it is given in the problem. It can also carry exact bounds and a
+duration role. Durations have a nonnegative domain in their authored time unit. Authored
+equalities supplement the scene rules and can constrain a question about a parameter. The model
+keeps sample values for live exploration. The solver reads the givens through a separate premise
+boundary.
 `src/domain/units.ts` converts scalar references with rational factors and keeps the original
 parameter values and units in the document. Literals use the enclosing units. Rate conversion
 includes the scene's authored period.
@@ -32,12 +35,20 @@ statement. UI labels are localized in presentation modules while documents prese
 names and prose.
 
 `src/solver/solve.ts` derives answers from the known premises and question. Its event arithmetic
-uses exact numbers and its supported symbolic cases can eliminate shared affine dependencies.
-The solver reports uncertain answers, inconsistencies or unsupported cases explicitly. The
-workspace computes its result on request and resets disclosure after scene edits. Playback
-measurements and stage navigation support exploration. Automatic answer times are excluded from
-event jumps and the notebook remains independent of the solver. When parameters are hidden,
-the teacher can explicitly open a sample simulation and its measurements.
+uses exact numbers. `src/observations/equations.ts` and `src/solver/relations.ts` share affine
+row reduction. After substituting those results, the inverse solver can reduce an equality with
+one remaining unknown to a polynomial of degree at most two and verify exact rational candidates
+against the original equalities, denominators and domains. The solver reports uncertain answers,
+inconsistencies and unsupported cases explicitly.
+
+`src/solver/evidence.ts` carries proved stage boundaries and quantities for supported pursuit
+and accumulation problems. `src/app/SolutionMethods.tsx` uses this evidence to show a table
+with the remaining gap and a graph with the exact intersection. The workspace computes the
+solution on request and clears disclosure when the lesson changes. The automatic answer is
+separate from the ordinary stage navigation. A disclosed graphical solution can seek to the
+proved time when the scene is open and its time scale includes that time. When parameters are
+hidden, the teacher can explicitly open a sample simulation. Sample values that disagree with
+stated facts produce a warning next to the scene.
 
 ## Scene, transport and views
 
@@ -71,13 +82,36 @@ lesson before the teacher chooses to open it. The version 2 document includes au
 structured notebook steps. The reader upgrades version 1 text steps on load. Playback and
 automatic solution disclosure are kept in memory.
 
+## Private account library
+
+`src/cloud/CloudLibrary.tsx` presents the optional account library. It discovers the storage
+capability on enabled hosts and uses the shared account service to identify the teacher. Each
+private request names the account the tab expects. Returning to the dialog revalidates the
+session before showing private records. Explicit writes preserve the current document's authored
+wording and notebook. A conflict keeps the attempted document available to save as its own
+lesson or local copy. These pending operations are scoped to the account in the active tab.
+
+`server/index.ts` mounts Motion routes in the shared Fastify host. The host owns session
+verification. Motion validates document payloads with the same decoder as device storage,
+keeps the per-account draft and named lessons under separate keys in the `motion` PostgreSQL
+schema, and uses conditional revisions for writes and deletes. Duplicate writes can be retried
+with the original document and revision. See the [API contract](api.md) and the
+[private library guide](account-library.md).
+
 ## Verification
 
 `npm run check` covers type checking, unit tests, the build and Playwright scenarios. The browser
 suite checks the chase against independent arithmetic. At 60 minutes the riders are at 12 and
 9 km when M is 6 km. Changing M to 9 km moves the second start from minute 30 to minute 45
 and its position at minute 60 to 4.5 km. The meeting moves from minute 90 and 18 km to
-minute 135 and 27 km.
+minute 135 and 27 km. It also checks that six hours of joint work yield a solo time of 10
+hours under the original equality and 15 hours when the two workers complete only 7/10 of the
+order in those six hours.
+
+Run `npm run test:server` for Fastify and PostgreSQL checks. Set `MOTION_E2E_CLOUD=1` when
+running browser checks to enable a local browser fixture with the real Motion routes and an
+embedded PostgreSQL database. The fixture supplies the shared account identity. Set
+`MOTION_E2E_PORT` when a classroom preview already uses port 4174.
 
 For a local profile of the production build, run `npm run build` and start `npm run preview`.
 Use a separate terminal for the profile tests.
