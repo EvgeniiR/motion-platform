@@ -51,6 +51,9 @@ function trigger(input: Trigger): Trigger {
 
 function question(input: Question): Question {
   switch (input.kind) {
+    case 'trainPassage': return {
+      kind: input.kind, actorId: input.actorId, entryMarkId: input.entryMarkId, exitMarkId: input.exitMarkId,
+    };
     case 'parameter': return { kind: input.kind, paramId: input.paramId };
     case 'custom': return { kind: input.kind, text: input.text };
     case 'catch': return { kind: input.kind, firstId: input.firstId, secondId: input.secondId, afterStageId: input.afterStageId };

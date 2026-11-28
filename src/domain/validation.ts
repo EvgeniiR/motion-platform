@@ -2,6 +2,7 @@ import { DomainError, type DomainErrorCode } from './errors'
 import { environments, glyphs, isAccumulation, type Lesson, type Parameter, type Scalar } from './model'
 import { meetingOrdinal, checkMeetingSeparation } from './meeting'
 import { q } from './rational'
+import { isMeasuredTrain } from './train'
 import { normalizeScalar, resolveQuantity, sceneUnits } from './units'
 
 export { DomainError, describeDomainError } from './errors'
@@ -144,12 +145,14 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     if (env === 'tank' && stock.cmp(extent) > 0) fail('stock', 'initialStock')
   }
   const marks = new Set<string>()
+  const coordinates = new Map<string, ReturnType<typeof q>>()
   const bridge = new Map<'bridgeStart' | 'bridgeEnd', ReturnType<typeof q>>()
   for (const item of list(scene.landmarks, 'landmarks')) {
     const mark = record(item, 'landmark')
     const id = unique(mark.id, 'landmark.id', marks)
     text(mark.label, id + '.label')
     const at = scalar(mark.at, id + '.at', units.quantity)
+    coordinates.set(id, at)
     if (mark.role !== undefined) {
       const role = oneOf(mark.role, ['bridgeStart', 'bridgeEnd'] as const, id + '.role')
       if (env !== 'rail') fail('medium', id + '.role')
@@ -214,7 +217,18 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     }
   }
   const question = record(lesson.question, 'question')
-  switch (oneOf(question.kind, ['catch','stockTarget','position','firstCoincidence','custom','parameter'], 'question.kind')) {
+  switch (oneOf(question.kind, ['trainPassage','catch','stockTarget','position','firstCoincidence','custom','parameter'], 'question.kind')) {
+    case 'trainPassage': {
+      reference(question.actorId, 'question.actorId', actorIds)
+      reference(question.entryMarkId, 'question.entryMarkId', marks)
+      reference(question.exitMarkId, 'question.exitMarkId', marks)
+      const train = actors.find(actor => actor.id === question.actorId)!
+      if (!isMeasuredTrain(env, train)) fail('train', String(train.id))
+      const entry = String(question.entryMarkId)
+      const exit = String(question.exitMarkId)
+      if (entry !== exit && coordinates.get(entry)!.cmp(coordinates.get(exit)!) === 0) fail('passageMarks', entry + ', ' + exit)
+      break
+    }
     case 'parameter':
       reference(question.paramId, 'question.paramId', parameterIds)
       break

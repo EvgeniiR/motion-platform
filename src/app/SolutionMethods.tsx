@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Solution } from '../solver/solve'
-import type { MethodEvidence, ProofRow, ProofSeries } from '../solver/evidence'
+import type { PiecewiseEvidence, ProofRow, ProofSeries, TrainEvidence } from '../solver/evidence'
 import { q } from '../domain/rational'
 import { chartScale } from '../timeline/chart'
 import { compact, exact } from '../timeline/labels'
@@ -18,7 +18,7 @@ const reasons: Record<ProofRow['reason'], string> = {
 const axes = ['x₁', 'x₂']
 const colors = ['#116b64','#a34b31']
 const n = (value: string) => exact(q(value))
-type FigureProps = {evidence: MethodEvidence} & Pick<Props,'duration'|'onSeek'>
+type FigureProps = {evidence: PiecewiseEvidence} & Pick<Props,'duration'|'onSeek'>
 
 function ProofTable({evidence, duration, onSeek}: FigureProps) {
   const {rows, series, unit} = evidence
@@ -49,6 +49,25 @@ function ProofTable({evidence, duration, onSeek}: FigureProps) {
       {wait.cmp(0) > 0 && <>{chase ? 'За минуту отрыв сокращается на ' : 'За минуту разность сокращается на '}{exact(netChange.abs())} {unit}.
         {' До цели ' + exact(amount.abs()) + ' ÷ ' + exact(netChange.abs()) + ' = ' + exact(wait) + ' мин.'}</>}
     </p>
+  </div>
+}
+
+function TrainTable({evidence, duration, onSeek}: {evidence: TrainEvidence} & Pick<Props,'duration'|'onSeek'>) {
+  const labels = {entry:'Вход', stage:'Смена этапа', exit:'Выход'}
+  return <div className="ms-table-method">
+    <div className="ms-table-scroll"><table aria-label="Прохождение поезда">
+      <thead><tr><th scope="col">Время, мин</th><th scope="col">Левый конец, {evidence.unit}</th><th scope="col">Правый конец, {evidence.unit}</th></tr></thead>
+      <tbody>{evidence.rows.map(row => <tr key={row.minutes} data-time={row.minutes} className={row.reason === 'exit' ? 'ms-final-row' : undefined}>
+        <th scope="row">{onSeek && q(row.minutes).cmp(duration) <= 0
+          ? <button type="button" aria-label={row.reason === 'stage' ? 'Показать смену этапа в ' + n(row.minutes) + ' мин' :
+            row.reason === 'entry' ? 'Показать вход на шкале' : 'Показать выход на шкале'}
+            onClick={() => onSeek(row.minutes)}>{n(row.minutes)}</button> : n(row.minutes)}
+          <small>{labels[row.reason]}</small></th>
+        {row.values.map((value,i) => <td key={i}>{n(value)}</td>)}
+      </tr>)}</tbody>
+    </table></div>
+    {evidence.origin === 'entry' && <p>Координаты отсчитаны от отметки входа.</p>}
+    <p>Длительность прохождения равна разности моментов выхода и входа: {n(evidence.exit)} − {n(evidence.entry)} = {n(evidence.elapsed)} мин.</p>
   </div>
 }
 
@@ -145,12 +164,14 @@ function ProofGraph({evidence, duration, onSeek}: FigureProps) {
 export function SolutionMethods({result, duration, onSeek}: Props) {
   const [method, setMethod] = useState<Method>('steps')
   const evidence = result.status === 'solved' ? result.evidence : undefined
+  const selected = evidence?.kind === 'trainPassage' && method === 'graph' ? 'steps' : method
   return <section className="ms-methods" aria-label="Способы решения">
     {evidence && <div className="ms-switch" role="group" aria-label="Способ решения">
-      {methods.map(item => <button type="button" key={item.id} aria-pressed={method === item.id} onClick={() => setMethod(item.id)}>{item.label}</button>)}
+      {methods.filter(item => evidence.kind !== 'trainPassage' || item.id !== 'graph').map(item => <button type="button" key={item.id} aria-pressed={selected === item.id} onClick={() => setMethod(item.id)}>{item.label}</button>)}
     </div>}
-    {!evidence || method === 'steps' ? <ol>{result.steps.map((step,i) => <li key={i}><b>{step.title}</b><p>{step.body}</p></li>)}</ol>
-      : method === 'table' ? <ProofTable evidence={evidence} duration={duration} onSeek={onSeek} />
+    {!evidence || selected === 'steps' ? <ol>{result.steps.map((step,i) => <li key={i}><b>{step.title}</b><p>{step.body}</p></li>)}</ol>
+      : evidence.kind === 'trainPassage' ? <TrainTable evidence={evidence} duration={duration} onSeek={onSeek}/>
+      : selected === 'table' ? <ProofTable evidence={evidence} duration={duration} onSeek={onSeek} />
         : <ProofGraph evidence={evidence} duration={duration} onSeek={onSeek} />}
   </section>
 }
