@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import CloudLibrary from '../cloud/CloudLibrary'
 import { catalog, generateStatement } from '../content/catalog'
 import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
@@ -79,6 +80,7 @@ export default function App() {
       <div className="wb-global-actions">
         <button className="wb-library-link" onClick={() => setModal({kind:'library'})}><Icon name="library"/>Библиотека</button>
         <button className="wb-primary" onClick={() => setModal({kind:'save'})}><Icon name="save"/>Сохранить</button>
+        <CloudLibrary document={doc} onOpen={open}/>
       </div>
     </div></header>
     <main className="wb-main">
