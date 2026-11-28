@@ -60,6 +60,17 @@ export function measure(value: Rational): string {
   return value.cmp(q(rounded)) === 0 ? text : '≈' + text;
 }
 
+export const ringRadius = 94;
+
+export function racingLane(index: number, participantCount: number) {
+  return participantCount <= 1 ? ringRadius : 82 + index/(participantCount-1)*25;
+}
+
+export function roundPoint(degrees: number, radius: number) {
+  const radians = degrees * Math.PI / 180
+  return {x: radius * Math.sin(radians), y: -radius * Math.cos(radians)}
+}
+
 export function angle(position: Rational, extent: Rational) {
   return position.mod(extent).div(extent).toNumber() * 360;
 }

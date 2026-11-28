@@ -305,6 +305,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (min-width: 851px) and (max-width: 1100px) and (min-height: 700px) {
   .wb-workspace:not(.wb-expanded) .mp-scene[data-wide-round] { --mp-round-height: clamp(315px, 43dvh, 410px); }
 }
+@media (min-width: 851px) and (max-width: 1100px) {
+  :root[data-display-size="large"] .wb-workspace .mp-scene[data-environment="ring"][data-wide-round] {
+    --mp-round-height: clamp(400px, 53dvh, 530px);
+  }
+}
 @media (min-width: 350px) and (max-width: 600px) {
   .wb-stage:has(.mp-scene[data-round]) .mt-transport {
     display: grid; grid-template-columns: minmax(44px,1fr) auto 48px 48px;

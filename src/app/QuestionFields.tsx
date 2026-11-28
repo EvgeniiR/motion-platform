@@ -86,7 +86,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
   return <div className="wb-fields aw-question-fields">
     <Choice label="Что найти" value={q.kind} set={defaultQuestion} options={Object.entries(questionNames)
       .filter(([kind]) => available(kind))
-      .map(([id, name]) => [id, linear && id === 'firstCoincidence' ? 'Момент встречи или заданного расстояния' : id === 'stockTarget' ? (draft.scene.environment === 'tank' ? 'Когда наберётся заданный объём' : 'Когда работа будет выполнена') : name])}/>
+      .map(([id, name]) => [id, linear && id === 'firstCoincidence' ? 'Момент встречи или заданного расстояния' : id === 'stockTarget' ? (draft.scene.environment === 'tank' ? 'Время до нужного объёма' : 'Время на заданную работу') : name])}/>
     {q.kind === 'parameter' && <ParameterTargetField lesson={draft} value={q.paramId} set={paramId => set({...q, paramId})}/>}
     {q.kind === 'custom' && <Field label="Текст вопроса"><textarea rows={3} value={q.text} onChange={e => set({...q,text:e.target.value})}/></Field>}
     {(q.kind === 'position' || q.kind === 'distance' || q.kind === 'arrival') && <Choice path="question.actorId" label="Участник" value={q.actorId} options={actors} set={v => set({...q,actorId:v})}/>}
@@ -113,7 +113,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
         set={firstId => set({...q, firstId, secondId: routePair && firstId === q.secondId ? q.firstId : q.secondId})}/>
       <Choice path="question.secondId" label="Второй участник" value={q.secondId} options={actors}
         set={secondId => set({...q, secondId, firstId: routePair && secondId === q.firstId ? q.secondId : q.firstId})}/>
-      {routePair && actors.length < 2 && <p className="wb-hint">Добавьте двух участников в разделе «Участники».</p>}
+      {routePair && actors.length < 2 && <p className="wb-hint">{actors.length === 1 ? 'Добавьте ещё одного участника.' : 'Добавьте двух участников.'}</p>}
     </>}
     {q.kind === 'catch' && <Choice path="question.afterStageId" label="После начала этапа" value={q.afterStageId} options={draft.scene.actors.flatMap(a => a.stages.map((s,i): [string,string] => [s.id,a.name+' · этап '+(i+1)]))} set={v => set({...q,afterStageId:v})}/>}
     {(q.kind === 'firstCoincidence' || q.kind === 'arrival') && <>

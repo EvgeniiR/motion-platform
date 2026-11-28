@@ -26,7 +26,15 @@ test('largest tablet view keeps the starting riders, plaque and readings visible
       const picture = svg.getBoundingClientRect()
       const plaque = [...svg.querySelectorAll('.mp-plate-mark')].find(g => g.textContent?.includes('А · 0 км'))!
       const stripe = svg.querySelector('[data-track-start]')!.getBoundingClientRect()
-      return picture.width >= innerWidth / 2 && stripe.top - plaque.getBoundingClientRect().bottom > 5
+      const box = plaque.getBoundingClientRect()
+      const rim = svg.querySelector('circle[r="117"]')!.getBoundingClientRect()
+      const localNames = [...svg.querySelectorAll('[data-local-label]')]
+      const hitNamesFit = localNames.every(label => {
+        const name = label.querySelector('.mp-racer-name')!
+        return name.clientWidth >= name.scrollWidth
+      })
+      return picture.width >= innerWidth / 2 && rim.width >= 325 && localNames.length === 2 && hitNamesFit
+        && (stripe.left - box.right > 5 || box.left - stripe.right > 5 || stripe.top - box.bottom > 5)
     })).toBe(true)
   }
 })

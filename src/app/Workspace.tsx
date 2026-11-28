@@ -321,7 +321,7 @@ export function Workspace({doc, paused, editActor, editStatement, editValues, ch
       <div className="wb-quantity-grid">{lesson.parameters.map(p => <button key={p.id} onClick={() => editValues(p.id)} className="wb-quantity">
         <span>{quantityCardLabel(lesson, p)}</span><strong className={p.given ? '' : 'wb-unknown'}>{p.given ?
           <>{p.value}<small>{displayUnit(p.unit)}</small></> :
-            inferred && Object.hasOwn(inferred, p.id) ? <>{inferred[p.id]}<small>{displayUnit(p.unit)} · из условия</small></> : 'Неизвестно'}</strong>
+            inferred && Object.hasOwn(inferred, p.id) ? <>{inferred[p.id]}<small>{displayUnit(p.unit)} · вычислено</small></> : 'Неизвестно'}</strong>
       </button>)}</div>
     </section>}
 

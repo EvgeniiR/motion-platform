@@ -14,13 +14,25 @@ export function TextField({ label, value, set, required = true, path }: {
   return <Field label={label} path={path}><input value={value} required={required} onChange={e => set(e.target.value)} /></Field>
 }
 
+// A native select owns keyboard, touch and accessibility. Its closed value
+// wraps to the available width, including teacher-authored names.
+function SelectFace({text, children}: {text: string; children: ReactNode}) {
+  return <span className="aw-choice">
+    <span className="aw-choice-face" aria-hidden="true"><span className="aw-choice-text">{text}</span></span>
+    {children}
+  </span>
+}
+
 export function Choice({ label, value, set, options, path }: {
   label: string; value: string; set: (value: string) => void; options: readonly (readonly [string, string])[]; path?: string
 }) {
-  return <Field label={label} path={path}><select aria-label={label} value={value} onChange={e => set(e.target.value)}>
-    {options.every(([id]) => id !== value) && <option value={value}>Выберите из списка</option>}
-    {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-  </select></Field>
+  const current = options.find(([id]) => id === value)
+  return <Field label={label} path={path}><SelectFace text={current?.[1] ?? 'Выберите из списка'}>
+    <select aria-label={label} value={value} onChange={e => set(e.target.value)}>
+      {!current && <option value={value}>Выберите из списка</option>}
+      {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+    </select>
+  </SelectFace></Field>
 }
 
 export interface QuantityEditor {
@@ -73,7 +85,7 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
     {typeof value === 'string' && <div className="aw-literal">
       <input aria-label={label} value={value} required onChange={e => set(e.target.value)}/>
       <button type="button" aria-label={'Источник · ' + label} title="Выбрать величину или формулу"
-        aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>ƒ</button>
+        aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>Число <span aria-hidden="true">⌄</span></button>
     </div>}
     {bound && editor && <div className="aw-linked">
       <TextField label={bound.label + (bound.unit ? ', ' + displayUnit(bound.unit) : '')} value={bound.value}
@@ -96,11 +108,12 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
       aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>
       {expression ? 'Задано формулой' : 'Связано с величиной'} <span aria-hidden="true">⌄</span>
     </button>}
-    {changeSource && <select id={sourceId} aria-label={'Источник · ' + label} value={source} onChange={e => choose(e.target.value)}>
+    {changeSource && <SelectFace text={source === 'number' ? 'Отдельное число' : expression ? 'Формула' : bound?.label ?? 'Величина удалена'}><select id={sourceId} aria-label={'Источник · ' + label} value={source} onChange={e => choose(e.target.value)}>
+      {source.startsWith('p:') && !bound && <option value={source} disabled>Величина удалена</option>}
       <option value="number">Отдельное число</option>
       {candidates.length > 0 && <optgroup label="Величины задачи">{candidates.map(p => <option key={p.id} value={'p:' + p.id}>{p.label}</option>)}</optgroup>}
       {(depth < 4 || expression) && <option value="formula">Формула</option>}
-    </select>}
+    </select></SelectFace>}
     {expression && editFormula && <div className="wb-formula" id={formulaId}>
       <ScalarField label="Первое значение" value={expression.left} set={v => set({ ...expression, left: v })} parameters={parameters} depth={depth + 1} path={path}/>
       <Choice label="Действие" value={expression.op} set={op => set({ ...expression, op: op as typeof expression.op })} options={operations}/>

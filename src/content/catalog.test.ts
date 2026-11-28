@@ -258,7 +258,7 @@ describe('the classroom problem book', () => {
     const statement = generateStatement(task)
     expect(statement).toContain('При переполнении лишняя вода переливается через край')
     expect(statement).toContain('Подающая труба закрывается через 5 мин')
-    expect(statement).toContain('бак опустеет')
+    expect(statement).toContain('ёмкость опустеет')
 
     task.parameters.find(entry => entry.id === 'tank-volume')!.value = '56'
     expect(solve(task).answer).toBe('16,2 мин от начала')

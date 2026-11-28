@@ -18,11 +18,17 @@ served by the existing Caddy instance. The working application prefix is `/motio
 
 ## Browser state on the shared origin
 
-The stereometry service worker is registered at scope `/`. Its current navigation handler can send
-failed navigations back to `/stereometry/`, and its activation handler deletes every Cache Storage
-cache except its own. Before launch, update that worker to pass motion navigations through and limit
-cache cleanup to caches it owns. Include browsers with the previous worker already installed in the
-rollout checks. If motion adds a service worker, scope it to `/motion/`.
+The shared host registers the stereometry service worker at scope `/` to support existing root
+links. The updated worker handles only the root and stereometry shell navigations, and only caches
+assets under `/stereometry/assets/`. Activation keeps the active stereometry asset cache and
+removes its retired shell cache. Motion navigations pass through to normal browser and host
+routing, and the worker leaves caches outside stereometry intact.
+
+A profile still controlled by the previous worker can fall back to stereometry during a failed
+Motion navigation. Deploy the updated worker with the Motion build. Open both subjects in a
+profile with the previous worker, wait for the controller to change, then check both subjects
+online and offline. If Motion adds a
+service worker, scope it to `/motion/`.
 
 Treat both apps as part of the same browser trust boundary. Use app-specific browser storage names
 for drafts, saved lessons and device settings.
