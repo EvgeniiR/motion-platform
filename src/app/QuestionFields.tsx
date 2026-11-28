@@ -4,6 +4,7 @@ import { Choice, Field, ScalarField } from './Fields'
 import { ParameterTargetField } from './RelationFields'
 
 const questionNames: Record<Question['kind'], string> = {
+  graphSpeed: 'Скорость на участке графика',
   trainPassage: 'Полный проход поезда',
   arrival: 'Прибытие или возвращение к отметке', distance: 'Пройденный путь к заданному моменту',
   separation: 'Расстояние между участниками в заданный момент',

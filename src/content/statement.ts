@@ -292,6 +292,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
 
   function actorFacts(subject: Actor): Phrase {
     const facts = subject.stages.map((stage, index) => {
+      if (stage.graph) return bind({kind:'stage', actorId:subject.id, stageId:stage.id, field:'graph'})
       const action = isAccumulation(scene.environment)
         ? accumulationAction(subject, stage, index === 0)
         : motionAction(subject, stage, index === 0)
@@ -300,6 +301,9 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       const separator = !when ? '' : text(when).startsWith('когда ') ? ', ' : ' '
       return line(phrase`${actorName(subject)} ${action}${separator}${when}`)
     })
+    if (subject.stages[0]?.graph?.quantity === 'distance') {
+      facts.unshift(line(phrase`В начале отсчёта ${actorName(subject)} находится ${location(subject.initial)}`))
+    }
     if (subject.stages.length === 0 && !isAccumulation(scene.environment)) {
       facts.push(line(phrase`${actorName(subject)} находится ${location(subject.initial)}`))
     }
@@ -442,6 +446,13 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         return phrase`Какой путь пройдёт участник ${name(question.actorId)} с начала отсчёта до момента ${amount(question.minutes, units.time)}?`
       case 'separation':
         return phrase`Каким будет расстояние ${separationOf(question.firstId, question.secondId)} через ${amount(question.minutes, units.time)} от начала отсчёта?`
+      case 'graphSpeed': {
+        const stage = actor(question.actorId)?.stages.find(s => s.id === question.stageId)
+        const span = stage?.graph && stage.start.kind === 'time'
+          ? phrase` от ${amount(stage.start.minutes, units.time)} до ${amount(stage.graph.endMinutes, units.time)}` : ''
+        const frame = scene.environment === 'river' || scene.environment === 'lake' ? ' относительно берега' : ''
+        return phrase`Чему равен модуль скорости участника ${name(question.actorId)}${frame} на участке графика${span}? Ответ дайте в ${displayUnit(units.rate)}.`
+      }
       case 'position': {
         const subject = actor(question.actorId)
         const time = amount(question.minutes, units.time)
@@ -509,7 +520,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     : [context(), join(scene.actors.map(actorFacts), ' ')]
   // Keeping a route question together preserves its ordinal, cutoff, pair and target
   // when the teacher edits the surrounding prose and later changes the question.
-  const linkedRouteQuestion = question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
+  const linkedRouteQuestion = question.kind === 'graphSpeed' || question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
     (question.kind === 'parameter' && Boolean(lesson.eventFacts?.length)) ||
     (question.kind === 'firstCoincidence' && question.separation !== undefined && isLinearRoute(scene.environment))
   const wording = ask()

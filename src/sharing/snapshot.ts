@@ -59,6 +59,7 @@ function trigger(input: Trigger): Trigger {
 
 function question(input: Question): Question {
   switch (input.kind) {
+    case 'graphSpeed': return {kind:input.kind, actorId:input.actorId, stageId:input.stageId};
     case 'trainPassage': return {
       kind: input.kind, actorId: input.actorId, entryMarkId: input.entryMarkId, exitMarkId: input.exitMarkId,
     };
@@ -138,9 +139,11 @@ function scene(input: Scene): Scene {
       return {
         id, name, glyph, color, initial: scalar(initial),
         ...(length === undefined ? {} : { length: scalar(length) }),
-        stages: stages.map(({ id, start, rate, docked }) => ({
+        stages: stages.map(({ id, start, rate, docked, graph }) => ({
           id, start: trigger(start), rate: scalar(rate),
           ...(docked === undefined ? {} : { docked }),
+          ...(graph && { graph: { quantity:graph.quantity, from:graph.from, to:graph.to, endMinutes:graph.endMinutes,
+            ...(graph.direction !== undefined && {direction:graph.direction}) } }),
         })),
       };
     }),

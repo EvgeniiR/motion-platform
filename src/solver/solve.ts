@@ -1,6 +1,7 @@
 import type { Lesson } from '../domain/model';
 import { describeDomainError, DomainError } from '../domain/validation';
 import { solveWorkComparison } from './workComparison';
+import { graphSpeedAnswer } from './graphProof';
 import { assignments, checkedInstance } from './instances';
 import { answer, parameterAnswer } from './answers';
 import { Contradiction, format, type Problem, project, type Solution, type Step, unitName, Unproved } from './facts';
@@ -10,6 +11,7 @@ import { bindCandidate, reduceGivens } from './relations';
 export type { Solution, Step } from './facts';
 
 function prove(problem: Problem): Solution {
+  if (problem.question.kind === 'graphSpeed') return graphSpeedAnswer(problem, problem.question);
   if (problem.question.kind === 'parameter') return parameterAnswer(problem, problem.question);
   return answer(problem, premises(problem));
 }

@@ -5,6 +5,9 @@ import { q } from './rational'
 import { isMeasuredTrain } from './train'
 import { normalizeScalar, resolveQuantity, sceneUnits } from './units'
 
+import { validateGraphSegment } from './graphSegment'
+import { invalidGraphAnchor } from '../solver/graphReadings'
+
 export { DomainError, describeDomainError } from './errors'
 
 function fail(code: DomainErrorCode, detail: string): never {
@@ -204,6 +207,12 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       }
     }
   }
+  const typedLesson = input as Lesson
+  for (const actor of typedLesson.scene.actors) {
+    actor.stages.forEach((stage, index) => validateGraphSegment(typedLesson.scene, stage, actor.stages[index + 1]))
+  }
+  const invalidAnchor = invalidGraphAnchor(typedLesson)
+  if (invalidAnchor) fail('graph', invalidAnchor + '.graph')
   if (lesson.eventFacts !== undefined) {
     const ids = new Set<string>()
     for (const item of list(lesson.eventFacts, 'eventFacts')) {
@@ -241,7 +250,13 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     }
   }
   const question = record(lesson.question, 'question')
-  switch (oneOf(question.kind, ['trainPassage','catch','stockTarget','position','firstCoincidence','custom','parameter','arrival','distance','separation'], 'question.kind')) {
+  switch (oneOf(question.kind, ['graphSpeed','trainPassage','catch','stockTarget','position','firstCoincidence','custom','parameter','arrival','distance','separation'], 'question.kind')) {
+    case 'graphSpeed': {
+      reference(question.actorId, 'question.actorId', actorIds)
+      const actor = typedLesson.scene.actors.find(a => a.id === question.actorId)
+      if (!actor?.stages.some(s => s.id === question.stageId && s.graph)) fail('reference', 'question.stageId')
+      break
+    }
     case 'trainPassage': {
       reference(question.actorId, 'question.actorId', actorIds)
       reference(question.entryMarkId, 'question.entryMarkId', marks)
