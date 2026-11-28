@@ -29,7 +29,7 @@ export function Brand() {
   return <div className="wb-brand" aria-label="Math Platform">
     <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
       <rect x="1" y="1" width="34" height="34" rx="9" fill="currentColor" />
-      <path d="M7 25l7-14 5 9 4-8 6 13" stroke="#fffefa" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      <path d="M7 25l7-14 5 9 4-8 6 13" stroke="var(--on-accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg><span>Math Platform</span>
   </div>
 }

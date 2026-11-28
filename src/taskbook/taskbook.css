@@ -13,7 +13,7 @@
   width: 100%;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid var(--line, #d9ded6);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   background: var(--surface, #fffefa);
   color: var(--ink, #182e34);
@@ -36,7 +36,7 @@
   text-align: left;
 }
 .taskbook-card { cursor: pointer; }
-.taskbook-card:hover { background: #edf2ea; }
+.taskbook-card:hover { background: var(--hover); }
 .taskbook-title { font-weight: 650; }
 .taskbook-meta { color: var(--muted, #536865); font-size: .9rem; }
 .taskbook-preview {
@@ -48,8 +48,8 @@
 .taskbook-statement { white-space: pre-wrap; line-height: 1.5; }
 .taskbook-error {
   padding: 9px 12px;
-  border: 1px solid #d9aea1;
+  border: 1px solid var(--terra);
   border-radius: 8px;
-  background: #fff4ef;
-  color: #8e3826;
+  background: var(--error-bg);
+  color: var(--error-ink);
 }

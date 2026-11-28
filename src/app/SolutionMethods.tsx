@@ -16,7 +16,7 @@ const reasons: Record<ProofRow['reason'], string> = {
   start: 'Начало', pursuit: 'Начало погони', stage: 'Смена этапа', bound: 'Граница бака', answer: 'Ответ',
 }
 const axes = ['x₁', 'x₂']
-const colors = ['#116b64','#a34b31']
+const colors = ['var(--teal)','var(--terra)']
 const n = (value: string) => exact(q(value))
 type FigureProps = {evidence: PiecewiseEvidence} & Pick<Props,'duration'|'onSeek'>
 
@@ -114,21 +114,21 @@ function ProofGraph({evidence, duration, onSeek}: FigureProps) {
     <svg viewBox="0 0 360 170" role="img" aria-label="Графическое решение">
       <desc>{(chase ? 'Пересечение графиков' : 'Пересечение с уровнем цели') + ' в точке (' + n(last.minutes) + ' мин, ' + exact(amount) + ' ' + unit + ').'}</desc>
       {scale.ticks.map(tick => <g className="ms-grid" key={tick.toString()}>
-        <line x1={left} x2={right} y1={y(tick.toString())} y2={y(tick.toString())} />
+        <line className={tick.cmp(0) === 0 ? 'ms-zero' : undefined} x1={left} x2={right} y1={y(tick.toString())} y2={y(tick.toString())} />
         <text x={left-6} y={y(tick.toString())} textAnchor="end" dominantBaseline="middle">{compact(tick)}</text>
       </g>)}
       {rows.map(row => <g className="ms-grid" key={row.minutes} data-axis-knot={row.minutes}>
-        <line x1={x(row.minutes)} x2={x(row.minutes)} y1={top} y2={bottom} />
+        <line className={row.reason === 'start' ? 'ms-zero' : undefined} x1={x(row.minutes)} x2={x(row.minutes)} y1={top} y2={bottom} />
         {labels.times.has(row.minutes) && <text x={x(row.minutes)} y={bottom+16} textAnchor="middle">{n(row.minutes)}</text>}
       </g>)}
       {!chase && <line x1={left} x2={right} y1={y(evidence.target)} y2={y(evidence.target)} className="ms-target"/>}
       {series.map((line,i) => <polyline key={i} fill="none" stroke={colors[i]} strokeWidth={2.8} strokeLinejoin="round"
         strokeDasharray={i ? '7 3' : undefined} aria-label={line.name}
         points={rows.map(row => x(row.minutes) + ',' + y(row.values[i])).join(' ')} />)}
-      <line x1={right} x2={right} y1={y(last.values[0])} y2={bottom} stroke="#536861" strokeDasharray="2 3"/>
+      <line x1={right} x2={right} y1={y(last.values[0])} y2={bottom} stroke="var(--chart-axis)" strokeDasharray="2 3"/>
       {rows.map(row => <g key={row.minutes} data-knot-time={row.minutes}>
         {Array.from(new Set(row.values)).map(value => <circle key={value} cx={x(row.minutes)} cy={y(value)}
-          r={row.reason === 'answer' ? 4.8 : 3.4} fill="#fff" stroke="#253f37" strokeWidth="1.8">
+          r={row.reason === 'answer' ? 4.8 : 3.4} fill="var(--surface)" stroke="var(--ink)" strokeWidth="1.8">
           <title>{n(row.minutes) + ' мин · ' + n(value) + ' ' + unit}</title>
         </circle>)}
       </g>)}

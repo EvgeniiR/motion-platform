@@ -1,3 +1,4 @@
+import { seriesColor } from '../scene/seriesColor'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { isMeasuredTrain } from '../domain/train'
@@ -103,7 +104,7 @@ const ChartPaper = memo(function ChartPaper({plot, series, points}: {plot: PlotD
       <text x={plot.left - 9} y={plot.y(tick)} dominantBaseline="middle" textAnchor="end">{compact(tick)}</text>
     </g>)}
     {plot.xTicks.map(tick => <g key={tick.toString()} className="mv-grid">
-      <line x1={plot.x(tick)} y1={plotTop} x2={plot.x(tick)} y2={plotBottom} />
+      <line className={tick.cmp(0) === 0 ? 'mv-zero' : undefined} x1={plot.x(tick)} y1={plotTop} x2={plot.x(tick)} y2={plotBottom} />
       <text x={plot.x(tick)} y={plotBottom + 23} textAnchor="middle">{compact(tick)}</text>
     </g>)}
     {plot.strokePaths.map((path, i) => <g key={series[i].id} data-series={series[i].id}>
@@ -114,7 +115,7 @@ const ChartPaper = memo(function ChartPaper({plot, series, points}: {plot: PlotD
     {points.map(point => <g key={point.id} data-given={point.id} data-series={point.seriesId}
       transform={`translate(${plot.x(point.time)} ${plot.y(point.value)})`}>
       <circle r="11" fill="transparent" />
-      <path d="M0 -5 5 0 0 5 -5 0Z" fill="#fff" stroke="#714622" strokeWidth="2"/>
+      <path d="M0 -5 5 0 0 5 -5 0Z" fill="var(--surface)" stroke="var(--notice-ink)" strokeWidth="2"/>
       <title>{'Дано · ' + exact(point.time) + ' мин · ' + exact(point.value)}</title>
     </g>)}
   </>
@@ -190,7 +191,7 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
       <ChartPaper plot={plot} series={series} points={points} />
       <line x1={cursor} x2={cursor} y1={plotTop - 6} y2={plotBottom + 2} className="mv-cursor" pointerEvents="none" />
       {showMeasurements && series.map(item => <circle key={item.id} cx={cursor} cy={plot.y(seriesValue(frame,metric,item))}
-        r="4" fill={item.color} stroke="white" strokeWidth="1.5" pointerEvents="none" />)}
+        r="4" fill={item.color} stroke="var(--surface)" strokeWidth="1.5" pointerEvents="none" />)}
     </svg>
   </div>
 }
@@ -263,10 +264,10 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   if (showMeasurements) metrics.push('rate')
   const metric = metrics.includes(selectedMetric) ? selectedMetric : initialMetric
   const series = useMemo<Series[]>(() => metric === 'stock' ? [{
-    id: 'stock', label: lesson.scene.environment === 'tank' ? 'В баке' : 'Общий результат', index: -1, color: '#116b64',
+    id: 'stock', label: lesson.scene.environment === 'tank' ? 'В баке' : 'Общий результат', index: -1, color: 'var(--teal)',
   }] : lesson.scene.actors.flatMap((actor, index) => {
     if (metric === 'leftEnd' && !isMeasuredTrain(lesson.scene.environment, actor)) return []
-    return [{id: actor.id, label: actor.name, color: actor.color, index, dash: dashStyles[index % dashStyles.length]}]
+    return [{id: actor.id, label: actor.name, color: seriesColor(actor.color), index, dash: dashStyles[index % dashStyles.length]}]
   }), [lesson.scene.actors, lesson.scene.environment, metric])
   const points = useMemo(() => pointsForMetric(lesson.observations ?? [], metric, series, simulation.duration),
     [lesson.observations, metric, series, simulation.duration])

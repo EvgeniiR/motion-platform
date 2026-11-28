@@ -1,3 +1,4 @@
+import { seriesColor } from './seriesColor';
 import type { ProofMoment } from '../solver/evidence';
 import { resolveQuantity, sceneUnits } from '../domain/units';
 import { memo, useId, useMemo } from 'react';
@@ -16,8 +17,8 @@ type GroundProps = { environment: Environment; width: number; horizon: number; f
 const Ground = memo(function Ground({ environment, width, horizon, floor, schematic, lanes, bridge }: GroundProps) {
   const id = useId();
   if (schematic) return <g aria-hidden="true">
-    <rect width={width} height={floor} fill="#f3f4eb"/>
-    {lanes.map(y => <path key={y} d={`M0 ${y}h${width}`} stroke="#ced6c7" strokeDasharray="4 6"/>)}
+    <rect width={width} height={floor} fill="var(--plate-paper, #f3f4eb)"/>
+    {lanes.map(y => <path key={y} d={`M0 ${y}h${width}`} stroke="var(--plate-lane, #ced6c7)" strokeDasharray="4 6"/>)}
   </g>;
   const water = environment === 'river' || environment === 'lake';
   return <g aria-hidden="true">
@@ -81,10 +82,10 @@ function RailBridge({ left, right, track, floor }: { left: number; right: number
 
 const Ordinate = memo(function Ordinate({ ticks, x, y, width, unit }: { ticks: Rational[]; x: (v: Rational) => number; y: number; width: number; unit: string }) {
   return <g className="mp-plate-axis">
-    <path d={`M12 ${y}H${width-12}`} stroke="#8a9688" />
+    <path d={`M12 ${y}H${width-12}`} stroke="var(--plate-axis, #8a9688)" />
     {ticks.map((n, i) => <g key={n.toString()} transform={`translate(${x(n)} ${y})`}>
-      <path d="M0 0v7" stroke="#728477" strokeWidth="1.5"/>
-      {i < ticks.length-1 && <path d={`M${(x(ticks[i+1])-x(n))/2} 0v4`} stroke="#acb4a5"/>}
+      <path d="M0 0v7" stroke="var(--plate-axis, #728477)" strokeWidth="1.5"/>
+      {i < ticks.length-1 && <path d={`M${(x(ticks[i+1])-x(n))/2} 0v4`} stroke="var(--plate-axis, #acb4a5)"/>}
       <text y="23" textAnchor="middle">{measure(n)}</text>
     </g>)}
     <text x={width-7} y={y+23} textAnchor="end">{unit}</text>
@@ -105,22 +106,22 @@ function Traveller({ actor, at, state, lane, axis, index, length, schematic, wid
   const labelWidth = Math.min(width-12, name.length*7.6+14);
   const right = at + 31 + labelWidth <= width-4;
   const labelX = Math.max(3-at, right ? 29 : -labelWidth-29);
-  return <g style={{color:actor.color}} data-scene-actor={actor.id}>
+  return <g style={{color:schematic ? seriesColor(actor.color) : actor.color}} data-scene-actor={actor.id}>
     <g transform={`translate(${at})`} fill="currentColor">
       <path d={`M0 ${lane}V${axis}${hasLength ? `M${-span} ${lane}V${axis}` : ''}`} stroke="currentColor" strokeOpacity=".8" strokeDasharray="2 3" fill="none"/>
-      <g transform={`translate(0 ${axis})`} fill={index % 2 ? '#fbf8ec' : 'currentColor'} stroke="currentColor" strokeWidth="1.8"><MarkShape index={index}/></g>
-      {hasLength && <g transform={`translate(${-span} ${axis})`}><circle r="3" stroke="currentColor" fill="#fbf8ec"/></g>}
+      <g transform={`translate(0 ${axis})`} fill={index % 2 ? 'var(--plate-paper, #fbf8ec)' : 'currentColor'} stroke="currentColor" strokeWidth="1.8"><MarkShape index={index}/></g>
+      {hasLength && <g transform={`translate(${-span} ${axis})`}><circle r="3" stroke="currentColor" fill="var(--plate-paper, #fbf8ec)"/></g>}
     </g>
     <g transform={`translate(${at} ${lane})`} onClick={() => pick?.(actor.id)} className={pick ? 'mp-plate-pick' : undefined}>
       {hasLength ? <>
         {actor.glyph === 'train' && !schematic ? <g transform={`translate(${-span})`}><TrainBody width={span}/></g> : <path d={`M${-span} 0H0`} stroke="currentColor" strokeWidth="6"/>}
         <path d={`M${-span} -4v9M0 -4v9`} stroke="currentColor" strokeWidth="2"/>
-      </> : schematic ? <g fill="currentColor" stroke="#fff9e8" strokeWidth="1.5"><MarkShape radius={7} index={index}/></g> : <>
+      </> : schematic ? <g fill="currentColor" stroke="var(--plate-paper, #fff9e8)" strokeWidth="1.5"><MarkShape radius={7} index={index}/></g> : <>
         <ellipse cy="1" rx="23" ry="2.3" fill="#53634e" opacity=".18"/>
         <g transform={`scale(${state.rate.cmp(0) < 0 ? -.87 : .87} .87)`}><Figure glyph={actor.glyph} touring={index%2===0}/></g>
       </>}
       <g className="mp-plate-traveller-label" transform={`translate(${labelX} -20)`}>
-        <rect width={labelWidth} height="20" rx="4" fill="#f9f7e9" fillOpacity=".93" stroke="#aeb9a8" strokeWidth=".8"/>
+        <rect width={labelWidth} height="20" rx="4" fill="var(--plate-card, #f9f7e9)" fillOpacity=".93" stroke="var(--plate-axis, #aeb9a8)" strokeWidth=".8"/>
         <text x="7" y="14">{name}</text>
       </g>
       <rect x={hasLength ? -span-10 : -24} y={-40} width={hasLength ? span+20 : 48} height="48" fill="transparent"/>
@@ -186,18 +187,18 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const active = controls?.selected === mark.id || proofMark;
       const labelX = Math.max(mark.left+4,Math.min(mark.left+mark.width-4,mark.x));
       return <g key={mark.id} data-landmark-id={editing ? undefined : mark.id} data-proof-landmark={proofMark ? mark.id : undefined} className="mp-plate-mark">
-        <path d={`M${labelX} ${y+21}L${mark.x} ${y+26}V${axis-1}`} fill="none" stroke={proofMark ? '#a9502f' : '#52685b'} strokeWidth={proofMark ? 2.5 : 1} strokeDasharray={proofMark ? '5 2' : '3 4'} strokeOpacity={proofMark ? 1 : .52}/>
+        <path d={`M${labelX} ${y+21}L${mark.x} ${y+26}V${axis-1}`} fill="none" stroke={proofMark ? 'var(--plate-proof, #a9502f)' : 'var(--plate-axis, #52685b)'} strokeWidth={proofMark ? 2.5 : 1} strokeDasharray={proofMark ? '5 2' : '3 4'} strokeOpacity={proofMark ? 1 : .52}/>
         {!schematic && <path d={`M${mark.x} ${y+24}V${horizon}`} stroke="#7a7b62" strokeWidth="2.4"/>}
-        <rect x={mark.left} y={y} width={mark.width} height="21" rx="4" fill={proofMark ? '#ffead7' : active ? '#116b64' : '#fbf8ed'} fillOpacity=".96"
-          stroke={proofMark ? '#a9502f' : active ? '#116b64' : '#93a69b'} strokeWidth={active ? 2 : 1}/>
+        <rect x={mark.left} y={y} width={mark.width} height="21" rx="4" fill={proofMark ? 'var(--plate-proof-bg, #ffead7)' : active ? 'var(--plate-accent, #116b64)' : 'var(--plate-card, #fbf8ed)'} fillOpacity=".96"
+          stroke={proofMark ? 'var(--plate-proof, #a9502f)' : active ? 'var(--plate-accent, #116b64)' : 'var(--plate-axis, #93a69b)'} strokeWidth={active ? 2 : 1}/>
         {editing && mark.editable && <path data-drag-grip="" aria-hidden="true" transform={`translate(${mark.left+6} ${y+10.5})`}
-          d="M0 0h13M4-4 0 0l4 4m5-8 4 4-4 4" fill="none" stroke={proofMark ? '#a9502f' : active ? '#fff' : '#116b64'} strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"/>}
+          d="M0 0h13M4-4 0 0l4 4m5-8 4 4-4 4" fill="none" stroke={proofMark ? 'var(--plate-proof, #a9502f)' : active ? 'var(--plate-on-accent, #fff)' : 'var(--plate-accent, #116b64)'} strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"/>}
         <text x={mark.left+mark.width/2+(editing && mark.editable ? 8 : 0)} y={y+14.5} textAnchor="middle"
-          style={proofMark ? {fill:'#803a22'} : active ? {fill:'#fff'} : undefined}>{mark.display}</text><title>{mark.text}</title>
+          style={proofMark ? {fill:'var(--plate-proof-ink, #803a22)'} : active ? {fill:'var(--plate-on-accent, #fff)'} : undefined}>{mark.display}</text><title>{mark.text}</title>
       </g>;
     })}
     {current && current.cmp(0)!==0 && <g transform={`translate(${width-23} ${horizon+15})`} className="mp-plate-mark">
-      <text textAnchor="end" paintOrder="stroke" stroke="#d1e7d6" strokeWidth="3">{current.cmp(0)>0 ? 'Течение →' : '← Течение'}</text>
+      <text textAnchor="end" paintOrder="stroke" stroke="var(--plate-paper, #d1e7d6)" strokeWidth="3">{current.cmp(0)>0 ? 'Течение →' : '← Течение'}</text>
     </g>}
     {actors.map(({actor,length},i) => {
       const state = frame.actors[i];

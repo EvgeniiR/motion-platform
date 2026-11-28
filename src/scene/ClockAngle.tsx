@@ -33,11 +33,11 @@ export function ClockArc({ start, sweep }: ReturnType<typeof clockMeasurement>) 
   return <g transform={`rotate(${start})`} className="mp-clock-arc" aria-hidden="true" pointerEvents="none"
     data-testid="clock-arc" data-sweep={sweep.toString()}>
     {sweep.cmp(0) === 0
-      ? <circle cy={-radius} r="6" fill="none" stroke="#385a84" strokeWidth="2.5"/>
+      ? <circle cy={-radius} r="6" fill="none" stroke="var(--plate-angle, #385a84)" strokeWidth="2.5"/>
       : <>
         <path d={arc+'L0 0Z'} fill="#6989b4" fillOpacity=".24"/>
-        <path d={arc} fill="none" stroke="#fff9e9" strokeWidth="4.5"/>
-        <path d={arc} fill="none" stroke="#385a84" strokeWidth="2.5"/>
+        <path d={arc} fill="none" stroke="var(--plate-paper, #fff9e9)" strokeWidth="4.5"/>
+        <path d={arc} fill="none" stroke="var(--plate-angle, #385a84)" strokeWidth="2.5"/>
       </>}
   </g>
 }
