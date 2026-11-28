@@ -35,7 +35,7 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
   const [review, setReview] = useState<Review>();
   const [title, setTitle] = useState('');
   const [byline, setByline] = useState('');
-  const [link, setLink] = useState<OwnedTask>();
+  const [linkToken, setLinkToken] = useState<string>();
   const [confirmation, setConfirmation] = useState<Change>();
   const generation = useRef(0);
   const mounted = useRef(false);
@@ -54,7 +54,7 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
         previousUid.current = user?.uid;
         attempt.current = undefined;
         setReview(undefined);
-        setLink(undefined);
+        setLinkToken(undefined);
         setConfirmation(undefined);
         setStatus('');
       }
@@ -93,7 +93,7 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
 
   function startReview(mode: Review['mode']) {
     if (running.current) return;
-    setLink(undefined);
+    setLinkToken(undefined);
     setStatus('');
     setTitle(document.lesson.title);
     setByline('');
@@ -104,8 +104,10 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
     if (!account || !review || checking || running.current) {
       throw new Error('Проверьте активный сеанс аккаунта.');
     }
-    if (!title.trim()) throw new Error('Введите название задачи.');
+    const name = title.trim();
+    if (!name || [...name].length > 160) throw new Error('Введите название задачи длиной от 1 до 160 знаков.');
     const publicByline = review.mode === 'publish' ? byline.trim() || undefined : undefined;
+    if (publicByline && [...publicByline].length > 100) throw new Error('Имя автора должно содержать не более 100 знаков.');
     const key = JSON.stringify([account.uid, review.mode, publicByline, snapshot]);
     if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
     const request = generation.current;
@@ -116,8 +118,10 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
       if (request !== generation.current) throw new Error('Сеанс требует повторной проверки.');
       attempt.current = undefined;
       setReview(undefined);
-      setLink(record);
-      setStatus(review.mode === 'publish' ? 'Задача опубликована.' : 'Ссылка на копию создана.');
+      setLinkToken(record.state !== 'revoked' ? record.token : undefined);
+      if (record.state === 'revoked') setStatus('Ссылка на копию отозвана.');
+      else if (record.state === 'withdrawn') setStatus('Задача снята с публикации. Ссылка продолжит работать.');
+      else setStatus(review.mode === 'publish' ? 'Задача опубликована.' : 'Ссылка на копию создана.');
       setPage(previous => ({ items: [record, ...(previous?.items ?? []).filter(item => item.token !== record.token)], nextCursor: previous?.nextCursor ?? null }));
     } catch (failure) {
       if (isAccountChange(failure)) void verify();
@@ -148,7 +152,7 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
         : next);
       if (action) {
         setConfirmation(undefined);
-        if (action.action === 'revoke' && link?.token === action.task.token) setLink(undefined);
+        if (action.action === 'revoke' && linkToken === action.task.token) setLinkToken(undefined);
         setStatus(action.action === 'revoke' ? 'Ссылка отозвана.' : 'Задача убрана из задачника. Ссылка продолжит работать.');
       }
     } catch (failure) {
@@ -164,6 +168,8 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
     ...review.document,
     lesson: { ...review.document.lesson, title: title.trim() || review.document.lesson.title },
   }, [review, title]);
+
+  const link = page?.items.find(item => item.token === linkToken && item.state !== 'revoked');
 
   return <>
     <Dialog title="Мои ссылки и публикации" onClose={onClose} wide>
@@ -190,7 +196,7 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
                 <span className="taskbook-meta">{recordStatus(task)}{task.byline && ' · ' + task.byline}</span>
                 <div className="taskbook-actions">
                   {task.state !== 'revoked' && <button type="button" className="wb-secondary" disabled={busy}
-                    onClick={() => setLink(task)}>Показать ссылку</button>}
+                    onClick={() => setLinkToken(task.token)}>Показать ссылку</button>}
                   {task.state === 'active' && task.kind === 'copy' && <button type="button" className="wb-secondary" disabled={busy}
                     onClick={() => setConfirmation({ action: 'revoke', task })}>Отозвать ссылку</button>}
                   {task.state === 'active' && task.kind === 'task' && <button type="button" className="wb-secondary" disabled={busy}
@@ -217,11 +223,11 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
       onClose={() => setReview(undefined)} onSubmit={submit}>
       <label className="taskbook-field">
         Название задачи
-        <input required maxLength={160} value={title} onChange={event => setTitle(event.target.value)}/>
+        <input required maxLength={320} value={title} onChange={event => setTitle(event.target.value)}/>
       </label>
       {review.mode === 'publish' && <label className="taskbook-field">
         Имя автора (необязательно)
-        <input maxLength={100} value={byline} onChange={event => setByline(event.target.value)}/>
+        <input maxLength={200} value={byline} onChange={event => setByline(event.target.value)}/>
       </label>}
     </PublishPreview>}
   </>;

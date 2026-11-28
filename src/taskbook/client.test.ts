@@ -61,7 +61,7 @@ describe('publication ownership', () => {
   it('posts snapshot and requested byline with the scoped account, never a profile name', async () => {
     const send = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json(owner))
-      .mockResolvedValueOnce(Response.json({ token, createdAt }))
+      .mockResolvedValueOnce(Response.json({ token, createdAt, active: true }))
       .mockResolvedValueOnce(Response.json(owner));
     const client = createTaskbookClient(createCloudClient(send));
     await expect(client.create(owner, 'publish', requestId, snapshot, 'Автор задачника')).resolves.toMatchObject({
@@ -73,6 +73,18 @@ describe('publication ownership', () => {
     expect(new Headers(options?.headers).get('X-Expected-Account')).toBe(owner.uid);
     expect(JSON.parse(String(options?.body))).toEqual({ requestId, snapshot, byline: 'Автор задачника' });
     expect(String(options?.body)).not.toContain(owner.email);
+  });
+
+  it.each([
+    ['share', 'copy', 'revoked'],
+    ['publish', 'task', 'withdrawn'],
+  ] as const)('reconciles an exact %s replay with the current owner state', async (mode, kind, state) => {
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(owner))
+      .mockResolvedValueOnce(Response.json({ token, createdAt, active: false }))
+      .mockResolvedValueOnce(Response.json(owner));
+    const client = createTaskbookClient(createCloudClient(send));
+    await expect(client.create(owner, mode, requestId, snapshot)).resolves.toMatchObject({ token, kind, state });
   });
 
   it('does not post if the account changed, and discards a previous account’s list after a change', async () => {
