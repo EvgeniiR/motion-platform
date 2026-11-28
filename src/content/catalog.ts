@@ -219,7 +219,7 @@ export const catalog: readonly Lesson[] = [
     title: 'Время самостоятельной работы',
     parameters: [
       parameter('whole-order', 'Весь заказ', '1', 'job'),
-      { ...parameter('solo-time', 't', '10', 'h', false), domain: { min: '0', minExclusive: true } },
+      { ...parameter('solo-time', 't', '10', 'h', false), role: 'duration', domain: { min: '0', minExclusive: true } },
       parameter('extra-time', 'Разница во времени', '5', 'h'),
       parameter('together-time', 'Время совместной работы', '6', 'h'),
     ],
