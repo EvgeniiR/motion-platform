@@ -19,7 +19,7 @@ function slopeStep(problem: Problem, actor: Actor, graph: GraphSegment, start: s
   return {title:'Наклон графика · ' + actor.name + ' · ' + fmt(start) + '–' + fmt(graph.endMinutes) + ' мин',
     body:(graph.quantity === 'distance' ? 'Изменение пути' : 'Изменение координаты') + ' делим на время. ' +
       formula + ' = ' + format(slope) + ' ' + unitName(sceneUnits(scene).rate) + '. ' + direction,
-    moment:{minutes:graph.endMinutes, caption:'Конец участка графика'}}
+    moment:{minutes:q(start).add(graph.endMinutes).div(2).toString(), caption:'Движение на выбранном участке'}}
 }
 
 export function graphSpeedAnswer(problem: Problem, question: Extract<Question, {kind:'graphSpeed'}>): Solution {
