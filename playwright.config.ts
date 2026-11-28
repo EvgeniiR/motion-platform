@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { defineConfig } from '@playwright/test'
 
-const baseURL = 'http://127.0.0.1:4174/motion/'
+const port = process.env.MOTION_E2E_PORT ?? '4174'
+const baseURL = `http://127.0.0.1:${port}/motion/`
 const systemChrome = '/usr/bin/google-chrome'
 const executablePath =
   process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
@@ -17,7 +18,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'npm run dev',
+    command: `npm run dev -- --port ${port}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
   },
