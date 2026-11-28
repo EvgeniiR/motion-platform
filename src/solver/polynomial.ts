@@ -1,5 +1,6 @@
 import type { Scalar } from '../domain/model';
 import { q, Rational } from '../domain/rational';
+import { symbolFor } from './notation';
 import { Contradiction, format, type Linear, type Problem, rawParameter, Unproved } from './facts';
 
 // Coefficients are stored in ascending order, with no trailing zeros.
@@ -71,19 +72,19 @@ function radical(value: Rational): Rational {
     throw new Unproved('Дискриминант имеет иррациональный квадратный корень. Этот метод проверяет только точные рациональные корни.');
   return new Rational(a, b);
 }
-function polynomialText(p: Poly): string {
+function polynomialText(p: Poly, symbol: string): string {
   const terms: string[] = [];
   for (let i = p.length - 1; i >= 0; i--) {
     const c = p[i];
     if (c.cmp(0) === 0) continue;
-    const sign = c.cmp(0) < 0 ? '−' : terms.length ? '+' : '';
+    const sign = c.cmp(0) < 0 ? (terms.length ? ' − ' : '−') : terms.length ? ' + ' : '';
     const magnitude = c.abs().cmp(1) === 0 && i > 0 ? '' : format(c.abs());
-    terms.push(sign + magnitude + (i === 2 ? 'x²' : i === 1 ? 'x' : ''));
+    terms.push(sign + magnitude + (i === 2 ? symbol + '²' : i === 1 ? symbol : ''));
   }
-  return terms.join(' ') || '0';
+  return terms.join('') || '0';
 }
 
-export interface RootSet { id: string; roots: Rational[]; explanation: string }
+export interface RootSet { id: string; symbol: string; roots: Rational[]; explanation: string }
 export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): RootSet | undefined {
   let variable: string | undefined;
   function fromLinear(expression: Linear): Fraction {
@@ -106,16 +107,20 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   if (p.length > 3 || !variable) throw new Unproved('После упрощения степень уравнения выше второй.');
   // Make the leading coefficient positive and reduce the equation to a monic polynomial.
   const normalized = p.map(value => value.div(p[p.length - 1]));
-  const text = polynomialText(normalized) + ' = 0.';
-  if (p.length === 2) return { id: variable, roots: [normalized[0].mul(-1)], explanation: text };
+  const symbol = symbolFor(problem.parameters.find(p => p.id === variable)!);
+  const text = polynomialText(normalized, symbol) + ' = 0.';
+  if (p.length === 2) return { id: variable, symbol, roots: [normalized[0].mul(-1)], explanation: text };
   const [c, b] = normalized;
   const d = b.mul(b).sub(c.mul(4));
-  const discriminant = text + ' Дискриминант D = (' + format(b) + ')² − 4 × (' + format(c) + ') = ' + format(d) + '.';
+  const factor = (n: Rational, squared = false) => {
+    const value = format(n).replace(/^-/, '−');
+    return n.cmp(0) < 0 || (squared && value.includes('/')) ? '(' + value + ')' : value;
+  };
+  const discriminant = text + ' Дискриминант D = ' + factor(b, true) + '² − 4·' + factor(c) + ' = ' + format(d) + '.';
   if (d.cmp(0) < 0) throw new Contradiction(discriminant + ' Действительных корней нет.');
   const sqrt = radical(d);
   const x1 = b.mul(-1).add(sqrt).div(2);
   const x2 = b.mul(-1).sub(sqrt).div(2);
   const roots = x1.cmp(x2) === 0 ? [x1] : [x1, x2];
-  return { id: variable, roots, explanation: discriminant + ' По формуле x = (−b ± √D) / 2 получаем ' + roots.map(format).join(' и ') + '.' };
+  return { id: variable, symbol, roots, explanation: discriminant + ' По формуле корней ' + symbol + ' = (' + format(b.mul(-1)) + ' ± ' + format(sqrt) + ')/2. Получаем ' + roots.map(format).join(' и ') + '.' };
 }
-

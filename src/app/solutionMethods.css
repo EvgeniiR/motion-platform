@@ -1,6 +1,6 @@
 .ms-methods { min-width: 0; font-variant-numeric: tabular-nums; }
 .ms-switch { display: flex; flex-wrap: wrap; gap: 3px; margin: 12px 0; }
-.ms-switch button, .ms-seek { padding: 6px 10px; min-height: 44px; color: #315650; font: inherit; font-weight: 600; font-size: 13px; border: 1px solid #cad9cf; border-radius: 6px; background: #fff; cursor: pointer; }
+.ms-switch button { padding: 6px 10px; min-height: 44px; color: #315650; font: inherit; font-weight: 600; font-size: 13px; border: 1px solid #cad9cf; border-radius: 6px; background: #fff; cursor: pointer; }
 .ms-switch button[aria-pressed=true] { color: #fff; background: #116b64; border-color: #116b64; }
 .ms-table-scroll { max-width: 100%; overflow-x: auto; }
 .ms-table-scroll table { width: 100%; border-collapse: collapse; text-align: right; font-size: 13px; }
@@ -21,4 +21,11 @@
 .ms-lines .ms-goal-line { border-top: 2px dashed #75461d; }
 .ms-equations { display: grid; gap: 4px; background: #fff; padding: 10px; border-radius: 5px; font-size: 14px; }
 .ms-equations span { font-size: 12px; color: #4a6458; }
-@media (pointer: coarse) { .ms-switch button, .ms-seek, .ms-table-scroll th button { min-height: 48px; } }
+@media (pointer: coarse) { .ms-switch button, .ms-table-scroll th button { min-height: 48px; } }
+.ms-value-label { font: 600 11px system-ui,sans-serif; fill: #243f37; stroke: #edf4ec; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
+.ms-knots { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 12px; }
+.ms-knots > * { flex: 1 0 min(126px,100%); display: grid; align-content: center; gap: 3px; padding: 6px 8px; text-align: left; color: #31544c; font: inherit; border: 1px solid #cad9cf; border-radius: 5px; background: #fff; }
+.ms-knots button { min-height: 48px; cursor: pointer; }
+.ms-knots button:hover { background: #f6fbf6; border-color: #90b0a1; }
+.ms-knots strong { font-size: 11px; color: #456557; }
+.ms-knots span { font-size: 13px; }
