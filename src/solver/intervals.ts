@@ -45,8 +45,12 @@ export function premises(problem: Problem): Premises {
   const marks = new Map(scene.landmarks.map(mark => [mark.id, mark]));
   let actors = new Map<string, Motion>();
   for (const actor of scene.actors) {
-    if (actor.length !== undefined && read(actor.length, units.quantity).exact().cmp(0) <= 0)
-      throw new Contradiction('Длина участника должна быть положительной.');
+    if (actor.length !== undefined) {
+      const length = read(actor.length, units.quantity);
+      // Keep an unknown length affine until the readings establish it. Concrete
+      // candidates must still satisfy the model's positive length constraint.
+      if (!length.terms.size && length.constant.cmp(0) <= 0) throw new Contradiction('Длина участника должна быть положительной.');
+    }
     actors.set(actor.id, { actor, next: 0, rate: number(0), position: read(actor.initial, units.quantity), distance: q(0) });
   }
   let now = q(0);

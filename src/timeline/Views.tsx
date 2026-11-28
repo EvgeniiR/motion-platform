@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
+import { isMeasuredTrain } from '../domain/train'
 import { isAccumulation, isCyclic, type Lesson, type Observation as GivenObservation } from '../domain/model'
 import ObservationEditor from '../observations/ObservationEditor'
 import type { Frame, Simulation } from '../domain/simulation'
@@ -13,7 +14,7 @@ import './views.css'
 
 export interface Observation {
   time: string
-  quantity: 'position' | 'distance' | 'rate' | 'stock'
+  quantity: GivenObservation['quantity']['kind'] | 'rate'
   actorId?: string
   value: string
   unit: string
@@ -35,11 +36,14 @@ function metricLabel(metric: Metric, lesson: Lesson): string {
   if (metric === 'stock') return lesson.scene.environment === 'work' ? 'Выполненная работа' : 'Объём'
   if (metric === 'rate') return isAccumulation(lesson.scene.environment) ? 'Производительность' : 'Скорость'
   if (metric === 'distance') return 'Путь'
+  if (metric === 'leftEnd') return 'Левый конец поезда'
+  if (lesson.scene.actors.length && lesson.scene.actors.every(actor => isMeasuredTrain(lesson.scene.environment, actor))) return 'Правый конец поезда'
   return isCyclic(lesson.scene.environment) ? 'Развёрнутая координата' : 'Координата'
 }
 function seriesValue(frame: Frame, metric: Metric, series: Series): Rational {
   if (metric === 'stock') return frame.stock!
-  return frame.actors[series.index][metric]
+  // leftEnd series contain only compiled, measured trains.
+  return frame.actors[series.index][metric]!
 }
 function metricUnit(metric: Metric, lesson: Lesson): string {
   const units = sceneUnits(lesson.scene)
@@ -240,24 +244,27 @@ export default function Views(props: Props) {
 
 function MeasurementView({lesson, simulation, mode, frame, onSeek, onRecord, onObservationsChange, showMeasurements = true}: Props) {
   const hasStock = isAccumulation(lesson.scene.environment)
-  const initialMetric = hasStock ? 'stock' : 'position'
+  const hasTrain = lesson.scene.actors.some(actor => isMeasuredTrain(lesson.scene.environment, actor))
+  const initialMetric: Metric = hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
   const [selectedMetric, setMetric] = useState<Metric>(initialMetric)
-  const metric = !showMeasurements && selectedMetric === 'rate' ? initialMetric : selectedMetric
   const [selectedId, setSelectedId] = useState<string>()
   const metrics: Metric[] = hasStock ? ['stock'] : ['position','distance']
+  if (hasTrain) metrics.push('leftEnd')
   if (showMeasurements) metrics.push('rate')
+  const metric = metrics.includes(selectedMetric) ? selectedMetric : initialMetric
   const series = useMemo<Series[]>(() => metric === 'stock' ? [{
     id: 'stock', label: lesson.scene.environment === 'tank' ? 'В баке' : 'Общий результат', index: -1, color: '#116b64',
-  }] : lesson.scene.actors.map((actor, index) => ({
-    id: actor.id, label: actor.name, color: actor.color, index, dash: dashStyles[index % dashStyles.length],
-  })), [lesson.scene.actors, lesson.scene.environment, metric])
+  }] : lesson.scene.actors.flatMap((actor, index) => {
+    if (metric === 'leftEnd' && !isMeasuredTrain(lesson.scene.environment, actor)) return []
+    return [{id: actor.id, label: actor.name, color: actor.color, index, dash: dashStyles[index % dashStyles.length]}]
+  }), [lesson.scene.actors, lesson.scene.environment, metric])
   const points = useMemo(() => pointsForMetric(lesson.observations ?? [], metric, series, simulation.duration),
     [lesson.observations, metric, series, simulation.duration])
   const selected = series.find(s => s.id === selectedId) ?? series[0]
   const unit = metricUnit(metric, lesson)
-  const seed: Omit<GivenObservation,'id'> | undefined = showMeasurements && selected && metric !== 'rate' ? {
+  const seed: Omit<GivenObservation,'id'> | undefined = selected && metric !== 'rate' ? {
     quantity: metric === 'stock' ? {kind: 'stock'} : {kind: metric, actorId: selected.id},
-    minutes: frame.time.toString(), value: seriesValue(frame, metric, selected).toString(),
+    minutes: frame.time.toString(), value: showMeasurements ? seriesValue(frame, metric, selected).toString() : '',
   } : undefined
   function record() {
     if (!showMeasurements || !selected || !onRecord) return

@@ -14,6 +14,7 @@ const messages = {
   passageMarks: ['Select two distinct positions or the same mark for a post', 'Выберите разные координаты или одну и ту же отметку для столба'],
   bridge: ['A rail bridge needs one start and one end at increasing coordinates', 'Для моста нужны две разные границы в порядке возрастания координат'],
   medium: ['Invalid value for the chosen environment', 'Значение не подходит для этой среды'],
+  trainEnd: ['A left-end observation requires a rail train with a length', 'Для измерения левого конца нужен поезд с заданной длиной на железной дороге'],
   missed: ['The start condition was passed before this stage became active', 'Условие старта пройдено до начала этапа'],
   simultaneous: ['Incompatible rates for one actor at the same instant', 'В один момент участнику назначены разные скорости'],
   outside: ['Time outside the scene duration', 'Время за пределами шкалы сцены'],

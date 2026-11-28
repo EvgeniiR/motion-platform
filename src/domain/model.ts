@@ -62,7 +62,7 @@ export type Question =
   | {kind: 'firstCoincidence'; firstId: string; secondId: string; afterMinutes: Scalar; ordinal?: number; separation?: Scalar}
 export interface Observation {
   id: string
-  quantity: {kind: 'position' | 'distance'; actorId: string} | {kind: 'stock'}
+  quantity: {kind: 'position' | 'distance' | 'leftEnd'; actorId: string} | {kind: 'stock'}
   minutes: string
   value: string
 }

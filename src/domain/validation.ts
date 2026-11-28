@@ -1,3 +1,4 @@
+import { isMeasuredTrain } from './train'
 import { DomainError, type DomainErrorCode } from './errors'
 import { environments, glyphs, isAccumulation, type Lesson, type Parameter, type Scalar } from './model'
 import { meetingOrdinal, checkMeetingSeparation } from './meeting'
@@ -204,11 +205,12 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       const observation = record(item, 'observation')
       const id = unique(observation.id, 'observation.id', observationIds)
       const quantity = record(observation.quantity, id + '.quantity')
-      const kind = oneOf(quantity.kind, ['position', 'distance', 'stock'], id + '.quantity.kind')
+      const kind = oneOf(quantity.kind, ['position', 'distance', 'leftEnd', 'stock'], id + '.quantity.kind')
       if (kind === 'stock') {
         if (!isAccumulation(env)) fail('medium', id + '.stock')
       } else {
         reference(quantity.actorId, id + '.actorId', actorIds)
+        if (kind === 'leftEnd' && !isMeasuredTrain(env, actors.find(actor => actor.id === quantity.actorId))) fail('trainEnd', id)
       }
       const minutes = literal(observation.minutes, id + '.minutes')
       if (minutes.cmp(0) < 0 || minutes.cmp(duration) > 0) fail('outside', id + '.minutes')

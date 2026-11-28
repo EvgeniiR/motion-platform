@@ -1,7 +1,9 @@
+import { isMeasuredTrain, trainLeftEnd } from '../domain/train'
+import { sceneUnits } from '../domain/units'
 import type { Observation } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { at, label, stockAt } from '../solver/answers'
-import { Contradiction, format, Linear, number, type Problem, type Step, unitName, Unproved } from '../solver/facts'
+import { Contradiction, format, Linear, number, reader, type Problem, type Step, unitName, Unproved } from '../solver/facts'
 import { premises, type Premises } from '../solver/intervals'
 
 export function substitute(expression: Linear, bindings: ReadonlyMap<string, Linear>) {
@@ -43,6 +45,9 @@ function readingName(reading: Observation, problem: Problem) {
   }
   const actor = problem.scene.actors.find(item => item.id === quantity.actorId)
   if (!actor) throw new Contradiction('Измерение ссылается на отсутствующего участника.')
+  if (isMeasuredTrain(problem.scene.environment, actor) && (quantity.kind === 'leftEnd' || quantity.kind === 'position')) {
+    return (quantity.kind === 'leftEnd' ? 'Левый' : 'Правый') + ' конец поезда «' + actor.name + '» ' + time
+  }
   return (quantity.kind === 'distance' ? 'Путь' : 'Координата') + ' участника «' + actor.name + '» ' + time
 }
 
@@ -60,10 +65,48 @@ function valueAt(problem: Problem, proof: Premises, reading: Observation, time: 
   if (!motion) throw new Contradiction('В измерении указан отсутствующий участник.')
   const elapsed = time.sub(interval.start)
   if (quantity.kind === 'position') return at(motion, elapsed, proof)
+  if (quantity.kind === 'leftEnd') {
+    if (!isMeasuredTrain(problem.scene.environment, motion.actor)) throw new Contradiction('Для координаты левого конца нужны поезд и его длина.')
+    const length = reader(problem)(motion.actor.length, sceneUnits(problem.scene).quantity)
+    return trainLeftEnd(at(motion, elapsed, proof), length)
+  }
   if (motion.distance === undefined || (elapsed.cmp(0) !== 0 && motion.rate.terms.size)) {
     throw new Unproved('Для измерения пути нужно установить модуль скорости на каждом пройденном участке.')
   }
   return number(motion.distance.add(motion.rate.constant.abs().mul(elapsed).div(proof.period)))
+}
+
+/** Build the endpoint subtraction from the same proven stage expressions as the observation equation. */
+function trainLengthStep(problem: Problem, proof: Premises, reading: Observation, time: Rational): Step | undefined {
+  if (reading.quantity.kind !== 'leftEnd') return
+  const actorId = reading.quantity.actorId
+  const unit = unitName(problem.scene.unit)
+  const explanation: string[] = []
+  for (const interval of proof.intervals) {
+    const motion = interval.actors.get(actorId)!
+    const end = interval.end && interval.end.cmp(time) < 0 ? interval.end : time
+    const elapsed = end.sub(interval.start)
+    const right = at(motion, elapsed, proof)
+    if (elapsed.cmp(0) > 0 && !right.terms.size) {
+      if (!motion.position.terms.size && !motion.rate.terms.size) {
+        const perMinute = motion.rate.constant.div(proof.period)
+        explanation.push('От ' + format(interval.start) + ' до ' + format(end) + ' мин скорость равна '
+          + format(perMinute) + ' ' + unit + '/мин. Координата правого конца: ' + format(motion.position.constant)
+          + ' + (' + format(perMinute) + ') × ' + format(elapsed) + ' = ' + format(right.constant) + ' ' + unit + '.')
+      } else {
+        explanation.push('В момент ' + format(end) + ' мин координата правого конца равна ('
+          + label(motion.position, problem) + ') + (' + label(motion.rate, problem) + ') × '
+          + format(elapsed.div(proof.period)) + ' = ' + format(right.constant) + ' ' + unit + '.')
+      }
+    }
+    if (end.cmp(time) !== 0) continue
+    if (right.terms.size) return
+    const left = q(reading.value)
+    explanation.push('Из координаты правого конца вычитаем данную координату левого конца. Длина поезда равна '
+      + format(right.constant) + ' − ' + (left.cmp(0) < 0 ? '(' + format(left) + ')' : format(left))
+      + ' = ' + format(right.constant.sub(left)) + ' ' + unit + '.')
+    return {title: 'Длина по координатам концов', body: explanation.join(' ')}
+  }
 }
 
 function checkTimes(problem: Problem, observations: Observation[]) {
@@ -134,8 +177,10 @@ export function reduceObservations(problem: Problem): Problem {
         continue
       }
       impose(expression.minus(number(value)), bindings, description)
-      steps.push({ title: 'Измерение в условии',
-        body: description + '. Подставляем время в закон этапа. '
+      const lengthStep = trainLengthStep(projected, proof, reading, q(reading.minutes))
+      if (lengthStep) steps.push(lengthStep)
+      else steps.push({ title: 'Измерение в условии',
+        body: description + (reading.quantity.kind === 'leftEnd' ? '. Из координаты правого конца вычитаем длину поезда. ' : '. Подставляем время в закон этапа. ')
           + label(expression, problem) + ' = ' + format(value) + ' ' + unitName(problem.scene.unit) + '.' })
     }
     if (limitation && previousRank === bindings.size) throw limitation

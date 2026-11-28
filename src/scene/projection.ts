@@ -1,5 +1,6 @@
 import { resolveQuantity } from '../domain/units';
 import { type Lesson } from '../domain/model';
+import { trainLeftEnd } from '../domain/train';
 import { q, type Rational } from '../domain/rational';
 import type { Simulation } from '../domain/simulation';
 
@@ -18,7 +19,7 @@ export function routeBounds(lesson: Lesson, simulation: Simulation) {
     for (const actor of simulation.stateAt(time).actors) {
       include(actor.position);
       const length = lengths.get(actor.id);
-      if (length) include(actor.position.sub(length));
+      if (length) include(trainLeftEnd(actor.position, length));
     }
   }
   return { left, right };

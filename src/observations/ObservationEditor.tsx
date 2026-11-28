@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { isMeasuredTrain } from '../domain/train'
 import { isAccumulation, isCyclic, type Lesson, type Observation } from '../domain/model'
 import { q } from '../domain/rational'
 import { exact } from '../timeline/labels'
@@ -25,15 +26,20 @@ function describeQuantity(quantity: Quantity, lesson: Lesson) {
     return lesson.scene.environment === 'tank' ? 'Объём воды' : 'Выполненная работа'
   }
   const actor = lesson.scene.actors.find(item => item.id === quantity.actorId)
-  const metric = quantity.kind === 'distance' ? 'Путь'
+  const metric = quantity.kind === 'leftEnd' ? 'Левый конец поезда'
+    : quantity.kind === 'position' && isMeasuredTrain(lesson.scene.environment, actor) ? 'Правый конец поезда'
+    : quantity.kind === 'distance' ? 'Путь'
     : isCyclic(lesson.scene.environment) ? 'Развёрнутая координата' : 'Координата'
   return metric + ' · ' + (actor?.name ?? quantity.actorId)
 }
 
 function quantityOptions(lesson: Lesson): Quantity[] {
   if (isAccumulation(lesson.scene.environment)) return [{ kind: 'stock' }]
-  return lesson.scene.actors.flatMap(actor =>
-    (['position', 'distance'] as const).map(kind => ({ kind, actorId: actor.id })))
+  return lesson.scene.actors.flatMap(actor => {
+    const choices: Quantity[] = [{kind:'position',actorId:actor.id},{kind:'distance',actorId:actor.id}]
+    if (isMeasuredTrain(lesson.scene.environment, actor)) choices.push({kind:'leftEnd',actorId:actor.id})
+    return choices
+  })
 }
 
 export default function ObservationEditor({ lesson, mode, seed, onChange }: Props) {

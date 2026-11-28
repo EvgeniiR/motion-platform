@@ -2,12 +2,13 @@ import { DomainError } from './errors'
 import { isAccumulation, isCyclic, minutesPerPeriod, shoreRate, type Lesson, type Scalar } from './model'
 import { q, type Rational, type RationalInput } from './rational'
 import { resolveQuantity, sceneUnits } from './units'
+import { isMeasuredTrain, trainLeftEnd } from './train'
 import { validateLesson } from './validation'
 
 export { resolveScalar } from './model'
 
 export interface SceneEvent {id: string; time: Rational; actorId: string; stageId: string}
-export interface ActorFrame {id: string; position: Rational; distance: Rational; rate: Rational}
+export interface ActorFrame {id: string; position: Rational; distance: Rational; rate: Rational; leftEnd?: Rational}
 export interface Frame {time: Rational; actors: ActorFrame[]; stock?: Rational}
 export interface Simulation {
   duration: Rational
@@ -110,6 +111,7 @@ export function compileScene(lesson: Lesson): Simulation {
           id: actor.id,
           rate: actor.rate,
           position: actor.position.add(change),
+          ...(actor.leftEnd === undefined ? {} : {leftEnd: actor.leftEnd.add(change)}),
           distance: actor.distance.add(change.abs()),
         }
       }),
@@ -123,7 +125,12 @@ export function compileScene(lesson: Lesson): Simulation {
 
   const initial: Frame = {
     time: zero,
-    actors: scene.actors.map(actor => ({id: actor.id, position: value(actor.initial, units.quantity), distance: zero, rate: zero})),
+    actors: scene.actors.map(actor => {
+      const position = value(actor.initial, units.quantity)
+      const frame: ActorFrame = {id: actor.id, position, distance: zero, rate: zero}
+      if (isMeasuredTrain(scene.environment, actor)) frame.leftEnd = trainLeftEnd(position, value(actor.length, units.quantity))
+      return frame
+    }),
   }
   if (sharedStock) initial.stock = value(scene.initialStock ?? '0', units.quantity)
   let active = segment(initial)
