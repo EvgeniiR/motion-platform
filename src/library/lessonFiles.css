@@ -57,3 +57,14 @@
   opacity: .6;
   cursor: wait;
 }
+
+@media (max-width: 640px) {
+  .lesson-file-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .lesson-library .lesson-file-actions > button {
+    justify-content: center;
+  }
+}
