@@ -457,7 +457,7 @@ export const catalog: readonly Lesson[] = [
     parameters: [
       parameter('still-water', 'Собственная скорость катера', '9', 'km/h'),
       parameter('current', 'Скорость течения', '3', 'km/h'),
-      parameter('restart', 'Отправление обратно', '75', 'min'),
+      {...parameter('dwell', 'Стоянка у острова', '15', 'min'), role:'duration'},
     ],
     scene: {
       environment: 'river', unit: 'km', period: 'hour', extent: '12', duration: '195', current: ref('current'),
@@ -467,7 +467,7 @@ export const catalog: readonly Lesson[] = [
         stages: [
           { id: 'outward', start: time(), rate: ref('still-water') },
           { id: 'moored', start: {kind: 'reaches', actorId: 'boat', markId: 'island'}, rate: '0', docked: true },
-          { id: 'inward', start: time(ref('restart')), rate: negative(ref('still-water')) },
+          { id: 'inward', start: {kind:'afterPrevious', minutes:ref('dwell')}, rate: negative(ref('still-water')) },
         ],
       }],
     },

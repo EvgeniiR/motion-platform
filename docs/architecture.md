@@ -19,7 +19,12 @@ exposes exact stage events, knots and random access to frame state in minutes. S
 coordinates and accumulation. Magnitudes feed distance travelled. Water rates are relative to
 the medium until converted to signed shore rates. Cyclic coordinates stay unwrapped in the
 model. Tank saturation starts a new interval so a graph follows the physical stock. A conditional
-stage remains inactive when the watched actor never reaches its target.
+stage remains inactive when the watched actor never reaches its target. An `afterPrevious`
+start measures a nonnegative duration from the preceding stage of the same actor. Both
+the simulator and the proof intervals keep this anchor when another actor switches. A
+zero duration orders the two events at one instant, with the successor's rate applying
+from that instant. A relative first stage is invalid. If its predecessor is never reached,
+the successor stays inactive. A river stop uses the existing docked state for zero shore speed.
 
 The editor validates and compiles the changed lesson before installing it in the live workspace.
 Scene settings keep one lesson draft across sections. Editing a linked field writes the named

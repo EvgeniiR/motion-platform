@@ -26,6 +26,7 @@ export interface Simulation {
 
 type RuleStart =
   | {kind: 'time'; time: Rational}
+  | {kind: 'afterPrevious'; minutes: Rational}
   | {kind: 'distance'; actor: number; target: Rational}
   | {kind: 'reaches'; actor: number; target: Rational}
 interface Rule {id: string; start: RuleStart; rate: Rational}
@@ -41,8 +42,9 @@ function bounded(value: Rational, maximum: Rational): Rational {
 /** Return the first instant of occupancy while this trigger is armed. Remaining
  * candidates are recalculated whenever another rule changes a velocity.
  */
-function candidate(rule: Rule, frame: Frame, period: number, circumference?: Rational): Rational | undefined {
+function candidate(rule: Rule, frame: Frame, period: number, previous: SceneEvent | undefined, circumference?: Rational): Rational | undefined {
   const trigger = rule.start
+  if (trigger.kind === 'afterPrevious') return previous?.time.add(trigger.minutes)
   if (trigger.kind === 'time') {
     if (trigger.time.cmp(frame.time) < 0) throw new DomainError('missed', rule.id)
     return trigger.time
@@ -89,6 +91,7 @@ export function compileScene(lesson: Lesson): Simulation {
     const trigger = stage.start
     let start: RuleStart
     if (trigger.kind === 'time') start = { kind: 'time', time: value(trigger.minutes, units.time) }
+    else if (trigger.kind === 'afterPrevious') start = {kind:'afterPrevious', minutes:value(trigger.minutes, units.time)}
     else {
       const ref = actorIndex.get(trigger.actorId)!
       start = trigger.kind === 'distance'
@@ -149,7 +152,7 @@ export function compileScene(lesson: Lesson): Simulation {
     for (let i = 0; i < rules.length; i++) {
       const rule = rules[i][next[i]]
       if (!rule) continue
-      const time = candidate(rule, active.frame, period, circumference)
+      const time = candidate(rule, active.frame, period, lastSwitch[i], circumference)
       if (!time || (earliest && time.cmp(earliest) > 0)) continue
       if (!earliest || time.cmp(earliest) < 0) {
         earliest = time
@@ -164,7 +167,7 @@ export function compileScene(lesson: Lesson): Simulation {
     for (const i of batch) {
       const rule = rules[i][next[i]++]
       const previous = lastSwitch[i]
-      if (previous && previous.time.cmp(earliest) === 0 && frame.actors[i].rate.cmp(rule.rate) !== 0) {
+      if (rule.start.kind !== 'afterPrevious' && previous && previous.time.cmp(earliest) === 0 && frame.actors[i].rate.cmp(rule.rate) !== 0) {
         throw new DomainError('simultaneous', previous.stageId + ', ' + rule.id)
       }
       frame.actors[i].rate = rule.rate
