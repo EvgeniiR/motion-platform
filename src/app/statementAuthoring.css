@@ -1,0 +1,44 @@
+.sa-origin {
+  margin: 14px 0; padding: 10px 12px; border-left: 3px solid #a5814e;
+  border-radius: 0 6px 6px 0; background: #f5f1e7;
+}
+.sa-origin strong { color: #654923; font-size: 13px; }
+.sa-origin p { margin: 3px 0 0; color: #5f594a; font-size: 13px; line-height: 1.45; }
+.sa-origin .wb-text { min-height: 36px; padding-inline: 0; }
+.sa-reading, .sa-editor { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sa-chip {
+  color: #0c5a54; background: #e2f1e8; border-bottom: 1px solid #93baaa; border-radius: 4px;
+  box-decoration-break: clone; -webkit-box-decoration-break: clone; padding-inline: .16em;
+}
+.sa-chip[data-status="unknown"] { background: #f1ece1; color: #645032; border-bottom-style: dashed; }
+.sa-chip[data-status="missing"] { background: #f9ebe3; color: #89391f; border-bottom: 2px dashed #b76d48; }
+.sa-dialog-body { min-height: 0; }
+.sa-editor-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 7px; }
+.sa-editor-top > span { font-size: 12px; color: var(--muted); }
+.sa-editor {
+  white-space: break-spaces; min-height: 125px; max-height: min(38dvh,360px); overflow: auto;
+  border: 1px solid #aabbb3; background: white; padding: 13px 14px; border-radius: 8px;
+  line-height: 1.65; font-size: 16px; color: var(--ink); caret-color: var(--teal);
+}
+.sa-editor:focus-visible, .sa-editor-chip:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.sa-editor-chip { cursor: pointer; padding-block: 2px; }
+.sa-editor-chip[aria-pressed="true"] { outline: 2px solid var(--teal); }
+.sa-insert {
+  display: flex; align-items: end; flex-wrap: wrap; gap: 8px 10px; margin: 12px 0;
+  padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: #f3f6ef;
+}
+.sa-insert > label { display: grid; gap: 4px; min-width: 0; flex: 1 1 220px; font-size: 13px; font-weight: 650; }
+.sa-insert select { width: 100%; min-height: 43px; padding: 7px; border: 1px solid #b6c4ba; border-radius: 6px; background: var(--surface); }
+.sa-insert p { flex: 1 0 100%; margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.sa-insert .sa-selected { color: var(--ink); }
+.sa-insert-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.sa-restore { padding-inline: 0; }
+@media (max-width: 600px) {
+  .sa-dialog-body { padding: 14px; }
+  .sa-insert { padding: 10px; }
+  .sa-editor { max-height: 36dvh; padding: 10px; }
+}
+@media (pointer: coarse) {
+  .sa-insert select { min-height: 48px; }
+  .sa-editor-chip { display: inline-block; min-width: 48px; min-height: 48px; line-height: 44px; padding-inline: 5px; text-align: center; }
+}
