@@ -1,7 +1,8 @@
-import type { Parameter } from '../domain/model';
+import type { Lesson, Parameter } from '../domain/model';
 import { q, type Rational } from '../domain/rational';
 import { validateLesson } from '../domain/validation';
 import { reduceObservations } from '../observations/equations';
+import { checkEventFacts } from './eventChecks';
 import { type Problem, Unproved } from './facts';
 import { premises } from './intervals';
 import { checkRelations } from './relations';
@@ -9,13 +10,16 @@ import { checkRelations } from './relations';
 /** Establish existence by checking a complete, proposed assignment against the
  * original lesson and its physical process. No stored illustration is used. */
 export function checkedInstance(problem: Problem) {
-  validateLesson({
+  const lesson: Lesson = {
     ...problem, id: 'proof', title: 'Proof',
     parameters: problem.parameters.map(p => ({ ...p, value: p.value!.toString(), given: true })),
-  });
+  };
+  validateLesson(lesson);
   const checks = checkRelations(problem);
   const reduced = reduceObservations(problem);
-  return { checks, reduced, proof: premises(reduced) };
+  const proof = premises(reduced);
+  checks.push(...checkEventFacts(lesson, proof));
+  return { checks, reduced, proof };
 }
 
 function trialValue(d: Parameter['domain'], trial: number): Rational {

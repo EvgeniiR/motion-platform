@@ -4,6 +4,7 @@ import { compileScene } from '../domain/simulation'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { describeDomainError, DomainError, validateLesson } from '../domain/validation'
 import { Choice, Field, QuantityContext, ScalarField, TextField } from './Fields'
+import { elapsedLabel, timedStopStages } from './timedStop'
 import { ClockStartField } from './ClockFields'
 import { defaultGlyph, environmentLabels, glyphLabels, newId } from './labels'
 import { QuestionFields } from './QuestionFields'
@@ -23,7 +24,7 @@ const defaults: Record<Environment, [string, 'hour' | 'minute', string]> = {
   ring:['km','hour','1'], clock:['deg','minute','360'], work:['job','hour','1'], tank:['L','minute','60'],
 }
 const triggerNames: Record<Trigger['kind'], string> = {
-  time: 'В заданный момент', reaches: 'При достижении отметки', distance: 'После пройденного пути',
+  afterPrevious: 'По длительности предыдущего этапа', time: 'В заданный момент', reaches: 'При достижении отметки', distance: 'После пройденного пути',
 }
 function actorChoices(lesson: Lesson): [string, string][] {
   return lesson.scene.actors.map(a => [a.id, a.name])
@@ -110,6 +111,13 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
     editActor(a => a.stages.push({id, start:{kind:'time', minutes:''}, rate:stopped ? '0' : '', ...(stopped && water ? {docked:true} : {})}))
     navigate({section:'Участники', actor:actor.id, path:id + '.minutes'})
   }
+  function addTimedStop() {
+    const previous = actor.stages.at(-1)
+    if (!previous) return
+    const [stop, resume] = timedStopStages(previous, scene.environment)
+    editActor(a => a.stages.push(stop, resume))
+    navigate({section:'Участники', actor:actor.id, path:stop.id + '.start'})
+  }
   function addActor() {
     const id = newId('actor')
     update(next => next.scene.actors.push({ id, name: actorNoun + ' ' + (scene.actors.length + 1),
@@ -187,12 +195,13 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
               const tr = s.start
               return <fieldset key={s.id} className="wb-group"><legend>Этап {i+1}</legend>
                 <div className="wb-fields">
-                  <Choice path={s.id + '.start'} label="Начало этапа" value={tr.kind} options={Object.entries(triggerNames)} set={v => {
+                  <Choice path={s.id + '.start'} label="Начало этапа" value={tr.kind} options={Object.entries(triggerNames).filter(([kind]) => i > 0 || kind !== 'afterPrevious')} set={v => {
                     if (v === 'time') changeTrigger({ kind: 'time', minutes: '0' })
+                    else if (v === 'afterPrevious') changeTrigger({kind:'afterPrevious', minutes:'5'})
                     else if (v === 'distance') changeTrigger({ kind: 'distance', actorId: actor.id, distance: '1' })
                     else changeTrigger({ kind: 'reaches', actorId: actor.id, markId: scene.landmarks[0]?.id ?? '' })
                   }} />
-                  {tr.kind === 'time' ? scalar(s.id + '.minutes', 'Время начала, мин', tr.minutes, units.time, v => changeTrigger({ ...tr, minutes:v })) :
+                  {tr.kind === 'time' || tr.kind === 'afterPrevious' ? scalar(s.id + '.minutes', tr.kind === 'time' ? 'Время начала, мин' : elapsedLabel(actor.stages[i-1], scene.environment), tr.minutes, units.time, v => changeTrigger({ ...tr, minutes:v })) :
                     <Choice path={s.id + '.actorId'} label="Чьё движение отслеживать" value={tr.actorId} options={choices} set={v => changeTrigger({ ...tr, actorId:v })} />}
                   {tr.kind === 'reaches' && <Choice path={s.id + '.markId'} label="Отметка" value={tr.markId} options={scene.landmarks.map(m => [m.id,m.label])} set={v => changeTrigger({ ...tr, markId:v })}/>}
                   {tr.kind === 'distance' && scalar(s.id + '.distance', 'Пройденный путь', tr.distance, units.quantity, v => changeTrigger({ ...tr, distance:v }))}
@@ -204,6 +213,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
             })}
             <div className="wb-actions"><button type="button" className="wb-secondary" onClick={() => addStage(false)}><Icon name="plus"/>Добавить этап</button>
               <button type="button" className="wb-secondary" onClick={() => addStage(true)}>Добавить остановку</button>
+              {actor.stages.length > 0 && <button type="button" className="wb-secondary" onClick={addTimedStop}>{stock ? 'Перерыв на время' : 'Остановка на время'}</button>}
               <button type="button" className="wb-text" onClick={() => update(n => { n.scene.actors=n.scene.actors.filter(a => a.id !== actor.id) })}><Icon name="trash"/>Удалить участника</button></div>
           </>}
         </>}

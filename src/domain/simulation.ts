@@ -1,3 +1,4 @@
+import { observedStageIds } from './eventFacts'
 import { DomainError } from './errors'
 import { isAccumulation, isCyclic, minutesPerPeriod, shoreRate, type Lesson, type Scalar } from './model'
 import { q, type Rational, type RationalInput } from './rational'
@@ -19,6 +20,8 @@ export interface Frame {time: Rational; actors: ActorFrame[]; stock?: Rational; 
 export interface Simulation {
   duration: Rational
   extent: Rational
+  /** Frames required by named stage observations, including starts beyond playback. */
+  observedFrames?: ReadonlyMap<string, Frame>
   events: SceneEvent[]
   /** Stages that can never start, including dependent successors. */
   unreached: readonly string[]
@@ -29,6 +32,7 @@ export interface Simulation {
 
 type RuleStart =
   | {kind: 'time'; time: Rational}
+  | {kind: 'afterPrevious'; minutes: Rational}
   | {kind: 'distance'; actor: number; target: Rational}
   | {kind: 'reaches'; actor: number; target: Rational}
 interface Rule {id: string; start: RuleStart; rate: Rational; docked?: boolean}
@@ -44,8 +48,9 @@ function bounded(value: Rational, maximum: Rational): Rational {
 /** Return the first instant of occupancy while this trigger is armed. Remaining
  * candidates are recalculated whenever another rule changes a velocity.
  */
-function candidate(rule: Rule, frame: Frame, period: number, circumference?: Rational): Rational | undefined {
+function candidate(rule: Rule, frame: Frame, period: number, previous: SceneEvent | undefined, circumference?: Rational): Rational | undefined {
   const trigger = rule.start
+  if (trigger.kind === 'afterPrevious') return previous?.time.add(trigger.minutes)
   if (trigger.kind === 'time') {
     if (trigger.time.cmp(frame.time) < 0) throw new DomainError('missed', rule.id)
     return trigger.time
@@ -93,6 +98,7 @@ export function compileScene(lesson: Lesson): Simulation {
     const trigger = stage.start
     let start: RuleStart
     if (trigger.kind === 'time') start = { kind: 'time', time: value(trigger.minutes, units.time) }
+    else if (trigger.kind === 'afterPrevious') start = {kind:'afterPrevious', minutes:value(trigger.minutes, units.time)}
     else {
       const ref = actorIndex.get(trigger.actorId)!
       start = trigger.kind === 'distance'
@@ -153,6 +159,8 @@ export function compileScene(lesson: Lesson): Simulation {
   let active = segment(initial)
   const segments: Segment[] = [active]
   const events: SceneEvent[] = []
+  const watched = new Set(lesson.eventFacts?.flatMap(observedStageIds))
+  const observedFrames = new Map<string, Frame>()
   const next = rules.map(() => 0)
   const lastSwitch = rules.map((): SceneEvent | undefined => undefined)
   while (true) {
@@ -161,7 +169,7 @@ export function compileScene(lesson: Lesson): Simulation {
     for (let i = 0; i < rules.length; i++) {
       const rule = rules[i][next[i]]
       if (!rule) continue
-      const time = candidate(rule, active.frame, period, circumference)
+      const time = candidate(rule, active.frame, period, lastSwitch[i], circumference)
       if (!time || (earliest && time.cmp(earliest) > 0)) continue
       if (!earliest || time.cmp(earliest) < 0) {
         earliest = time
@@ -176,13 +184,14 @@ export function compileScene(lesson: Lesson): Simulation {
     for (const i of batch) {
       const rule = rules[i][next[i]++]
       const previous = lastSwitch[i]
-      if (previous && previous.time.cmp(earliest) === 0 && frame.actors[i].rate.cmp(rule.rate) !== 0) {
+      if (rule.start.kind !== 'afterPrevious' && previous && previous.time.cmp(earliest) === 0 && frame.actors[i].rate.cmp(rule.rate) !== 0) {
         throw new DomainError('simultaneous', previous.stageId + ', ' + rule.id)
       }
       frame.actors[i].rate = rule.rate
       if (water) frame.actors[i].waterMotion = rule.docked ? 'moored' : 'afloat'
       const event = {id: rule.id, actorId: frame.actors[i].id, stageId: rule.id, time: earliest}
       lastSwitch[i] = event
+      if (watched.has(rule.id)) observedFrames.set(rule.id, frame)
       if (earliest.cmp(duration) <= 0) events.push(event)
     }
     active = segment(frame)
@@ -205,6 +214,7 @@ export function compileScene(lesson: Lesson): Simulation {
 
   return {
     duration, extent, events, knots,
+    ...(watched.size && {observedFrames}),
     unreached: rules.flatMap((stages, i) => stages.slice(next[i]).map(stage => stage.id)),
     stateAt(input: RationalInput): Frame {
       const time = q(input)

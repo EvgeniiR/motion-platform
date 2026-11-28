@@ -1,5 +1,5 @@
 import { conventionalClockStart } from '../domain/clock'
-import { isAccumulation, parameterIds, type Lesson, type Parameter, type Scalar, type Trigger } from '../domain/model'
+import { isAccumulation, parameterIds, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
 
@@ -219,8 +219,18 @@ export function resolveStatementQuantity(
   return { text: withUnit(magnitude, unit), status: 'unknown' }
 }
 
-function resolveStageStart(lesson: Lesson, start: Trigger): ResolvedReference {
+function resolveStageStart(lesson: Lesson, start: Trigger, previous?: Stage): ResolvedReference {
   const units = sceneUnits(lesson.scene)
+  if (start.kind === 'afterPrevious') {
+    if (!previous) return missing
+    const duration = resolveStatementQuantity(lesson, start.minutes, units.time)
+    if (duration.status === 'missing') return duration
+    const anchor = previous.docked ? 'стоянки у берега' : 'предыдущего этапа'
+    if (duration.status === 'resolved' && resolveQuantity(start.minutes, lesson.parameters, units.time).cmp(0) === 0) {
+      return resolved('сразу после начала ' + anchor)
+    }
+    return {...duration, text:'через ' + duration.text + ' после начала ' + anchor}
+  }
   if (start.kind === 'time') {
     const time = resolveStatementQuantity(lesson, start.minutes, units.time)
     if (time.status === 'missing') return time
@@ -290,9 +300,9 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
     case 'stage': {
       const actor = lesson.scene.actors.find((entry) => entry.id === ref.actorId)
       const stage = actor?.stages.find((entry) => entry.id === ref.stageId)
-      if (!stage) return missing
+      if (!actor || !stage) return missing
       return ref.field === 'start'
-        ? resolveStageStart(lesson, stage.start)
+        ? resolveStageStart(lesson, stage.start, actor.stages[actor.stages.indexOf(stage) - 1])
         : resolveStatementQuantity(lesson, stage.rate, sceneUnits(lesson.scene).rate, ref.absolute)
     }
   }

@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest'
+import type { Lesson, Scalar, Stage } from '../domain/model'
+import { illustrationIssues } from '../domain/illustration'
+import { compileScene } from '../domain/simulation'
+import { createTaskSnapshot, decodeTaskSnapshot } from '../sharing/snapshot'
+import { resolveScene } from './sceneInference'
+import { solve } from './solve'
+
+const ref = (param: string): Scalar => ({param})
+const negate = (right: Scalar): Scalar => ({op:'sub',left:'0',right})
+const timed = (id: string, minutes: Scalar, rate: Scalar): Stage => ({id, start:{kind:'time',minutes}, rate})
+const dock = (id: string, markId: string): Stage => ({id, start:{kind:'reaches',actorId:'motor',markId}, rate:'0', docked:true})
+
+function river(raft: boolean, reverse = false): Lesson {
+  const downstream = (s: Scalar) => reverse ? negate(s) : s
+  const home = reverse ? ref('d') : '0'
+  return {
+    id:'private-river', title:'Two piers', parameters:[
+      {id:'c',label:'c',unit:'km/h',value:raft ? '2' : '777/200',given:raft,domain:{min:'0'}},
+      {id:'u',label:'u',unit:'km/h',value:raft ? '83/7' : '15',given:!raft},
+      {id:'d',label:'D',unit:'m',value:raft ? '24000' : '36000',given:true},
+      {id:'wait',label:'W',unit:'h',value:raft ? '0' : '2/3',given:true,role:'duration'},
+    ],
+    scene:{environment:'river',period:'hour',unit:'km',extent:'48',duration:'400',
+      current:downstream(ref('c')),landmarks:[{id:'near',label:'А',at:home},{id:'far',label:'Б',at:reverse ? '0' : ref('d')}],
+      actors:[
+        {id:'motor',name:'Катер',glyph:'boat',color:'#435',initial:home,stages:[
+          timed('launch',raft ? '30' : '0',downstream(ref('u'))), dock('turn','far'),
+          {id:'leave',start:{kind:'afterPrevious',minutes:ref('wait')},rate:negate(downstream(ref('u')))},dock('home','near'),
+        ]},
+        {id:'float',name:'Плот',glyph:'raft',color:'#436',initial:home,stages:[timed('release','0','0')]},
+      ]},
+    eventFacts:raft ? [{kind:'distanceAtStage',id:'reading',stageId:'home',actorId:'float',distance:'11'}]
+      : [{kind:'elapsed',id:'duration',fromStageId:'launch',toStageId:'home',minutes:'340'}],
+    question:{kind:'parameter',paramId:raft ? 'u' : 'c'},
+  }
+}
+
+describe('exact inverse trips from named events', () => {
+  it.each([false,true])('derives current from a timed wait across either orientation (%s)', reverse => {
+    const lesson = river(false, reverse)
+    expect(illustrationIssues(lesson, compileScene(lesson))).toEqual([{kind:'eventFact',id:'duration'}])
+    const result = solve(lesson)
+    expect(result).toMatchObject({status:'solved',answer:'3 км/ч'})
+    expect(result.steps.map(s => s.body).join(' ')).toMatch(/Стоянка.*340/s)
+    expect(result.steps).toContainEqual(expect.objectContaining({body:expect.stringContaining('36 ÷ 18 = 2 ч'),moment:expect.objectContaining({minutes:'120',markId:'far'})}))
+    expect(result.steps).toContainEqual(expect.objectContaining({moment:expect.objectContaining({minutes:'340',markId:'near'})}))
+    const view = resolveScene(lesson)
+    expect(view).toMatchObject({kind:'absolute',inferred:{c:'3'}})
+    if (view.kind !== 'absolute') throw new Error(view.kind)
+    expect(view.simulation.events.filter(e => e.actorId === 'motor').map(e => e.time.toString())).toEqual(['0','120','160','340'])
+    const raftAt = (t: number) => view.simulation.stateAt(t).actors[1].distance
+    expect(raftAt(160).sub(raftAt(120)).toString()).toBe('2')
+    lesson.parameters[3].value = '1/3'
+    lesson.eventFacts = [{kind:'elapsed', id:'duration', fromStageId:'launch',toStageId:'home', minutes:'320'}]
+    expect(solve(lesson)).toMatchObject({status:'solved',answer:'3 км/ч'})
+  })
+
+  it.each([false,true])('derives boat speed from positive raft path and release head start (%s)', reverse => {
+    const lesson = river(true,reverse)
+    const result = solve(lesson)
+    expect(result).toMatchObject({status:'solved',answer:'10 км/ч'})
+    expect(result.steps.map(s => s.title)).toContain('Исключаем корень −0,4')
+    const view = resolveScene(lesson)
+    expect(view).toMatchObject({kind:'absolute',inferred:{u:'10'}})
+    if (view.kind !== 'absolute') throw new Error(view.kind)
+    expect(view.simulation.events.filter(e => e.actorId === 'motor').map(e => e.time.toString())).toEqual(['30','150','150','330'])
+    lesson.scene.actors[1].stages[0].start = {kind:'time',minutes:'60'}
+    lesson.eventFacts = [{kind:'distanceAtStage',id:'new-reading',stageId:'home',actorId:'float',distance:'9'}]
+    expect(solve(lesson)).toMatchObject({status:'solved',answer:'10 км/ч'})
+  })
+
+  it.each([false,true])('can infer the signed-axis current magnitude from a raft reading (%s)', reverse => {
+    const lesson = river(true,reverse)
+    Object.assign(lesson.parameters[0],{given:false,value:'7'})
+    Object.assign(lesson.parameters[1],{given:true,value:'10'})
+    lesson.scene.actors[0].stages[0].start = {kind:'time',minutes:'0'}
+    lesson.eventFacts = [{kind:'distanceAtStage',id:'raft',stageId:'home',actorId:'float',distance:'10'}]
+    lesson.question = {kind:'parameter',paramId:'c'}
+    expect(solve(lesson)).toMatchObject({status:'solved',answer:'2 км/ч'})
+    expect(resolveScene(lesson)).toMatchObject({kind:'absolute',inferred:{c:'2'}})
+  })
+
+  it('determines only the sum of free speeds on a single timed downstream leg', () => {
+    const lesson = river(false)
+    lesson.parameters[1].given = false
+    lesson.eventFacts = [{kind:'elapsed',id:'out',fromStageId:'launch',toStageId:'turn',minutes:'120'}]
+    expect(solve(lesson).status).toBe('underdetermined')
+    expect(resolveScene(lesson).kind).toBe('underdetermined')
+    lesson.question = {kind:'distance', actorId:'motor', minutes:'60'}
+    lesson.scene.actors[0].stages = lesson.scene.actors[0].stages.slice(0,2)
+    expect(solve(lesson)).toMatchObject({status:'solved',answer:'18 км'})
+  })
+
+  it('keeps signed ambiguity, impossible and unsupported exact values distinct', () => {
+    const lesson = river(false)
+    delete lesson.parameters[0].domain
+    expect(solve(lesson).status).toBe('underdetermined')
+    expect(resolveScene(lesson).kind).toBe('underdetermined')
+    lesson.question = {kind:'arrival',actorId:'motor',markId:'near',afterMinutes:'0'}
+    const arrival = solve(lesson)
+    expect(arrival.status).toBe('solved')
+    expect(arrival.steps.flatMap(step => step.moment ? [step.moment.minutes] : [])).not.toContain('120')
+    lesson.question = {kind:'parameter',paramId:'c'}
+    lesson.eventFacts = [{kind:'elapsed',id:'too-short',fromStageId:'launch',toStageId:'home',minutes:'300'}]
+    expect(solve(lesson).status).toBe('inconsistent')
+    if (lesson.eventFacts[0].kind !== 'elapsed') throw new Error('Missing elapsed fact')
+    lesson.eventFacts[0].minutes = '350'
+    expect(solve(lesson).status).toBe('unsupported')
+    lesson.eventFacts[0].minutes = '328'
+    expect(solve(lesson)).toMatchObject({status:'solved',answer:'0 км/ч'})
+  })
+
+  it.each(['15','17'])('identifies a physically impossible stated upstream arrival at current %s', c => {
+    const lesson = river(false)
+    Object.assign(lesson.parameters[0],{given:true,value:c})
+    expect(solve(lesson).status).toBe('inconsistent')
+    expect(resolveScene(lesson).kind).toBe('inconsistent')
+    lesson.eventFacts = []
+    lesson.question = {kind:'arrival',actorId:'motor',markId:'near',afterMinutes:'0'}
+    expect(solve(lesson).status).toBe('unreachable')
+  })
+
+  it('verifies concrete facts beyond the display horizon and retains only public inputs', () => {
+    const lesson = river(false)
+    lesson.scene.duration = '10'
+    const snap = createTaskSnapshot({version:2,lesson,notes:[]}, {publicIllustrations:{c:'1'}})
+    expect(JSON.stringify(snap)).not.toContain('777/200')
+    expect(decodeTaskSnapshot(snap).lesson.eventFacts).toEqual(lesson.eventFacts)
+    expect(solve(snap.lesson)).toMatchObject({status:'solved',answer:'3 км/ч'})
+    Object.assign(lesson.parameters[0],{value:'3',given:true})
+    expect(illustrationIssues(lesson,compileScene(lesson))).toEqual([])
+    expect(resolveScene(lesson).kind).toBe('absolute')
+    Object.assign(lesson.eventFacts![0],{toStageId:'removed'})
+    expect(() => compileScene(lesson)).toThrow()
+  })
+})

@@ -74,6 +74,9 @@ export function IllustrationNotice({lesson, simulation}: {lesson: Lesson; simula
       if (issue.kind === 'domain') {
         const parameter = lesson.parameters.find(p => p.id === issue.id)!
         label = parameter.label + ' вне допустимых границ.'
+      } else if (issue.kind === 'eventFact') {
+        const index = lesson.eventFacts!.findIndex(fact => fact.id === issue.id) + 1
+        label = 'Измерение по этапам ' + index + ' расходится с движением на сцене.'
       } else if (issue.kind === 'observation') {
         const observation = lesson.observations!.find(o => o.id === issue.id)!
         label = 'Данное измерение на ' + observation.minutes + ' мин расходится со сценой.'

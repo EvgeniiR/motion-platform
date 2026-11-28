@@ -19,7 +19,12 @@ exposes exact stage events, knots and random access to frame state in minutes. S
 coordinates and accumulation. Magnitudes feed distance travelled. Water rates are relative to
 the medium until converted to signed shore rates. Cyclic coordinates stay unwrapped in the
 model. Tank saturation starts a new interval so a graph follows the physical stock. A conditional
-stage remains inactive when the watched actor never reaches its target.
+stage remains inactive when the watched actor never reaches its target. An `afterPrevious`
+start measures a nonnegative duration from the preceding stage of the same actor. Both
+the simulator and the proof intervals keep this anchor when another actor switches. A
+zero duration orders the two events at one instant, with the successor's rate applying
+from that instant. A relative first stage is invalid. If its predecessor is never reached,
+the successor stays inactive. A river stop uses the existing docked state for zero shore speed.
 
 The editor validates and compiles the changed lesson before installing it in the live workspace.
 Scene settings keep one lesson draft across sections. Editing a linked field writes the named
@@ -65,6 +70,18 @@ row reduction. After substituting those results, the inverse solver can reduce a
 one remaining unknown to a polynomial of degree at most two and verify exact rational candidates
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
+
+A stage observation in `Lesson.eventFacts` identifies either the elapsed minutes between two
+stage starts or an actor's cumulative distance at a named stage start. A pier arrival is a
+stage with a landmark-contact trigger. The simulation retains the observed frames even
+beyond the presentation horizon. A public snapshot preserves the references and authored
+scalar values. Inverse route equations in `src/solver/eventEquations.ts` trace an actor
+from a timed departure through its own landmark contacts and docked waits. Each moving leg
+contributes the directed displacement divided by its signed shore speed. A positive path
+reading from a single constant-rate actor includes only the time since that actor's release.
+Distances, rates and times are normalized before entering the same affine and rational
+equation reduction used for authored equalities. Every concrete candidate must also realize
+the named events and the stated measurement in the physical scene.
 
 In the question editor, linear routes offer arrival at a named mark, cumulative path by a
 time, separation at a time, and time at a selected separation. Time and separation fields

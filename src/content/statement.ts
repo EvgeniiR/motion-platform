@@ -147,6 +147,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       const field = bind({ kind: 'stage', actorId: subject.id, stageId: stage.id, field: 'start' }, text(original))
       return typeof field === 'string' ? original : field
     }
+    if (start.kind === 'afterPrevious') return bind({kind:'stage', actorId:subject.id, stageId:stage.id, field:'start'})
     if (start.kind === 'time') {
       if (known(start.minutes, units.time)?.cmp(0) === 0) return 'в начале отсчёта'
       return bindStart(phrase`через ${amount(start.minutes, units.time)} от начала отсчёта`)
