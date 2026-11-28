@@ -98,7 +98,7 @@ export async function startPublishingHost({
       const account = [...users.entries()].find(([, value]) => value.email === request.body?.email)
       if (request.body?.password !== demoPassword || !account) throw new SessionError(401, 'invalid-credentials')
       return reply.header('Set-Cookie', cookieName + '=' + account[0] + '; Path=/; HttpOnly; SameSite=Lax')
-        .send(account[1])
+        .header('X-Auth-Account', account[1].uid).code(204).send()
     })
     await host.register(motionRoutes, {
       prefix: '/motion/api',

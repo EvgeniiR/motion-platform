@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DisplayPreferencesButton } from '../display/DisplayPreferences'
 import { catalog } from '../content/catalog'
 import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { describeDomainError } from '../domain/validation'
-import Library, { type LibraryLink } from '../library/Library'
-import { useCloudConnection } from '../cloud/CloudLibrary'
+import Library, { type LibraryEntry } from '../library/Library'
+import LessonHandout, { type LessonLink } from '../library/LessonHandout'
+import { CallbackAccount, useCloudConnection } from '../cloud/CloudLibrary'
 import { takeAccountLink, takeAccountReturn, takeProviderReturn, type AccountDestination,
   type AccountLink, type ProviderReturn } from '../cloud/accountLink'
+import { createTaskbookClient } from '../taskbook/client'
 import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
-import { readDraft, replaceDraft, saveLesson, writeDraft, type LessonDocument } from '../library/storage'
+import { readDraft, replaceDraft, writeDraft, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { parseTaskLink } from '../taskbook/links'
-import { TextField } from './Fields'
+import SaveDialog, { type SaveFields, type SaveAttempts } from './SaveDialog'
 import { StatementDialog } from './StatementDialog'
 import { blankLesson, Settings } from './Settings'
 import { Workspace } from './Workspace'
@@ -22,13 +24,19 @@ import { Brand, Dialog, Icon } from './ui'
 import './workbench.css'
 
 type AccountEntry = { destination: AccountDestination; link?: AccountLink; providerReturn?: boolean; outcome?: ProviderReturn }
-type Modal = { kind: 'library'; link?: LibraryLink; account?: AccountEntry; accountLinkRevision?: number } | { kind: 'save' | 'statement' } | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; fresh?: Lesson }
 
-function libraryFromLink(url: URL): Modal | undefined {
+type Modal =
+  | { kind: 'library'; entry?: LibraryEntry; account?: AccountEntry }
+  | { kind: 'handout'; link: LessonLink; url: string }
+  | { kind: 'save'; initial?: SaveFields }
+  | { kind: 'statement' }
+  | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; fresh?: Lesson }
+
+function handoutFromLink(url: URL): Modal | undefined {
   const builtin = parseBuiltinLink(url, catalog)
-  if (builtin) return {kind:'library', link:{builtin}}
+  if (builtin) return {kind:'handout', link:{builtin}, url:url.href}
   const snapshot = parseTaskLink(url)
-  if (snapshot) return {kind:'library', link:{snapshot}}
+  if (snapshot) return {kind:'handout', link:{snapshot}, url:url.href}
 }
 
 function accountEntry(): AccountEntry | undefined {
@@ -38,8 +46,23 @@ function accountEntry(): AccountEntry | undefined {
   if (provider) return { ...provider, providerReturn: true }
 }
 
-// Read and clear the fragment before React mounts, including in development StrictMode.
+const saveTitleKey = 'mathplatform.motion.pending-save-title'
+
+function rememberSaveTitle(title: string) {
+  try { window.sessionStorage.setItem(saveTitleKey, title) } catch { /* Title remains in memory in this tab. */ }
+}
+
+function takeSaveTitle(): string | undefined {
+  try {
+    const title = window.sessionStorage.getItem(saveTitleKey)
+    window.sessionStorage.removeItem(saveTitleKey)
+    return title ?? undefined
+  } catch { return undefined }
+}
+
+// Read and clear the account fragment before React mounts, including in development StrictMode.
 let initialAccount = accountEntry()
+let restoredSaveTitle = takeSaveTitle()
 
 function initialDocument() {
   const initial: LessonDocument = {version:2, lesson:catalog[0], notes:[]}
@@ -57,35 +80,36 @@ export default function App() {
   const [issue,setIssue] = useState(initial.error)
   const [epoch,setEpoch] = useState(0)
   const [modal,setModal] = useState<Modal | undefined>(() => initialAccount
-    ? { kind: 'library', account: initialAccount }
-    : libraryFromLink(new URL(window.location.href)))
+    ? { kind: 'library', entry: initialAccount.destination === 'save' ? 'save' : 'account', account: initialAccount }
+    : handoutFromLink(new URL(window.location.href)))
   const account = modal?.kind === 'library' ? modal.account : undefined
   const cloud = useCloudConnection(Boolean(account?.link))
-  const accountLinkRevision = useRef(0)
+  const taskbook = useMemo(() => cloud.connection?.capabilities.taskbook
+    ? createTaskbookClient(cloud.connection.client) : undefined, [cloud.connection])
+  const pendingSaveTitle = useRef(initialAccount?.destination === 'save' ? restoredSaveTitle : undefined)
+  const saveAttempts = useRef<SaveAttempts>(new WeakMap())
+  const accountRevision = useRef(0)
+  const lessonHeading = useRef<HTMLHeadingElement>(null)
   const [message,setMessage] = useState('')
   const [undo,setUndo] = useState<Lesson>()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => {
     initialAccount = undefined
+    restoredSaveTitle = undefined
     return () => clearTimeout(timer.current)
   }, [])
   useEffect(() => {
     function readIncomingAccount() {
-      const entry = accountEntry()
-      if (!entry) return false
-      accountLinkRevision.current += 1
-      setModal({ kind: 'library', account: entry, accountLinkRevision: accountLinkRevision.current })
+      const incoming = accountEntry()
+      if (!incoming) return false
+      accountRevision.current += 1
+      setModal({ kind: 'library', entry: incoming.destination === 'save' ? 'save' : 'account', account: incoming })
       return true
     }
     function navigate() {
       if (readIncomingAccount()) return
-      const url = new URL(window.location.href)
-      const linked = libraryFromLink(url)
-      setModal(current => {
-        if (linked) return linked
-        if (current?.kind === 'library' && current.link) return undefined
-        return current
-      })
+      const linked = handoutFromLink(new URL(window.location.href))
+      setModal(current => linked ?? (current?.kind === 'handout' ? undefined : current))
     }
     window.addEventListener('popstate', navigate)
     window.addEventListener('hashchange', readIncomingAccount)
@@ -94,6 +118,10 @@ export default function App() {
       window.removeEventListener('hashchange', readIncomingAccount)
     }
   }, [])
+  useEffect(() => {
+    if (!account?.providerReturn || account.outcome || !cloud.session) return
+    resumeAccountDestination(account.destination)
+  }, [account, cloud.session])
   const notify = useCallback((text: string) => {
     clearTimeout(timer.current)
     setMessage(text)
@@ -108,41 +136,43 @@ export default function App() {
     setEpoch(n => n+1)
     setUndo(undefined)
   }
-  function clearLibraryLink() {
+  function closeHandout() {
     const url = new URL(window.location.href)
     if (readLessonLink(url)) window.history.replaceState(window.history.state, '', withoutLessonLink(url))
+    setModal(undefined)
+    requestAnimationFrame(() => lessonHeading.current?.focus({ preventScroll: true }))
+  }
+  function takePendingSaveTitle() {
+    const title = pendingSaveTitle.current
+    pendingSaveTitle.current = undefined
+    takeSaveTitle()
+    return title
   }
   function closeLibrary() {
-    clearLibraryLink()
-    setModal(undefined)
-  }
-  function open(next: LessonDocument) {
-    try {
-      compileScene(next.lesson)
-      commit(next)
-      resetWorkspace()
-      setModal(undefined)
-    } catch (err) { setIssue(describeDomainError(err)); setModal(undefined) }
-  }
-  function openFromLibrary(next: LessonDocument, source: 'built-in' | 'saved') {
-    if (source === 'built-in') {
-      compileScene(next.lesson)
-      const previous = isOriginalBuiltin(doc, catalog) ? undefined : doc
-      const archived = replaceDraft(next, previous)
-      setDoc(next)
-      setSaved(true)
-      setIssue('')
-      resetWorkspace()
-      if (archived) notify('Предыдущий урок доступен в разделе «Мои задачи»')
+    if (modal?.kind === 'library' && modal.entry === 'save') {
+      setModal({ kind: 'save', initial: { name: takePendingSaveTitle() ?? doc.lesson.title, destination: 'device' } })
     } else {
-      compileScene(next.lesson)
-      replaceDraft(next, doc)
-      setDoc(next)
-      setSaved(true)
-      setIssue('')
-      resetWorkspace()
+      setModal(undefined)
     }
-    closeLibrary()
+  }
+  function resumeAccountDestination(destination: AccountDestination) {
+    if (destination === 'save') {
+      setModal({ kind: 'save', initial: { name: takePendingSaveTitle() ?? doc.lesson.title, destination: 'account' } })
+    } else {
+      setModal({ kind: 'library', entry: destination })
+    }
+  }
+  function installLesson(next: LessonDocument) {
+    compileScene(next.lesson)
+    const previous = isOriginalBuiltin(doc, catalog) ? undefined : doc
+    const archived = replaceDraft(next, previous)
+    setDoc(next)
+    setSaved(true)
+    setIssue('')
+    resetWorkspace()
+    if (archived) notify('Предыдущий урок доступен в разделе «Мои задачи»')
+    if (modal?.kind === 'handout') closeHandout()
+    else setModal(undefined)
   }
   const editActor = useCallback((actor:string) => setModal({kind:'settings', actor}), [])
   function commitLesson(lesson: Lesson) {
@@ -151,7 +181,8 @@ export default function App() {
   }
   function applyLesson(lesson: Lesson) {
     if (modal?.kind === 'settings' && modal.fresh) {
-      open({version:2,lesson,notes:[]})
+      installLesson({version:2,lesson,notes:[]})
+      return
     } else {
       commitLesson(lesson)
       setModal(undefined)
@@ -168,10 +199,14 @@ export default function App() {
   return <div className="wb-app">
     <header className="wb-topbar"><div className="wb-topbar-inner">
       <div className="wb-product"><Brand/><span className="wb-product-name">Движение и работа</span></div>
-      <div className="wb-global-actions">
+      <div className="wb-global-actions" data-account={cloud.connection ? 'available' : undefined}>
         <DisplayPreferencesButton/>
-        <button className="wb-library-link" onClick={() => setModal({kind:'library'})}><Icon name="library"/>Библиотека</button>
-        <button className="wb-primary" onClick={() => setModal({kind:'save'})}><Icon name="save"/>Сохранить</button>
+        <button className="wb-library-link wb-library-trigger" aria-haspopup="dialog" onClick={() => setModal({kind:'library'})}><Icon name="library"/>Библиотека</button>
+        <button className="wb-primary wb-save-trigger" aria-haspopup="dialog" onClick={() => setModal({kind:'save'})}><Icon name="save"/>Сохранить</button>
+        {cloud.connection && <button className="wb-library-link wb-account-trigger"
+          title={cloud.session?.email} aria-haspopup="dialog" onClick={() => setModal({kind:'library', entry:'account'})}>
+          <Icon name="account"/>{cloud.session === null ? 'Войти' : 'Аккаунт'}
+        </button>}
       </div>
     </div></header>
     <main className="wb-main">
@@ -181,7 +216,7 @@ export default function App() {
           {!message && <><Icon name="layers" size={15}/>Математическая модель<span aria-hidden="true">/</span>{environmentLabels[doc.lesson.scene.environment]}</>}
           <span className="wb-message" role="status">{message}</span>
         </div>
-        <h1>{doc.lesson.title}</h1>
+        <h1 ref={lessonHeading} tabIndex={-1}>{doc.lesson.title}</h1>
       </div><div className="wb-lesson-actions">
         <button className="wb-secondary wb-new" onClick={() => setModal({kind:'settings',fresh:blankLesson()})}><Icon name="plus"/>Новый урок</button>
         <button className="wb-secondary" onClick={() => setModal({kind:'settings'})}><Icon name="sliders"/>Настроить сцену</button>
@@ -195,23 +230,34 @@ export default function App() {
         {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify('Изменение сцены отменено') }}><Icon name="undo" size={15}/>Отменить изменение сцены</button>}
       </footer>
     </main>
-    <Library catalog={catalog} document={doc} open={modal?.kind === 'library'}
-      initialLink={modal?.kind === 'library' ? modal.link : undefined}
-      cloud={cloud} accountDestination={account?.destination} accountLink={account?.link}
-      accountLinkRevision={modal?.kind === 'library' ? modal.accountLinkRevision : undefined}
-      providerReturn={account?.providerReturn} providerOutcome={account?.outcome}
-      onDiscardAccountToken={() => setModal(current => {
-        if (current?.kind !== 'library' || !current.account?.link?.token) return current
-        return { ...current, account: { ...current.account, link: { ...current.account.link, token: null } } }
-      })}
-      onFinishAccountLink={() => setModal(current => {
-        if (current?.kind !== 'library' || !current.account?.link) return current
-        return { ...current, account: { destination: current.account.destination } }
-      })}
-      onOpen={openFromLibrary} onClearLink={clearLibraryLink} onClose={closeLibrary}/>
+    <Library catalog={catalog} document={doc}
+      open={modal?.kind === 'library' && !account?.link}
+      entry={modal?.kind === 'library' ? modal.entry : undefined}
+      cloud={cloud} taskbook={taskbook} accountEntry={account?.destination} providerOutcome={account?.outcome}
+      onOpen={installLesson} onSaveSignIn={() => resumeAccountDestination('save')} onClose={closeLibrary}/>
+    {modal?.kind === 'handout' && <LessonHandout key={modal.url} link={modal.link} client={taskbook} checking={cloud.checking}
+      hasDraft={saved || !isOriginalBuiltin(doc, catalog)} onOpen={installLesson} onClose={closeHandout}/>}
+    {account?.link && <Dialog title="Аккаунт Math Platform" onClose={closeLibrary}>
+      <CallbackAccount key={accountRevision.current} cloud={cloud} link={account.link} destination={account.destination}
+        onDiscardToken={() => setModal(current => {
+          if (current?.kind !== 'library' || !current.account?.link?.token) return current
+          return { ...current, account: { ...current.account, link: { ...current.account.link, token: null } } }
+        })}
+        onAuthenticated={() => resumeAccountDestination(account.destination)}/>
+    </Dialog>}
     {modal?.kind === 'settings' && <Settings lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter}
       onApply={applyLesson} onClose={() => setModal(undefined)}/>}
-    {modal?.kind === 'save' && <SaveDialog doc={doc} onClose={() => setModal(undefined)} onSaved={() => { setModal(undefined); notify('Версия добавлена в библиотеку') }}/>}
+    {modal?.kind === 'save' && <SaveDialog doc={doc} cloud={cloud} initial={modal.initial} attempts={saveAttempts.current}
+      onClose={() => setModal(undefined)}
+      onSignIn={name => {
+        pendingSaveTitle.current = name
+        rememberSaveTitle(name)
+        setModal({kind:'library', entry:'save'})
+      }}
+      onSaved={destination => {
+        setModal(undefined)
+        notify(destination === 'account' ? 'Версия сохранена в аккаунте' : 'Версия добавлена в библиотеку на устройстве')
+      }}/>}
     {modal?.kind === 'statement' && <StatementDialog doc={doc} onClose={() => setModal(undefined)} apply={fields => {
       const next = {...doc}
       delete next.statementOverride
@@ -219,20 +265,4 @@ export default function App() {
       commit({...next,...fields,version:fields.statement ? 3 : 2}); setModal(undefined)
     }}/>}
   </div>
-}
-
-function SaveDialog({doc, onClose, onSaved}: {doc: LessonDocument; onClose: () => void; onSaved: () => void}) {
-  const [name,setName]=useState(doc.lesson.title)
-  const [error,setError]=useState('')
-  return <Dialog title="Сохранить урок" onClose={onClose}><form className="wb-dialog-form" onSubmit={e => {
-    e.preventDefault()
-    if (!name.trim()) { setError('Введите название версии.'); return }
-    try { saveLesson({...doc,lesson:{...doc.lesson,title:name.trim()}}); onSaved() }
-    catch (err) { setError(storageErrorMessage(err)) }
-  }}>
-    <TextField label="Название версии" value={name} set={setName}/>
-    <p className="wb-hint">В библиотеке на этом устройстве сохранится копия урока с условием и вашим решением.</p>
-    {error && <p role="alert" className="wb-error">{error}</p>}
-    <div className="wb-dialog-actions"><button type="button" className="wb-secondary" onClick={onClose}>Отмена</button><button className="wb-primary">Сохранить версию</button></div>
-  </form></Dialog>
 }

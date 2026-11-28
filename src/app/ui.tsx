@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 
 const paths = {
   library: 'M3 5h4v15H3z M10 5h4v15h-4z M16 5l4-1 3 15-4 1z',
+  account: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
+  arrowRight: 'M4 12h15m-6-6 6 6-6 6',
   save: 'M4 4h13l3 3v13H4z M8 4v6h8V4 M8 20v-6h8v6',
   sliders: 'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11 M8 3v6m6 0v6M6 15v6',
   expand: 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',

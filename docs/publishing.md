@@ -12,7 +12,8 @@ its preview. The author can revoke the link.
 is browsable and searchable by guests. An optional byline is public. **Убрать из задачника** removes the snapshot from browsing and search while
 its original link keeps opening the same snapshot.
 
-Opening a snapshot link shows a preview before the recipient chooses **Открыть копию**. Opening a copy
+Opening a snapshot link shows the statement, source and published byline where available.
+The recipient can choose **Открыть копию** or return to their workspace. Opening a copy
 creates a separate device document and saves the preceding draft to the device library.
 Recipients can edit their copy without changing the author's materials or other recipients'
 copies. A later removal or revocation has no effect on copies already saved on a device.
@@ -25,7 +26,7 @@ check the wording and any content intentionally included before sharing.
 ## Built-in lesson links
 
 Use **Ссылка на готовый урок** in the ready-task preview to distribute an original catalog
-problem. The same application opens `/motion/?lesson=<catalog-id>` in the library, including when
+problem. The same application opens `/motion/?lesson=<catalog-id>` as a handout, including when
 account storage is unavailable. The preview leaves the current lesson in place. Choosing
 **Открыть урок** preserves the superseded authored draft in **Мои задачи** before switching to the
 built-in original.

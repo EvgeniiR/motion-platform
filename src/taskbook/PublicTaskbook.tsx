@@ -1,20 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { environmentLabels } from '../app/labels';
 import StatementPreview from '../library/StatementPreview';
-import { type LessonDocument, saveLesson } from '../library/storage';
+import type { LessonDocument } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
 import { openTaskCopy } from '../sharing/snapshot';
-import { type TaskbookClient, type TaskPage, type PublicTask, type TaskDetails, isUnavailableTaskLink, taskbookError } from './client';
+import { type TaskbookClient, type TaskPage, type PublicTask, taskbookError } from './client';
+import { useTaskPreview } from './useTaskPreview';
 import type { TaskLink } from './links';
 
 interface BrowseProps {
   client: TaskbookClient;
   initialQuery: string;
   onQuery: (text: string) => void;
-  onInspect: (target: TaskLink) => void;
+  onInspect: (target: TaskLink, card: HTMLButtonElement) => void;
+  selected?: TaskLink;
 }
 
-export function BrowseTasks({ client, initialQuery, onQuery, onInspect }: BrowseProps) {
+export function BrowseTasks({ client, initialQuery, onQuery, onInspect, selected }: BrowseProps) {
   const [text, setText] = useState(initialQuery);
   const [query, setQuery] = useState({ text: initialQuery });
   const [page, setPage] = useState<TaskPage<PublicTask>>();
@@ -63,7 +65,8 @@ export function BrowseTasks({ client, initialQuery, onQuery, onInspect }: Browse
         {page && page.items.length > 0 && <ul className="taskbook-list">
           {page.items.map(item => <li key={item.token}>
             <button type="button" className="taskbook-card" aria-label={item.title}
-              onClick={() => onInspect({ kind: 'task', token: item.token })}>
+              aria-pressed={selected?.token === item.token}
+              onClick={event => onInspect({ kind: 'task', token: item.token }, event.currentTarget)}>
               <span className="taskbook-title">{item.title}</span>
               {item.byline && <span className="taskbook-meta">{item.byline}</span>}
             </button>
@@ -80,67 +83,48 @@ export function BrowseTasks({ client, initialQuery, onQuery, onInspect }: Browse
 
 interface PreviewProps {
   client: TaskbookClient;
-  target: TaskLink | 'invalid';
-  document: LessonDocument;
+  target: TaskLink;
   onOpen: (copy: LessonDocument) => void;
-  onClose: () => void;
-  onBack?: () => void;
+  onBack: () => void;
 }
 
-export function PreviewTask({ client, target, document, onOpen, onClose, onBack }: PreviewProps) {
+export function PreviewTask({ client, target, onOpen, onBack }: PreviewProps) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const [record, setRecord] = useState<TaskDetails>();
-  const [error, setError] = useState<{ message: string; unavailable?: boolean }>();
-  const [retry, setRetry] = useState(0);
-  const [loading, setLoading] = useState(target !== 'invalid');
-
-  useEffect(() => {
-    if (target === 'invalid') return;
-    let current = true;
-    setRecord(undefined);
-    setError(undefined);
-    setLoading(true);
-    void client.read(target).then(
-      value => { if (current) setRecord(value); },
-      failure => {
-        if (current) setError({ message: taskbookError(failure), unavailable: isUnavailableTaskLink(failure) });
-      },
-    ).finally(() => { if (current) setLoading(false); });
-    return () => { current = false; };
-  }, [client, target, retry]);
+  const back = useRef<HTMLButtonElement>(null);
+  const { preview, reload } = useTaskPreview(client, target);
+  const [openError, setOpenError] = useState('');
+  const record = preview.kind === 'ready' ? preview.record : undefined;
+  const snapshot = record?.snapshot;
 
   function openCopy() {
-    if (!record) return;
-    try {
-      const copy = openTaskCopy(record.snapshot);
-      saveLesson(document);
-      onOpen(copy);
-    } catch (failure) {
-      setError({ message: storageErrorMessage(failure) });
-    }
+    if (!snapshot) return;
+    try { onOpen(openTaskCopy(snapshot)); }
+    catch (failure) { setOpenError(storageErrorMessage(failure)); }
   }
 
-  const snapshot = record?.snapshot;
   useLayoutEffect(() => {
     if (snapshot) heading.current?.focus();
   }, [snapshot]);
 
-  const unavailable = target === 'invalid' || error?.unavailable;
-  const message = target === 'invalid' ? 'Эта ссылка больше недоступна.' : error?.message;
-  return <section className="taskbook-content" aria-label="Предпросмотр задачи" aria-busy={loading}>
-      {loading && <p role="status">Загружаем задачу…</p>}
-      {message && <p role="alert" className="taskbook-error">{message}</p>}
-      {snapshot && <article className="taskbook-preview" aria-label="Условие задачи">
-        <p className="taskbook-meta">{environmentLabels[snapshot.lesson.scene.environment]}{record?.byline && ' · ' + record.byline}</p>
+  useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
+
+  return <section className="lesson-library__preview taskbook-selected" aria-label="Предпросмотр задачи" aria-busy={preview.kind === 'loading'}>
+      {snapshot && <>
+        <p className="lesson-library__preview-topic">{environmentLabels[snapshot.lesson.scene.environment]}{record?.byline && ' · ' + record.byline}</p>
         <h3 tabIndex={-1} ref={heading}>{snapshot.lesson.title}</h3>
-        <StatementPreview subject={snapshot} className="taskbook-statement" />
-        {snapshot.notes?.length ? <p className="taskbook-meta">В копии доступны авторские записи.</p> : null}
-      </article>}
-      <div className="taskbook-actions">
-        {onBack && !unavailable && <button type="button" className="wb-secondary" onClick={onBack}>К списку задач</button>}
-        {unavailable && <button type="button" className="wb-secondary" aria-label="Закрыть предпросмотр" onClick={onClose}>Закрыть</button>}
-        {error && !unavailable && !snapshot && <button type="button" className="wb-secondary" onClick={() => setRetry(n => n + 1)}>Повторить загрузку</button>}
+      </>}
+
+      <div className="lesson-library__preview-actions">
+        <button ref={back} type="button" className="wb-secondary" onClick={onBack}>К списку задач</button>
+        {preview.kind === 'error' && preview.retryable && <button type="button" className="wb-secondary" onClick={reload}>Повторить загрузку</button>}
         {snapshot && <button type="button" className="wb-primary" onClick={openCopy}>Открыть копию</button>}
       </div>
+      {preview.kind === 'loading' && <p role="status">Загружаем задачу…</p>}
+      {preview.kind === 'error' && <p role="alert" className="taskbook-error">{preview.message}</p>}
+      {openError && <p role="alert" className="taskbook-error">{openError}</p>}
+      {snapshot && <article aria-label="Условие задачи">
+        <StatementPreview subject={snapshot} className="lesson-library__statement" />
+        {snapshot.notes?.length ? <p className="lesson-library__preview-notes">В копии доступны авторские записи.</p> : null}
+      </article>}
   </section>;
 }

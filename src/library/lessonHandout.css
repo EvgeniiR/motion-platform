@@ -1,0 +1,135 @@
+.lesson-handout {
+  width: min(690px, calc(100% - 40px));
+  max-width: none;
+  max-height: min(860px, calc(100dvh - 40px));
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 24px 90px #182e341f;
+}
+
+.lesson-handout[open],
+.lesson-handout__content {
+  display: flex;
+  flex-direction: column;
+}
+
+.lesson-handout::backdrop {
+  background: var(--paper);
+}
+
+.lesson-handout__brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px clamp(16px, 4vw, 34px);
+  border-bottom: 1px solid var(--line);
+}
+
+.lesson-handout__product {
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.25;
+}
+
+.lesson-handout__content {
+  min-height: 0;
+}
+
+.lesson-handout__reading {
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(18px, 4vw, 34px);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.lesson-handout__source {
+  margin: 0 0 8px;
+  color: var(--teal);
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.lesson-handout__source > span {
+  margin-inline: .15em;
+}
+
+.lesson-handout__reading h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, calc(3vw * var(--display-scale)), 2.25rem);
+  letter-spacing: -.04em;
+  line-height: 1.12;
+}
+
+.lesson-handout__reading h1:focus {
+  outline: 0;
+}
+
+.lesson-handout__byline {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.4;
+}
+
+.lesson-handout__statement,
+.lesson-handout__message {
+  margin: 18px 0 0;
+  line-height: 1.55;
+}
+
+.lesson-handout__statement {
+  white-space: pre-wrap;
+}
+
+.lesson-handout__message {
+  color: var(--error-ink);
+}
+
+.lesson-handout__footer {
+  padding: 14px clamp(16px, 4vw, 34px);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.lesson-handout__actions {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lesson-handout__actions > button {
+  min-height: max(44px, var(--display-control-size));
+}
+
+@media (max-width: 520px) {
+  .lesson-handout {
+    width: calc(100% - 20px);
+    max-height: calc(100dvh - 20px);
+    border-radius: 16px;
+  }
+
+  .lesson-handout__brand {
+    flex-wrap: wrap;
+    gap: 5px 12px;
+    padding-block: 12px;
+  }
+
+  .lesson-handout__brand svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .lesson-handout__actions > button {
+    flex: 1 0 auto;
+    max-width: 100%;
+    padding-inline: 9px;
+    overflow-wrap: anywhere;
+  }
+}

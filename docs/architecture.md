@@ -173,9 +173,11 @@ taskbook includes two sources. Ready tasks are indexed in the browser by title, 
 environment and curated mathematical topics. Topic selection and text search can overlap.
 Assignments belong to the ready catalogue and can place a lesson in several topics. Teachers' tasks use the public catalogue on an enabled host. Personal
 tasks switch between device saves and the account panel, and the publications section manages
-the signed-in teacher's links and listings. Previews and publication review remain within
-this dialog. `src/app/App.tsx` resolves direct built-in, publication and copy links to the
-appropriate library detail.
+the signed-in teacher's links and listings. The task list uses the available width until a
+teacher selects a task. When space permits, its statement opens alongside the list. On a
+narrow screen, returning from the statement restores the selected result. The account action in
+the workbench opens the account panel inside the same library. `src/library/LessonHandout.tsx`
+renders a focused, read-only preview for direct built-in, publication and copy URLs.
 
 ## Classroom display
 
@@ -199,12 +201,13 @@ adjusts the rendered color range while retaining the authored actor color.
 `src/library/storage.ts` validates versioned documents at the storage boundary. The draft and
 named snapshots have app-specific keys under `mathplatform.motion.`. Writes keep existing
 snapshots and detect a draft changed by another tab. The library previews a saved or built-in
-lesson before the teacher chooses to open it. The `lesson` URL selector preselects a built-in in
-the same library. It is independent of account availability. Ambiguous selectors show a single
-unavailable-link notice. The library copies only the catalog ID into a built-in link.
-Opening the original of a built-in preserves the superseded authored draft as a named device
-copy first and reuses an equivalent copy if one already exists. The current workspace only changes
-after the replacement draft is saved. Version 2 documents include structured notebook steps
+lesson before the teacher chooses to open it. The `lesson` URL selector opens the original
+catalog statement in a handout and works with device storage alone. Ambiguous selectors show one
+unavailable-link notice. A built-in link contains only the catalog ID.
+Opening a lesson from a library or a direct link, or applying a new lesson, uses the same device
+replacement operation. It preserves the preceding authored draft as a named device copy, reusing
+an equivalent copy if one already exists. The current workspace changes after the replacement
+draft is saved. Version 2 documents include structured notebook steps
 and optional plain authored wording. Version 3 requires typed statement nodes. Earlier readers
 reject version 3, protecting the bindings from a save they cannot preserve. The reader upgrades
 version 1 text steps on load. Playback and automatic solution disclosure are kept in memory.

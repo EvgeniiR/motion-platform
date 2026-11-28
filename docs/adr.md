@@ -27,6 +27,16 @@ entry point with a validated return contract. Subject-specific forms keep the te
 lesson workflow and require both clients to verify their transitions when the shared contract
 changes.
 
+## Open a lesson link in a handout
+
+Show the requested statement, its source and the open action before installing any lesson.
+The open and return actions stay in reach as longer statements scroll. A recipient can return
+to their own draft or deliberately open a copy.
+
+Opening links inside the catalogue reused its tabs and preview, but competing navigation made
+the action hard to reach on phones. The separate view preserves the library for browsing and
+uses the same statement and snapshot reader. The catalogue remains available from the workbench.
+
 ## SVG and HTML for classroom scenes
 
 Use SVG for measured graphics and HTML for classroom controls, labels and tables. Keep
