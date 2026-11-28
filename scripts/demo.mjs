@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { resolveSharedPlatform } from './shared-account-host.mjs';
 
 const usage = 'Usage: npm run demo -- [--data-dir path] [path/to/3d-platform]';
 const motionRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -18,11 +18,7 @@ function start() {
   }
   if (positionals.length > 1) throw new Error(usage);
 
-  const sibling = resolve(motionRoot, '../3d-platform');
-  const acrossWorktrees = resolve(motionRoot, '../../3d-platform');
-  const hostRoot = positionals[0]
-    ? resolve(positionals[0])
-    : [sibling, acrossWorktrees].find(path => existsSync(resolve(path, 'server/app.ts'))) ?? sibling;
+  const hostRoot = resolveSharedPlatform(positionals[0]);
   const dataDirectory = values['data-dir']
     ? resolve(values['data-dir'])
     : resolve(motionRoot, '.motion-demo');
