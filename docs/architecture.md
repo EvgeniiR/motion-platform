@@ -78,7 +78,12 @@ offer to update it to the new event time.
 `src/library/storage.ts` validates versioned documents at the storage boundary. The draft and
 named snapshots have app-specific keys under `mathplatform.motion.`. Writes keep existing
 snapshots and detect a draft changed by another tab. The library previews a saved or built-in
-lesson before the teacher chooses to open it. The version 2 document includes authored wording and
+lesson before the teacher chooses to open it. The `lesson` URL selector preselects a built-in in
+the same library. It is independent of account availability. Ambiguous selectors show a single
+unavailable-link notice. The library copies only the catalog ID into a built-in link.
+Opening the original of a built-in preserves the superseded authored draft as a named device
+copy first and reuses an equivalent copy if one already exists. The current workspace only changes
+after the replacement draft is saved. The version 2 document includes authored wording and
 structured notebook steps. The reader upgrades version 1 text steps on load. Playback and
 automatic solution disclosure are kept in memory.
 

@@ -21,7 +21,10 @@ export default function Taskbook({ transport, document, onOpen, onRequestSignIn 
   );
 
   useEffect(() => {
-    const onNavigate = () => setPreview(parseTaskLink(new URL(window.location.href)));
+    const onNavigate = () => {
+      setTab(undefined);
+      setPreview(parseTaskLink(new URL(window.location.href)));
+    };
     window.addEventListener('popstate', onNavigate);
     return () => window.removeEventListener('popstate', onNavigate);
   }, []);
