@@ -74,7 +74,9 @@ start, target, participants, measured times and requested experiment. Statement 
 bind the shared setup and each measurement by identity. The workspace keeps a local
 playback cursor for each run. Its scene, graph, table and recorded readings use the same
 projected simulation. A notebook bookmark for an experiment includes both the run and the
-local time. A proof cue selects that run before seeking its clock.
+local time. A proof cue selects that run before seeking its clock. The classroom proof
+compares the proved rates and elapsed times in a table and plots their finite stock
+trajectories from a shared origin. Unknown rates contribute no line or reading.
 
 ## Statement, solver and measurement
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Lesson, WorkComparisonFact, WorkRun } from '../domain/model'
 import { displayUnit } from '../domain/units'
 import { workRunChoices, workRunLabel } from '../content/workComparisonText'
@@ -25,11 +25,12 @@ type Props = {
   onApply: () => void
   error: string
   fresh?: boolean
+  preview: ReactNode
   onBack?: () => void
 }
 
-export function WorkComparisonEditor({lesson, set, initialActor, onClose, onApply, error, fresh, onBack}: Props) {
-  const [section, setSection] = useState<'setup'|'facts'>(initialActor || fresh ? 'setup' : 'facts')
+export function WorkComparisonEditor({lesson, set, initialActor, onClose, onApply, error, fresh, preview, onBack}: Props) {
+  const [section, setSection] = useState<'setup'|'facts'|'preview'>(initialActor || fresh ? 'setup' : 'facts')
   const comp = lesson.workComparison!
   const scene = lesson.scene
   const tank = scene.environment === 'tank'
@@ -51,9 +52,10 @@ export function WorkComparisonEditor({lesson, set, initialActor, onClose, onAppl
       <div className="wc-tabs" role="group" aria-label="Сравнение опытов">
         <button type="button" aria-pressed={section === 'setup'} onClick={() => setSection('setup')}>Участники и объём</button>
         <button type="button" aria-pressed={section === 'facts'} onClick={() => setSection('facts')}>Дано и вопрос</button>
+        <button type="button" aria-pressed={section === 'preview'} onClick={() => setSection('preview')}>Условие</button>
       </div>
       <div className="wc-body">
-        {section === 'setup' ? <>
+        {section === 'preview' ? preview : section === 'setup' ? <>
           <TextField label="Название урока" value={lesson.title} set={title => set({...lesson,title})}/>
           <div className="wb-fields">{comp.actorIds.map((id,i) => {
             const actor = scene.actors.find(a => a.id === id)!

@@ -1,9 +1,11 @@
-import { useRef, type KeyboardEvent, type Ref } from 'react'
+import { useMemo, useRef, type KeyboardEvent, type Ref } from 'react'
 import { q } from '../domain/rational'
 import type { ProofMoment } from '../solver/evidence'
 import { exact } from '../timeline/labels'
 import { DisplayPreferencesButton } from '../display/DisplayPreferences'
 import { AuthoredTextNotice, type Automatic, type ProofMethod } from './Notebook'
+import { analyzeWorkComparison } from '../solver/workComparison'
+import { WorkComparisonFigure } from './WorkComparisonFigure'
 import { VerifiedFigure } from './SolutionMethods'
 import { Icon } from './ui'
 import './classroomProof.css'
@@ -32,6 +34,13 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
   const current = steps[step]
   const content = useRef<HTMLElement>(null)
   const evidence = result.status === 'solved' ? result.evidence : undefined
+  const comparison = useMemo(() => {
+    if (!reading.lesson.workComparison || result.status === 'inconsistent') return undefined
+    try {
+      const analysis = analyzeWorkComparison(reading.lesson)
+      return Object.keys(analysis.durations).length ? analysis : undefined
+    } catch { return undefined }
+  }, [reading.lesson,result.status])
   const guided = method === 'steps'
   const check = result.status !== 'solved' && result.status !== 'unreachable'
   const showAnswer = !guided || answerVisible || check
@@ -71,8 +80,8 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
   return <section className="wb-card wb-analysis wb-proof-classroom" aria-label="Автоматический разбор" onKeyDown={keydown}>
     <header className="cp-header"><div className="cp-heading"><Icon name="bulb" size={24}/><h2 ref={headingRef} tabIndex={-1}>Разбор задачи</h2></div>
       <div className="cp-methods" role="group" aria-label="Способ решения">{(Object.keys(methodNames) as ProofMethod[])
-        .filter(id => id === 'whole' || (id === 'steps' && (steps.length > 1 || guided)) || (id === 'table' && evidence) ||
-          (id === 'graph' && evidence && evidence.kind !== 'trainPassage' && evidence.rows.length > 1))
+        .filter(id => id === 'whole' || (id === 'steps' && (steps.length > 1 || guided)) || (id === 'table' && (evidence || comparison)) ||
+          (id === 'graph' && (comparison || evidence && evidence.kind !== 'trainPassage' && evidence.rows.length > 1)))
         .map(id => <button type="button" key={id} aria-pressed={method === id}
           onClick={() => id === 'steps' ? showStep(step) : read({method:id})}>{methodNames[id]}</button>)}</div>
       <div className="cp-utilities"><DisplayPreferencesButton/>{guided && <button type="button" className="wb-icon cp-width" aria-label={wide ? 'Свернуть разбор' : 'Развернуть разбор'} title={wide ? 'Свернуть разбор' : 'Развернуть разбор'} aria-pressed={wide}
@@ -95,7 +104,9 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
         {current.moment && onSeekMoment && <SceneCue moment={current.moment} show={onSeekMoment}/>}
       </article>
     </>}
-    {(method === 'table' || method === 'graph') && <VerifiedFigure method={method} result={result} duration={duration} onReplayProof={onSeekMoment}/>}
+    {(method === 'table' || method === 'graph') && (comparison ?
+      <WorkComparisonFigure lesson={reading.lesson} analysis={comparison} method={method} replay={onSeekMoment}/> :
+      <VerifiedFigure method={method} result={result} duration={duration} onReplayProof={onSeekMoment}/>)}
     <footer className="cp-footer">
       {showAnswer && <div className="cp-answer"><h3>{check ? 'Результат проверки' : 'Ответ'}</h3><p data-testid="solver-answer">{result.answer}</p></div>}
       <div className="cp-actions">

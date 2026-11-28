@@ -15,3 +15,8 @@
 }
 .wc-picker { margin-top: 1rem; }
 .wc-picker h4 { margin: 0 0 .55rem; }
+
+.wc-proof { padding: .75rem var(--cp-pad) 1rem; }
+.wc-proof .ms-table-scroll td .wb-text, .wc-legend .wb-text { min-height: var(--display-control-size,44px); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.wc-legend { display:flex; flex-wrap:wrap; gap: .25rem 1rem; padding:0; list-style:none; }
+.wc-legend li { display:flex; align-items:center; gap:.3rem; }

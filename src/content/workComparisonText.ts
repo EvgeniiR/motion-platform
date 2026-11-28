@@ -42,6 +42,7 @@ export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): st
   if (fact.kind === 'completion') {
     return 'Когда ' + actorMode(lesson, fact.run) + ', до цели проходит ' + duration + '.'
   }
+  if (q(fact.value).cmp(0) === 0) return 'Отдельные опыты длятся одинаково. Разница во времени — ' + duration + '.'
   return 'Опыт «' + workRunLabel(lesson, fact.longer) + '» длится на ' + duration + ' дольше, чем опыт «'
     + workRunLabel(lesson, fact.longer === 'first' ? 'second' : 'first') + '».'
 }

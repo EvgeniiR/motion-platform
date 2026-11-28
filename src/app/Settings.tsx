@@ -163,7 +163,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
     setChoosing(false)
   }
   if (draft.workComparison) return <WorkComparisonEditor lesson={draft} set={next => { setDraft(next); setError('') }}
-    initialActor={initialActor} fresh={isNew} onClose={onClose} onApply={submit} error={error}
+    initialActor={initialActor} fresh={isNew} onClose={onClose} onApply={submit} error={error} preview={preview}
     onBack={beforeComparison.current ? () => {
       setDraft(beforeComparison.current!)
       beforeComparison.current = undefined
