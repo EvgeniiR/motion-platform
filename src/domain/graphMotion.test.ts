@@ -34,6 +34,8 @@ describe('a finite linear law given by graph vertices', () => {
     expect(frame(lesson,'10')).toEqual(['5','3','0'])
     expect(frame(lesson,'30')).toEqual(['-1','9','-36'])
     expect(solve(lesson)).toMatchObject({status:'solved', answer:'6 км'})
+    expect(solve(lesson).steps).toHaveLength(1)
+    expect(solve(lesson).steps[0].body).toContain('5 из 10 мин')
     const speed: Lesson = {...lesson, question:{kind:'graphSpeed', actorId:'rider', stageId:'leg-2'}}
     const wording = generateStatement(speed)
     expect(wording).toContain('(20 мин, 5 км) и (30 мин, −1 км)')
@@ -242,6 +244,7 @@ describe('a finite linear law given by graph vertices', () => {
     expect(solve({...graph,question:{kind:'distance',actorId:'rider',minutes:'15'}})).toMatchObject({status:'solved',answer:'6,5 км'})
     expect(solve({...graph,question:{kind:'graphSpeed',actorId:'rider',stageId:span.id}})).toMatchObject({status:'solved',answer:'18 км/ч'})
     expect(resolveScene(graph).kind).toBe('underdetermined')
+    expect(solve({...graph,question:{kind:'distance',actorId:'rider',minutes:'15'}}).steps).toHaveLength(1)
   })
 
   it('derives a selected graph slope even with a separate unproved arrival rule', () => {

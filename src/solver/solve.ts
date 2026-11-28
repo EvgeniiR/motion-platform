@@ -1,6 +1,6 @@
 import type { Lesson } from '../domain/model';
 import { describeDomainError, DomainError } from '../domain/validation';
-import { graphSpeedAnswer } from './graphProof';
+import { graphSpeedAnswer, localGraphAnswer } from './graphProof';
 import { assignments, checkedInstance } from './instances';
 import { answer, parameterAnswer } from './answers';
 import { Contradiction, format, type Problem, project, type Solution, type Step, unitName, Unproved } from './facts';
@@ -12,7 +12,15 @@ export type { Solution, Step } from './facts';
 function prove(problem: Problem): Solution {
   if (problem.question.kind === 'graphSpeed') return graphSpeedAnswer(problem, problem.question);
   if (problem.question.kind === 'parameter') return parameterAnswer(problem, problem.question);
-  return answer(problem, premises(problem));
+  try {
+    return answer(problem, premises(problem));
+  } catch (error) {
+    if (error instanceof Unproved) {
+      const direct = localGraphAnswer(problem);
+      if (direct) return direct;
+    }
+    throw error;
+  }
 }
 
 function evaluate(problem: Problem, instance = checkedInstance(problem)): Solution {
@@ -132,7 +140,11 @@ export function solve(lesson: Lesson): Solution {
   try {
     const problem = project(lesson);
     if (problem.parameters.every(p => p.value !== undefined)) return evaluate(problem);
-    return branch(problem);
+    const result = branch(problem);
+    // A local graph answer can be independent of which prior inverse root is
+    // admissible. Show its direct derivation after existence has been checked.
+    const direct = result.status === 'solved' ? localGraphAnswer(problem) : undefined;
+    return direct && direct.answer === result.answer ? {...result, ...direct} : result;
   } catch (error) {
     return diagnose(error);
   }
