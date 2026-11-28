@@ -88,7 +88,7 @@ describe('the classroom problem book', () => {
     expect(statement).toContain('t > 0 ч')
     expect(statement).toContain('t + 5')
     expect(statement).toContain('· 6')
-    expect(statement).toContain('Найдите t (ч).')
+    expect(statement).toContain('Найдите время t (ч).')
     expect(statement).not.toContain('10 ч')
     task.parameters.find(entry => entry.id === 'solo-time')!.value = '12'
     expect(generateStatement(task)).toBe(statement)
@@ -96,6 +96,18 @@ describe('the classroom problem book', () => {
     task.parameters.find(entry => entry.id === 'extra-time')!.value = '0'
     expect(generateStatement(task)).toContain('t + 0')
     expect(solve(task).answer).toBe('12 ч')
+  })
+
+  it('retains the physical duration bound after the explicit bound is removed', () => {
+    const task = lesson('inverse-shared-order')
+    const duration = task.parameters.find(entry => entry.id === 'solo-time')!
+    delete duration.domain
+    const statement = generateStatement(task)
+    expect(statement).toContain('t ≥ 0 ч')
+    expect(statement).toContain('Найдите время t (ч).')
+    duration.value = '-3'
+    expect(generateStatement(task)).toBe(statement)
+    expect(solve(task)).toMatchObject({ status: 'solved', answer: '10 ч' })
   })
 
   it('states standard clock readings from known hands only', () => {

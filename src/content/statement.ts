@@ -1,5 +1,5 @@
 import {
-  isAccumulation, parameterIds,
+  isAccumulation, parameterDomain, parameterIds,
   type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage, type Trigger,
 } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -253,7 +253,7 @@ export function generateStatement(lesson: Lesson): string {
   }
 
   function domainText(entry: Parameter): string {
-    const domain = entry.domain
+    const domain = parameterDomain(entry)
     if (!domain) return ''
     const label = symbolFor(entry.label)
     const min = domain.min !== undefined
@@ -311,7 +311,8 @@ export function generateStatement(lesson: Lesson): string {
         const entry = param(question.paramId)
         if (!entry) return 'Найдите значение выбранной величины.'
         const unit = displayUnit(entry.unit)
-        return 'Найдите ' + symbolFor(entry.label) + (unit ? ' (' + unit + ')' : '') + '.'
+        const quantity = entry.role === 'duration' ? 'время ' : ''
+        return 'Найдите ' + quantity + symbolFor(entry.label) + (unit ? ' (' + unit + ')' : '') + '.'
       }
       case 'position': {
         const subject = actor(question.actorId)
