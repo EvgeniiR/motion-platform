@@ -30,7 +30,9 @@ function bindConnection(connection: Connection): MotionQueryable {
   }
 }
 
-const accountsByCookie = new Map([['session=alice-test', alice], ['session=bob-test', bob]])
+const fixtureCookies = [['session=alice-test', alice], ['session=bob-test', bob], ['session=alice-second', alice]] as const
+const accountsByCookie = new Map<string, string>()
+const checkedRequests = new WeakSet<FastifyRequest>()
 
 class HostError extends Error {
   constructor(readonly status: number, readonly code: string) {
@@ -45,6 +47,7 @@ async function requireFixtureSession(request: FastifyRequest): Promise<string> {
   const expected = request.headers['x-expected-account']
   if (expected === undefined) throw new HostError(428, 'account-scope-required')
   if (expected !== user) throw new HostError(409, 'account-mismatch')
+  checkedRequests.add(request)
   return user
 }
 
@@ -116,11 +119,21 @@ beforeAll(async () => {
     db: database,
     publicOrigin,
     requireStorageSession: requireFixtureSession,
+    logout: {
+      cookieName: 'session',
+      async destroySession(request, reply) {
+        if (!checkedRequests.has(request)) throw new Error('The logout request was not scoped')
+        accountsByCookie.delete(request.headers.cookie ?? '')
+        reply.header('Set-Cookie', ['session=; Max-Age=0; Path=/; HttpOnly', 'layout=wide; Path=/'])
+      },
+    },
   })
   await app.ready()
 })
 
 beforeEach(async () => {
+  accountsByCookie.clear()
+  for (const [cookie, account] of fixtureCookies) accountsByCookie.set(cookie, account)
   await database.exec('delete from motion.documents')
 })
 
@@ -141,7 +154,7 @@ test('discovers the plugin without a session and enforces host identity on priva
   const capability = await request('GET', '/capabilities')
   expect(capability.statusCode).toBe(200)
   expect(capability.headers['cache-control']).toBe('private, no-store')
-  expect(capability.json()).toEqual({ privateLibrary: true })
+  expect(capability.json()).toEqual({ privateLibrary: true, scopedLogout: true })
 
   expect((await request('GET', '/draft')).json()).toEqual({ error: { code: 'unauthenticated' } })
   const unscoped = await request('GET', '/lessons', { headers: { cookie: 'session=alice-test' } })
@@ -315,4 +328,47 @@ test('preserves the draft when a replacement exceeds the body limit or cannot be
     expect(broken.json().error.code).toBe('invalid-document')
   }
   expect((await request('GET', '/draft', { headers: userHeaders(alice) })).json()).toEqual(original.json())
+})
+
+test('only revokes the session on a same-origin logout for the expected account', async () => {
+  const wrongOrigin = await request('POST', '/logout', {
+    headers: { ...userHeaders(alice), origin: 'https://other.test' },
+  })
+  expect(wrongOrigin.statusCode).toBe(403)
+  const switched = await request('POST', '/logout', {
+    headers: { ...userHeaders(bob), 'x-expected-account': alice },
+  })
+  expect(switched.statusCode).toBe(409)
+  expect(switched.json().error.code).toBe('account-mismatch')
+  expect(switched.headers['set-cookie']).toBeUndefined()
+  expect((await request('GET', '/lessons', { headers: userHeaders(bob) })).statusCode).toBe(200)
+
+  const signedOut = await request('POST', '/logout', { headers: userHeaders(alice) })
+  expect(signedOut.statusCode).toBe(204)
+  expect(signedOut.body).toBe('')
+  expect([signedOut.headers['set-cookie']].flat()).toEqual(['layout=wide; Path=/'])
+  expect((await request('GET', '/lessons', { headers: userHeaders(alice) })).statusCode).toBe(401)
+  expect((await request('GET', '/lessons', {
+    headers: { ...userHeaders(alice), cookie: 'session=alice-second' },
+  })).statusCode).toBe(200)
+})
+
+test('a library-only host advertises only the private library', async () => {
+  const storageHost = Fastify()
+  try {
+    await storageHost.register(motionRoutes, {
+      prefix: '/motion/api',
+      db: database,
+      publicOrigin,
+      requireStorageSession: requireFixtureSession,
+    })
+    const capability = await storageHost.inject('/motion/api/capabilities')
+    expect(capability.json()).toEqual({ privateLibrary: true })
+    const logout = await storageHost.inject({
+      method: 'POST', url: '/motion/api/logout', headers: userHeaders(alice),
+    })
+    expect(logout.statusCode).toBe(404)
+  } finally {
+    await storageHost.close()
+  }
 })

@@ -11,6 +11,10 @@ export interface MotionRouteOptions {
   db: MotionDatabase
   publicOrigin: string
   requireStorageSession(request: FastifyRequest): Promise<string>
+  logout?: {
+    cookieName: string
+    destroySession(request: FastifyRequest, reply: FastifyReply): Promise<void>
+  }
 }
 
 const safeId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
@@ -79,8 +83,19 @@ function requestIsSameOrigin(request: FastifyRequest, publicOrigin: string): boo
     : origin === publicOrigin
 }
 
+function preserveBrowserSessionCookie(reply: FastifyReply, cookieName: string): void {
+  const header = reply.getHeader('Set-Cookie')
+  if (header === undefined) return
+  const cookies = Array.isArray(header) ? header : [String(header)]
+  const otherCookies = cookies.filter((cookie) => !cookie.startsWith(cookieName + '='))
+  if (otherCookies.length === cookies.length) return
+
+  reply.removeHeader('Set-Cookie')
+  if (otherCookies.length) reply.header('Set-Cookie', otherCookies)
+}
+
 export const motionRoutes: FastifyPluginAsync<MotionRouteOptions> = async (app, options) => {
-  const { db, publicOrigin, requireStorageSession } = options
+  const { db, publicOrigin, requireStorageSession, logout } = options
   const origin = new URL(publicOrigin)
   if (!['https:', 'http:'].includes(origin.protocol) || origin.origin !== publicOrigin) {
     throw new Error('Motion requires an HTTP(S) public origin')
@@ -110,7 +125,10 @@ export const motionRoutes: FastifyPluginAsync<MotionRouteOptions> = async (app, 
     throw error
   })
 
-  app.get('/capabilities', async () => ({ privateLibrary: true }))
+  app.get('/capabilities', async () => ({
+    privateLibrary: true,
+    ...(logout && { scopedLogout: true }),
+  }))
 
   await app.register(async (privateApp) => {
     const accountIds = new WeakMap<FastifyRequest, string>()
@@ -141,6 +159,20 @@ export const motionRoutes: FastifyPluginAsync<MotionRouteOptions> = async (app, 
         throw error
       })
       return sendMutation(reply, result)
+    }
+
+    if (logout) {
+      privateApp.post('/logout', {
+        // The host emits its cookie header in onSend. A delayed response must not replace
+        // a newer browser session selected in another tab.
+        onSend: async (_request, reply, payload) => {
+          preserveBrowserSessionCookie(reply, logout.cookieName)
+          return payload
+        },
+      }, async (request, reply) => {
+        await logout.destroySession(request, reply)
+        return reply.status(204).send()
+      })
     }
 
     privateApp.get('/draft', (request, reply) => read(request, reply, 'draft'))
