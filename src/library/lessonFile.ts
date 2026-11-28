@@ -1,0 +1,123 @@
+import { compileScene } from '../domain/simulation';
+import { decodeLessonDocument, LATEST_LESSON_DOCUMENT_VERSION, type LessonDocument } from './storage';
+
+const format = 'motion-lesson-file';
+const version = 1;
+const maxBytes = 4 * 1024 * 1024;
+const utf8 = 'application/json;charset=utf-8';
+
+type FileIssue = 'unreadable' | 'format' | 'newer' | 'invalid' | 'too-large' | 'download';
+
+const messages: Record<FileIssue, string> = {
+  unreadable: 'Не удалось прочитать файл. Выберите исправную копию урока.',
+  format: 'Выберите файл урока «Движение и работа».',
+  newer: 'Файл создан в более новой версии приложения. Откройте его в обновлённой версии.',
+  invalid: 'Данные урока повреждены или неполны.',
+  'too-large': 'Размер файла урока должен быть не больше 4 МБ.',
+  download: 'Не удалось скачать файл. Проверьте настройки загрузки в браузере.',
+};
+
+class LessonFileError extends Error {
+  constructor(readonly issue: FileIssue) {
+    super(messages[issue]);
+    this.name = 'LessonFileError';
+  }
+}
+
+export function lessonFileErrorMessage(error: unknown): string {
+  return error instanceof LessonFileError ? error.message : messages.unreadable;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function decodePortableDocument(input: unknown): LessonDocument {
+  const doc = decodeLessonDocument(input);
+  for (const { color } of doc.lesson.scene.actors) {
+    // The color picker authors hexadecimal values. SVG paint must not load resources from a file.
+    if (!/^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(color)) {
+      throw new LessonFileError('invalid');
+    }
+  }
+  return doc;
+}
+
+function checkedVersion(input: unknown, latest: number): void {
+  if (typeof input === 'number' && Number.isSafeInteger(input) && input > latest) {
+    throw new LessonFileError('newer');
+  }
+}
+
+export function decodeLessonFile(input: unknown): LessonDocument {
+  if (!isRecord(input)) throw new LessonFileError('format');
+  let payload: unknown;
+  if (input.format === format) {
+    checkedVersion(input.version, version);
+    if (input.version !== version) throw new LessonFileError('format');
+    payload = input.document;
+  } else if (input.format === undefined && 'version' in input && 'lesson' in input && 'notes' in input) {
+    // Earlier Motion documents, for example a draft backed up from device storage.
+    payload = input;
+  } else {
+    throw new LessonFileError('format');
+  }
+  if (isRecord(payload)) checkedVersion(payload.version, LATEST_LESSON_DOCUMENT_VERSION);
+  try {
+    const doc = decodePortableDocument(payload);
+    compileScene(doc.lesson);
+    return doc;
+  } catch {
+    throw new LessonFileError('invalid');
+  }
+}
+
+export async function readLessonFile(file: File): Promise<LessonDocument> {
+  if (file.size > maxBytes) throw new LessonFileError('too-large');
+  let raw: unknown;
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+    raw = JSON.parse(text);
+  } catch {
+    throw new LessonFileError('unreadable');
+  }
+  return decodeLessonFile(raw);
+}
+
+export function encodeLessonFile(doc: LessonDocument): Blob {
+  let text: string;
+  try {
+    text = JSON.stringify({ format, version, document: decodePortableDocument(doc) });
+  } catch {
+    throw new LessonFileError('invalid');
+  }
+  const blob = new Blob([text], { type: utf8 });
+  if (blob.size > maxBytes) throw new LessonFileError('too-large');
+  return blob;
+}
+
+function filename(title: string): string {
+  const safeTitle = title.replace(/[<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').trim();
+  const shortTitle = Array.from(safeTitle).slice(0, 56).join('').replace(/[ .]+$/g, '');
+  return shortTitle ? 'motion-' + shortTitle + '.json' : 'motion-lesson.json';
+}
+
+export function downloadLessonFile(doc: LessonDocument): void {
+  const blob = encodeLessonFile(doc);
+  const link = document.createElement('a');
+  let url: string | undefined;
+  try {
+    url = URL.createObjectURL(blob);
+    link.href = url;
+    link.download = filename(doc.lesson.title);
+    document.body.appendChild(link);
+    link.click();
+  } catch {
+    throw new LessonFileError('download');
+  } finally {
+    link.remove();
+    // Allow the browser time to start reading the download before freeing the URL.
+    const downloadUrl = url;
+    if (downloadUrl) window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+  }
+}

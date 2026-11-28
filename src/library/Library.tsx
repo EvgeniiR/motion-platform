@@ -4,7 +4,7 @@ import type { Lesson } from '../domain/model';
 import { describeDomainError, DomainError } from '../domain/validation';
 import StatementPreview from './StatementPreview';
 import { environmentLabels } from '../app/labels';
-import { listLessons, loadLesson, SAVED_LESSON_PREFIX, type LessonDocument } from './storage';
+import { installLessonFile, listLessons, loadLesson, SAVED_LESSON_PREFIX, type LessonDocument } from './storage';
 import LinkField from '../taskbook/LinkField';
 import type { BuiltinLink } from './builtinLinks';
 import CloudLibrary, { CallbackAccount, type CloudConnection } from '../cloud/CloudLibrary';
@@ -17,6 +17,8 @@ import { filterReadyTasks, indexReadyTasks, offeredMathTopics, type ReadyTopic }
 import '../taskbook/taskbook.css';
 import { storageErrorMessage } from './storageMessages';
 import './library.css';
+import { LessonFileDownload, LessonFilePicker } from './LessonFiles';
+import { lessonFileErrorMessage, readLessonFile } from './lessonFile';
 
 export type LibraryLink = { builtin: BuiltinLink } | { snapshot: TaskLink | 'invalid' };
 type Section = 'taskbook' | 'mine' | 'publications';
@@ -38,6 +40,10 @@ interface LibraryProps {
   onClearLink: () => void;
   onClose: () => void;
 }
+
+type LibraryPreview =
+  | { id: string; doc: LessonDocument; installed?: string }
+  | { fromFile: true; doc: LessonDocument };
 
 interface LibraryListing {
   lessons: ReturnType<typeof listLessons>;
@@ -77,6 +83,8 @@ export default function Library({
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
+  const fileButton = useRef<HTMLButtonElement>(null);
+  const fileRequest = useRef(0);
   const lastCard = useRef<HTMLButtonElement>(null);
   const teacherCard = useRef<HTMLElement | null>(null);
   const goToPublicationsAfterSignIn = useRef(false);
@@ -89,7 +97,10 @@ export default function Library({
   const [teacherQuery, setTeacherQuery] = useState('');
   const [topic, setTopic] = useState<ReadyTopic>('');
   const [listing, setListing] = useState<LibraryListing>({ lessons: [], unreadable: 0 });
-  const [preview, setPreview] = useState<{ id: string; doc: LessonDocument }>();
+  const [preview, setPreview] = useState<LibraryPreview>();
+  const [readingFile, setReadingFile] = useState(false);
+  const [fileError, setFileError] = useState<string>();
+  const [installingFile, setInstallingFile] = useState(false);
   const [previewError, setPreviewError] = useState<string>();
   const [openError, setOpenError] = useState<string>();
   const { connection, checking } = cloud;
@@ -108,7 +119,10 @@ export default function Library({
     const element = dialog.current;
     if (!open || !element) return;
     element.showModal();
-    return () => { element.close(); };
+    return () => {
+      fileRequest.current += 1;
+      element.close();
+    };
   }, [open]);
 
   useLayoutEffect(() => {
@@ -139,8 +153,9 @@ export default function Library({
 
   useLayoutEffect(() => {
     if (!open) return;
-    if (preview && (linked || window.matchMedia('(max-width: 640px)').matches)) previewHeading.current?.focus();
-    else if (!preview) lastCard.current?.focus();
+    if (preview && ('fromFile' in preview || preview.installed || linked || window.matchMedia('(max-width: 640px)').matches)) {
+      previewHeading.current?.focus();
+    } else if (!preview) lastCard.current?.focus();
   }, [open, preview]);
 
   useEffect(() => {
@@ -153,7 +168,15 @@ export default function Library({
     return () => window.removeEventListener('storage', refresh);
   }, [open, section, personal]);
 
+  function clearFileRead() {
+    fileRequest.current += 1;
+    setReadingFile(false);
+    setInstallingFile(false);
+    setFileError(undefined);
+  }
+
   function resetPreview() {
+    clearFileRead();
     lastCard.current = null;
     teacherCard.current = null;
     setPreview(undefined);
@@ -207,6 +230,42 @@ export default function Library({
     else backToTeachers();
   }
 
+  async function previewFile(file: File) {
+    clearFileRead();
+    const request = fileRequest.current;
+    lastCard.current = fileButton.current;
+    setPreview(undefined);
+    setPreviewError(undefined);
+    setOpenError(undefined);
+    setReadingFile(true);
+    try {
+      const doc = await readLessonFile(file);
+      if (request !== fileRequest.current) return;
+      setPreview({ fromFile: true, doc });
+    } catch (error) {
+      if (request === fileRequest.current) setFileError(lessonFileErrorMessage(error));
+    } finally {
+      if (request === fileRequest.current) setReadingFile(false);
+    }
+  }
+
+  async function addFile(doc: LessonDocument) {
+    const request = fileRequest.current;
+    setOpenError(undefined);
+    setInstallingFile(true);
+    try {
+      const { id, added } = await installLessonFile(doc);
+      setListing(readListing());
+      if (request !== fileRequest.current) return;
+      const installed = added ? 'Урок добавлен на это устройство.' : 'Такая версия урока уже есть на этом устройстве.';
+      setPreview({ id, doc, installed });
+    } catch (error) {
+      if (request === fileRequest.current) setOpenError(storageErrorMessage(error));
+    } finally {
+      if (request === fileRequest.current) setInstallingFile(false);
+    }
+  }
+
   function previewSaved(id: string) {
     setPreviewError(undefined);
     try {
@@ -233,6 +292,9 @@ export default function Library({
       setOpenError(error instanceof DomainError ? describeDomainError(error) : storageErrorMessage(error));
     }
   }
+
+  const filePreview = preview && 'fromFile' in preview ? preview : undefined;
+  const savedPreview = preview && 'id' in preview ? preview : undefined;
 
   const cards = collection === 'built-in'
     ? ready.map((lesson) => ({ id: lesson.id, title: lesson.title, detail: environmentLabels[lesson.scene.environment], lesson }))
@@ -304,6 +366,8 @@ export default function Library({
           )}
           {collection === 'saved' && (
             <>
+              <LessonFilePicker button={fileButton} onFile={previewFile}
+                status={readingFile ? 'Читаем файл…' : ''} error={fileError} />
               {listing.error && <p className="lesson-library__notice" role="alert">{listing.error}</p>}
               {listing.unreadable > 0 && (
                 <p className="lesson-library__notice" role="status">
@@ -320,9 +384,10 @@ export default function Library({
                   <button
                     type="button"
                     aria-label={title}
-                    aria-pressed={preview?.id === id}
+                    aria-pressed={savedPreview?.id === id}
                     onClick={(event) => {
                       clearDirectLink();
+                      clearFileRead();
                       lastCard.current = event.currentTarget;
                       setOpenError(undefined);
                       if (lesson) {
@@ -349,10 +414,15 @@ export default function Library({
         <section className="lesson-library__preview" aria-label="Предпросмотр урока">
           {preview ? (
             <>
-              <button className="lesson-library__back" type="button" onClick={() => { setPreview(undefined); setOpenError(undefined); clearDirectLink(); }}>
+              {!filePreview && <button className="lesson-library__back" type="button" onClick={() => {
+                clearFileRead();
+                setPreview(undefined);
+                setOpenError(undefined);
+                clearDirectLink();
+              }}>
                 <span aria-hidden="true">←</span> Назад к списку
-              </button>
-              <p className="lesson-library__preview-topic">{environmentLabels[preview.doc.lesson.scene.environment]}</p>
+              </button>}
+              <p className="lesson-library__preview-topic">{environmentLabels[preview.doc.lesson.scene.environment]}{filePreview && ' · Из файла'}</p>
               <h3 ref={previewHeading} tabIndex={-1}>{preview.doc.lesson.title}</h3>
               <StatementPreview subject={preview.doc} className="lesson-library__statement" />
               {preview.doc.notes.length > 0 && (
@@ -361,19 +431,38 @@ export default function Library({
                 </p>
               )}
               {openError && <p className="lesson-library__notice" role="alert">{openError}</p>}
-              <button
-                className="lesson-library__open"
-                type="button"
-                onClick={() => openPreview(preview.doc)}
-              >
-                Открыть урок <span aria-hidden="true">→</span>
-              </button>
-              {collection === 'built-in' && (
+              {filePreview ? (
+                <>
+                  <p className="lesson-file-hint">
+                    Записи тетради и пробные значения войдут в копию. Черновик останется открытым.
+                  </p>
+                  <div className="lesson-file-actions">
+                    <button className="lesson-library__open" type="button" disabled={installingFile}
+                      onClick={() => addFile(preview.doc)}>
+                      {installingFile ? 'Добавляем…' : 'Добавить на устройство'}
+                    </button>
+                    <button className="wb-secondary" type="button" disabled={installingFile} onClick={() => {
+                      clearFileRead();
+                      setPreview(undefined);
+                      setOpenError(undefined);
+                    }}>Отмена</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {savedPreview?.installed && <p className="lesson-file-status" role="status">{savedPreview.installed}</p>}
+                  <button className="lesson-library__open" type="button" onClick={() => openPreview(preview.doc)}>
+                    Открыть урок <span aria-hidden="true">→</span>
+                  </button>
+                  {collection === 'saved' && savedPreview && <LessonFileDownload key={savedPreview.id} doc={preview.doc} />}
+                </>
+              )}
+              {collection === 'built-in' && savedPreview && (
                 <div className="lesson-library__link">
                   <p>По ссылке открывается готовый оригинал урока.</p>
                   <LinkField
-                    key={preview.id}
-                    url={lessonLinkUrl('lesson', preview.id, window.location.origin)}
+                    key={savedPreview.id}
+                    url={lessonLinkUrl('lesson', savedPreview.id, window.location.origin)}
                     label="Ссылка на готовый урок"
                   />
                 </div>

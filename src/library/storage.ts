@@ -6,8 +6,11 @@ import { decodeNotebook, type NotebookStep } from '../notebook/model';
 
 export type { NotebookStep } from '../notebook/model';
 
+const lessonDocumentVersions = [1, 2, 3] as const;
+export const LATEST_LESSON_DOCUMENT_VERSION = Math.max(...lessonDocumentVersions);
+
 export interface LessonDocument {
-  version: 1 | 2 | 3;
+  version: typeof lessonDocumentVersions[number];
   lesson: Lesson;
   notes: NotebookStep[];
   statementOverride?: string;
@@ -61,7 +64,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function decodeLessonDocument(value: unknown): LessonDocument {
-  if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3)) {
+  if (!isRecord(value) || !lessonDocumentVersions.some(version => version === value.version)) {
     throw new Error('Invalid lesson document');
   }
   validateLesson(value.lesson);
@@ -156,15 +159,14 @@ function* savedLessonRecords(store: Storage) {
   }
 }
 
-function hasSavedVersion(store: Storage, canonical: string): boolean {
-  for (const { text } of savedLessonRecords(store)) {
+function findSavedVersion(store: Storage, canonical: string): string | undefined {
+  for (const { id, text } of savedLessonRecords(store)) {
     try {
-      if (canonicalDocument(JSON.stringify(parseSavedLesson(text).doc)) === canonical) return true;
+      if (canonicalDocument(JSON.stringify(parseSavedLesson(text).doc)) === canonical) return id;
     } catch {
       // Unreadable snapshots keep their own keys and are not equivalent to a readable lesson.
     }
   }
-  return false;
 }
 
 /** Prepare a replacement only after the active authored lesson has a named copy. */
@@ -177,7 +179,7 @@ export function replaceDraft(next: LessonDocument, previousToPreserve?: LessonDo
   return accessStorage((store) => {
     const current = store.getItem(DRAFT_STORAGE_KEY);
     checkDraftConflict(store, current);
-    const backupId = previous && canonicalPrevious && shouldPreserve && !hasSavedVersion(store, canonicalPrevious)
+    const backupId = previous && canonicalPrevious && shouldPreserve && findSavedVersion(store, canonicalPrevious) === undefined
       ? storeSavedLesson(store, previous)
       : undefined;
 
@@ -252,6 +254,21 @@ export function saveLesson(doc: LessonDocument, id?: string): string {
     }
     return storeSavedLesson(store, text);
   });
+}
+
+/** Add a portable lesson to the device library. Exact repeats select the existing version. */
+export async function installLessonFile(doc: LessonDocument): Promise<{ id: string; added: boolean }> {
+  const text = encodeDocument(doc);
+  const canonical = canonicalDocument(text);
+  const install = () => accessStorage((store) => {
+    const existing = findSavedVersion(store, canonical);
+    return existing === undefined
+      ? { id: storeSavedLesson(store, text), added: true }
+      : { id: existing, added: false };
+  });
+  // Serialize imports across tabs when available so concurrent installs reuse one entry.
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request('mathplatform.motion.lesson-file-install', install) : install();
 }
 
 export function loadLesson(id: string): LessonDocument | undefined {

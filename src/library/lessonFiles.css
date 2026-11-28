@@ -1,0 +1,59 @@
+.lesson-file-picker,
+.lesson-file-download {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.lesson-file-picker {
+  padding-block-end: 12px;
+  margin-block-end: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lesson-file-download {
+  padding-block-start: 12px;
+  margin-block-start: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.lesson-file-download p,
+.lesson-library .lesson-file-hint,
+.lesson-library .lesson-file-status {
+  margin: 0;
+}
+
+.lesson-file-status:empty {
+  position: absolute;
+}
+
+.lesson-file-hint,
+.lesson-file-status {
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+.lesson-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.lesson-library .lesson-file-actions > button {
+  white-space: normal;
+}
+
+.lesson-library .lesson-file-status:not(:empty) {
+  margin-block-end: 8px;
+}
+
+.lesson-library .lesson-file-download .lesson-file-status {
+  margin-block-end: 0;
+}
+
+.lesson-library button.lesson-library__open:disabled {
+  opacity: .6;
+  cursor: wait;
+}
