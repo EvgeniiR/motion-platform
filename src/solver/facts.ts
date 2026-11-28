@@ -1,4 +1,4 @@
-import type { Lesson, Scalar } from '../domain/model';
+import type { Lesson, Parameter, Scalar } from '../domain/model';
 import { displayUnit, normalizeScalar } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 
@@ -11,19 +11,20 @@ export class Contradiction extends Error {}
 
 // Only disclosed values cross this boundary. A free symbol never carries a sample value.
 export interface Problem {
-  parameters: { id: string; label: string; unit: string; value?: Rational }[];
+  parameters: { id: string; label: string; unit: string; value?: Rational; domain?: Parameter['domain'] }[];
   scene: Lesson['scene'];
   question: Lesson['question'];
   observations?: Lesson['observations'];
+  relations?: Lesson['relations'];
   substitutions?: ReadonlyMap<string, Linear>;
   observationSteps?: Step[];
 }
 
 export function project(lesson: Lesson): Problem {
   const parameters = lesson.parameters.map(p => ({
-    id: p.id, label: p.label, unit: p.unit, value: p.given ? q(p.value) : undefined,
+    id: p.id, label: p.label, unit: p.unit, domain: p.domain, value: p.given ? q(p.value) : undefined,
   }));
-  return { parameters, scene: lesson.scene, question: lesson.question, observations: lesson.observations ?? [] };
+  return { parameters, scene: lesson.scene, question: lesson.question, observations: lesson.observations ?? [], relations: lesson.relations ?? [] };
 }
 
 export class Linear {
@@ -55,18 +56,18 @@ export class Linear {
 
 export const number = (x: string | number | Rational) => new Linear(q(x));
 
+export function rawParameter(problem: Problem, id: string): Linear {
+  const parameter = problem.parameters.find(p => p.id === id);
+  if (!parameter) throw new Contradiction('В условии есть ссылка на удалённую величину.');
+  const substitution = problem.substitutions?.get(id);
+  if (substitution) return substitution;
+  return parameter.value === undefined ? new Linear(q(0), new Map([[id, q(1)]])) : number(parameter.value);
+}
+
 export function reader(problem: Problem) {
-  const bindings = new Map(problem.parameters.map(p => [p.id, p.value]));
-  if (bindings.size !== problem.parameters.length) throw new Contradiction('Двум величинам присвоен одинаковый идентификатор.');
   function read(scalar: Scalar): Linear {
     if (typeof scalar === 'string') return number(scalar);
-    if ('param' in scalar) {
-      if (!bindings.has(scalar.param)) throw new Contradiction('В условии есть ссылка на удалённую величину.');
-      const substitution = problem.substitutions?.get(scalar.param);
-      if (substitution) return substitution;
-      const value = bindings.get(scalar.param);
-      return value === undefined ? new Linear(q(0), new Map([[scalar.param, q(1)]])) : number(value);
-    }
+    if ('param' in scalar) return rawParameter(problem, scalar.param);
     const left = read(scalar.left);
     const right = read(scalar.right);
     switch (scalar.op) {

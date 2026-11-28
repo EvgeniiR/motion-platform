@@ -1,0 +1,178 @@
+import { containsParameterValue, type Parameter, type Scalar } from '../domain/model';
+import { normalizeScalar } from '../domain/units';
+import { q } from '../domain/rational';
+import { impose, reduceObservations } from '../observations/equations';
+import { label } from './answers';
+import { Contradiction, format, type Linear, number, type Problem, rawParameter, reader, type Step, unitName, Unproved } from './facts';
+import { polynomialRoots, type RootSet } from './polynomial';
+
+type Relation = NonNullable<Problem['relations']>[number];
+
+function expressionText(term: Scalar, problem: Problem, variable?: string): string {
+  if (typeof term === 'string') return format(q(term));
+  if ('param' in term) {
+    const value = rawParameter(problem, term.param);
+    if (!value.terms.size) return format(value.constant);
+    if (term.param === variable) return 'x';
+    return label(value, problem);
+  }
+  const symbol = { add: '+', sub: '−', mul: '×', div: '/' }[term.op];
+  return '(' + expressionText(term.left, problem, variable) + ' ' + symbol + ' ' + expressionText(term.right, problem, variable) + ')';
+}
+
+export function checkDomains(problem: Problem) {
+  for (const parameter of problem.parameters) {
+    if (!parameter.domain) continue;
+    const value = rawParameter(problem, parameter.id);
+    if (value.terms.size || containsParameterValue(parameter.domain, value.constant)) continue;
+    const bound = parameter.domain;
+    const limits: string[] = [];
+    if (bound.min !== undefined) limits.push('x ' + (bound.minExclusive ? '> ' : '≥ ') + format(q(bound.min)));
+    if (bound.max !== undefined) limits.push('x ' + (bound.maxExclusive ? '< ' : '≤ ') + format(q(bound.max)));
+    throw new Contradiction(parameter.label + ' = ' + format(value.constant) + ' выходит за заданные границы (' + limits.join(', ') + ').');
+  }
+}
+
+// Re-evaluate both original sides, including every original division, on each candidate.
+export function checkRelations(problem: Problem): Step[] {
+  checkDomains(problem);
+  const read = reader(problem);
+  return (problem.relations ?? []).map(relation => {
+    const left = read(relation.left, relation.unit).exact();
+    const right = read(relation.right, relation.unit).exact();
+    if (left.cmp(right) !== 0) throw new Contradiction('В заданном равенстве получаются разные значения: ' + format(left) + ' и ' + format(right) + ' ' + unitName(relation.unit) + '.');
+    return { title: 'Проверка в исходном равенстве', body: expressionText(normalizeScalar(relation.left, problem.parameters, relation.unit), problem) + ' = ' + expressionText(normalizeScalar(relation.right, problem.parameters, relation.unit), problem)
+      + '. После приведения единиц обе части равны ' + format(left) + ' ' + unitName(relation.unit) + '.' };
+  });
+}
+
+export function bindCandidate(problem: Problem, id: string, value: ReturnType<typeof q>): Problem {
+  const bindings = new Map(problem.substitutions);
+  impose(rawParameter(problem, id).minus(number(value)), bindings, 'Значение корня');
+  return { ...problem, substitutions: bindings };
+}
+
+// A bound on a pivot c + k·x narrows the feasible interval of x exactly.
+// This also detects singleton intervals created only by combining two premises.
+function narrowBounds(problem: Problem, bindings: Map<string, Linear>, steps: Step[]) {
+  const parameters = problem.parameters.map(p => ({ ...p, domain: { ...p.domain } }));
+  const byId = new Map(parameters.map(p => [p.id, p]));
+  for (const p of parameters) {
+    const binding = bindings.get(p.id);
+    if (!binding || binding.terms.size !== 1) continue;
+    const [[id, coefficient]] = binding.terms;
+    const free = byId.get(id)!;
+    for (const boundary of ['min', 'max'] as const) {
+      const value = p.domain[boundary];
+      if (value === undefined) continue;
+      const limit = q(value).sub(binding.constant).div(coefficient);
+      const side = coefficient.cmp(0) > 0 ? boundary : boundary === 'min' ? 'max' : 'min';
+      const exclusive = side === 'min' ? 'minExclusive' : 'maxExclusive';
+      const strict = boundary === 'min' ? p.domain.minExclusive : p.domain.maxExclusive;
+      const previous = free.domain[side];
+      const order = previous === undefined ? 0 : limit.cmp(previous);
+      const stronger = previous === undefined || (side === 'min' ? order > 0 : order < 0);
+      if (stronger || (order === 0 && strict)) {
+        free.domain[side] = limit.toString();
+        free.domain[exclusive] = Boolean(strict);
+      }
+    }
+  }
+  for (const p of parameters) {
+    const d: Parameter['domain'] = p.domain;
+    if (d.min === undefined || d.max === undefined) continue;
+    const order = q(d.min).cmp(d.max);
+    if (order > 0 || (order === 0 && (d.minExclusive || d.maxExclusive)))
+      throw new Contradiction('Из равенств и границ величины «' + p.label + '» получается пустой промежуток.');
+    if (order === 0 && rawParameter(problem, p.id).terms.size) {
+      impose(rawParameter(problem, p.id).minus(number(d.min)), bindings, 'Границы величины «' + p.label + '»');
+      steps.push({ title: 'Совмещаем границы', body: 'Нижняя и верхняя границы совпадают. ' + p.label + ' = ' + format(q(d.min)) + '.' });
+    }
+  }
+  problem.parameters = parameters;
+}
+
+function isOperation(value: Scalar, kind: 'add' | 'mul' | 'div'): value is Extract<Scalar, {op: string}> {
+  return typeof value !== 'string' && 'op' in value && value.op === kind;
+}
+function workEquationStep(problem: Problem, relation: Relation): Step | undefined {
+  if (problem.scene.environment !== 'work') return;
+  for (const side of [relation.left, relation.right]) {
+    if (!isOperation(side, 'mul')) continue;
+    const sum = isOperation(side.left, 'add') ? side.left : side.right;
+    if (!isOperation(sum, 'add') || !isOperation(sum.left, 'div') || !isOperation(sum.right, 'div')) continue;
+    try {
+      normalizeScalar(sum, problem.parameters, problem.scene.unit + '/h');
+      normalizeScalar(sum === side.left ? side.right : side.left, problem.parameters, 'h');
+    } catch { continue; }
+    return { title: 'Совместная производительность', body: 'Делим объём работы каждого участника на его время. Складываем производительности, затем умножаем сумму на длительность совместной работы.' };
+  }
+}
+
+interface Reduction {
+  problem: Problem;
+  roots?: RootSet;
+  limitation?: Unproved;
+}
+export function reduceGivens(problem: Problem): Reduction {
+  const bindings = new Map<string, Linear>(problem.substitutions);
+  const projected: Problem = { ...problem, substitutions: bindings };
+  const algebra: Step[] = [];
+  let nonlinear: Relation[];
+  let limitation: Unproved | undefined;
+  let observationSteps: Step[] = [];
+  do {
+    checkDomains(projected);
+    const rank = bindings.size;
+    nonlinear = [];
+    const read = reader(projected);
+    for (const relation of problem.relations ?? []) {
+      try {
+        const left = read(relation.left, relation.unit);
+        const right = read(relation.right, relation.unit);
+        const row = left.minus(right);
+        const pivot = row.terms.keys().next().value;
+        const description = label(left, projected) + ' = ' + label(right, projected);
+        impose(row, bindings, 'Равенство ' + description);
+        if (pivot) algebra.push({ title: 'Выражаем неизвестную', body: description + '. Переносим слагаемые и делим на коэффициент неизвестной. '
+          + (problem.parameters.find(p => p.id === pivot)?.label ?? pivot) + ' = ' + label(bindings.get(pivot)!, projected) + '.' });
+      } catch (error) {
+        if (!(error instanceof Unproved)) throw error;
+        nonlinear.push(relation);
+      }
+    }
+    try {
+      const observed = reduceObservations(projected);
+      for (const [id, expression] of observed.substitutions ?? []) bindings.set(id, expression);
+      if (observed.observationSteps?.length && !observationSteps.length) observationSteps = observed.observationSteps;
+    } catch (error) {
+      if (!(error instanceof Unproved)) throw error;
+      limitation = error;
+    }
+    narrowBounds(projected, bindings, algebra);
+    if (bindings.size === rank) break;
+  } while (true);
+  checkDomains(projected);
+  projected.observationSteps = [...algebra, ...observationSteps];
+  for (const relation of nonlinear) {
+    try {
+      const left = normalizeScalar(relation.left, problem.parameters, relation.unit);
+      const right = normalizeScalar(relation.right, problem.parameters, relation.unit);
+      const roots = polynomialRoots(projected, left, right);
+      if (roots) {
+        const param = problem.parameters.find(p => p.id === roots.id)!;
+        const method = workEquationStep(problem, relation);
+        if (method) projected.observationSteps.push(method);
+        projected.observationSteps.push({ title: 'Составляем уравнение', body: 'Пусть x — ' + param.label + (param.unit ? ', ' + unitName(param.unit) : '')
+          + '. Подставляем известные величины. ' + expressionText(left, projected, roots.id) + ' = ' + expressionText(right, projected, roots.id) + '.' });
+        projected.observationSteps.push({ title: 'Находим возможные корни', body: 'При ненулевых исходных знаменателях переносим всё в одну часть и освобождаемся от знаменателей. ' + roots.explanation });
+        return { problem: projected, roots };
+      }
+    } catch (error) {
+      if (!(error instanceof Unproved)) throw error;
+      limitation = error;
+    }
+  }
+  return { problem: projected, limitation };
+}
+

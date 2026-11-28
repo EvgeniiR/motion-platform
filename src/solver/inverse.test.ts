@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import type { Lesson, Parameter, Scalar } from '../domain/model';
+import { solve } from './solve';
+
+const variable = (param: string): Scalar => ({ param });
+const operation = (op: 'add' | 'sub' | 'mul' | 'div', left: Scalar, right: Scalar): Scalar => ({ op, left, right });
+function parameter(id: string, unit = '1'): Parameter {
+  return { id, label: id, unit, given: false, value: '99' };
+}
+function inverse(parameters: Parameter[], id: string): Lesson {
+  return { id: 'inverse', title: 'Test', parameters, relations: [],
+    scene: { environment: 'work', unit: 'job', period: 'hour', extent: '1', duration: '400', landmarks: [], actors: [] },
+    question: { kind: 'parameter', paramId: id } };
+}
+function given(problem: Lesson, left: Scalar, right: Scalar, unit = '1') {
+  problem.relations!.push({ id: 'r' + problem.relations!.length, left, right, unit });
+}
+function sharedJob() {
+  const t = parameter('t', 'h');
+  t.domain = { min: '0', minExclusive: true };
+  const known = (id: string, value: string, unit: string) => ({ id, label: id, value, unit, given: true });
+  const problem = inverse([t, known('job', '1', 'job'), known('joint', '6', 'h'), known('delay', '5', 'h')], 't');
+  const first = operation('div', variable('job'), variable('t'));
+  const second = operation('div', variable('job'), operation('add', variable('t'), variable('delay')));
+  given(problem, operation('mul', operation('add', first, second), variable('joint')), variable('job'), 'job');
+  return problem;
+}
+describe('inverse algebra from stated equations', () => {
+  it('solves the two-worker equation, filters the negative root and checks the original units and denominators', () => {
+    const problem = sharedJob();
+    Object.defineProperty(problem.parameters[0], 'value', { get() { throw new Error('Sample was read'); } });
+    const result = solve(problem);
+    expect(result).toMatchObject({ status: 'solved', answer: '10 ч' });
+    const proof = result.steps.map(step => step.title + ' ' + step.body).join('\n');
+    expect(proof).toContain('169');
+    expect(proof).toContain('−7x');
+    expect(proof).toContain('x > 0');
+    expect(proof).toContain('Проверка в исходном равенстве');
+  });
+
+  it('accepts two rational roots when the author states no bound', () => {
+    const problem = sharedJob();
+    delete problem.parameters[0].domain;
+    const result = solve(problem);
+    expect(result.status).toBe('underdetermined');
+    expect(result.steps.map(s => s.body).join(' ')).toMatch(/10 ч/);
+    expect(result.steps.map(s => s.body).join(' ')).toMatch(/-3 ч/);
+  });
+
+  it('rejects a pole introduced by clearing a denominator', () => {
+    const x = variable('x');
+    const problem = inverse([parameter('x')], 'x');
+    given(problem, operation('div', operation('mul', x, x), x), '0');
+    const result = solve(problem);
+    expect(result.status).toBe('inconsistent');
+    expect(result.steps.map(s => s.body).join(' ')).toContain('знаменатель');
+  });
+
+  it('derives a unique target of a rank-deficient linear system', () => {
+    const problem = inverse(['a', 'b', 'c'].map(id => parameter(id)), 'c');
+    const sum = operation('add', variable('a'), variable('b'));
+    given(problem, sum, '5');
+    given(problem, operation('add', sum, variable('c')), '12');
+    expect(solve(problem)).toMatchObject({ status: 'solved', answer: '7' });
+    problem.question = { kind: 'parameter', paramId: 'a' };
+    expect(solve(problem).status).toBe('underdetermined');
+    given(problem, sum, '8');
+    expect(solve(problem).status).toBe('inconsistent');
+  });
+
+  it('reports irrational roots honestly, and detects no real roots', () => {
+    const problem = inverse([parameter('x')], 'x');
+    const square = operation('mul', variable('x'), variable('x'));
+    given(problem, square, '2');
+    let result = solve(problem);
+    expect(result.status).toBe('unsupported');
+    expect(result.steps.map(s => s.body).join(' ')).toContain('иррациональный');
+    problem.relations![0].right = '-1';
+    result = solve(problem);
+    expect(result.status).toBe('inconsistent');
+    expect(result.steps[0].body).toContain('Действительных корней нет');
+  });
+
+  it('uses the original authored units for the requested parameter and rejects incompatible units', () => {
+    const problem = inverse([parameter('speed', 'km/h')], 'speed');
+    given(problem, variable('speed'), '10', 'm/s');
+    expect(solve(problem)).toMatchObject({ status: 'solved', answer: '36 км/ч' });
+    problem.relations![0].unit = 'L/min';
+    expect(solve(problem).status).toBe('inconsistent');
+  });
+
+  it('uses relations together with graph givens and validates them on non-parameter questions', () => {
+    const problem = inverse([parameter('p', 'm'), parameter('v', 'm/min')], 'p');
+    Object.assign(problem.scene, { environment: 'road', unit: 'm', period: 'minute',
+      actors: [{ id: 'a', name: 'A', glyph: 'runner', color: '#123', initial: variable('p'),
+        stages: [{ id: 's', start: { kind: 'time', minutes: '0' }, rate: variable('v') }] }] });
+    given(problem, variable('v'), '3', 'm/min');
+    problem.observations = [{ id: 'o', quantity: { kind: 'position', actorId: 'a' }, minutes: '2', value: '11' }];
+    expect(solve(problem).answer).toBe('5 м');
+    problem.question = { kind: 'position', actorId: 'a', minutes: '4' };
+    expect(solve(problem).answer).toBe('17 м');
+    given(problem, variable('p'), '8', 'm');
+    expect(solve(problem).status).toBe('inconsistent');
+  });
+
+  it('intersects domain bounds with a linear relation before picking witnesses', () => {
+    const a = parameter('a');
+    const b = parameter('b');
+    a.domain = { min: '0' };
+    b.domain = { min: '0' };
+    const problem = inverse([a, b], 'a');
+    given(problem, operation('add', variable('a'), variable('b')), '0');
+    expect(solve(problem)).toMatchObject({ status: 'solved', answer: '0' });
+    a.domain.minExclusive = true;
+    expect(solve(problem).status).toBe('inconsistent');
+  });
+
+  it('enforces a stated domain for disclosed values, singleton bounds and concrete witnesses', () => {
+    const x = parameter('x');
+    x.domain = { min: '1/7', max: '1/7' };
+    const problem = inverse([x], 'x');
+    expect(solve(problem).answer).toBe('1/7');
+    problem.parameters[0].given = true;
+    expect(solve(problem).status).toBe('inconsistent');
+    problem.parameters[0].given = false;
+    x.domain = { min: '103', max: '104', minExclusive: true, maxExclusive: true };
+    expect(solve(problem).status).toBe('underdetermined');
+  });
+});
+

@@ -1,7 +1,7 @@
 import { isAccumulation, isCyclic, type Question } from '../domain/model';
 import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
-import { Contradiction, format, Linear, number, type Problem, reader, type Solution, type Step, unitName, Unproved } from './facts';
+import { Contradiction, format, Linear, number, type Problem, rawParameter, reader, type Solution, type Step, unitName, Unproved } from './facts';
 import { type Interval, type Motion, type Premises } from './intervals';
 
 function participant(interval: Interval, id: string): Motion {
@@ -198,9 +198,18 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
   return { status: 'unreachable', answer: 'После указанного момента участники не встретятся.', steps };
 }
 
+export function parameterAnswer(problem: Problem, question: Extract<Question, { kind: 'parameter' }>): Solution {
+  const parameter = problem.parameters.find(p => p.id === question.paramId);
+  if (!parameter) throw new Contradiction('Искомая величина отсутствует в условии.');
+  const value = rawParameter(problem, parameter.id).exact();
+  const result = format(value) + (parameter.unit && parameter.unit !== '1' ? ' ' + unitName(parameter.unit) : '');
+  return { status: 'solved', answer: result, steps: [{ title: 'Искомая величина', body: parameter.label + ' = ' + result + '.' }] };
+}
+
 export function answer(problem: Problem, proof: Premises): Solution {
   const { question } = problem;
   switch (question.kind) {
+    case 'parameter': return parameterAnswer(problem, question);
     case 'custom': return { status: 'unsupported', answer: 'Для авторского вопроса доступно своё решение.', steps: [{
       title: 'Авторский вопрос', body: 'Запишите ход рассуждений в тетради. Для автоматического разбора можно выбрать типовой вопрос в настройках задачи.',
     }] };
