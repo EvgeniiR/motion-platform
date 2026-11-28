@@ -169,15 +169,15 @@
 .mp-scene[data-side-readings] :is(.mp-round-reading,.mp-round-secondary) { font-size: clamp(0.8125rem,calc(1.55cqw * var(--display-scale)),1.0625rem); }
 .mp-scene[data-side-readings] .mp-round-secondary b { font-size: inherit; }
 
-/* The illustration owns its daylight materials. Only schematic materials and
-   annotated surfaces change with the workbench. */
-:root[data-theme="dark"] .mp-scene[data-mode="schematic"] {
-  --plate-paper: var(--paper);
-  --plate-card: var(--surface);
-  --plate-track: #344840;
-  --plate-lane: #667c71;
-  --plate-axis: var(--chart-axis);
-  --plate-label: var(--ink);
+/* Measured ink and supporting lanes have different weights. Each schematic
+   has an opaque local field for labels and for marks crossing other materials. */
+.mp-scene[data-mode="schematic"] {
+  --plate-paper: #faf9f4;
+  --plate-card: #fffefa;
+  --plate-track: #e4e9e5;
+  --plate-lane: #707f7b;
+  --plate-axis: #384d4e;
+  --plate-label: #152b31;
   --plate-accent: var(--teal);
   --plate-on-accent: var(--on-accent);
   --plate-proof: var(--terra);
@@ -185,6 +185,26 @@
   --plate-proof-ink: var(--notice-ink);
   --plate-focus: var(--focus);
   --plate-angle: var(--angle-ink);
+  --plate-water: #85b8c3;
+  --plate-waterline: #123e4b;
+  --plate-pipe: #e4e9e5;
+  --plate-axis-width: 2;
+  --plate-minor-width: 2;
+  --plate-hour-tick-width: 2.5;
+  --plate-guide-width: 2;
+  --plate-guide-opacity: 1;
+  --plate-label-opacity: 1;
+}
+:root[data-theme="dark"] .mp-scene[data-mode="schematic"] {
+  --plate-paper: #172022;
+  --plate-card: #202b2d;
+  --plate-track: #304145;
+  --plate-lane: #92a3a4;
+  --plate-axis: #cfddda;
+  --plate-label: #f4f7f1;
+  --plate-water: #476b77;
+  --plate-waterline: #d4f8ff;
+  --plate-pipe: #304145;
 }
 
 .mp-racer-name {

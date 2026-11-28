@@ -119,7 +119,7 @@ const ChartPaper = memo(function ChartPaper({plot, series, points}: {plot: PlotD
     {points.map(point => <g key={point.id} data-given={point.id} data-series={point.seriesId}
       transform={`translate(${plot.x(point.time)} ${plot.y(point.value)})`}>
       <circle r={11 * plot.labelScale} fill="transparent" />
-      <path d="M0 -5 5 0 0 5 -5 0Z" fill="var(--surface)" stroke="var(--notice-ink)" strokeWidth="2"/>
+      <path transform={`scale(${plot.labelScale})`} d="M0 -8 8 0 0 8 -8 0Z" fill="var(--surface)" stroke="var(--notice-ink)" strokeWidth="2"/>
       <title>{'Дано · ' + exact(point.time) + ' мин · ' + exact(point.value)}</title>
     </g>)}
   </>

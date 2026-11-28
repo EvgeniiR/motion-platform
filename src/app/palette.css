@@ -21,7 +21,7 @@
   --chart-axis: #657a70;
   --angle-ink: #284870;
   --series-lightness-min: 0;
-  --series-lightness-max: .55;
+  --series-lightness-max: .49;
 }
 
 :root[data-theme="dark"] {
