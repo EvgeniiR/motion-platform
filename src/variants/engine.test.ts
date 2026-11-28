@@ -97,6 +97,10 @@ describe('individual checked problems', () => {
 
   it.each([
     ['tank-compared-inlets', {'work:north-alone:value':'1'}],
+    ['tank-valves', {'parameter:outflow':'-9'}],
+    ['river-turn', {'parameter:flow':'45'}],
+    ['river-raft-gap', {'parameter:current':'14'}],
+    ['river-raft-meeting', {'parameter:boat-speed':'1'}],
     ['train-pole-slowdown', {'parameter:reduced-speed':'24'}],
     ['ring-repeated-meetings', {'scene:extent':'1500','stage:first-start:rate':'300','stage:second-start:rate':'-200','question:afterMinutes':'6'}],
   ] as [string,VariantValues][])('identifies a different event count or rate regime in %s', async (id, values) => {

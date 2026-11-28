@@ -1,10 +1,11 @@
 import { generateStatement, generateStatementQuestion } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
-import type { Lesson } from '../domain/model'
+import { isAccumulation, type Lesson } from '../domain/model'
 import { q, Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
+import { at } from '../solver/answers'
 import { excludedCyclicMatches } from '../solver/cyclic'
-import { project, reader } from '../solver/facts'
+import { number, project, reader, type Linear } from '../solver/facts'
 import { premises } from '../solver/intervals'
 import { analyzeWorkComparison } from '../solver/workComparison'
 import { solve, type Solution } from '../solver/solve'
@@ -76,7 +77,9 @@ function measurementProfile(lesson:Lesson) {
   return [ordering(times), [...quantities.values()].map(ordering)]
 }
 
-function physicalProfile(lesson:Lesson) {
+function knownSign(value:Linear) { return value.terms.size ? null : value.constant.cmp(0) }
+
+function physicalProfile(lesson:Lesson, solution:Solution) {
   if (lesson.workComparison) {
     const {rates} = analyzeWorkComparison(lesson)
     return [rates.first && rates.second && rates.first.cmp(rates.second)]
@@ -90,14 +93,43 @@ function physicalProfile(lesson:Lesson) {
     } catch { return null }
   }))
   const question = lesson.question
-  if ((lesson.scene.environment === 'clock' || lesson.scene.environment === 'ring') && question.kind === 'firstCoincidence') {
-    try {
+  try {
+    const proof = premises(problem)
+    const bounds = [...proof.starts].map(([id,start]) => ({id:'stage:' + id, value:start.time}))
+    const asked = 'minutes' in question ? read(question.minutes, units.time) : undefined
+    if (asked && !asked.terms.size) bounds.push({id:'question', value:asked.constant})
+    for (const [i, step] of solution.steps.entries()) {
+      if (step.moment) bounds.push({id:'proof:' + i, value:q(step.moment.minutes)})
+    }
+    // These are actual stage rates in the external frame (including a current
+    // or a mooring) and their sum for a stock, using only proved linear terms.
+    const regimes = proof.intervals.map(interval => {
+      const motions = [...interval.actors.values()]
+      const flow = isAccumulation(lesson.scene.environment)
+        ? knownSign(motions.reduce((sum,m) => sum.plus(m.rate), number(0))) : null
+      const stages = motions.map(m => [m.next, knownSign(m.rate)])
+      if (!('firstId' in question)) return [stages, flow]
+      const first = interval.actors.get(question.firstId)!
+      const second = interval.actors.get(question.secondId)!
+      const position = first.position.minus(second.position)
+      const rate = first.rate.minus(second.rate)
+      const until = asked && !asked.terms.size && asked.constant.cmp(interval.start) >= 0 &&
+        (!interval.end || asked.constant.cmp(interval.end) <= 0) ? asked.constant : interval.end
+      const orderAtEnd = until && knownSign(at(first, until.sub(interval.start), proof).minus(at(second, until.sub(interval.start), proof)))
+      return [stages, flow, knownSign(position), knownSign(rate), orderAtEnd]
+    })
+    let skipped:string | undefined
+    if ((lesson.scene.environment === 'clock' || lesson.scene.environment === 'ring') && question.kind === 'firstCoincidence') {
       const cutoff = read(question.afterMinutes, units.time).exact()
       const distance = read(question.separation ?? '0', units.quantity).exact()
-      return [changes, cutoff.cmp(0) ? excludedCyclicMatches(premises(problem), question, cutoff, distance) : '0']
-    } catch { /* The question can be proved even when an earlier phase is unknown. */ }
+      skipped = cutoff.cmp(0) ? excludedCyclicMatches(proof, question, cutoff, distance) : '0'
+    }
+    return [changes, ordering(bounds), regimes, skipped]
+  } catch {
+    // Inverse measurements can establish the answer before an absolute
+    // trajectory is known. The proved steps and evidence still define its method.
+    return [changes]
   }
-  return [changes]
 }
 
 /** The solver exposes proof events, rejected roots, branch-specific explanations and
@@ -113,7 +145,7 @@ function methodProfile(solution:Solution, lesson:Lesson): string {
   ])
   const graphs = lesson.scene.actors.map(a => a.stages.map(s => s.graph &&
     [s.graph.quantity, q(s.graph.to).cmp(s.graph.from), s.graph.direction]))
-  return JSON.stringify([lesson.question.kind, evidence, steps, graphs, measurementProfile(lesson), physicalProfile(lesson), wordPattern(generateStatementQuestion(lesson))])
+  return JSON.stringify([lesson.question.kind, evidence, steps, graphs, measurementProfile(lesson), physicalProfile(lesson, solution), wordPattern(generateStatementQuestion(lesson))])
 }
 
 function answerProfile(answer:string) {
