@@ -42,7 +42,14 @@ describe('exact inverse trips from named events', () => {
     expect(illustrationIssues(lesson, compileScene(lesson))).toEqual([{kind:'eventFact',id:'duration'}])
     const result = solve(lesson)
     expect(result).toMatchObject({status:'solved',answer:'3 км/ч'})
-    expect(result.steps.map(s => s.body).join(' ')).toMatch(/Стоянка.*340/s)
+    const proof = result.steps.map(s => s.body).join(' ')
+    expect(proof.match(/36\/\(15 \+ c\) \+ 36\/\(15 − c\) = 5/g)).toHaveLength(1)
+    expect(proof).toContain('340 − 40 = 300 мин, или 5 ч')
+    expect(proof).toContain('0 ≤ c < 15')
+    expect(proof).toContain('1080 = 1125 − 5c²')
+    expect(proof).toContain('√9 = 3')
+    expect(proof).not.toContain('Дискриминант')
+    expect(result.steps.map(step => step.title)).not.toContain('Проверяем допустимый корень')
     expect(result.steps).toContainEqual(expect.objectContaining({body:expect.stringContaining('36 ÷ 18 = 2 ч'),moment:expect.objectContaining({minutes:'120',markId:'far'})}))
     expect(result.steps).toContainEqual(expect.objectContaining({moment:expect.objectContaining({minutes:'340',markId:'near'})}))
     const view = resolveScene(lesson)
@@ -61,6 +68,7 @@ describe('exact inverse trips from named events', () => {
     const result = solve(lesson)
     expect(result).toMatchObject({status:'solved',answer:'10 км/ч'})
     expect(result.steps.map(s => s.title)).toContain('Исключаем корень −0,4')
+    expect(result.steps.map(s => s.body).join(' ')).toContain('u > 2')
     const view = resolveScene(lesson)
     expect(view).toMatchObject({kind:'absolute',inferred:{u:'10'}})
     if (view.kind !== 'absolute') throw new Error(view.kind)
@@ -95,7 +103,10 @@ describe('exact inverse trips from named events', () => {
   it('keeps signed ambiguity, impossible and unsupported exact values distinct', () => {
     const lesson = river(false)
     delete lesson.parameters[0].domain
-    expect(solve(lesson).status).toBe('underdetermined')
+    const signed = solve(lesson)
+    expect(signed.status).toBe('underdetermined')
+    expect(signed.steps.map(s => s.body).join(' ')).toContain('|c| < 15')
+    expect(signed.steps.map(s => s.body).join(' ')).toContain('±3')
     expect(resolveScene(lesson).kind).toBe('underdetermined')
     lesson.question = {kind:'arrival',actorId:'motor',markId:'near',afterMinutes:'0'}
     const arrival = solve(lesson)
@@ -109,6 +120,17 @@ describe('exact inverse trips from named events', () => {
     expect(solve(lesson).status).toBe('unsupported')
     lesson.eventFacts[0].minutes = '328'
     expect(solve(lesson)).toMatchObject({status:'solved',answer:'0 км/ч'})
+  })
+
+  it('bounds speeds in their authored units and permits flow against the axis', () => {
+    const lesson = river(false)
+    Object.assign(lesson.parameters[0],{unit:'m/s',domain:{max:'0'}})
+    const result = solve(lesson)
+    expect(result).toMatchObject({status:'solved',answer:'-5/6 м/с'})
+    const proof = result.steps.map(s => s.body).join(' ')
+    expect(proof).toContain('−25/6 < c ≤ 0')
+    expect(proof).toContain('−√(25/36)')
+    expect(proof).not.toContain('Дискриминант')
   })
 
   it.each(['15','17'])('identifies a physically impossible stated upstream arrival at current %s', c => {

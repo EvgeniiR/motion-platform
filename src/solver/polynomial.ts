@@ -1,6 +1,6 @@
 import type { Scalar } from '../domain/model';
 import { q, Rational } from '../domain/rational';
-import { symbolFor } from './notation';
+import { expressionText, symbolFor } from './notation';
 import { Contradiction, format, type Linear, type Problem, rawParameter, Unproved } from './facts';
 
 // Coefficients are stored in ascending order, with no trailing zeros.
@@ -69,12 +69,13 @@ function radical(value: Rational): Rational {
   const a = integerRoot(value.numerator);
   const b = integerRoot(value.denominator);
   if (a * a !== value.numerator || b * b !== value.denominator)
-    throw new Unproved('Дискриминант имеет иррациональный квадратный корень. Этот метод проверяет только точные рациональные корни.');
+    throw new Unproved('Квадратный корень из ' + format(value) + ' иррациональный. Этот метод проверяет только точные рациональные корни.');
   return new Rational(a, b);
 }
-function polynomialText(p: Poly, symbol: string): string {
+function polynomialText(p: Poly, symbol: string, ascending = false): string {
   const terms: string[] = [];
-  for (let i = p.length - 1; i >= 0; i--) {
+  const powers = p.map((_, i) => i);
+  for (const i of ascending ? powers : powers.reverse()) {
     const c = p[i];
     if (c.cmp(0) === 0) continue;
     const sign = c.cmp(0) < 0 ? (terms.length ? ' − ' : '−') : terms.length ? ' + ' : '';
@@ -84,7 +85,32 @@ function polynomialText(p: Poly, symbol: string): string {
   return terms.join('') || '0';
 }
 
-export interface RootSet { id: string; symbol: string; roots: Rational[]; explanation: string }
+// Clearing A/L₁ + B/L₂ = T is especially instructive when the two linear
+// terms cancel. Keep each factor visible before expanding the products.
+function clearTwoFractions(left: Scalar, right: Scalar, parse: (s: Scalar) => Fraction,
+  problem: Problem, variable: string, symbol: string): string | undefined {
+  function coefficients(s: Scalar) {
+    const {top, bottom} = parse(s);
+    return bottom.length === 1 ? top.map(c => c.div(bottom[0])) : [];
+  }
+  for (const [sum, total] of [[left, right], [right, left]]) {
+    if (typeof sum === 'string' || !('op' in sum) || sum.op !== 'add') continue;
+    const a = sum.left, b = sum.right;
+    if (typeof a === 'string' || !('op' in a) || a.op !== 'div' ||
+        typeof b === 'string' || !('op' in b) || b.op !== 'div') continue;
+    const n = coefficients(a.left), m = coefficients(b.left), t = coefficients(total);
+    const l = coefficients(a.right), r = coefficients(b.right);
+    if (n.length !== 1 || m.length !== 1 || t.length !== 1 || l.length !== 2 || r.length !== 2) continue;
+    const cross: Scalar = {op:'add', left:{op:'mul', left:a.left, right:b.right}, right:{op:'mul', left:b.left, right:a.right}};
+    const product = multiply(l, r);
+    const expandedLeft = combine(multiply(n, r), multiply(m, l), 1);
+    return expressionText(cross, problem, variable) + ' = ' + format(t[0]) + '·(' + polynomialText(product, symbol, true)
+      + '). После раскрытия скобок ' + polynomialText(expandedLeft, symbol, true) + ' = '
+      + polynomialText(multiply(t, product), symbol, true) + '. ';
+  }
+}
+
+export interface RootSet { id: string; symbol: string; roots: Rational[]; explanation: string; square?: Rational; clearing?: string }
 export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): RootSet | undefined {
   let variable: string | undefined;
   function fromLinear(expression: Linear): Fraction {
@@ -111,6 +137,15 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   const text = polynomialText(normalized, symbol) + ' = 0.';
   if (p.length === 2) return { id: variable, symbol, roots: [normalized[0].mul(-1)], explanation: text };
   const [c, b] = normalized;
+  if (b.cmp(0) === 0) {
+    const square = c.mul(-1);
+    const equation = symbol + '² = ' + format(square) + '.';
+    if (square.cmp(0) < 0) throw new Contradiction(equation + ' Квадрат действительного числа неотрицателен. Действительных корней нет.');
+    const root = radical(square);
+    const roots = root.cmp(0) === 0 ? [root] : [root, root.mul(-1)];
+    const explanation = equation + ' ' + symbol + (roots.length === 1 ? ' = 0.' : ' = ±√(' + format(square) + ') = ±' + format(root) + '.');
+    return {id:variable, symbol, roots, explanation, square, clearing:clearTwoFractions(left, right, parse, problem, variable, symbol)};
+  }
   const d = b.mul(b).sub(c.mul(4));
   const factor = (n: Rational, squared = false) => {
     const value = format(n).replace(/^-/, '−');
