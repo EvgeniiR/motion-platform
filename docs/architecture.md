@@ -75,7 +75,11 @@ the scene's disclosure requirements and leaves the authored question unchanged.
 and accumulation problems. `src/app/SolutionMethods.tsx` uses this evidence to show a table
 with the remaining gap and a graph with the exact intersection. The workspace computes the
 solution on request and clears disclosure when the lesson changes. The statement opens the
-detailed automatic solution directly. The student notebook keeps its own controls. A proved
+first semantic step directly. `src/app/ClassroomProof.tsx` presents the current solver step
+alongside the existing scene, or its verified table or graph. Changing the method, enlarging
+the reader or choosing a step from the overview preserves the reading position and the shared
+scene cursor. Navigation stays local to the reader. The editable notebook and answer-only view
+remain available independently of solver status and retain the learner's work. A proved
 event can move the cursor to its exact time and mark the corresponding location. When the
 event is beyond the lesson horizon, playback temporarily extends the authored scene and
 resolves it again from the givens. The extension belongs to the session. When parameters are

@@ -10,10 +10,10 @@ const rows: ProofRow[] = [
   {minutes:'0', values:['12'], reason:'start'}, {minutes:'4',values:['32'],reason:'stage'}, {minutes:'15/2',values:['60'],reason:'answer'},
 ]
 
-it('labels the established tank break and target at their exact times and quantities', () => {
-  const labels = proofGraphLabels(rows,x,y,bounds,'л')
+it.each([1, 1.25, 1.5])('labels the initial volume, valve change and target at label scale %s', scale => {
+  const labels = proofGraphLabels(rows,x,y,bounds,'л',scale)
   expect([...labels.times].sort()).toEqual(['0','15/2','4'])
-  expect(labels.values.map(label => label.label)).toEqual(['60 л','32 л'])
+  expect(labels.values.map(label => label.label)).toEqual(['60 л','32 л','12 л'])
 })
 
 it('gives the verified endpoint priority when a nearby stage label would collide', () => {
