@@ -38,21 +38,26 @@ async function signIn(page: Page, origin: string, account: typeof teacher) {
   expect(result.ok()).toBe(true)
 }
 
+async function openLibrary(page: Page) {
+  await page.getByRole('button', { name: 'Библиотека', exact: true }).click()
+  return page.getByRole('dialog', { name: 'Библиотека' })
+}
+
 async function browse(page: Page) {
-  await page.getByRole('button', { name: 'Задачник', exact: true }).click()
-  const taskbook = page.getByRole('dialog', { name: 'Задачник движения и работы' })
-  await expect(taskbook.getByRole('region', { name: 'Опубликованные задачи' })).toHaveAttribute('aria-busy', 'false')
-  return taskbook
+  const library = await openLibrary(page)
+  await library.getByRole('button', { name: 'Задачи учителей', exact: true }).click()
+  await expect(library.getByRole('region', { name: 'Опубликованные задачи' })).toHaveAttribute('aria-busy', 'false')
+  return library
 }
 
 async function owner(page: Page) {
-  const taskbook = await browse(page)
-  await taskbook.getByRole('button', { name: 'Мои ссылки и публикации', exact: true }).click()
-  return page.getByRole('dialog', { name: 'Мои ссылки и публикации' })
+  const library = await openLibrary(page)
+  await library.getByRole('button', { name: 'Мои публикации', exact: true }).click()
+  return library.getByRole('region', { name: 'Мои публикации', exact: true })
 }
 
 async function enterPublicSample(page: Page, kind: 'copy' | 'task') {
-  const preview = page.getByRole('dialog', { name: kind === 'copy' ? 'Поделиться копией' : 'Опубликовать в задачнике' })
+  const preview = page.getByRole('region', { name: kind === 'copy' ? 'Поделиться копией' : 'Опубликовать в задачнике' })
   const sample = preview.getByRole('textbox', { name: /Публичное значение · Скорость второго велосипедиста/ })
   const submit = preview.getByRole('button', { name: kind === 'copy' ? 'Создать ссылку' : 'Опубликовать', exact: true })
   await expect(sample).toHaveValue('')
@@ -141,12 +146,12 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     await guest.goto(site.address)
     const browseGuest = await browse(guest)
     await expect(browseGuest.getByRole('button', { name: taskTitle, exact: true })).toHaveCount(0)
-    await browseGuest.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await browseGuest.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
 
     const copyResponse = snapshotResponse(guest, '/motion/api/shares/' + tokenFromLostResponse)
     await guest.goto(shareUrl)
     await expect(guest.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer')
-    const guestPreview = guest.getByRole('dialog', { name: 'Предпросмотр задачи' })
+    const guestPreview = guest.getByRole('region', { name: 'Предпросмотр задачи' })
     await expect(guestPreview.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
     await expect(guestPreview.getByText(statement, { exact: true })).toBeVisible()
     expect((await readDraft(guest)).lesson.title).toBe(guestTitle)
@@ -177,7 +182,7 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     await save.getByRole('button', { name: 'Сохранить версию', exact: true }).click()
     await expect(save).toBeHidden()
 
-    await page.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await page.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
     expect((await readDraft(page)).notes[0].text).toBe(privateNote)
     await page.getByRole('button', { name: 'Решение', exact: true }).click()
     await page.getByRole('textbox', { name: 'Шаг 1', exact: true }).fill(publicNote)
@@ -189,7 +194,7 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     await publish.consent.check()
     await screenshot(page, 'teacher-publication-preview')
     if (process.env.MOTION_QA_DIR) {
-      await publish.preview.locator('.publish-preview-content').evaluate(element => { element.scrollTop = 0 })
+      await publish.preview.locator('..').evaluate(element => { element.scrollTop = 0 })
       await screenshot(page, 'teacher-publication-review')
     }
     await publish.submit.click()
@@ -233,7 +238,7 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     })
     expect(wrongOwner.status()).toBe(404)
 
-    await page.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await page.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
     const remove = await owner(page)
     const withdraw = remove.getByRole('button', { name: 'Убрать из задачника', exact: true })
     await expect(withdraw).toHaveAccessibleDescription('После снятия с публикации прямая ссылка останется доступной.')
@@ -245,14 +250,14 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     await guestList.getByRole('searchbox', { name: 'Поиск задач' }).fill('Догнать')
     await guestList.getByRole('button', { name: 'Найти', exact: true }).click()
     await expect(guestList.getByText('По этому запросу задач нет.')).toBeVisible()
-    await guestList.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await guestList.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
     expect((await readDraft(guest)).lesson.id).toBe(publishedCopy.lesson.id)
     expect((await readDraft(guest)).notes[0].text).toBe(replacementText)
     await site.close()
     site = await startPublishingHost({ port: site.port, databaseDirectory })
     const unlistedPublication = snapshotResponse(linkRecipient, publishedPath)
     await linkRecipient.goto(publicUrl)
-    const retainedPreview = linkRecipient.getByRole('dialog', { name: 'Предпросмотр задачи' })
+    const retainedPreview = linkRecipient.getByRole('region', { name: 'Предпросмотр задачи' })
     await expect(retainedPreview.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
     expect(snapshotFrom(await (await unlistedPublication).json())).toEqual(publishedSnapshot)
     await screenshot(linkRecipient, 'guest-retained-publication-link')
@@ -264,7 +269,7 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     await expect(retry).toBeVisible()
     await retry.click()
     await expect(guestPreview.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
-    await guestPreview.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await guest.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
     expect((await readDraft(guest)).notes[0].text).toBe(replacementText)
 
     await remove.getByRole('button', { name: /Отозвать/ }).click()
@@ -286,10 +291,10 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     expect((await readDraft(guest)).notes[0].text).toBe(replacementText)
     const empty = await browse(guest)
     await expect(empty.getByRole('button', { name: taskTitle, exact: true })).toHaveCount(0)
-    await empty.getByRole('button', { name: 'Закрыть', exact: true }).click()
+    await empty.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
     await guest.getByRole('button', { name: 'Библиотека', exact: true }).click()
-    const device = guest.getByRole('dialog', { name: 'Библиотека уроков' })
-    await device.getByRole('button', { name: 'Мои уроки', exact: true }).click()
+    const device = guest.getByRole('dialog', { name: 'Библиотека' })
+    await device.getByRole('button', { name: 'Мои задачи', exact: true }).click()
     await expect(device.getByRole('button', { name: guestTitle, exact: true })).toBeVisible()
     await device.getByRole('button', { name: guestCopyTitle, exact: true }).click()
     await device.getByRole('button', { name: 'Открыть урок', exact: true }).click()

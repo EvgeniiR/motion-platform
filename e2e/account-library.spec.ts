@@ -83,8 +83,13 @@ test('the account library stores authored lessons and protects conflicting and s
     const step = page.getByRole('textbox', { name: 'Шаг 1', exact: true })
     await step.fill(note)
 
-    await page.getByRole('button', { name: 'Аккаунт', exact: true }).click()
-    const library = page.getByRole('dialog', { name: 'Уроки в аккаунте' })
+    const library = page.getByRole('dialog', { name: 'Библиотека' })
+    async function openAccount() {
+      await page.getByRole('button', { name: 'Библиотека', exact: true }).click()
+      await library.getByRole('button', { name: 'Мои задачи', exact: true }).click()
+      await library.getByRole('button', { name: 'В аккаунте', exact: true }).click()
+    }
+    await openAccount()
     const preview = (title: string) => library.getByRole('button', { name: 'Просмотреть урок «' + title + '»', exact: true })
     await expect(library.getByText(teacher.email)).toBeVisible()
     await library.getByRole('textbox', { name: 'Название нового урока' }).fill(saved)
@@ -138,16 +143,16 @@ test('the account library stores authored lessons and protects conflicting and s
       const titles: string[] = []
       const observer = new MutationObserver(() => {
         const heading = dialog.querySelector('.motion-cloud__preview h3')
-        if ((dialog as HTMLDialogElement).open && heading?.textContent) titles.push(heading.textContent)
+        if ((dialog as HTMLDialogElement).open && heading?.textContent && !heading.closest('[hidden]')) titles.push(heading.textContent)
       })
       observer.observe(dialog, { childList: true, subtree: true })
       return { titles, observer }
     })
     await preview(concurrent).click()
     await previewInFlight
-    await library.getByRole('button', { name: 'Закрыть аккаунт' }).click()
+    await library.getByRole('button', { name: 'Закрыть библиотеку' }).click()
     account = colleague
-    await page.getByRole('button', { name: 'Аккаунт', exact: true }).click()
+    await openAccount()
     releasePreview?.()
     await expect(library.getByText(colleague.email)).toBeVisible()
     await expect(library.getByText('Сохранённых уроков в аккаунте пока нет.')).toBeVisible()
@@ -161,7 +166,7 @@ test('the account library stores authored lessons and protects conflicting and s
     await expect(library.getByText(colleague.email)).toBeHidden()
     await library.getByRole('button', { name: 'Возобновить доступ к аккаунту' }).click()
     await expect(library.getByText(colleague.email)).toBeVisible()
-    await library.getByRole('button', { name: 'Закрыть аккаунт' }).click()
+    await library.getByRole('button', { name: 'Закрыть библиотеку' }).click()
     await expect(board).toBeVisible()
     await expect(step).toHaveValue(note)
   } finally {

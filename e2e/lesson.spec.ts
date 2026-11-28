@@ -38,7 +38,7 @@ async function seek(page: Page, minutes: string) {
 
 async function openBuiltIn(page: Page, title: string) {
   await page.getByRole('button', { name: 'Библиотека', exact: true }).click()
-  const library = page.getByRole('dialog', { name: 'Библиотека уроков' })
+  const library = page.getByRole('dialog', { name: 'Библиотека' })
   await library.getByRole('button', { name: title, exact: true }).click()
   await library.getByRole('button', { name: 'Открыть урок', exact: true }).click()
   await expect(library).toBeHidden()
@@ -165,7 +165,7 @@ test('edited chase follows the same scene, graph, statement and reasoning', asyn
   await expect(actor(page, 0)).toHaveAttribute('data-position', '9')
 
   await page.getByRole('button', { name: 'Библиотека', exact: true }).click()
-  const library = page.getByRole('dialog', { name: 'Библиотека уроков' })
+  const library = page.getByRole('dialog', { name: 'Библиотека' })
   await library.getByRole('button', { name: 'Наполнение бака', exact: true }).click()
   await expect(library.getByRole('region', { name: 'Предпросмотр урока' })).toBeVisible()
   await library.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
@@ -174,7 +174,7 @@ test('edited chase follows the same scene, graph, statement and reasoning', asyn
   await openBuiltIn(page, 'Наполнение бака')
   await expect(scene(page)).toHaveAttribute('data-environment', 'tank')
   await page.getByRole('button', { name: 'Библиотека', exact: true }).click()
-  await library.getByRole('button', { name: 'Мои уроки', exact: true }).click()
+  await library.getByRole('button', { name: 'Мои задачи', exact: true }).click()
   await library.getByRole('button', { name: new RegExp(versionName) }).click()
   await library.getByRole('button', { name: 'Открыть урок', exact: true }).click()
   await expect(scene(page)).toHaveAttribute('data-environment', 'road')

@@ -9,9 +9,9 @@ npm run demo
 
 Open `http://127.0.0.1:4180/motion/`. The launcher finds a sibling `3d-platform` checkout.
 Use `npm run demo -- /path/to/3d-platform` to supply a different path. The terminal prints
-the demo teacher email and its locally generated password. In Motion, choose **Аккаунт** and
-use these credentials to try private saves. Open a guest window to try a shared link or
-browse the taskbook. The launcher prints links to two original built-in lessons when the
+the demo teacher email and its locally generated password. In Motion, open **Библиотека**,
+choose **Мои задачи**, then **В аккаунте** to sign in with these credentials and try private
+saves. Open a guest window to try a shared link or browse the taskbook. The launcher prints links to two original built-in lessons when the
 publication API is available. A task removed from the taskbook remains openable using its
 direct link, including after a restart with the same demo data.
 

@@ -1,5 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Dialog } from '../app/ui';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CloudError, isAccountChange, type Account } from '../cloud/client';
 import type { LessonDocument } from '../library/storage';
 import PublishPreview from '../sharing/PublishPreview';
@@ -14,8 +13,6 @@ type Review = { mode: 'share' | 'publish'; document: LessonDocument };
 interface OwnerProps {
   client: TaskbookClient;
   document: LessonDocument;
-  onClose: () => void;
-  onBack: () => void;
   onRequestSignIn: () => void;
 }
 
@@ -25,7 +22,7 @@ function recordStatus(task: OwnedTask): string {
   return task.kind === 'task' ? 'В задачнике' : 'Копия по ссылке';
 }
 
-export default function OwnerTaskbook({ client, document, onClose, onBack, onRequestSignIn }: OwnerProps) {
+export default function OwnerTaskbook({ client, document, onRequestSignIn }: OwnerProps) {
   const withdrawalHint = useId();
   const [account, setAccount] = useState<Account | null>();
   const [checking, setChecking] = useState(true);
@@ -38,6 +35,7 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
   const [byline, setByline] = useState('');
   const [linkToken, setLinkToken] = useState<string>();
   const [confirmation, setConfirmation] = useState<Change>();
+  const reviewTrigger = useRef<HTMLButtonElement | null>(null);
   const generation = useRef(0);
   const mounted = useRef(false);
   const running = useRef(false);
@@ -92,8 +90,13 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
     };
   }, [client]);
 
-  function startReview(mode: Review['mode']) {
+  useLayoutEffect(() => {
+    if (!review && !checking) reviewTrigger.current?.focus();
+  }, [review, checking]);
+
+  function startReview(mode: Review['mode'], trigger: HTMLButtonElement) {
     if (running.current) return;
+    reviewTrigger.current = trigger;
     setLinkToken(undefined);
     setStatus('');
     setTitle(document.lesson.title);
@@ -173,8 +176,8 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
   const link = page?.items.find(item => item.token === linkToken && item.state !== 'revoked');
 
   return <>
-    <Dialog title="Мои ссылки и публикации" onClose={onClose} wide>
-      <div className="taskbook-content" aria-busy={checking || busy}>
+    <section className="taskbook-content" aria-label="Мои публикации" hidden={Boolean(review && account && !checking)}
+      aria-busy={checking || busy}>
         {checking && <p role="status">Проверяем сеанс аккаунта…</p>}
         {!checking && error && <p role="alert" className="taskbook-error">{error}</p>}
         {!checking && account === undefined && <button type="button" className="wb-secondary" onClick={() => void verify()}>Проверить ещё раз</button>}
@@ -184,8 +187,8 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
         </>}
         {!checking && account && <>
           <div className="taskbook-actions">
-            <button type="button" className="wb-secondary" disabled={busy} onClick={() => startReview('share')}>Создать ссылку на копию</button>
-            <button type="button" className="wb-primary" disabled={busy} onClick={() => startReview('publish')}>Опубликовать задачу</button>
+            <button type="button" className="wb-secondary" disabled={busy} onClick={event => startReview('share', event.currentTarget)}>Создать ссылку на копию</button>
+            <button type="button" className="wb-primary" disabled={busy} onClick={event => startReview('publish', event.currentTarget)}>Опубликовать задачу</button>
           </div>
           {status && <p role="status">{status}</p>}
           {link && <LinkField key={link.token} url={taskUrl(link, window.location.origin)}/>}
@@ -221,10 +224,8 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
             {page?.nextCursor && <button type="button" className="wb-secondary" disabled={busy} onClick={() => void update()}>Показать ещё</button>}
           </section>
         </>}
-        <div className="taskbook-actions"><button type="button" className="wb-secondary" onClick={onBack}>К списку задач</button></div>
-      </div>
-    </Dialog>
-    {review && reviewDocument && account && <PublishPreview document={reviewDocument} mode={review.mode}
+    </section>
+    {review && reviewDocument && account && <div hidden={checking}><PublishPreview document={reviewDocument} mode={review.mode}
       onClose={() => setReview(undefined)} onSubmit={submit}>
       <label className="taskbook-field">
         Название задачи
@@ -234,6 +235,6 @@ export default function OwnerTaskbook({ client, document, onClose, onBack, onReq
         Имя автора (необязательно)
         <input maxLength={200} value={byline} onChange={event => setByline(event.target.value)}/>
       </label>}
-    </PublishPreview>}
+    </PublishPreview></div>}
   </>;
 }

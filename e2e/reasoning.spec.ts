@@ -4,7 +4,7 @@ import { join } from 'node:path'
 async function openBuiltIn(page: Page, title: string) {
   await page.goto('/motion/')
   await page.getByRole('button', { name: 'Библиотека', exact: true }).click()
-  const library = page.getByRole('dialog', { name: 'Библиотека уроков' })
+  const library = page.getByRole('dialog', { name: 'Библиотека' })
   await library.getByRole('button', { name: title, exact: true }).click()
   await library.getByRole('button', { name: 'Открыть урок', exact: true }).click()
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
