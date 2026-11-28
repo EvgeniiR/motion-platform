@@ -383,7 +383,7 @@ test('a river preview opens the same proved scene as the recipient and labels th
     await page.goto(site.address)
     const publications = await owner(page)
     await publications.getByRole('button', {name:'Создать ссылку на копию', exact:true}).click()
-    const preview = publications.getByRole('region', {name:'Поделиться копией'})
+    const preview = page.getByRole('region', {name:'Поделиться копией'})
     const sample = preview.getByRole('textbox', {name:/Публичное значение/})
     await expect(sample).toHaveValue('')
     await sample.fill('8')
