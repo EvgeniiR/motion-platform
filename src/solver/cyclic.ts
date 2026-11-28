@@ -19,6 +19,38 @@ function arcOffsets(phase: Rational, direction: number, residues: Rational[], ex
   }).sort((a, b) => a.cmp(b));
 }
 
+function matchingPhases(separation: Rational, circle: Rational) {
+  return separation.cmp(0) === 0 || separation.mul(2).cmp(circle) === 0
+    ? [separation] : [separation, circle.sub(separation)];
+}
+
+function countCrossings(travel: Rational, offsets: Rational[], circle: Rational): bigint {
+  return offsets.reduce((n, offset) => travel.cmp(offset) < 0 ? n : n + 1n + travel.sub(offset).div(circle).floor(), 0n);
+}
+
+/** Count the occurrences a strict cutoff excludes, using the same interval
+ * endpoints and phases as the ordinal solver. A matching stretch is continuous. */
+export function excludedCyclicMatches(proof: Premises, question: Extract<Question, {kind:'firstCoincidence'}>,
+  cutoff: Rational, separation: Rational): string {
+  const residues = matchingPhases(separation, proof.extent);
+  let count = 0n;
+  for (const interval of proof.intervals) {
+    if (interval.start.cmp(cutoff) >= 0) break;
+    const first = participant(interval, question.firstId);
+    const second = participant(interval, question.secondId);
+    const phase = second.position.minus(first.position).exact().mod(proof.extent);
+    const speed = second.rate.minus(first.rate).exact();
+    if (speed.cmp(0) === 0) {
+      if (residues.some(value => value.cmp(phase) === 0)) return 'continuous';
+      continue;
+    }
+    const end = interval.end && interval.end.cmp(cutoff) < 0 ? interval.end : cutoff;
+    const travel = speed.abs().mul(end.sub(interval.start)).div(proof.period);
+    count += countCrossings(travel, arcOffsets(phase, speed.cmp(0), residues, proof.extent), proof.extent);
+  }
+  return count.toString();
+}
+
 export function cyclicMeeting(problem: Problem, proof: Premises, question: Extract<Question, { kind: 'firstCoincidence' }>,
   after: Rational, separation: Rational, ordinal: number): Solution {
   const clock = problem.scene.environment === 'clock';
@@ -32,8 +64,7 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
   const overlap = separation.cmp(0) === 0;
   const opposite = separation.mul(2).cmp(circle) === 0;
   const quarter = separation.mul(4).cmp(circle) === 0;
-  const residues = [separation];
-  if (!overlap && !opposite) residues.push(circle.sub(separation));
+  const residues = matchingPhases(separation, circle);
   const event = overlap ? (clock ? 'Совпадение' : 'Встреча')
     : clock ? (quarter ? 'Прямой угол' : opposite ? 'Развёрнутый угол' : 'Угол ' + measure(separation))
       : opposite ? 'Противоположные точки' : 'Дуга ' + measure(separation);
@@ -76,7 +107,7 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     const end = interval.end;
     if (end) {
       const travel = end.sub(start).mul(speed.abs()).div(proof.period);
-      const count = offsets.reduce((n, offset) => travel.cmp(offset) < 0 ? n : n + 1n + travel.sub(offset).div(circle).floor(), 0n);
+      const count = countCrossings(travel, offsets, circle);
       if (count < remaining) {
         steps.push({ title: 'До смены движения',
           body: 'До ' + format(end) + ' мин включительно пройден относительный путь ' + measure(travel)

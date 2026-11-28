@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import { catalog } from '../content/catalog'
+import { generatedStatementNodes } from '../content/statement'
+import { resolveStatement, type StatementSource } from '../content/statementBindings'
+import { q } from '../domain/rational'
+import { variantInputs } from './sources'
+import { format } from '../solver/facts'
+import { approximateVariantAnswer, runVariants, type VariantRequest } from './engine'
+import type { VariantValues } from './model'
+
+function subject(id:string):StatementSource {
+  return {lesson:structuredClone(catalog.find(l => l.id === id)!)}
+}
+function teacher(id:string, values:VariantValues) {
+  return runVariants(subject(id), {kind:'teacher', values})
+}
+
+describe('individual checked problems', () => {
+  it('reconstructs every printed pursuit from its release landmark and speeds', async () => {
+    const doc = subject('cyclist-pursuit')
+    const original = structuredClone(doc)
+    const request = {kind:'search', count:40} as const
+    const many = await runVariants(doc, request)
+    expect(many.added).toHaveLength(40)
+    expect(new Set(many.added.map(v => v.answer)).size).toBe(40)
+    const four = await runVariants(doc, {...request, count:4})
+    expect(many.added.slice(0,4)).toEqual(four.added)
+    for (const {lesson, answer, statement, values} of many.added) {
+      const applied = {...Object.fromEntries(variantInputs(original.lesson).map(i => [i.id,i.value])), ...values}
+      const marker = q(applied['parameter:marker-m'])
+      const first = q(applied['parameter:first-speed'])
+      const second = q(applied['parameter:second-speed'])
+      const hours = marker.div(first).add(marker.div(second.sub(first)))
+      expect(answer).toBe(format(hours.mul(60)) + ' мин от начала, на отметке ' + format(first.mul(hours)) + ' км')
+      expect(statement).toBe(resolveStatement({lesson}).text)
+      expect(answer).not.toBe('90 мин от начала, на отметке 18 км')
+    }
+    expect(doc).toEqual(original)
+  })
+
+  it('rechecks existing rows, excludes removed numbers and reports invalid indexes without backfilling', async () => {
+    const doc = subject('cyclist-pursuit')
+    const batch = (await runVariants(doc, {kind:'search', count:5})).added
+    const restored = await runVariants(doc, {kind:'check', existing:[
+      {...batch[0], answer:'cached wrong answer'} as typeof batch[number],
+      {source:'teacher', values:{'parameter:first-speed':'100'}}, batch[1],
+      {source:'teacher', values:{'parameter:marker-m':'6.0'}}, batch[1],
+    ]})
+    expect(restored.invalid.map(r => r.index)).toEqual([1,3,4])
+    expect(restored.entries).toEqual(batch.slice(0,2))
+    const next = await runVariants(doc, {kind:'search', count:1, existing:restored.entries, excluded:[batch[2].values]})
+    expect(next.added).toEqual([batch[3]])
+  })
+
+  it('uses a rational inverse calculation independently of the private current sample', async () => {
+    const doc = subject('river-current-from-return')
+    const req:VariantRequest = {kind:'teacher', values:{'parameter:voyage':'364'}}
+    const checked = await runVariants(doc, req)
+    expect(checked.added[0].answer).toBe('5 км/ч')
+    // 36/20 h downstream + 36/10 h upstream + 40 minutes.
+    expect(q(36).div(20).add(q(36).div(10)).mul(60).add(40).toString()).toBe('364')
+    doc.lesson.parameters.find(p => p.id === 'current')!.value = '9991'
+    const trial = (await runVariants(doc, req)).added[0]
+    expect(trial.statement).toBe(checked.added[0].statement)
+    expect(trial.solution).toEqual(checked.added[0].solution)
+    expect(trial.statement).not.toContain('9991')
+    expect((await runVariants(doc, {kind:'teacher', values:{'parameter:current':'4'}})).status).toBe('rejected')
+  })
+
+  it.each([
+    ['road-graph-cyclist', {'graph:out:to':'7'}, '30 км/ч'], // (7−2) km / (10/60) h.
+    ['clock-hands', {'clock:start':'240'}, '240/11 мин от начала'], // 120 degrees / (11/2 degrees/min).
+    ['inverse-shared-order', {'parameter:extra-time':'10','parameter:together-time':'12'}, '20 ч'], // 1/20 + 1/30 = 1/12.
+    ['train-pole-slowdown', {'parameter:train-length':'100'}, '27 с (0,45 мин)'],
+    // Reshu EGE 99618: 1/(216 min) − 1/(6 h) = 1/(540 min).
+    ['tank-compared-inlets', {'work:north-alone:value':'6','work:both-inlets:value':'216'}, '540 мин'],
+  ] as [string,VariantValues,string][])('proves %s for teacher-supplied numbers', async (id, values, answer) => {
+    const result = await teacher(id, values)
+    expect(result.added[0]?.answer, result.message).toBe(answer)
+  })
+
+  it('warns about a valid change of solution branch or a different exact answer format', async () => {
+    const noSlowdownDuringPass = await teacher('train-pole-slowdown', {'parameter:slowdown-time':'20'})
+    expect(noSlowdownDuringPass.added[0].answer).toBe('36 с (0,6 мин)')
+    expect(noSlowdownDuringPass.added[0].warnings.join()).toContain('ход решения')
+    const reading = await teacher('lake-crossing', {'question:minutes':'30'})
+    expect(reading.added[0].answer).toBe('7 км')
+    expect(reading.added[0].warnings.join()).toContain('ход решения')
+    const decimals = await teacher('cyclist-pursuit', {'parameter:marker-m':'25/7'})
+    expect(decimals.added[0].answer).toBe('375/7 мин от начала, на отметке 75/7 км')
+    expect(decimals.added[0].warnings.join()).toContain('сложности')
+    expect(approximateVariantAnswer(decimals.added[0].answer)).toBe('53,571 мин от начала, на отметке 10,714 км')
+    expect(approximateVariantAnswer('36 с (0,6 мин)')).toBeUndefined()
+    const auto = await runVariants(subject('train-pole-slowdown'), {kind:'check', existing:[{...noSlowdownDuringPass.added[0],source:'generated'}]})
+    expect(auto.invalid[0].index).toBe(0)
+  })
+
+  it.each([
+    ['tank-compared-inlets', {'work:north-alone:value':'1'}],
+    ['train-pole-slowdown', {'parameter:reduced-speed':'24'}],
+    ['ring-repeated-meetings', {'scene:extent':'1500','stage:first-start:rate':'300','stage:second-start:rate':'-200','question:afterMinutes':'6'}],
+  ] as [string,VariantValues][])('identifies a different event count or rate regime in %s', async (id, values) => {
+    const result = await teacher(id, values)
+    expect(result.added[0]?.warnings, result.message).toContain('Изменился ход решения. Сравните этапы разбора с исходной задачей.')
+    const stored = await runVariants(subject(id), {kind:'check', existing:[{values,source:'generated'}]})
+    expect(stored.invalid).toHaveLength(1)
+  })
+
+  it('declines unsolved sources, unchanged givens, duplicate answers and inconsistent measurements', async () => {
+    const hidden = subject('lake-crossing')
+    hidden.lesson.observations = []
+    expect((await runVariants(hidden, {kind:'check', existing:[]})).status).toBe('unavailable')
+    expect((await teacher('tank-compared-inlets', {'work:both-inlets:value':'100'})).status).toBe('rejected')
+    expect((await teacher('river-current-from-return', {'parameter:voyage':'500'})).status).toBe('rejected')
+    for (const number of ['6,000', '6/0', 'NaN', '1e4001']) {
+      expect((await teacher('cyclist-pursuit', {'parameter:marker-m':number})).status).toBe('rejected')
+    }
+    const fixed = subject('cyclist-pursuit')
+    fixed.lesson.question = {kind:'parameter', paramId:'first-speed'}
+    expect((await runVariants(fixed, {kind:'search', count:4})).status).toBe('short')
+  })
+
+  it('keeps handwritten wording on a linked card and rejects missing premises and static text', async () => {
+    const doc = subject('cyclist-pursuit')
+    doc.statement = {version:1, nodes:[{id:'intro',kind:'text',text:'Обсудим на доске. '}, ...generatedStatementNodes(doc.lesson)]}
+    const own = await runVariants(doc, {kind:'teacher',values:{'parameter:marker-m':'25/7'}})
+    expect(own.added[0]?.statement, own.message).toContain('Обсудим на доске.')
+    expect(own.added[0].statement).toContain('25/7')
+    const rateNodes = doc.statement.nodes.filter(n => n.kind === 'reference' && n.reference.kind === 'stage' && n.reference.field === 'rate')
+    const [a,b] = rateNodes
+    if (a.kind !== 'reference' || b.kind !== 'reference') throw new Error('Missing stage rates')
+    const previous = a.reference
+    a.reference = b.reference
+    b.reference = previous
+    expect((await runVariants(doc, {kind:'teacher',values:{'parameter:marker-m':'8'}})).status).toBe('unavailable')
+    doc.statement.nodes = doc.statement.nodes.filter(n => n.kind !== 'reference' || n.reference.kind !== 'stage')
+    expect((await runVariants(doc, {kind:'search',count:4})).status).toBe('unavailable')
+    delete doc.statement
+    doc.statementOverride = 'Велосипедист едет 12 км/ч.'
+    expect((await runVariants(doc, {kind:'search',count:4})).status).toBe('unavailable')
+  })
+
+  it('stores only edited numbers even when a large lesson has more than 64 sources', async () => {
+    const doc = subject('cyclist-pursuit')
+    for (let i = 0; i < 68; i++) {
+      doc.lesson.scene.actors.push({id:'observer' + i, name:'Гость ' + i, glyph:'runner', color:'#006644', initial:'0',
+        stages:[{id:'walk' + i, start:{kind:'time',minutes:'0'},rate:String(3 + i)}]})
+    }
+    expect(variantInputs(doc.lesson).length).toBeGreaterThan(64)
+    const result = await runVariants(doc, {kind:'teacher', values:{'parameter:marker-m':'8', 'parameter:first-speed':'12.0'}})
+    expect(result.added[0]?.answer, result.message).toBe('120 мин от начала, на отметке 24 км')
+    expect(result.added[0].values).toEqual({'parameter:marker-m':'8'})
+  })
+
+  it('retains the partial collection on cancellation and explains a special-case shortage', async () => {
+    const controller = new AbortController()
+    const run = await runVariants(subject('cyclist-pursuit'), {kind:'search',count:40}, {
+      signal:controller.signal, onProgress(p) {if (p.found === 2) controller.abort()},
+    })
+    expect(run.status).toBe('cancelled')
+    expect(run.added).toHaveLength(2)
+    const scarcity = await runVariants(subject('clock-right-angle'), {kind:'search',count:4})
+    expect(scarcity.status).toBe('short')
+    expect(scarcity.added).toEqual([])
+    expect(scarcity.message).toContain('другим ответом')
+  })
+})
