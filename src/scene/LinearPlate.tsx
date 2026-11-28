@@ -102,7 +102,8 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
   const hullGap = state.waterMotion === 'moored' ? 55 : 38;
   const labelGap = !schematic && vessel ? hullGap : 29;
   const hitRadius = vessel && !schematic ? 36 : 24;
-  const labelX = travellerLabelLeft(at, span, labelGap, labelWidth, width, guides) - at;
+  const endGap = hasLength && actor.glyph === 'train' ? 6 : undefined;
+  const labelX = travellerLabelLeft(at, span, labelGap, labelWidth, width, guides, endGap) - at;
   return <g style={{color:schematic ? seriesColor(actor.color) : actor.color}} data-scene-actor={actor.id}>
     <g transform={`translate(${at})`} fill="currentColor">
       <path d={`M0 ${lane}V${axis}${hasLength ? `M${-span} ${lane}V${axis}` : ''}`} stroke="currentColor" strokeWidth="var(--plate-guide-width, 1)" strokeOpacity="var(--plate-guide-opacity, .8)" strokeDasharray="2 3" fill="none"/>

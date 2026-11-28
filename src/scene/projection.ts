@@ -93,26 +93,31 @@ export function faceLandmarks<T extends { at: Rational; id: string }>(marks: T[]
 }
 
 /** Choose a visible label beside the actor, keeping nearby measured guides legible. */
-export function travellerLabelLeft(at: number, span: number, gap: number, label: number, width: number, guides: readonly number[]) {
-  const left = at - span - gap - label;
-  const right = at + gap;
+export function travellerLabelLeft(at: number, span: number, gap: number, label: number, width: number, guides: readonly number[], compactGap?: number) {
+  const leftEnd = at-span;
   const min = 3;
-  const max = width - label - min;
-  if (left < min || right > max) {
-    const moreRoomOnRight = width-at >= at-span;
-    const preferred = right <= max || (left < min && moreRoomOnRight) ? right : left;
-    return Math.max(min, Math.min(max, preferred));
+  const max = width-label-min;
+  let best: number | undefined;
+  let bestScore = Infinity;
+  // Keep the ordinary gap on a tie. A measured train has a visible end face and
+  // can bring its card closer when that clears a station guide or the viewport edge.
+  for (const clearance of compactGap === undefined ? [gap] : [gap, compactGap]) {
+    for (const start of [at+clearance, leftEnd-clearance-label]) {
+      if (start < min || start > max) continue;
+      const end = start+label;
+      let score = 0;
+      for (const x of guides) {
+        if (x > start-3 && x < end+3) score += guides.length+1;
+        else if ((end < x && x < leftEnd) || (at < x && x < start)) score++;
+      }
+      if (score === 0) return start;
+      if (score < bestScore) { bestScore = score; best = start; }
+    }
   }
-  function countBetween(start: number, end: number) {
-    let count = 0;
-    for (const x of guides) if (start < x && x < end) count++;
-    return count;
-  }
-  const leftCovered = countBetween(left-3, left+label+3);
-  const rightCovered = countBetween(right-3, right+label+3);
-  if (leftCovered !== rightCovered) return leftCovered < rightCovered ? left : right;
-  // A readable guide between the hull and the card can still suggest the wrong attachment.
-  return countBetween(left+label, at-span) < countBetween(at, right) ? left : right;
+  if (best !== undefined) return best;
+  const clearance = compactGap ?? gap;
+  const roomierSide = width-at >= leftEnd ? at+clearance : leftEnd-clearance-label;
+  return Math.max(min, Math.min(max, roomierSide));
 }
 
 export function spreadLabels<T extends { x: number; width: number }>(labels: T[], width: number) {

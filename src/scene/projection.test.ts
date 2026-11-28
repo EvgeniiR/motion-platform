@@ -50,6 +50,12 @@ describe('scene projection', () => {
     expect(travellerLabelLeft(315,0,38,52,362,[295])).toBe(225);
   });
 
+  it('fits a phone train label between its measured end and the next two station guides', () => {
+    const stations = [35,152,158,315];
+    expect(travellerLabelLeft(82,47,29,52,362,stations,6)).toBe(88);
+    expect(travellerLabelLeft(82,47,29,52,362,[315],6)).toBe(111);
+  });
+
   it('labels a thirty-six kilometre route in whole sixths and marks rounded readings', () => {
     expect(scaleTicks(q(0),q(36),720).map(n=>n.toString())).toEqual(['0','6','12','18','24','30','36']);
     expect(scaleTicks(q(0),q(36),270).map(n=>n.toString())).toEqual(['0','12','24','36']);
