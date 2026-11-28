@@ -7,6 +7,17 @@ test('the library filters ready tasks and keeps device tasks in their own sectio
   const topics = library.getByRole('combobox', { name: 'Тема', exact: true });
   const ready = library.getByRole('list', { name: 'Готовые задачи', exact: true });
   const search = library.getByRole('searchbox', { name: 'Поиск готовых задач', exact: true });
+  await topics.selectOption('math:opposite');
+  await expect(ready.getByRole('button', { name: 'Встреча после остановки', exact: true })).toBeVisible();
+  await expect(ready.getByRole('button', { name: 'Встреча катера с плотом', exact: true })).toBeVisible();
+  await expect(ready.getByRole('button', { name: 'Погоня велосипедистов', exact: true })).toHaveCount(0);
+  await topics.selectOption('math:current');
+  await expect(ready.getByRole('button', { name: 'Встреча катера с плотом', exact: true })).toBeVisible();
+  await topics.selectOption('');
+  await search.fill('догонка');
+  await expect(ready.getByRole('button', { name: 'Встреча на круге', exact: true })).toBeVisible();
+  await expect(ready.getByRole('button', { name: 'Погоня велосипедистов', exact: true })).toBeVisible();
+  await search.clear();
   await topics.selectOption('tank');
   await expect(ready.getByRole('button', { name: 'Наполнение бака', exact: true })).toBeVisible();
   await expect(ready.getByRole('button', { name: 'Погоня велосипедистов', exact: true })).toHaveCount(0);
