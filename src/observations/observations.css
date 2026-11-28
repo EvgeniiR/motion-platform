@@ -1,0 +1,20 @@
+.mo-givens { padding: .75rem 0 0; margin-top: .5rem; border-top: 1px solid #cbd7d0; color: #182e34; }
+.mo-givens-bar, .mo-givens-actions, .mo-givens li { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.mo-givens-bar { justify-content: space-between; }
+.mo-givens h3 { margin: 0; font-size: .98rem; }
+.mo-givens h3 span { font-weight: 400; }
+.mo-givens button, .mo-givens input, .mo-givens select { min-height: 48px; min-width: 0; max-width: 100%; font: inherit; color: inherit; border: 1px solid #b7c7c0; border-radius: .45rem; background: #fff; padding: .4rem .7rem; }
+.mo-givens button { cursor: pointer; }
+.mo-givens button:hover { background: #edf3ee; }
+.mo-givens button:focus-visible, .mo-givens :is(input, select):focus-visible { outline: 3px solid #116b64; outline-offset: 2px; }
+.mo-givens-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); align-items: end; gap: .6rem; margin-top: .65rem; }
+.mo-givens-form label { display: grid; gap: .25rem; font-size: .87rem; font-weight: 600; }
+.mo-givens-form :is(input, select) { width: 100%; box-sizing: border-box; font-size: 1rem; font-weight: 400; }
+.mo-givens-actions, .mo-givens-form p { grid-column: 1 / -1; }
+.mo-givens .mo-givens-apply { color: white; background: #116b64; border-color: #116b64; }
+.mo-givens .mo-givens-apply:hover { background: #0d544e; }
+.mo-givens-form p { margin: 0; color: #8e3721; }
+.mo-givens ul { list-style: none; margin: .5rem 0 0; padding: 0; }
+.mo-givens li { padding: .4rem 0; border-top: 1px solid #d8e0da; font-size: .9rem; }
+.mo-givens li div { display: flex; flex: 1 1 12rem; flex-wrap: wrap; gap: .35rem .8rem; align-items: baseline; }
+.mo-givens li span { font-variant-numeric: tabular-nums; }
