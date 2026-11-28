@@ -17,13 +17,15 @@ function json(body: unknown, status = 200): Response {
 it('uses same-origin discovery and leaves absent or unrecognized APIs disabled', async () => {
   const send = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(json({ privateLibrary: true }))
+    .mockResolvedValueOnce(json({ privateLibrary: true, scopedLogout: true }))
     .mockResolvedValueOnce(json({ privateLibrary: false }))
     .mockResolvedValueOnce(new Response('<html>', { status: 200 }))
     .mockResolvedValueOnce(new Response(null, { status: 404 }));
   const client = createCloudClient(send);
-  await expect(client.available()).resolves.toBe(true);
-  for (let index = 0; index < 3; index += 1) await expect(client.available()).resolves.toBe(false);
-  expect(send).toHaveBeenCalledTimes(4);
+  await expect(client.discover()).resolves.toEqual({ scopedLogout: false });
+  await expect(client.discover()).resolves.toEqual({ scopedLogout: true });
+  for (let index = 0; index < 3; index += 1) await expect(client.discover()).resolves.toBeNull();
+  expect(send).toHaveBeenCalledTimes(5);
   expect(send).toHaveBeenCalledWith('/motion/api/capabilities', expect.objectContaining({
     credentials: 'same-origin', cache: 'no-store', redirect: 'error',
   }));
@@ -124,4 +126,18 @@ it('detects the server account guard when a cookie changes during the write', as
     .catch(error => error);
   expect(isAccountChange(failure)).toBe(true);
   expect(send.mock.calls[1][1]?.headers).toMatchObject({ 'X-Expected-Account': alice.uid });
+});
+
+it('asks the scoped backend to sign out in one request and rejects a switched account', async () => {
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(json({ error: { code: 'account-mismatch' } }, 409))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  const client = createCloudClient(send);
+  const failure: unknown = await client.signOut(alice).catch(error => error);
+  expect(isAccountChange(failure)).toBe(true);
+  await expect(client.signOut(bob)).resolves.toBeUndefined();
+  expect(send.mock.calls.map(([path, options]) => [path, options?.method, options?.headers])).toEqual([
+    ['/motion/api/logout', 'POST', { Accept: 'application/json', 'X-Expected-Account': alice.uid }],
+    ['/motion/api/logout', 'POST', { Accept: 'application/json', 'X-Expected-Account': bob.uid }],
+  ]);
 });

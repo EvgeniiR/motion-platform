@@ -4,6 +4,10 @@ const motionApi = '/motion/api';
 const authApi = '/api/auth';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+export interface CloudCapabilities {
+  scopedLogout: boolean;
+}
+
 export interface Account {
   uid: string;
   email: string;
@@ -129,7 +133,7 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
     if (actual?.uid !== expected.uid) throw new CloudError('account-changed');
   }
 
-  function scoped(path: string, account: Account, method: 'GET' | 'PUT' | 'DELETE' = 'GET',
+  function scoped(path: string, account: Account, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
     headers: Record<string, string> = {}, body?: unknown): Promise<unknown> {
     return request(motionApi + path, method, { ...headers, 'X-Expected-Account': account.uid }, body);
   }
@@ -144,12 +148,14 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
   }
 
   return {
-    async available(): Promise<boolean> {
+    async discover(): Promise<CloudCapabilities | null> {
       try {
-        return asRecord(await request(motionApi + '/capabilities', 'GET')).privateLibrary === true;
+        const capabilities = asRecord(await request(motionApi + '/capabilities', 'GET'));
+        if (capabilities.privateLibrary === true) return { scopedLogout: capabilities.scopedLogout === true };
       } catch {
-        return false;
+        // The build keeps its device library if the optional host is absent.
       }
+      return null;
     },
     account,
     verifyAccount,
@@ -160,8 +166,7 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
       return user;
     },
     async signOut(account: Account): Promise<void> {
-      await verifyAccount(account);
-      await request(authApi + '/logout', 'POST');
+      if (await scoped('/logout', account, 'POST') !== undefined) throw new CloudError('invalid-response');
     },
     getDraft: (account: Account) => read('/draft', account),
     getLesson: (account: Account, id: string) => read(lessonPath(id), account),
