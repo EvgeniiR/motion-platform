@@ -105,7 +105,8 @@ function Traveller({ actor, artwork, at, state, current, lane, axis, index, leng
   const hasLength = length !== undefined;
   const symbolic = symbolicHeading !== undefined;
   const span = length ?? 0;
-  const motion = state.waterMotion && current ? waterMotion(state, current) : undefined;
+  const air = artwork === 'airplane' && !schematic;
+  const motion = !air && state.waterMotion && current ? waterMotion(state, current) : undefined;
   const heading = motion?.course ?? state.rate.cmp(0);
   const tieSide = at < width / 2 ? 1 : -1;
   const limit = Math.max(1,Math.min(width < 400 ? 24 : 32, Math.floor((width-24)/(7.6*labelScale))));
@@ -113,7 +114,6 @@ function Traveller({ actor, artwork, at, state, current, lane, axis, index, leng
   const name = caption.length > limit ? caption.slice(0,limit-1)+'…' : caption;
   const labelWidth = Math.min(width-12, (Math.max(name.length, motion?.caption.length ?? 0)*7.6+14)*labelScale);
   const hullGap = state.waterMotion === 'moored' ? 55 : 38;
-  const air = artwork === 'airplane' && !schematic;
   const labelGap = !schematic && (vessel || state.waterMotion || artwork) ? hullGap : 29;
   const hitRadius = (vessel || artwork) && !schematic ? 36 : 24;
   const measuredTrain = hasLength && actor.glyph === 'train';
@@ -128,7 +128,7 @@ function Traveller({ actor, artwork, at, state, current, lane, axis, index, leng
       {hasLength && <g transform={`translate(${-span} ${axis})`}><circle r={schematic ? 4*labelScale : 3} strokeWidth={schematic ? 2 : 1} stroke="currentColor" fill="var(--plate-paper, #fbf8ec)"/></g>}
     </g>
     <g transform={`translate(${at} ${lane})`} onClick={() => pick?.(actor.id)} className={pick ? 'mp-plate-pick' : undefined}>
-      {state.waterMotion === 'moored' && <g data-mooring="" transform={`scale(${tieSide} 1) translate(${vessel && !schematic ? 15 : 0})`} fill="none" strokeLinecap="round">
+      {!air && state.waterMotion === 'moored' && <g data-mooring="" transform={`scale(${tieSide} 1) translate(${vessel && !schematic ? 15 : 0})`} fill="none" strokeLinecap="round">
         <path d="M14 -5Q26 2 34 -9" stroke="var(--plate-label, #634d39)" strokeWidth="1.7"/>
         <path d="M34 -12v15" stroke="var(--plate-axis, #79614c)" strokeWidth="4"/>
       </g>}

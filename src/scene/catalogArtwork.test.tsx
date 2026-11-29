@@ -14,6 +14,7 @@ import { createTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
 import { variantBasis } from '../variants/model'
 import { resolveScene } from '../solver/sceneInference'
 import { actorArtworkAt } from './actorArtworkAt'
+import { LinearPlate } from './LinearPlate'
 
 function lesson(id: string) {
   return catalog.find(item => item.id === id)!
@@ -27,6 +28,11 @@ describe('catalogue artwork', () => {
     const turn = simulation.events.find(event => event.stageId === actor.stages[1].id)!.time
     expect(actorArtworkAt(actor, simulation.events, turn.sub('1/60'))).toBe('yacht')
     expect(actorArtworkAt(actor, simulation.events, turn)).toBe('airplane')
+    const art = renderToStaticMarkup(<LinearPlate lesson={source} simulation={simulation} frame={simulation.stateAt(turn)}
+      width={720} unit="km" schematic={false}/>)
+    expect(art).toContain('data-figure="airplane"')
+    expect(art).not.toContain('data-water-motion=')
+    expect(art).not.toContain('data-shore-direction=')
   })
 
   it('keeps the motor circuit in the ordinarily opened relative motorcycle scene', () => {
