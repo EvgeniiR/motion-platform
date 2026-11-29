@@ -240,8 +240,8 @@ function checkDraftConflict(store: Storage, current: string | null, retry?: stri
     if (observed.error) throw observed.error;
     return;
   }
-  parseDraft(current);
   if (observed && current !== retry) throw new LessonStorageError('draft-changed');
+  parseDraft(current);
 }
 
 export function writeDraft(doc: LessonDocument): void {

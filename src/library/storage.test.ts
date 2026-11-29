@@ -144,6 +144,15 @@ describe('draft storage', () => {
     expect(readDraft()).toEqual(otherTab);
   });
 
+  it('detects a conflict when another tab replaces the observed draft with a newer format', () => {
+    writeDraft(document());
+    const other = JSON.stringify({ ...document('Newer format'), version: 99 });
+    storage.setItem(DRAFT_STORAGE_KEY, other);
+    expect(() => writeDraft(document('Current edits'))).toThrow('draft-changed');
+    expect(storage.getItem(DRAFT_STORAGE_KEY)).toBe(other);
+    expect(() => readDraft()).toThrow('unreadable-draft');
+  });
+
   it('rejects invalid lessons and notebook links before replacing the current draft', () => {
     const draft = document();
     writeDraft(draft);
