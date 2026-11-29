@@ -67,7 +67,8 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   const scale = useMemo(() => readingScale(duration), [duration])
   const whole = useMemo(() => ({start: zero, end: duration}), [duration])
   const [time, setTime] = useState(zero)
-  const [direction, setDirection] = useState<Direction | null>(null)
+  const [clock, setClock] = useState<Playback | null>(null)
+  const direction = clock?.direction ?? null
   const increment = useMemo(() => classroomIncrement(duration), [duration])
   const [customSpeed, setCustomSpeed] = useState<typeof fixedSpeeds[number]>()
   const speed = customSpeed?.pace ?? increment
@@ -95,8 +96,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   const detailsId = useId()
   const current = useRef(time)
   const notify = useRef(onTime)
-  const handle = useRef<number | null>(null)
-  const active = useRef<Playback | null>(null)
+  const source = useRef<Simulation>(undefined)
   const viewport = useRef({window, zoom})
   useLayoutEffect(() => { notify.current = onTime }, [onTime])
   const updateWindow = useCallback((value: Interval, magnification: number) => {
@@ -113,18 +113,12 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     setTime(value)
     notify.current(value, playing)
   }, [duration, updateWindow])
-  const stop = useCallback(() => {
-    active.current = null
-    if (handle.current !== null) cancelAnimationFrame(handle.current)
-    handle.current = null
-    setDirection(null)
-  }, [])
+  const stop = useCallback(() => setClock(null), [])
   const pause = useCallback(() => {
-    const clock = active.current
     stop()
     if (clock) publish(samplePlayback(clock.modelStart, performance.now() - clock.realStart,
       clock.speed, clock.direction, clock.bounds, clock.repeating).time)
-  }, [stop, publish])
+  }, [clock, stop, publish])
   const seek = useCallback((value: TimeInput) => {
     stop()
     publish(clampTime(q(value), whole))
@@ -134,6 +128,9 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   useImperativeHandle(ref, () => ({seek, stepBy:moveStep}), [seek, moveStep])
 
   useLayoutEffect(() => {
+    // Moving the keyed transport can reconnect effects without changing its simulation.
+    if (source.current === simulation) return
+    source.current = simulation
     stop()
     updateWindow(whole, 1)
     setRange(whole)
@@ -143,8 +140,19 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     setError('')
     setRepeat(false)
     publish(zero)
-    return stop
   }, [simulation, duration, whole, stop, publish, updateWindow])
+  useLayoutEffect(() => {
+    if (!clock) return
+    const tick = (stamp: number) => {
+      const sample = samplePlayback(clock.modelStart, stamp - clock.realStart,
+        clock.speed, clock.direction, clock.bounds, clock.repeating)
+      publish(sample.time, !sample.finished)
+      if (sample.finished) stop()
+      else handle = requestAnimationFrame(tick)
+    }
+    let handle = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(handle)
+  }, [clock, publish, stop])
   useEffect(() => {
     function onVisibility() { if (document.hidden) pause() }
     document.addEventListener('visibilitychange', onVisibility)
@@ -169,19 +177,8 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     let startTime = current.current
     if (dir === 1 && (startTime.cmp(bounds.start) < 0 || startTime.cmp(bounds.end) >= 0)) startTime = bounds.start
     if (dir === -1 && (startTime.cmp(bounds.end) > 0 || startTime.cmp(bounds.start) <= 0)) startTime = bounds.end
-    stop()
     publish(startTime, true)
-    const clock: Playback = {modelStart: startTime, realStart: performance.now(), direction: dir, speed: pace, bounds, repeating: repeat}
-    active.current = clock
-    setDirection(dir)
-    function tick(stamp: number) {
-      if (active.current !== clock) return
-      const sample = samplePlayback(clock.modelStart, stamp - clock.realStart, pace, dir, bounds, repeat)
-      publish(sample.time, !sample.finished)
-      if (sample.finished) stop()
-      else handle.current = requestAnimationFrame(tick)
-    }
-    handle.current = requestAnimationFrame(tick)
+    setClock({modelStart:startTime, realStart:performance.now(), direction:dir, speed:pace, bounds, repeating:repeat})
   }
   function play(dir: Direction) {
     if (direction === dir) return pause()
