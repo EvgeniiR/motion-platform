@@ -199,7 +199,8 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
     const label = target.label.trim() || tr('искомая скорость','the requested speed')
     const introduction = symbolFor(target) === label ? '' : tr('Пусть {{0}} — {{1}} ({{2}}). ', 'Let {{0}} denote {{1}}, in {{2}}. ',x,label[0].toLocaleLowerCase()+label.slice(1),speedUnit)
     return [{title:tr('Сравниваем время в пути','Compare travel times'),body:introduction+meaning+' '+equation+'.'},
-      {title:tr('Решаем уравнение','Solve the equation'),body:(clearing ?? tr('Умножаем на общий знаменатель. ', 'Multiply by the common denominator. '))+(easyFactors(x,roots.roots) ?? roots.explanation)},
+      // Factoring or using the quadratic formula changes the arithmetic display only.
+      {title:tr('Решаем уравнение','Solve the equation'),methodKey:'road-speed-equation:'+legs.length+':'+roots.roots.length,body:(clearing ?? tr('Умножаем на общий знаменатель. ', 'Multiply by the common denominator. '))+(easyFactors(x,roots.roots) ?? roots.explanation)},
       {title:tr('Выбираем скорость','Select the speed'),body:(reason ? reason+' ' : '')+tr('Искомая скорость равна {{0}} {{1}}.', 'The required speed is {{0}} {{1}}.',f(viable[0]),speedUnit),established:{parameterId:target.id,value:viable[0].toString()}}]
   }
 }
