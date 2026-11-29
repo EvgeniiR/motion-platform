@@ -28,12 +28,33 @@ export function displayBuiltinTitle(id: string, title: string): string {
   return classroomTitlesEnglish[id] ?? translatedRecord(id)?.title ?? title
 }
 
-/** A trial name also groups actors in the simulator. Translate only its visible caption. */
+/** The stored name identifies a whole trial. A teacher's renamed group keeps its exact name. */
+function trialCaptions(lesson: Lesson, original: Lesson): Map<string, string> {
+  const captions = new Map<string, string>()
+  for (const actor of lesson.scene.actors) {
+    const name = actor.trialId
+    if (name === undefined) continue
+    const owner = original.scene.actors.find(row => row.id === actor.id)
+    if (owner?.trialId !== name) captions.set(name, name)
+    else if (!captions.has(name)) captions.set(name, translatedLabel(name))
+  }
+  const used = new Set([...captions].filter(([name, caption]) => name === caption).map(([name]) => name))
+  for (const [name, caption] of captions) {
+    if (name === caption) continue
+    let unique = caption
+    let index = 2
+    while (used.has(unique)) unique = caption + ' (' + index++ + ')'
+    captions.set(name, unique)
+    used.add(unique)
+  }
+  return captions
+}
+
 export function displayTrialName(lesson: Lesson, actor: Actor): string | undefined {
   const name = actor.trialId
-  if (!name || appLocale() === 'ru') return name
-  const original = originalLesson(lesson.id)?.scene.actors.find(candidate => candidate.id === actor.id)
-  return original?.trialId === name ? translatedLabel(name) : name
+  if (name === undefined || appLocale() === 'ru') return name
+  const original = originalLesson(lesson.id)
+  return original ? trialCaptions(lesson, original).get(name) ?? name : name
 }
 
 function wording(lesson: Lesson) {
@@ -143,4 +164,19 @@ export function displayDocument<T extends StatementSource>(doc: T): T {
   const statement = templates && sameStatement(doc.statement, templates.original)
     ? templates.english : doc.statement
   return lesson === doc.lesson && statement === doc.statement ? doc : {...doc, lesson, statement}
+}
+
+/** Freeze the visible wording before a publication or variant receives an independent identity. */
+export function documentForIndependentCopy<T extends StatementSource>(doc: T): T {
+  const view = displayDocument(doc)
+  if (appLocale() === 'ru' || !view.lesson.scene.actors.some(actor => actor.trialId !== undefined)) return view
+  const original = originalLesson(doc.lesson.id)
+  if (!original) return view
+  const captions = trialCaptions(view.lesson, original)
+  const scene = view.lesson.scene
+  const actors = scene.actors.map(actor => {
+    const caption = actor.trialId === undefined ? undefined : captions.get(actor.trialId)
+    return caption === undefined || caption === actor.trialId ? actor : {...actor, trialId:caption}
+  })
+  return {...view, lesson:{...view.lesson, scene:{...scene, actors}}}
 }
