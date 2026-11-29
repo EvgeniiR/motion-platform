@@ -24,7 +24,7 @@ function isToken(value: unknown): value is string {
 }
 
 function snapshotNotFound(): MotionApiError {
-  return new MotionApiError(404, 'not-found', 'The snapshot was not found.')
+  return new MotionApiError(404, 'not-found', 'The snapshot was not found.', 'Публичная копия не найдена.')
 }
 
 function readToken(value: unknown): string {
@@ -34,20 +34,20 @@ function readToken(value: unknown): string {
 
 function readCursor(value: unknown): string {
   if (value === undefined) return ''
-  if (!isToken(value)) throw new MotionApiError(400, 'invalid-cursor', 'The snapshot cursor is invalid.')
+  if (!isToken(value)) throw new MotionApiError(400, 'invalid-cursor', 'The snapshot cursor is invalid.', 'Не удалось определить, с какой копии продолжить список.')
   return value
 }
 
 function readSearch(value: unknown): string {
   if (value === undefined) return ''
   if (typeof value !== 'string' || Array.from(value).length > 200 || value.includes('\0')) {
-    throw new MotionApiError(400, 'invalid-search', 'Use a search query of up to 200 characters.')
+    throw new MotionApiError(400, 'invalid-search', 'Use a search query of up to 200 characters.', 'Введите запрос длиной не более 200 знаков.')
   }
   return value.trim()
 }
 
 function invalidSnapshot(): MotionApiError {
-  return new MotionApiError(400, 'invalid-snapshot', 'The public snapshot could not be read.')
+  return new MotionApiError(400, 'invalid-snapshot', 'The public snapshot could not be read.', 'Не удалось прочитать публичную копию.')
 }
 
 function readCreation(body: unknown, kind: SnapshotKind) {
@@ -57,14 +57,14 @@ function readCreation(body: unknown, kind: SnapshotKind) {
     throw invalidSnapshot()
   }
   if (!isLowercaseUuid(fields.requestId)) {
-    throw new MotionApiError(400, 'invalid-request-id', 'Send a lowercase UUID as the request ID.')
+    throw new MotionApiError(400, 'invalid-request-id', 'Send a lowercase UUID as the request ID.', 'Укажите идентификатор запроса в формате UUID строчными буквами.')
   }
 
   const byline = typeof fields.byline === 'string' ? fields.byline.trim() : null
   if (fields.byline !== undefined && (
     kind !== 'publication' || !byline || Array.from(byline).length > 100 || byline.includes('\0')
   )) {
-    throw new MotionApiError(400, 'invalid-byline', 'A publication byline can contain up to 100 characters.')
+    throw new MotionApiError(400, 'invalid-byline', 'A publication byline can contain up to 100 characters.', 'Имя автора может содержать не более 100 знаков.')
   }
 
   let snapshot: TaskSnapshot
@@ -74,7 +74,7 @@ function readCreation(body: unknown, kind: SnapshotKind) {
     throw invalidSnapshot()
   }
   if (Array.from(snapshot.lesson.title).length > 160) {
-    throw new MotionApiError(400, 'invalid-title', 'Use a task title of up to 160 characters.')
+    throw new MotionApiError(400, 'invalid-title', 'Use a task title of up to 160 characters.', 'Введите название задачи длиной не более 160 знаков.')
   }
   return { requestId: fields.requestId, snapshot, byline }
 }
@@ -114,7 +114,7 @@ export function registerSnapshotOwners(
         throw error
       })
       if (!receipt) {
-        throw new MotionApiError(409, 'request-id-conflict', 'This request ID belongs to a different snapshot.')
+        throw new MotionApiError(409, 'request-id-conflict', 'This request ID belongs to a different snapshot.', 'Этот идентификатор запроса уже использован для другой копии.')
       }
       return receipt
     })

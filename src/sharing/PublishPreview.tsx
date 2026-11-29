@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages';
 import { isPrivatePrediction } from '../notebook/model';
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -34,7 +35,7 @@ function NoteContent({ note }: { note: NotebookStep }) {
       {note.text && <p>{note.text}</p>}
       {note.kind === 'formula' && <p className="notebook-formula">{note.formula}</p>}
       {note.kind === 'table' && (
-        <div className="notebook-table-scroll" tabIndex={0} role="region" aria-label={note.table.caption || 'Таблица решения'}>
+        <div className="notebook-table-scroll" tabIndex={0} role="region" aria-label={note.table.caption || tr('Таблица решения', 'Solution table')}>
           <table className="notebook-table">
             {note.table.caption && <caption>{note.table.caption}</caption>}
             <thead>
@@ -70,12 +71,12 @@ function reviewSnapshot(doc: LessonDocument, samples: Record<string, string>, in
   } catch (error) {
     if (error instanceof PublicIllustrationError) {
       const label = doc.lesson.parameters.find(({ id }) => id === error.parameterId)?.label;
-      if (error.issue === 'missing') return { error: 'Введите публичные значения для всех неизвестных величин, чтобы увидеть сцену.', waiting: true };
-      if (error.issue === 'invalid') return { error: `Введите число или дробь для величины «${label}».` };
-      return { error: `Публичное значение величины «${label}» должно укладываться в её границы.` };
+      if (error.issue === 'missing') return { error: tr('Введите публичные значения для всех неизвестных величин, чтобы увидеть сцену.', 'Enter public values for all unknown quantities to preview the scene.'), waiting: true };
+      if (error.issue === 'invalid') return { error: tr('Введите число или дробь для величины «{{0}}».', 'Enter a number or fraction for “{{0}}”.', label ?? '') };
+      return { error: tr('Публичное значение величины «{{0}}» должно укладываться в её границы.', 'The public value for “{{0}}” must be within its bounds.', label ?? '') };
     }
     if (error instanceof DomainError) return { error: describeDomainError(error) };
-    return { error: 'Проверьте данные урока, чтобы подготовить публичную копию.' };
+    return { error: tr('Проверьте данные урока, чтобы подготовить публичную копию.', 'Check the lesson settings to prepare a public copy.') };
   }
 }
 
@@ -114,8 +115,8 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
   const publicValues = snapshot?.lesson.parameters.filter(({ given }) => !given);
   const consentRequired = Boolean(snapshot?.notes?.length || publicValues?.length);
   const canSubmit = snapshot !== undefined && (!consentRequired || confirmed === snapshot);
-  const action = mode === 'share' ? 'Создать ссылку' : 'Опубликовать';
-  const title = mode === 'share' ? 'Поделиться копией' : 'Опубликовать в задачнике';
+  const action = mode === 'share' ? tr('Создать ссылку', 'Create link') : tr('Опубликовать', 'Publish');
+  const title = mode === 'share' ? tr('Поделиться копией', 'Share a copy') : tr('Опубликовать в задачнике', 'Publish to the taskbook');
 
   useLayoutEffect(() => { heading.current?.focus(); }, []);
 
@@ -127,7 +128,7 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
     try {
       await onSubmit(snapshot);
     } catch (error) {
-      setRequestError(error instanceof Error && error.message ? error.message : 'Не удалось отправить копию. Попробуйте ещё раз.');
+      setRequestError(error instanceof Error && error.message ? error.message : tr('Не удалось отправить копию. Попробуйте ещё раз.', 'The copy could not be shared. Try again.'));
     } finally {
       setPending(false);
     }
@@ -139,18 +140,18 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
         <h3 className="publish-preview-title" tabIndex={-1} ref={heading}>{title}</h3>
         <div className="publish-preview-content">
           {mode === 'publish' ? (
-            <p className="publish-access">Снятие с публикации уберёт задачу из задачника. По прямой ссылке её можно будет открыть и после снятия. Сохранённые копии будут доступны своим владельцам.</p>
+            <p className="publish-access">{tr('Снятие с публикации уберёт задачу из задачника. По прямой ссылке её можно будет открыть и после снятия. Сохранённые копии будут доступны своим владельцам.', 'Unpublishing removes the problem from the taskbook. The direct link will still work, and recipients can keep their saved copies.')}</p>
           ) : (
-            <p className="publish-access">Любой получатель ссылки сможет открыть и сохранить копию урока.</p>
+            <p className="publish-access">{tr('Любой получатель ссылки сможет открыть и сохранить копию урока.', 'Anyone with the link can open and save a copy of the lesson.')}</p>
           )}
           {hidden.length > 0 && (
             <fieldset className="publish-samples" disabled={pending}>
-              <legend>Публичные значения для иллюстрации</legend>
-              <p>Получатели смогут увидеть эти числа в сцене. В условии эти величины останутся неизвестными.</p>
+              <legend>{tr('Публичные значения для иллюстрации', 'Public values for the illustration')}</legend>
+              <p>{tr('Получатели смогут увидеть эти числа в сцене. В условии эти величины останутся неизвестными.', 'Recipients can see these values in the scene. The quantities will stay unknown in the problem statement.')}</p>
               <div className="publish-sample-grid">
                 {hidden.map(({ id, label, unit }) => (
                   <label className="publish-field" key={id}>
-                    <span>Публичное значение · {label}{unit && <small> ({displayUnit(unit)})</small>}</span>
+                    <span>{tr('Публичное значение · {{0}}', 'Public value · {{0}}', label)}{unit && <small> ({displayUnit(unit)})</small>}</span>
                     <input
                       value={Object.hasOwn(samples, id) ? samples[id] : ''}
                       onChange={(event) => setSamples({ ...samples, [id]: event.target.value })}
@@ -162,24 +163,24 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
               </div>
             </fieldset>
           )}
-          <section className="publish-review" aria-label="Предпросмотр публичной копии">
+          <section className="publish-review" aria-label={tr('Предпросмотр публичной копии', 'Preview of the public copy')}>
             <div className="publish-review-header">
               <h3>{snapshot?.lesson.title ?? doc.lesson.title}</h3>
-              <p>Предпросмотр публичной копии</p>
+              <p>{tr('Предпросмотр публичной копии', 'Preview of the public copy')}</p>
             </div>
             {'snapshot' in review ? (
               <>
                 {review.statement.mode !== 'automatic' && (
-                  <p className="publish-access">Авторское условие. Формулировка может отличаться от настроек урока.</p>
+                  <p className="publish-access">{tr('Авторское условие. Формулировка может отличаться от настроек урока.', 'This is a custom problem statement. It may differ from the lesson settings.')}</p>
                 )}
                 {review.statement.missing > 0 && (
-                  <p className="publish-access">В условии остались недоступные ссылки на настройки.</p>
+                  <p className="publish-access">{tr('В условии остались недоступные ссылки на настройки.', 'The problem statement contains references to settings that are unavailable.')}</p>
                 )}
                 <GivenMotionFigures lesson={review.snapshot.lesson}/>
                 <p className="publish-statement">{review.statement.text}</p>
                 {review.snapshot.lesson.scene.actors.length > 0 && <PublicScene lesson={review.snapshot.lesson} />}
                 {review.snapshot.lesson.parameters.some(({ given }) => given) && (
-                  <dl className="publish-quantities" aria-label="Известные величины">
+                  <dl className="publish-quantities" aria-label={tr('Известные величины', 'Given quantities')}>
                     {review.snapshot.lesson.parameters.filter(({ given }) => given).map(({ id, label, value, unit }) => (
                       <div key={id}><dt>{label}</dt><dd>{value} {displayUnit(unit)}</dd></div>
                     ))}
@@ -192,12 +193,12 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
             <>
               <label className="publish-check">
                 <input type="checkbox" checked={includeNotes} disabled={pending} onChange={(event) => setIncludeNotes(event.target.checked)} />
-                Включить авторские шаги
+                {tr('Включить авторские шаги', 'Include authored solution steps')}
               </label>
               {snapshot?.notes && (
-                <section className="publish-notes" aria-label="Шаги в публичной копии">
-                  <h3>Шаги в публичной копии</h3>
-                  <p>В копию войдут написанные тексты, формулы, таблицы и графики.</p>
+                <section className="publish-notes" aria-label={tr('Шаги в публичной копии', 'Solution steps in the public copy')}>
+                  <h3>{tr('Шаги в публичной копии', 'Solution steps in the public copy')}</h3>
+                  <p>{tr('В копию войдут написанные тексты, формулы, таблицы и графики.', 'The copy will include written notes, formulas, tables, and graphs.')}</p>
                   <ol>{snapshot.notes.map((note) => <li key={note.id}><NoteContent note={note} /></li>)}</ol>
                 </section>
               )}
@@ -208,7 +209,7 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
             <div className="publish-confirmation">
               {!!publicValues?.length && (
                 <section className="publish-substitutions" aria-labelledby={substitutionsHeading}>
-                  <h4 id={substitutionsHeading}>Публичные значения для иллюстрации</h4>
+                  <h4 id={substitutionsHeading}>{tr('Публичные значения для иллюстрации', 'Public values for the illustration')}</h4>
                   <dl className="publish-quantities">
                     {publicValues.map(({ id, label, value, unit }) => (
                       <div key={id}><dt>{label}</dt><dd>{exact(q(value))}{unit && ' ' + displayUnit(unit)}</dd></div>
@@ -218,7 +219,7 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
               )}
               <label className="publish-check publish-consent">
                 <input type="checkbox" checked={confirmed === snapshot} disabled={pending} onChange={(event) => setConfirmed(event.target.checked ? snapshot : undefined)} />
-                Подтверждаю содержание публичной копии
+                {tr('Подтверждаю содержание публичной копии', 'I confirm the contents of the public copy')}
               </label>
             </div>
           )}
@@ -226,8 +227,8 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
         <div className="publish-preview-footer">
           {requestError && <p role="alert">{requestError}</p>}
           <div className="publish-preview-actions">
-            <button type="button" className="wb-secondary" onClick={onClose}>Отмена</button>
-            <button type="submit" className="wb-primary" disabled={!canSubmit || pending}>{pending ? 'Отправляем…' : action}</button>
+            <button type="button" className="wb-secondary" onClick={onClose}>{tr('Отмена', 'Cancel')}</button>
+            <button type="submit" className="wb-primary" disabled={!canSubmit || pending}>{pending ? tr('Отправляем…', 'Submitting…') : action}</button>
           </div>
         </div>
       </form>

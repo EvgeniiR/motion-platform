@@ -1,3 +1,4 @@
+import { appLocale } from '../i18n/locale';
 import { decodeLessonDocument, serializeLessonDocument, type LessonDocument } from '../library/storage';
 
 const motionApi = '/motion/api';
@@ -118,9 +119,12 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
         cache: 'no-store',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        headers: body === undefined
-          ? { Accept: 'application/json', ...headers }
-          : { Accept: 'application/json', 'Content-Type': 'application/json', ...headers },
+        headers: {
+          Accept: 'application/json',
+          'Accept-Language': appLocale(),
+          ...(body !== undefined && { 'Content-Type': 'application/json' }),
+          ...headers,
+        },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(15_000),
       });
@@ -255,10 +259,10 @@ export function createCloudClient(send: typeof fetch = globalThis.fetch.bind(glo
       return { ...sessionIdentity(uid, requireHeader), email: email.trim().toLowerCase() };
     },
     async register(email: string, password: string): Promise<void> {
-      await authForm('/register', { email, password, subject: 'motion' }, { 'Accept-Language': 'ru' });
+      await authForm('/register', { email, password, subject: 'motion' });
     },
     async sendRecoveryLink(email: string): Promise<void> {
-      await authForm('/send-link', { email, subject: 'motion' }, { 'Accept-Language': 'ru' });
+      await authForm('/send-link', { email, subject: 'motion' });
     },
     async confirmEmail(token: string, requireHeader: boolean): Promise<SessionIdentity> {
       return sessionIdentity(await authForm('/confirm', { token }), requireHeader);

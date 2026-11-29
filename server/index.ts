@@ -3,7 +3,7 @@ import { decodeLessonDocument } from '../src/library/storage'
 import type { MotionDatabase } from './database'
 import { MotionDocuments, type MutationResult, type Revision } from './documents'
 import { migrateMotion } from './migrations'
-import { isLowercaseUuid, maxDocumentBodyBytes, MotionApiError } from './http'
+import { isLowercaseUuid, maxDocumentBodyBytes, MotionApiError, requestLocale } from './http'
 import { registerSnapshotOwners, registerSnapshotReaders } from './publishing'
 import { MotionSnapshots } from './snapshots'
 
@@ -24,7 +24,7 @@ const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 function parseId(id: unknown): string {
   if (!isLowercaseUuid(id)) {
-    throw new MotionApiError(400, 'invalid-lesson-id', 'Use a lowercase UUID for the lesson ID.')
+    throw new MotionApiError(400, 'invalid-lesson-id', 'Use a lowercase UUID for the lesson ID.', 'Укажите идентификатор урока в формате UUID строчными буквами.')
   }
   return id
 }
@@ -35,14 +35,14 @@ function parsePrecondition(request: FastifyRequest, allowCreate: boolean): numbe
   const match = request.headers['if-match']
   const noneMatch = request.headers['if-none-match']
   if (match === undefined && noneMatch === undefined) {
-    throw new MotionApiError(428, 'missing-precondition', 'Send a revision precondition.')
+    throw new MotionApiError(428, 'missing-precondition', 'Send a revision precondition.', 'Укажите ожидаемую версию урока.')
   }
   if (match === undefined && allowCreate && noneMatch === '*') return null
   if (noneMatch === undefined && typeof match === 'string' && /^"[1-9]\d{0,9}"$/.test(match)) {
     const revision = Number(match.slice(1, -1))
     if (revision <= 2_147_483_647) return revision
   }
-  throw new MotionApiError(400, 'invalid-precondition', 'The revision precondition is invalid.')
+  throw new MotionApiError(400, 'invalid-precondition', 'The revision precondition is invalid.', 'Указана недопустимая версия урока.')
 }
 
 function documentFromBody(body: unknown) {
@@ -50,7 +50,7 @@ function documentFromBody(body: unknown) {
     if (!body || typeof body !== 'object' || !Object.hasOwn(body, 'document')) throw new Error()
     return decodeLessonDocument((body as { document: unknown }).document)
   } catch {
-    throw new MotionApiError(400, 'invalid-document', 'The lesson document could not be read.')
+    throw new MotionApiError(400, 'invalid-document', 'The lesson document could not be read.', 'Не удалось прочитать документ урока.')
   }
 }
 
@@ -61,7 +61,7 @@ function sendRevision<T extends Revision>(reply: FastifyReply, value: T): T {
 
 function sendMutation<T extends Revision>(reply: FastifyReply, result: MutationResult<T>): T {
   if ('current' in result) {
-    throw new MotionApiError(409, 'conflict', 'The lesson has changed on another device.', result.current)
+    throw new MotionApiError(409, 'conflict', 'The lesson has changed on another device.', 'Урок изменился на другом устройстве.', result.current)
   }
   return sendRevision(reply, result.value)
 }
@@ -101,14 +101,17 @@ export const motionRoutes: FastifyPluginAsync<MotionRouteOptions> = async (app, 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store')
     if (mutatingMethods.has(request.method) && !requestIsSameOrigin(request, publicOrigin)) {
-      throw new MotionApiError(403, 'forbidden-origin', 'Write requests must come from the platform origin.')
+      throw new MotionApiError(403, 'forbidden-origin', 'Write requests must come from the platform origin.', 'Откройте урок на сайте Math Platform и повторите действие.')
     }
   })
 
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler((error, request, reply) => {
     if (error instanceof MotionApiError) {
+      const locale = requestLocale(request)
+      reply.header('Content-Language', locale)
+      reply.header('Vary', 'Accept-Language')
       return reply.code(error.status).send({
-        error: { code: error.code, message: error.message },
+        error: { code: error.code, message: locale === 'ru' ? error.russianMessage : error.message },
         ...(error.current !== undefined && { current: error.current }),
       })
     }
@@ -138,7 +141,7 @@ export const motionRoutes: FastifyPluginAsync<MotionRouteOptions> = async (app, 
 
     async function read(request: FastifyRequest, reply: FastifyReply, key: string) {
       const value = await documents.get(accountId(request), key)
-      if (!value) throw new MotionApiError(404, 'not-found', 'The lesson was not found.')
+      if (!value) throw new MotionApiError(404, 'not-found', 'The lesson was not found.', 'Урок не найден.')
       return sendRevision(reply, value)
     }
 
@@ -149,7 +152,7 @@ export const motionRoutes: FastifyPluginAsync<MotionRouteOptions> = async (app, 
         // PostgreSQL JSONB rejects embedded NUL and unpaired Unicode surrogates.
         const code = (error as { code?: string } | null)?.code
         if (code === '22P05' || code === '22P02') {
-          throw new MotionApiError(400, 'invalid-document', 'The lesson contains invalid Unicode text.')
+          throw new MotionApiError(400, 'invalid-document', 'The lesson contains invalid Unicode text.', 'Текст урока содержит недопустимые символы.')
         }
         throw error
       })

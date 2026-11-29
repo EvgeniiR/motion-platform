@@ -170,6 +170,26 @@ test('discovers the plugin without a session and enforces host identity on priva
   expect(switched.json()).toEqual({ error: { code: 'account-mismatch' } })
 })
 
+test('selects Motion error language independently for guest and account requests', async () => {
+  const [guestEn, guestRu, accountRu, legacy] = await Promise.all([
+    request('GET', '/shares/invalid-token', { headers: { 'accept-language': 'en' } }),
+    request('GET', '/shares/invalid-token', { headers: { 'accept-language': 'fr, en;q=0.3, ru-RU;q=0.9' } }),
+    request('GET', '/draft', { headers: { ...userHeaders(alice), 'accept-language': 'ru' } }),
+    request('GET', '/draft', { headers: userHeaders(alice) }),
+  ])
+  for (const response of [guestEn, guestRu, accountRu, legacy]) {
+    expect(response.statusCode).toBe(404)
+    expect(response.headers.vary).toBe('Accept-Language')
+    expect(response.json().error.code).toBe('not-found')
+  }
+  expect(guestEn.headers['content-language']).toBe('en')
+  expect(guestEn.json().error.message).toBe('The snapshot was not found.')
+  expect(guestRu.headers['content-language']).toBe('ru')
+  expect(guestRu.json().error.message).toBe('Публичная копия не найдена.')
+  expect(accountRu.json().error.message).toBe('Урок не найден.')
+  expect(legacy.json().error.message).toBe('The lesson was not found.')
+})
+
 test('checks mutation origin before reading a document', async () => {
   const path = '/lessons/' + lessonId
   const headers = { cookie: 'session=alice-test', 'x-expected-account': alice }
