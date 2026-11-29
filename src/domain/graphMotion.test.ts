@@ -44,7 +44,11 @@ describe('a finite linear law given by graph vertices', () => {
     expect(wording).not.toContain('18 км/ч')
     const result = solve(speed)
     expect(result).toMatchObject({status:'solved', answer:'36 км/ч'})
-    expect(result.steps[0].body).toMatch(/−?\-?1 − 5.*30 − 20.*60.*= -36 км\/ч.*убывает/)
+    expect(result.steps[0].body).toContain('координата убывает')
+    expect(result.steps[0].body).toContain('5 − (-1) = 6 км')
+    expect(result.steps[0].body).toContain('30 − 20 = 10 мин = 1/6 ч')
+    expect(result.steps[0].body).toContain('6 ÷ (1/6) = 36 км/ч')
+    expect(result.evidence).toMatchObject({kind:'graphSpeed',from:{value:'5'},to:{value:'-1'},speed:'36'})
     const linked = {version:1 as const, nodes:generatedStatementNodes(speed)}
     const span = graphMotionSpans(speed, 'rider','position')[0]
     const edit = applyGraphMotion(speed,'rider','position',span.id,span.vertices.map((v,i) => i === 1 ? {...v, value:'4'} : v))

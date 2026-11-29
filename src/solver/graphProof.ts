@@ -44,9 +44,10 @@ export function graphSpeedAnswer(problem: Problem, question: Extract<Question, {
   const unit = unitName(problem.scene.unit)
   const operand = (n:Rational) => n.cmp(0) < 0 ? '('+format(n)+')' : format(n)
   const difference = (to.cmp(from) >= 0 ? operand(to)+' − '+operand(from) : operand(from)+' − '+operand(to))
+  const direction = to.cmp(from) < 0 ? tr('убывает','decreases') : to.cmp(from) > 0 ? tr('возрастает','increases') : tr('не меняется','stays constant')
   const reading = graph.quantity === 'position'
-    ? tr('На прямолинейном участке графика координата меняется от {{0}} до {{1}} {{2}}. Пройденный путь равен {{3}} = {{4}} {{2}}.',
-      'On this straight graph segment the position goes from {{0}} to {{1}} {{2}}. The distance travelled is {{3}} = {{4}} {{2}}.',format(from),format(to),unit,difference,format(distance))
+    ? tr('На этом участке координата {{5}} (от {{0}} до {{1}} {{2}}). Пройденный путь равен {{3}} = {{4}} {{2}}.',
+      'On this segment the position {{5}} (from {{0}} to {{1}} {{2}}). The distance travelled is {{3}} = {{4}} {{2}}.',format(from),format(to),unit,difference,format(distance),direction)
     : tr('График пути показывает {{0}} и {{1}} {{2}} в начале и конце участка. На этом участке пройдено {{3}} = {{4}} {{2}}.',
       'The distance graph reads {{0}} and {{1}} {{2}} at the start and end of the segment. The distance travelled on this leg is {{3}} = {{4}} {{2}}.',format(from),format(to),unit,difference,format(distance))
   const time = tr(' Время движения {{0}} − {{1}} = {{2}} мин', ' The elapsed time is {{0}} − {{1}} = {{2}} min',format(end),format(start),format(elapsed))+
