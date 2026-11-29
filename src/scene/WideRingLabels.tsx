@@ -3,7 +3,7 @@ import type { Lesson } from '../domain/model'
 import type { Frame } from '../domain/simulation'
 import type { StatedReadings } from './statedReadings'
 import { ringPlacements, roundPoint } from './projection'
-import { pausedReading } from '../timeline/readings'
+import { quantityReading } from '../timeline/readings'
 import { seriesColor } from './seriesColor'
 
 interface Callout {
@@ -38,7 +38,7 @@ function packSide(labels: Callout[], halfHeight: number) {
 }
 
 function rateLabel(rate: Frame['actors'][number]['rate'], unit: string) {
-  return (rate.cmp(0) > 0 ? '+' : '') + pausedReading(rate) + ' ' + unit
+  return (rate.cmp(0) > 0 ? '+' : '') + quantityReading(rate, unit)
 }
 
 export function CompactRingLabels({lesson, frame, givens, rateUnit, schematic}: {

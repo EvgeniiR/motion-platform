@@ -14,7 +14,7 @@ import type { RingDeparture } from './projection';
 import { CyclicPlate } from './CyclicPlate';
 import { LandmarkEditor, type EditLandmarks } from './LandmarkEditor';
 import { LinearPlate } from './LinearPlate';
-import { pausedReading } from '../timeline/readings';
+import { quantityReading } from '../timeline/readings';
 import { StockPlate } from './StockPlate';
 import './scene.css';
 import { TankBalance, WaterSpeeds } from './WaterInstruments';
@@ -65,7 +65,7 @@ function RouteExperiments(props: SceneViewProps) {
     current:actor.current ?? lesson.scene.current, actors:run.actors}}), [lesson, actor, run])
   const localCurrent = states[0].current ?? frame.current
   const reading = props.givens ? props.givens.actor(actor.id, frame.time)?.current :
-    localCurrent && pausedReading(localCurrent) + ' ' + displayUnit(sceneUnits(lesson.scene).rate)
+    localCurrent && quantityReading(localCurrent, sceneUnits(lesson.scene).rate)
   return <>
     <div className="mp-river-experiments" role="group" aria-label={lesson.scene.environment === 'river' ? tr('Отдельные опыты на реке', 'Separate river experiments') : tr('Отдельные заезды', 'Separate runs')}>
       {runs.map(item => <button className="wb-secondary" type="button" key={item.actors[0].id}
@@ -110,18 +110,18 @@ function SceneDisplay(props: SceneViewProps) {
       {lesson.scene.actors.map((actor,i) => {
         const state = frame.actors[i];
         const position = state.position;
-        const value = props.playing ? '' : pausedReading(position)+' '+unit;
+        const value = props.playing ? '' : quantityReading(position,unit);
         const amount = env==='tank' ? (state.rate.cmp(0)===0 ? tr('кран закрыт', 'valve closed') : tr('кран открыт', 'valve open')) : value;
         const given = props.givens?.actor(actor.id,frame.time);
         const rate = props.givens
           ? given?.rateFromGraph ? tr('Скорость по графику', 'Speed from graph') : [given?.commandedRate, props.givens.hasCurrent && given?.waterRate && tr('отн. воды', 'relative to water')].filter(Boolean).join(' ')
-          : pausedReading(state.rate)+' '+rateUnit;
+          : quantityReading(state.rate,rateUnit);
         const reading = props.givens && env !== 'tank' ? given?.position : amount;
         const label = [(!props.playing || env === 'tank') && reading, rate].filter(Boolean).join(' · ');
         const content = <>
           <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:seriesColor(actor.color)}} aria-hidden="true"/>
           <span className="mp-scene-name">{actor.name}</span>
-          <span className="mp-scene-value" title={props.playing || props.givens ? undefined : position.toString()+' '+unit}>{label}</span>
+          <span className="mp-scene-value" title={props.playing || props.givens ? undefined : quantityReading(position, unit, String)}>{label}</span>
         </>;
         const metadata = { 'data-actor-id':actor.id, 'data-position': state.position.toString(), 'data-distance':state.distance.toString(), 'data-rate':state.rate.toString() };
         return onSelectActor ? <button type="button" key={actor.id} {...metadata} aria-label={tr('Выбрать: {{0}}', 'Select {{0}}', actor.name)} className="mp-scene-legend-item" onClick={() => onSelectActor(actor.id)}>{content}</button> : <span key={actor.id} {...metadata} className="mp-scene-legend-item">{content}</span>;

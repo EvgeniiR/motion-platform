@@ -1,3 +1,4 @@
+import { displayQuantityUnit } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { useId, useState, type ReactNode } from 'react'
 import type { Actor } from '../domain/model'
@@ -6,7 +7,7 @@ import { waterMotion } from './waterMotion'
 import type { Frame, TankFlow } from '../domain/simulation'
 import type { StatedReadings } from './statedReadings'
 import { exact } from '../timeline/labels'
-import { pausedReading } from '../timeline/readings'
+import { pausedReading, quantityReading } from '../timeline/readings'
 import { seriesColor } from './seriesColor'
 import './waterInstruments.css'
 
@@ -60,7 +61,7 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onS
           const heading = <>
             <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:seriesColor(actor.color)}}/>
             <b>{actor.name}</b>
-            <small>{[phase, !playing && (givens ? given?.position : read(state.position)+' '+unit)].filter(Boolean).join(' · ')}</small>
+            <small>{[phase, !playing && (givens ? given?.position : quantityReading(state.position,unit,read))].filter(Boolean).join(' · ')}</small>
           </>
           return <div className="mp-water-row" key={actor.id} data-actor-id={actor.id} data-position={state.position.toString()}
             data-rate={state.rate.toString()} data-distance={state.distance.toString()}>
@@ -77,10 +78,11 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onS
 }
 
 function FlowReading({rate, unit, oriented}: {rate: Rational; unit: string; oriented?: boolean}) {
+  const label = displayQuantityUnit(unit, rate)
   const short = oriented ? signed(rate, false) : pausedReading(rate)
   const full = oriented ? signed(rate, true) : exact(rate)
-  if (short === full) return <strong>{short} {unit}</strong>
-  return <details className="mp-flow-exact"><summary>{short} {unit}</summary>{full} {unit}</details>
+  if (short === full) return <strong>{short} {label}</strong>
+  return <details className="mp-flow-exact"><summary>{short} {label}</summary>{full} {label}</details>
 }
 
 export function TankBalance({flow, unit}: {flow: TankFlow; unit: string}) {

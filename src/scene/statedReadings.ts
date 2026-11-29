@@ -1,3 +1,4 @@
+import { quantityReading } from '../timeline/readings'
 import { tr } from '../i18n/messages'
 import { isSimpleQuantitySymbol, resolveStatementAtom, resolveStatementQuantity } from '../content/statementNodes'
 import { declaredGraphSegments } from '../domain/graphMotion'
@@ -146,8 +147,8 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
       if (!relative || !absolute) return absolute
       const position = time.cmp(0) === 0 ? relative.initial.get(id) : undefined
       const rate = relative.rate(id,time)
-      return {...absolute, position: position && position.toString()+' '+displayUnit(units.quantity),
-        commandedRate: (rate?.toString() ?? '?')+' '+displayUnit(units.rate),
+      return {...absolute, position: position && quantityReading(position, units.quantity, String),
+        commandedRate: rate ? quantityReading(rate, units.rate, String) : '? '+displayUnit(units.rate),
         rateFromGraph:false, waterRate:undefined, shoreRate:undefined}
     },
     stock: (time: Rational) => pointValues.get(key({kind:'stock'}, time.toString())),
@@ -158,7 +159,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
         const actor = scene.actors.find(actor => sameGivenQuantity(actor.initial, mark.at, lesson.parameters, units.quantity))
         const coordinate = actor && relative.initial.get(actor.id)
         if (!coordinate) return { text: '? ' + displayUnit(units.quantity), compact: undefined }
-        const text = coordinate.toString() + ' ' + displayUnit(units.quantity)
+        const text = quantityReading(coordinate, units.quantity, String)
         return { text, compact: text }
       }
       const { text, status } = resolveStatementQuantity(lesson, mark.at, units.quantity)
