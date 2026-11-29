@@ -237,7 +237,7 @@ export function reduceGivens(problem: Problem): Reduction {
           body:expressionText(relation.left,problem) + ' = ' + expressionText(relation.right,problem) + '.',
         });
         if (direct && calculation && relation.authored) {
-          const unit = unitName(relation.authored.unit, right.constant);
+          const unit = relation.authored.unit === '1' ? '' : unitName(relation.authored.unit, right.constant);
           const result = format(right.constant);
           algebra.push({title:direct.label, body:sentence(direct.label + ' = ' + calculation +
             (calculation === result ? '' : ' = ' + result) + (unit ? ' ' + unit : ''))});

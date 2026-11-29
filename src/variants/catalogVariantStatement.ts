@@ -2,6 +2,7 @@ import { displayDocument, documentForIndependentCopy } from '../content/builtinL
 import { catalog } from '../content/catalog'
 import type { LinkedStatement, StatementSource } from '../content/statementBindings'
 import { builtinDocument } from '../content/taskbookMetadata'
+import { withReleasedStatementWording } from '../content/statementWording'
 import { parameterIds } from '../domain/model'
 import { withAppLocale, type AppLocale } from '../i18n/locale'
 import { isOriginalBuiltinCondition } from '../library/builtinLinks'
@@ -35,7 +36,7 @@ export function catalogWordingInputs(doc: StatementSource) {
   return variantInputs(doc.lesson).filter(input => bindings.every(ids => ids.has(input.id)))
 }
 
-type CatalogCopy = {original:LessonDocument; locale:AppLocale}
+type CatalogCopy = {original:LessonDocument; locale:AppLocale; released?:boolean}
 let copyTemplates: Map<string,CatalogCopy[]> | undefined
 
 function signature(statement: LinkedStatement) {
@@ -51,11 +52,18 @@ function sourceCopies(statement: LinkedStatement) {
       const original = builtinDocument(lesson)
       if (!original.statement) continue
       for (const locale of catalogStatementLocales) {
-        const localized = withAppLocale(locale, () => displayDocument(original))
-        const key = signature(localized.statement!)
-        const matches = copyTemplates.get(key) ?? []
-        matches.push({original,locale})
-        copyTemplates.set(key,matches)
+        const current = withAppLocale(locale, () => displayDocument(original))
+        const entries: {key:string; released?:boolean}[] = [{key:signature(current.statement!)}]
+        if (lesson.id.startsWith('exercise-')) {
+          const released = withAppLocale(locale, () => withReleasedStatementWording(() => displayDocument(original)))
+          const key = signature(released.statement!)
+          if (key !== entries[0].key) entries.push({key,released:true})
+        }
+        for (const {key,released} of entries) {
+          const matches = copyTemplates.get(key) ?? []
+          matches.push({original,locale,released})
+          copyTemplates.set(key,matches)
+        }
       }
     }
   }
@@ -69,7 +77,7 @@ export function isDetachedCatalogVariantCondition(doc: StatementSource): boolean
   const copies = sourceCopies(doc.statement)
   if (!copies.length) return false
   const current = new Map(variantInputs(doc.lesson).map(input => [input.id,input.value]))
-  return copies.some(({original,locale}) => {
+  return copies.some(({original,locale,released}) => {
     const values = Object.fromEntries(catalogWordingInputs(original).flatMap(({id,value}) => {
       const changed = current.get(id)
       return changed === undefined || changed === value ? [] : [[id,changed]]
@@ -77,7 +85,8 @@ export function isDetachedCatalogVariantCondition(doc: StatementSource): boolean
     if (!Object.keys(values).length) return false
     try {
       const lesson = varyLesson(original.lesson, values)
-      const expected = withAppLocale(locale, () => documentForIndependentCopy({...original,lesson}))
+      const render = () => documentForIndependentCopy({...original,lesson})
+      const expected = withAppLocale(locale, () => released ? withReleasedStatementWording(render) : render())
       const candidate = {...expected, statement:doc.statement,
         lesson:{...doc.lesson,id:expected.lesson.id,title:expected.lesson.title}}
       return sameLessonDocument(candidate, expected)

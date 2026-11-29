@@ -776,14 +776,24 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
         if (catalogLabel) {
           const {label} = entry
           const lowerInitial = label[0].toLowerCase() + label.slice(1)
+          if (usesCurrentStatementWording() && appLocale() === 'ru') {
+            const solo = /^Время работы по отдельности — (вторая труба|второй фильтр|первый принтер)$/u.exec(label)
+            const names: Record<string, string> = {'вторая труба':'второй трубы','второй фильтр':'второго фильтра','первый принтер':'первого принтера'}
+            if (solo) return phrase`Найдите время самостоятельной работы ${names[solo[1]]}${unitSuffix}.`
+            const description = lowerInitial.replace(/^средняя скорость /u, 'среднюю скорость ')
+              .replace(/^плановая выработка /u, 'плановую выработку ')
+            if (/^(?:среднюю скорость|плановую выработку|полное время|кратчайший путь|путь к моменту) /u.test(description))
+              return phrase`Найдите ${description}${unitSuffix}.`
+          }
           if (/^(скорость|длина|длину|разность|число|количество|объём|время|длительность|расход|производительность|расстояние) /iu.test(label)) {
             const description = lowerInitial.startsWith('длина ') ? 'длину ' + lowerInitial.slice('длина '.length) : lowerInitial
             return localPhrase('Найдите {{0}}{{1}}.', 'Find {{0}}{{1}}.', description, unitSuffix)
           }
           if (appLocale() === 'en' && /\s/u.test(label)) {
             const descriptive = /^(speed |train speed|downhill speed|spring current speed|current speed|time |length |distance |work rate |rate |flow |volume |number |amount |difference |duration |barge speed|freight train’s speed|van’s speed|cyclist’s |old motorboat’s |green team’s |winning cyclist’s )/iu
-            const description = /^(Sheets in one |Cards completed by )/u.test(label) ? 'the number of ' + lowerInitial
-              : descriptive.test(label) ? 'the ' + lowerInitial : label
+            const revised = usesCurrentStatementWording() && /^(?:average speed|driving speed|still-water speed|motorcyclist’s speed|yacht speed|total distance|total time|elapsed time|elapsed braking time|output rate|solo time|joint pumping time|planned daily output|delay before|shortest road distance|cookies eaten)\b/iu.test(label)
+            const description = /^(Sheets in one |Cards completed by )/u.test(label) || (revised && label.startsWith('Cookies eaten ')) ? 'the number of ' + lowerInitial
+              : descriptive.test(label) || revised ? 'the ' + lowerInitial : label
             return phrase`Find ${description}${unitSuffix}.`
           }
         }

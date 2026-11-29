@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
 import { documentForIndependentCopy } from '../content/builtinLocale'
 import { builtinDocument } from '../content/taskbookMetadata'
+import { withReleasedStatementWording } from '../content/statementWording'
 import { openVariantDocument } from '../library/storage'
 import { isDetachedCatalogVariantCondition } from './catalogVariantStatement'
 import { generatedStatementNodes } from '../content/statement'
@@ -401,6 +402,22 @@ describe('variant languages', () => {
 
 
 describe('editorial catalogue variants', () => {
+  it.each(['ru','en'] as const)('reopens an exercise variant with old or current wording in %s', async locale => {
+    setAppLocale(locale)
+    const doc = builtinDocument(subject('exercise-walking-gap').lesson)
+    const result = await runVariants(doc, {kind:'teacher',values:{'parameter:metres':'400'}})
+    const row = result.added[0]!
+    expect(row?.solution.answerKey,result.message).toBe('16')
+    const varied = {...doc,lesson:row.lesson}
+    const view = documentForIndependentCopy(varied)
+    const oldView = withReleasedStatementWording(() => documentForIndependentCopy(varied))
+    expect(oldView.statement).not.toEqual(view.statement)
+    for (const source of [view,oldView]) {
+      const independent = openVariantDocument(source,source.lesson)
+      expect(isDetachedCatalogVariantCondition(independent)).toBe(true)
+    }
+  })
+
   it.each(['ru','en'] as const)('prints and reopens the catalog wording in %s', async locale => {
     setAppLocale(locale)
     const lesson = subject('fipi-mr2026-basic-20.1').lesson

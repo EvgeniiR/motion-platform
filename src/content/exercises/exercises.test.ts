@@ -6,10 +6,45 @@ import {compileScene} from '../../domain/simulation'
 import {solve} from '../../solver/solve'
 import {q} from '../../domain/rational'
 import {builtinDocument} from '../taskbookMetadata'
+import {documentForIndependentCopy} from '../builtinLocale'
 import {resolveStatement} from '../statementBindings'
 import {decodeLessonDocument} from '../../library/storage'
+import {withAppLocale} from '../../i18n/locale'
 
 describe('local exercise collection', () => {
+  it('states the common departure in the meeting problem and the duration comparison in independent runs', () => {
+    const statement = (id:string) => resolveStatement(builtinDocument(exercises.find(row => row.id === id)!.lesson)).text
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      expect(statement('exercise-sea-flight')).toContain(locale === 'ru'
+        ? 'Найдите среднюю скорость за весь путь' : 'Find the average speed over the whole trip')
+      const meeting = statement('exercise-cycle-duration')
+      expect(meeting).toContain(locale === 'ru' ? 'одновременно выезжают' : 'set off at the same time')
+      expect(meeting).toContain(locale === 'ru' ? 'постоянной скоростью' : 'constant speed')
+      const work = statement('exercise-worker-different-slow')
+      expect(work).toContain(locale === 'ru' ? 'на 2 ч меньше времени' : 'takes 2 h less time')
+      expect(work).toMatch(locale === 'ru' ? /99 шт\..*110 шт\./u : /99 items.*110 items/u)
+      const pipes = statement('exercise-pipe-equal-fast')
+      expect(pipes).toContain(locale === 'ru' ? 'на 1 мин меньше времени' : 'takes 1 min less time')
+      expect(pipes).toContain(locale === 'ru' ? 'двух независимых опытах' : 'separate trials')
+    })
+  })
+
+  it('counts all possible unit-jump endpoints from the disclosed jump count', () => {
+    const lesson = structuredClone(exercises.find(row => row.id === 'exercise-grasshopper')!.lesson)
+    const count = lesson.parameters.find(parameter => parameter.id === 'n')!
+    const unknown = lesson.parameters.find(parameter => !parameter.given)!
+    unknown.value = '413'
+    expect(solve(lesson)).toMatchObject({status:'solved',answer:'7'})
+    expect(solve(lesson).steps.map(step => step.body).join(' ')).toMatch(/2k − 6.*6 \+ 1 = 7\./u)
+    count.value = '4'
+    const english = withAppLocale('en', () => solve(lesson))
+    expect(english).toMatchObject({status:'solved',answer:'5'})
+    expect(english.steps.map(step => step.body).join(' ')).toMatch(/2k − 4.*4 \+ 1 = 5 endpoints/u)
+    lesson.scene.actors[0].initial = '1'
+    expect(solve(lesson).steps[0].body).not.toContain('2k − 4')
+    expect(solve(lesson).steps[0].body).not.toContain('= 5 1')
+  })
+
   it('contains every additional exercise once', () => {
     expect(new Set(exercises.map(e => e.id)).size).toBe(109)
   })
@@ -39,7 +74,7 @@ describe('local exercise collection', () => {
       expect(doc.lesson.scene.actors[0].stages.filter(s => s.graph)).toHaveLength(11)
     }
     const publicIllustrations = Object.fromEntries(doc.lesson.parameters.filter(p => !p.given).map(p => [p.id,p.value]))
-    const copy = openTaskCopy(createTaskSnapshot(doc,{publicIllustrations}))
+    const copy = openTaskCopy(createTaskSnapshot(documentForIndependentCopy(doc),{publicIllustrations}))
     expect(resolveStatement(copy).text).toBe(resolveStatement(doc).text)
     for (const p of copy.lesson.parameters) if (!p.given) p.value = '413'
     const result = solve(copy.lesson)
