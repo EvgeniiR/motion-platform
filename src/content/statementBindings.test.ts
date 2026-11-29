@@ -225,7 +225,7 @@ describe('English statement presentation', () => {
       const statement = {version: 1 as const, nodes: generatedStatementNodes(current)}
       const source = {version:3 as const, lesson:current, notes:[], statement}
       expect(resolveStatement(source).text).toBe(generateStatement(current))
-      expect(generateStatementQuestion(current)).toBe('How many minutes after the start does “Rider {{1}}” reach marker “Finish” for the 21st time? Count only arrivals strictly after 4 min.')
+      expect(generateStatementQuestion(current)).toBe('How many minutes after the start does Rider {{1}} reach landmark Finish for the 21st time? Count only arrivals strictly after 4 min.')
       expect(resolveStatement(source).text).toContain('3/2 min after the start')
 
       statement.nodes.unshift(statementTextNode('Мои заметки {{0}}.\n'))

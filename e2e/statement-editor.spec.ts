@@ -135,3 +135,27 @@ test('edit a selected statement value and apply it with the pending wording', as
   await expect(statement).toContainText(/24\s*км\/ч/u)
   await expect(statement).toContainText('Выясним вместе.')
 })
+
+test('keeps a displayed speed on one line with its original copyable space', async ({page, context}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.setViewportSize({width:1024, height:768})
+  await page.goto('/motion/?lang=en')
+  const speed = page.getByTestId('statement').getByText('12 km/h', {exact:true})
+  await expect(speed).toBeVisible()
+  const selected = await speed.evaluate(element => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+    const period = document.createRange()
+    const following = element.nextSibling!
+    period.setStart(following, 0)
+    period.setEnd(following, 1)
+    return {lines:range.getClientRects().length, text:selection.toString(), punctuation:period.toString(),
+      sameLine:period.getBoundingClientRect().top === range.getBoundingClientRect().top}
+  })
+  expect(selected).toEqual({lines:1, text:'12 km/h', punctuation:'.', sameLine:true})
+  await page.keyboard.press('Control+c')
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('12 km/h')
+})

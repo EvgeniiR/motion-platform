@@ -1,6 +1,7 @@
+import { InlineQuantities } from './InlineQuantities'
 import { tr } from '../i18n/messages'
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
-import { Fragment, type MouseEventHandler } from 'react'
+import { type MouseEventHandler } from 'react'
 import { resolveStatement, resolveStatementReference } from '../content/statementBindings'
 import type { LessonDocument } from '../library/storage'
 import { displayDocument } from '../content/builtinLocale'
@@ -17,8 +18,8 @@ export function CustomQuestionPrompt({doc:source}: {doc:LessonDocument}) {
   const separateQuestion = Boolean(question.text.trim()) && !authored?.includes(question.text.trim())
   if (!authored && !separateQuestion) return null
   return <section className="wb-notebook-prompt" aria-label={tr('Задание для решения', 'Problem to solve')} tabIndex={-1}>
-    {authored && <><h2>{tr('Авторское условие', 'Authored statement')}</h2><p>{authored}</p></>}
-    {separateQuestion && <><h2>{authored ? tr('Вопрос сцены', 'Question from the scene') : tr('Вопрос', 'Question')}</h2><p>{question.text}</p></>}
+    {authored && <><h2>{tr('Авторское условие', 'Authored statement')}</h2><p><InlineQuantities text={authored}/></p></>}
+    {separateQuestion && <><h2>{authored ? tr('Вопрос сцены', 'Question from the scene') : tr('Вопрос', 'Question')}</h2><p><InlineQuantities text={question.text}/></p></>}
   </section>
 }
 
@@ -57,16 +58,16 @@ export function Statement({doc:source, edit, variants, projectGraph, graphProjec
     </div>}
     <div className="wb-statement" data-testid="statement">
       {doc.statement && result.mode === 'linked' ? <p className="sa-reading">{doc.statement.nodes.map(node => {
-        if (node.kind === 'text') return <Fragment key={node.id}>{node.text}</Fragment>
+        if (node.kind === 'text') return <InlineQuantities key={node.id} text={node.text}/>
         const part = resolveStatementReference(doc.lesson, node.reference)
         return <span key={node.id} className="sa-chip" data-reference-id={node.id} data-status={part.status}
-          title={part.status === 'missing' ? tr('Источник отсутствует', 'Source is missing') : part.status === 'unknown' ? tr('Значение не задано в условии', 'Value is unknown in the statement') : tr('Связано с настройками сцены', 'Linked to scene settings')}>{part.text}</span>
-      })}</p> : paragraphs.map((p,i) => <p key={i}>{p}</p>)}
+          title={part.status === 'missing' ? tr('Источник отсутствует', 'Source is missing') : part.status === 'unknown' ? tr('Значение не задано в условии', 'Value is unknown in the statement') : tr('Связано с настройками сцены', 'Linked to scene settings')}><InlineQuantities text={part.text}/></span>
+      })}</p> : paragraphs.map((p,i) => <p key={i}><InlineQuantities text={p}/></p>)}
       {!graphProjected && <GivenMotionFigures lesson={doc.lesson}/>}
       {projectGraph && !graphProjected && <button type="button" className="wb-secondary" onClick={event => projectGraph(event.currentTarget)}>
         <Icon name="expand"/>{tr('Развернуть график', 'Expand graph')}
       </button>}
-      {question && !graphProjected && <div className="wb-question"><strong>{tr('Вопрос', 'Question')}</strong><p>{question}</p></div>}
+      {question && !graphProjected && <div className="wb-question"><strong>{tr('Вопрос', 'Question')}</strong><p><InlineQuantities text={question}/></p></div>}
     </div>
     {variants && <button type="button" className="wb-secondary wb-statement-variants" aria-haspopup="dialog" onClick={variants}>
       <Icon name="layers"/>{tr('Варианты задачи', 'Problem variants')}
