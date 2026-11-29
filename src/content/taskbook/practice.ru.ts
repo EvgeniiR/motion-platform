@@ -96,8 +96,8 @@ function fillTank(tank: string) {
   return `В ${tank} вместимостью {capacity} уже было {initialStock} воды. Одновременно открыли подающую и сливную трубы. Вода поступала с расходом {inlet} и вытекала с расходом {outlet}. Через {closeMinutes} сливную трубу закрыли, а подача воды продолжилась с прежним расходом. {question}`
 }
 
-function pairTimes(start: string, job: string, pairs: string) {
-  return `${start} На ${job} у ${pairs} 1 и 2 ушло {firstSecondHours}, у пары 1 и 3 — {firstThirdHours}, у пары 2 и 3 — {secondThirdHours}. Производительность каждого участника постоянна, при совместной работе производительности складываются. Теперь все приступают к работе одновременно. {question}`
+function pairTimes(start: string, job: string, pairs: string, unit: string) {
+  return `${start} На ${job} у ${pairs} 1 и 2 ушло {firstSecondHours}, у пары 1 и 3 — {firstThirdHours}, у пары 2 и 3 — {secondThirdHours}. Производительность каждого участника постоянна, при совместной работе производительности складываются. За единицу работы примем ${unit}. Теперь все приступают к работе одновременно. {question}`
 }
 
 /** Display wording for the original practice records and their unchanged fields in saved lessons. */
@@ -217,11 +217,11 @@ export const practiceRussian: Readonly<Partial<Record<string, PracticeWording>>>
   'ege-tank-fill-drain-03': problem(fillTank('промывочном бассейне'), 'Наполнение промывочного бассейна'),
   'ege-tank-fill-drain-04': problem(fillTank('сборном баке'), 'Бак для сбора воды'),
   'ege-tank-fill-drain-05': problem(fillTank('испытательном резервуаре')),
-  'ege-work-pairs-01': problem(pairTimes('Три бригады собирают одинаковые комплекты стоек для павильонов.', 'сборку одного комплекта', 'бригад'), 'Стойки для павильонов'),
-  'ege-work-pairs-02': problem(pairTimes('Три архивиста готовят одинаковые комплекты документов.', 'подготовку одного комплекта', 'архивистов'), 'Комплекты архивных документов'),
-  'ege-work-pairs-03': problem(pairTimes('Три монтажника устанавливают одинаковые комплекты стендов.', 'установку одного комплекта', 'монтажников')),
-  'ege-work-pairs-04': problem(pairTimes('Три сборщика проверяют одинаковые ряды стеллажей.', 'проверку одного ряда', 'сборщиков'), 'Проверка стеллажей'),
-  'ege-work-pairs-05': problem(pairTimes('Три мастерские выпускают одинаковые партии изделий.', 'выпуск одной партии', 'мастерских'), 'Совместный заказ мастерских'),
+  'ege-work-pairs-01': problem(pairTimes('Три бригады собирают одинаковые комплекты стоек для павильонов.', 'сборку одного комплекта', 'бригад', 'один комплект'), 'Стойки для павильонов'),
+  'ege-work-pairs-02': problem(pairTimes('Три архивиста готовят одинаковые комплекты документов.', 'подготовку одного комплекта', 'архивистов', 'один комплект'), 'Комплекты архивных документов'),
+  'ege-work-pairs-03': problem(pairTimes('Три монтажника устанавливают одинаковые комплекты стендов.', 'установку одного комплекта', 'монтажников', 'один комплект')),
+  'ege-work-pairs-04': problem(pairTimes('Три сборщика проверяют одинаковые ряды стеллажей.', 'проверку одного ряда', 'сборщиков', 'один ряд стеллажей'), 'Проверка стеллажей'),
+  'ege-work-pairs-05': problem(pairTimes('Три мастерские выпускают одинаковые партии изделий.', 'выпуск одной партии', 'мастерских', 'одну партию'), 'Совместный заказ мастерских'),
 }
 
 export const practiceLabelsRussian: Readonly<Partial<Record<string, string>>> = {

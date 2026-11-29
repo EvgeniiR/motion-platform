@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { q } from '../../domain/rational'
 import { appLocale, setAppLocale, withAppLocale } from '../../i18n/locale'
 import { openVariantDocument } from '../../library/storage'
 import { createTaskSnapshot, openTaskCopy } from '../../sharing/snapshot'
@@ -68,6 +69,38 @@ describe.each(editions)('Editorial practice wording ($locale)', ({locale, wordin
     doc.lesson.parameters.find(p => p.id === 'firstSpeed')!.label = 'Скорость группы Маши'
     expect(resolveStatement(doc).text).toContain('Скорость группы Маши')
   }))
+
+  it.each([
+    ['ege-work-pairs-01', 'один комплект', 'one set'],
+    ['ege-work-pairs-02', 'один комплект', 'one set'],
+    ['ege-work-pairs-03', 'один комплект', 'one set'],
+    ['ege-work-pairs-04', 'один ряд стеллажей', 'one row'],
+    ['ege-work-pairs-05', 'одну партию', 'one batch'],
+  ])('names the work unit and follows the live target for %s', (id, russian, english) => withAppLocale(locale, () => {
+    const doc = builtinDocument(structuredClone(catalog.find(row => row.id === id)!))
+    const quantity = locale === 'ru' ? `За единицу работы примем ${russian}.` : `Take ${english} as one unit of work.`
+    const first = resolveStatement(doc).text
+    expect(first).toContain(quantity)
+    expect(first).toContain(locale === 'ru' ? 'одну единицу работы втроём' : 'complete one unit of work together')
+    const question = doc.lesson.question
+    expect(question.kind).toBe('stockTarget')
+    if (question.kind !== 'stockTarget') throw new Error('Expected an editable work target')
+    question.target = '2'
+    const twice = resolveStatement(doc).text
+    expect(twice).toContain(quantity)
+    expect(twice).toContain(locale === 'ru' ? '2 ед. работы' : '2 jobs')
+    const solution = solve(doc.lesson)
+    expect(solution.status).toBe('solved')
+    const oneUnit = practice.find(row => row.id === id)!.answer.value
+    expect(q(solution.answer.split(' ')[0].replace(',', '.')).toString()).toBe(q(oneUnit).mul(2).toString())
+  }))
+
+  it.each(['ege-work-solo-to-together-01', 'ege-work-solo-to-together-05'])(
+    'asks when the pair will finish the work in %s', id => withAppLocale(locale, () => {
+      const doc = builtinDocument(catalog.find(row => row.id === id)!)
+      expect(resolveStatement(doc).text).toContain(locale === 'ru' ? 'закончить эту работу?' : 'finish the work?')
+    }),
+  )
 
   it('keeps the scene-based variant question when it opens as an independent lesson', async () => {
     const previousLocale = appLocale()

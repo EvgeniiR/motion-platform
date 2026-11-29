@@ -97,7 +97,7 @@ function fillTank(tank: string) {
 }
 
 function pairTimes(start: string, job: string, role: string) {
-  return `${start} Working in pairs, ${role} 1 and 2 take {firstSecondHours} to complete ${job}, 1 and 3 take {firstThirdHours}, and 2 and 3 take {secondThirdHours}. Each works at a constant rate, and their rates add when they work together. Now all three start at the same time and work together. {question}`
+  return `${start} Working in pairs, ${role} 1 and 2 take {firstSecondHours} to complete ${job}, 1 and 3 take {firstThirdHours}, and 2 and 3 take {secondThirdHours}. Each works at a constant rate, and their rates add when they work together. Take ${job} as one unit of work. Now all three start at the same time and work together. {question}`
 }
 
 /** Editorial display wording. The original English templates remain available for saved variant checks. */

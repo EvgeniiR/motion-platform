@@ -627,12 +627,19 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
         }
         if (scene.environment === 'work' &&
             isWholeOrder(units.quantity, target, known(scene.extent, units.quantity))) {
+          if (!previousWording && scene.actors.length === 3 && allStartTogether('worker') &&
+              ['firstSecondHours', 'firstThirdHours', 'secondThirdHours'].every(id => param(id)?.given)) {
+            return localPhrase('За сколько {{0}} они выполнят одну единицу работы втроём?',
+              'How {{0}} will all three take to complete one unit of work together?', duration)
+          }
           if (!previousWording && scene.actors.length === 3 && allStartTogether('worker'))
             return [{ reference: { kind: 'question' }, text: tr('За сколько {{0}} они выполнят всю работу втроём?',
               'How {{0}} will all three take to finish the job together?', duration) }]
           return [{ reference: { kind: 'question' }, text: tr(...statementWording(
             ['Сколько {{0}} от начала потребуется, чтобы выполнить весь заказ?', 'How {{0}} will it take to complete the whole job?'],
-            ['Сколько {{0}} потребуется на весь заказ?', 'How {{0}} will it take to complete the whole job?'],
+            scene.actors.length === 2 && param('soloHours0')?.given && param('soloHours1')?.given
+              ? ['Сколько {{0}} потребуется, чтобы закончить эту работу?', 'How {{0}} will it take to finish the work?']
+              : ['Сколько {{0}} потребуется на весь заказ?', 'How {{0}} will it take to complete the whole job?'],
           ), duration) }]
         }
         if (!previousWording && displayUnit(units.quantity, 'en') === 'item' && equals(question.target, scene.extent, units.quantity)) {
