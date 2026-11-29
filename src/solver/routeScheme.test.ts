@@ -30,7 +30,8 @@ describe('school route constructions from independent givens', () => {
       expect(boat.from).toBe(reverse?'0':'12')
       expect(boat.label).toContain('9 км/ч')
       expect(meet.title).toContain('? мин')
-      expect(result.steps.map(s=>s.body).join(' ')).toMatch(/12 − 3 = 9.*9 \+ 3 = 12.*11 ÷ 12.*20 \+ 55 = 75/)
+      expect(boat.label).toContain('12 − 3 = 9')
+      expect(result.steps.map(s=>s.body).join(' ')).toMatch(/9 \+ 3 = 12.*11 ÷ 12.*20 \+ 55 = 75/)
     }
     lesson.parameters.find(p=>p.id==='boat-start')!.value='30'
     expect(scheme(lesson)!.panels[1].moment.minutes).toBe('30')
@@ -62,6 +63,7 @@ describe('school route constructions from independent givens', () => {
     const result = scheme(lesson)!
     expect(result.panels[0].marks.every(mark=>!mark.label.includes('Hidden marker'))).toBe(true)
     expect(JSON.stringify(result)).not.toContain('85 км/ч')
+    expect(result.panels[0].title).toContain('2 ч')
     expect(result.panels[0].arrows[0].label).toContain('v = ?')
     expect(arithmetic(lesson)).toMatch(/320 − 170 = 150.*150 ÷ 2 = 75/)
     lesson.parameters.find(p=>p.id==='fromB')!.value='140'
@@ -72,9 +74,20 @@ describe('school route constructions from independent givens', () => {
   })
 
   it('measures elapsed time from the requested departure and masks inverse speeds in both directions', () => {
+    const courier = scheme(fixture('ege-road-delayed-catch-02'))!
+    expect(courier.panels[0].arrows[0].label).toContain('24 + 18 = 42 мин')
+    expect(courier.panels[0].arrows[1].label).toContain('в пути 24 мин')
+    const fromEarlier = fixture('ege-road-delayed-catch-02')
+    const interval = fromEarlier.eventFacts!.find(fact => fact.kind === 'elapsed')!
+    if (interval.kind !== 'elapsed') throw new Error('Expected the stated travel time')
+    interval.fromStageId = fromEarlier.scene.actors[0].stages[0].id
+    interval.minutes = '42'
+    const sameMeeting = scheme(fromEarlier)!
+    expect(sameMeeting.panels[0].arrows[1].label).toContain('42 − 18 = 24 мин')
+    expect(sameMeeting.answer).toBe(courier.answer)
     for (const family of ['delayed-catch','opposite-delay']) {
       const time = scheme(fixture('ege-road-'+family+'-01'))!
-      expect(time.panels.at(-1)?.title).toContain('от старта в ')
+      expect(time.panels.at(-1)?.title).toContain('От старта в ')
       for (const suffix of ['02','03','04','05']) {
         const lesson = fixture('ege-road-'+family+'-'+suffix)
         const first = scheme(lesson)!
@@ -87,7 +100,9 @@ describe('school route constructions from independent givens', () => {
 
   it('adds physical lengths on a return and keeps direction for position', () => {
     const river = fixture('river-turn')
-    expect(arithmetic(river)).toMatch(/15 \+ 3 = 18.*15 − 3 = 12.*9 − 5 = 4/)
+    expect(scheme(river)!.panels.map(p=>p.arrows[0].label)).toEqual([
+      'Катер · вниз по реке · 15 + 3 = 18 км/ч','Катер · вверх по реке · 15 − 3 = 12 км/ч'])
+    expect(arithmetic(river)).toContain('9 − 5 = 4')
     river.question = {kind:'distance',actorId:'boat',minutes:'55'}
     expect(arithmetic(river)).toContain('9 + 5 = 14 км')
     withAppLocale('en',()=>{

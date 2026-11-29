@@ -35,6 +35,12 @@ function captionAt(percent: number): CSSProperties {
   return {'--rs-at': percent + 'cqi'} as CSSProperties
 }
 
+// Keep short measurements and unknowns together on the board and in large print.
+function diagramText(text: string) {
+  const tokens = text.split(/([xv] = \?|(?:[−-]?\d+(?:[.,/]\d+)*|\?) (?:\p{L}+\/\p{L}+|[кдсм]?м|[kcdm]?m|мин|ч|min|h)(?!\p{L})[.,!?]?)/u)
+  return tokens.map((part,i) => i % 2 ? <span className="rs-quantity" key={i}>{part}</span> : part)
+}
+
 function NamedMarks({marks, x}: {marks: SchemePanel['marks']; x: (at: string) => number}) {
   const names = new Map<string,string[]>()
   for (const mark of marks) names.set(mark.at, [...names.get(mark.at) ?? [], mark.label])
@@ -57,7 +63,7 @@ function NamedMarks({marks, x}: {marks: SchemePanel['marks']; x: (at: string) =>
       const anchor = offset / width
       return <div key={at} className="rs-mark" style={{width: width + '%', ...captionAt(100 * anchor)}}>
         <svg aria-hidden="true" focusable="false"><line x1={100 * anchor + '%'} x2={100 * anchor + '%'} y1="0" y2="9"/></svg>
-        <span className="rs-caption">{labels.join(' · ')}</span>
+        <span className="rs-caption">{diagramText(labels.join(' · '))}</span>
       </div>
     })}
   </div>
@@ -70,7 +76,7 @@ function Direction({arrow, x, second}: {arrow: SchemePanel['arrows'][number]; x:
   const midpoint = (from + to) / 2
   return <div className={'rs-arrow' + (second ? ' rs-second' : '')} role="img" aria-label={arrow.label + ' · ' + direction}
     style={captionAt(midpoint)}>
-    <span className="rs-caption">{arrow.label}</span>
+    <span className="rs-caption">{diagramText(arrow.label)}</span>
     <svg aria-hidden="true" focusable="false">
       <defs><marker id={marker} viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto">
         <path d="M1 1 L11 6 L1 11" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round"/>
@@ -89,7 +95,7 @@ function DiagramPanel({panel, x, secondActor, onSeekMoment}: {
   const endpoints = [...panel.marks.map(mark => mark.at), ...panel.arrows.flatMap(arrow => [arrow.from,arrow.to]),
     ...panel.spans.flatMap(span => [span.from,span.to])].map(x)
   return <figure className="rs-panel" aria-labelledby={title}>
-    <figcaption id={title}>{panel.title}</figcaption>
+    <figcaption id={title}>{diagramText(panel.title)}</figcaption>
     <div className="rs-drawing">
       {panel.arrows.map((arrow,i) => <Direction key={i} arrow={arrow} x={x} second={arrow.actorId === secondActor}/>)}
       <svg className="rs-baseline" aria-hidden="true" focusable="false">
@@ -105,7 +111,7 @@ function DiagramPanel({panel, x, secondActor, onSeekMoment}: {
             <line x1={from} x2={from} y1="2" y2="10"/><line x1={from} x2={to} y1="10" y2="10"/>
             <line x1={to} x2={to} y1="10" y2="2"/><line x1={middle+'%'} x2={middle+'%'} y1="10" y2="15"/>
           </svg>
-          <strong className="rs-caption">{span.label}</strong>
+          <strong className="rs-caption">{diagramText(span.label)}</strong>
         </div>
       })}
     </div>
@@ -119,12 +125,12 @@ export function RouteSchemeReader({scheme, onSeekMoment}: {scheme: RouteScheme; 
   const layout = routeLayout(scheme.panels)
   const actorIds = [...new Set(scheme.panels.flatMap(panel => panel.arrows.map(arrow => arrow.actorId)))]
   return <section className="rs-reader" aria-label={tr('Решение по схеме', 'Diagram solution')}>
-    <header><h3>{scheme.title}</h3><p className="rs-question">{scheme.question}</p></header>
+    <header><h3>{scheme.title}</h3><p className="rs-question">{diagramText(scheme.question)}</p></header>
     {layout.schematic && <p className="rs-scale">{tr('Длины показаны не в масштабе.', 'Lengths are not drawn to scale.')}</p>}
     <div className="rs-panels">{scheme.panels.map((panel,i) => <DiagramPanel key={i} panel={panel}
       x={layout.x} secondActor={actorIds[1]} onSeekMoment={onSeekMoment}/>)}</div>
     <ol className="rs-steps" aria-label={tr('Рассуждение по схеме', 'Reasoning from the diagram')}>
-      {scheme.steps.map((step,i) => <li key={i}><h4>{step.title}</h4><p>{step.body}</p></li>)}
+      {scheme.steps.map((step,i) => <li key={i}><h4>{step.title}</h4><p>{diagramText(step.body)}</p></li>)}
     </ol>
   </section>
 }

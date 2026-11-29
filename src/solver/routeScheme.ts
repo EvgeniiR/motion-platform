@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { generateStatementQuestion } from '../content/statement'
 import { isLinearRoute, minutesPerPeriod, type Actor, type Lesson, type Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -47,6 +48,20 @@ function travel(rate: Rational, minutes: Rational, units: Units) {
   return equation(rate.abs(), '×', minutes.div(units.period), rate.abs().mul(minutes).div(units.period), units.length)
 }
 
+function journey(actor: Actor, rate: Rational, minutes: Rational, units: Units) {
+  return tr('{{0}} проходит {{1}}.', '{{0}} covers {{1}}.',
+    actorProseName(actor,'start'), travel(rate,minutes,units))
+}
+
+function changeOfDirection(actor: Actor, before: number, after: number, earlier?: number) {
+  const name = actorProseName(actor,'start')
+  if (before * after < 0) return tr('{{0}} разворачивается.', '{{0}} turns back.',name)
+  if (before && !after) return tr('{{0}} останавливается.', '{{0}} stops.',name)
+  if (!before && after) return earlier && earlier * after < 0
+    ? tr('{{0}} отправляется в обратный путь.', '{{0}} sets off on the return journey.',name)
+    : tr('{{0}} начинает движение.', '{{0}} sets off.',name)
+}
+
 function span(from: Rational, to: Rational, label: string) {
   return {from:from.toString(), to:to.toString(), label}
 }
@@ -75,7 +90,7 @@ function panelAt(title: string, minutes: string): SchemePanel {
 }
 
 function arrow(panel: SchemePanel, actor: Actor, from: Rational, to: Rational, label: string) {
-  panel.arrows.push({actorId:actor.id, from:from.toString(), to:to.toString(), label:actor.name + ' · ' + label})
+  panel.arrows.push({actorId:actor.id, from:from.toString(), to:to.toString(), label:label ? actor.name + ' · ' + label : actor.name})
 }
 
 function addMark(panel: SchemePanel, at: Rational, label: string) {
@@ -92,18 +107,33 @@ function sameSpan(a: Rational, b: Rational, x: Rational, y: Rational) {
   return (!a.cmp(x) && !b.cmp(y)) || (!a.cmp(y) && !b.cmp(x))
 }
 
-function bankSpeed(name: string, own: Rational, current: Rational, units: Units) {
-  if (!own.cmp(0) || !current.cmp(0)) return
+function riverSpeed(own: Rational, current: Rational, units: Units) {
+  if (!current.cmp(0)) return
+  const shore = own.add(current)
+  if (!own.cmp(0)) return tr('по течению · {{0}}', 'with the current · {{0}}', measured(current.abs(), units.rate))
   const [large,small] = [own.abs(),current.abs()].sort((a,b) => b.cmp(a))
-  return tr('{{0}}: скорость относительно берега {{1}}.', '{{0}}: speed relative to the shore is {{1}}.',
-    name,equation(large,own.cmp(0)===current.cmp(0)?'+':'−',small,own.add(current).abs(),units.rate))
+  const speed = equation(large,own.cmp(0) === current.cmp(0) ? '+' : '−',small,shore.abs(),units.rate)
+  if (!shore.cmp(0)) return tr('стоит относительно берега · {{0}}', 'stationary relative to the bank · {{0}}', speed)
+  return shore.cmp(0) === current.cmp(0)
+    ? tr('вниз по реке · {{0}}', 'downstream · {{0}}', speed)
+    : tr('вверх по реке · {{0}}', 'upstream · {{0}}', speed)
+}
+
+function stageSpeed(proof: Premises | undefined, actor: Actor, start: Rational, rate: Rational, units: Units) {
+  const active = proof?.intervals.find(interval => interval.start.cmp(start) <= 0 && (!interval.end || interval.end.cmp(start) > 0))
+  const own = active?.actors.get(actor.id)?.throughWater
+  if (own && !own.terms.size) {
+    const speed = riverSpeed(own.constant,rate.sub(own.constant),units)
+    if (speed) return speed
+  }
+  return speedLabel(rate,units)
 }
 
 function landingMarks(panel: SchemePanel, lesson: Lesson) {
   const stated = (value: Scalar): boolean => typeof value === 'string' || ('param' in value
     ? lesson.parameters.some(p=>p.id===value.param && p.given) : stated(value.left) && stated(value.right))
   const read = reader(project(lesson))
-  const coordinates = new Set(panel.arrows.flatMap(arrow => [arrow.from,arrow.to]))
+  const coordinates = new Set([...panel.arrows,...panel.spans].flatMap(segment => [segment.from,segment.to]))
   for (const mark of lesson.scene.landmarks) {
     if (!stated(mark.at)) continue
     const value = read(mark.at,lesson.scene.unit)
@@ -145,69 +175,95 @@ function meetingPanels(lesson: Lesson, result: Solution, evidence: Meeting, acto
     const final = index === rows.length-1
     if (gap.cmp(0)*next.cmp(0)<0 || (final && gap.cmp(0) === 0)) return
     if (rates.every(rate => rate.cmp(0) === 0) && !final) continue
-    const title = final ? tr('От {{0}} мин до встречи', 'From {{0}} min until the meeting',format(start)) : phaseTitle(start,stop)
+    const asksPosition = evidence.kind === 'catch' || (evidence.kind === 'encounterParameter' && evidence.reading.kind === 'position')
+    const asksTime = evidence.kind === 'meeting' || (evidence.kind === 'catch' && !evidence.answerQuantity)
+    const anchor = evidence.kind === 'encounterParameter' && evidence.reading.kind === 'interval' ? q(evidence.reading.fromMinutes) : q(0)
+    let title = phaseTitle(start,stop)
+    if (final) {
+      if (asksTime && !start.cmp(0)) title = tr('От старта до встречи — ? мин', 'From departure to the meeting · ? min')
+      else if (asksTime) title = tr('С {{0}} мин до встречи. Всего от начала движения — ? мин', 'From {{0}} min until the meeting. Total time from departure · ? min',format(start))
+      else if (evidence.kind === 'encounterParameter' && evidence.reading.kind === 'interval') {
+        title = tr('От старта в {{0}} мин до встречи — ? мин','From the departure at {{0}} min to the meeting · ? min',format(anchor))
+      } else title = tr('С {{0}} мин до встречи','From {{0}} min until the meeting',format(start))
+    }
     const panel = panelAt(title,a.minutes)
-    actors.forEach((actor,i) => arrow(panel,actor,from[i],to[i],speedLabel(rates[i],units)))
-    landingMarks(panel,lesson)
+    actors.forEach((actor,i) => arrow(panel,actor,from[i],to[i],stageSpeed(proof,actor,start,rates[i],units)))
     if (gap.cmp(0)) panel.spans.push(span(from[0],from[1],gapLabel(start,measured(gap.abs(),units.length),sameDirection(a,b))))
     if (final) {
-      namedMeeting(panel,to[0])
-      const asksPosition = evidence.kind === 'catch' || (evidence.kind === 'encounterParameter' && evidence.reading.kind === 'position')
       if (asksPosition) {
-        addMark(panel,to[0],'x = ?')
         const originIndex = rows[0].values.findIndex(value => q(value).cmp(0) === 0)
-        if (evidence.kind === 'encounterParameter' && originIndex >= 0 && to[0].cmp(0) > 0)
+        if (originIndex >= 0 && to[0].cmp(0) > 0 && (evidence.kind === 'encounterParameter' || evidence.kind === 'catch' && evidence.answerQuantity === 'position'))
           panel.spans.push(span(q(0),to[0],tr('От старта до встречи · ? {{0}}', 'Start to meeting · ? {{0}}',units.length)))
       }
-      const asksTime = evidence.kind === 'meeting' || (evidence.kind === 'catch' && !evidence.answerQuantity)
-      if (asksTime) panel.title += tr(' · от начала ? мин',' · ? min from the start')
-      if (evidence.kind === 'encounterParameter' && evidence.reading.kind === 'interval')
-        panel.title += tr(' · от старта в {{0}} мин — ? мин',' · ? min after the departure at {{0}} min',format(q(evidence.reading.fromMinutes)))
-      const water = evidence.kind === 'encounterParameter' ? undefined : evidence.series
-      const bank = water?.flatMap(series => {
-        if (!series.water) return []
-        const own = q(series.water.stillRate), current = q(series.water.current)
-        const shore = bankSpeed(series.name, own, current, units)
-        return shore ? [shore] : []
-      }) ?? []
+      landingMarks(panel,lesson)
+      namedMeeting(panel,to[0])
+      if (asksPosition) addMark(panel,to[0],'x = ?')
       const closing = rates[0].sub(rates[1]).abs()
       if (!closing.cmp(0) || gap.abs().div(closing).mul(units.period).cmp(elapsed)) return
-      steps.push({title:tr('Скорость сближения', 'Closing speed'),body:[...bank,calculationForClosing(rates,units)+'.'].join(' '),moment:panel.moment})
+      const calculation = calculationForClosing(rates,units)
+      const relation = rates.some(rate => !rate.cmp(0))
+        ? tr('Один участник стоит. Расстояние сокращается со скоростью другого — {{0}}.', 'One participant is stationary. The other closes the gap at {{0}}.',calculation)
+        : rates[0].cmp(0) === rates[1].cmp(0)
+          ? tr('Стрелки направлены в одну сторону. Отрыв сокращается со скоростью {{0}}.', 'The arrows point the same way. The lead shrinks at {{0}}.',calculation)
+          : tr('Участники движутся навстречу. Расстояние сокращается со скоростью {{0}}.', 'The participants move towards each other. The gap closes at {{0}}.',calculation)
+      steps.push({title:tr('Скорость сближения', 'Closing speed'),body:relation,moment:panel.moment})
+      const needsMinutes = asksTime || evidence.kind === 'encounterParameter' && evidence.reading.kind === 'interval'
       const wait = divisionText(gap.abs(),closing) + ' = ' + measured(elapsed.div(units.period),units.time)
-        + (units.period === 1 ? '' : ' = ' + measured(elapsed,units.minute))
-      const anchor = evidence.kind === 'encounterParameter' && evidence.reading.kind === 'interval' ? q(evidence.reading.fromMinutes) : q(0)
-      const total = stop.sub(anchor)
-      const sum = start.cmp(anchor) === 0 ? '' : ' ' + equation(start.sub(anchor),'+',elapsed,total,units.minute)+'.'
-      steps.push({title:tr('Время до встречи', 'Time to the meeting'),body:wait+'.'+sum,
-        moment:{minutes:stop.toString(),caption:tr('Встреча','Meeting')}})
+        + (units.period === 1 || !needsMinutes ? '' : ' = ' + measured(elapsed,units.minute))
+      const elapsedFromDeparture = equation(start.sub(anchor),'+',elapsed,stop.sub(anchor),units.minute)
+      const sum = !needsMinutes || !start.cmp(anchor) ? '' : !anchor.cmp(0)
+        ? tr(' От начала движения прошло {{0}}.', ' The total time from the start is {{0}}.',elapsedFromDeparture)
+        : tr(' От старта в {{0}} мин прошло {{1}}.', ' The elapsed time from the departure at {{0}} min is {{1}}.',format(anchor),elapsedFromDeparture)
+      steps.push({title:start.cmp(0) ? tr('Сколько времени осталось до встречи', 'Time still needed to meet') : tr('Время до встречи', 'Time to the meeting'),
+        body:wait+'.'+sum,moment:{minutes:stop.toString(),caption:tr('Встреча','Meeting')}})
       if (asksPosition) {
         const i = rates[0].cmp(0) === 0 ? 1 : 0
         const delta = to[i].sub(from[i])
-        steps.push({title:tr('Место встречи','Meeting position'),body:actors[i].name+' · '+travel(rates[i],elapsed,units)+'. '
-          + equation(from[i],delta.cmp(0) < 0 ? '−' : '+',delta.abs(),to[i],units.length)+'.'})
+        steps.push({title:tr('Место встречи','Meeting position'),body:journey(actors[i],rates[i],elapsed,units)+' '
+          + tr('Место встречи находится на отметке {{0}}.', 'The meeting point is at {{0}}.',
+            equation(from[i],delta.cmp(0) < 0 ? '−' : '+',delta.abs(),to[i],units.length))})
       }
     } else {
+      landingMarks(panel,lesson)
       const parts: string[] = []
       // A landmark-triggered departure determines the duration of a head start.
       const event = proof && actorEvent(proof,actors,stop)
-      if (event?.reason) parts.push(event.reason.body)
-      parts.push(duration(elapsed,units)+'.')
+      const trigger = event?.stage.start
+      const watched = trigger?.kind === 'reaches' ? actors.findIndex(actor => actor.id === trigger.actorId) : -1
       const paths = rates.map(rate => rate.abs().mul(elapsed).div(units.period))
+      if (watched >= 0 && trigger?.kind === 'reaches') {
+        const mark = lesson.scene.landmarks.find(mark => mark.id === trigger.markId)!
+        parts.push(timeToMark(mark.label,paths[watched],rates[watched],elapsed,units))
+      } else if (event?.reason && trigger?.kind === 'afterPrevious' && proof) {
+        const delay = reader(project(lesson))(trigger.minutes,'min').exact()
+        const begins = stop.sub(delay)
+        const clock = equation(begins,'+',delay,stop,units.minute)
+        parts.push(tr('К началу следующего этапа от старта проходит {{0}}.',
+          'The next stage starts {{0}} after departure.',clock))
+      } else if (event?.reason) parts.push(event.reason.body)
+      if (watched < 0) parts.push(duration(elapsed,units)+'.')
       rates.forEach((rate,i) => {
         if (!rate.cmp(0)) return
-        parts.push(actors[i].name+' · '+travel(rate,elapsed,units)+'.')
+        if (watched !== i) parts.push(journey(actors[i],rate,elapsed,units))
         if (!sameSpan(from[i],to[i],from[0],from[1]) && !sameSpan(from[i],to[i],to[0],to[1])) panel.spans.push(span(from[i],to[i],pathLabel(actors[i],measured(paths[i],units.length))))
       })
       const change = next.abs().sub(gap.abs())
       const gapCalc = gap.cmp(0) === 0 ? measured(next.abs(),units.length)
         : equation(gap.abs(),change.cmp(0)<0 ? '−' : '+',change.abs(),next.abs(),units.length)
-      if (paths.every(path => path.cmp(0) !== 0)) {
+      if (change.cmp(0) && paths.every(path => path.cmp(0) !== 0)) {
         const [large,small] = [...paths].sort((a,b) => b.cmp(a))
-        parts.push(tr('Расстояние изменилось на {{0}}.', 'The gap changed by {{0}}.',
-          equation(large,rates[0].cmp(0)===rates[1].cmp(0)?'−':'+',small,change.abs(),units.length)))
+        parts.push(tr('За это время расстояние между участниками {{0}} на {{1}}.', 'The gap {{0}} by {{1}} over this stage.',
+          change.cmp(0) < 0 ? tr('уменьшилось','shrinks') : tr('увеличилось','grows'), equation(large,rates[0].cmp(0)===rates[1].cmp(0)?'−':'+',small,change.abs(),units.length)))
       }
-      parts.push(tr('К {{0}} мин между участниками {{1}}.', 'At {{0}} min the gap is {{1}}.', format(stop),gapCalc))
+      if (gap.cmp(0)) parts.push(tr('К {{0}} мин между участниками остаётся {{1}}.', 'At {{0}} min the gap is {{1}}.', format(stop),gapCalc))
+      else if (paths.some(path => !path.cmp(0))) parts.push(tr('Этот отрезок и есть начальный отрыв.', 'This distance is the head start.'))
       if (next.cmp(0) && next.abs().cmp(gap.abs())) panel.spans.push(span(to[0],to[1],gapLabel(stop,measured(next.abs(),units.length),sameDirection(b,rows[index+1]))))
+      const after = rows[index+1]
+      actors.forEach((actor,i) => {
+        const earlier = index > 1 ? from[i].cmp(rows[index-2].values[i]) : undefined
+        const action = changeOfDirection(actor,rates[i].cmp(0),q(after.values[i]).cmp(to[i]),earlier)
+        if (action) parts.push(action)
+      })
       steps.push({title,body:parts.join(' '),moment:{minutes:b.minutes,caption:title}})
     }
     panels.push(panel)
@@ -241,50 +297,71 @@ function inverseSpeed(lesson: Lesson, result: Solution, evidence: EncounterParam
   const gap = from[0].sub(from[1]).abs()
   if (times.some(t => t.cmp(0) <= 0)) return
   const givenPath = statedTravel(actors[other],lesson,times[other],paths[other])
-  const title = tr('Путь каждого до встречи', 'Each journey to the meeting')
-  const departure = evidence.series.map(s=>q(s.startMinutes)).sort((a,b)=>a.cmp(b))[0]
+  const timed = evidence.timedDeparture
+  if (timed === undefined) return
+  const starts = evidence.series.map(series => q(series.startMinutes))
+  const otherClock = 1-timed
+  const difference = starts[timed].sub(starts[otherClock])
+  const commonTime = difference.cmp(0) === 0
+  const departure = starts[0].cmp(starts[1]) < 0 ? starts[0] : starts[1]
+  const title = commonTime ? tr('До встречи оба в пути {{0}}','Both travel for {{0}} before meeting',measured(times[timed].div(units.period),units.time))
+    : tr('Путь каждого до встречи', 'Each journey to the meeting')
   const panel = panelAt(title,departure.toString())
+  const timeCalculation = format(times[timed]) + (difference.cmp(0) < 0 ? ' − ' : ' + ') + format(difference.abs())
+    + ' = ' + measured(times[otherClock],units.minute)
   for (const i of [0,1]) {
-    const label = i === index ? 'v = ?' : givenPath ? measured(paths[other],units.length) : speedLabel(speed[i],units)
-    arrow(panel,actors[i],from[i],to,tr('{{0}} · старт в {{1}} мин','{{0}} · start at {{1}} min',label,format(q(evidence.series[i].startMinutes))))
+    const rate = i === index ? 'v = ? '+units.rate : givenPath ? '' : speedLabel(speed[i],units)
+    const time = commonTime ? '' : tr('в пути {{0}}','travel time {{0}}',i === timed ? measured(times[i],units.minute) : timeCalculation)
+    arrow(panel,actors[i],from[i],to,[rate,time].filter(Boolean).join(' · '))
   }
   landingMarks(panel,lesson)
   namedMeeting(panel,to)
   if (gap.cmp(0)) {
     panel.spans.push(span(from[0],from[1],gapLabel(departure,measured(gap,units.length),false)))
-    if (paths[other].cmp(0)) panel.spans.push(span(from[other],to,pathLabel(actors[other],measured(paths[other],units.length))))
-  }
-  if (paths[index].cmp(0)) panel.spans.push(span(from[index],to,pathLabel(actors[index],'? '+units.length)))
+    if (paths[other].cmp(0)) panel.spans.push(span(from[other],to,pathLabel(actors[other],
+      givenPath ? measured(paths[other],units.length) : travel(speed[other],times[other],units))))
+    if (paths[index].cmp(0)) panel.spans.push(span(from[index],to,pathLabel(actors[index],'? '+units.length)))
+  } else panel.spans.push(span(from[index],to,tr('Одинаковый путь до встречи — ? {{0}}','Same distance to the meeting · ? {{0}}',units.length)))
   const steps: Step[] = []
-  const unitsFor = (i: number) => duration(times[i],units)
-  const startKnown = q(evidence.series[other].startMinutes), startAsked = q(evidence.series[index].startMinutes)
-  if (startKnown.cmp(startAsked)) {
-    const earlier = startKnown.cmp(startAsked)<0 ? other : index, later = 1-earlier
-    steps.push({title:tr('Сравниваем время в пути','Compare the travel times'),body:tr('{{0}} отправляется на {{1}} мин раньше. Время в пути: {{0}} — {{2}}, {{3}} — {{4}}.',
-      '{{0}} leaves {{1}} min earlier. {{0}} travels for {{2}} and {{3}} for {{4}}.',
-      actors[earlier].name,format(startKnown.sub(startAsked).abs()),unitsFor(earlier),actors[later].name,unitsFor(later))})
+  if (!commonTime) {
+    const earlier = difference.cmp(0) > 0
+    steps.push({title:tr('Время в пути до встречи','Travel times to the meeting'),body:
+      tr('{{0}} отправляется на {{1}} мин {{2}}, поэтому находится в пути {{3}}.',
+        '{{0}} sets off {{1}} min {{2}} and therefore travels for {{3}}.',
+        actorProseName(actors[otherClock],'start'),format(difference.abs()),earlier ? tr('раньше','earlier') : tr('позже','later'),timeCalculation)})
   }
-  if (!givenPath) steps.push({title:tr('Путь по известной скорости', 'Distance from the given speed'),
-    body:actors[other].name+' · '+unitsFor(other)+'. '+travel(speed[other],times[other],units)+'.'})
+  if (!givenPath) {
+    const conversion = units.period === 1 ? '' : duration(times[other],units)+'. '
+    steps.push({title:tr('Путь по известной скорости', 'Distance from the given speed'),
+      body:conversion+journey(actors[other],speed[other],times[other],units)})
+  }
   let construction: string
   if (!gap.cmp(0)) construction = tr('Участники начали в одной точке и встретились в одной точке. Каждый прошёл {{0}}.', 'Both participants travelled from the same start to the same meeting point. Each covered {{0}}.',measured(paths[other],units.length))
-  else if (!gap.sub(paths[other]).cmp(paths[index])) construction = equation(gap,'−',paths[other],paths[index],units.length)+'.'
+  else if (!gap.sub(paths[other]).cmp(paths[index])) construction = tr('Место встречи делит весь маршрут на два отрезка. Вычитаем известную длину и получаем {{0}}.',
+    'The meeting point splits the full route in two. Subtract the known part to get {{0}}.',equation(gap,'−',paths[other],paths[index],units.length))
   else if (!paths[other].sub(gap).cmp(paths[index])) construction = equation(paths[other],'−',gap,paths[index],units.length)+'.'
   else if (!gap.add(paths[other]).cmp(paths[index])) construction = equation(gap,'+',paths[other],paths[index],units.length)+'.'
   else return
   steps.push({title:actors[index].name+' · '+tr('путь до встречи','distance to the meeting'),body:construction})
-  steps.push({title:tr('Искомая скорость','Requested speed'),body:(givenPath ? unitsFor(index)+'. ' : '')+divisionText(paths[index],times[index].div(units.period))+' = '+measured(speed[index],units.rate)+'.',
+  steps.push({title:tr('Искомая скорость','Requested speed'),body:(!commonTime && units.period !== 1 ? duration(times[index],units)+'. ' : '')+divisionText(paths[index],times[index].div(units.period))+' = '+measured(speed[index],units.rate)+'.',
     moment:{minutes:end.toString(),caption:tr('Встреча','Meeting')}})
-  return {kind:'meeting',title,question:generateStatementQuestion(lesson),panels:[panel],steps,answer:result.answer}
+  return {kind:'meeting',title:tr('Скорость по пути и времени','Speed from distance and time'),question:generateStatementQuestion(lesson),panels:[panel],steps,answer:result.answer}
 }
 
 function actorEvent(proof: Premises, actors: Actor[], time: Rational) {
   for (const actor of actors) {
     for (const stage of actor.stages) {
       const event = proof.starts.get(stage.id)
-      if (event?.reason && event.time.cmp(time) === 0) return event
+      if (event?.reason && event.time.cmp(time) === 0) return {...event,stage}
     }
   }
+}
+
+function timeToMark(mark: string, length: Rational, speed: Rational, elapsed: Rational, units: Units, difference?: string) {
+  const time = divisionText(length,speed.abs()) + ' = ' + measured(elapsed.div(units.period),units.time)
+  return tr('До отметки «{{0}}» нужно пройти {{1}}. Это займёт {{2}}.',
+    'The distance to “{{0}}” is {{1}}. This takes {{2}}.', mark,difference ?? measured(length,units.length),
+    time + (units.period === 1 ? '' : ' = ' + measured(elapsed,units.minute)))
 }
 
 function singleRoute(lesson: Lesson, result: Solution, evidence: RouteEvidence, actor: Actor, proof: Premises): RouteScheme | undefined {
@@ -305,20 +382,38 @@ function singleRoute(lesson: Lesson, result: Solution, evidence: RouteEvidence, 
     const final = i===coords.rows.length-1
     const title = phaseTitle(start,stop)
     const panel = panelAt(title,a.minutes)
-    arrow(panel,actor,from,to,speedLabel(rate,units))
+    arrow(panel,actor,from,to,stageSpeed(proof,actor,start,rate,units))
     landingMarks(panel,lesson)
     if (i === 1) addMark(panel,from,tr('Старт · {{0}}','Start · {{0}}',measured(from,units.length)))
     if (final && question.kind === 'position') addMark(panel,to,'x = ?')
     if (rate.cmp(0)) panel.spans.push(span(from,to,pathLabel(actor,question.kind === 'distance' && coords.rows.length===2 ? '? '+units.length : measured(change.abs(),units.length))))
     const done = {minutes:b.minutes,caption:title}
     const event = actorEvent(proof,[actor],stop)
-    const calculation = rate.cmp(0) ? travel(rate,minutes,units)+'.' : tr('Остановка. Пройденный путь за это время равен нулю.', 'During this stop no distance is travelled.')
-    const active = proof.intervals.find(v => v.start.cmp(start)<=0 && (!v.end || v.end.cmp(start)>0))?.actors.get(actor.id)
-    const through = active?.throughWater
-    const shore = through && !through.terms.size ? bankSpeed(actor.name,through.constant,rate.sub(through.constant),units) : undefined
-    const parts = [shore,event?.reason?.body,duration(minutes,units)+'.',calculation]
-    if (question.kind === 'position' && rate.cmp(0)) parts.push(equation(from,change.cmp(0)<0?'−':'+',change.abs(),to,units.length)+'.')
-    steps.push({title,body:parts.filter(Boolean).join(' '),moment:done})
+    const trigger = event?.stage.start
+    const parts: string[] = []
+    if (trigger?.kind === 'reaches' && trigger.actorId === actor.id && rate.cmp(0)) {
+      const mark = lesson.scene.landmarks.find(mark => mark.id === trigger.markId)!
+      const [higher,lower] = [from,to].sort((a,b)=>b.cmp(a))
+      const difference = from.cmp(0) && to.cmp(0) ? equation(higher,'−',lower,change.abs(),units.length) : undefined
+      parts.push(timeToMark(mark.label,change.abs(),rate,minutes,units,difference))
+    } else if (!rate.cmp(0)) {
+      parts.push(tr('Стоянка длится {{0}}. За это время пройденный путь не увеличивается.',
+        'The stop lasts {{0}}. No distance is travelled during it.',equation(stop,'−',start,minutes,units.minute)))
+    } else {
+      const interval = (start.cmp(0) ? format(stop)+' − '+format(start)+' = ' : '')+duration(minutes,units)
+      parts.push(tr('Время в пути на этом участке равно {{0}}.', 'Time spent on this leg is {{0}}.',interval))
+      parts.push(journey(actor,rate,minutes,units))
+      if (question.kind === 'position' && from.cmp(0)) {
+        parts.push(tr('Конец отрезка находится на отметке {{0}}.', 'The leg ends at {{0}}.',
+          equation(from,change.cmp(0)<0?'−':'+',change.abs(),to,units.length)))
+      }
+    }
+    if (!final) {
+      const earlier = i > 1 ? from.cmp(coords.rows[i-2].value) : undefined
+      const action = changeOfDirection(actor,rate.cmp(0),q(coords.rows[i+1].value).cmp(to),earlier)
+      if (action) parts.push(action)
+    }
+    steps.push({title,body:parts.join(' '),moment:done})
     panels.push(panel)
     paths.push(change.abs())
     last=to

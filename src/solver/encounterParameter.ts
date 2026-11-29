@@ -14,6 +14,8 @@ export interface EncounterParameterEvidence {
   kind: 'encounterParameter'
   unit: string
   series: [EncounterSeries, EncounterSeries]
+  /** Departure from which the stated travel time to the meeting is measured. */
+  timedDeparture?: Index
   rows: ProofRow[]
   reading: {kind:'interval'|'position'|'slope'; seriesIndex:Index; fromMinutes:string; toMinutes:string}
   steps: Step[]
@@ -204,6 +206,7 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
   const mark = problem.scene.landmarks.find(item => item.id === event.markId)!
   const moment = {minutes:end.toString(), markId:mark.id, caption:tr('Встреча · {{0}}', 'Meeting · {{0}}', mark.label)}
   return {kind:'encounterParameter', unit, rows, series:[series(0),series(1)], moment,
+    ...(kind === 'slope' && event.timed && {timedDeparture:event.timed.from}),
     reading:{kind, seriesIndex:index, fromMinutes:legs[index].start.toString(), toMinutes:end.toString()}, steps}
 }
 

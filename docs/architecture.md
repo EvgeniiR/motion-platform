@@ -411,7 +411,10 @@ school diagram method. A panel anchors start and end positions, directed travel 
 and distance brackets to an exact stage. Its derivation uses the change in the gap for
 meetings and sums positive lengths or directed displacements for a return. A verified
 inverse-encounter construction can also supply two complementary lengths or equal paths.
-The requested speed stays unknown until its distance and travel time have been established.
+The timed departure identifies whose journey duration is stated. A delay gives the other
+journey duration by addition or subtraction. The requested speed stays unknown until
+its distance and travel time have been established. River arrows carry shore speeds and
+show how the current modifies a through-water speed.
 The diagram uses the proved coordinates only for its geometry and labels its requested
 quantity according to the question. An unproved trajectory supplies no diagram.
 

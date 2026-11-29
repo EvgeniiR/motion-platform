@@ -1,5 +1,6 @@
 .rs-reader { padding:1rem var(--cp-pad); color:var(--ink); overflow-wrap:anywhere; container-type:inline-size; }
 .rs-reader header h3 { margin:0; font-size:1.45rem; line-height:1.22; }
+.rs-quantity { display:inline-block; max-width:100%; overflow-wrap:anywhere; }
 .rs-question { margin:.35rem 0 .8rem; font-size:1.12rem; }
 .rs-scale { margin:.2rem 0 .5rem; color:var(--muted); font-size:.94rem; }
 .rs-panels { display:grid; gap:.75rem; align-items:start; }
