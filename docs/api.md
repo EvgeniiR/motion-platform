@@ -74,7 +74,8 @@ graph references that store the first stage after the group (`untilStageId`). Ve
 a private `classVariants` set. It stores the authored basis, print settings, 2–40 requested
 cards, up to that many rows of exact numerical changes, and up to 200 excluded rows. Each
 retained row records its generated or teacher origin. A numerical map contains up to 64
-changed sources and occupies up to 2 KiB of compact UTF-8 JSON. Version selection
+changed sources and occupies up to 2 KiB of compact UTF-8 JSON. Version 8 supports an
+`averageSpeed` question with `actorId`, `fromMinutes`, and either `toMinutes` or `toStageId`. Version selection
 uses the earliest compatible version. PostgreSQL stores the validated document in JSONB.
 
 - Send `If-None-Match: *` to create a draft or named lesson.
@@ -149,8 +150,8 @@ required for event facts or their statement references. It supports the same sta
 private document version 4, which is the version of a saved recipient copy. Public version 4
 carries graph givens, independent work comparisons, or their typed references. Its recipient copy
 uses private version 5. Public version 5 carries a grouped authored graph reference, route
-artwork, or both. Route artwork uses `actor.vessel` and `landmark.appearance`. The recipient
-copy uses the private version required by the teaching content, from 2 through 6. The
+artwork, or both. Route artwork uses `actor.vessel` and `landmark.appearance`. Public version 6 carries average-speed questions. The recipient
+copy uses the private version required by the teaching content. The
 private variant set and its answer key stay outside snapshots and recipient copies. Public
 notebook material excludes private time and work-run bookmarks.
 The request limit is 1 MiB.

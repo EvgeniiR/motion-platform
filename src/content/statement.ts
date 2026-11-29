@@ -471,6 +471,15 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
           : phrase` Учитывайте только прибытия строго после момента ${amount(question.afterMinutes, units.time)}.`
         return phrase`Через сколько минут от начала отсчёта ${traveller} ${occurrence} ${action}?${cutoff}`
       }
+      case 'averageSpeed': {
+        const subject = actor(question.actorId)
+        const stage = 'toStageId' in question ? subject?.stages.find(s => s.id === question.toStageId) : undefined
+        const from = known(question.fromMinutes, units.time)?.cmp(0) === 0 ? 'с начала отсчёта' : phrase`с момента ${amount(question.fromMinutes, units.time)}`
+        const end = 'toMinutes' in question ? phrase`до момента ${amount(question.toMinutes, units.time)}`
+          : subject && stage ? phrase`до начала этапа ${String(subject.stages.indexOf(stage) + 1)} (${trigger(stage, subject)})` : 'до начала выбранного этапа'
+        const frame = scene.environment === 'river' || scene.environment === 'lake' ? ' относительно берега' : ''
+        return phrase`Найдите среднюю скорость участника ${name(question.actorId)}${frame} ${from} ${end}. Ответ дайте в ${displayUnit(units.rate)}.`
+      }
       case 'distance':
         return phrase`Какой путь пройдёт участник ${name(question.actorId)} с начала отсчёта до момента ${amount(question.minutes, units.time)}?`
       case 'separation':
@@ -556,7 +565,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     : [context(), join(scene.actors.map(actorFacts), ' ')]
   // Keeping a route question together preserves its ordinal, cutoff, pair and target
   // when the teacher edits the surrounding prose and later changes the question.
-  const linkedRouteQuestion = question.kind === 'graphSpeed' || question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
+  const linkedRouteQuestion = question.kind === 'averageSpeed' || question.kind === 'graphSpeed' || question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
     (question.kind === 'parameter' && Boolean(lesson.eventFacts?.length)) ||
     (question.kind === 'firstCoincidence' && question.separation !== undefined && isLinearRoute(scene.environment))
   const wording = ask()

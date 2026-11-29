@@ -7,7 +7,7 @@ import { decodeClassVariantSet, isSceneVariantBasis, type ClassVariantSet } from
 
 export type { NotebookStep } from '../notebook/model';
 
-const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7] as const;
+const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 export const LATEST_LESSON_DOCUMENT_VERSION = Math.max(...lessonDocumentVersions);
 
 export interface LessonDocument {
@@ -72,7 +72,8 @@ function isLessonDocumentVersion(value: unknown): value is LessonDocument['versi
 /** The earliest wire version that understands all the teaching data in this document. */
 export function requiredLessonDocumentVersion({
   lesson, statement, notes, classVariants,
-}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 {
+}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 | 8 {
+  if (lesson.question.kind === 'averageSpeed') return 8;
   if (classVariants !== undefined) return 7;
   if (statement?.nodes.some(node => node.kind === 'reference'
     && node.reference.kind === 'stage' && node.reference.field === 'graph' && node.reference.untilStageId !== undefined)) {

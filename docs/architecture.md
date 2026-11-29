@@ -158,6 +158,15 @@ accept numbers, parameters in the author's units and expressions. When editing t
 generated statement, a linear route question retains a typed question reference. Renaming the
 selected mark or changing the time, ordinal or question type then updates the question in place.
 
+An `averageSpeed` question specifies a participant and a positive interval on a linear route.
+The interval starts at an authored time and ends at another time or the start of a named stage
+of that participant. The proof clips each ground-speed interval to these bounds and divides
+the sum of the travelled distances by the full elapsed time in the scene's rate period.
+The proof table and graph measure path from the start of the requested interval.
+For a single participant whose timed rules and distances each scale with one positive unknown,
+`scaledRouteAverage.ts` proves that their ratio is invariant. The derivation uses distance or
+time fractions and supplies no absolute event times for the undetermined trajectory.
+
 A meeting question can specify a positive safe-integer ordinal and a target separation. On
 rings and clocks the target is the smaller arc. On a linear route it is the absolute difference
 of the two model coordinates. Missing fields select the first coincidence. The solver counts times
@@ -351,7 +360,7 @@ wording. Version 3 requires typed statement nodes. The reader upgrades version 1
 load. Version 4 carries event facts or typed references to them. Version 5 carries graph givens,
 independent work comparisons, their typed references, or notebook bookmarks scoped to a work run.
 Version 6 is required when an authored graph reference stores both the starting stage and
-the first stage after the graph group. Private version 7 carries a saved set of problem variants.
+the first stage after the graph group. Private version 7 carries a saved set of problem variants. Version 8 carries average-speed questions.
 Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Older readers preserve the draft and notebook when they encounter
 a newer version. Playback and automatic solution disclosure are kept in memory.
@@ -424,7 +433,7 @@ wording. Version 2 carries typed statement nodes and opens as a version 3 docume
 carries event facts or typed references to them and opens as a version 4 document. Snapshot
 version 4 carries graph givens, independent work comparisons, or their typed references and
 opens as a version 5 document. Snapshot version 5 covers grouped authored graph references and
-optional route artwork. A recipient's private document uses the version required by its content.
+optional route artwork. Public version 6 carries average-speed questions. A recipient's private document uses the version required by its content.
 Public version selection uses the projected notebook, whose entries carry no work-run playback
 anchors. Earlier snapshots retain their shape and original
 tokens.

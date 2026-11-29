@@ -249,6 +249,7 @@ export function answer(problem: Problem, proof: Premises): Solution {
 function intervalAnswer(problem: Problem, proof: Premises): Solution {
   const { question } = problem;
   switch (question.kind) {
+    case 'averageSpeed':
     case 'arrival':
     case 'distance':
     case 'separation': return routeAnswer(problem, proof, question);

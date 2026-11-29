@@ -1,5 +1,6 @@
 const messages = {
   graph: ['Invalid graph condition', 'Проверьте условие, заданное ломаной'],
+  interval: ['Interval end must follow its start', 'Конец промежутка должен быть позже начала'],
   ordinal: ['Expected a positive safe integer', 'Номер события должен быть целым числом от 1 до 9007199254740991'],
   separation: ['Arc separation must range from zero to half a circle', 'Расстояние по меньшей дуге должно быть от нуля до половины круга'],
   shape: ['Invalid field', 'Проверьте поле'],
