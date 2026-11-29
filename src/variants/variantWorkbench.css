@@ -170,6 +170,14 @@ ul.cv-warning {
   gap: 7px;
 }
 
+.cv-comparison {
+  --cv-row-columns: minmax(0, 8.5rem) minmax(0, 1fr) 18px;
+}
+
+.cv-comparison-head {
+  display: none;
+}
+
 .cv-rows {
   margin: 0;
   padding: 0;
@@ -188,7 +196,7 @@ ul.cv-warning {
   width: 100%;
   min-height: 48px;
   display: grid;
-  grid-template-columns: minmax(max-content, 8rem) minmax(0, 1fr) auto auto;
+  grid-template-columns: var(--cv-row-columns);
   align-items: center;
   gap: 8px 12px;
   text-align: start;
@@ -209,7 +217,7 @@ ul.cv-warning {
 }
 
 .cv-row-trigger > svg {
-  grid-column: 4;
+  grid-column: 3;
   color: var(--teal);
 }
 
@@ -219,6 +227,11 @@ ul.cv-warning {
 
 .cv-row-title {
   font-weight: 680;
+}
+
+.cv-row-heading {
+  display: grid;
+  gap: 2px;
 }
 
 .cv-row-values,
@@ -235,9 +248,62 @@ ul.cv-warning {
   gap: 3px 13px;
 }
 
-.cv-row-values strong {
+.cv-quantity-value {
   color: var(--ink);
-  white-space: nowrap;
+  font-weight: 670;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 761px) {
+  .cv-comparison-head {
+    display: grid;
+    grid-template-columns: var(--cv-row-columns);
+    align-items: end;
+    gap: 12px;
+    border: 1px solid transparent;
+    padding: 0 12px 7px;
+    color: var(--muted);
+    font-size: .8125rem;
+    font-weight: 570;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .cv-comparison-head > div,
+  .cv-comparison[data-columns] .cv-row-values {
+    display: grid;
+    grid-template-columns: repeat(var(--cv-quantity-columns), minmax(0, 1fr));
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .cv-comparison[data-columns] .cv-quantity-value {
+    font-size: .9375rem;
+  }
+
+  .cv-comparison[data-columns] [data-changed='false'] .cv-quantity-value {
+    color: var(--muted);
+    font-weight: 450;
+  }
+
+  .cv-comparison[data-columns] :is(.cv-quantity-label,.cv-quantity-unit) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .cv-comparison[data-columns] .cv-row-numbers {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .cv-comparison[data-columns] [data-changed='false'] {
+    display: none;
+  }
 }
 
 .cv-row-detail {
@@ -301,8 +367,13 @@ ul.cv-warning {
   overflow-wrap: anywhere;
 }
 
+.cv-shared,
 .cv-excluded {
-  margin-top: 16px;
+  margin-top: 12px;
+}
+
+.cv-shared + .cv-excluded {
+  margin-top: 0;
 }
 
 .cv-excluded ul {
@@ -328,12 +399,10 @@ ul.cv-warning {
   flex: 0 0 auto;
 }
 
-.cv-teacher {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 15px;
-  margin-bottom: 13px;
+.cv-teacher-source {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .cv-teacher h3,
@@ -348,12 +417,10 @@ ul.cv-warning {
   gap: 0 16px;
 }
 
-.cv-candidate {
-  margin-bottom: 8px;
-}
-
 .cv-candidate > p {
   margin: 4px 0 12px;
+  color: var(--teal);
+  font-weight: 650;
 }
 
 .cv-print-layout {
@@ -400,6 +467,10 @@ ul.cv-warning {
   color: var(--muted);
 }
 
+.cv-footer p:empty {
+  display: none;
+}
+
 .cv-footer .cv-actions {
   justify-content: flex-end;
   margin-inline-start: auto;
@@ -419,6 +490,7 @@ ul.cv-warning {
   .cv-print-controls-trigger[aria-expanded='true'] svg { transform: rotate(180deg); }
   .cv-print-controls-content { margin-top: 8px; }
   .cv-print-controls-content[data-expanded='false'] { display: none; }
+  .cv-print-layout[data-options-open='true'] { --cv-print-options-scroll: 1; }
 }
 
 @media (max-width: 600px) {
@@ -428,10 +500,9 @@ ul.cv-warning {
   .cv-source { gap: 4px; }
   .cv-source .wb-text { margin-inline-start: -7px; }
   .cv-footer { padding-block: 8px; gap: 5px; }
-  .cv-footer p:empty { display: none; }
   .cv-row-trigger { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 6px; }
   .cv-row-trigger > svg { grid-column: 2; grid-row: 1 / span 2; }
-  .cv-row-values, .cv-row-origin { grid-column: 1; }
+  .cv-row-values { grid-column: 1; }
   .cv-row-values { display: block; }
   .cv-row-values > span { display: block; }
   .cv-row-values:empty { display: none; }
