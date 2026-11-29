@@ -121,6 +121,8 @@ function recoverDelay(b: SceneBuilder): Lesson {
   b.eq(add(delay, div(distance, speed)), planned, 'min')
   const riders = [actor('plan', 'По расписанию', 'car', '0', [stage('plan-start', time(), usual), finish('plan')]),
     actor('actual', 'Фактически', 'car', '0', [stage('actual-start', time(delay), speed), finish('actual')])]
+  riders[0].trialId = 'По расписанию'
+  riders[1].trialId = 'Фактическая поездка'
   return roadLesson(b, distance, planned, riders, [start(), mark('finish', 'Пункт назначения', distance)], asked(b.row.question))
 }
 

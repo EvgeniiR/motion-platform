@@ -151,6 +151,11 @@ each supplies its editable lesson, bound statement template, topics, expected an
 publisher IDs. The catalog reads those IDs to build the related links in both directions.
 The library, direct handout and personal copy use the same document.
 
+Named route trials group participants who travel together. A private local current identifies a
+separate river experiment even when two currents have equal speeds. Participants in different
+runs share an elapsed-time axis for comparing readings and arrival times. Spatial interactions
+belong to participants in the same run. Private and public documents preserve the grouping.
+
 The external bank contains links and source descriptions. Each entry records its publisher and
 exam level. A verified match can point to a practice scene with its own data. The source material
 opens on the publisher's site. FIPI methodological examples retain their document page and

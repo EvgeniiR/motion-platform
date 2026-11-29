@@ -152,6 +152,7 @@ function scene(input: Scene): Scene {
         id, name, glyph, color, initial: scalar(initial),
         ...(vessel === undefined ? {} : { vessel }),
         ...(length === undefined ? {} : { length: scalar(length) }),
+        ...(actor.trialId === undefined ? {} : { trialId: actor.trialId }),
         ...(actor.current === undefined ? {} : { current: scalar(actor.current) }),
         stages: stages.map(({ id, start, rate, docked, graph }) => ({
           id, start: trigger(start), rate: scalar(rate),

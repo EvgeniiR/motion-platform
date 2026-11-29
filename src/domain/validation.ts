@@ -187,6 +187,10 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     text(actor.color, id + '.color')
     oneOf(actor.glyph, glyphs, id + '.glyph')
     if (actor.vessel !== undefined) oneOf(actor.vessel, vesselStyles, id + '.vessel')
+    if (actor.trialId !== undefined) {
+      if (!isLinearRoute(env) || actor.current !== undefined) fail('medium', id + '.trialId')
+      text(actor.trialId, id + '.trialId')
+    }
     if (actor.current !== undefined) {
       if (env !== 'river') fail('medium', id + '.current')
       scalar(actor.current, id + '.current', units.rate)
