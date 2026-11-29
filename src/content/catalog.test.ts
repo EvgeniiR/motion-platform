@@ -143,8 +143,8 @@ describe('the classroom problem book', () => {
     task.parameters.find(entry => entry.id === 'second-speed')!.value = '21'
     task.scene.actors[0].name = 'Лена'
     const statement = generateStatement(task)
-    expect(statement).toContain('Координата отметки «Поворот» — 9 км')
-    expect(statement).toContain('когда Лена достигнет отметки «Поворот»')
+    expect(statement).toContain('Пункт «Поворот» находится на отметке 9 км')
+    expect(statement).toContain('Когда Лена достигнет отметки «Поворот»')
     expect(statement).toContain('21 км/ч')
     expect(statement).toContain('впервые встретятся после начала движения второго участника')
     const event = compileScene(task).events.find(entry => entry.stageId === 'second-departure')
@@ -305,7 +305,7 @@ describe('the classroom problem book', () => {
     expect(simulation.stateAt(30).actors.map(actor => actor.position.toString())).toEqual(['4', '4'])
     const statement = generateStatement(task)
     expect(statement).toContain('Надя останавливается через 20 мин')
-    expect(statement).toContain('Илья выезжает от отметки «Б» в сторону уменьшения координаты со скоростью 18 км/ч через 10 мин')
+    expect(statement).toContain('Через 10 мин после старта из пункта Б выезжает Илья и движется в сторону пункта А со скоростью 18 км/ч')
 
     task.parameters.find(entry => entry.id === 'stop-time')!.value = '30'
     expect(solve(task).answer).toBe('26 мин от начала')
@@ -317,8 +317,8 @@ describe('the classroom problem book', () => {
     expect(simulation.stateAt(20).actors.map(actor => actor.position.toString())).toEqual(['1', '12'])
     expect(simulation.stateAt(75).actors.map(actor => actor.position.toString())).toEqual(['15/4', '15/4'])
     const statement = generateStatement(task)
-    expect(statement).toContain('Плот дрейфует от отметки «А» вместе с водой')
-    expect(statement).toContain('курс против течения от отметки «Б» со скоростью 12 км/ч относительно воды')
+    expect(statement).toContain('Из пункта А вниз по течению отправляется плот')
+    expect(statement).toContain('Через 20 мин после старта из пункта Б навстречу плоту выходит катер')
 
     task.parameters.find(entry => entry.id === 'flow')!.value = '0'
     expect(generateStatement(task)).toContain('Плот находится у отметки «А» без движения')

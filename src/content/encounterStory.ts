@@ -178,10 +178,12 @@ function departures(ctx: StoryContext, a: Departure, b: Departure): StatementSto
         const departure = index === 0
           ? say('Из пункта {{0}} выходит {{1}} и держит курс {{2}}.', 'From point {{0}}, {{1}} sets off {{2}}.',place(ctx,mark),subject,course)
           : approaching
-            ? say('{{2}} из пункта {{0}} выходит {{1}}. Теперь они движутся навстречу друг другу.',
-              '{{2}} {{1}} leaves point {{0}}. The two are now travelling towards each other.',place(ctx,mark),subject,onset)
+            ? say('{{2}} из пункта {{0}} навстречу {{3}} выходит {{1}}.',
+              '{{2}} {{1}} leaves point {{0}} and heads towards {{3}}.',place(ctx,mark),subject,onset,
+              ctx.bind({kind:'actor',actorId:first.actor.id},undefined,'dative'))
             : say('{{3}} из пункта {{0}} выходит {{1}} и держит курс {{2}}.', '{{3}} {{1}} leaves point {{0}} and heads {{2}}.',place(ctx,mark),subject,course,onset)
-        sentence = join([departure, say('Скорость судна в стоячей воде — {{0}}.', 'Its speed in still water is {{0}}.',stageRate(actor,stage,true))],' ')
+        sentence = join([departure, say('Скорость {{1}} в стоячей воде — {{0}}.', 'In still water, {{1}} travels at {{0}}.',stageRate(actor,stage,true),
+          ctx.bind({kind:'actor',actorId:actor.id},undefined,'genitive'))],' ')
       }
     } else {
       const other = index ? first : second

@@ -28,8 +28,8 @@ export type StatementReference =
 export type StatementAtom = Exclude<StatementReference, { kind: 'question' }>
 
 // A grammatical form is display-only. The source identity stays identical to a
-// manually inserted reference; readers predating forms can still read that source.
-export type StatementForm = 'subject' | 'indefinite' | 'opening' | 'place'
+// manually inserted reference. Documents with a form require a newer reader.
+export type StatementForm = 'subject' | 'indefinite' | 'genitive' | 'dative' | 'opening' | 'place'
 
 export type StatementNode =
   | { id: string; kind: 'text'; text: string }
@@ -172,11 +172,11 @@ export function decodeLinkedStatement(input: unknown): LinkedStatement {
       return { id, kind: 'text', text: node.text }
     }
     if (node.kind === 'reference') {
-      exactKeys(node, ['id', 'kind', 'reference'])
+      exactKeys(node, node.form === undefined ? ['id', 'kind', 'reference'] : ['id', 'kind', 'reference', 'form'])
       const reference = readReference(node.reference)
       const form = node.form
       if (form === undefined) return {id, kind:'reference', reference}
-      if (reference.kind === 'actor' && (form === 'subject' || form === 'indefinite') ||
+      if (reference.kind === 'actor' && (form === 'subject' || form === 'indefinite' || form === 'genitive' || form === 'dative' || form === 'opening') ||
         reference.kind === 'stage' && reference.field === 'start' && form === 'opening' ||
         reference.kind === 'landmark' && reference.field === 'name' && form === 'place')
         return {id, kind:'reference', reference, form}
@@ -472,6 +472,13 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: 
       if (!actor) return missing()
       if (!form) return resolved(actor.name)
       const name = statementSubjectName(lesson,actor)
+      if (appLocale() === 'ru' && (form === 'genitive' || form === 'dative')) {
+        const cases: Record<string, [string,string]> = {плот:['плота','плоту'], катер:['катера','катеру'], лодка:['лодки','лодке']}
+        const inflected = name !== actor.name && cases[name]
+        return resolved(inflected ? inflected[form === 'genitive' ? 0 : 1] :
+          tr(form === 'genitive' ? 'участника «{{0}}»' : 'участнику «{{0}}»', '{{0}}', actor.name))
+      }
+      if (form === 'opening') return resolved(name === actor.name ? actor.name : name[0].toUpperCase() + name.slice(1))
       if (form !== 'indefinite' || appLocale() !== 'en' || !name.startsWith('the ') || name === actor.name) return resolved(name)
       const role = name.slice(4)
       return resolved((/^[aeiou]/iu.test(role) ? 'an ' : 'a ') + role)

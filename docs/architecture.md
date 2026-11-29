@@ -716,6 +716,15 @@ domains, named equality premises and coordinate-only encounter answers. `src/dom
 model for both the private writer and public snapshot projection.
 Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Playback and automatic solution disclosure are kept in memory.
+An automatic road or river encounter can describe the route in departure order, using the
+stated positions, onset times and velocities. The direction of river travel comes from velocity
+relative to the bank. A heading against the current can still result in downstream travel.
+Independent trials, hidden data and unsupported stage sequences keep their precise general
+description. Linked statements can select a grammatical form for an actor or landmark name,
+or an opening clause for a stage trigger. Rendering uses the original typed field at every
+reading. A teacher's own names retain their spelling and case. These node forms require
+private document version 11 and public snapshot version 8.
+
 Private version 10 carries a pupil prediction's source and calibrated axes, or a structured
 observation anchor. Public projection excludes prediction steps and keeps
 only the authored text of structured observations.

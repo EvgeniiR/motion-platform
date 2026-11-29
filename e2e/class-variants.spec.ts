@@ -497,7 +497,7 @@ test('contradictory linked wording requires an explicit switch to scene cards an
   await first.getByRole('button', { name: /Вариант № 1/ }).click()
   await first.getByText('Показать условие', { exact: true }).click()
   await expect(first.locator('.variant-statement')).not.toContainText(introduction)
-  await expect(first.locator('.variant-statement')).toContainText('выезжает от отметки')
+  await expect(first.locator('.variant-statement')).toContainText('выезжает из пункта')
   await expect(first.getByText('Показать ответ', { exact: true })).toBeVisible()
   await button(first, 'Открыть в песочнице').click()
   await expect(dialog).toBeHidden()

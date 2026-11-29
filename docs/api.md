@@ -165,6 +165,9 @@ notebook material excludes private time and work-run bookmarks, structured obser
 and pupil prediction steps. Selected authored steps retain their public text and attachments.
 The request limit is 1 MiB.
 
+Private version 11 and public version 8 preserve grammatical forms on linked statement nodes.
+The reference still points to the same scene field.
+
 Private lesson version 10 carries structured observation anchors and pupil predictions.
 A prediction is a notebook graph with a `prediction` record. Its `quantity` identifies the
 measurement kind and, where applicable, the actor. The `bounds` record stores exact strings

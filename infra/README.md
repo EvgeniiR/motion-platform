@@ -84,7 +84,8 @@ whole-number domains and named equalities use private version 9 and public versi
 files and the private account library use version 10 for pupil graph predictions and structured
 notebook observations. Public snapshots omit predictions and structured observation metadata,
 with their version determined by the remaining content. Keep a compatible API available to read
-each format after teachers save it. Existing records and links keep their stored formats.
+each format after teachers save it. A linked statement that uses grammatical forms for names or
+stage openings requires private version 11 and public version 8. Existing records and links keep their stored formats.
 
 The taskbook and unlisted copy links read immutable snapshots through the Motion API.
 The application sets a no-referrer policy. Keep unlisted tokens out of shared access
