@@ -114,8 +114,8 @@ function Guide({at,top,bottom,label}: {at:number; top:number; bottom:number; lab
   return <path data-contact={label} data-at={at} className="rail-teaching__guide" d={`M${at} ${top}V${bottom}`}/>
 }
 
-function Passage({t,heading,sections}: {
-  t:Translate; heading:Direction;
+function Passage({t,heading,sections,knownLength}: {
+  t:Translate; heading:Direction; knownLength?:string;
   sections:{name:string; span?:string; time?:string; longer?:boolean; art?:string}[]
 }) {
   return <>{sections.map(({name,span,time,longer,art},index) => {
@@ -130,21 +130,31 @@ function Passage({t,heading,sections}: {
       {name:entry, at:near, end:'front'},
       {name:exit + (time ? ' · ' + time : ''), at:far, end:'rear'},
     ] as const
-    return <Drawing key={index} height={104} label={name + ' · ' + events.map(event => event.name).join(' → ')}>
-      <text x="180" y="12">{name}{span && ' · ' + span}</text>
-      {events.map(({name:event,at,end},i) => {
-        const y = 46+i*43
-        return <g key={event} data-passage-phase={i === 0 ? 'entry' : 'clearance'}>
-          <path className="rail-teaching__track" d={`M14 ${y+4}H346`}/>
-          <Guide at={at} top={y-14} bottom={y+8} label={i === 0 ? 'front-entry' : 'rear-clearance'}/>
-          {segment ? <path data-track-drawing={art} className="rail-teaching__section" d={`M${segment[0]} ${y+7}v-7m0 7H${segment[1]}v-7`}/>
-            : <path data-track-drawing={art} d={`M180 ${y-14}v18m-4 -18h8`}/>}
-          <TrainEnd at={at} y={y} heading={heading} end={end}/>
-          <text x="180" y={y-17}>{event}</text>
-          <Arrow from={heading > 0 ? 307 : 53} to={heading > 0 ? 337 : 23} y={y+9}/>
-        </g>
-      })}
-    </Drawing>
+    return <div key={index} className="rail-teaching__passage">
+      <Drawing height={104} label={name + ' · ' + events.map(event => event.name).join(' → ')}>
+        <text x="180" y="12">{name}{span && ' · ' + span}</text>
+        {events.map(({name:event,at,end},i) => {
+          const y = 46+i*43
+          return <g key={event} data-passage-phase={i === 0 ? 'entry' : 'clearance'}>
+            <path className="rail-teaching__track" d={`M14 ${y+4}H346`}/>
+            <Guide at={at} top={y-14} bottom={y+8} label={i === 0 ? 'front-entry' : 'rear-clearance'}/>
+            {segment ? <path data-track-drawing={art} className="rail-teaching__section" d={`M${segment[0]} ${y+7}v-7m0 7H${segment[1]}v-7`}/>
+              : <path data-track-drawing={art} d={`M180 ${y-14}v18m-4 -18h8`}/>}
+            <TrainEnd at={at} y={y} heading={heading} end={end}/>
+            <text x="180" y={y-17}>{event}</text>
+            <Arrow from={heading > 0 ? 307 : 53} to={heading > 0 ? 337 : 23} y={y+9}/>
+          </g>
+        })}
+      </Drawing>
+      {span && <div className="rail-teaching__front-travel" data-front-travel="">
+        <div>{t('Путь головы поезда','Distance travelled by the front')}</div>
+        <div className="rail-teaching__front-sum rail-teaching__length-sum">
+          <span><strong>{span}</strong><span>{t('Длина участка','Section length')}</span></span>
+          <strong>+</strong>
+          <span><strong>{knownLength ?? t('? м','? m')}</strong><span>{t('Длина поезда','Train length')}</span></span>
+        </div>
+      </div>}
+    </div>
   })}<TrainEndNote t={t}/></>
 }
 
@@ -341,7 +351,7 @@ function nativePassage(props: TeachingDiagramProps,t: Translate) {
       <path d="M250 17v16m-4-16h8"/>
       <Arrow from={110} to={250} y={26}/>
     </Drawing>}
-    <Passage t={t} sections={[{name:label,span,art:pole ? 'pole' : 'bridge'}]} heading={heading}/>
+    <Passage t={t} sections={[{name:label,span,art:pole ? 'pole' : 'bridge'}]} heading={heading} knownLength={knownLength}/>
   </Panel>
 }
 

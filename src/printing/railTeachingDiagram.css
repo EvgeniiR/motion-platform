@@ -1,6 +1,14 @@
-.rail-teaching > .rail-teaching__drawing {
+.rail-teaching > .rail-teaching__drawing,
+.rail-teaching__passage > .rail-teaching__drawing {
+  display: block;
   width: min(100%, 23em);
-  margin-block: .16em;
+  height: auto;
+  margin: .16em auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .rail-teaching .rail-teaching__drawing text {
   font-size: 11px;
@@ -70,3 +78,18 @@
 }
 .rail-teaching__length-sum::before { inset-inline-start: 0; }
 .rail-teaching__length-sum::after { inset-inline-end: 0; }
+
+.rail-teaching__front-travel {
+  display: grid;
+  gap: .15em;
+  margin: .15em auto .35em;
+  text-align: center;
+  font-size: .85em;
+  line-height: 1.15;
+}
+.rail-teaching__front-sum {
+  display: flex;
+  align-items: flex-start;
+  gap: .55em;
+}
+.rail-teaching__front-sum > span { display: grid; }
