@@ -1,3 +1,5 @@
+import { legacyExercises } from '../content/exercises/legacy'
+
 const selectors = ['lesson', 'task', 'copy'] as const
 
 type SelectionKind = (typeof selectors)[number]
@@ -12,7 +14,7 @@ export function readLessonLink(url: URL): { kind: SelectionKind; value?: string 
 
 export function lessonLinkUrl(kind: SelectionKind, value: string, origin: string): string {
   const url = new URL(import.meta.env.BASE_URL, origin)
-  url.searchParams.set(kind, value)
+  url.searchParams.set(kind, kind === 'lesson' ? legacyExercises.get(value)?.slug ?? value : value)
   return url.href
 }
 

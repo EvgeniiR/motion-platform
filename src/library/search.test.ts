@@ -40,10 +40,9 @@ it('searches mathematical names as well as titles and keeps environment IDs unch
 
 
 it('combines separate environment and mathematical filters with words from the displayed task', () => {
-  const source = { url: 'https://example.org/problem', label: 'Источник №42' };
   const enriched = indexReadyTasks(catalog, {
     metadataFor: id => id === 'river-raft-meeting' ? {
-      family: 'Путь по реке', source, attribution: 'По мотивам', origin: 'authored', difficulty: 'Профильный',
+      family: 'Путь по реке', difficulty: 'Профильный',
     } : undefined,
     documentFor: lesson => ({
       lesson, version: 2, notes: [],
@@ -51,7 +50,7 @@ it('combines separate environment and mathematical filters with words from the d
     }),
   });
   expect(matchReadyTasks(enriched, {
-    query: 'ВЕЛ источник №42', topic: 'math:opposite', environment: 'river', difficulty: 'Профильный',
+    query: 'ВЕЛ путь', topic: 'math:opposite', environment: 'river', difficulty: 'Профильный',
   }).map(entry => entry.lesson.id)).toEqual(['river-raft-meeting']);
   expect(matchReadyTasks(enriched, {
     query: 'рулевой', topic: 'math:opposite', environment: 'road',
@@ -84,7 +83,7 @@ it.each([
   expect(entry.setting).toBe('sea-air');
   expect(entry.lesson.scene.environment).toBe('lake');
   expect(entry.text).not.toContain(lake);
-  expect(filterReadyTasks(indexed, seaAir, 'sea-air').map(lesson => lesson.id)).toEqual([id]);
+  expect(filterReadyTasks(indexed, seaAir, 'sea-air').map(lesson => lesson.id)).toEqual(expect.arrayContaining([id, 'exercise-sea-flight']));
   expect(filterReadyTasks(indexed, '', 'lake').map(lesson => lesson.id)).not.toContain(id);
   expect(filterReadyTasks(indexed, '', 'sea').map(lesson => lesson.id)).toContain('sea-cargo-overtaking');
 }));

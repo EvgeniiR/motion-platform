@@ -275,7 +275,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     }
   }
   const question = record(lesson.question, 'question')
-  switch (oneOf(question.kind, ['averageSpeed','graphSpeed','trainPassage','catch','stockTarget','position','firstCoincidence','custom','parameter','arrival','distance','separation'], 'question.kind')) {
+  switch (oneOf(question.kind, ['averageSpeed','speedProfile','graphSpeed','trainPassage','catch','stockTarget','position','firstCoincidence','custom','parameter','arrival','distance','separation'], 'question.kind')) {
     case 'averageSpeed': {
       if (!isLinearRoute(env)) fail('medium', 'question.averageSpeed')
       reference(question.actorId, 'question.actorId', actorIds)
@@ -290,6 +290,9 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       }
       break
     }
+    case 'speedProfile':
+      reference(question.actorId, 'question.actorId', actorIds)
+      break
     case 'graphSpeed': {
       reference(question.actorId, 'question.actorId', actorIds)
       const actor = typedLesson.scene.actors.find(a => a.id === question.actorId)

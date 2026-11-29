@@ -28,12 +28,11 @@ interface HandoutProps {
 
 type Preview = LessonDocument | TaskSnapshot;
 
-function Handout({ onOpen, onClose, hasDraft, subject, byline, source, setting, reference, loading, message, onRetry, makeDocument, copy }: HandoutProps & {
+function Handout({ onOpen, onClose, hasDraft, subject, byline, source, setting, loading, message, onRetry, makeDocument, copy }: HandoutProps & {
   subject?: Preview;
   byline?: string | null;
   source: string;
   setting?: BankSetting;
-  reference?: {label:string; url:string};
   loading?: boolean;
   message?: string;
   onRetry?: () => void;
@@ -79,7 +78,6 @@ function Handout({ onOpen, onClose, hasDraft, subject, byline, source, setting, 
       <div className="lesson-handout__reading" aria-busy={loading || undefined}>
         <p className="lesson-handout__source">{source}{subject && <> <span aria-hidden="true">·</span> {setting ? catalogSettingLabel(setting) : environmentLabels[subject.lesson.scene.environment]}</>}</p>
         <h1 tabIndex={-1} ref={heading}>{lesson?.title ?? (loading ? tr('Загружаем задачу…', 'Loading problem…') : tr('Урок недоступен', 'Lesson unavailable'))}</h1>
-        {reference && <p className="lesson-handout__byline"><a href={reference.url} target="_blank" rel="noreferrer">{reference.label}</a></p>}
         {byline && <p className="lesson-handout__byline">{byline}</p>}
         {message && <p className="lesson-handout__message" role="alert">{message}</p>}
         {subject && <p className="lesson-handout__statement">{resolveStatement(subject).text}</p>}
@@ -125,5 +123,5 @@ export default function LessonHandout({ link, client, checking, ...props }: Hand
   }
   const doc = builtinDocument(link.builtin.lesson);
   const metadata = taskbookMetadataFor(doc.lesson.id);
-  return <Handout {...props} source={metadata?.attribution ?? tr('Готовый урок', 'Ready-to-use lesson')} setting={metadata?.setting ?? doc.lesson.scene.environment} reference={metadata?.source} subject={doc} makeDocument={() => structuredClone(doc)}/>;
+  return <Handout {...props} source={tr('Готовый урок', 'Ready-to-use lesson')} setting={metadata?.setting ?? doc.lesson.scene.environment} subject={doc} makeDocument={() => structuredClone(doc)}/>;
 }

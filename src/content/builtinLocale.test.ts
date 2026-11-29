@@ -9,7 +9,7 @@ import { generateStatementQuestion } from './statement'
 import { displayBuiltinTitle, displayDocument, displayLesson, displayTrialName, documentForIndependentCopy, restoreLessonWording, withCanonicalCatalogWording } from './builtinLocale'
 import { variantBasis } from '../variants/model'
 import { mathTopicsFor } from './catalogTopics'
-import { bankProblems, builtinDocument, difficultyLabel, taskbookMetadataFor } from './taskbookMetadata'
+import { builtinDocument, difficultyLabel, taskbookMetadataFor } from './taskbookMetadata'
 
 const cyrillic = /[а-яё]/iu
 const english = <T>(run: () => T) => withAppLocale('en', run)
@@ -29,15 +29,11 @@ describe('viewer wording for built-in documents', () => {
         ...mathTopicsFor(lesson.id).map(topic => topic.label),
       ]
       const metadata = taskbookMetadataFor(lesson.id)
-      if (metadata) visible.push(metadata.family, difficultyLabel(metadata.difficulty),
-        metadata.attribution, ...metadata.sources.map(source => source.label))
+      if (metadata) visible.push(metadata.family, difficultyLabel(metadata.difficulty), metadata.alternativeTitle)
       expect(visible.filter(value => value && cyrillic.test(value)), lesson.id).toEqual([])
       expect(displayLesson(lesson)).toBe(view.lesson)
       expect(displayDocument(view)).toBe(view)
       expect(JSON.stringify(canonical)).toBe(snapshot)
-    }
-    for (const row of bankProblems) {
-      expect([row.title, row.family, row.publisher, row.level].filter(v => cyrillic.test(v)), row.id).toEqual([])
     }
   }))
 

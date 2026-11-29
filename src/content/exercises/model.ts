@@ -1,0 +1,135 @@
+import type { Actor, Environment, Glyph, Lesson, Parameter, Scalar } from '../../domain/model'
+import { resolveQuantity } from '../../domain/units'
+import { actor, stage, time } from '../taskbook/builder'
+import type { MathTopicId } from '../catalogTopics'
+
+type Pair = [string, string]
+export type Quantity = [unit: string, russian: string, english: string]
+export interface Exercise {
+  id: string
+  title: string
+  englishTitle: string
+  family: string
+  englishFamily: string
+  level: 'Базовый' | 'Профильный'
+  setting?: Environment | 'sea' | 'sea-air'
+  statement: Pair
+  topics: MathTopicId[]
+  labels: Record<string, string>
+  answer: string
+  lesson: Lesson
+}
+
+export interface Run {
+  name: Pair
+  glyph: Glyph
+  start?: string
+  capacity?: string
+  length?: string
+  stages: [at: string, rate: string][]
+  separate?: boolean
+}
+export interface Model {
+  givens: Record<string, Quantity>
+  ask: Quantity
+  statement: Pair
+  topics: MathTopicId[]
+  equations: [left: string, right: string, unit: string][]
+  illustration?: Record<string, [Quantity, string]>
+  definitions?: Record<string, string>
+  environment: Environment
+  unit: string
+  period?: 'hour' | 'minute'
+  extent: string
+  duration: string
+  current?: string
+  runs: Run[]
+  separateStocks?: boolean
+}
+
+export interface Entry {
+  id: string
+  title: Pair
+  category: Pair
+  level: 'Базовый' | 'Профильный'
+  setting?: Exercise['setting']
+  values: Record<string, string>
+  answer: string
+}
+
+// Compile the four arithmetic operations in the authored models to the same
+// scalar trees used by the editor, solver, file format and simulation.
+function expression(source: string, symbols: Map<string, Scalar>): Scalar {
+  const tokens = source.match(/[a-zA-Z][a-zA-Z0-9]*|\d+(?:\.\d+)?|[^\s]/g) ?? []
+  let cursor = 0
+  function atom(): Scalar {
+    const token = tokens[cursor++]
+    if (token === '-') return {op:'sub', left:'0', right:atom()}
+    if (token === '(') {
+      const nested = sum()
+      if (tokens[cursor++] !== ')') throw Error('Missing closing parenthesis in ' + source)
+      return nested
+    }
+    if (token && /^\d/.test(token)) return token
+    const value = symbols.get(token)
+    if (!value) throw Error('Unknown quantity ' + token + ' in ' + source)
+    return value
+  }
+  function product(): Scalar {
+    let value = atom()
+    while (tokens[cursor] === '*' || tokens[cursor] === '/') {
+      const op = tokens[cursor++] === '*' ? 'mul' : 'div'
+      value = {op,left:value,right:atom()}
+    }
+    return value
+  }
+  function sum(): Scalar {
+    let value = product()
+    while (tokens[cursor] === '+' || tokens[cursor] === '-') {
+      const op = tokens[cursor++] === '+' ? 'add' : 'sub'
+      value = {op,left:value,right:product()}
+    }
+    return value
+  }
+  const result = sum()
+  if (cursor !== tokens.length) throw Error('Invalid expression ' + source)
+  return result
+}
+
+export function buildExercise(model: Model, entry: Entry): Exercise {
+  const parameters: Parameter[] = []
+  const labels: Record<string,string> = {}
+  const symbols = new Map<string,Scalar>()
+  function quantity(id: string, [unit, label, english]: Quantity, value: string, given: boolean) {
+    if (value === undefined) throw Error('Missing ' + id + ' in ' + entry.id)
+    parameters.push({id, label, unit, given, value, ...(!given && {domain:{min:'0',minExclusive:true}})})
+    labels[label] = english
+    symbols.set(id,{param:id})
+  }
+  for (const [id,field] of Object.entries(model.givens)) quantity(id,field,entry.values[id],true)
+  for (const [id,[field,value]] of Object.entries(model.illustration ?? {})) quantity(id,field,value,false)
+  quantity('x',model.ask,entry.answer,false)
+  const read = (s: string) => expression(s,symbols)
+  for (const [name,formula] of Object.entries(model.definitions ?? {})) symbols.set(name,read(formula))
+  const actors = model.runs.map((run,i): Actor => {
+    labels[run.name[0]] = run.name[1]
+    const id = 'actor-' + (i + 1)
+    const participant = actor(id,run.name[0],run.glyph,read(run.start ?? '0'),
+      run.stages.map(([at,rate],j) => stage(id + '-stage-' + (j+1),time(read(at)),read(rate))))
+    participant.color = ['#116b64','#b7583b','#65589b'][i % 3]
+    if (run.capacity) participant.stages.at(-1)!.start = {kind:'distance',actorId:id,distance:read(run.capacity)}
+    if (run.length) participant.length = read(run.length)
+    if (run.separate) participant.trialId = run.name[0]
+    return participant
+  })
+  const lesson: Lesson = {id:entry.id,title:entry.title[0],parameters,
+    question:{kind:'parameter',paramId:'x'},
+    relations:model.equations.map(([left,right,unit],i) => ({id:'equation-'+(i+1),left:read(left),right:read(right),unit})),
+    scene:{environment:model.environment,unit:model.unit,period:model.period ?? 'hour',
+      extent:read(model.extent),duration:resolveQuantity(read(model.duration),parameters,'min').toString(),actors,landmarks:[],
+      ...(model.current && {current:read(model.current)}),
+      ...(['tank','work'].includes(model.environment) && {initialStock:'0'}),
+      ...(model.separateStocks && {independentStocks:true})}}
+  return {id:entry.id,title:entry.title[0],englishTitle:entry.title[1],family:entry.category[0],englishFamily:entry.category[1],
+    level:entry.level,setting:entry.setting,topics:model.topics,statement:model.statement,labels,answer:entry.answer,lesson}
+}

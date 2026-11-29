@@ -1,0 +1,18 @@
+import type { BankSetting } from '../taskbookMetadata'
+
+interface ExistingExercise {slug: string; title: [string,string]; family: [string,string]; setting: BankSetting; level: 'Базовый' | 'Профильный'}
+
+export const legacyExercises = new Map<string,ExistingExercise>(Object.entries({
+  "fipi-mr2026-basic-20.1": {"slug": "lesson-sea-and-air", "title": ["Средняя скорость путешествия на яхте и самолёте", "Average speed going out by yacht and back by plane"], "family": ["Средняя скорость по длинам участков", "Average speed from segment lengths"], "setting": "sea-air", "level": "Базовый"},
+  "fipi-mr2026-basic-20.2": {"slug": "lesson-three-equal-legs", "title": ["Средняя скорость на трёх равных участках дороги", "Average speed over three equal sections of road"], "family": ["Средняя скорость по длинам участков", "Average speed from segment lengths"], "setting": "road", "level": "Базовый"},
+  "fipi-mr2026-basic-20.3": {"slug": "lesson-meeting-from-town", "title": ["Скорость автомобиля по месту встречи", "Car speed from the meeting point"], "family": ["Встречное движение при одновременном старте", "Meeting after simultaneous starts"], "setting": "road", "level": "Базовый"},
+  "fipi-mr2026-basic-20.4": {"slug": "lesson-meeting-after-delay", "title": ["Место встречи после выезда второй машины", "Meeting point after the second car departs"], "family": ["Встречное движение при разном времени старта", "Meeting after staggered starts"], "setting": "road", "level": "Базовый"},
+  "fipi-mr2026-profile-10.1": {"slug": "lesson-equal-orders", "title": ["Производительность второго рабочего", "Work rate of the second worker"], "family": ["Определение производительности", "Finding work rates"], "setting": "work", "level": "Профильный"},
+  "fipi-mr2026-profile-10.2": {"slug": "lesson-steady-car", "title": ["Скорость первой машины при одновременном прибытии", "First car’s speed when both cars arrive together"], "family": ["Одновременное прибытие", "Arriving together"], "setting": "road", "level": "Профильный"},
+  "fipi-mr2026-profile-10.3": {"slug": "lesson-bicycle-return", "title": ["Скорость велосипедиста на обратном пути с остановкой", "Cyclist’s speed on a return trip with a stop"], "family": ["Сравнение пути туда и обратно", "Comparing outward and return trips"], "setting": "road", "level": "Профильный"},
+  "fipi-mr2026-profile-10.4": {"slug": "lesson-pipe-capacity", "title": ["Расход трубы по времени наполнения бака", "Pipe flow rate from the time needed to fill a tank"], "family": ["Определение расхода воды в трубах", "Finding pipe flow rates"], "setting": "tank", "level": "Профильный"},
+  "fipi-mr2026-profile-10.5": {"slug": "lesson-cycling-race", "title": ["Скорость победителя велогонки", "Speed of the winning cyclist"], "family": ["Разное время в пути по одному маршруту", "Different travel times on the same route"], "setting": "road", "level": "Профильный"},
+  "fipi-mr2026-profile-10.6": {"slug": "lesson-ship-round-trip", "title": ["Скорость течения по времени рейса туда и обратно", "Current speed from the time of a round trip"], "family": ["Рейс по реке со стоянкой", "River trip with a stop"], "setting": "river", "level": "Профильный"},
+  "fipi-mr2026-profile-10.8": {"slug": "lesson-yacht-after-raft", "title": ["Собственная скорость яхты по пути плота", "Yacht speed in still water from the raft’s journey"], "family": ["Движение плота и судна по реке", "A raft and a boat on the river"], "setting": "river", "level": "Профильный"},
+  "fipi-mr2025-profile-10.1": {"slug": "lesson-garden-work", "title": ["Время работы по отдельности и вместе", "Working alone and together"], "family": ["Совместная работа", "Working together"], "setting": "work", "level": "Профильный"},
+}))

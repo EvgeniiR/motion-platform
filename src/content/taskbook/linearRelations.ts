@@ -93,19 +93,19 @@ function alternateMeeting(b: SceneBuilder): Lesson {
 
 export const linearRelationsCases: readonly AuthoredCase[] = [
   example({id:'road-courier-rider-duration', title:'От станции до мельницы', family:'Время в пути по встрече и разности времён прибытия', level:'profile',
-    topics:['math:opposite','math:inference'], sourceIds:['reshu-profile-99592'], expected:{value:'6', unit:'h'},
+    topics:['math:opposite','math:inference'], expected:{value:'6', unit:'h'},
     statementTemplate:'От станции к мельнице отправился автокурьер, а от мельницы к станции в тот же момент выехала велосипедистка. Оба ехали без остановок с постоянными скоростями. Они поравнялись через {meeting} после старта. Курьер добрался до мельницы на {lead} раньше, чем велосипедистка до станции. {question}'},
     'riderTime', {meeting:90, lead:4}, oppositeDurations),
   example({id:'road-saddle-descent', title:'Тропа через перевал', family:'Скорость на подъёме и спуске', level:'basic',
-    topics:['math:stages','math:route','math:inference'], sourceIds:['reshu-profile-323850','reshu-basic-530232'], expected:{value:'5', unit:speedUnit},
+    topics:['math:stages','math:route','math:inference'], expected:{value:'5', unit:speedUnit},
     statementTemplate:'Проводник прошёл {distance} от долины через перевал до приюта за {totalTime}. После перевала он спускался {descentTime}. На каждом склоне скорость была постоянной, а на спуске она была на {gain} выше, чем на подъёме. {question}'},
     'descent', {distance:19, totalTime:5, descentTime:2, gain:2}, hillside),
   example({id:'road-gap-after-pass', title:'Обгон у дорожного знака', family:'Расстояние после обгона', level:'profile',
-    topics:['math:pursuit','math:gap'], sourceIds:['reshu-profile-549340'], expected:{value:'12', unit:'km'},
+    topics:['math:pursuit','math:gap'], expected:{value:'12', unit:'km'},
     statementTemplate:'У дорожного знака фургон поравнялся с рейсовым автобусом и обогнал его. Отсчёт времени начинается в момент обгона. Оба продолжают путь по прямому шоссе в одну сторону. Фургон едет со скоростью {van}, автобус — {bus}. {question}'},
     'separation', {van:78, bus:54, elapsed:30}, afterOvertake),
   example({id:'road-training-two-meetings', title:'Два плана велотренировки', family:'Встречи при разных скоростях', level:'basic',
-    topics:['math:opposite','math:inference'], sourceIds:['reshu-basic-533039'], expected:{value:'14', unit:speedUnit},
+    topics:['math:opposite','math:inference'], expected:{value:'14', unit:speedUnit},
     statementTemplate:'Между садом и причалом {distance}. Оля стартовала из сада, Тимур — с причала. Они выехали одновременно навстречу друг другу и встретились через {actualTime}. Тренер рассчитал другой вариант с теми же стартами. Если Оля прибавит {increase}, а Тимур умножит свою скорость на {factor}, то встреча произойдёт через {alternateTime}. В каждом варианте скорости постоянны. {question}'},
     'secondSpeed', {distance:90, actualTime:3, alternateTime:2, increase:1, factor:2}, alternateMeeting),
 ]

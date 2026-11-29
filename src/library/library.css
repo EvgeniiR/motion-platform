@@ -307,63 +307,6 @@
   padding: 1px 0;
 }
 
-.lesson-library__bank-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: var(--library-scroll-padding) 0;
-  list-style: none;
-}
-
-.lesson-library__bank-cards > li {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.lesson-library__bank-open {
-  display: grid;
-  flex: 1 1 auto;
-  align-content: start;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  text-align: start;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.lesson-library__bank-open:hover {
-  background: var(--hover);
-}
-
-.lesson-library__bank-open:focus-visible {
-  outline: 3px solid var(--teal);
-  outline-offset: 2px;
-}
-
-.lesson-library__bank-action {
-  width: fit-content;
-  color: var(--teal);
-  font-size: .875rem;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.lesson-library__bank-destination {
-  color: var(--muted);
-  font-size: .875rem;
-}
-
 .lesson-library__preview {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -411,7 +354,7 @@
   outline-offset: -2px;
 }
 
-.lesson-library__preview-reading > :is(.lesson-library__statement, .lesson-library__attribution, .gm-given) {
+.lesson-library__preview-reading > :is(.lesson-library__statement, .gm-given) {
   max-width: 78ch;
 }
 
@@ -475,17 +418,11 @@
   color: var(--error-ink);
 }
 
-.lesson-library__attribution,
 .lesson-library__preview-notes,
 .lesson-library__empty {
   color: var(--muted, #536865);
   font-size: 0.94rem;
   line-height: 1.45;
-}
-
-.lesson-library__attribution a {
-  color: var(--teal);
-  overflow-wrap: anywhere;
 }
 
 .lesson-library__empty {
@@ -530,10 +467,6 @@
 
 .lesson-library__body[data-preview='false'] :is(.lesson-library__cards, .taskbook-list) {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
-}
-
-.lesson-library__body[data-preview='true'] .lesson-library__bank-cards {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .lesson-library__listing :is(.lesson-library__cards,.taskbook-list) > li {

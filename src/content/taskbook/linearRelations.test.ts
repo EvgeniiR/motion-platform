@@ -7,16 +7,16 @@ import { resolveScene } from '../../solver/sceneInference'
 import { openTaskCopy, createTaskSnapshot } from '../../sharing/snapshot'
 import { linearRelationsCases } from './linearRelations'
 
-function build(sourceId: string) {
-  return linearRelationsCases.find(item => item.sourceIds.includes(sourceId))!.build()
+function build(id: string) {
+  return linearRelationsCases.find(item => item.id === id)!.build()
 }
 
 describe('linear-route teaching examples', () => {
   it.each([
-    ['reshu-profile-99592', '6 ч', 'meeting', '126', '7 ч'],
-    ['reshu-profile-323850', '5 км/ч', 'distance', '24', '6 км/ч'],
-    ['reshu-profile-549340', '12 км', 'elapsed', '20', '8 км'],
-    ['reshu-basic-533039', '14 км/ч', 'increase', '3', '12 км/ч'],
+    ['road-courier-rider-duration', '6 ч', 'meeting', '126', '7 ч'],
+    ['road-saddle-descent', '5 км/ч', 'distance', '24', '6 км/ч'],
+    ['road-gap-after-pass', '12 км', 'elapsed', '20', '8 км'],
+    ['road-training-two-meetings', '14 км/ч', 'increase', '3', '12 км/ч'],
   ])('proves the requested quantity for %s from editable givens', (id, answer, key, value, changed) => {
     const lesson = build(id)
     expect(illustrationIssues(lesson, compileScene(lesson))).toEqual([])
@@ -35,29 +35,29 @@ describe('linear-route teaching examples', () => {
   })
 
   it('uses normalized positions for an unknown route length and reaches both towns', () => {
-    const sim = compileScene(build('reshu-profile-99592'))
+    const sim = compileScene(build('road-courier-rider-duration'))
     expect(sim.stateAt('90').actors.map(a => a.position.toString())).toEqual(['75','75'])
     expect(sim.events.filter(e => e.stageId.endsWith('-arrives')).map(e => e.time.toString())).toEqual(['120','360'])
   })
 
   it('switches from climbing to descending at the saddle and stops at the shelter', () => {
-    const sim = compileScene(build('reshu-basic-530232'))
+    const sim = compileScene(build('road-saddle-descent'))
     const peak = sim.stateAt('180').actors[0]
     expect([peak.position.toString(), peak.rate.toString()]).toEqual(['9','5'])
     expect(sim.stateAt('300').actors[0].position.toString()).toBe('19')
   })
 
   it('rejects a descent duration longer than the whole hike and incompatible training times', () => {
-    const hike = build('reshu-profile-323850')
+    const hike = build('road-saddle-descent')
     hike.parameters.find(p => p.id === 'descentTime')!.value = '6'
     expect(solve(hike).status).toBe('inconsistent')
-    const training = build('reshu-basic-533039')
+    const training = build('road-training-two-meetings')
     training.parameters.find(p => p.id === 'factor')!.value = '1'
     expect(solve(training).status).toBe('inconsistent')
   })
 
   it('keeps both training plans at their distinct meeting points', () => {
-    const sim = compileScene(build('reshu-basic-533039'))
+    const sim = compileScene(build('road-training-two-meetings'))
     expect(sim.stateAt('120').actors.map(a => a.position.toString())).toEqual(['32','62','34','34'])
     expect(sim.stateAt('180').actors.map(a => a.position.toString())).toEqual(['48','48','34','34'])
   })

@@ -1,3 +1,4 @@
+import { legacyExercises } from '../content/exercises/legacy'
 import { builtinDocument } from '../content/taskbookMetadata'
 import { readLessonLink } from '../app/lessonLinks'
 import type { Lesson } from '../domain/model'
@@ -8,7 +9,8 @@ export type BuiltinLink = { kind: 'found'; lesson: Lesson } | { kind: 'invalid' 
 export function parseBuiltinLink(url: URL, catalog: readonly Lesson[]): BuiltinLink | undefined {
   const link = readLessonLink(url)
   if (link?.kind !== 'lesson') return undefined
-  const lesson = catalog.find(lesson => lesson.id === link.value)
+  if (!link.value) return {kind:'invalid'}
+  const lesson = catalog.find(lesson => lesson.id === link.value || legacyExercises.get(lesson.id)?.slug === link.value)
   return lesson ? {kind:'found', lesson} : {kind:'invalid'}
 }
 

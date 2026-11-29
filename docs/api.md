@@ -166,6 +166,7 @@ and pupil prediction steps. Selected authored steps retain their public text and
 The request limit is 1 MiB.
 
 Private version 11 and public version 8 preserve grammatical forms on linked statement nodes.
+Private version 12 and public version 9 preserve the `speedProfile` question and its graph participant ID.
 The reference still points to the same scene field.
 
 Private lesson version 10 carries structured observation anchors and pupil predictions.

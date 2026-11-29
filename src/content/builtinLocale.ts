@@ -1,3 +1,4 @@
+import { exerciseById } from './exercises'
 import { type Actor, type Lesson } from '../domain/model'
 import { appLocale } from '../i18n/locale'
 import { registerActorProseName } from './actorProseName'
@@ -45,6 +46,8 @@ export function catalogWording(): CatalogWording {
 }
 
 function originalEnglish(id: string) {
+  const exercise = exerciseById.get(id)
+  if (exercise) return {title:exercise.englishTitle,statementTemplate:exercise.statement[1]}
   return practiceEnglish[id] ?? additionalEnglish[id] ?? fipiEnglish[id]
 }
 
@@ -85,7 +88,7 @@ function trialCaptions(lesson: Lesson, original: Lesson, mode: CatalogWording): 
     const name = actor.trialId
     if (name === undefined) continue
     const owner = original.scene.actors.find(row => row.id === actor.id)
-    if (owner?.trialId === name) captions.set(name, translatedLabel(name, mode))
+    if (owner?.trialId === name) captions.set(name, ((mode === 'english' || editedEnglish(mode)) ? exerciseById.get(lesson.id)?.labels[name] : undefined) ?? translatedLabel(name, mode))
     else if (!captions.has(name)) captions.set(name, name)
   }
   const used = new Set([...captions].filter(([name, caption]) => name === caption).map(([name]) => name))
@@ -183,7 +186,7 @@ export function lessonWithCatalogWording(lesson: Lesson, mode: CatalogWording): 
       : field === 'actor' ? pupil?.actorNames?.[id] : undefined
     const editedField = editedRussian(mode) || editedEnglish(mode)
       ? practiceFieldWording(lesson.id, path, editedRussian(mode) ? 'ru' : 'en', mode === 'pupilRussian' || mode === 'pupilEnglish') : undefined
-    const next = path === 'title' ? localizedTitle(lesson.id, current, mode) : pupilLabel ?? editedField ?? translatedLabel(current, mode)
+    const next = path === 'title' ? localizedTitle(lesson.id, current, mode) : pupilLabel ?? editedField ?? ((mode === 'english' || editedEnglish(mode)) ? exerciseById.get(lesson.id)?.labels[current] : undefined) ?? translatedLabel(current, mode)
     if (next !== current) changes.set(path, next)
   }
   if (!changes.size) return lesson

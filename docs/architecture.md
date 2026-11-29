@@ -200,8 +200,7 @@ answer from the disclosed premises. Catalog tests compare that result in its req
 repeat the proof with different illustration values. The built-in document composer binds the
 story to the same editable parameters, native comparison facts and current question used by the
 sandbox. Individual multi-stage problems implement the same contract through `AuthoredCase`:
-each supplies its editable lesson, bound statement template, topics, expected answer and verified
-publisher IDs. The catalog reads those IDs to build the related links in both directions.
+each supplies its editable lesson, bound statement template, topics, expected answer and difficulty.
 The library, direct handout and personal copy use the same document.
 
 Named route trials group participants who travel together. A private local current identifies a
@@ -209,16 +208,15 @@ separate river experiment even when two currents have equal speeds. Participants
 runs share an elapsed-time axis for comparing readings and arrival times. Spatial interactions
 belong to participants in the same run. Private and public documents preserve the grouping.
 
-The external bank contains links and source descriptions. Each entry records its publisher and
-exam level. A verified match can point to a practice scene with its own data. The source material
-opens on the publisher's site. FIPI methodological examples retain their document page and
-example number, including when several examples share a PDF page.
-For the twelve FIPI examples in `src/content/taskbook/fipi.ts`, the source ID opens an
-editable model using the published givens and an independently worded condition. Both the
-external record and the direct handout name the source. Other bank records can point to a
-related original exercise, or open the publisher's page when no classroom model is available.
+The ready collection includes 109 exercise models in `src/content/exercises` and twelve
+previously available models. Each family defines its equations, motion stages and bilingual
+statement, with separate editable data for each exercise. Arithmetic expressions compile to
+the same scalar trees as the editor. The answer key initializes private illustration values
+and tests check the solution against the key. Four special scenes model a circular road map,
+a discrete walk, a repeating climb and a speed graph. Descriptive lesson URLs also resolve
+the twelve previously distributed lesson identities.
 
-A ready task uses its authored or published setting for catalogue display, search and filtering
+A ready task uses its classroom setting for catalogue display, search and filtering
 when that setting differs from the model environment. For example, the yacht and plane problem
 is classified under sea and air, while its model still uses the straight route geometry.
 
@@ -695,14 +693,9 @@ the measurement attachment even when the author includes the step's text.
 ## Lesson library
 
 `src/library/Library.tsx` owns the single library dialog and its primary navigation. The
-taskbook includes ready lessons, links to external preparation banks and teacher publications.
+taskbook includes ready lessons and teacher publications.
 Ready tasks are indexed in the browser by title, statement, environment and curated mathematical
-topics. A lesson can appear under several topics. Practice previews identify the platform's
-authored tasks and link to related source material. The **ФИПИ и «Решу ЕГЭ»** section indexes titles,
-topics, environments and publisher data. Each result offers one action to open that exercise.
-An exact model uses the published givens and question and opens a built-in preview with its
-source link. Other results open the publisher’s exercise in a separate tab. A related practice
-problem has its own givens and question and is available through the ready tasks. Saved
+topics. A lesson can appear under several topics. Ready tasks open a local preview and editable lesson. Saved
 device and teacher-published versions use their own preview metadata. Teachers'
 tasks use the public catalogue on an enabled host. Personal
 tasks switch between device saves and the account panel, and the publications section manages
@@ -813,6 +806,8 @@ description. Linked statements can select a grammatical form for an actor or lan
 or an opening clause for a stage trigger. Rendering uses the original typed field at every
 reading. A teacher's own names retain their spelling and case. These node forms require
 private document version 11 and public snapshot version 8.
+Hourly speed-profile matching uses private document version 12 and public snapshot version 9. The solver checks the declared graph segments and matches four distinct descriptions to the second through fifth hours.
+
 
 Private version 10 carries a pupil prediction's source and calibrated axes, or a structured
 observation anchor. Public projection excludes prediction steps and keeps

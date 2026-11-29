@@ -21,8 +21,8 @@ interface TaskSnapshotContent {
 export type TaskSnapshot = TaskSnapshotContent & (
   | { version: 1; statementOverride?: string; statement?: never }
   | { version: 2; statement: LinkedStatement; statementOverride?: never }
-  | { version: 3 | 4 | 5 | 6 | 7 | 8; statementOverride?: string; statement?: never }
-  | { version: 3 | 4 | 5 | 6 | 7 | 8; statement: LinkedStatement; statementOverride?: never }
+  | { version: 3 | 4 | 5 | 6 | 7 | 8 | 9; statementOverride?: string; statement?: never }
+  | { version: 3 | 4 | 5 | 6 | 7 | 8 | 9; statement: LinkedStatement; statementOverride?: never }
 );
 
 export interface TaskSnapshotOptions {
@@ -64,6 +64,7 @@ function question(input: Question): Question {
       kind: input.kind, actorId: input.actorId, fromMinutes: scalar(input.fromMinutes),
       ...('toMinutes' in input ? {toMinutes:scalar(input.toMinutes)} : {toStageId:input.toStageId}),
     };
+    case 'speedProfile': return {kind:input.kind, actorId:input.actorId};
     case 'graphSpeed': return {kind:input.kind, actorId:input.actorId, stageId:input.stageId};
     case 'trainPassage': return {
       kind: input.kind, actorId: input.actorId, entryMarkId: input.entryMarkId, exitMarkId: input.exitMarkId,
@@ -179,7 +180,7 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
   const required = requiredLessonDocumentVersion({ lesson, statement, notes });
   const routeArtwork = lesson.scene.landmarks.some(mark => mark.appearance !== undefined)
     || lesson.scene.actors.some(vesselStyle);
-  const semanticVersion = required === 11 ? 8 as const : required === 9 ? 7 as const : required === 8 ? 6 as const : routeArtwork || required === 6 ? 5 as const : required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
+  const semanticVersion = required === 12 ? 9 as const : required === 11 ? 8 as const : required === 9 ? 7 as const : required === 8 ? 6 as const : routeArtwork || required === 6 ? 5 as const : required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
   const statementContent = statement === undefined
     ? { version: semanticVersion ?? 1 as const, ...(statementOverride === undefined ? {} : { statementOverride }) }
     : { version: semanticVersion ?? 2 as const, statement };
@@ -271,7 +272,7 @@ function assertPublicShape(input: unknown, projected: unknown, path: string): vo
 }
 
 export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
-  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4 && input.version !== 5 && input.version !== 6 && input.version !== 7 && input.version !== 8)) {
+  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4 && input.version !== 5 && input.version !== 6 && input.version !== 7 && input.version !== 8 && input.version !== 9)) {
     throw new Error('Unsupported public lesson format');
   }
   const content = {
@@ -280,7 +281,7 @@ export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
     statement: input.statement,
     notes: input.notes === undefined ? [] : input.notes,
   };
-  const doc = input.version === 6 || input.version === 5 || input.version === 7 || input.version === 8 ? decodeLessonContent(content)
+  const doc = input.version === 6 || input.version === 5 || input.version === 7 || input.version === 8 || input.version === 9 ? decodeLessonContent(content)
     : decodeLessonDocument({ ...content, version: documentVersions[input.version] });
   const snapshot = projectDocument(doc);
   assertPublicShape(input, snapshot, 'snapshot');

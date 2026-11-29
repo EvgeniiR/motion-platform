@@ -1,3 +1,4 @@
+import {speedProfileAnswer} from './speedProfile'
 import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { isAccumulation, isCyclic, isLinearRoute, type Question } from '../domain/model';
@@ -359,6 +360,7 @@ function intervalAnswer(problem: Problem, proof: Premises): Solution {
     case 'custom': return { status: 'unsupported', answer: tr('Запишите решение этого вопроса в тетради.', 'Write your own solution for this question.'), steps: [{
       title: tr('Авторский вопрос', 'Custom question'), body: tr('Автоматическое решение доступно для типовых вопросов в настройках задачи.', 'Automatic solutions are available for the standard questions in the problem settings.'),
     }] };
+    case 'speedProfile': return speedProfileAnswer(problem,question.actorId);
     case 'graphSpeed': return graphSpeedAnswer(problem, question);
     case 'position': return position(problem, proof, question);
     case 'stockTarget': return stock(problem, proof, question);

@@ -1,0 +1,1335 @@
+import type { Entry, Model } from './model'
+
+export const workFamilies: {model: Model; entries: Entry[]}[] = [
+  {
+    model: {
+      givens: {
+        slow: ["item", "Объём медленного исполнителя", "Slower participant’s amount"],
+        adv: ["item/h", "Разность производительностей", "Difference in output rates"],
+        gap: ["h", "Разность времени", "Time difference"],
+      },
+      ask: ["item/h", "Производительность второго рабочего", "Output rate of the second worker"],
+      statement: [
+        "У обоих рабочих одинаковые заказы по {slow}. Первый рабочий работает быстрее на {adv} и заканчивает на {gap} раньше. {question}",
+        "Both workers have orders of {slow} each. The first worker works faster by {adv} and finishes {gap} earlier. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["slow/slower-volume/faster", "gap", "h"],
+      ],
+      environment: "work",
+      unit: "item",
+      extent: "slow+volume",
+      duration: "slow/slower",
+      runs: [
+        {"name": ["Второй рабочий", "Second worker"], "glyph": "worker", "start": "0", "stages": [["0", "slower"], ["slow/slower", "0"]]},
+        {"name": ["Первый рабочий", "First worker"], "glyph": "worker", "start": "0", "stages": [["0", "faster"], ["volume/faster", "0"]]},
+      ],
+      period: "hour",
+      separateStocks: true,
+      definitions: {
+        slower: "x",
+        faster: "x+adv",
+        volume: "slow",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-worker-equal-slow",
+        title: ["Одинаковые заказы. Производительность того, кто закончил позже", "Equal orders. Work rate of the worker who finishes later"],
+        category: ["Определение производительности", "Finding work rates"],
+        level: "Профильный",
+        setting: "work",
+        values: {"slow": "110", "adv": "1", "gap": "1"},
+        answer: "10",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        slow: ["item", "Объём медленного исполнителя", "Slower participant’s amount"],
+        adv: ["item/h", "Разность производительностей", "Difference in output rates"],
+        gap: ["h", "Разность времени", "Time difference"],
+      },
+      ask: ["item/h", "Производительность первого рабочего", "Output rate of the first worker"],
+      statement: [
+        "У обоих рабочих одинаковые заказы по {slow}. Первый рабочий работает быстрее на {adv} и заканчивает на {gap} раньше. {question}",
+        "Both workers have orders of {slow} each. The first worker works faster by {adv} and finishes {gap} earlier. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["slow/slower-volume/faster", "gap", "h"],
+      ],
+      environment: "work",
+      unit: "item",
+      extent: "slow+volume",
+      duration: "slow/slower",
+      runs: [
+        {"name": ["Второй рабочий", "Second worker"], "glyph": "worker", "start": "0", "stages": [["0", "slower"], ["slow/slower", "0"]]},
+        {"name": ["Первый рабочий", "First worker"], "glyph": "worker", "start": "0", "stages": [["0", "faster"], ["volume/faster", "0"]]},
+      ],
+      period: "hour",
+      separateStocks: true,
+      definitions: {
+        slower: "x-adv",
+        faster: "x",
+        volume: "slow",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-worker-equal-fast",
+        title: ["Одинаковые заказы. Производительность того, кто закончил раньше", "Equal orders. Work rate of the worker who finishes earlier"],
+        category: ["Определение производительности", "Finding work rates"],
+        level: "Профильный",
+        setting: "work",
+        values: {"slow": "156", "adv": "1", "gap": "1"},
+        answer: "13",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        slow: ["item", "Объём медленного исполнителя", "Slower participant’s amount"],
+        fast: ["item", "Объём быстрого исполнителя", "Faster participant’s amount"],
+        adv: ["item/h", "Разность производительностей", "Difference in output rates"],
+        gap: ["h", "Разность времени", "Time difference"],
+      },
+      ask: ["item/h", "Производительность второго рабочего", "Output rate of the second worker"],
+      statement: [
+        "Второй рабочий изготавливает {slow}, а первый рабочий — {fast}. Первый рабочий работает быстрее на {adv} и заканчивает на {gap} раньше. {question}",
+        "Second worker handles {slow} and the first worker handles {fast}. The first worker works faster by {adv} and finishes {gap} earlier. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["slow/slower-volume/faster", "gap", "h"],
+      ],
+      environment: "work",
+      unit: "item",
+      extent: "slow+volume",
+      duration: "slow/slower",
+      runs: [
+        {"name": ["Второй рабочий", "Second worker"], "glyph": "worker", "start": "0", "stages": [["0", "slower"], ["slow/slower", "0"]]},
+        {"name": ["Первый рабочий", "First worker"], "glyph": "worker", "start": "0", "stages": [["0", "faster"], ["volume/faster", "0"]]},
+      ],
+      period: "hour",
+      separateStocks: true,
+      definitions: {
+        slower: "x",
+        faster: "x+adv",
+        volume: "fast",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-worker-different-slow",
+        title: ["Разные партии. Производительность более медленного рабочего", "Different batch sizes. Work rate of the slower worker"],
+        category: ["Сравнение заказов разного объёма", "Comparing orders of different sizes"],
+        level: "Профильный",
+        setting: "work",
+        values: {"slow": "110", "fast": "99", "adv": "1", "gap": "2"},
+        answer: "10",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        slow: ["item", "Объём медленного исполнителя", "Slower participant’s amount"],
+        fast: ["item", "Объём быстрого исполнителя", "Faster participant’s amount"],
+        adv: ["item/h", "Разность производительностей", "Difference in output rates"],
+        gap: ["h", "Разность времени", "Time difference"],
+      },
+      ask: ["item/h", "Производительность первого рабочего", "Output rate of the first worker"],
+      statement: [
+        "Второй рабочий изготавливает {slow}, а первый рабочий — {fast}. Первый рабочий работает быстрее на {adv} и заканчивает на {gap} раньше. {question}",
+        "Second worker handles {slow} and the first worker handles {fast}. The first worker works faster by {adv} and finishes {gap} earlier. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["slow/slower-volume/faster", "gap", "h"],
+      ],
+      environment: "work",
+      unit: "item",
+      extent: "slow+volume",
+      duration: "slow/slower",
+      runs: [
+        {"name": ["Второй рабочий", "Second worker"], "glyph": "worker", "start": "0", "stages": [["0", "slower"], ["slow/slower", "0"]]},
+        {"name": ["Первый рабочий", "First worker"], "glyph": "worker", "start": "0", "stages": [["0", "faster"], ["volume/faster", "0"]]},
+      ],
+      period: "hour",
+      separateStocks: true,
+      definitions: {
+        slower: "x-adv",
+        faster: "x",
+        volume: "fast",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-worker-different-fast",
+        title: ["Разные партии. Производительность более быстрого рабочего", "Different batch sizes. Work rate of the faster worker"],
+        category: ["Сравнение заказов разного объёма", "Comparing orders of different sizes"],
+        level: "Профильный",
+        setting: "work",
+        values: {"slow": "550", "fast": "475", "adv": "3", "gap": "6"},
+        answer: "25",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        slow: ["L", "Объём для первой трубы", "Volume for the first pipe"],
+        adv: ["L/min", "Разность расходов", "Flow difference"],
+        gap: ["min", "Разность времени", "Time difference"],
+      },
+      ask: ["L/min", "Расход первой трубы", "Flow rate of the first pipe"],
+      statement: [
+        "В независимых опытах обе трубы подают по {slow}. Вторая труба подаёт воду быстрее на {adv} и заканчивает на {gap} раньше. {question}",
+        "Each pipe delivers {slow} in separate trials. The second pipe works faster by {adv} and finishes {gap} earlier. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["slow/slower-volume/faster", "gap", "min"],
+      ],
+      environment: "tank",
+      unit: "L",
+      extent: "slow+volume",
+      duration: "slow/slower",
+      runs: [
+        {"name": ["Первая труба", "First pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "slower"], ["slow/slower", "0"]], "capacity": "slow"},
+        {"name": ["Вторая труба", "Second pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "faster"], ["volume/faster", "0"]], "capacity": "volume"},
+      ],
+      period: "minute",
+      separateStocks: true,
+      definitions: {
+        slower: "x",
+        faster: "x+adv",
+        volume: "slow",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-pipe-equal-slow-1",
+        title: ["Одинаковые ёмкости. Расход трубы, которая наполняет дольше", "Equal capacities. Flow rate of the pipe that takes longer"],
+        category: ["Определение расхода воды в трубах", "Finding pipe flow rates"],
+        level: "Профильный",
+        setting: "tank",
+        values: {"slow": "110", "adv": "1", "gap": "1"},
+        answer: "10",
+      },
+      {
+        id: "exercise-pipe-equal-slow-2",
+        title: ["Расход первой трубы по разнице времени наполнения бака", "First pipe’s flow rate from the difference in filling times"],
+        category: ["Определение расхода воды в трубах", "Finding pipe flow rates"],
+        level: "Базовый",
+        setting: "tank",
+        values: {"slow": "108", "adv": "3", "gap": "3"},
+        answer: "9",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        slow: ["L", "Объём для первой трубы", "Volume for the first pipe"],
+        adv: ["L/min", "Разность расходов", "Flow difference"],
+        gap: ["min", "Разность времени", "Time difference"],
+      },
+      ask: ["L/min", "Расход второй трубы", "Flow rate of the second pipe"],
+      statement: [
+        "В независимых опытах обе трубы подают по {slow}. Вторая труба подаёт воду быстрее на {adv} и заканчивает на {gap} раньше. {question}",
+        "Each pipe delivers {slow} in separate trials. The second pipe works faster by {adv} and finishes {gap} earlier. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["slow/slower-volume/faster", "gap", "min"],
+      ],
+      environment: "tank",
+      unit: "L",
+      extent: "slow+volume",
+      duration: "slow/slower",
+      runs: [
+        {"name": ["Первая труба", "First pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "slower"], ["slow/slower", "0"]], "capacity": "slow"},
+        {"name": ["Вторая труба", "Second pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "faster"], ["volume/faster", "0"]], "capacity": "volume"},
+      ],
+      period: "minute",
+      separateStocks: true,
+      definitions: {
+        slower: "x-adv",
+        faster: "x",
+        volume: "slow",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-pipe-equal-fast",
+        title: ["Одинаковые ёмкости. Расход трубы, которая наполняет быстрее", "Equal capacities. Flow rate of the pipe that fills faster"],
+        category: ["Определение расхода воды в трубах", "Finding pipe flow rates"],
+        level: "Профильный",
+        setting: "tank",
+        values: {"slow": "110", "adv": "1", "gap": "1"},
+        answer: "11",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        slow: ["L", "Объём для первой трубы", "Volume for the first pipe"],
+        fast: ["L", "Объём для второй трубы", "Volume for the second pipe"],
+        adv: ["L/min", "Разность расходов", "Flow difference"],
+        gap: ["min", "Разность времени", "Time difference"],
+      },
+      ask: ["L/min", "Расход первой трубы", "Flow rate of the first pipe"],
+      statement: [
+        "Первая труба подаёт {slow}, а вторая труба — {fast}. Вторая труба подаёт воду быстрее на {adv} и заканчивает на {gap} раньше. {question}",
+        "First pipe handles {slow} and the second pipe handles {fast}. The second pipe works faster by {adv} and finishes {gap} earlier. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["slow/slower-volume/faster", "gap", "min"],
+      ],
+      environment: "tank",
+      unit: "L",
+      extent: "slow+volume",
+      duration: "slow/slower",
+      runs: [
+        {"name": ["Первая труба", "First pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "slower"], ["slow/slower", "0"]], "capacity": "slow"},
+        {"name": ["Вторая труба", "Second pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "faster"], ["volume/faster", "0"]], "capacity": "volume"},
+      ],
+      period: "minute",
+      separateStocks: true,
+      definitions: {
+        slower: "x",
+        faster: "x+adv",
+        volume: "fast",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-pipe-different-slow-1",
+        title: ["Разные ёмкости. Расход трубы с меньшей подачей", "Different capacities. Flow rate of the pipe that supplies less per minute"],
+        category: ["Определение расхода воды в трубах", "Finding pipe flow rates"],
+        level: "Профильный",
+        setting: "tank",
+        values: {"slow": "110", "fast": "99", "adv": "1", "gap": "2"},
+        answer: "10",
+      },
+      {
+        id: "exercise-pipe-different-slow-2",
+        title: ["Две трубы наполняют резервуары разного объёма", "Two pipes fill tanks of different capacities"],
+        category: ["Определение расхода воды в трубах", "Finding pipe flow rates"],
+        level: "Базовый",
+        setting: "tank",
+        values: {"slow": "660", "fast": "570", "adv": "8", "gap": "11"},
+        answer: "22",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        slow: ["L", "Объём для первой трубы", "Volume for the first pipe"],
+        fast: ["L", "Объём для второй трубы", "Volume for the second pipe"],
+        adv: ["L/min", "Разность расходов", "Flow difference"],
+        gap: ["min", "Разность времени", "Time difference"],
+      },
+      ask: ["L/min", "Расход второй трубы", "Flow rate of the second pipe"],
+      statement: [
+        "Первая труба подаёт {slow}, а вторая труба — {fast}. Вторая труба подаёт воду быстрее на {adv} и заканчивает на {gap} раньше. {question}",
+        "First pipe handles {slow} and the second pipe handles {fast}. The second pipe works faster by {adv} and finishes {gap} earlier. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["slow/slower-volume/faster", "gap", "min"],
+      ],
+      environment: "tank",
+      unit: "L",
+      extent: "slow+volume",
+      duration: "slow/slower",
+      runs: [
+        {"name": ["Первая труба", "First pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "slower"], ["slow/slower", "0"]], "capacity": "slow"},
+        {"name": ["Вторая труба", "Second pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "faster"], ["volume/faster", "0"]], "capacity": "volume"},
+      ],
+      period: "minute",
+      separateStocks: true,
+      definitions: {
+        slower: "x-adv",
+        faster: "x",
+        volume: "fast",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-pipe-different-fast",
+        title: ["Разные ёмкости. Расход трубы с большей подачей", "Different capacities. Flow rate of the pipe that supplies more per minute"],
+        category: ["Определение расхода воды в трубах", "Finding pipe flow rates"],
+        level: "Профильный",
+        setting: "tank",
+        values: {"slow": "500", "fast": "375", "adv": "5", "gap": "10"},
+        answer: "25",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        joint: ["d", "Время совместной работы", "Joint completion time"],
+        one: ["d", "Время работы первого", "First work interval"],
+        two: ["d", "Время работы второго", "Second work interval"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["d", "Время работы первого по отдельности", "Time for the first worker alone"],
+      statement: [
+        "Вместе двое выполняют {job} за {joint}. Первый за {one} выполняет столько же, сколько второй за {two}. {question}",
+        "Two workers finish {job} together in {joint}. The first does as much in {one} as the second in {two}. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["x", "joint*(1+one/two)", "d"],
+      ],
+      environment: "work",
+      unit: "job",
+      extent: "job",
+      duration: "joint",
+      runs: [
+        {"name": ["Рабочий 1", "Worker 1"], "glyph": "worker", "start": "0", "stages": [["0", "job/x"]]},
+        {"name": ["Рабочий 2", "Worker 2"], "glyph": "worker", "start": "0", "stages": [["0", "job/x*one/two"]]},
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-equal-contributions-1",
+        title: ["Время работы по отдельности, если известны равные объёмы работы", "Working alone, given equal amounts of work"],
+        category: ["Совместная работа", "Working together"],
+        level: "Профильный",
+        setting: "work",
+        values: {"joint": "12", "one": "2", "two": "3", "job": "1"},
+        answer: "20",
+      },
+      {
+        id: "exercise-equal-contributions-2",
+        title: ["Когда рабочий закончит задание, если будет работать один?", "When does the worker finish the job when working alone?"],
+        category: ["Совместная работа", "Working together"],
+        level: "Базовый",
+        setting: "work",
+        values: {"joint": "2", "one": "1", "two": "2", "job": "1"},
+        answer: "3",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        solo: ["h", "Время работы в одиночку", "Solo completion time"],
+        delay: ["h", "Интервал между стартами", "Departure interval"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["h", "Время выполнения заказа от начала", "Elapsed time for the order"],
+      statement: [
+        "Каждому рабочему нужно {solo}, чтобы выполнить {job}. Второй присоединяется к первому через {delay} после начала работы. {question}",
+        "Each worker takes {solo} to finish {job} alone. The second joins the first after {delay}. {question}",
+      ],
+      topics: ["math:rates", "math:stages"],
+      equations: [
+        ["x", "(solo+delay)/2", "h"],
+      ],
+      environment: "work",
+      unit: "job",
+      extent: "job",
+      duration: "x",
+      runs: [
+        {"name": ["Рабочий 1", "Worker 1"], "glyph": "worker", "start": "0", "stages": [["0", "job/solo"]]},
+        {"name": ["Рабочий 2", "Worker 2"], "glyph": "worker", "start": "0", "stages": [["delay", "job/solo"]]},
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-staggered-workers",
+        title: ["Второй рабочий приступает к заказу позже", "The second worker joins the job later"],
+        category: ["Начало работы в разное время", "Starting work at different times"],
+        level: "Профильный",
+        setting: "work",
+        values: {"solo": "15", "delay": "3", "job": "1"},
+        answer: "9",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        A: ["h", "Первое время", "First completion time"],
+        B: ["h", "Второе время", "Second completion time"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["h", "Время совместной работы", "Time working all together"],
+      statement: [
+        "Два мастера выполняют один заказ ({job}). По отдельности им нужно {A}, {B} соответственно. {question}",
+        "Two workers complete an order ({job}). Working separately, they take {A}, {B}, respectively. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["x", "job/total", "h"],
+      ],
+      environment: "work",
+      unit: "job",
+      extent: "job",
+      duration: "x",
+      runs: [
+        {"name": ["Мастер 1", "Worker 1"], "glyph": "worker", "start": "0", "stages": [["0", "job/A"]]},
+        {"name": ["Мастер 2", "Worker 2"], "glyph": "worker", "start": "0", "stages": [["0", "job/B"]]},
+      ],
+      period: "hour",
+      definitions: {
+        total: "job/A+job/B",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-worker-solo-times-1",
+        title: ["За сколько времени два мастера выполнят заказ вместе?", "How long do two craftspeople take to finish an order together?"],
+        category: ["Совместная работа", "Working together"],
+        level: "Профильный",
+        setting: "work",
+        values: {"A": "12", "B": "6", "job": "1"},
+        answer: "4",
+      },
+      {
+        id: "exercise-worker-solo-times-2",
+        title: ["За сколько времени двое выполнят заказ вместе?", "How long do two workers take to complete the order together?"],
+        category: ["Совместная работа", "Working together"],
+        level: "Базовый",
+        setting: "work",
+        values: {"A": "6", "B": "3", "job": "1"},
+        answer: "2",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        A: ["min", "Первое время", "First completion time"],
+        B: ["min", "Второе время", "Second completion time"],
+        C: ["min", "Третье время", "Third completion time"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["min", "Время совместной работы", "Time working all together"],
+      statement: [
+        "Три насоса наполняют один бак ({job}). По отдельности им нужно {A}, {B} и {C} соответственно. {question}",
+        "Three pumps fill a tank ({job}). Working separately, they take {A}, {B} and {C}, respectively. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["x", "job/total", "min"],
+      ],
+      environment: "tank",
+      unit: "job",
+      extent: "job",
+      duration: "x",
+      runs: [
+        {"name": ["Насос 1", "Pump 1"], "glyph": "inlet", "start": "0", "stages": [["0", "job/A"]]},
+        {"name": ["Насос 2", "Pump 2"], "glyph": "inlet", "start": "0", "stages": [["0", "job/B"]]},
+        {"name": ["Насос 3", "Pump 3"], "glyph": "inlet", "start": "0", "stages": [["0", "job/C"]]},
+      ],
+      period: "minute",
+      definitions: {
+        total: "job/A+job/B+job/C",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-pump-solo-times-1",
+        title: ["Три насоса наполняют резервуар вместе", "Three pumps fill the tank together"],
+        category: ["Трубы и насосы по отдельности и вместе", "Pipes and pumps alone and together"],
+        level: "Профильный",
+        setting: "tank",
+        values: {"A": "20", "B": "30", "C": "60", "job": "1"},
+        answer: "10",
+      },
+      {
+        id: "exercise-pump-solo-times-2",
+        title: ["Три трубы наполняют бак вместе", "Three pipes fill a tank together"],
+        category: ["Трубы и насосы по отдельности и вместе", "Pipes and pumps alone and together"],
+        level: "Базовый",
+        setting: "tank",
+        values: {"A": "19", "B": "57", "C": "76", "job": "1"},
+        answer: "12",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        A: ["h", "Первое время", "First completion time"],
+        B: ["h", "Второе время", "Second completion time"],
+        C: ["h", "Третье время", "Third completion time"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["h", "Время совместной работы", "Time working all together"],
+      statement: [
+        "Для покраски забора объём работы принят за {job}. Игорь и Паша справляются за {A}, Паша и Володя — за {B}, Игорь и Володя — за {C}. {question}",
+        "Take the entire fence as {job}. Pairs 1–2, 2–3 and 1–3 finish in {A}, {B} and {C}, respectively. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["x", "job/total", "h"],
+      ],
+      environment: "work",
+      unit: "job",
+      extent: "job",
+      duration: "x",
+      runs: [
+        {"name": ["Мастер 1", "Worker 1"], "glyph": "worker", "start": "0", "stages": [["0", "total-job/B"]]},
+        {"name": ["Мастер 2", "Worker 2"], "glyph": "worker", "start": "0", "stages": [["0", "total-job/C"]]},
+        {"name": ["Мастер 3", "Worker 3"], "glyph": "worker", "start": "0", "stages": [["0", "total-job/A"]]},
+      ],
+      period: "hour",
+      definitions: {
+        total: "(job/A+job/B+job/C)/2",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-worker-pair-times-1",
+        title: ["За сколько времени трое ребят покрасят забор вместе?", "How long will three boys take to paint a fence together?"],
+        category: ["Совместная работа", "Working together"],
+        level: "Профильный",
+        setting: "work",
+        values: {"A": "9", "B": "12", "C": "18", "job": "1"},
+        answer: "8",
+      },
+      {
+        id: "exercise-worker-pair-times-2",
+        title: ["Трое работают вместе. Известно время работы каждой пары", "Three workers work together. The time for each pair is known"],
+        category: ["Совместная работа", "Working together"],
+        level: "Базовый",
+        setting: "work",
+        values: {"A": "24", "B": "28", "C": "56", "job": "1"},
+        answer: "21",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        A: ["min", "Первое время", "First completion time"],
+        B: ["min", "Второе время", "Second completion time"],
+        C: ["min", "Третье время", "Third completion time"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["min", "Время совместной работы", "Time working all together"],
+      statement: [
+        "Для заполнения бассейна объём работы принят за {job}. Первый и второй насосы справляются за {A}, второй и третий — за {B}, первый и третий — за {C}. {question}",
+        "Take the entire pool as {job}. Pairs 1–2, 2–3 and 1–3 finish in {A}, {B} and {C}, respectively. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["x", "job/total", "min"],
+      ],
+      environment: "tank",
+      unit: "job",
+      extent: "job",
+      duration: "x",
+      runs: [
+        {"name": ["Насос 1", "Pump 1"], "glyph": "inlet", "start": "0", "stages": [["0", "total-job/B"]]},
+        {"name": ["Насос 2", "Pump 2"], "glyph": "inlet", "start": "0", "stages": [["0", "total-job/C"]]},
+        {"name": ["Насос 3", "Pump 3"], "glyph": "inlet", "start": "0", "stages": [["0", "total-job/A"]]},
+      ],
+      period: "minute",
+      definitions: {
+        total: "(job/A+job/B+job/C)/2",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-pump-pair-times-1",
+        title: ["Три насоса наполняют бассейн. Известно время каждой пары", "Three pumps fill a pool. The time for each pair is known"],
+        category: ["Трубы и насосы по отдельности и вместе", "Pipes and pumps alone and together"],
+        level: "Профильный",
+        setting: "tank",
+        values: {"A": "9", "B": "14", "C": "18", "job": "1"},
+        answer: "8.4",
+      },
+      {
+        id: "exercise-pump-pair-times-2",
+        title: ["Три насоса у бассейна", "Three pumps at a swimming pool"],
+        category: ["Трубы и насосы по отдельности и вместе", "Pipes and pumps alone and together"],
+        level: "Базовый",
+        setting: "tank",
+        values: {"A": "9", "B": "12", "C": "18", "job": "1"},
+        answer: "8",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        joint: ["min", "Время вместе", "Joint time"],
+        solo: ["min", "Время по отдельности", "Solo time"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["min", "Время работы Даши по отдельности", "Time for dasha alone"],
+      statement: [
+        "Даша с Машей пропалывают грядку ({job}) за {joint}, а Маша одна за {solo}. {question}",
+        "Dasha and Masha weed a garden bed ({job}) in {joint}. Masha alone takes {solo}. {question}",
+      ],
+      topics: ["math:comparison", "math:rates"],
+      equations: [
+        ["1/x", "1/joint-1/solo", "1/min"],
+      ],
+      environment: "work",
+      unit: "job",
+      extent: "job",
+      duration: "joint",
+      runs: [
+        {"name": ["Даша", "Dasha"], "glyph": "worker", "start": "0", "stages": [["0", "job/x"]]},
+        {"name": ["Маша", "Masha"], "glyph": "worker", "start": "0", "stages": [["0", "job/solo"]]},
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-garden-bed",
+        title: ["За сколько времени Даша прополет грядку сама?", "How long does Dasha take to weed the garden bed alone?"],
+        category: ["Совместная работа", "Working together"],
+        level: "Профильный",
+        setting: "work",
+        values: {"joint": "12", "solo": "20", "job": "1"},
+        answer: "30",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        joint: ["h", "Время вместе", "Joint time"],
+        solo: ["h", "Время по отдельности", "Solo time"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["h", "Время работы второй трубы по отдельности", "Time for second pipe alone"],
+      statement: [
+        "Две трубы вместе наполняют бассейн ({job}) за {joint}. Первой трубе одной требуется {solo}. {question}",
+        "Two pipes fill a pool ({job}) together in {joint}. The first pipe alone takes {solo}. {question}",
+      ],
+      topics: ["math:comparison", "math:rates"],
+      equations: [
+        ["1/x", "1/joint-1/solo", "1/h"],
+      ],
+      environment: "tank",
+      unit: "job",
+      extent: "job",
+      duration: "joint",
+      runs: [
+        {"name": ["Вторая труба", "Second pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "job/x"]]},
+        {"name": ["Первая труба", "First pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "job/solo"]]},
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-pool-second-pipe",
+        title: ["За сколько времени вторая труба наполнит бак одна?", "How long does the second pipe take to fill the tank on its own?"],
+        category: ["Трубы и насосы по отдельности и вместе", "Pipes and pumps alone and together"],
+        level: "Профильный",
+        setting: "tank",
+        values: {"joint": "18/5", "solo": "6", "job": "1"},
+        answer: "9",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        joint: ["min", "Время вместе", "Joint time"],
+        gap: ["min", "Разность времени", "Time difference"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["min", "Время работы по отдельности — вторая труба", "Solo time for the second pipe"],
+      statement: [
+        "Две трубы вместе наполняют бак ({job}) за {joint}. Вторая труба справляется с этой задачей на {gap} быстрее, чем первая труба. {question}",
+        "Together the two devices fill a tank ({job}) in {joint}. The second pipe alone takes {gap} less than the first pipe. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["1/x+1/(x+gap)", "1/joint", "1/min"],
+      ],
+      environment: "tank",
+      unit: "job",
+      extent: "job",
+      duration: "joint",
+      runs: [
+        {"name": ["Вторая труба", "Second pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "job/x"]]},
+        {"name": ["Первая труба", "First pipe"], "glyph": "inlet", "start": "0", "stages": [["0", "job/(x+gap)"]]},
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-pool-solo",
+        title: ["Две трубы наполняют бак по отдельности и вместе", "Two pipes fill a tank on their own and together"],
+        category: ["Трубы и насосы по отдельности и вместе", "Pipes and pumps alone and together"],
+        level: "Профильный",
+        setting: "tank",
+        values: {"joint": "4", "gap": "6", "job": "1"},
+        answer: "6",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        joint: ["min", "Время вместе", "Joint time"],
+        gap: ["min", "Разность времени", "Time difference"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["min", "Время работы по отдельности — второй фильтр", "Solo time for the second filter"],
+      statement: [
+        "Два фильтра вместе очищают цистерну ({job}) за {joint}. Второй фильтр справляется с этой задачей на {gap} быстрее, чем первый фильтр. {question}",
+        "Together the two devices clean a tank of water ({job}) in {joint}. The second filter alone takes {gap} less than the first filter. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["1/x+1/(x+gap)", "1/joint", "1/min"],
+      ],
+      environment: "tank",
+      unit: "job",
+      extent: "job",
+      duration: "joint",
+      runs: [
+        {"name": ["Второй фильтр", "Second filter"], "glyph": "inlet", "start": "0", "stages": [["0", "job/x"]]},
+        {"name": ["Первый фильтр", "First filter"], "glyph": "inlet", "start": "0", "stages": [["0", "job/(x+gap)"]]},
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-tank-filters",
+        title: ["Сколько времени займёт очистка одним фильтром?", "How long does cleaning take with one filter?"],
+        category: ["Совместная работа", "Working together"],
+        level: "Профильный",
+        setting: "work",
+        values: {"joint": "30", "gap": "25", "job": "1"},
+        answer: "50",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        joint: ["min", "Время вместе", "Joint time"],
+        gap: ["min", "Разность времени", "Time difference"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["min", "Время работы по отдельности — первый принтер", "Solo time for the first printer"],
+      statement: [
+        "Два принтера вместе расходуют пачку бумаги ({job}) за {joint}. Первый принтер справляется с этой задачей на {gap} быстрее, чем второй принтер. {question}",
+        "Together the two devices use a pack of paper ({job}) in {joint}. The first printer alone takes {gap} less than the second printer. {question}",
+      ],
+      topics: ["math:rates", "math:comparison"],
+      equations: [
+        ["1/x+1/(x+gap)", "1/joint", "1/min"],
+      ],
+      environment: "work",
+      unit: "job",
+      extent: "job",
+      duration: "joint",
+      runs: [
+        {"name": ["Первый принтер", "First printer"], "glyph": "worker", "start": "0", "stages": [["0", "job/x"]]},
+        {"name": ["Второй принтер", "Second printer"], "glyph": "worker", "start": "0", "stages": [["0", "job/(x+gap)"]]},
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-printer-paper",
+        title: ["Два принтера расходуют пачку бумаги", "Two printers use up a pack of paper"],
+        category: ["Совместная работа", "Working together"],
+        level: "Профильный",
+        setting: "work",
+        values: {"joint": "12", "gap": "10", "job": "1"},
+        answer: "20",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        sample: ["L", "Объём пробы", "Sample volume"],
+        one: ["min", "Время первого насоса", "First pump time"],
+        two: ["min", "Время второго насоса", "Second pump time"],
+        target: ["L", "Общий объём", "Target volume"],
+      },
+      ask: ["min", "Время перекачки вместе", "Joint pumping time"],
+      statement: [
+        "Первый насос перекачивает {sample} за {one}, второй — тот же объём за {two}. Вместе им нужно перекачать {target}. {question}",
+        "One pump moves {sample} in {one}. The other moves the same volume in {two}. Together they must pump {target}. {question}",
+      ],
+      topics: ["math:rates"],
+      equations: [
+        ["x", "target/(sample/one+sample/two)", "min"],
+      ],
+      environment: "tank",
+      unit: "L",
+      extent: "target",
+      duration: "x",
+      runs: [
+        {"name": ["Первый насос", "First pump"], "glyph": "inlet", "start": "0", "stages": [["0", "sample/one"]]},
+        {"name": ["Второй насос", "Second pump"], "glyph": "inlet", "start": "0", "stages": [["0", "sample/two"]]},
+      ],
+      period: "minute",
+    },
+    entries: [
+      {
+        id: "exercise-garden-pumps",
+        title: ["Два насоса перекачивают воду вместе", "Two pumps transfer a volume of water together"],
+        category: ["Трубы и насосы по отдельности и вместе", "Pipes and pumps alone and together"],
+        level: "Профильный",
+        setting: "tank",
+        values: {"sample": "5", "one": "2", "two": "3", "target": "25"},
+        answer: "6",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        a: ["item/h", "Темп Пети", "Petya’s rate"],
+        b: ["item/h", "Темп Вани", "Vanya’s rate"],
+        mins: ["min", "Интервал времени", "Time interval"],
+      },
+      ask: ["item", "Число вопросов в тесте", "Number of questions"],
+      statement: [
+        "Петя и Ваня одновременно приступили к одинаковым тестам. Их темпы равны {a} и {b}. Петя завершил свой тест на {mins} позже. {question}",
+        "Petya and Vanya start identical tests together, answering at {a} and {b}, respectively. Petya finishes {mins} later. {question}",
+      ],
+      topics: ["math:rates"],
+      equations: [
+        ["x/a-x/b", "mins", "min"],
+      ],
+      environment: "work",
+      unit: "item",
+      extent: "x",
+      duration: "x/a",
+      runs: [
+        {"name": ["Петя", "Petya"], "glyph": "worker", "start": "0", "stages": [["0", "a"], ["x/a", "0"]]},
+        {"name": ["Ваня", "Vanya"], "glyph": "worker", "start": "0", "stages": [["0", "b"], ["x/b", "0"]]},
+      ],
+      separateStocks: true,
+    },
+    entries: [
+      {
+        id: "exercise-test-questions",
+        title: ["Сколько вопросов было в тесте?", "How many questions were on the test?"],
+        category: ["Объём работы по времени и производительности", "Amount of work from time and work rates"],
+        level: "Профильный",
+        setting: "work",
+        values: {"a": "8", "b": "9", "mins": "20"},
+        answer: "24",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        area: ["m²", "Площадь укладки", "Area to tile"],
+        gain: ["m²/d", "Прибавка выработки", "Daily output increase"],
+        days: ["d", "Выигрыш во времени", "Time saved"],
+      },
+      ask: ["m²/d", "Плановая выработка за сутки", "Planned daily output"],
+      statement: [
+        "Мастер планирует уложить {area} плитки. Если увеличить дневную выработку на {gain}, то укладка закончится на {days} раньше. {question}",
+        "A tiler plans to lay {area}. Raising daily output by {gain} would finish the job {days} earlier. {question}",
+      ],
+      topics: ["math:rates"],
+      equations: [
+        ["area/x-area/(x+gain)", "days", "d"],
+      ],
+      environment: "work",
+      unit: "m²",
+      extent: "area",
+      duration: "area/x",
+      runs: [
+        {"name": ["Рабочий 1", "Worker 1"], "glyph": "worker", "start": "0", "stages": [["0", "x"]]},
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-tiling",
+        title: ["С какой скоростью планировали вести укладку?", "What was the planned installation rate?"],
+        category: ["Определение производительности", "Finding work rates"],
+        level: "Профильный",
+        setting: "work",
+        values: {"area": "175", "gain": "10", "days": "2"},
+        answer: "25",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        one: ["person", "Первая бригада", "First team size"],
+        two: ["person", "Вторая бригада", "Second team size"],
+        move: ["person", "Перешедшие рабочие", "Workers transferred"],
+        when: ["d", "Время до перехода", "Time before transfer"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["d", "Полное время выполнения заказов", "Total time for the orders"],
+      statement: [
+        "Две бригады из {one} и {two} одновременно начинают одинаковые заказы по {job}. Работники одинаковой квалификации. Через {when} из второй бригады в первую переходят {move}. Обе заканчивают одновременно. {question}",
+        "Two teams of {one} and {two} start identical orders of {job} together. Output per worker is the same. After {when}, {move} move from team two to team one. Both orders finish together. {question}",
+      ],
+      topics: ["math:rates", "math:stages"],
+      equations: [
+        ["one*x+move*(x-when)", "two*x-move*(x-when)", "person*d"],
+      ],
+      environment: "work",
+      unit: "job",
+      extent: "job",
+      duration: "x",
+      runs: [
+        {"name": ["Рабочий 1", "Worker 1"], "glyph": "worker", "start": "0", "stages": [["0", "one*rate"], ["when", "(one+move)*rate"]]},
+        {"name": ["Рабочий 2", "Worker 2"], "glyph": "worker", "start": "0", "stages": [["0", "two*rate"], ["when", "(two-move)*rate"]]},
+      ],
+      separateStocks: true,
+      definitions: {
+        rate: "job/(one*x+move*(x-when))",
+      },
+    },
+    entries: [
+      {
+        id: "exercise-team-transfer",
+        title: ["Часть рабочих переходит в другую бригаду", "Some workers switch teams"],
+        category: ["Перераспределение работы", "Reassigning work"],
+        level: "Профильный",
+        setting: "work",
+        values: {"one": "16", "two": "25", "move": "8", "when": "7", "job": "1"},
+        answer: "16",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        count: ["item", "Число задач в наборе", "Set size"],
+        target: ["item", "Индивидуальный набор", "Individual set size"],
+        adv: ["item/h", "Разность темпов", "Rate difference"],
+        gap: ["h", "Разность времени", "Time difference"],
+      },
+      ask: ["h", "Время Гоши на индивидуальный набор", "Time for Gosha’s individual set"],
+      statement: [
+        "Вова и Гоша решают целое число задач в час. Вова решает за час на {adv} больше. Вдвоём они решают набор из {count} на {gap} быстрее, чем один Вова. Сколько времени понадобится Гоше на {target}? {question}",
+        "Vova and Gosha each solve a whole number of problems per hour. Vova’s rate exceeds Gosha’s by {adv}. Together they finish a set of {count} in {gap} less than Vova alone. Gosha’s individual set has {target}. {question}",
+      ],
+      topics: ["math:rates"],
+      equations: [
+        ["count/(r+adv)-count/(2*r+adv)", "gap", "h"],
+        ["r*x", "target", "item"],
+      ],
+      environment: "work",
+      unit: "item",
+      extent: "target",
+      duration: "x",
+      runs: [
+        {"name": ["Гоша", "Gosha"], "glyph": "worker", "start": "0", "stages": [["0", "r"]]},
+      ],
+      illustration: {
+        r: [["item/h", "Число задач Гоши за час", "Gosha’s hourly output"], "10"],
+      },
+    },
+    entries: [
+      {
+        id: "exercise-gosha-problems",
+        title: ["За сколько времени Гоша решит задачи сам?", "How long will Gosha take to solve the problems on his own?"],
+        category: ["Совместная работа", "Working together"],
+        level: "Профильный",
+        setting: "work",
+        values: {"count": "33", "target": "20", "adv": "2", "gap": "5/4"},
+        answer: "2",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        one: ["h", "Время ученика", "Apprentice’s solo time"],
+        two: ["h", "Время токаря", "Turner’s solo time"],
+        ratio: ["1", "Отношение объёмов", "Output ratio"],
+        job: ["job", "Вся работа", "Whole job"],
+      },
+      ask: ["h", "Время до начала работы токаря", "Delay before the turner starts"],
+      statement: [
+        "Ученик выполняет {job} за {one}, токарь — за {two}. Ученик начинает первым, затем они заканчивают вместе. Ученик должен сделать в {ratio} раза больше деталей, чем токарь. {question}",
+        "An apprentice takes {one} for {job}, a turner takes {two}. The apprentice starts first, then both finish together. The apprentice must produce {ratio} times the turner’s output. {question}",
+      ],
+      topics: ["math:rates", "math:stages"],
+      equations: [
+        ["x", "(one*ratio-two)/(ratio+1)", "h"],
+      ],
+      environment: "work",
+      unit: "job",
+      extent: "job",
+      duration: "one*ratio/(ratio+1)",
+      runs: [
+        {"name": ["Ученик", "Apprentice"], "glyph": "worker", "start": "0", "stages": [["0", "job/one"]]},
+        {"name": ["Токарь", "Turner"], "glyph": "worker", "start": "0", "stages": [["x", "job/two"]]},
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-apprentice",
+        title: ["Когда второй рабочий должен присоединиться к первому?", "When should the second worker join the first?"],
+        category: ["Начало работы в разное время", "Starting work at different times"],
+        level: "Профильный",
+        setting: "work",
+        values: {"one": "18", "two": "12", "ratio": "2", "job": "1"},
+        answer: "8",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        total: ["item", "Число печений", "Number of cookies"],
+        ratio: ["1", "Отношение объёмов", "Output ratio"],
+      },
+      ask: ["item", "Число печений Медведя", "Cookies eaten by Bear"],
+      statement: [
+        "Маша и Медведь съели {total} печенья и банку варенья. Начали и закончили вместе. Сначала Маша ела варенье, Медведь — печенье, потом поменялись. Медведь ест каждый продукт в {ratio} раза быстрее Маши. Варенье разделилось поровну. {question}",
+        "Masha and Bear eat {total} cookies and a jar of jam, starting and finishing together. Masha starts on jam, Bear on cookies, then they swap. Bear eats either food {ratio} times as fast as Masha. Each eats half the jam. {question}",
+      ],
+      topics: ["math:rates", "math:stages"],
+      equations: [
+        ["x", "(total-x)*ratio*ratio", "item"],
+      ],
+      environment: "work",
+      unit: "item",
+      extent: "total",
+      duration: "elapsed+elapsed/ratio",
+      runs: [
+        {"name": ["Медведь", "Bear"], "glyph": "worker", "start": "0", "stages": [["0", "x/elapsed"], ["elapsed", "0"]]},
+        {"name": ["Маша", "Masha"], "glyph": "worker", "start": "0", "stages": [["elapsed", "(total-x)/(elapsed/ratio)"]]},
+      ],
+      illustration: {
+        elapsed: [["h", "Время для построения", "Illustrative duration"], "2"],
+      },
+    },
+    entries: [
+      {
+        id: "exercise-bear-cookies",
+        title: ["Сколько печений съел Медведь?", "How many cookies did Bear eat?"],
+        category: ["Перераспределение работы", "Reassigning work"],
+        level: "Базовый",
+        setting: "work",
+        values: {"total": "120", "ratio": "3"},
+        answer: "108",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        AB: ["km", "Расстояние AB", "Distance AB"],
+        AC: ["km", "Расстояние AC", "Distance AC"],
+        CD: ["km", "Расстояние CD", "Distance CD"],
+        DA: ["km", "Расстояние DA", "Distance DA"],
+      },
+      ask: ["km", "Кратчайший путь от B до C", "Shortest road distance from B to C"],
+      statement: [
+        "На кольцевой дороге четыре заправки. Кратчайшие расстояния между ними вдоль кольца равны AB — {AB}, AC — {AC}, CD — {CD}, DA — {DA}. {question}",
+        "Four petrol stations lie on a ring road. The shortest distances along it are AB = {AB}, AC = {AC}, CD = {CD} and DA = {DA}. {question}",
+      ],
+      topics: ["math:cycle", "math:route"],
+      equations: [
+        ["2*AB", "AC+CD+DA", "km"],
+        ["x", "AB-AC", "km"],
+      ],
+      environment: "ring",
+      unit: "km",
+      extent: "AC+CD+DA",
+      duration: "60",
+      runs: [
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-petrol-stations",
+        title: ["Расстояние между заправками на кольцевой дороге", "Distance between petrol stations on a circular road"],
+        category: ["Расстояния на кольцевой дороге", "Distances along a circular road"],
+        level: "Базовый",
+        setting: "ring",
+        values: {"AB": "50", "AC": "40", "CD": "25", "DA": "35"},
+        answer: "10",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        n: ["1", "Число прыжков", "Number of jumps"],
+      },
+      ask: ["1", "Число возможных конечных точек", "Number of possible endpoints"],
+      statement: [
+        "Кузнечик начинает в нуле. За один прыжок он перемещается ровно на один единичный отрезок влево или вправо. Всего прыжков {n}. {question}",
+        "A grasshopper starts at zero and jumps one unit left or right each time. It makes exactly {n} jumps. {question}",
+      ],
+      topics: ["math:stages"],
+      equations: [
+        ["x", "n+1", "1"],
+      ],
+      environment: "road",
+      unit: "unit",
+      extent: "6",
+      duration: "6",
+      runs: [
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-grasshopper",
+        title: ["В скольких точках может оказаться кузнечик за шесть прыжков?", "How many points can a grasshopper reach in six jumps?"],
+        category: ["Движение по координатной прямой", "Moving on a number line"],
+        level: "Базовый",
+        values: {"n": "6"},
+        answer: "7",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        height: ["m", "Высота дерева", "Tree height"],
+        up: ["m", "Подъём за день", "Daytime climb"],
+        down: ["m", "Спуск за ночь", "Nighttime descent"],
+      },
+      ask: ["1", "День достижения вершины", "Day of reaching the top"],
+      statement: [
+        "Улитка начинает у основания дерева высотой {height}. Днём она поднимается на {up}, за ночь опускается на {down}. Достигнув вершины, она останавливается. {question}",
+        "A snail starts at the foot of a tree of height {height}. It climbs {up} each day and slips {down} each night. It stops on first reaching the top. {question}",
+      ],
+      topics: ["math:stages"],
+      equations: [
+      ],
+      environment: "road",
+      unit: "m",
+      extent: "height",
+      duration: "11520",
+      runs: [
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-snail",
+        title: ["Когда улитка доберётся до вершины дерева?", "When does the snail reach the top of the tree?"],
+        category: ["Повторяющиеся этапы движения", "Repeating stages of motion"],
+        level: "Базовый",
+        values: {"height": "10", "up": "3", "down": "2"},
+        answer: "8",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        acc: ["km/h/h", "Ускорение", "Acceleration"],
+        v: ["km/h", "Известная скорость", "Known speed"],
+      },
+      ask: ["km", "Путь к моменту достижения указанной скорости", "Distance to reach the stated speed"],
+      statement: [
+        "Автомобиль разгоняется из состояния покоя с постоянным ускорением {acc}. Скорость связана с путём формулой v = √(2as). К концу разгона скорость достигла {v}. {question}",
+        "A car accelerates from rest at {acc}. Speed and distance satisfy v = √(2as). Its final speed is {v}. {question}",
+      ],
+      topics: ["math:inference"],
+      equations: [
+        ["x", "v*v/(2*acc)", "km"],
+      ],
+      environment: "road",
+      unit: "km/h",
+      extent: "v",
+      duration: "v/acc",
+      runs: [
+        {"name": ["Скорость автомобиля", "Car speed"], "glyph": "marker", "start": "0", "stages": [["0", "acc"]]},
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-acceleration-distance",
+        title: ["Путь при разгоне по заданной формуле", "Distance travelled during acceleration"],
+        category: ["Изменение скорости на дороге", "Changing speeds on a road"],
+        level: "Профильный",
+        setting: "road",
+        values: {"acc": "9000", "v": "120"},
+        answer: "0.8",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+        initial: ["m/s", "Начальная скорость", "Initial speed"],
+        brake: ["m/s/s", "Модуль ускорения", "Deceleration"],
+        metres: ["m", "Тормозной путь", "Distance under braking"],
+      },
+      ask: ["s", "Время от начала торможения", "Elapsed braking time"],
+      statement: [
+        "С начальной скорости {initial} машина равномерно тормозит с ускорением по модулю {brake}. До остановки путь задаётся формулой s = v₀t − at²/2. К искомому моменту машина проехала {metres}. {question}",
+        "A car brakes from {initial} with constant deceleration {brake}. Until it stops, s = v₀t − at²/2. At the requested instant it has travelled {metres}. {question}",
+      ],
+      topics: ["math:inference"],
+      equations: [
+        ["metres", "(initial+remaining)*x/2", "m"],
+        ["remaining", "initial-brake*x", "m/s"],
+      ],
+      environment: "road",
+      unit: "m/s",
+      extent: "initial",
+      duration: "initial/brake",
+      runs: [
+        {"name": ["Скорость автомобиля", "Car speed"], "glyph": "marker", "start": "initial", "stages": [["0", "-brake"]]},
+      ],
+      illustration: {
+        remaining: [["m/s", "Скорость в искомый момент", "Speed at the requested instant"], "6"],
+      },
+    },
+    entries: [
+      {
+        id: "exercise-braking-time",
+        title: ["Время прохождения 90 м после начала торможения", "Time to travel 90 m after braking begins"],
+        category: ["Изменение скорости на дороге", "Changing speeds on a road"],
+        level: "Профильный",
+        setting: "road",
+        values: {"initial": "24", "brake": "3", "metres": "90"},
+        answer: "6",
+      },
+    ],
+  },
+  {
+    model: {
+      givens: {
+      },
+      ask: ["1", "Последовательность цифр", "Sequence of digits"],
+      statement: [
+        "График показывает скорость машины в зависимости от времени. {question}",
+        "The graph shows the car’s speed over time. {question}",
+      ],
+      topics: ["math:stages"],
+      equations: [
+      ],
+      environment: "road",
+      unit: "km/h",
+      extent: "100",
+      duration: "300",
+      runs: [
+      ],
+    },
+    entries: [
+      {
+        id: "exercise-speed-chart",
+        title: ["Движение автомобиля по графику скорости", "A car’s journey on a speed graph"],
+        category: ["Чтение графика скорости", "Reading a speed graph"],
+        level: "Базовый",
+        setting: "road",
+        values: {},
+        answer: "1342",
+      },
+    ],
+  },
+]

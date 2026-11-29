@@ -1,3 +1,4 @@
+import { exercises } from '../exercises'
 import { additionalCases } from './additionalCases'
 import { fipiExamples } from './fipi'
 import { practiceProblems } from './rows'
@@ -12,4 +13,4 @@ const familyLessons = practiceProblems.map(row => {
 })
 
 export const practiceLessons = [...familyLessons, ...additionalCases.map(entry => entry.build())]
-export const sourceLessons = fipiExamples.map(example => example.build())
+export const sourceLessons = [...fipiExamples.map(example => example.build()), ...exercises.map(e => e.lesson)]

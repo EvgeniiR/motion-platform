@@ -11,7 +11,6 @@ const ref = (param: string): Scalar => ({param})
 const race: AuthoredCase = {
   id:'ring-finish-gap', title:'Две команды на велодроме', family:'Обгон на круг и разность времён финиша',
   level:'profile', topics:['math:cycle','math:pursuit','math:inference'],
-  sourceIds:['reshu-profile-323856','reshu-basic-324153'],
   statementTemplate:'Две команды одновременно выехали с одной линии велодрома и ехали в одном направлении с постоянными скоростями. Длина круга — {lap}, число кругов для каждой команды — {laps}. Впервые синяя команда опередила зелёную на целый круг через {overtake} после старта. Зелёная команда финишировала на {gap} позже синей. {question}',
   expected:{value:'24', unit:'km/h'},
   build(): Lesson {
@@ -54,7 +53,7 @@ const race: AuthoredCase = {
 
 const repeated: AuthoredCase = {
   id:'road-repeated-inspection', title:'Инспекционная тележка', family:'Первое достижение цели при повторении этапов',
-  level:'basic', topics:['math:stages','math:route'], sourceIds:['reshu-basic-506136'],
+  level:'basic', topics:['math:stages','math:route'],
   statementTemplate:'Тележка проверяет шов на прямом участке. От начала шва до сигнальной метки {target}. В каждом цикле тележка едет вперёд {forwardTime} со скоростью {forwardRate}, затем отъезжает назад {returnTime} со скоростью {returnRate}. При первом касании метки тележка сразу останавливается. {question}',
   expected:{value:'4',unit:''},
   build(): Lesson {

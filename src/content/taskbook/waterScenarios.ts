@@ -7,7 +7,7 @@ const speed = 'km/h'
 
 const seasons: AuthoredCase = {
   id:'river-seasonal-speed-ratios', title:'Один катер в два сезона', family:'Течение в разные сезоны',
-  level:'profile', topics:['math:current', 'math:inference'], sourceIds:['reshu-profile-500253'],
+  level:'profile', topics:['math:current', 'math:inference'],
   expected:{value:'6', unit:speed},
   statementTemplate:'Катер испытали на одной реке весной и летом. Его скорость в стоячей воде в обоих опытах одинакова. Отношение скорости по течению к скорости против течения весной равно {springRatio}, а летом — {summerRatio}. К лету скорость течения уменьшилась на {drop}. {question}',
   build() {
@@ -36,7 +36,7 @@ const seasons: AuthoredCase = {
 
 const cargo: AuthoredCase = {
   id:'sea-cargo-overtaking', title:'Просвет между сухогрузами', family:'Полный обгон судов',
-  level:'profile', topics:['math:pursuit','math:passage','math:gap'], sourceIds:['reshu-profile-99610'],
+  level:'profile', topics:['math:pursuit','math:passage','math:gap'],
   expected:{value:'4.8', unit:speed},
   statementTemplate:'Сухогрузы «Маяк» и «Волна» идут параллельно в одном направлении. Длина «Маяка» — {leadLength}, длина «Волны» — {fastLength}. Сначала нос «Волны» находится на {before} позади кормы «Маяка». Через {elapsed} корма «Волны» уже на {after} впереди носа «Маяка». {question}',
   build() {

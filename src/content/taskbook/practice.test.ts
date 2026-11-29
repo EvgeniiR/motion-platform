@@ -13,7 +13,7 @@ import { catalog } from '../catalog'
 import { documentForIndependentCopy } from '../builtinLocale'
 import { mathTopicsFor } from '../catalogTopics'
 import { resolveStatement } from '../statementBindings'
-import { bankProblems, builtinDocument, taskbookMetadataFor } from '../taskbookMetadata'
+import { builtinDocument, taskbookMetadataFor } from '../taskbookMetadata'
 import { practiceProblems } from './rows'
 import { additionalCases } from './additionalCases'
 
@@ -25,7 +25,7 @@ describe('the authored exam practice collection', () => {
     expect(illustrationIssues(lesson, compileScene(lesson))).toEqual([])
     expect(isOriginalBuiltin(doc, catalog)).toBe(true)
     expect(mathTopicsFor(row.id).length).toBeGreaterThan(0)
-    expect(taskbookMetadataFor(row.id)?.source.url).toMatch(/^https:\/\//u)
+    expect(taskbookMetadataFor(row.id)?.family).toBeTruthy()
 
     const solution = solve(lesson)
     expect(solution.status).toBe('solved')
@@ -73,24 +73,6 @@ describe('the authored exam practice collection', () => {
     const independent = variantBasis({lesson:tank})
     delete tank.scene.independentStocks
     expect(variantBasis({lesson:tank})).not.toBe(independent)
-  })
-
-  it('keeps source links disambiguated and every related practice link usable', () => {
-    expect(bankProblems.length).toBeGreaterThanOrEqual(100)
-    expect(new Set(bankProblems.map(row => row.id)).size).toBe(bankProblems.length)
-    for (const extra of additionalCases) {
-      expect(extra.sourceIds.length).toBeGreaterThan(0)
-      for (const id of extra.sourceIds) {
-        const row = bankProblems.find(item => item.id === id)
-        expect(row?.relatedLessonId).toBe(extra.id)
-        expect(row?.exactLessonId).not.toBe(extra.id)
-      }
-    }
-    for (const row of bankProblems) {
-      expect(new URL(row.url).protocol).toBe('https:')
-      if (row.relatedLessonId) expect(catalog.some(item => item.id === row.relatedLessonId)).toBe(true)
-      if (row.official) expect(row.publisher).toBe('ФИПИ')
-    }
   })
 
   it.each([

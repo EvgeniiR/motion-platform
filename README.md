@@ -4,11 +4,9 @@ Motion Platform is a classroom sandbox and problem book for school mathematics l
 motion and work rates. A teacher prepares scenes on a PC. During a lesson, teachers and students use
 a PC or interactive whiteboard to change givens, explore the process and record their own solution.
 
-In **Библиотека → Готовые задачи**, choose from 27 classroom lessons, 155 original exam-practice
-problems and 12 models based on examples in FIPI’s guides. The **ФИПИ и «Решу ЕГЭ»** tab lists
-121 publisher exercises. **Открыть задачу** opens an interactive lesson for the 12 exercises with
-a verified model of the original problem. For the other 109 exercises it opens the problem on
-the publisher’s site.
+In **Библиотека → Готовые задачи**, choose from 303 interactive classroom problems.
+Search by title or condition, or filter by topic, setting and difficulty. Each card opens
+the problem on the platform with its own givens, question and editable scene.
 
 Open a built-in lesson or create a scene with your own participants, landmarks, stage rules and
 question. Edit route landmarks in the scene or enter exact coordinates. Linked settings show

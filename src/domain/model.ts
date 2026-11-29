@@ -81,6 +81,7 @@ export interface Scene {
   initialStock?: Scalar
 }
 export type Question =
+  | {kind: 'speedProfile'; actorId: string}
   | {kind: 'graphSpeed'; actorId: string; stageId: string}
   | ({kind: 'averageSpeed'; actorId: string; fromMinutes: Scalar} & ({toMinutes: Scalar} | {toStageId: string}))
   | {kind: 'arrival'; actorId: string; markId: string; afterMinutes: Scalar; ordinal?: number; answerQuantity?: 'cycle'}

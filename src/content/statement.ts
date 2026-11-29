@@ -1,3 +1,4 @@
+import {speedProfileQuestion} from '../solver/speedProfile'
 import { statementWording, usesCurrentStatementWording, usesPreviousStatementWording } from './statementWording'
 import { catalogLandmarkLabel, catalogQuantityLabel, statementSubjectName } from './statementNames'
 import { displayLesson, displayTrialName } from './builtinLocale'
@@ -547,6 +548,7 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
   function ask(): Phrase {
     if (questionInteractionIssue(lesson)) return tr('Выберите участников и этап одного опыта для вопроса об их взаимном положении.', 'Select participants and a stage from the same trial to ask about their relative positions.')
     switch (question.kind) {
+      case 'speedProfile': return speedProfileQuestion()
       case 'custom':
         return question.text
       case 'catch': {

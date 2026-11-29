@@ -1,3 +1,4 @@
+import { exerciseById } from './exercises'
 import type { LinkedStatement, StatementNode, StatementReference } from './statementNodes'
 import { additionalCaseById } from './taskbook/additionalCases'
 import { fipiExamples } from './taskbook/fipi'
@@ -6,7 +7,7 @@ import { problemById } from './taskbook/rows'
 const sourceTemplates = new Map(fipiExamples.map(example => [example.id, example.statementTemplate]))
 
 export function builtinTemplate(id: string): string | undefined {
-  return problemById.get(id)?.statementTemplate ?? additionalCaseById.get(id)?.statementTemplate ?? sourceTemplates.get(id)
+  return exerciseById.get(id)?.statement[0] ?? problemById.get(id)?.statementTemplate ?? additionalCaseById.get(id)?.statementTemplate ?? sourceTemplates.get(id)
 }
 
 function templateReference(key: string): StatementReference {

@@ -115,27 +115,27 @@ function swappedAssignments(b: SceneBuilder) {
   ],true),{kind:'parameter',paramId:'iraCards'})
 }
 
-function exercise(id: string, title: string, family: string, level: AuthoredCase['level'], sourceIds: string[],
+function exercise(id: string, title: string, family: string, level: AuthoredCase['level'],
   value: string, unit: string, statementTemplate: string, build: (b: SceneBuilder) => Lesson): AuthoredCase {
   const expected = {value,unit}
-  return {id,title,family,level,sourceIds,topics:['math:rates','math:comparison','math:inference'],expected,
+  return {id,title,family,level,topics:['math:rates','math:comparison','math:inference'],expected,
     statementTemplate,build:() => build(new SceneBuilder({id,title,family,givens:{},question:'',answer:expected}))}
 }
 
 export const workRelationCases: readonly AuthoredCase[] = [
   exercise('work-equal-contributions','Сборка одной партии','Равные вклады исполнителей','basic',
-    ['reshu-profile-26596','reshu-basic-39799'],'10','h',
+    '10','h',
     'Анна и Вера вместе собирают партию из {batch} за {joint}. За {firstTime} Анна выполняет столько же работы, сколько Вера за {secondTime}. На сцене Анна собирает такую же партию одна. {question}',equalContributions),
   exercise('work-unknown-print-run','Сколько листов в тираже?','Объём работы по разности времён','profile',
-    ['reshu-profile-99621'],'48','item',
+    '48','item',
     'Две машины одновременно начали печатать два одинаковых тиража. Первая печатает со скоростью {fast}, вторая — {slow}. Второй тираж был готов на {gap} позже первого. {question}',unknownAmount),
   exercise('work-solo-joint-time-gap','Контрольная партия в мастерской','Одиночное и совместное время','profile',
-    ['reshu-profile-501213'],'5/2','h',
+    '5/2','h',
     '{integer-slow} Выработка Юры выше выработки Лады на {difference}. Пробную партию объёмом {batch} они заканчивают вместе на {gap} быстрее, чем Юра один. Теперь Лада выполняет новый заказ объёмом {target} самостоятельно. {question}',jointTimeGap),
   exercise('work-transfer-between-teams','Две бригады переплётчиков','Перевод между бригадами','profile',
-    ['reshu-profile-323854'],'10','h',
+    '10','h',
     'На два одинаковых заказа поставили две бригады. В начале работы за первый заказ взялись {first}, а за второй — {second} из той же мастерской. Все переплётчики работают с одинаковой производительностью. Через {before} из второй бригады перевели {moved} в первую. Оба заказа начали и закончили одновременно. На графике труд каждой бригады измерен в человеко-часах. {question}',transferredTeam),
   exercise('work-simultaneous-swap','Карточки и лента для выставки','Обмен заданиями','basic',
-    ['reshu-basic-514916'],'64','item',
+    '64','item',
     'Для выставки нужно оформить комплект из {sheets} и разметить ленту. Ира начала с карточек, а Лена — с ленты. В один момент они обменялись заданиями. Обе начали и закончили одновременно. Отношение темпа Иры к темпу Лены равно {factor} для каждого вида работы. Каждая разметила половину ленты. Каждая линия показывает выполненную часть своего заказа в процентах. {question}',swappedAssignments),
 ]

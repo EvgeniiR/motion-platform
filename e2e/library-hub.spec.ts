@@ -91,7 +91,7 @@ test('wide browse uses the library width and preserves the filtered selection wh
   await page.keyboard.press('Enter');
   await expect(library.getByRole('heading', { name: 'Встреча велосипедистов после остановки', exact: true })).toBeFocused();
   await expect(search).toBeInViewport({ ratio: 1 });
-  await expect(library.getByRole('group', { name: 'Источник задач', exact: true })).toBeVisible();
+  await expect(library.getByRole('group', { name: 'Подборки задач', exact: true })).toBeVisible();
   await expect(library.getByRole('button', { name: 'Открыть урок', exact: true })).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('Shift+Tab');
   const back = library.getByRole('button', { name: 'К списку', exact: false });
@@ -205,7 +205,7 @@ test('the narrow large-text preview keeps all lesson and link actions reachable'
 
   await page.getByRole('button', { name: 'Библиотека', exact: true }).press('Enter');
   const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
-  const sources = library.getByRole('group', { name: 'Источник задач', exact: true });
+  const sources = library.getByRole('group', { name: 'Подборки задач', exact: true });
   const search = library.getByRole('searchbox', { name: 'Поиск готовых задач', exact: true });
   const environment = library.getByRole('combobox', { name: 'Среда', exact: true });
   await search.fill('наполнение');

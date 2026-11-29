@@ -87,11 +87,11 @@ function twoOvertakes(b: SceneBuilder): Lesson {
   return lesson
 }
 
-function entry(id: string,title: string,source: string,level: AuthoredCase['level'],family: string,
+function entry(id: string,title: string,level: AuthoredCase['level'],family: string,
   givens: TaskRow['givens'],value: string,unit: string,statementTemplate: string,make: (b: SceneBuilder) => Lesson): AuthoredCase {
   const expected = {value,unit}
   return {id,title,family,level,topics:make === walkers ? ['math:opposite','math:stages'] : ['math:pursuit','math:inference'],
-    sourceIds:[source], expected, statementTemplate,
+    expected, statementTemplate,
     build:() => {
       const lesson = make(new SceneBuilder({id,title,family,givens,question:'',answer:expected}))
       for (const p of lesson.parameters) {
@@ -102,19 +102,19 @@ function entry(id: string,title: string,source: string,level: AuthoredCase['leve
 }
 
 export const encounterCases: readonly AuthoredCase[] = [
-  entry('practice-encounter-ridge','Встреча на горной тропе','reshu-profile-323849','profile','Встреча после разворота',
+  entry('practice-encounter-ridge','Встреча на горной тропе','profile','Встреча после разворота',
     {span:9,firstSpeed:4,secondSpeed:5},'8','km',
     'Два пешехода одновременно выходят из лагеря к перевалу. По тропе до перевала {span}. Первый идёт со скоростью {firstSpeed}, второй — {secondSpeed}. На перевале второй сразу поворачивает назад и сохраняет прежнюю скорость. От лагеря отсчитывают координату по тропе. {question}',walkers),
-  entry('practice-encounter-lighthouse','Вдоль берега к маяку','reshu-basic-532943','basic','Встреча после разворота',
+  entry('practice-encounter-lighthouse','Вдоль берега к маяку','basic','Встреча после разворота',
     {span:8,firstSpeed:'18/5',secondSpeed:6},'6','km',
     'Два пешехода одновременно вышли от пристани в сторону маяка, до которого {span}. Скорости пешеходов постоянны и равны {firstSpeed} и {secondSpeed} соответственно. Второй у маяка сразу пошёл обратно навстречу первому. Начало координат находится у пристани. {question}',walkers),
-  entry('practice-encounter-lookout-stop','Пауза у смотровой площадки','reshu-basic-533062','basic','Встреча после остановки',
+  entry('practice-encounter-lookout-stop','Пауза у смотровой площадки','basic','Встреча после остановки',
     {span:9,firstSpeed:4,secondSpeed:6,pause:15},'39/5','km',
     'От станции к смотровой площадке одновременно отправились два пешехода. До площадки {span}. Первый идёт со скоростью {firstSpeed}, второй — {secondSpeed}. Второй остаётся на площадке на {pause}, после чего возвращается той же дорогой с прежней скоростью. Расстояние отсчитывается от станции. {question}',walkers),
-  entry('practice-encounter-returning-courier','Курьер возвращается на склад','reshu-profile-99594','profile','Догонка и одновременное возвращение',
+  entry('practice-encounter-returning-courier','Курьер возвращается на склад','profile','Догонка и одновременное возвращение',
     {span:110,riderSpeed:66,delay:30},'66','km',
     'Фургон едет от склада до пункта выдачи по прямой дороге длиной {span}. Спустя {delay} от склада следом едет мотокурьер со скоростью {riderSpeed}. Догнав фургон, курьер сразу поворачивает к складу. Оба едут с постоянными по модулю скоростями. Курьер возвращается на склад в момент прибытия фургона в пункт выдачи. {question}',returningCourier),
-  entry('practice-encounter-three-riders','Два обгона на лесном шоссе','reshu-profile-99597','profile','Два последовательных обгона',
+  entry('practice-encounter-three-riders','Два обгона на лесном шоссе','profile','Два последовательных обгона',
     {firstSpeed:12,secondSpeed:8,secondDelay:30,thirdDelay:30,interval:70},'20',rateUnit,
     'Три велосипедиста выезжают от одного указателя по шоссе в одном направлении и не меняют скорости. Первый едет со скоростью {firstSpeed}. Через {secondDelay} выезжает второй со скоростью {secondSpeed}. Третий стартует через {thirdDelay} после второго. Он обгоняет второго велосипедиста, а спустя ещё {interval} — первого. {question}',twoOvertakes),
 ]

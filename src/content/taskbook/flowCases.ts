@@ -16,7 +16,7 @@ function pipe(index: number, rate: Scalar, limit?: Scalar): Actor {
 interface FlowSpec {
   key: string
   title: string
-  bank: string
+  level: AuthoredCase['level']
   family: 'separate' | 'individual' | 'pairs' | 'different-target' | 'together-difference'
   givens: Record<string, string | number>
   question: string
@@ -26,34 +26,34 @@ interface FlowSpec {
 }
 
 const specs: FlowSpec[] = [
-  {key:'matching-cisterns', title:'Две одинаковые цистерны', bank:'profile-26598', family:'separate',
+  {key:'matching-cisterns', title:'Две одинаковые цистерны', level:'profile', family:'separate',
     givens:{firstVolume:144, rateGap:6, timeGap:4}, question:'fastRate', expected:'18', trial:12,
     wording:'На стенде две одинаковые пустые цистерны по {firstVolume}. Каждую цистерну заполняют своей трубой. Вторая подаёт на {rateGap} больше первой и заканчивает наполнение на {timeGap} раньше.'},
-  {key:'greenhouse-lines', title:'Проверка линий полива', bank:'profile-26599', family:'separate',
+  {key:'greenhouse-lines', title:'Проверка линий полива', level:'profile', family:'separate',
     givens:{firstVolume:180, secondVolume:120, rateGap:3, timeGap:7}, question:'slowRate', expected:'12', trial:12,
     wording:'При проверке полива первая линия наполнила отдельную ёмкость объёмом {firstVolume}, вторая — другую ёмкость объёмом {secondVolume}. Расход второй линии на {rateGap} больше. Первое наполнение длилось на {timeGap} дольше второго.'},
-  {key:'wash-station', title:'Мерные баки мойки', bank:'profile-26600', family:'separate',
+  {key:'wash-station', title:'Мерные баки мойки', level:'profile', family:'separate',
     givens:{firstVolume:264, secondVolume:240, rateGap:4, timeGap:7}, question:'fastRate', expected:'16', trial:12,
     wording:'На мойке сравнивают две трубы с постоянным расходом. Первая наполняет свой пустой бак объёмом {firstVolume}, вторая — свой бак объёмом {secondVolume}. У второй расход больше на {rateGap}, а время наполнения меньше на {timeGap}.'},
-  {key:'reservoir-inspection', title:'Замеры на насосной станции', bank:'basic-39999', family:'separate',
+  {key:'reservoir-inspection', title:'Замеры на насосной станции', level:'basic', family:'separate',
     givens:{firstVolume:240, secondVolume:180, rateGap:6, timeGap:10}, question:'slowRate', expected:'12', trial:12,
     wording:'Первая труба наполнила измерительный бак объёмом {firstVolume}. Вторую испытали отдельно с баком объёмом {secondVolume}. Расход первой трубы меньше расхода второй на {rateGap}. Первый опыт занял на {timeGap} больше второго.'},
-  {key:'orchard-pumps', title:'Поливочный запас питомника', bank:'profile-99615', family:'individual',
+  {key:'orchard-pumps', title:'Поливочный запас питомника', level:'profile', family:'individual',
     givens:{volume:360, timeA:24, timeB:36, timeC:72}, question:'finish', expected:'12',
     wording:'Для полива нужно набрать {volume} в пустую цистерну. Каждый из трёх насосов уже испытали отдельно с тем же объёмом воды. Первый перекачал его за {timeA}, второй за {timeB}, третий за {timeC}. Теперь включают все насосы сразу. Их расходы постоянны и складываются.'},
-  {key:'rock-pool', title:'Сезонное заполнение пруда', bank:'basic-118555', family:'individual',
+  {key:'rock-pool', title:'Сезонное заполнение пруда', level:'basic', family:'individual',
     givens:{volume:420, timeA:20, timeB:30, timeC:60}, question:'finish', expected:'10',
     wording:'Три насоса заполняют пустой декоративный пруд до объёма {volume}. По отдельности им потребовалось бы соответственно {timeA}, {timeB} и {timeC}. Насосы включают одновременно. Каждый сохраняет свой расход.'},
-  {key:'paired-pump-tests', title:'Пуск насосов попарно', bank:'profile-323852', family:'pairs',
+  {key:'paired-pump-tests', title:'Пуск насосов попарно', level:'profile', family:'pairs',
     givens:{volume:360, timeAB:12, timeAC:15, timeBC:20}, question:'finish', expected:'10',
     wording:'При каждой проверке в пустой резервуар наливают {volume}. Первая и вторая трубы вместе делают это за {timeAB}, первая и третья за {timeAC}, вторая и третья за {timeBC}. Во всех опытах расход каждой открытой трубы одинаков. Теперь открывают все три.'},
-  {key:'aquarium-tests', title:'Три линии пополнения аквариума', bank:'basic-505384', family:'pairs',
+  {key:'aquarium-tests', title:'Три линии пополнения аквариума', level:'basic', family:'pairs',
     givens:{volume:480, timeAB:12, timeAC:16, timeBC:24}, question:'finish', expected:'32/3',
     wording:'В аквариум доливают {volume}. В опыте с первой и второй линиями на это уходит {timeAB}, с первой и третьей — {timeAC}, со второй и третьей — {timeBC}. Расходы отдельных линий постоянны. Все три линии открывают вместе.'},
-  {key:'calibrated-pumps', title:'От мерной канистры к большой бочке', bank:'profile-99620', family:'different-target',
+  {key:'calibrated-pumps', title:'От мерной канистры к большой бочке', level:'profile', family:'different-target',
     givens:{sample:12,timeA:3,timeB:6,volume:90}, question:'finish', expected:'15',
     wording:'Первый насос наполняет мерную канистру объёмом {sample} за {timeA}, а второй такую же канистру за {timeB}. У насосов постоянные расходы. Оба насоса одновременно включили для наполнения пустой бочки объёмом {volume}.'},
-  {key:'cistern-time-gap', title:'Время второй трубы на водонапорной башне', bank:'profile-99619', family:'together-difference',
+  {key:'cistern-time-gap', title:'Время второй трубы на водонапорной башне', level:'profile', family:'together-difference',
     givens:{volume:240, jointly:6, difference:5}, question:'fastTime', expected:'10',
     wording:'На водонапорной башне проверили две трубы с постоянным расходом. {setup} {fact-joint} {fact-gap}'},
 ]
@@ -114,9 +114,9 @@ function makeLesson(spec: FlowSpec, id: string) {
 
 export const flowCases: readonly AuthoredCase[] = specs.map(spec => {
   const id = 'practice-flow-' + spec.key
-  return {id,title:spec.title,level:spec.bank.startsWith('basic') ? 'basic' : 'profile',
+  return {id,title:spec.title,level:spec.level,
     family:spec.family === 'separate' ? 'Сравнение расходов в независимых опытах' : 'Совместная работа труб',
-    topics:['math:rates','math:comparison'], sourceIds:['reshu-' + spec.bank],
+    topics:['math:rates','math:comparison'],
     statementTemplate:spec.wording + ' {question}', build:() => makeLesson(spec,id),
     expected:{value:spec.expected,unit:spec.family === 'separate' ? rateUnit : 'min'}}
 })

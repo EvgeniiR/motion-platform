@@ -13,9 +13,7 @@ export type PracticeDifficulty = 'Базовый' | 'Профильный' | 'С
 export interface PracticeMetadata {
   family: string;
   setting?: BankSetting;
-  source: { url: string; label: string };
-  attribution: string;
-  origin: 'authored' | 'source-model';
+  alternativeTitle?: string;
   difficulty?: PracticeDifficulty;
 }
 
@@ -51,7 +49,7 @@ export function indexReadyTasks(catalog: readonly Lesson[], { documentFor, metad
       ...topics.map(topic => topic.label),
     ];
     if (metadata) text.push(
-      metadata.attribution, metadata.family, metadata.difficulty ? difficultyLabel(metadata.difficulty) : '', metadata.source.label,
+      metadata.family, metadata.difficulty ? difficultyLabel(metadata.difficulty) : '', metadata.alternativeTitle ?? '',
     );
     return { lesson, title, setting, text: normalizedSearchText(text.join(' ')), topics, metadata };
   });

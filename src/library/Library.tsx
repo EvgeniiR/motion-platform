@@ -5,7 +5,7 @@ import { lessonLinkUrl } from '../app/lessonLinks';
 import type { Lesson } from '../domain/model';
 import type { MathTopicId } from '../content/catalogTopics';
 import { displayBuiltinTitle } from '../content/builtinLocale';
-import { bankProblems, builtinDocument, difficultyLabel, taskbookMetadataFor, type BankSetting } from '../content/taskbookMetadata';
+import { builtinDocument, difficultyLabel, taskbookMetadataFor, type BankSetting } from '../content/taskbookMetadata';
 import { describeDomainError, DomainError } from '../domain/validation';
 import StatementPreview from './StatementPreview';
 import { environmentLabels } from '../app/labels';
@@ -27,7 +27,6 @@ import './library.css';
 import { LessonFileDownload, LessonFilePicker } from './LessonFiles';
 import { lessonFileErrorMessage, readLessonFile } from './lessonFile';
 import CatalogToolbar from './CatalogToolbar';
-import BankCatalog from './BankCatalog';
 import { catalogSettingLabel } from './catalogSetting';
 
 export type LibraryEntry = 'browse' | 'account' | 'publications';
@@ -110,7 +109,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const teacherCard = useRef<HTMLElement | null>(null);
   const goToPublicationsAfterSignIn = useRef(false);
   const [section, setSection] = useState<Section>('taskbook');
-  const [source, setSource] = useState<'ready' | 'bank' | 'teachers'>('ready');
+  const [source, setSource] = useState<'ready' | 'teachers'>('ready');
   const [personal, setPersonal] = useState<'device' | 'account'>('device');
   const [snapshot, setSnapshot] = useState<TaskLink>();
   const [query, setQuery] = useState('');
@@ -140,7 +139,6 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const signInDestination = goToPublicationsAfterSignIn.current ? 'publications' : accountEntry ?? 'account';
   const showAccount = open && section === 'mine' && personal === 'account';
   const showTeachers = open && section === 'taskbook' && source === 'teachers';
-  const showBank = section === 'taskbook' && source === 'bank';
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -230,11 +228,6 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     setPreview({ id: lesson.id, doc: builtinDocument(lesson) });
   }
 
-  function inspectBankLesson(lesson: Lesson, card: HTMLButtonElement) {
-    lastCard.current = card;
-    setOpenError(undefined);
-    inspectReadyLesson(lesson);
-  }
 
   function changeSection(next: Section) {
     if (next === section) return;
@@ -349,7 +342,6 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       detail: [
         catalogSettingLabel(setting),
         metadata?.difficulty && difficultyLabel(metadata.difficulty),
-        metadata?.origin === 'source-model' && tr('Модель по данным источника', 'Model using source data'),
       ].filter(Boolean).join(' · '),
       topic: metadata?.family ?? topics.find(item => item.id === topic)?.label ?? topics[0]?.label,
     }))
@@ -384,10 +376,6 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       <div className="lesson-library__preview-reading" role="group" ref={detailPane} tabIndex={0} aria-label={tr('Условие и материалы урока', 'Problem and lesson materials')}>
         {indexedPreview?.installed && <p className="lesson-file-status" role="status">{indexedPreview.installed}</p>}
         <StatementPreview subject={preview.doc} className="lesson-library__statement" showAuthoredNotice={!previewMetadata} />
-        {previewMetadata && <p className="lesson-library__attribution">
-          {previewMetadata.attribution} <span aria-hidden="true">·</span>{' '}
-          <a href={previewMetadata.source.url} target="_blank" rel="noreferrer">{previewMetadata.source.label}</a>
-        </p>}
         {preview.doc.notes.length > 0 && (
           <p className="lesson-library__preview-notes">
             {noteCount(preview.doc.notes.length)}
@@ -448,11 +436,8 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
         </button>
       </header>
       {section === 'taskbook' && (
-        <div className="lesson-library__collections lesson-library__sources" role="group" aria-label={tr('Источник задач', 'Problem source')}>
+        <div className="lesson-library__collections lesson-library__sources" role="group" aria-label={tr('Подборки задач', 'Problem collections')}>
           <button type="button" aria-pressed={source === 'ready'} onClick={() => changeSource('ready')}>{tr('Готовые задачи', 'Ready-to-use problems')}</button>
-          {bankProblems.length > 0 && (
-            <button type="button" aria-pressed={source === 'bank'} onClick={() => changeSource('bank')}>{tr('ФИПИ и «Решу ЕГЭ»', 'FIPI and Reshu EGE')}</button>
-          )}
           <button type="button" aria-pressed={source === 'teachers'} onClick={() => changeSource('teachers')}>{tr('Задачи учителей', 'Problems from teachers')}</button>
         </div>
       )}
@@ -461,10 +446,6 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
           <button type="button" aria-pressed={personal === 'device'} onClick={() => changePersonal('device')}>{tr('На устройстве', 'On this device')}</button>
           <button type="button" aria-pressed={personal === 'account'} onClick={() => changePersonal('account')}>{tr('В аккаунте', 'In my account')}</button>
         </div>
-      )}
-      {open && bankProblems.length > 0 && (
-        <BankCatalog problems={bankProblems} catalog={catalog} hidden={!showBank}
-          preview={showBank ? localPreview : undefined} onFilter={resetPreview} onPreview={inspectBankLesson} />
       )}
       {open && showLocal && (
       <div className={builtIn ? 'lesson-library__body lesson-library__body--ready' : 'lesson-library__body'} data-preview={Boolean(preview)}>

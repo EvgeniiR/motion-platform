@@ -2,11 +2,13 @@ import { tr } from '../i18n/messages'
 import { differentRouteTrials, routeTrialGroups } from '../domain/routeTrials'
 import { isAccumulation, isCyclic, isLinearRoute, parameterIds, type Lesson, type Question, type Scalar } from '../domain/model'
 import { displayUnit, resolveQuantity } from '../domain/units'
+import { unitConversion } from '../domain/units'
 import { Choice, Field, ScalarField } from './Fields'
 import { ParameterTargetField } from './RelationFields'
 
 function questionNames(environment: Lesson['scene']['environment']): Record<Question['kind'], string> {
   return {
+    speedProfile:tr('Чтение графика скорости по часам', 'Match hourly speed descriptions'),
     graphSpeed:tr('Скорость на участке ломаной', 'Speed on a graph segment'),
     trainPassage: tr('Время прохождения поезда целиком', 'Time for the whole train to pass'),
     arrival: tr('Прибытие или возвращение к отметке', 'Arrival at or return to a landmark'),
@@ -74,6 +76,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     ? (angle ? tr('Меньший угол', 'Smaller angle') : tr('Длина меньшей дуги', 'Length of the smaller arc'))
     : tr('Расстояние между участниками', 'Distance between participants')
   function defaultQuestion(kind: string) {
+    if (kind === 'speedProfile' && graphStages.length) set({kind,actorId:graphStages[0].actorId})
     if (kind === 'graphSpeed') {
       const chosen = graphStages.find(s => s.actorId === first) ?? graphStages[0]
       if (chosen) set({kind,actorId:chosen.actorId,stageId:chosen.stageId})
@@ -105,6 +108,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     if (kind === 'stockTarget') return stock && !draft.scene.independentStocks
     if (kind === 'position' && draft.scene.independentStocks) return true
     if (stock) return false
+    if (kind === 'speedProfile') return graphStages.length > 0 && !!unitConversion(draft.scene.unit,'km/h')
     if (kind === 'graphSpeed') return graphStages.length > 0
     if (kind === 'trainPassage') return rail
     if (['arrival','distance','separation','averageSpeed'].includes(kind)) return linear
@@ -123,7 +127,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
       }}/>}
     {q.kind === 'parameter' && <ParameterTargetField lesson={draft} value={q.paramId} set={paramId => set({...q, paramId})}/>}
     {q.kind === 'custom' && <Field label={tr('Текст вопроса', 'Question text')}><textarea rows={3} value={q.text} onChange={e => set({...q,text:e.target.value})}/></Field>}
-    {(q.kind === 'position' || q.kind === 'distance' || q.kind === 'arrival') && <Choice path="question.actorId" label={tr('Участник', 'Participant')} value={q.actorId} options={actors} set={v => set({...q,actorId:v})}/>}
+    {(q.kind === 'speedProfile' || q.kind === 'position' || q.kind === 'distance' || q.kind === 'arrival') && <Choice path="question.actorId" label={tr('Участник', 'Participant')} value={q.actorId} options={actors} set={v => set({...q,actorId:v})}/>}
     {q.kind === 'averageSpeed' && <>
       <Choice path="question.actorId" label={tr('Участник', 'Participant')} value={q.actorId} options={actors}
         set={actorId => set({kind:q.kind, actorId, fromMinutes:q.fromMinutes, toMinutes:'toMinutes' in q ? q.toMinutes : draft.scene.duration})}/>
