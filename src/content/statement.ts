@@ -294,7 +294,12 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     return sign === 1 ? 'в сторону роста координаты' : 'в сторону уменьшения координаты'
   }
 
-  function motionAction(subject: Actor, stage: Stage, isFirst: boolean): Phrase {
+  function routeDirection(stage: Stage): -1 | 0 | 1 | undefined {
+    return stage.docked ? 0 : statementDirection(lesson, stage.rate, units.rate)
+  }
+
+  function motionAction(subject: Actor, stage: Stage, index: number): Phrase {
+    const isFirst = index === 0
     const river = scene.environment === 'river'
     const sign = river ? statementDirection(lesson, stage.rate, units.rate) : known(stage.rate, units.rate)?.cmp(0)
     const flow = river ? statementDirection(lesson, riverCurrent(scene, subject), units.rate) : undefined
@@ -326,14 +331,23 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       const speed = describeStageRate(subject, stage, sign !== undefined, 'с угловой скоростью', 'с неизвестной угловой скоростью')
       return phrase`${starts}${direction} ${speed}`
     }
+    const previous = subject.stages[index - 1]
+    const previousSign = previous && routeDirection(previous)
+    const hadMotion = previousSign === 0 && subject.stages.slice(0, index - 1).some(earlier => {
+      const direction = routeDirection(earlier)
+      return direction === 1 || direction === -1
+    })
+    const restart = previousSign === 0 ? (hadMotion ? 'возобновляет движение' : 'начинает движение') : undefined
     if (sign === undefined) {
       const speed = describeStageRate(subject, stage, false, 'с направленной скоростью', 'с неизвестной скоростью')
-      return phrase`${base} ${speed}`
+      return phrase`${restart ?? base} ${speed}`
     }
     const speed = stageRate(subject, stage, true)
-    if (!isFirst && sign === 1 && isMeasuredTrain(scene.environment, subject)) return phrase`переходит на скорость ${speed}`
-    const direction = sign === -1 ? ' в сторону уменьшения координаты' : ''
-    return phrase`${base}${direction} со скоростью ${speed}`
+    if (sign === 1 && previousSign === 1 && isMeasuredTrain(scene.environment, subject)) return phrase`переходит на скорость ${speed}`
+    const movement = restart ?? (previousSign === -sign ? 'разворачивается и движется'
+      : previousSign === sign ? 'продолжает движение' : base)
+    const direction = sign === -1 ? ' в сторону уменьшения координаты' : isFirst ? '' : ' в сторону роста координаты'
+    return phrase`${movement}${direction} со скоростью ${speed}`
   }
 
   function actorFacts(subject: Actor): Phrase {
@@ -348,7 +362,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       }
       const action = isAccumulation(scene.environment)
         ? accumulationAction(subject, stage, index === 0)
-        : motionAction(subject, stage, index === 0)
+        : motionAction(subject, stage, index)
       const startsAtZero = stage.start.kind === 'time' && known(stage.start.minutes, units.time)?.cmp(0) === 0
       const when = startsAtZero ? '' : trigger(stage, subject)
       const separator = !when ? '' : text(when).startsWith('когда ') ? ', ' : ' '
