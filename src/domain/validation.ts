@@ -329,6 +329,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       if (scalar(question.minutes, 'question.minutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.minutes')
       break
     case 'stockTarget':
+      if (question.answerUnit !== undefined) oneOf(question.answerUnit, ['min', 'h'], 'question.answerUnit')
       scalar(question.target, 'question.target', units.quantity)
       if (!isAccumulation(env)) fail('medium', 'question.stockTarget')
   }

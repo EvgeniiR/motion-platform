@@ -138,7 +138,11 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
       {rail && markChoices.length === 0 && <p className="wb-hint">Добавьте хотя бы одну отметку в разделе «Отметки».</p>}
       {rail && markChoices.length > 0 && <p className="wb-hint">Для прохода мимо одной отметки выберите её в обоих полях.</p>}
     </>}
-    {q.kind === 'stockTarget' && <ScalarField path="question.target" unit={draft.scene.unit} label={targetLabel + ', ' + quantityUnit} value={q.target} parameters={draft.parameters} set={v => set({...q,target:v})}/>}
+    {q.kind === 'stockTarget' && <>
+      <ScalarField path="question.target" unit={draft.scene.unit} label={targetLabel + ', ' + quantityUnit} value={q.target} parameters={draft.parameters} set={v => set({...q,target:v})}/>
+      <Choice label="Единица ответа" value={q.answerUnit ?? 'min'} options={[['min','Минуты'],['h','Часы']]}
+        set={v => set({...q,answerUnit:v === 'h' ? 'h' : 'min'})}/>
+    </>}
     {(q.kind === 'catch' || q.kind === 'firstCoincidence' || q.kind === 'separation') && <>
       <Choice path="question.firstId" label="Первый участник" value={q.firstId} options={actors}
         set={firstId => set({...q, firstId, secondId: routePair && firstId === q.secondId ? q.firstId : q.secondId})}/>

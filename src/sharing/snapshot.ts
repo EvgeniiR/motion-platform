@@ -70,7 +70,8 @@ function question(input: Question): Question {
     case 'parameter': return { kind: input.kind, paramId: input.paramId };
     case 'custom': return { kind: input.kind, text: input.text };
     case 'catch': return { kind: input.kind, firstId: input.firstId, secondId: input.secondId, afterStageId: input.afterStageId };
-    case 'stockTarget': return { kind: input.kind, target: scalar(input.target) };
+    case 'stockTarget': return { kind: input.kind, target: scalar(input.target),
+      ...(input.answerUnit !== undefined && { answerUnit: input.answerUnit }) };
     case 'arrival': return { kind: input.kind, actorId: input.actorId, markId: input.markId, afterMinutes: scalar(input.afterMinutes),
       ...(input.ordinal === undefined ? {} : { ordinal: input.ordinal }),
     };

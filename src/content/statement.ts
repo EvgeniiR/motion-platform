@@ -428,13 +428,14 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         return phrase`Когда и где участники ${name(question.firstId)} и ${name(question.secondId)} впервые встретятся после ${bound}? Время укажите от начала отсчёта.`
       }
       case 'stockTarget': {
+        const duration = question.answerUnit === 'h' ? 'часов' : question.answerUnit === 'min' ? 'минут' : 'времени'
         if (scene.environment === 'tank') {
-          if (known(question.target, units.quantity)?.cmp(0) === 0) return 'Через сколько времени от начала ёмкость опустеет?'
+          if (known(question.target, units.quantity)?.cmp(0) === 0) return phrase`Через сколько ${duration} от начала ёмкость опустеет?`
           return equals(question.target, scene.extent, units.quantity)
-            ? 'Через сколько времени от начала ёмкость заполнится полностью?'
-            : phrase`Через сколько времени от начала объём воды впервые достигнет ${amount(question.target, units.quantity)}?`
+            ? phrase`Через сколько ${duration} от начала ёмкость заполнится полностью?`
+            : phrase`Через сколько ${duration} от начала объём воды впервые достигнет ${amount(question.target, units.quantity)}?`
         }
-        return phrase`Сколько времени от начала потребуется, чтобы выполнить ${amount(question.target, units.quantity)}?`
+        return phrase`Сколько ${duration} от начала потребуется, чтобы выполнить ${amount(question.target, units.quantity)}?`
       }
       case 'parameter': {
         const entry = param(question.paramId)
@@ -565,7 +566,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     : [context(), join(scene.actors.map(actorFacts), ' ')]
   // Keeping a route question together preserves its ordinal, cutoff, pair and target
   // when the teacher edits the surrounding prose and later changes the question.
-  const linkedRouteQuestion = question.kind === 'averageSpeed' || question.kind === 'graphSpeed' || question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
+  const linkedRouteQuestion = (question.kind === 'stockTarget' && question.answerUnit !== undefined) || question.kind === 'averageSpeed' || question.kind === 'graphSpeed' || question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
     (question.kind === 'parameter' && Boolean(lesson.eventFacts?.length)) ||
     (question.kind === 'firstCoincidence' && question.separation !== undefined && isLinearRoute(scene.environment))
   const wording = ask()

@@ -88,6 +88,13 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   const rateUnit = unit + (scene.period === 'hour' ? '/ч' : '/мин');
   const steps: Step[] = [];
   const rows: ProofRow[] = [proofRow(q(0), [amount], 'start')];
+  function elapsedAnswer(minutes: Rational): string {
+    if (question.answerUnit !== 'h') return format(minutes) + ' мин от начала';
+    const hours = format(minutes.div(60)) + ' ч';
+    steps.push({ title: 'Переводим время в часы', body: format(minutes) + ' мин = (' + format(minutes) + ' : 60) ч = ' + hours + '.',
+      moment:{minutes:minutes.toString(), caption:'Цель достигнута'} });
+    return hours + ' от начала';
+  }
   if (tank && (amount.cmp(0) < 0 || amount.cmp(proof.extent) > 0))
     throw new Contradiction('Начальный объём воды должен быть между нулём и вместимостью бака.');
   if (tank && (target.cmp(0) < 0 || target.cmp(proof.extent) > 0))
@@ -98,7 +105,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     const remaining = target.sub(amount);
     if (remaining.cmp(0) === 0) {
       steps.push({ title: 'Проверяем количество', moment:{minutes:interval.start.toString(), caption:'Цель достигнута'}, body: 'В момент ' + format(interval.start) + ' мин уже имеется ' + format(amount) + ' ' + unit + '.' });
-      return { status: 'solved', answer: format(interval.start) + ' мин от начала', steps };
+      return { status: 'solved', answer: elapsedAnswer(interval.start), steps };
     }
     const contributions = [...interval.actors.values()].map(motion => motion.rate);
     const rate = netRate(interval).exact();
@@ -116,7 +123,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
         rows: [...rows, proofRow(result, [target], 'answer')],
         series: [{name: tank ? 'Объём воды' : 'Выполненная работа', intercept: amount.toString(), perMinute: rate.div(proof.period).toString()}],
       };
-      return { status: 'solved', answer: format(result) + ' мин от начала', steps, evidence };
+      return { status: 'solved', answer: elapsedAnswer(result), steps, evidence };
     }
     if (duration !== undefined) {
       const unconstrained = amount.add(rate.mul(duration).div(proof.period));

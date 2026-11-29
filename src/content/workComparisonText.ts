@@ -1,3 +1,4 @@
+import { stockAnswerUnit } from '../domain/workRate'
 import { workRuns, type Lesson, type WorkRun, type WorkComparisonFact } from '../domain/model'
 import { q } from '../domain/rational'
 import { exact } from '../timeline/labels'
@@ -50,6 +51,6 @@ export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): st
 export function comparisonQuestionText(lesson: Lesson): string {
   const comparison = lesson.workComparison
   if (!comparison) return ''
-  return 'За сколько ' + (lesson.scene.period === 'hour' ? 'часов' : 'минут') + ' будет достигнута цель, если '
+  return 'За сколько ' + (stockAnswerUnit(lesson) === 'h' ? 'часов' : 'минут') + ' будет достигнута цель, если '
     + actorMode(lesson, comparison.questionRun) + '?'
 }

@@ -80,7 +80,7 @@ export type Question =
   | {kind: 'parameter'; paramId: string}
   | {kind: 'custom'; text: string}
   | {kind: 'catch'; firstId: string; secondId: string; afterStageId: string}
-  | {kind: 'stockTarget'; target: Scalar}
+  | {kind: 'stockTarget'; target: Scalar; answerUnit?: 'min' | 'h'}
   | {kind: 'position'; actorId: string; minutes: Scalar}
   | {kind: 'firstCoincidence'; firstId: string; secondId: string; afterMinutes: Scalar; ordinal?: number; separation?: Scalar}
 export interface Observation {

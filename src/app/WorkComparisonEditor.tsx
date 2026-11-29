@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Lesson, WorkComparisonFact, WorkRun } from '../domain/model'
+import { stockAnswerUnit } from '../domain/workRate'
 import { displayUnit } from '../domain/units'
 import { workRunChoices, workRunLabel } from '../content/workComparisonText'
 import { newId } from './labels'
@@ -34,6 +35,7 @@ export function WorkComparisonEditor({lesson, set, initialActor, onClose, onAppl
   const comp = lesson.workComparison!
   const scene = lesson.scene
   const tank = scene.environment === 'tank'
+  const question = lesson.question
   const target = lesson.question.kind === 'stockTarget' && typeof lesson.question.target === 'string' ? lesson.question.target : ''
   const chooseRun = workRunChoices.map((run): [string,string] => [run, workRunLabel(lesson, run)])
   const setFacts = (facts: WorkComparisonFact[]) => set({...lesson,workComparison:{...comp,facts}})
@@ -67,9 +69,9 @@ export function WorkComparisonEditor({lesson, set, initialActor, onClose, onAppl
           <div className="wb-fields">
             <TextField label="Единица количества" value={scene.unit} set={unit => changeScene({unit})}/>
             <TextField label={(tank ? 'Вместимость бассейна, ' : 'Размер заказа, ') + displayUnit(scene.unit)}
-              value={String(scene.extent)} set={extent => set({...lesson,scene:{...scene,extent}, question:{kind:'stockTarget',target:target === scene.extent ? extent : target}})}/>
+              value={String(scene.extent)} set={extent => set({...lesson,scene:{...scene,extent}, question:{...question,kind:'stockTarget',target:target === scene.extent ? extent : target}})}/>
             <TextField label={'Начальное количество, ' + displayUnit(scene.unit)} value={String(scene.initialStock ?? '0')} set={initialStock => changeScene({initialStock})}/>
-            <TextField label={'Целевое количество, ' + displayUnit(scene.unit)} value={target} set={target => set({...lesson,question:{kind:'stockTarget',target}})}/>
+            <TextField label={'Целевое количество, ' + displayUnit(scene.unit)} value={target} set={target => set({...lesson,question:{...question,kind:'stockTarget',target}})}/>
             <Choice label="В чём дать ответ" value={scene.period} options={[['hour','В часах'],['minute','В минутах']]}
               set={period => changeScene({period:period as 'hour'|'minute'})}/>
           </div>
@@ -90,6 +92,9 @@ export function WorkComparisonEditor({lesson, set, initialActor, onClose, onAppl
             <button type="button" className="wb-secondary" onClick={() => add('difference')}>Добавить разность времён</button></div>
           <h3>Вопрос</h3><Choice label="Время какого опыта найти" value={comp.questionRun} options={chooseRun}
             set={run => set({...lesson,workComparison:{...comp,questionRun:run as WorkRun}})}/>
+          {question.kind === 'stockTarget' && <Choice label="Единица ответа" value={stockAnswerUnit(lesson)}
+            options={[['min','Минуты'],['h','Часы']]}
+            set={unit => set({...lesson, question:{...question,answerUnit:unit === 'h' ? 'h' : 'min'}})}/>}
         </>}
       </div>
       <footer className="wb-dialog-actions">{error && <p role="alert" className="wb-error">{error}</p>}

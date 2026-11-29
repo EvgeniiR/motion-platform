@@ -65,6 +65,9 @@ solo run. The base actors have no stages. `src/solver/workComparison.ts` derives
 rates from the shared remaining amount, converts fact units before comparing times,
 and uses the exact polynomial solver for a duration difference. The selected run is
 projected to an ordinary constant-rate scene ending at its first target contact.
+An explicit stock-target answer unit controls the displayed elapsed time in both staged and
+comparison lessons. Playback and proof cues always use minutes. Without an explicit unit, staged
+stock targets use minutes and comparisons follow the scene period.
 When only the joint rate is proved, its aggregate curve is available without a split.
 Proof moments include the run identifier. Existing staged lessons continue to model
 signed flows, staggered starts, and changes in productivity on one clock.
@@ -360,7 +363,7 @@ wording. Version 3 requires typed statement nodes. The reader upgrades version 1
 load. Version 4 carries event facts or typed references to them. Version 5 carries graph givens,
 independent work comparisons, their typed references, or notebook bookmarks scoped to a work run.
 Version 6 is required when an authored graph reference stores both the starting stage and
-the first stage after the graph group. Private version 7 carries a saved set of problem variants. Version 8 carries average-speed questions.
+the first stage after the graph group. Private version 7 carries a saved set of problem variants. Version 8 carries average-speed questions and stock targets with an explicitly selected answer unit.
 Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Older readers preserve the draft and notebook when they encounter
 a newer version. Playback and automatic solution disclosure are kept in memory.
@@ -433,7 +436,7 @@ wording. Version 2 carries typed statement nodes and opens as a version 3 docume
 carries event facts or typed references to them and opens as a version 4 document. Snapshot
 version 4 carries graph givens, independent work comparisons, or their typed references and
 opens as a version 5 document. Snapshot version 5 covers grouped authored graph references and
-optional route artwork. Public version 6 carries average-speed questions. A recipient's private document uses the version required by its content.
+optional route artwork. Public version 6 carries average-speed questions and explicit stock-target answer units. A recipient's private document uses the version required by its content.
 Public version selection uses the projected notebook, whose entries carry no work-run playback
 anchors. Earlier snapshots retain their shape and original
 tokens.
