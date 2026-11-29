@@ -8,7 +8,7 @@ import {
 } from '../domain/model'
 import { isMeasuredTrain } from '../domain/train'
 import { q, type Rational } from '../domain/rational'
-import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
+import { displayUnit, resolveQuantity, sameGivenQuantity, sceneUnits } from '../domain/units'
 import { graphRunEnd, resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
 
 interface AtomPart {
@@ -128,12 +128,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   }
 
   function equals(first: Scalar, second: Scalar, unit: string): boolean {
-    if (typeof first === 'object' && 'param' in first && typeof second === 'object' && 'param' in second) {
-      if (first.param === second.param) return true
-    }
-    const a = known(first, unit)
-    const b = known(second, unit)
-    return a !== undefined && b !== undefined && a.cmp(b) === 0
+    return sameGivenQuantity(first, second, parameters, unit)
   }
 
   function location(at: Scalar, departure = false): Phrase {

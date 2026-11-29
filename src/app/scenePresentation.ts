@@ -1,4 +1,6 @@
 import type { Lesson } from '../domain/model'
+import type { RingDeparture } from '../scene/projection'
+import { sameGivenQuantity } from '../domain/units'
 import { q, type Rational } from '../domain/rational'
 import { compileScene, type Simulation } from '../domain/simulation'
 import type { SceneResolution } from '../solver/sceneInference'
@@ -23,7 +25,11 @@ function timeAxis(minutes: string): Simulation {
 export function presentScene(source: Lesson, proof: SceneResolution, trial: boolean) {
   if (trial) return { basis: 'trial' as const, lesson: source, simulation: compileScene(source) }
   if (proof.kind === 'absolute' || proof.kind === 'relative') {
-    return { basis: proof.kind, lesson: proof.lesson, simulation: proof.simulation }
+    const departures: RingDeparture[] | undefined = proof.kind === 'relative' ? source.scene.landmarks.flatMap(mark => {
+      const actorIndex = source.scene.actors.findIndex(actor => sameGivenQuantity(actor.initial, mark.at, source.parameters, source.scene.unit))
+      return actorIndex < 0 ? [] : [{id:mark.id, label:mark.label, actorIndex}]
+    }) : undefined
+    return { basis: proof.kind, lesson: proof.lesson, simulation: proof.simulation, departures }
   }
   return { basis: proof.kind, lesson: source, simulation: timeAxis(source.scene.duration) }
 }
