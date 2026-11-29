@@ -267,6 +267,9 @@ The table reads the supplied frame. Formatting does not change simulation or pro
 
 `src/timeline/Timeline.tsx` owns transport state, range controls and animation time. It
 publishes exact time and whether playback is running through the workspace's frame store.
+The initial pace and single step use a round decimal interval drawn from the lesson duration.
+Buttons and arrow keys on the ruler or graph share the selected step. Explicit pace and step
+choices survive a simulation recalculation. Exact event selection and scrubbing use model time.
 The scene, graph cursor, and active measurements use that frame. During play the scene
 keeps stage rates and valve states visible, and a graph or table shows the selected series'
 live measurement. Fixed table rows and isolated givens stay at their own times. Pausing

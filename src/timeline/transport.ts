@@ -11,9 +11,19 @@ export function clampTime(time: Rational, {start, end}: Interval): Rational {
   return time
 }
 
+/** A whole lesson takes roughly half a minute at the initial pace. One tap
+ * advances one second of that playback, in a simple decimal model interval. */
+export function classroomIncrement(duration: Rational): Rational {
+  const ideal = duration.div(30)
+  const {power} = decimalMagnitude(ideal)
+  if (ideal.cmp(power.mul(5)) >= 0) return power.mul(5)
+  if (ideal.cmp(power.mul(2)) >= 0) return power.mul(2)
+  return power
+}
+
 /** All frames are measured against the same monotonic start instant. */
 export function samplePlayback(
-  start: Rational, elapsedMs: number, speed: number, direction: Direction,
+  start: Rational, elapsedMs: number, speed: TimeInput, direction: Direction,
   interval: Interval, repeating: boolean,
 ): { time: Rational; finished: boolean } {
   const elapsed = q(Math.max(0, Math.round(elapsedMs))).mul(speed).div(1000)

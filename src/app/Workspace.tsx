@@ -311,7 +311,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         {trial && <p className="wb-reading-basis">Измерения при пробной подстановке</p>}
         {reference && <p className="wb-reading-basis">В системе отсчёта участника «{reference}»</p>}
         <LinkedView showMeasurements={shown} mode={pane} lesson={relative || run ? display.lesson : lesson} simulation={simulation}
-          store={store} onSeek={seek} onRecord={record} relative={relative} seedMeasurements={!trial} allowRate={!speedExercise}
+          store={store} onSeek={seek} onStep={dir => timeline.current?.stepBy(dir)} onRecord={record} relative={relative} seedMeasurements={!trial} allowRate={!speedExercise}
           onEditGraph={!isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
             seek(store.get().time)
             setGraphEditor(choice)

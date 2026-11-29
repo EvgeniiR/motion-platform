@@ -14,8 +14,8 @@ import { compact, exact } from './labels'
 import { readingScale, pausedReading } from './readings'
 import { chartScale } from './chart'
 import { displayUnit, sceneUnits } from '../domain/units'
-import { clampTime, fractionSteps, fromSlider, rulerTicks } from './transport'
-import type { TimeInput } from './transport'
+import { classroomIncrement, clampTime, fractionSteps, fromSlider, rulerTicks } from './transport'
+import type { Direction, TimeInput } from './transport'
 import './views.css'
 
 export interface Observation {
@@ -32,6 +32,7 @@ interface Props {
   simulation: Simulation
   frame: Frame
   onSeek: (time: TimeInput) => void
+  onStep?: (direction: Direction) => void
   mode: 'graph' | 'table'
   relative?: boolean
   seedMeasurements?: boolean
@@ -128,8 +129,12 @@ interface PlotData {
   xTicks: Rational[]
 }
 
-const ChartPaper = memo(function ChartPaper({plot, series, points, lines}: {plot: PlotData; series: Series[]; points: PointGiven[]; lines:GivenLine[]}) {
+const ChartPaper = memo(function ChartPaper({plot, series, points, lines, unit}: {unit: string; plot: PlotData; series: Series[]; points: PointGiven[]; lines:GivenLine[]}) {
   return <>
+    <g className="mv-axis-title">
+      <text x={plot.left} y={plot.top - 12 * plot.labelScale}>{unit}</text>
+      <text x={plot.right} y={plot.bottom + 43 * plot.labelScale} textAnchor="end">Время, мин</text>
+    </g>
     {plot.yTicks.map(tick => <g key={tick.toString()} className="mv-grid">
       <line x1={plot.left} y1={plot.y(tick)} x2={plot.right} y2={plot.y(tick)} className={tick.cmp(0) === 0 ? 'mv-zero' : undefined} />
       <text x={plot.left - 9 * plot.labelScale} y={plot.y(tick)} dominantBaseline="middle" textAnchor="end">{compact(tick)}</text>
@@ -165,11 +170,11 @@ interface DataProps {
   points: PointGiven[]
   onSelect: (id: string) => void
 }
-function Chart({simulation, metric, series, frame, onSeek, points, onSelect, showMeasurements, playing, lines}: DataProps & {showMeasurements: boolean; playing:boolean; lines:GivenLine[]}) {
+function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSelect, showMeasurements, playing, lines, unit}: DataProps & {unit:string; onStep:Props['onStep']; showMeasurements: boolean; playing:boolean; lines:GivenLine[]}) {
   const timeScale = useMemo(() => readingScale(simulation.duration), [simulation.duration])
   const {wrapper, width} = useChartWidth()
   const labelScale = useDisplayLabelScale()
-  const top = 21 * labelScale, bottom = top + 126, height = bottom + 34 * labelScale
+  const top = 28 * labelScale, bottom = top + 126, height = bottom + 49 * labelScale
   const knotFrames = useMemo(() => showMeasurements ? simulation.knots.map(time => simulation.stateAt(time)) : [], [simulation, showMeasurements])
   const plot = useMemo<PlotData>(() => {
     const values = knotFrames.length ? series.map(item => knotFrames.map(sample => seriesValue(sample, metric, item))) : []
@@ -196,16 +201,15 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
     onSeek(fromSlider(ratio * fractionSteps, {start: q(0), end: simulation.duration}))
   }
   function keyboard(event: KeyboardEvent<SVGSVGElement>) {
-    let time: Rational
-    switch (event.key) {
-      case 'ArrowLeft': case 'ArrowDown': time = frame.time.sub(1); break
-      case 'ArrowRight': case 'ArrowUp': time = frame.time.add(1); break
-      case 'Home': time = q(0); break
-      case 'End': time = simulation.duration; break
-      default: return
+    if (['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'].includes(event.key)) {
+      event.preventDefault()
+      const direction = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 1
+      if (onStep) onStep(direction)
+      else onSeek(clampTime(frame.time.add(classroomIncrement(simulation.duration).mul(direction)), {start:q(0), end:simulation.duration}))
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault()
+      onSeek(event.key === 'Home' ? q(0) : simulation.duration)
     }
-    event.preventDefault()
-    onSeek(clampTime(time, {start: q(0), end: simulation.duration}))
   }
   const cursor = plot.x(frame.time)
   return <div ref={wrapper} className="mv-chart">
@@ -233,7 +237,7 @@ function Chart({simulation, metric, series, frame, onSeek, points, onSelect, sho
       }}
       onPointerMove={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e)}}
       onPointerUp={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)}}>
-      <ChartPaper plot={plot} series={series} points={points} lines={lines} />
+      <ChartPaper unit={unit} plot={plot} series={series} points={points} lines={lines} />
       <line x1={cursor} x2={cursor} y1={top - 6} y2={bottom + 2} className="mv-cursor" pointerEvents="none" />
       {showMeasurements && series.map(item => <circle key={item.id} cx={cursor} cy={plot.y(seriesValue(frame,metric,item))}
         r={4 * labelScale} fill={item.color} stroke="var(--surface)" strokeWidth="1.5" pointerEvents="none" />)}
@@ -298,7 +302,7 @@ export default function Views(props: Props) {
   return <MeasurementView key={props.lesson.id + '/' + props.lesson.scene.environment} {...props} />
 }
 
-function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, allowRate = true, relative = false, seedMeasurements = true}: Props) {
+function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, allowRate = true, relative = false, seedMeasurements = true}: Props) {
   const hasStock = isAccumulation(lesson.scene.environment)
   const hasTrain = lesson.scene.actors.some(actor => isMeasuredTrain(lesson.scene.environment, actor))
   const initialMetric: Metric = hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
@@ -343,10 +347,9 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   }
   return <section className="mv-view" aria-label={mode === 'graph' ? 'График' : 'Таблица'}>
     <div className="mv-heading"><label className="mv-metric"><select aria-label="Измеряемая величина" value={metric} onChange={e => setMetric(e.target.value as Metric)}>
-      {metrics.map(value => <option key={value} value={value}>{metricLabel(value, lesson, relative)}</option>)}</select><span>{unit}</span></label>
-      <span className="mv-axis-label">Время, мин</span></div>
+      {metrics.map(value => <option key={value} value={value}>{metricLabel(value, lesson, relative)}</option>)}</select>{mode === 'table' && <span>{unit}</span>}</label></div>
     {!showMeasurements && !points.length && <p className="mv-empty">Для этой величины пока нет данных из условия.</p>}
-    {mode === 'graph' ? <Chart playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
+    {mode === 'graph' ? <Chart unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
       : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />
       : <ReadingsTable playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
     {points.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>━ Модель</span>}{facts.lines.length > 0 && <span>○ Ломаная из условия</span>}{isolated.length > 0 && <span>◇ Дано</span>}</div>}
