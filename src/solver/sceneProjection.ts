@@ -30,7 +30,7 @@ export function absoluteScene(problem: Problem, visible?: Premises): Scene {
         const start = visible?.starts.get(stage.id)
         if (visible && (!start || start.time.cmp(scene.duration) > 0)) return []
         return [{id:stage.id, ...(stage.docked !== undefined && {docked:stage.docked}), start: start && stage.start.kind !== 'afterPrevious' ? {kind:'time' as const, minutes:start.time.toString()} : trigger(stage.start),
-          rate: exact(stage.rate, units.rate)}]
+          rate: exact(stage.rate, units.rate), ...(stage.artwork && {artwork:stage.artwork})}]
       }),
     })),
   }
@@ -66,7 +66,7 @@ export function relativeMotion(problem: Problem): Scene {
     }
   })
   return {environment:scene.environment, unit:scene.unit, period:scene.period, duration:scene.duration,
-    extent:trace.extent.toString(), landmarks:[], actors}
+    extent:trace.extent.toString(), landmarks:[], actors, ...(scene.artwork && {artwork:scene.artwork})}
 }
 
 export function displayLesson(source: Pick<Lesson, 'id'|'title'|'observations'>, scene: Scene, absolute: boolean): Lesson {

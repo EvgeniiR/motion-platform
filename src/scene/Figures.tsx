@@ -141,14 +141,14 @@ function Runner({ worker }: { worker: boolean }) {
 }
 
 export const Figure = memo(function Figure({ glyph, vessel, artwork, touring = false, wake = false }: { glyph: Glyph; vessel?: VesselStyle; artwork?: ActorArtwork; touring?: boolean; wake?: boolean }) {
-  if (artwork && glyph !== 'train' && artwork !== 'bicycleRacer' && artwork !== 'barge') {
+  if (artwork && glyph !== 'train' && artwork !== 'bicycleRacer' && artwork !== 'barge' && artwork !== 'car') {
     return <g data-figure={artwork} strokeLinecap="round" strokeLinejoin="round">
       <TravellerArtwork art={artwork}/>
       {wake && artwork !== 'airplane' && <path d="M-35 1q-6 3-15 1m7 4q-8 1-12-1" fill="none" stroke="#f3f4de" strokeWidth="1.7"/>}
     </g>;
   }
   let body;
-  switch (artwork === 'bicycleRacer' ? 'cyclist' : glyph) {
+  switch (artwork === 'bicycleRacer' ? 'cyclist' : artwork === 'car' ? 'car' : glyph) {
     case 'cyclist': body = <Cyclist touring={!artwork && touring}/>; break;
     case 'car': body = <Car/>; break;
     case 'train': body = <g transform="translate(-30)"><TrainBody width={60} artwork={artwork}/></g>; break;

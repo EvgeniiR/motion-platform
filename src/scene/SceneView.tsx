@@ -13,6 +13,7 @@ import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units';
 import { velocitySceneUnits } from '../domain/velocityScene';
 import { q } from '../domain/rational';
 import { RoundReadings } from './RoundReadings';
+import { participantCaption } from './participantCaption';
 import type { RingDeparture } from './projection';
 import { CyclicPlate } from './CyclicPlate';
 import { LandmarkEditor, type EditLandmarks } from './LandmarkEditor';
@@ -31,6 +32,7 @@ function environmentName(environment: Environment) {
 
 interface SceneViewProps {
   lesson: Lesson;
+  authoredLesson?: Lesson;
   simulation: Simulation;
   frame: Frame;
   playing?: boolean;
@@ -140,10 +142,14 @@ function SceneDisplay(props: SceneViewProps) {
   const projectPlate = props.projected && !cyclic && !props.landmarkEdit && width > 760;
   const plateWidth = projectPlate ? Math.max(760, Math.round(width * .54)) : width;
   const Plate = cyclic ? CyclicPlate : stock ? StockPlate : LinearPlate;
+  const displayActors = useMemo(() => lesson.scene.actors.map(actor => {
+    const name = participantCaption(actor);
+    return name === actor.name ? actor : {...actor, name};
+  }), [lesson.scene.actors]);
 
   const cue = !props.landmarkEdit && props.proofMoment && frame.time.cmp(props.proofMoment.minutes) === 0 ? props.proofMoment : undefined;
   const legend = cyclic ? null : <div className="mp-scene-legend" role="group" aria-label={tr('Участники · {{0}}', 'Participants · {{0}}', environmentName(env))}>
-      {lesson.scene.actors.map((actor,i) => {
+      {displayActors.map((actor,i) => {
         const state = frame.actors[i];
         const position = state.position;
         const formatPosition = lesson.scene.finiteWork ? workContributionReading : quantityReading;
@@ -175,7 +181,7 @@ function SceneDisplay(props: SceneViewProps) {
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} proofMoment={cue} width={plateWidth} unit={unit} rateUnit={rateUnit}/>}
-    {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current && !props.relative ? <WaterSpeeds key={lesson.id} alwaysOpen={props.alwaysShowWaterSpeeds} givens={props.givens} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
+    {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current && !props.relative ? <WaterSpeeds key={lesson.id} alwaysOpen={props.alwaysShowWaterSpeeds} givens={props.givens} actors={displayActors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
     {props.relative && !!props.givens?.sourceQuantities.length && <details className="mp-source-quantities">
       <summary>{tr('Величины из условия', 'Quantities given in the problem')}</summary><ul>{props.givens.sourceQuantities.map((text,i) => <li key={i}>{text}</li>)}</ul>
     </details>}

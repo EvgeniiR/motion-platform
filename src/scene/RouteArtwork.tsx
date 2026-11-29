@@ -24,15 +24,25 @@ export function RouteSetting({artwork,width,horizon,floor}: {artwork?:SettingArt
       d="M-33 4q5-7 13-6 4-10 16-7 7-7 18-2 8 1 13 9 10-1 15 6Z" fill="#ecede0" opacity=".85"/>)}
     <path d={`M0 ${horizon}q${width*.08} -14 ${width*.16} 0m${width*.68} 0q${width*.08} -14 ${width*.16} 0`} fill="#8da68c" stroke="#e1e3c9" strokeWidth="2"/>
   </g>
-  if (artwork !== 'snow' && artwork !== 'trail' && artwork !== 'hillside') return null
+  if (artwork === 'seam') return <g data-scene-artwork="seam" aria-hidden="true">
+    <path d={`M0 ${horizon-3}H${width}V${floor}H0Z`} fill="#a9b0a3" stroke="#788b80" strokeWidth="1.3"/>
+    <path d={`M0 ${horizon+24}H${width}`} stroke="#f6e0a5" strokeWidth="3.4"/>
+    <path d={`M0 ${horizon+24}H${width}`} stroke="#8c7957" strokeWidth="1.2" strokeDasharray="2 3"/>
+    <path d={`M0 ${horizon+6}H${width}M0 ${floor-4}H${width}`} stroke="#c8d1be" strokeWidth="1.7"/>
+  </g>
+  if (artwork !== 'snow'  && artwork !== 'trail' && artwork !== 'hillside') return null
   const snow = artwork === 'snow'
   return <g aria-hidden="true" data-scene-artwork={artwork}>
     {snow && <>
       <rect width={width} height={horizon} fill="#cbdade" opacity=".52"/>
       <path d={`M0 ${horizon}q${width*.15} -53 ${width*.28} -13q${width*.2} 16 ${width*.4} -33q${width*.17} 15 ${width*.32} 42V${horizon+3}H0Z`} fill="#e9eee7"/>
     </>}
-    {artwork === 'hillside' && <path d={`M0 ${horizon}L${width*.19} ${horizon-17} ${width*.49} ${horizon-79} ${width*.74} ${horizon-18} ${width} ${horizon}Z`}
-      fill="#91a18a" stroke="#728873" strokeWidth="1.8"/>}
+    {artwork === 'hillside' && <><path d={`M0 ${horizon}L${width*.19} ${horizon-17} ${width*.49} ${horizon-79} ${width*.74} ${horizon-18} ${width} ${horizon}Z`}
+      fill="#91a18a" stroke="#728873" strokeWidth="1.8"/>
+      <path d={`M${width*.19} ${horizon-18}L${width*.49} ${horizon-79} ${width*.74} ${horizon-18}`} fill="none" stroke="#ece7ca" strokeWidth="2.1"/>
+      {[.31,.61].map((fraction,i) => <path key={fraction} transform={`translate(${width*fraction} ${horizon-45}) rotate(${i ? 24 : -24})`}
+        d="M-8 0H8m-4-4 4 4-4 4" fill="none" stroke="#f3edcf" strokeWidth="1.85"/>)}
+    </>}
     {Array.from({length:Math.min(18, Math.ceil(width/41))}, (_,i) => <g key={i}
       transform={`translate(${i*width/Math.min(18, Math.ceil(width/41))+13} ${horizon+1}) scale(${.7+.19*(i%3)})`}>
       <Pine snow={snow}/>
@@ -91,6 +101,10 @@ export function LandmarkArt({art}: {art:LandmarkArtwork}) {
       <path d="M-9-17 2-28h18l14 11Z" fill="#a97659" stroke={ink}/>
       {art === 'warehouse' ? <path d="M1 1v-15h24V1m-24-5h24m-24-5h24" fill="#a5a48b" stroke={ink}/>
         : <path d="M-1-12h8v7h-8Zm16 13v-13h7V1" fill="#819e98" stroke={ink}/>}
+    </>
+    case 'lookout': return <>
+      <path d="M-9-18h32v6H-9ZM-6-12V1m26-13V1M2-12l18 13m0-13L2 1" fill="#c5a275" stroke="#6a715c" strokeWidth="1.8"/>
+      <path d="M-8-18v-9h30v9m-20-9v9m10-9v9m-16 27 6-12m-2 5h5" fill="none" stroke="#7d7155" strokeWidth="1.6"/>
     </>
     case 'fuelStation': return <>
       <path d="M-6 0v-21h13V0Zm2-18h9v6h-9Z" fill="#d2bd85" stroke="#3f5450" strokeWidth="1.45"/>
