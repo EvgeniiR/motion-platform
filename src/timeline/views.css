@@ -3,7 +3,7 @@
 .mv-heading { justify-content: space-between; gap: 8px; }
 .mv-metric { gap: 8px; color: var(--muted); font-size: 0.8125rem; }
 .mv-metric select { font-family: inherit; font-size: 0.875rem; font-weight: 650; min-height: 42px; border: 1px solid var(--control-line); padding: 4px 9px; border-radius: 6px; background: var(--surface); color: var(--ink); max-width: 100%; }
-.mv-axis-label { color: var(--muted); font-size: 0.75rem; }
+.mv-axis-title { fill: var(--ink); font-size: calc(12px * var(--display-label-scale)); font-weight: 600; }
 .mv-chart { width: 100%; margin: 4px 0 8px; }
 .mv-chart svg { display: block; width: 100%; cursor: crosshair; touch-action: pan-y; font-family: inherit; }
 .mv-grid line { stroke: var(--chart-grid); stroke-width: 1; }

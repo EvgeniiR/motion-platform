@@ -1,7 +1,7 @@
 import { chartScale } from './chart'
 import { describe, expect, it } from 'vitest'
 import { q } from '../domain/rational'
-import { centeredWindow, fromSlider, rulerTicks, samplePlayback, toSlider } from './transport'
+import { centeredWindow, classroomIncrement, fromSlider, rulerTicks, samplePlayback, toSlider } from './transport'
 
 const interval = {start: q('1/3'), end: q('7/3')}
 
@@ -49,4 +49,15 @@ it('uses legible round ruler intervals and keeps exact endpoints in fractional z
   expect(rulerTicks(full,5).map(t => t.toString())).toEqual(['0','30','60','90','120','150'])
   expect(rulerTicks(full,3).map(t => t.toString())).toEqual(['0','50','100','150'])
   expect(rulerTicks({start:q('1/3'),end:q('7/3')},4).map(t => t.toString())).toEqual(['1/3','1','3/2','2','7/3'])
+})
+
+it.each([
+  ['2','1/20',40], ['380','10',38], ['150','5',30], ['1e-500','2e-502',50], ['1e500','2e498',50],
+])('scales a %s-minute lesson with exact steps and playback', (minutes, delta, seconds) => {
+  const duration = q(minutes)
+  const increment = classroomIncrement(duration)
+  expect(increment.cmp(delta)).toBe(0)
+  const halfway = samplePlayback(q(0), Number(seconds) * 500, increment, 1, {start:q(0), end:duration}, false)
+  expect(halfway.finished).toBe(false)
+  expect(halfway.time.cmp(duration.div(2))).toBe(0)
 })

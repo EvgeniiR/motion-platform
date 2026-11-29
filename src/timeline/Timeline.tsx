@@ -7,14 +7,14 @@ import { compact, exact, parseTime } from './labels'
 import { pausedReading, readingScale } from './readings'
 import { EventPicker, type EventGroup } from './EventPicker'
 import { Glyph } from './Glyph'
-import { centeredWindow, clampTime, fractionSteps, fromSlider, rulerTicks, samplePlayback, toSlider } from './transport'
+import { centeredWindow, classroomIncrement, clampTime, fractionSteps, fromSlider, rulerTicks, samplePlayback, toSlider } from './transport'
 import type { Direction, Interval, TimeInput } from './transport'
 import './timeline.css'
 
-export interface TimelineHandle { seek: (time: TimeInput) => void }
+export interface TimelineHandle { seek: (time: TimeInput) => void; stepBy: (direction: Direction) => void }
 interface Props { simulation: Simulation; onTime: (time: Rational, playing: boolean) => void; events?: readonly SceneEvent[]; eventLabel?: (event: SceneEvent) => string }
 const emptyEvents: readonly SceneEvent[] = []
-const speeds = [0.25, 0.5, 1, 2, 5, 10, 30]
+const fixedSpeeds = ['0.25', '0.5', '1', '2', '5', '10', '30'].map(id => ({id, pace:q(id)}))
 const zero = q(0)
 
 const RulerMarks = memo(function RulerMarks({window, times}: {window: Interval; times: Rational[]}) {
@@ -42,7 +42,7 @@ const RulerMarks = memo(function RulerMarks({window, times}: {window: Interval; 
 interface Playback {
   modelStart: Rational
   realStart: number
-  speed: number
+  speed: Rational
   direction: Direction
   bounds: Interval
   repeating: boolean
@@ -54,17 +54,29 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   const whole = useMemo(() => ({start: zero, end: duration}), [duration])
   const [time, setTime] = useState(zero)
   const [direction, setDirection] = useState<Direction | null>(null)
-  const [speed, setSpeed] = useState(5)
-  const [step, setStep] = useState(q(1))
-  const [stepText, setStepText] = useState('1')
+  const increment = useMemo(() => classroomIncrement(duration), [duration])
+  const [customSpeed, setCustomSpeed] = useState<typeof fixedSpeeds[number]>()
+  const speed = customSpeed?.pace ?? increment
+  const speedOptions = useMemo(() => {
+    const options = [...fixedSpeeds]
+    for (const pace of [increment.div(2), increment, increment.mul(2)]) {
+      if (!options.some(option => option.pace.cmp(pace) === 0)) options.push({id:pace.toString(), pace})
+    }
+    if (customSpeed && !options.some(option => option.id === customSpeed.id)) options.push(customSpeed)
+    return options.sort((a, b) => a.pace.cmp(b.pace)).map(option => ({...option, label:pausedReading(option.pace)}))
+  }, [increment, customSpeed])
+  const [customStep, setCustomStep] = useState<Rational>()
+  const step = customStep ?? increment
+  const [stepDraft, setStepDraft] = useState<string>()
+  const stepText = stepDraft ?? step.toString()
   const [zoom, setZoom] = useState(1)
   const [window, setWindow] = useState<Interval>(whole)
   const [expanded, setExpanded] = useState(false)
   const [jumpText, setJumpText] = useState('0')
   const [range, setRange] = useState<Interval>(whole)
   const [repeat, setRepeat] = useState(false)
-  const [aText, setAText] = useState('0')
-  const [bText, setBText] = useState(duration.toString())
+  const [startText, setStartText] = useState('0')
+  const [endText, setEndText] = useState(duration.toString())
   const [error, setError] = useState('')
   const detailsId = useId()
   const current = useRef(time)
@@ -104,14 +116,15 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     publish(clampTime(q(value), whole))
     setError('')
   }, [publish, stop, whole])
-  useImperativeHandle(ref, () => ({seek}), [seek])
+  const moveStep = useCallback((dir: Direction) => seek(current.current.add(step.mul(dir))), [seek, step])
+  useImperativeHandle(ref, () => ({seek, stepBy:moveStep}), [seek, moveStep])
 
   useLayoutEffect(() => {
     stop()
     updateWindow(whole, 1)
     setRange(whole)
-    setAText('0')
-    setBText(duration.toString())
+    setStartText('0')
+    setEndText(duration.toString())
     setJumpText('0')
     setError('')
     setRepeat(false)
@@ -137,7 +150,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   }, [events, duration, eventLabel])
   const eventTimes = useMemo(() => eventGroups.map(group => group.time), [eventGroups])
 
-  function start(dir: Direction, pace: number) {
+  function start(dir: Direction, pace: Rational) {
     const bounds = repeat ? range : whole
     let startTime = current.current
     if (dir === 1 && (startTime.cmp(bounds.start) < 0 || startTime.cmp(bounds.end) >= 0)) startTime = bounds.start
@@ -161,15 +174,15 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     if (direction) pause()
     start(dir, speed)
   }
-  function changeSpeed(pace: number) {
+  function changeSpeed(choice: string) {
     if (direction) pause()
-    setSpeed(pace)
-    if (direction) start(direction, pace)
+    const selected = speedOptions.find(option => option.id === choice)
+    setCustomSpeed(selected)
+    if (direction) start(direction, selected?.pace ?? increment)
   }
   function changeZoom(value: number) {
     updateWindow(centeredWindow(current.current, duration, value), value)
   }
-  function moveStep(dir: Direction) { seek(current.current.add(step.mul(dir))) }
   function keyboard(event: KeyboardEvent<HTMLInputElement>) {
     if (['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'].includes(event.key)) {
       event.preventDefault()
@@ -189,7 +202,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     return value
   }
   function setIntervalRepeat() {
-    const start = getMinute(aText), end = getMinute(bText)
+    const start = getMinute(startText), end = getMinute(endText)
     if (start.cmp(end) >= 0) throw new Error()
     pause()
     setRange({start, end})
@@ -220,43 +233,51 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
         <input type="range" aria-label="Шкала времени" aria-valuetext={timeLabel + ' мин'} min="0" max={fractionSteps} step="1"
           style={{'--mt-progress': sliderValue / 100 + '%'} as CSSProperties}
           value={sliderValue} onKeyDown={keyboard} onChange={e => seek(fromSlider(Number(e.target.value), window))} />
-      </div><EventPicker groups={eventGroups} window={window} time={time} direction={direction} seek={seek} /></div>
+      </div></div>
     </div>
     <div className="mt-controls">
-      <div className="mt-play-group">
+      <div className="mt-play-group" role="group" aria-label="Пуск и пошаговый показ">
         <button type="button" className="mt-square" aria-label="Шаг назад" title={'Назад на ' + exact(step) + ' мин'} disabled={time.cmp(0) <= 0} onClick={() => moveStep(-1)}><Glyph name="back" /></button>
         <button type="button" className="mt-play" onClick={() => direction ? pause() : play(1)} aria-label={direction ? 'Пауза' : 'Воспроизвести'}>
           <Glyph name={direction ? 'pause' : 'play'} /><span>{direction ? 'Пауза' : 'Пуск'}</span>
         </button>
         <button type="button" className="mt-square" aria-label="Шаг вперёд" title={'Вперёд на ' + exact(step) + ' мин'} disabled={time.cmp(duration) >= 0} onClick={() => moveStep(1)}><Glyph name="next" /></button>
       </div>
-      <button type="button" className="mt-reverse" aria-label="Воспроизвести назад" aria-pressed={direction === -1} title="Воспроизвести назад" onClick={() => play(-1)}><Glyph name="reverse" /><span>Реверс</span></button>
-      <label className="mt-speed"><span>1 с =</span><select aria-label="Темп показа, минут за секунду" value={speed} onChange={e => changeSpeed(Number(e.target.value))}>
-        {speeds.map(s => <option key={s} value={s}>{String(s).replace('.', ',')} мин</option>)}</select></label>
+      <button type="button" className="mt-reverse" aria-label="Воспроизвести назад" aria-pressed={direction === -1} title="Воспроизвести назад" onClick={() => play(-1)}><Glyph name="reverse" /><span>Обратный ход</span></button>
+      <label className="mt-speed"><span>1 с =</span><select aria-label="Темп показа, минут за секунду" value={customSpeed?.id ?? ''} onChange={e => changeSpeed(e.target.value)}>
+        <optgroup label="По длительности урока"><option value="">{pausedReading(increment)} мин</option></optgroup>
+        <optgroup label="Задать темп">{speedOptions.map(option => <option key={option.id} value={option.id}>{option.label} мин</option>)}</optgroup>
+      </select></label>
       <button type="button" className="mt-settings" aria-label="Настройки времени" title="Настройки времени" aria-controls={detailsId} aria-expanded={expanded}
         onClick={() => { if (!expanded) setJumpText(current.current.toString()); setExpanded(!expanded) }}>
         <Glyph name="adjust" /><span>Настройки</span></button>
     </div>
+    <EventPicker groups={eventGroups} window={window} time={time} direction={direction} seek={seek} />
     {expanded && <div className="mt-details" id={detailsId}>
       <div className="mt-inputs">
         <form onSubmit={e => applyInput(e, () => seek(getMinute(jumpText)), 'Введите время от 0 до ' + exact(duration) + ' мин. Можно использовать дробь.')}>
           <label>Точное время, мин<input id={detailsId + '-jump'} type="text" value={jumpText} onChange={e => setJumpText(e.target.value)} /></label><button>Перейти</button>
         </form>
-        <form onSubmit={e => applyInput(e, () => { const value = parseTime(stepText); if (value.cmp(0) <= 0) throw new Error(); setStep(value) }, 'Введите шаг больше нуля.')}>
-          <label>Шаг, мин<input type="text" value={stepText} onChange={e => setStepText(e.target.value)} /></label><button>Задать шаг</button>
+        <form onSubmit={e => applyInput(e, () => { const value = parseTime(stepText); if (value.cmp(0) <= 0) throw new Error(); setCustomStep(value); setStepDraft(undefined) }, 'Введите шаг больше нуля.')}>
+          <label>Шаг, мин<input type="text" value={stepText} onChange={e => setStepDraft(e.target.value)} /></label><button>Задать шаг</button>
+          {customStep && <button type="button" onClick={() => {setCustomStep(undefined); setStepDraft(undefined)}}>Автошаг</button>}
         </form>
         <label className="mt-zoom">Масштаб<select value={zoom} onChange={e => changeZoom(Number(e.target.value))}>
           {[1, 2, 4, 8, 16].map(z => <option value={z} key={z}>{z === 1 ? 'Вся шкала' : '×' + z}</option>)}</select></label>
       </div>
-      <form className="mt-loop" onSubmit={e => applyInput(e, setIntervalRepeat, 'Метка А должна быть раньше Б, обе в пределах шкалы.')}>
-        <div><label>А, мин<input value={aText} onChange={e => setAText(e.target.value)} /></label>
-          <button type="button" title="Поставить А на текущее время" aria-label="Поставить А на текущее время" onClick={() => setAText(current.current.toString())}>А сюда</button></div>
-        <div><label>Б, мин<input value={bText} onChange={e => setBText(e.target.value)} /></label>
-          <button type="button" title="Поставить Б на текущее время" aria-label="Поставить Б на текущее время" onClick={() => setBText(current.current.toString())}>Б сюда</button></div>
-        <button>Повторять А–Б</button>
-        {repeat && <button type="button" onClick={() => {pause(); setRepeat(false)}}>Выключить повтор</button>}
+      <form onSubmit={e => applyInput(e, setIntervalRepeat, 'Начало повтора должно быть раньше конца, оба момента — в пределах шкалы.')}>
+        <fieldset className="mt-loop"><legend>Повтор интервала</legend>
+          <div className="mt-loop-controls">
+            <div><label>Начало, мин<input value={startText} onChange={e => setStartText(e.target.value)} /></label>
+              <button type="button" aria-label="Взять текущее время для начала" onClick={() => setStartText(current.current.toString())}>Сейчас</button></div>
+            <div><label>Конец, мин<input value={endText} onChange={e => setEndText(e.target.value)} /></label>
+              <button type="button" aria-label="Взять текущее время для конца" onClick={() => setEndText(current.current.toString())}>Сейчас</button></div>
+            <button>{repeat ? 'Обновить интервал' : 'Повторять интервал'}</button>
+            {repeat && <button type="button" onClick={() => {pause(); setRepeat(false)}}>Выключить повтор</button>}
+          </div>
+          {repeat && <p className="mt-repeat-info">Повтор от {exact(range.start)} до {exact(range.end)} мин · Длительность {exact(range.end.sub(range.start))} мин</p>}
+        </fieldset>
       </form>
-      {repeat && <span className="mt-repeat-info">Повтор от {exact(range.start)} до {exact(range.end)} мин · Длительность {exact(range.end.sub(range.start))} мин</span>}
       {eventTimes.length > 0 && <div className="mt-events"><span>События</span>
         <button type="button" disabled={!prior} onClick={() => prior && seek(prior)}>Предыдущее</button>
         <button type="button" disabled={!next} onClick={() => next && seek(next)}>Следующее</button>

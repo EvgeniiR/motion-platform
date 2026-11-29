@@ -37,7 +37,7 @@ const Menu = memo(function Menu({visible, group, relation, seek}: {
   const summary = current && group.labels.length > 1 ? 'События сейчас (' + group.labels.length + ')' : when + ' · ' + eventName
   const full = 'События на шкале. ' + relation + ' · ' + label(group)
   return <details ref={disclosure} className="mt-event-labels">
-    <summary aria-label={full} title={full}><i aria-hidden="true"/><span>{summary}</span><Glyph name="down" /></summary>
+    <summary aria-label={full} title={full}><i aria-hidden="true"/>{!(current && group.labels.length > 1) && <b>События</b>}<span>{summary}</span><Glyph name="down" /></summary>
     <div className="mt-event-list">{visible.map(event => <button type="button" key={event.time.toString()}
       aria-current={current && event === group ? 'time' : undefined}
       onClick={() => { seek(event.time); if (disclosure.current) disclosure.current.open = false }}>{label(event)}</button>)}</div>
