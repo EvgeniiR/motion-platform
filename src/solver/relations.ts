@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages';
 import { containsParameterValue, integralBounds, type Parameter, type Scalar } from '../domain/model';
 import { workerForOrderRate } from '../domain/workRate';
 import { normalizeScalar } from '../domain/units';
@@ -33,16 +34,17 @@ export function checkDomains(problem: Problem) {
     const period = suffix.endsWith('.') ? '' : '.';
     const quantity = parameter.label + ' = ' + format(value.constant) + suffix + period + ' ';
     if (bound.integer && value.constant.denominator !== 1n)
-      throw new Contradiction(quantity + 'По условию значение в этой единице должно быть целым.');
+      throw new Contradiction(quantity + tr('По условию значение в этой единице должно быть целым.', 'The problem requires a whole number in this unit.'));
     const why = parameter.role === 'duration' && value.constant.cmp(0) < 0
-      ? 'Длительность не может быть отрицательной. ' : '';
+      ? tr('Длительность не может быть отрицательной. ', 'A duration cannot be negative. ') : '';
     const variable = problem.equationVariable;
     if (variable?.id === parameter.id)
-      throw new Contradiction(quantity + why + 'Требуется ' + intervalText(variable.symbol, bound, suffix) + period);
+      throw new Contradiction(quantity + why + tr('Требуется ', 'The required range is ') + intervalText(variable.symbol, bound, suffix) + period);
     const limits: string[] = [];
-    if (bound.min !== undefined) limits.push((bound.minExclusive ? 'больше ' : 'не меньше ') + format(q(bound.min)) + suffix);
-    if (bound.max !== undefined) limits.push((bound.maxExclusive ? 'меньше ' : 'не больше ') + format(q(bound.max)) + suffix);
-    throw new Contradiction(quantity + why + 'По условию это значение должно быть ' + limits.join(' и ') + period);
+    if (bound.min !== undefined) limits.push((bound.minExclusive ? tr('больше ', 'greater than ') : tr('не меньше ', 'at least ')) + format(q(bound.min)) + suffix);
+    if (bound.max !== undefined) limits.push((bound.maxExclusive ? tr('меньше ', 'less than ') : tr('не больше ', 'at most ')) + format(q(bound.max)) + suffix);
+    throw new Contradiction(quantity + why + tr('По условию это значение должно быть {{0}}', 'This value must be {{0}}',
+      limits.join(tr(' и ', ' and '))) + period);
   }
 }
 
@@ -53,15 +55,16 @@ export function checkRelations(problem: Problem): Step[] {
   return (problem.relations ?? []).map(relation => {
     const left = read(relation.left, relation.unit).exact();
     const right = read(relation.right, relation.unit).exact();
-    if (left.cmp(right) !== 0) throw new Contradiction('В заданном равенстве получаются разные значения: ' + format(left) + ' и ' + format(right) + ' ' + unitName(relation.unit) + '.');
-    return { title: 'Проверка в исходном равенстве', body: expressionText(normalizeScalar(relation.left, problem.parameters, relation.unit), problem) + ' = ' + expressionText(normalizeScalar(relation.right, problem.parameters, relation.unit), problem)
-      + '. После вычисления получаем ' + format(left) + ' = ' + format(right) + '.' };
+    if (left.cmp(right) !== 0) throw new Contradiction(tr('В заданном равенстве получаются разные значения: {{0}} и {{1}} {{2}}.',
+      'The two sides of the given equation have different values, {{0}} and {{1}} {{2}}.', format(left), format(right), unitName(relation.unit)));
+    return { title: tr('Проверка в исходном равенстве', 'Check the original equation'), body: expressionText(normalizeScalar(relation.left, problem.parameters, relation.unit), problem) + ' = ' + expressionText(normalizeScalar(relation.right, problem.parameters, relation.unit), problem)
+      + tr('. После вычисления получаем ', '. Evaluating both sides gives ') + format(left) + ' = ' + format(right) + '.' };
   });
 }
 
 export function bindCandidate(problem: Problem, id: string, value: ReturnType<typeof q>): Problem {
   const bindings = new Map(problem.substitutions);
-  impose(rawParameter(problem, id).minus(number(value)), bindings, 'Значение корня');
+  impose(rawParameter(problem, id).minus(number(value)), bindings, tr('Значение корня', 'Root value'));
   return { ...problem, substitutions: bindings };
 }
 
@@ -97,12 +100,14 @@ function narrowBounds(problem: Problem, bindings: Map<string, Linear>, steps: St
     if (d.min === undefined || d.max === undefined) continue;
     const order = q(d.min).cmp(d.max);
     if (order > 0 || (order === 0 && (d.minExclusive || d.maxExclusive))) {
-      const why = p.role === 'duration' ? ' Длительность не может быть отрицательной.' : '';
-      throw new Contradiction('Из равенств и границ величины «' + p.label + '» получается пустой промежуток.' + why);
+      const why = p.role === 'duration' ? tr(' Длительность не может быть отрицательной.', ' A duration cannot be negative.') : '';
+      throw new Contradiction(tr('Из равенств и границ величины «{{0}}» получается пустой промежуток.',
+        'No value of “{{0}}” satisfies both the equations and the bounds.', p.label) + why);
     }
     if (order === 0 && rawParameter(problem, p.id).terms.size) {
-      impose(rawParameter(problem, p.id).minus(number(d.min)), bindings, 'Границы величины «' + p.label + '»');
-      steps.push({ title: 'Совмещаем границы', body: 'Нижняя и верхняя границы совпадают. ' + p.label + ' = ' + format(q(d.min)) + '.' });
+      impose(rawParameter(problem, p.id).minus(number(d.min)), bindings, tr('Границы величины «{{0}}»', 'Bounds on “{{0}}”', p.label));
+      steps.push({ title: tr('Совмещаем границы', 'Combine the bounds'), body: tr('Нижняя и верхняя границы совпадают. {{0}} = {{1}}.',
+        'The lower and upper bounds coincide, so {{0}} = {{1}}.', p.label, format(q(d.min))) });
     }
   }
   problem.parameters = parameters;
@@ -115,7 +120,7 @@ function isOperation(value: Scalar, kind: 'add' | 'mul' | 'div'): value is Extra
 function workEquation(problem: Problem, relation: Relation, target: string) {
   if (problem.scene.environment !== 'work') return;
   const parameter = problem.parameters.find(p => p.id === target)!;
-  const method = { title: 'Совместная производительность', body: 'Делим объём работы каждого участника на его время. Складываем производительности, затем умножаем сумму на длительность совместной работы.' };
+  const method = { title: tr('Совместная производительность', 'Combined work rate'), body: tr('Делим объём работы каждого участника на его время. Складываем производительности, затем умножаем сумму на длительность совместной работы.', 'For each participant, divide the amount of work by the time taken. Add the two rates, then multiply by the time spent working together.') };
   for (const [side, total] of [[relation.left, relation.right], [relation.right, relation.left]]) {
     if (!isOperation(side, 'mul')) continue;
     const sum = isOperation(side.left, 'add') ? side.left : side.right;
@@ -136,11 +141,13 @@ function workEquation(problem: Problem, relation: Relation, target: string) {
     }
     if (people[0].id === people[1].id) return { method };
     const unit = unitName(parameter.unit);
-    const durations: Record<string, string> = { 'ч': 'часов', 'мин': 'минут', 'с': 'секунд', 'сут': 'суток' };
+    const durations: Record<string, string> = { 'ч': 'часов', 'мин': 'минут', 'с': 'секунд', 'сут': 'суток',
+      h: 'hours', min: 'minutes', s: 'seconds', d: 'days' };
     const withUnit = (text: string) => text + ' ' + (/\p{L}/u.test(text) ? durations[unit] ?? unit : unit);
     const [first, second] = people;
-    return { method, meaning: 'При самостоятельной работе ' + first.name + ' выполнит заказ за '
-      + withUnit(first.duration) + ', ' + second.name + ' — за ' + withUnit(second.duration) + '. ' };
+    return { method, meaning: tr('При самостоятельной работе {{0}} выполнит заказ за {{1}}, {{2}} — за {{3}}. ',
+      'Working alone, {{0}} finishes the job in {{1}} and {{2}} in {{3}}. ',
+      first.name, withUnit(first.duration), second.name, withUnit(second.duration)) };
   }
 }
 
@@ -186,18 +193,18 @@ export function reduceGivens(problem: Problem): Reduction {
         const direct = pivot && relation.authored && typeof relation.left === 'object' && 'param' in relation.left &&
           relation.left.param === pivot && !right.terms.size ? problem.parameters.find(p => p.id === pivot) : undefined;
         const calculation = direct && expressionText(relation.right, projected);
-        impose(row, bindings, 'Равенство ' + description);
+        impose(row, bindings, tr('Равенство ', 'Equation ') + description);
         if (pivot && relation.authored?.label) algebra.push({
           title:relation.authored.label,
           body:expressionText(relation.left,problem) + ' = ' + expressionText(relation.right,problem) + '.',
         });
         if (pivot && relation.method) algebra.push(relation.method);
         if (direct && calculation && relation.authored) {
-          const unit = unitName(relation.authored.unit);
+          const unit = unitName(relation.authored.unit, right.constant);
           const result = format(right.constant);
           algebra.push({title:direct.label, body:direct.label + ' = ' + calculation +
             (calculation === result ? '' : ' = ' + result) + (unit ? ' ' + unit : '') + '.'});
-        } else if (pivot) algebra.push({ title: 'Выражаем неизвестную', body: description + '. Переносим слагаемые и делим на коэффициент неизвестной. '
+        } else if (pivot) algebra.push({ title: tr('Выражаем неизвестную', 'Isolate the unknown'), body: description + tr('. Переносим слагаемые и делим на коэффициент неизвестной. ', '. Collect the terms and divide by the coefficient of the unknown. ')
           + (problem.parameters.find(p => p.id === pivot)?.label ?? pivot) + ' = ' + label(bindings.get(pivot)!, projected) + '.' });
       } catch (error) {
         if (!(error instanceof Unproved)) throw error;
@@ -229,7 +236,7 @@ export function reduceGivens(problem: Problem): Reduction {
         const equation = expressionText(left, projected, roots.id, denominators) + ' = ' + expressionText(right, projected, roots.id, denominators);
         const definition = work?.meaning && symbolFor(param) === param.label.trim() ? '' : introduce(param);
         const meaning = relation.method ? relation.method.body + ' ' : work?.meaning ?? '';
-        projected.observationSteps.push({ title: relation.method?.title ?? relation.authored?.label ?? 'Составляем уравнение', body: definition + meaning + equation + '.' });
+        projected.observationSteps.push({ title: relation.method?.title ?? relation.authored?.label ?? tr('Составляем уравнение', 'Set up the equation'), body: definition + meaning + equation + '.' });
         const hasDenominators = denominators.size > 0;
         const rates = relation.towardMark ?? [];
         const domain = passageDomain(projected, param.id, rates);
@@ -238,12 +245,13 @@ export function reduceGivens(problem: Problem): Reduction {
           projected.parameters = projected.parameters.map(p => p.id === param.id ? {...p, domain} : p);
           // Positivity of a directed shore speed already rules out its zero.
           for (const rate of rates) denominators.delete(expressionText(rate, projected, roots.id) + ' ≠ 0');
-          feasibility = 'Чтобы дойти до каждой отметки, скорость в её сторону должна быть положительной. '
-            + 'С учётом условия ' + intervalText(roots.symbol, domain) + '. ';
+          feasibility = tr('Чтобы дойти до каждой отметки, скорость в её сторону должна быть положительной. С учётом условия {{0}}. ',
+            'To reach each landmark, the velocity towards it must be positive. Combined with the given bounds, this requires {{0}}. ',
+            intervalText(roots.symbol, domain));
         }
-        const remaining = denominators.size ? 'Знаменатели должны быть отличны от нуля. ' + [...denominators].join(', ') + '. ' : '';
-        const preparation = hasDenominators ? 'Умножаем обе части на общий знаменатель и приводим подобные слагаемые. '
-          : 'Переносим всё в одну часть и приводим подобные слагаемые. ';
+        const remaining = denominators.size ? tr('Знаменатели должны быть отличны от нуля. ', 'Each denominator must be nonzero. ') + [...denominators].join(', ') + '. ' : '';
+        const preparation = hasDenominators ? tr('Умножаем обе части на общий знаменатель и приводим подобные слагаемые. ', 'Multiply both sides by the common denominator and collect like terms. ')
+          : tr('Переносим всё в одну часть и приводим подобные слагаемые. ', 'Move all terms to one side and collect like terms. ');
         let explanation = roots.explanation;
         if (roots.square && roots.roots.length === 2 && !param.domain?.integer) {
           const bounds = domain ?? param.domain;
@@ -252,13 +260,13 @@ export function reduceGivens(problem: Problem): Reduction {
             const value = allowed[0];
             const radicand = format(roots.square);
             const radical = '√' + (radicand.includes('/') ? '(' + radicand + ')' : radicand);
-            const restriction = domain ? 'В этом промежутке' : 'При ' + intervalText(roots.symbol, bounds);
-            explanation = roots.symbol + '² = ' + radicand + '. ' + restriction + ' подходит ' + roots.symbol
+            const restriction = domain ? tr('В этом промежутке', 'In this interval') : tr('При ', 'Given ') + intervalText(roots.symbol, bounds);
+            explanation = roots.symbol + '² = ' + radicand + '. ' + restriction + tr(' подходит ', ' the only possible value is ') + roots.symbol
               + ' = ' + (value.cmp(0) < 0 ? '−' : '') + radical + ' = ' + format(value) + '.';
             roots.roots = allowed;
           }
         }
-        projected.observationSteps.push({ title: 'Находим возможные корни', body: feasibility + remaining + preparation + (roots.clearing ?? '') + explanation });
+        projected.observationSteps.push({ title: tr('Находим возможные корни', 'Find the possible roots'), body: feasibility + remaining + preparation + (roots.clearing ?? '') + explanation });
         return { problem: projected, roots };
       }
     } catch (error) {
@@ -269,7 +277,7 @@ export function reduceGivens(problem: Problem): Reduction {
   try {
     const roots = pathReadingRoots(projected);
     if (roots) {
-      projected.observationSteps.push({title:'Путь и направление движения', body:roots.explanation});
+      projected.observationSteps.push({title:tr('Путь и направление движения', 'Distance and direction of motion'), body:roots.explanation});
       return {problem:projected, roots};
     }
   } catch (error) {

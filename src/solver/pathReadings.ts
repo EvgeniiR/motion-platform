@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { isAccumulation } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { Contradiction, format, label, type Linear, type Problem, unitName } from './facts'
@@ -29,7 +30,8 @@ export function pathReadingRoots(problem: Problem): RootSet | undefined {
     const knownLegs = [...legs.values()].filter(leg => !leg.rate.terms.size)
     const prior = knownLegs.reduce((sum,leg) => sum.add(leg.rate.constant.abs().mul(leg.minutes).div(proof.period)), q(0))
     const remaining = q(reading.value).sub(prior)
-    if (remaining.cmp(0) < 0) throw new Contradiction('Путь на известных участках превышает заданное показание пути.')
+    if (remaining.cmp(0) < 0) throw new Contradiction(tr('Путь на известных участках превышает заданное показание пути.',
+      'The distance covered on the known legs exceeds the given total distance.'))
     const {rate,minutes} = unknown[0]
     const delta = rate.times(minutes.div(proof.period))
     const [[id, factor]] = delta.terms
@@ -38,16 +40,21 @@ export function pathReadingRoots(problem: Problem): RootSet | undefined {
     const roots = signed.map(d => d.sub(delta.constant).div(factor))
     const unit = unitName(problem.scene.unit)
     const actor = problem.scene.actors.find(a => a.id === actorId)!
-    const periodUnit = proof.period.cmp(60) === 0 ? 'ч' : 'мин'
-    const velocity = problem.scene.environment === 'river' ? 'Скорость относительно берега' : 'Скорость со знаком'
-    const leg = velocity + ' равна ' + label(rate,problem) + ' ' + unit + '/' + periodUnit
-      + ', время на этом участке — ' + format(minutes.div(proof.period)) + ' ' + periodUnit + '.'
-    const otherLegs = prior.cmp(0) === 0 ? '' : ' На остальных участках пройдено ' + format(prior) + ' ' + unit + '.'
-    const direction = signed.length === 1 ? 'Перемещение на этом участке равно нулю.'
-      : 'В зависимости от направления перемещение равно +' + format(remaining) + ' или −' + format(remaining) + ' ' + unit + '.'
-    const explanation = 'К ' + format(till) + ' мин путь участника «' + actor.name + '» равен '
-      + format(q(reading.value)) + ' ' + unit + '.' + otherLegs + ' ' + leg + ' ' + direction + ' Поэтому |' + label(delta,problem)
-      + '| = ' + format(remaining) + '. Получаем ' + symbol + ' = ' + roots.map(format).join(' или ') + '.'
+    const periodUnit = unitName(proof.period.cmp(60) === 0 ? 'h' : 'min')
+    const velocity = problem.scene.environment === 'river' ? tr('Скорость относительно берега', 'The velocity relative to the shore') : tr('Скорость со знаком', 'The signed velocity')
+    const leg = tr('{{0}} равна {{1}} {{2}}/{{3}}, время на этом участке — {{4}} {{3}}.',
+      '{{0}} is {{1}} {{2}}/{{3}}. This leg takes {{4}} {{3}}.',
+      velocity, label(rate,problem), unit, periodUnit, format(minutes.div(proof.period)))
+    const otherLegs = prior.cmp(0) === 0 ? '' : tr(' На остальных участках пройдено {{0}} {{1}}.',
+      ' The distance covered on the other legs is {{0}} {{1}}.',
+      format(prior), unit)
+    const direction = signed.length === 1 ? tr('Перемещение на этом участке равно нулю.', 'The displacement on this leg is zero.')
+      : tr('В зависимости от направления перемещение равно +{{0}} или −{{0}} {{1}}.',
+        'Depending on the direction of travel, the displacement is +{{0}} or −{{0}} {{1}}.',
+        format(remaining), unit)
+    const explanation = tr('К {{0}} мин путь участника «{{1}}» равен {{2}} {{3}}.{{4}} {{5}} {{6}} Поэтому |{{7}}| = {{8}}. Получаем {{9}} = {{10}}.',
+      'At {{0}} min, “{{1}}” has travelled {{2}} {{3}}.{{4}} {{5}} {{6}} Thus |{{7}}| = {{8}}, giving {{9}} = {{10}}.',
+      format(till), actor.name, format(q(reading.value)), unit, otherLegs, leg, direction, label(delta,problem), format(remaining), symbol, roots.map(format).join(tr(' или ', ' or ')))
     return {id, symbol, roots, explanation}
   }
 }

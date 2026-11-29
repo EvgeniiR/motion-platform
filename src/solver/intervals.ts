@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages';
 import { divisionText } from './notation';
 import { riverCurrent, isAccumulation, isCyclic, minutesPerPeriod, type Actor, type Stage } from '../domain/model';
 import { sceneUnits } from '../domain/units';
@@ -33,16 +34,16 @@ export function premises(problem: Problem): Premises {
   const read = reader(problem);
   const units = sceneUnits(scene);
   const extent = read(scene.extent, units.quantity).exact();
-  if (extent.cmp(0) <= 0) throw new Contradiction('Размер сцены должен быть положительным.');
+  if (extent.cmp(0) <= 0) throw new Contradiction(tr('Размер сцены должен быть положительным.', 'The scene must have a positive extent.'));
   const period = q(minutesPerPeriod(scene.period));
   const unit = unitName(scene.unit);
   const current = read(scene.current ?? '0', units.rate);
   const water = scene.environment === 'river' || scene.environment === 'lake';
   if (scene.environment !== 'river' && current.exact().cmp(0) !== 0)
-    throw new Contradiction('Течение задано только для речной сцены.');
-  requireUnique(scene.landmarks.map(mark => mark.id), 'Две отметки имеют один идентификатор.');
-  requireUnique(scene.actors.map(actor => actor.id), 'Два участника имеют один идентификатор.');
-  requireUnique(scene.actors.flatMap(actor => actor.stages.map(stage => stage.id)), 'Два этапа имеют один идентификатор.');
+    throw new Contradiction(tr('Течение задано только для речной сцены.', 'A current can be specified only for a river.'));
+  requireUnique(scene.landmarks.map(mark => mark.id), tr('Две отметки имеют один идентификатор.', 'Two landmarks share the same identifier.'));
+  requireUnique(scene.actors.map(actor => actor.id), tr('Два участника имеют один идентификатор.', 'Two participants share the same identifier.'));
+  requireUnique(scene.actors.flatMap(actor => actor.stages.map(stage => stage.id)), tr('Два этапа имеют один идентификатор.', 'Two stages share the same identifier.'));
   const marks = new Map(scene.landmarks.map(mark => [mark.id, mark]));
   let actors = new Map<string, Motion>();
   for (const actor of scene.actors) {
@@ -50,7 +51,7 @@ export function premises(problem: Problem): Premises {
       const length = read(actor.length, units.quantity);
       // Keep an unknown length affine until the readings establish it. Concrete
       // candidates must still satisfy the model's positive length constraint.
-      if (!length.terms.size && length.constant.cmp(0) <= 0) throw new Contradiction('Длина участника должна быть положительной.');
+      if (!length.terms.size && length.constant.cmp(0) <= 0) throw new Contradiction(tr('Длина участника должна быть положительной.', 'A participant’s length must be positive.'));
     }
     actors.set(actor.id, { actor, next: 0, rate: number(0), position: read(actor.initial, units.quantity), distance: q(0) });
   }
@@ -62,57 +63,60 @@ export function premises(problem: Problem): Premises {
     const id = motion.actor.id;
     if (trigger.kind === 'afterPrevious') {
       const previous = switchedAt.get(id);
-      if (!previous) throw new Contradiction('Для отсчёта длительности нужен предыдущий этап.');
+      if (!previous) throw new Contradiction(tr('Для отсчёта длительности нужен предыдущий этап.', 'A duration measured from the previous stage needs a preceding stage.'));
       const duration = read(trigger.minutes, units.time).exact();
-      if (duration.cmp(0) < 0) throw new Contradiction('Длительность этапа должна быть неотрицательной.');
+      if (duration.cmp(0) < 0) throw new Contradiction(tr('Длительность этапа должна быть неотрицательной.', 'A stage duration must be nonnegative.'));
       const end = previous.add(duration);
       return { id, stage, delay: end.sub(now), reason: {
-        title: 'Длительность предыдущего этапа',
-        body: 'Участник «' + motion.actor.name + '» начнёт следующий этап через ' + format(duration)
-          + ' мин после предыдущего. От начала отсчёта пройдёт ' + format(previous) + ' + ' + format(duration) + ' = ' + format(end) + ' мин.',
+        title: tr('Длительность предыдущего этапа', 'Duration of the previous stage'),
+        body: tr('Участник «{{0}}» начнёт следующий этап через {{1}} мин после предыдущего. От начала отсчёта пройдёт {{2}} + {{1}} = {{3}} мин.',
+          '{{0}} starts the next stage {{1}} min after the previous stage began. The time since the start is {{2}} + {{1}} = {{3}} min.',
+          motion.actor.name, format(duration), format(previous), format(end)),
       } };
     }
     if (trigger.kind === 'time') {
       const delay = read(trigger.minutes, units.time).exact().sub(now);
       if (delay.cmp(0) < 0)
-        throw new Contradiction('Момент начала этапа предшествует началу предыдущего этапа или отсчёта.');
+        throw new Contradiction(tr('Момент начала этапа предшествует началу предыдущего этапа или отсчёта.', 'This stage starts before the preceding stage or before time zero.'));
       return { id, stage, delay };
     }
     const source = actors.get(trigger.actorId);
-    if (!source) throw new Contradiction('Условие начала этапа ссылается на отсутствующего участника.');
+    if (!source) throw new Contradiction(tr('Условие начала этапа ссылается на отсутствующего участника.', 'The stage starts in response to a participant missing from the problem.'));
     let gap: Rational;
     let speed: Rational;
     let destination: string;
     if (trigger.kind === 'distance') {
-      if (source.distance === undefined) throw new Unproved('Момент достижения заданного пути зависит от неизвестной скорости.');
+      if (source.distance === undefined) throw new Unproved(tr('Момент достижения заданного пути зависит от неизвестной скорости.', 'The time needed to cover the given distance depends on an unknown speed.'));
       const target = read(trigger.distance, units.quantity).exact();
-      if (target.cmp(0) < 0) throw new Contradiction('Пройденный путь не может быть отрицательным.');
+      if (target.cmp(0) < 0) throw new Contradiction(tr('Пройденный путь не может быть отрицательным.', 'Distance travelled cannot be negative.'));
       gap = target.sub(source.distance);
-      if (gap.cmp(0) < 0) throw new Contradiction('К началу этапа участник уже прошёл больше указанного пути.');
-      destination = 'заданного пути';
+      if (gap.cmp(0) < 0) throw new Contradiction(tr('К началу этапа участник уже прошёл больше указанного пути.', 'By the start of this stage, the participant has already travelled farther than the given distance.'));
+      destination = tr('заданного пути', 'the specified total distance');
       if (gap.cmp(0) === 0) return { id, stage, delay: q(0) };
       speed = source.rate.exact().abs();
     } else {
       const mark = marks.get(trigger.markId);
-      if (!mark) throw new Contradiction('В правиле начала этапа указана отсутствующая отметка.');
+      if (!mark) throw new Contradiction(tr('В правиле начала этапа указана отсутствующая отметка.', 'The stage start refers to a missing landmark.'));
       gap = read(mark.at, units.quantity).minus(source.position).exact();
       const cyclic = isCyclic(scene.environment);
       if (cyclic) gap = gap.mod(extent);
       if (gap.cmp(0) === 0) return { id, stage, delay: q(0) };
       speed = source.rate.exact();
       if (cyclic && speed.cmp(0) < 0) gap = gap.sub(extent);
-      destination = 'отметки ' + mark.label;
+      destination = tr('отметки {{0}}', 'landmark {{0}}', mark.label);
     }
     if (speed.cmp(0) === 0) return;
     const delay = gap.div(speed).mul(period);
     if (delay.cmp(0) < 0) return;
     const calculation = divisionText(gap.abs(), speed.abs()) + (period.cmp(1) === 0 ? '' : ' × 60');
     const reason = {
-      title: 'Начало этапа',
-      moment: {minutes: now.add(delay).toString(), caption: 'Начало этапа · ' + motion.actor.name, ...(trigger.kind === 'reaches' && {markId: trigger.markId})},
-      body: source.actor.name + ' пройдёт ' + format(gap.abs()) + ' ' + unit + ' до ' + destination + ' за '
-        + calculation + ' = ' + format(delay) + ' мин.'
-        + (now.cmp(0) === 0 ? '' : ' От начала отсчёта ' + format(now) + ' + ' + format(delay) + ' = ' + format(now.add(delay)) + ' мин.'),
+      title: tr('Начало этапа', 'Start of the stage'),
+      moment: {minutes: now.add(delay).toString(), caption: tr('Начало этапа · {{0}}', 'Start of the stage · {{0}}', motion.actor.name), ...(trigger.kind === 'reaches' && {markId: trigger.markId})},
+      body: tr('{{0}} пройдёт {{1}} {{2}} до {{3}} за {{4}} = {{5}} мин.',
+        '{{0}} travels {{1}} {{2}} to reach {{3}}. This takes {{4}} = {{5}} min.',
+        source.actor.name, format(gap.abs()), unit, destination, calculation, format(delay))
+        + (now.cmp(0) === 0 ? '' : tr(' От начала отсчёта {{0}} + {{1}} = {{2}} мин.',
+          ' The time since the start is {{0}} + {{1}} = {{2}} min.', format(now), format(delay), format(now.add(delay)))),
     };
     return { id, stage, delay, reason };
   }
@@ -136,17 +140,19 @@ export function premises(problem: Problem): Premises {
       if (d.cmp(delay) !== 0) continue;
       const authored = read(stage.rate, units.rate);
       if (stage.docked && (!water || authored.exact().cmp(0) !== 0))
-        throw new Contradiction('На этапе стоянки у берега собственная скорость должна быть нулевой.');
+        throw new Contradiction(tr('На этапе стоянки у берега собственная скорость должна быть нулевой.', 'A vessel moored at the bank must have zero commanded speed.'));
       const motion = actors.get(id)!;
       const rate = water && !stage.docked ? authored.plus(read(riverCurrent(scene, motion.actor), units.rate)) : authored;
       if (stage.start.kind !== 'afterPrevious' && switchedAt.get(id)?.cmp(now) === 0 && rate.minus(motion.rate).exact().cmp(0) !== 0)
-        throw new Contradiction('В один момент участнику назначены две разные скорости.');
+        throw new Contradiction(tr('В один момент участнику назначены две разные скорости.', 'The participant has two different speeds assigned at the same instant.'));
       actors.set(id, { ...motion, next: motion.next + 1, rate });
       switchedAt.set(id, now);
       if (reason) {
         const startsMoving = !isAccumulation(scene.environment) && !motion.rate.terms.size && motion.rate.constant.cmp(0) === 0
           && !rate.terms.size && rate.constant.cmp(0) !== 0;
-        reason.body += ' ' + motion.actor.name + (startsMoving ? ' начинает движение в этот момент.' : ' переходит к следующему этапу.');
+        reason.body += startsMoving
+          ? tr(' {{0}} начинает движение в этот момент.', ' {{0}} starts moving at this time.', motion.actor.name)
+          : tr(' {{0}} переходит к следующему этапу.', ' {{0}} starts the next stage.', motion.actor.name);
       }
       starts.set(stage.id, { time: now, reason });
     }
@@ -157,7 +163,7 @@ export function premises(problem: Problem): Premises {
 
 export function participant(interval: Interval, id: string): Motion {
   const motion = interval.actors.get(id);
-  if (!motion) throw new Contradiction('В вопросе указан отсутствующий участник.');
+  if (!motion) throw new Contradiction(tr('В вопросе указан отсутствующий участник.', 'The question refers to a missing participant.'));
   return motion;
 }
 

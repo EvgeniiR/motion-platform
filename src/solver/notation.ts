@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import type { Parameter, Scalar } from '../domain/model';
 import { q, type Rational } from '../domain/rational';
 import { format, number, type Linear, type Problem, rawParameter, unitName } from './facts';
@@ -18,8 +19,8 @@ export function introduce(parameter: Quantity): string {
   const symbol = symbolFor(parameter);
   const unit = parameter.unit && parameter.unit !== '1' ? unitName(parameter.unit) : '';
   if (symbol !== parameter.label.trim())
-    return 'Обозначим величину «' + parameter.label + '» через ' + symbol + (unit ? ' (' + unit + ')' : '') + '. ';
-  return unit ? 'Единица измерения ' + symbol + ' — ' + unit + '. ' : '';
+    return tr('Обозначим величину «{{0}}» через {{1}}{{2}}. ', 'Let {{1}} denote “{{0}}”{{2}}. ', parameter.label, symbol, (unit ? ' (' + unit + ')' : ''));
+  return unit ? tr('Единица измерения {{0}} — {{1}}. ', 'Measure {{0}} in {{1}}. ', symbol, unit) : '';
 }
 
 function numeral(value: Rational): Text {
@@ -76,7 +77,7 @@ export function rateSumText(rates: Linear[], problem: Problem): string {
 
 function elapsedInRateUnit(minutes: Rational, period: Rational) {
   const duration = minutes.div(period);
-  const conversion = period.cmp(1) === 0 ? '' : format(minutes) + ' мин = ' + format(duration) + ' ч. ';
+  const conversion = period.cmp(1) === 0 ? '' : tr('{{0}} мин = {{1}} ч. ', '{{0}} min = {{1}} h. ', format(minutes), format(duration));
   return {duration, conversion};
 }
 
@@ -92,7 +93,7 @@ export function intervalCalculation(initial: Linear, rate: Linear, minutes: Rati
 
 export function travelText(speed: Rational, minutes: Rational, period: Rational): string {
   const {duration, conversion} = elapsedInRateUnit(minutes, period);
-  return conversion + 'Путь за это время равен ' + join('mul', numeral(speed.abs()), numeral(duration), ' × ').value;
+  return conversion + tr('Путь за это время равен ', 'The distance travelled in this interval is ') + join('mul', numeral(speed.abs()), numeral(duration), ' × ').value;
 }
 
 export function divisionText(dividend: Rational, divisor: Rational): string {

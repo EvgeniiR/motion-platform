@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages';
 import type { Scalar } from '../domain/model';
 import { q, Rational } from '../domain/rational';
 import { expressionText, symbolFor } from './notation';
@@ -17,7 +18,7 @@ function combine(a: Poly, b: Poly, sign: number): Poly {
 }
 function multiply(a: Poly, b: Poly): Poly {
   if (!a.length || !b.length) return [];
-  if (a.length + b.length > 34) throw new Unproved('Степень промежуточного многочлена выходит за пределы метода.');
+  if (a.length + b.length > 34) throw new Unproved(tr('Степень промежуточного многочлена выходит за пределы метода.', 'An intermediate polynomial has a higher degree than this method supports.'));
   const product = Array<Rational>(a.length + b.length - 1).fill(zero);
   for (let i = 0; i < a.length; i++)
     for (let j = 0; j < b.length; j++) product[i + j] = product[i + j].add(a[i].mul(b[j]));
@@ -40,7 +41,7 @@ function divide(a: Poly, b: Poly) {
 interface Fraction { top: Poly; bottom: Poly }
 const whole = (values: Poly): Fraction => ({ top: trim(values), bottom: [one] });
 function reduce(top: Poly, bottom: Poly): Fraction {
-  if (!bottom.length) throw new Contradiction('В исходном равенстве знаменатель тождественно равен нулю.');
+  if (!bottom.length) throw new Contradiction(tr('В исходном равенстве знаменатель тождественно равен нулю.', 'A denominator in the original equation is zero for every value of the unknown.'));
   let a = top;
   let b = bottom;
   while (b.length) {
@@ -69,10 +70,10 @@ function radical(value: Rational, integerEquation?: string): Rational {
   const a = integerRoot(value.numerator);
   const b = integerRoot(value.denominator);
   if (a * a !== value.numerator || b * b !== value.denominator) {
-    const reason = 'Квадратный корень из ' + format(value) + ' иррациональный.';
+    const reason = tr('Квадратный корень из {{0}} иррациональный.', 'The square root of {{0}} is irrational.', format(value));
     if (integerEquation)
-      throw new Contradiction(integerEquation + ' ' + reason + ' Оба корня уравнения иррациональны, а по условию требуется целое значение.');
-    throw new Unproved(reason + ' Этот метод проверяет только точные рациональные корни.');
+      throw new Contradiction(integerEquation + ' ' + reason + tr(' Оба корня уравнения иррациональны, а по условию требуется целое значение.', ' Both roots are irrational, but the problem requires an integer.'));
+    throw new Unproved(reason + tr(' Этот метод проверяет только точные рациональные корни.', ' This method checks only exact rational roots.'));
   }
   return new Rational(a, b);
 }
@@ -109,7 +110,7 @@ function clearTwoFractions(left: Scalar, right: Scalar, parse: (s: Scalar) => Fr
     const product = multiply(l, r);
     const expandedLeft = combine(multiply(n, r), multiply(m, l), 1);
     return expressionText(cross, problem, variable) + ' = ' + format(t[0]) + '·(' + polynomialText(product, symbol, true)
-      + '). После раскрытия скобок ' + polynomialText(expandedLeft, symbol, true) + ' = '
+      + tr('). После раскрытия скобок ', '). Expanding the brackets gives ') + polynomialText(expandedLeft, symbol, true) + ' = '
       + polynomialText(multiply(t, product), symbol, true) + '. ';
   }
 }
@@ -119,9 +120,9 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   let variable: string | undefined;
   function fromLinear(expression: Linear): Fraction {
     if (expression.terms.size === 0) return whole([expression.constant]);
-    if (expression.terms.size > 1) throw new Unproved('После подстановок в нелинейном уравнении осталось несколько неизвестных.');
+    if (expression.terms.size > 1) throw new Unproved(tr('После подстановок в нелинейном уравнении осталось несколько неизвестных.', 'After substitution, the nonlinear equation still contains more than one unknown.'));
     const [[id, coefficient]] = expression.terms;
-    if (variable && variable !== id) throw new Unproved('Этот метод приводит уравнение к одной неизвестной.');
+    if (variable && variable !== id) throw new Unproved(tr('Этот метод приводит уравнение к одной неизвестной.', 'This method requires an equation in one unknown.'));
     variable = id;
     return whole([expression.constant, coefficient]);
   }
@@ -133,8 +134,8 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   const difference = operate(parse(left), 'sub', parse(right));
   const p = difference.top;
   if (!p.length) return; // Identity at all points where both original sides exist.
-  if (p.length === 1) throw new Contradiction('После упрощения получается ' + format(p[0]) + ' = 0.');
-  if (p.length > 3 || !variable) throw new Unproved('После упрощения степень уравнения выше второй.');
+  if (p.length === 1) throw new Contradiction(tr('После упрощения получается {{0}} = 0.', 'Simplifying gives {{0}} = 0.', format(p[0])));
+  if (p.length > 3 || !variable) throw new Unproved(tr('После упрощения степень уравнения выше второй.', 'The simplified equation has degree greater than two.'));
   // Make the leading coefficient positive and reduce the equation to a monic polynomial.
   const normalized = p.map(value => value.div(p[p.length - 1]));
   const parameter = problem.parameters.find(p => p.id === variable)!;
@@ -145,7 +146,7 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   if (b.cmp(0) === 0) {
     const square = c.mul(-1);
     const equation = symbol + '² = ' + format(square) + '.';
-    if (square.cmp(0) < 0) throw new Contradiction(equation + ' Квадрат действительного числа неотрицателен. Действительных корней нет.');
+    if (square.cmp(0) < 0) throw new Contradiction(equation + tr(' Квадрат действительного числа неотрицателен. Действительных корней нет.', ' The square of a real number is nonnegative, so there are no real roots.'));
     const root = radical(square, parameter.domain?.integer ? equation : undefined);
     const roots = root.cmp(0) === 0 ? [root] : [root, root.mul(-1)];
     const explanation = equation + ' ' + symbol + (roots.length === 1 ? ' = 0.' : ' = ±√(' + format(square) + ') = ±' + format(root) + '.');
@@ -156,15 +157,18 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
     const value = format(n).replace(/^-/, '−');
     return n.cmp(0) < 0 || (squared && value.includes('/')) ? '(' + value + ')' : value;
   };
-  const discriminant = text + ' Дискриминант D = ' + factor(b, true) + '² − 4·' + factor(c) + ' = ' + format(d) + '.';
-  if (d.cmp(0) < 0) throw new Contradiction(discriminant + ' Действительных корней нет.');
+  const discriminant = text + tr(' Дискриминант D = ', ' The discriminant is D = ') + factor(b, true) + '² − 4·' + factor(c) + ' = ' + format(d) + '.';
+  if (d.cmp(0) < 0) throw new Contradiction(discriminant + tr(' Действительных корней нет.', ' There are no real roots.'));
   // On [0,∞), x² + bx + c is strictly positive when b >= 0 and c > 0.
   // Decide this contradiction even if its two formal roots need a radical.
   if (parameter.domain?.min !== undefined && q(parameter.domain.min).cmp(0) >= 0 && b.cmp(0) >= 0 && c.cmp(0) > 0)
-    throw new Contradiction(text + ' Величина «' + parameter.label + '» неотрицательна. При таком значении левая часть строго положительна, поэтому допустимых корней нет.');
+    throw new Contradiction(text + tr(' Величина «{{0}}» неотрицательна. При таком значении левая часть строго положительна, поэтому допустимых корней нет.',
+      ' The quantity “{{0}}” is nonnegative. Throughout this range the left-hand side is positive, so no root satisfies the conditions.', parameter.label));
   const sqrt = radical(d, parameter.domain?.integer ? discriminant : undefined);
   const x1 = b.mul(-1).add(sqrt).div(2);
   const x2 = b.mul(-1).sub(sqrt).div(2);
   const roots = x1.cmp(x2) === 0 ? [x1] : [x1, x2];
-  return { id: variable, symbol, roots, explanation: discriminant + ' По формуле корней ' + symbol + ' = (' + format(b.mul(-1)) + ' ± ' + format(sqrt) + ')/2. Получаем ' + roots.map(format).join(' и ') + '.' };
+  const values = roots.map(format).join(tr(' и ', ' and '));
+  return { id: variable, symbol, roots, explanation: discriminant + tr(' По формуле корней {{0}} = ({{1}} ± {{2}})/2. Получаем {{3}}.',
+    ' The quadratic formula gives {{0}} = ({{1}} ± {{2}})/2, so the possible values are {{3}}.', symbol, format(b.mul(-1)), format(sqrt), values) };
 }

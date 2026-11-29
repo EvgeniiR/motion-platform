@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { validateExperimentInteractions } from '../domain/experimentInteractions';
 import { shortProof } from './shortProof';
 import type { Lesson } from '../domain/model';
@@ -40,20 +41,20 @@ function evaluate(problem: Problem, instance = checkedInstance(problem)): Soluti
 
 function diagnose(error: unknown): Solution {
   if (error instanceof Contradiction || error instanceof DomainError || error instanceof RangeError || error instanceof TypeError)
-    return { status: 'inconsistent', answer: 'В исходных данных есть противоречие.', steps: [{
-      title: 'Проверяем условие', body: error instanceof Contradiction ? error.message : describeDomainError(error),
+    return { status: 'inconsistent', answer: tr('В исходных данных есть противоречие.', 'The givens contradict one another.'), steps: [{
+      title: tr('Проверяем условие', 'Check the givens'), body: error instanceof Contradiction ? error.message : describeDomainError(error),
     }] };
-  return { status: 'unsupported', answer: 'Автоматический разбор пока не найден.', steps: [{
-    title: 'Граница метода', body: error instanceof Unproved ? error.message : 'Не удалось проверить решение точно.',
+  return { status: 'unsupported', answer: tr('Автоматический разбор пока не найден.', 'The solver could not find a solution.'), steps: [{
+    title: tr('Граница метода', 'Limit of this method'), body: error instanceof Unproved ? error.message : tr('Не удалось проверить решение точно.', 'The solver could not verify the solution exactly.'),
   }] };
 }
 interface Witness { result: Solution; conditions: string }
 function different(a: Solution, b: Solution): boolean {
-  return a.status !== b.status || (a.status === 'solved' && a.answer !== b.answer);
+  return a.status !== b.status || (a.status === 'solved' && a.answerKey !== b.answerKey);
 }
 function compare(a: Witness, b: Witness): Solution {
-  return { status: 'underdetermined', answer: 'По указанным данным ответ неоднозначен.', steps: [a, b].map((witness, i) => ({
-    title: 'Пример подстановки ' + (i + 1), body: witness.conditions + '. Получаем ' + witness.result.answer.replace(/\.$/, '') + '.',
+  return { status: 'underdetermined', answer: tr('По указанным данным ответ неоднозначен.', 'The givens allow more than one answer.'), steps: [a, b].map((witness, i) => ({
+    title: tr('Пример подстановки {{0}}', 'Example {{0}}', i + 1), body: tr('{{0}}. Получаем {{1}}.', '{{0}}. This gives {{1}}.', witness.conditions, witness.result.answer.replace(/\.$/, '')),
   })) };
 }
 
@@ -93,7 +94,7 @@ function family(problem: Problem, limitation?: Unproved): Solution {
     if (!first) first = witness;
     else if (different(first.result, result)) return compare(first, witness);
   }
-  return diagnose(limitation ?? new Unproved('Не удалось доказать существование и единственность ответа из указанных данных.'));
+  return diagnose(limitation ?? new Unproved(tr('Не удалось доказать существование и единственность ответа из указанных данных.', 'The solver could not establish a unique answer from the givens.')));
 }
 
 function branch(problem: Problem, path: CaseBinding[] = []): Solution {
@@ -101,7 +102,7 @@ function branch(problem: Problem, path: CaseBinding[] = []): Solution {
     const reduced = reduceGivens(problem);
     const { roots } = reduced;
     if (!roots) return family(reduced.problem, reduced.limitation);
-    if (path.length >= 5) throw new Unproved('Нужно перебрать больше сочетаний корней, чем поддерживает этот метод.');
+    if (path.length >= 5) throw new Unproved(tr('Нужно перебрать больше сочетаний корней, чем поддерживает этот метод.', 'There are too many combinations of roots for this method.'));
     const steps = [...(reduced.problem.observationSteps ?? [])];
     const viable: (Witness & {problem: Problem; path: CaseBinding[]})[] = [];
     let uncertain: Solution | undefined;
@@ -116,7 +117,7 @@ function branch(problem: Problem, path: CaseBinding[] = []): Solution {
         return symbol + ' = ' + format(q(value)) + unit;
       }).join(', ');
       if (result.status === 'inconsistent') {
-        steps.push({ title: 'Исключаем корень ' + format(root), body: result.steps.map(step => step.body).join(' ') });
+        steps.push({ title: tr('Исключаем корень {{0}}', 'Reject the root {{0}}', format(root)), body: result.steps.map(step => step.body).join(' ') });
       } else if (result.status === 'unsupported') {
         uncertain = result;
       } else if (result.status === 'underdetermined') {
@@ -129,25 +130,25 @@ function branch(problem: Problem, path: CaseBinding[] = []): Solution {
       for (const [i, witness] of viable.entries()) {
         const detail = provenCase(reduceGivens(witness.problem).problem, witness.path, witness.conditions);
         const asksRoot = problem.question.kind === 'parameter' && problem.question.paramId === roots.id;
-        const body = witness.conditions + '.' + (asksRoot ? '' : ' Получаем ' + witness.result.answer.replace(/\.$/, '') + '.');
-        steps.push({title:'Допустимый вариант ' + (i + 1), body, provenCase:detail});
+        const body = witness.conditions + '.' + (asksRoot ? '' : tr(' Получаем {{0}}.', ' This gives {{0}}.', witness.result.answer.replace(/\.$/, '')));
+        steps.push({title:tr('Допустимый вариант {{0}}', 'Possible case {{0}}', i + 1), body, provenCase:detail});
       }
-      const answers = viable.map(w => w.result.answer.replace(/\.$/, '')).join(' и ');
-      return {status:'underdetermined', answer:'Ответ неоднозначен. Возможны ' + answers + '.', steps};
+      const answers = viable.map(w => w.result.answer.replace(/\.$/, '')).join(tr(' и ', ' and '));
+      return {status:'underdetermined', answer:tr('Ответ неоднозначен. Возможны {{0}}.', 'There is more than one answer. Possible answers are {{0}}.', answers), steps};
     }
     if (uncertain) return { ...uncertain, steps: [...steps, ...uncertain.steps] };
-    if (!viable.length) return { status: 'inconsistent', answer: 'Ни один корень не удовлетворяет исходным данным.', steps };
+    if (!viable.length) return { status: 'inconsistent', answer: tr('Ни один корень не удовлетворяет исходным данным.', 'None of the roots satisfies the original givens.'), steps };
     // Equal answers can come from different trajectories. Intermediate cue
     // times describe the scene only when the branches share the proved figure.
     const {evidence, moment, ...answer} = viable[0].result;
     const commonFigure = evidence && viable.every(w => JSON.stringify(w.result.evidence) === JSON.stringify(evidence));
     const commonMoment = moment && viable.every(w => JSON.stringify(w.result.moment) === JSON.stringify(moment));
     for (const witness of viable) {
-      if (viable.length > 1) steps.push({title:'Проверяем допустимый корень', body:witness.conditions + '.',
+      if (viable.length > 1) steps.push({title:tr('Проверяем допустимый корень', 'Check an admissible root'), body:witness.conditions + '.',
         provenCase:provenCase(reduceGivens(witness.problem).problem, witness.path, witness.conditions)});
       for (const [index, source] of witness.result.steps.entries()) {
-        const step = viable.length === 1 && index === 0 && source.title !== 'Искомая величина'
-          ? {...source, body:'Подставим ' + witness.conditions + '. ' + source.body} : source;
+        const step = viable.length === 1 && index === 0 && source.role !== 'requestedParameter'
+          ? {...source, body:tr('Подставим {{0}}. {{1}}', 'Substitute {{0}}. {{1}}', witness.conditions, source.body)} : source;
         const {moment:cue, ...text} = step;
         const shared = viable.length === 1 || !cue ||
           (commonMoment && cue.minutes === moment.minutes && cue.markId === moment.markId && cue.caption === moment.caption) ||
@@ -172,7 +173,7 @@ export function solve(lesson: Lesson): Solution {
     // A local graph answer can be independent of which prior inverse root is
     // admissible. Show its direct derivation after existence has been checked.
     const direct = result.status === 'solved' ? localGraphAnswer(problem) : undefined;
-    return direct && direct.answer === result.answer ? {...result, ...direct} : shortProof(problem, result);
+    return direct && direct.answerKey === result.answerKey ? {...result, ...direct} : shortProof(problem, result);
   } catch (error) {
     return diagnose(error);
   }

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import type { Lesson, Parameter } from '../domain/model';
 import { q, type Rational } from '../domain/rational';
 import { validateLesson } from '../domain/validation';
@@ -20,7 +21,7 @@ export function checkedInstance(problem: Problem) {
   const proof = premises(reduced);
   for (const anchor of problem.graphAnchors ?? []) {
     if (proof.starts.get(anchor.id)?.time.cmp(anchor.minutes) !== 0)
-      throw new Contradiction('Этап заданного графика не начинается в указанное время.');
+      throw new Contradiction(tr('Этап заданного графика не начинается в указанное время.', 'The stage defined by the graph does not start at the stated time.'));
   }
   checks.push(...checkEventFacts(lesson, proof));
   return { checks, reduced, proof };
@@ -54,7 +55,7 @@ export function* assignments(problem: Problem): Generator<Problem> {
       let value = expression.constant;
       for (const [name, coefficient] of expression.terms) {
         const binding = guesses.get(name) ?? problem.parameters.find(p => p.id === name)?.value;
-        if (binding === undefined) throw new Unproved('Осталась неразрешённая связь между величинами.');
+        if (binding === undefined) throw new Unproved(tr('Осталась неразрешённая связь между величинами.', 'A relationship between the quantities remains undetermined.'));
         value = value.add(coefficient.mul(binding));
       }
       guesses.set(pivot, value);

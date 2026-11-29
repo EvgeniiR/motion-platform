@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { riverCurrent, isLinearRoute, type Scalar } from '../domain/model'
 import { q } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
@@ -62,30 +63,37 @@ export function scaledRouteAverage(problem: Problem): Solution | undefined {
     legs.every(leg => leg.distance.cmp(0) > 0)
   const timeLegs = actor.stages.every(s => s.start.kind === 'time' || s.start.kind === 'afterPrevious')
   if (distanceLegs) {
-    steps.push({title:'Обозначаем весь путь', body:'Пусть S — весь пройденный путь. Найдём время каждого участка, разделив его длину на скорость.'})
+    steps.push({title:tr('Обозначаем весь путь', 'Define the total distance'), body:tr('Пусть S — весь пройденный путь. Найдём время каждого участка, разделив его длину на скорость.',
+      'Let S be the total distance travelled. Divide the length of each leg by its speed to find its duration.')})
     const times = legs.map(({distance, speed}, i) => {
       const share = distance.div(total)
-      steps.push({title:'Участок ' + (i + 1), body:'Длина участка равна (' + format(share) + ')·S. При скорости '
-        + format(speed) + ' ' + rateUnit + ' время равно S·(' + divisionText(share, speed) + ').'})
+      steps.push({title:tr('Участок {{0}}', 'Leg {{0}}', (i + 1)), body:tr('Длина участка равна ({{0}})·S. При скорости {{1}} {{2}} время равно S·({{3}}).',
+        'This leg has length ({{0}})·S. At {{1}} {{2}}, it takes S·({{3}}).',
+        format(share), format(speed), rateUnit, divisionText(share, speed))})
       return divisionText(share, speed)
     })
-    steps.push({title:'Делим путь на суммарное время', body:'Время всего пути t = S·(' + times.join(' + ')
-      + '). Сокращаем S в отношении S / t. Средняя скорость равна 1 ÷ (' + times.join(' + ') + ') = ' + result.answer + '.'})
+    steps.push({title:tr('Делим путь на суммарное время', 'Divide the total distance by the total time'), body:tr('Время всего пути t = S·({{0}}). Сокращаем S в отношении S / t. Средняя скорость равна 1 ÷ ({{0}}) = {{1}}.',
+      'The total time is t = S·({{0}}). Cancel S in the ratio S / t. The average speed is 1 ÷ ({{0}}) = {{1}}.',
+      times.join(' + '), result.answer)})
   } else if (timeLegs) {
-    steps.push({title:'Обозначаем всё время', body:'Пусть T — длительность всего промежутка. Умножим скорость каждого участка на его долю времени.'})
+    steps.push({title:tr('Обозначаем всё время', 'Define the total time'), body:tr('Пусть T — длительность всего промежутка. Умножим скорость каждого участка на его долю времени.',
+      'Let T be the total time. Multiply each speed by the fraction of time spent travelling at that speed.')})
     const products = legs.map(({time, speed}, i) => {
       const share = time.div(elapsed)
       const product = format(speed) + ' × (' + format(share) + ')'
-      steps.push({title:'Участок ' + (i + 1), body:'Участок занимает (' + format(share) + ')·T. Путь на нём равен ' + product + '·T.'})
+      steps.push({title:tr('Участок {{0}}', 'Leg {{0}}', (i + 1)), body:tr('Участок занимает ({{0}})·T. Путь на нём равен {{1}}·T.',
+        'This leg takes ({{0}})·T. The distance covered is {{1}}·T.',
+        format(share), product)})
       return product
     })
-    steps.push({title:'Делим суммарный путь на время', body:'Весь путь S = (' + products.join(' + ')
-      + ')·T. Сокращаем T в отношении S / T и получаем ' + result.answer + '.'})
+    steps.push({title:tr('Делим суммарный путь на время', 'Divide the total distance by the total time'), body:tr('Весь путь S = ({{0}})·T. Сокращаем T в отношении S / T и получаем {{1}}.',
+      'The total distance is S = ({{0}})·T. Cancel T in S / T to obtain {{1}}.',
+      products.join(' + '), result.answer)})
   } else {
-    steps.push({title:'Выбираем масштаб для расчёта', body:'Длины и длительности пропорциональны величине «' + scale.label
-      + '». При увеличении этой величины в одно и то же число раз возрастают путь и время. Их отношение сохраняется. '
-      + 'Рассчитаем его для условного значения 1 ' + unitName(scale.unit) + '.'})
+    steps.push({title:tr('Выбираем масштаб для расчёта', 'Choose a scale for the calculation'), body:tr('Длины и длительности пропорциональны величине «{{0}}». При увеличении этой величины в одно и то же число раз возрастают путь и время. Их отношение сохраняется. Рассчитаем его для условного значения 1 {{1}}.',
+      'Both distances and times are proportional to “{{0}}”. Multiplying this quantity by a factor multiplies the total distance and time by that same factor, so their ratio stays constant. Calculate the ratio with the quantity set to 1 {{1}}.',
+      scale.label, unitName(scale.unit))})
     steps.push(...result.steps.map(({title, body}) => ({title, body})))
   }
-  return {status:'solved', answer:result.answer, steps}
+  return {status:'solved', answerKey:result.answerKey, answer:result.answer, steps}
 }

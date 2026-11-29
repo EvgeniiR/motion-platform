@@ -1,8 +1,9 @@
+import { tr } from '../i18n/messages'
 import { minutesPerPeriod, type Actor, type Scalar } from '../domain/model'
 import { routeTrialGroups } from '../domain/routeTrials'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, sceneUnits } from '../domain/units'
-import { format, number, reader, type Linear, type Problem, type Step } from './facts'
+import { format, number, reader, unitName, type Linear, type Problem, type Step } from './facts'
 import { divisionText } from './notation'
 
 const equal = (a:Linear,b:Linear) => {
@@ -63,7 +64,7 @@ function meetingPlans(problem:Problem) {
     }
     let match:Plan | undefined
     for (const relation of problem.relations ?? []) {
-      if (displayUnit(relation.unit) !== displayUnit(units.quantity)) continue
+      if (displayUnit(relation.unit, 'en') !== displayUnit(units.quantity, 'en')) continue
       match = plan(relation.left,relation.right) ?? plan(relation.right,relation.left)
       if (match) break
     }
@@ -78,7 +79,7 @@ export function compareMeetingPlans(problem:Problem): Step[] | undefined {
   if (scene.environment !== 'road' || question.kind !== 'parameter' || scene.actors.length !== 4) return
   const target = problem.parameters.find(p => p.id === question.paramId)
   const units = sceneUnits(scene)
-  if (!target || target.value || displayUnit(target.unit) !== displayUnit(units.rate)) return
+  if (!target || target.value || displayUnit(target.unit, 'en') !== displayUnit(units.rate, 'en')) return
   const plans = meetingPlans(problem)
   if (plans.length !== 2) return
   const requested = reader(problem)({param:target.id},units.rate)
@@ -98,21 +99,21 @@ export function compareMeetingPlans(problem:Problem): Step[] | undefined {
   const extra = difference.sub(gain.constant), multiplier = factor.sub(1)
   const speed = extra.div(multiplier)
   if (speed.cmp(0) <= 0 || v1.cmp(speed) <= 0) return
-  const rateUnit = displayUnit(units.rate), period = minutesPerPeriod(scene.period)
-  const periodUnit = period === 60 ? 'ч' : 'мин'
+  const rateUnit = unitName(units.rate), period = minutesPerPeriod(scene.period)
+  const periodUnit = unitName(period === 60 ? 'h' : 'min')
   function closing(plan:Plan,total:Rational,title:string):Step {
-    return {title, body:'До встречи вместе преодолевают ' + format(plan.distance) + ' ' + displayUnit(units.quantity) +
-      ' за ' + format(plan.time) + ' ' + periodUnit + '. Скорость сближения равна ' +
-      divisionText(plan.distance,plan.time) + ' = ' + format(total) + ' ' + rateUnit + '.',
+    return {title, body:tr('До встречи вместе преодолевают {{0}} {{1}} за {{2}} {{3}}. Скорость сближения равна {{4}} = {{5}} {{6}}.',
+      'Together they cover {{0}} {{1}} in {{2}} {{3}} before they meet. Their closing speed is {{4}} = {{5}} {{6}}.',
+      format(plan.distance), unitName(units.quantity), format(plan.time), periodUnit, divisionText(plan.distance,plan.time), format(total), rateUnit),
       moment:{minutes:plan.time.mul(period).toString(),markId:plan.markId,caption:plan.caption}}
   }
-  return [closing(base,v1,'Скорость сближения в первом заезде'), closing(next,v2,'Скорость сближения во втором заезде'),
-    {title:'Сравниваем прибавки к скоростям', body:'Скорость сближения выросла на ' + format(v2) + ' − ' + format(v1) +
-      ' = ' + format(difference) + ' ' + rateUnit + '. Из них ' + format(gain.constant) + ' ' + rateUnit +
-      ' прибавил другой участник. На изменение искомой скорости пришлось ' + format(difference) + ' − ' + format(gain.constant) +
-      ' = ' + format(extra) + ' ' + rateUnit + '. ' +
-      (factor.cmp(2) === 0 ? 'При удвоении прибавка равна исходной скорости.' :
-        'При умножении скорости на ' + format(factor) + ' прибавка составляет ' + format(factor) + ' − 1 = ' + format(multiplier) +
-        ' исходной скорости. Значит, исходная скорость равна ' + divisionText(extra,multiplier) + ' = ' + format(speed) + ' ' + rateUnit + '.'),
+  return [closing(base,v1,tr('Скорость сближения в первом заезде', 'Closing speed in the first race')), closing(next,v2,tr('Скорость сближения во втором заезде', 'Closing speed in the second race')),
+    {title:tr('Сравниваем прибавки к скоростям', 'Compare the increases in speed'), body:tr('Скорость сближения выросла на {{0}} − {{1}} = {{2}} {{3}}. Из них {{4}} {{3}} прибавил другой участник. На изменение искомой скорости пришлось {{2}} − {{4}} = {{5}} {{3}}. {{6}}',
+      'The closing speed increased by {{0}} − {{1}} = {{2}} {{3}}. The other participant accounts for {{4}} {{3}} of that increase. The increase in the speed we want is {{2}} − {{4}} = {{5}} {{3}}. {{6}}',
+      format(v2), format(v1), format(difference), rateUnit, format(gain.constant), format(extra), (factor.cmp(2) === 0 ? tr('При удвоении прибавка равна исходной скорости.',
+        'Doubling a speed increases it by exactly its original value.') :
+        tr('При умножении скорости на {{0}} прибавка составляет {{0}} − 1 = {{1}} исходной скорости. Значит, исходная скорость равна {{2}} = {{3}} {{4}}.',
+          'Multiplying the speed by {{0}} increases it by {{0}} − 1 = {{1}} times its original value. The original speed is therefore {{2}} = {{3}} {{4}}.',
+          format(factor), format(multiplier), divisionText(extra,multiplier), format(speed), rateUnit))),
       established:{parameterId:target.id,value:speed.toString()}}]
 }
