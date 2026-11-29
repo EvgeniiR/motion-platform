@@ -1,72 +1,72 @@
 [
   {
     "id": "road-average-time",
-    "title": "Средняя скорость по времени этапов",
+    "title": "Средняя скорость по времени на участках",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=99606", "label": "Задача того же типа · Решу ЕГЭ № 99606"}]
   },
   {
     "id": "road-average-distance",
-    "title": "Средняя скорость по длинам участков",
+    "title": "Средняя скорость по расстояниям",
     "sources": [{"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=35", "label": "Задача того же типа · ФИПИ пример 20.2"}, {"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=35", "label": "Задача того же типа · ФИПИ пример 20.1"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99605", "label": "Задача того же типа · Решу ЕГЭ № 99605"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99606", "label": "Задача на близкую тему · Решу ЕГЭ № 99606"}]
   },
   {
     "id": "road-delayed-catch",
-    "title": "Догонка при старте с задержкой",
+    "title": "Движение вдогонку при старте в разное время",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=26591", "label": "Задача на близкую тему · Решу ЕГЭ № 26591"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99599", "label": "Задача на близкую тему · Решу ЕГЭ № 99599"}]
   },
   {
     "id": "road-opposite-delay",
-    "title": "Встречное движение со сдвигом старта",
+    "title": "Встречное движение при старте в разное время",
     "sources": [{"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=36", "label": "Задача того же типа · ФИПИ пример 20.4"}, {"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=36", "label": "Задача на близкую тему · ФИПИ пример 20.3"}, {"url": "https://math-ege.sdamgia.ru/problem?id=26591", "label": "Задача на близкую тему · Решу ЕГЭ № 26591"}]
   },
   {
     "id": "road-time-gap",
-    "title": "Разность времён на одном маршруте",
+    "title": "Сравнение времени движения по одному маршруту",
     "sources": [{"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64", "label": "Задача того же типа · ФИПИ пример 10.5"}, {"url": "https://math-ege.sdamgia.ru/problem?id=5663", "label": "Задача того же типа · Решу ЕГЭ № 5663"}, {"url": "https://math-ege.sdamgia.ru/problem?id=26591", "label": "Задача на близкую тему · Решу ЕГЭ № 26591"}]
   },
   {
     "id": "road-recover-delay",
-    "title": "Компенсация задержки",
+    "title": "Как наверстать опоздание",
     "sources": [{"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64", "label": "Задача на близкую тему · ФИПИ пример 10.3"}, {"url": "https://math-ege.sdamgia.ru/problem?id=5649", "label": "Задача на близкую тему · Решу ЕГЭ № 5649"}, {"url": "https://math-ege.sdamgia.ru/problem?id=5663", "label": "Задача на близкую тему · Решу ЕГЭ № 5663"}]
   },
   {
     "id": "road-equal-arrival",
-    "title": "Равенство времени на разных этапах",
+    "title": "Одновременное прибытие при разных скоростях",
     "sources": [{"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64", "label": "Задача на близкую тему · ФИПИ пример 10.2"}, {"url": "https://math-ege.sdamgia.ru/problem?id=5619", "label": "Задача того же типа · Решу ЕГЭ № 5619"}]
   },
   {
     "id": "rail-passage",
-    "title": "Полный проезд поезда вдоль объекта",
+    "title": "Поезд проезжает мимо отметки или вдоль участка",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=99609", "label": "Задача того же типа · Решу ЕГЭ № 99609"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99608", "label": "Задача того же типа · Решу ЕГЭ № 99608"}]
   },
   {
     "id": "rail-two-crossings",
-    "title": "Два измерения полного проезда",
+    "title": "Поезд проходит два участка",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=99609", "label": "Задача на близкую тему · Решу ЕГЭ № 99609"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99608", "label": "Задача на близкую тему · Решу ЕГЭ № 99608"}]
   },
   {
     "id": "rail-train-crossing",
-    "title": "Полный проезд двух поездов",
+    "title": "Встреча и обгон поездов",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=99611", "label": "Задача того же типа · Решу ЕГЭ № 99611"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99612", "label": "Задача того же типа · Решу ЕГЭ № 99612"}]
   },
   {
     "id": "river-leg-times",
-    "title": "Скорость катера и течения по двум рейсам",
+    "title": "Скорость судна и течения по времени в пути",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=26585", "label": "Задача на близкую тему · Решу ЕГЭ № 26585"}, {"url": "https://math-ege.sdamgia.ru/problem?id=26587", "label": "Задача на близкую тему · Решу ЕГЭ № 26587"}]
   },
   {
     "id": "river-time-difference",
-    "title": "Течение по разности времён",
+    "title": "Скорость течения по разнице во времени",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=26585", "label": "Задача того же типа · Решу ЕГЭ № 26585"}]
   },
   {
     "id": "river-return-dwell",
-    "title": "Речной рейс со стоянкой",
+    "title": "По реке туда и обратно со стоянкой",
     "sources": [{"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64", "label": "Задача на близкую тему · ФИПИ пример 10.6"}, {"url": "https://math-ege.sdamgia.ru/problem?id=26587", "label": "Задача того же типа · Решу ЕГЭ № 26587"}]
   },
   {
     "id": "river-raft-return",
-    "title": "Возвращение катера и отметка плывущего предмета",
+    "title": "Катер возвращается, поплавок плывёт по течению",
     "sources": [{"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=65", "label": "Задача того же типа · ФИПИ пример 10.8"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99602", "label": "Задача того же типа · Решу ЕГЭ № 99602"}]
   },
   {
@@ -76,47 +76,47 @@
   },
   {
     "id": "ring-opposite",
-    "title": "Повторные встречи навстречу друг другу",
+    "title": "Встречи при движении по кругу в разные стороны",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=323856", "label": "Задача на близкую тему · Решу ЕГЭ № 323856"}]
   },
   {
     "id": "ring-pursuit",
-    "title": "Обгон на круге с начальным промежутком",
+    "title": "Обгоны на круге при старте из разных точек",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=99596", "label": "Задача того же типа · Решу ЕГЭ № 99596"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99600", "label": "Задача на близкую тему · Решу ЕГЭ № 99600"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99599", "label": "Задача на близкую тему · Решу ЕГЭ № 99599"}]
   },
   {
     "id": "ring-observed-overtakes",
-    "title": "Два наблюдения последовательных обгонов",
+    "title": "Скорость по времени двух обгонов",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=99599", "label": "Задача того же типа · Решу ЕГЭ № 99599"}]
   },
   {
     "id": "work-solo-to-together",
-    "title": "Совместная работа по известным одиночным временам",
+    "title": "Время совместной работы по времени работы поодиночке",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=99614", "label": "Задача того же типа · Решу ЕГЭ № 99614"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99618", "label": "Задача на близкую тему · Решу ЕГЭ № 99618"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99616", "label": "Задача на близкую тему · Решу ЕГЭ № 99616"}]
   },
   {
     "id": "work-together-difference",
-    "title": "Время одиночной работы по совместной и разнице",
+    "title": "Время выполнения заказа поодиночке",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=99618", "label": "Задача на близкую тему · Решу ЕГЭ № 99618"}, {"url": "https://math-ege.sdamgia.ru/problem?id=26592", "label": "Задача на близкую тему · Решу ЕГЭ № 26592"}]
   },
   {
     "id": "work-stagger",
-    "title": "Работа с присоединением второго исполнителя",
+    "title": "Совместная работа с разным временем начала",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=99613", "label": "Задача того же типа · Решу ЕГЭ № 99613"}, {"url": "https://math-ege.sdamgia.ru/problem?id=672795", "label": "Задача на близкую тему · Решу ЕГЭ № 672795"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99614", "label": "Задача на близкую тему · Решу ЕГЭ № 99614"}]
   },
   {
     "id": "work-rate-compare",
-    "title": "Производительность при разных объёмах",
+    "title": "Сравнение производительности при разных объёмах работы",
     "sources": [{"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64", "label": "Задача на близкую тему · ФИПИ пример 10.1"}, {"url": "https://math-ege.sdamgia.ru/problem?id=26594", "label": "Задача того же типа · Решу ЕГЭ № 26594"}, {"url": "https://mathb-ege.sdamgia.ru/problem?id=5857", "label": "Задача того же типа · Решу ЕГЭ № 5857"}, {"url": "https://math-ege.sdamgia.ru/problem?id=26592", "label": "Задача на близкую тему · Решу ЕГЭ № 26592"}]
   },
   {
     "id": "tank-fill-drain",
-    "title": "Наполнение при открытом и закрытом сливе",
+    "title": "Наполнение резервуара с закрытием слива",
     "sources": [{"url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64", "label": "Задача на близкую тему · ФИПИ пример 10.4"}, {"url": "https://math-ege.sdamgia.ru/problem?id=26597", "label": "Задача на близкую тему · Решу ЕГЭ № 26597"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99618", "label": "Задача на близкую тему · Решу ЕГЭ № 99618"}]
   },
   {
     "id": "work-pairs",
-    "title": "Производительность троих по результатам трёх пар",
+    "title": "Совместная работа троих по времени работы в парах",
     "sources": [{"url": "https://math-ege.sdamgia.ru/problem?id=99616", "label": "Задача того же типа · Решу ЕГЭ № 99616"}, {"url": "https://math-ege.sdamgia.ru/problem?id=99618", "label": "Задача на близкую тему · Решу ЕГЭ № 99618"}]
   }
 ]
