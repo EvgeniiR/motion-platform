@@ -59,6 +59,31 @@ describe('print teaching diagrams for work', () => {
     expect(copy).toContain('If one worker did the entire job')
   })
 
+  it('links the two individual trials to the common time and whole output in the three equal-output lessons', async () => {
+    for (const id of ['work-equal-contributions','exercise-equal-contributions-1','exercise-equal-contributions-2']) {
+      const original = source(id)
+      const result = await runVariants(original,{kind:'search',count:4})
+      expect(result.added,result.message).toHaveLength(4)
+      for (const entry of result.added) {
+        for (const language of ['ru','en'] as const) {
+          const doc = {lesson:entry.lesson,statement:entry.verifiedStatement}
+          const html = render(doc,language,entry.verifiedCatalogId)
+          const expected = withAppLocale(language,() => {
+            const lesson = displayLesson(doc.lesson)
+            const condition = resolveStatement(doc).text
+            const premises = readPrintPremises(lesson,condition,doc.statement,entry.verifiedCatalogId)!
+            const number = (paramId:string) => premises.valueOf({kind:'parameter',paramId,field:'value'})
+            return {time:number('joint'),total:number(id === 'work-equal-contributions' ? 'batch' : 'job')}
+          })
+          expect(html.match(/work-teaching__matching-bar/gu)).toHaveLength(2)
+          expect(html).toContain((language === 'ru' ? 'Вместе за ' : 'Together for ') + expected.time)
+          expect(html).toContain('work-teaching__matching-merge')
+          expect(html).toContain('<strong>' + expected.total + '</strong>')
+        }
+      }
+    }
+  })
+
   it('keeps early and exactly-at-join checked variants off the post-join timeline', async () => {
     const original = source('shared-order')
     for (const size of ['6','12']) {

@@ -60,17 +60,22 @@ function PhaseTimeline({start,change,finish,runs,conditional}: Phases) {
   </div>
 }
 
-function MatchingOutput({runs,amount,together}: EqualOutput) {
-  return <>
-    <div className="work-teaching__matching">
-      {runs.map(({label,time},i) => <div key={i} className="work-teaching__matching-row">
-        <span className="work-teaching__label">{label}<small>{time}</small></span>
+function MatchingOutput({runs,equalAmountLabel,sharedTimeLabel,total}: EqualOutput) {
+  return <div className="work-teaching__matching">
+    <span className="work-teaching__matching-equal">{equalAmountLabel}</span>
+    <span className="work-teaching__matching-time">{sharedTimeLabel}</span>
+    {runs.map(({label,time},i) => <div key={i} className="work-teaching__matching-row">
+      <span className="work-teaching__label">{label}</span>
+      <span className="work-teaching__matching-trial">
+        <span>{time}</span>
         <span className="work-teaching__matching-bar" aria-hidden="true"/>
-      </div>)}
-      <span className="work-teaching__matching-result">{amount}</span>
+      </span>
+    </div>)}
+    <div className="work-teaching__matching-result">
+      <span className="work-teaching__matching-merge" aria-hidden="true"><span>?</span><span>?</span></span>
+      <span>{total.label}<strong>{total.amount}</strong></span>
     </div>
-    <p className="work-teaching__note">{together}</p>
-  </>
+  </div>
 }
 
 export function WorkTeachingDiagram(props: TeachingDiagramProps): ReactElement | null {

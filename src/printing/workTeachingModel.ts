@@ -40,8 +40,9 @@ interface Phases extends CommonDiagram {
 interface EqualOutput extends CommonDiagram {
   kind: 'equal-output'
   runs: [{label: string; time: string}, {label: string; time: string}]
-  amount: string
-  together: string
+  equalAmountLabel: string
+  sharedTimeLabel: string
+  total: {label: string; amount: string}
 }
 export type WorkTeachingModel = Trials | Durations | Phases | EqualOutput
 
@@ -149,13 +150,15 @@ function comparisonOfOrders(props: TeachingDiagramProps, first: string, second: 
   ],timeGap,1,note(tr('Производительность первого выше на','First worker’s rate is higher by'),speedGap))
 }
 
-function equalOutput(props: TeachingDiagramProps, names: [string,string], keys: [string,string,string,string]): EqualOutput | undefined {
+function equalOutput(props: TeachingDiagramProps, names: [string,string], keys: [string,string,string,string],
+  totalLabel: string): EqualOutput | undefined {
   const [first,second,joint,size] = keys.map(key => given(props,key))
   if (!first || !second || !joint || !size) return
-  return {kind:'equal-output', title:tr('Равный вклад за указанные отрезки времени','Equal output over the stated intervals'),
+  return {kind:'equal-output', title:tr('По отдельности и вместе','Working alone and together'),
     runs:[{label:names[0],time:first},{label:names[1],time:second}],
-    amount:tr('Одинаковый объём','Equal output'),
-    together:tr('Весь заказ вместе · {{0}} за {{1}}','Whole job together · {{0}} in {{1}}',size,joint)}
+    equalAmountLabel:tr('Равный объём','Equal output'),
+    sharedTimeLabel:tr('Вместе за {{0}}','Together for {{0}}',joint),
+    total:{label:totalLabel,amount:size}}
 }
 
 function phases(title: string, change: string, runs: PhaseRun[], notes?: string[], conditional?: boolean): Phases {
@@ -284,10 +287,12 @@ export function workTeachingModel(props: TeachingDiagramProps): WorkTeachingMode
   if (id?.startsWith('exercise-worker-solo-times-')) return soloAndJoint(props,['A','B'].map(key => given(props,key) ?? ''),names)
   if (id?.startsWith('exercise-worker-pair-times-')) return pairTrials(props,
     [tr('Игорь','Igor'),tr('Паша','Pasha'),tr('Володя','Volodya')],['A','B','C'],[[0,1],[1,2],[0,2]])
-  if (id?.startsWith('exercise-equal-contributions-')) return equalOutput(props,[names[0],names[1]],['one','two','joint','job'])
+  if (id?.startsWith('exercise-equal-contributions-')) return equalOutput(props,[names[0],names[1]],
+    ['one','two','joint','job'],tr('Вся работа','Whole job'))
   switch (id) {
     case 'fipi-mr2026-profile-10.1': return comparisonOfOrders(props,'amount','amount','difference','gap')
-    case 'work-equal-contributions': return equalOutput(props,[tr('Анна','Anna'),tr('Вера','Vera')],['firstTime','secondTime','joint','batch'])
+    case 'work-equal-contributions': return equalOutput(props,[tr('Анна','Anna'),tr('Вера','Vera')],
+      ['firstTime','secondTime','joint','batch'],tr('Вся партия','Whole batch'))
     case 'work-unknown-print-run': return finishGap(props,[tr('Машина 1','Machine 1'),tr('Машина 2','Machine 2')],
       ['fast','slow','gap'],1,tr('Одинаковые тиражи','Identical print runs'))
     case 'exercise-test-questions': return finishGap(props,[names[0],names[1]],['a','b','mins'],0,
