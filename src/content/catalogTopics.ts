@@ -1,6 +1,9 @@
+import { problemById } from './taskbook/rows';
+
 export const mathTopics = [
   { id: 'math:opposite', label: 'Встречное движение' },
   { id: 'math:pursuit', label: 'Догонка и обгон' },
+  { id: 'math:average', label: 'Средняя скорость' },
   { id: 'math:route', label: 'Путь, прибытие и возвращение' },
   { id: 'math:gap', label: 'Расстояние между участниками' },
   { id: 'math:stages', label: 'Остановки и смена этапов' },
@@ -45,7 +48,35 @@ const topicsByLesson: Readonly<Partial<Record<string, readonly MathTopicId[]>>> 
   'train-pole-slowdown': ['math:passage', 'math:stages'],
 };
 
+const topicsByFamily: Record<string, readonly MathTopicId[]> = {
+  'road-average-time': ['math:average', 'math:stages'],
+  'road-average-distance': ['math:average', 'math:route'],
+  'road-delayed-catch': ['math:pursuit', 'math:stages'],
+  'road-opposite-delay': ['math:opposite', 'math:stages'],
+  'road-time-gap': ['math:route', 'math:inference'],
+  'road-recover-delay': ['math:stages', 'math:inference'],
+  'road-equal-arrival': ['math:route', 'math:stages', 'math:inference'],
+  'rail-passage': ['math:passage', 'math:inference'],
+  'rail-two-crossings': ['math:passage', 'math:inference'],
+  'rail-train-crossing': ['math:passage', 'math:inference'],
+  'river-leg-times': ['math:current', 'math:inference'],
+  'river-time-difference': ['math:current', 'math:inference'],
+  'river-return-dwell': ['math:current', 'math:route', 'math:stages'],
+  'river-raft-return': ['math:current', 'math:route', 'math:inference'],
+  'river-opposite': ['math:current', 'math:opposite'],
+  'ring-opposite': ['math:cycle', 'math:opposite'],
+  'ring-pursuit': ['math:cycle', 'math:pursuit'],
+  'ring-observed-overtakes': ['math:cycle', 'math:pursuit', 'math:inference'],
+  'work-solo-to-together': ['math:rates', 'math:comparison'],
+  'work-together-difference': ['math:rates', 'math:comparison', 'math:inference'],
+  'work-stagger': ['math:rates', 'math:stages'],
+  'work-rate-compare': ['math:rates', 'math:inference'],
+  'tank-fill-drain': ['math:rates', 'math:stages'],
+  'work-pairs': ['math:rates', 'math:comparison', 'math:inference'],
+};
+
 export function mathTopicsFor(lessonId: string) {
-  const ids = topicsByLesson[lessonId] ?? [];
+  const problem = problemById.get(lessonId);
+  const ids = (problem ? topicsByFamily[problem.family] : topicsByLesson[lessonId]) ?? [];
   return mathTopics.filter(topic => ids.includes(topic.id));
 }

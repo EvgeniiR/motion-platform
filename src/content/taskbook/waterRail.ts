@@ -45,8 +45,8 @@ function water(b: SceneBuilder): Lesson {
   if (row.family === 'river-leg-times') {
     const down = b.given('downstreamMinutes', 'Время по течению', 'min')
     const up = b.given('upstreamMinutes', 'Время против течения', 'min')
-    const own = b.unknown('boatSpeed', 'Собственная скорость катера', 12, speedUnit)
-    const current = b.unknown('current', 'Скорость течения', 2, speedUnit, {min:'0'})
+    const own = b.unknown('boatSpeed', 'v', 12, speedUnit)
+    const current = b.unknown('current', 'c', 2, speedUnit, {min:'0'})
     const lesson = b.lesson(river(b, span, current, add(down, up), [roundTrip(span, own)]), ask)
     lesson.eventFacts = [
       {id:'timed-downstream', kind:'elapsed', fromStageId:'depart', toStageId:'return', minutes:down},
@@ -57,7 +57,7 @@ function water(b: SceneBuilder): Lesson {
   if (row.family === 'river-time-difference') {
     const own = b.given('boatSpeed', 'Собственная скорость катера', speedUnit)
     const difference = b.given('timeDifferenceMinutes', 'Разность времени в пути', 'min')
-    const current = b.unknown('current', 'Скорость течения', 1, speedUnit, {min:'0'})
+    const current = b.unknown('current', 'c', 1, speedUnit, {min:'0'})
     // The downstream leg takes at most distance / still-water speed.
     const window = add(difference, mul('2', div(span, own)))
     const lesson = b.lesson(river(b, span, current, window, [roundTrip(span, own, {againstFirst:true})]), ask)
@@ -76,7 +76,7 @@ function water(b: SceneBuilder): Lesson {
     return b.lesson(river(b, span, current, div(span, add(down, up)), boats),
       {kind:'firstCoincidence', firstId:'boat', secondId:'second', afterMinutes:'0'})
   }
-  const own = b.unknown('boatSpeed', 'Собственная скорость катера',
+  const own = b.unknown('boatSpeed', 'v',
     resolveQuantity(current, b.parameters, speedUnit).add(12).toString(), speedUnit)
   if (row.family === 'river-return-dwell') {
     const total = b.given('elapsedMinutes', 'Время всего рейса', 'min')

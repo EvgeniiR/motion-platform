@@ -1,3 +1,4 @@
+import { builtinDocument } from '../content/taskbookMetadata'
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { useLayoutEffect, useRef, useState } from 'react';
 import { resolveStatement } from '../content/statementBindings';
@@ -111,6 +112,6 @@ export default function LessonHandout({ link, client, checking, ...props }: Hand
   if (link.builtin.kind === 'invalid') {
     return <Handout {...props} source="Готовый урок" message="Эта ссылка на готовый урок недействительна."/>;
   }
-  const doc: LessonDocument = { version: 2, lesson: link.builtin.lesson, notes: [] };
+  const doc = builtinDocument(link.builtin.lesson);
   return <Handout {...props} source="Готовый урок" subject={doc} makeDocument={() => structuredClone(doc)}/>;
 }

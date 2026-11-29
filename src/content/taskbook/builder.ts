@@ -8,6 +8,10 @@ export interface TaskRow {
   question: string
   givens: Record<string, GivenValue>
   answer: { value: string; unit: string }
+  trials?: Record<string, string | number>
+  actors?: Record<string, string>
+  participants?: string[]
+  glyph?: Glyph
 }
 
 type Operation = Extract<Scalar, {op: string}>['op']
@@ -44,7 +48,7 @@ export class SceneBuilder {
   }
 
   unknown(id: string, label: string, trial: string | number, unit: string, domain: ParameterDomain = {min:'0', minExclusive:true}): Scalar {
-    this.parameters.push({id, label, value:String(trial), unit, given:false, domain})
+    this.parameters.push({id, label, value:String(this.row.trials?.[id] ?? trial), unit, given:false, domain})
     return {param:id}
   }
 

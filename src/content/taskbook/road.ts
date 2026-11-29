@@ -11,13 +11,27 @@ const start = mark('start', 'Старт', '0')
 
 function roadLesson(b: SceneBuilder, extent: Scalar, elapsed: Scalar, actors: Actor[], landmarks: Landmark[], question: Question): Lesson {
   const duration = resolveQuantity(elapsed, b.parameters, 'min').toString()
+  for (const person of actors) {
+    const names = b.row.actors
+    const key = person.id === 'slow' ? 'first' : person.id === 'fast' ? 'second' : person.id
+    const name = names?.[key]
+    if (name) person.name = name
+    else if (names?.traveller) person.name = names.traveller + (person.id === 'plan' ? ' по расписанию' : ' фактически')
+    if (/автомобиль|шаттл|автобус|машин|фургон|пикап|микроавтобус|фур[аы]/iu.test(person.name)) person.glyph = 'car'
+    else if (/велосипед|самокат/iu.test(person.name)) person.glyph = 'cyclist'
+    else if (/бегун|пешеход/iu.test(person.name)) person.glyph = 'runner'
+  }
   return b.lesson({environment:'road', period:'hour', unit:'km', duration, extent, actors, landmarks}, question)
 }
 
 function averageRoad(b: SceneBuilder): Lesson {
   const {givens} = b.row
   const byTime = b.row.family === 'road-average-time'
-  const quantities = byTime ? givens.minutes : givens.distances
+  const shares: Scalar[] = []
+  const fractional = Array.isArray(givens.fractions)
+  const scale = fractional ? b.unknown('scale', byTime ? 'Полное время маршрута' : 'Полная длина маршрута',
+    60, byTime ? 'min' : 'km') : undefined
+  const quantities = fractional ? givens.fractions : byTime ? givens.minutes : givens.distances
   if (!Array.isArray(quantities) || !Array.isArray(givens.speeds) || quantities.length !== givens.speeds.length)
     throw new Error('Each road segment needs a speed and a length or duration')
   let elapsed: Scalar | undefined
@@ -28,7 +42,15 @@ function averageRoad(b: SceneBuilder): Lesson {
   for (let i = 0; i < quantities.length; i++) {
     const section = String(i + 1)
     const speed = b.known('speeds' + i, 'Скорость на участке ' + section, givens.speeds[i], speedUnit)
-    const size = b.known((byTime ? 'minutes' : 'distances') + i, (byTime ? 'Длительность' : 'Длина') + ' участка ' + section, quantities[i], byTime ? 'min' : 'km')
+    let size: Scalar
+    if (scale) {
+      const share = b.known('fractions' + i, 'Доля ' + (byTime ? 'времени' : 'пути') + ' на участке ' + section, quantities[i], '')
+      shares.push(share)
+      size = mul(share, scale)
+    } else {
+      size = b.known((byTime ? 'minutes' : 'distances') + i, (byTime ? 'Длительность' : 'Длина') + ' участка ' + section,
+        quantities[i], byTime ? 'min' : 'km')
+    }
     const duration = byTime ? size : div(size, speed)
     const distance = byTime ? mul(size, speed) : size
     stages.push(stage('leg-' + section, nextStart, speed))
@@ -43,6 +65,7 @@ function averageRoad(b: SceneBuilder): Lesson {
       elapsed = add(elapsed, pause)
     }
   }
+  if (shares.length) b.eq(shares.reduce(add), '1', '1')
   const end = 'journey-end'
   stages.push(stage(end, nextStart, '0'))
   const question: Question = {kind:'averageSpeed', actorId:'traveller', fromMinutes:'0', toStageId:end}
@@ -64,12 +87,15 @@ function encounterRoad(b: SceneBuilder): Lesson {
   const firstPath = mul(first, elapsed)
   const secondPath = mul(second, interval)
   const distance = opposite ? b.given('distance', 'Расстояние между стартами', 'km') : firstPath
-  if (opposite) b.eq(add(firstPath, secondPath), distance, 'km')
-  else b.eq(firstPath, secondPath, 'km')
-  const actors = [actor('first', 'Первый участник', 'cyclist', '0', [stage('first-departs', time(), first)]),
+  const meetingPoint = opposite ? sub(distance, secondPath) : secondPath
+  const actors = [actor('first', 'Первый участник', 'cyclist', '0', [stage('first-departs', time(), first),
+    stage('meeting', reaches('first', 'meeting-point'), first)]),
     actor('second', 'Второй участник', 'cyclist', opposite ? distance : '0', [stage('second-departs', time(delay), opposite ? neg(second) : second)])]
-  const landmarks = opposite ? [start, mark('other', 'Второй старт', distance)] : [start]
-  return roadLesson(b, distance, elapsed, actors, landmarks, asked(b.row.question))
+  const landmarks = [start, mark('meeting-point', 'Место встречи', meetingPoint)]
+  if (opposite) landmarks.push(mark('other', 'Второй старт', distance))
+  const lesson = roadLesson(b, distance, elapsed, actors, landmarks, asked(b.row.question))
+  lesson.eventFacts = [{id:'until-encounter', kind:'elapsed', fromStageId:'second-departs', toStageId:'meeting', minutes:interval}]
+  return lesson
 }
 
 function durationGap(b: SceneBuilder): Lesson {

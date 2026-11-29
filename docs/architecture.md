@@ -92,6 +92,20 @@ repairable placeholder, and hidden quantities render symbolically from their lab
 can return to the generated statement. UI labels live in presentation modules and documents
 preserve authored words and spacing.
 
+The exam practice catalog lives in `src/content/taskbook/`. Each practice record describes an
+original exercise with a teaching level, numeric givens, story and independent answer key.
+A family adapter builds ordinary participants, stages, parameters and observations or relations.
+The answer key can supply an illustration value for a hidden parameter. The solver proves the
+answer from the disclosed premises. Catalog tests compare that result in its requested unit and
+repeat the proof with different illustration values. The built-in document composer binds the
+story to the same editable parameters, native comparison facts and current question used by the
+sandbox. The library, direct handout and personal copy use the same document.
+
+The external bank contains links and source descriptions. Each entry records its publisher and
+exam level. A verified match can point to a practice scene with its own data. The source material
+opens on the publisher's site. FIPI methodological examples retain their document page and
+example number, including when several examples share a PDF page.
+
 Editing generated text preserves its semantic references. Existing authored strings retain their wording.
 
 `src/solver/solve.ts` derives answers from the known premises and question. Its event arithmetic

@@ -1,3 +1,4 @@
+import { builtinDocument } from '../content/taskbookMetadata'
 import { readLessonLink } from '../app/lessonLinks'
 import type { Lesson } from '../domain/model'
 import { sameLessonDocument, type LessonDocument } from './storage'
@@ -14,5 +15,5 @@ export function parseBuiltinLink(url: URL, catalog: readonly Lesson[]): BuiltinL
 export function isOriginalBuiltin(doc: LessonDocument, catalog: readonly Lesson[]): boolean {
   const lesson = catalog.find(lesson => lesson.id === doc.lesson.id)
   return !!lesson && !doc.notes.length && doc.statementOverride === undefined &&
-    sameLessonDocument(doc, {version:2, lesson, notes:[]})
+    sameLessonDocument(doc, builtinDocument(lesson))
 }

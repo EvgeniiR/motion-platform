@@ -435,7 +435,8 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
             ? phrase`Через сколько ${duration} от начала ёмкость заполнится полностью?`
             : phrase`Через сколько ${duration} от начала объём воды впервые достигнет ${amount(question.target, units.quantity)}?`
         }
-        return phrase`Сколько ${duration} от начала потребуется, чтобы выполнить ${amount(question.target, units.quantity)}?`
+        const wholeJob = displayUnit(scene.unit, 'en') === 'job' && known(question.target, units.quantity)?.cmp(1) === 0
+        return phrase`Сколько ${duration} от начала потребуется, чтобы выполнить ${wholeJob ? 'весь заказ' : amount(question.target, units.quantity)}?`
       }
       case 'parameter': {
         const entry = param(question.paramId)
@@ -476,7 +477,10 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         const subject = actor(question.actorId)
         const stage = 'toStageId' in question ? subject?.stages.find(s => s.id === question.toStageId) : undefined
         const from = known(question.fromMinutes, units.time)?.cmp(0) === 0 ? 'с начала отсчёта' : phrase`с момента ${amount(question.fromMinutes, units.time)}`
+        const finalStop = stage && subject?.stages.at(-1) === stage && (stage.docked ||
+          (scene.environment !== 'river' && known(stage.rate, units.rate)?.cmp(0) === 0))
         const end = 'toMinutes' in question ? phrase`до момента ${amount(question.toMinutes, units.time)}`
+          : finalStop ? (stage.start.kind === 'reaches' ? phrase`до конечной остановки у отметки ${markName(stage.start.markId, 'финиш')}` : 'до конечной остановки')
           : subject && stage ? phrase`до начала этапа ${String(subject.stages.indexOf(stage) + 1)} (${trigger(stage, subject)})` : 'до начала выбранного этапа'
         const frame = scene.environment === 'river' || scene.environment === 'lake' ? ' относительно берега' : ''
         return phrase`Найдите среднюю скорость участника ${name(question.actorId)}${frame} ${from} ${end}. Ответ дайте в ${displayUnit(units.rate)}.`
