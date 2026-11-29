@@ -9,7 +9,8 @@ import { StockPlate } from '../scene/StockPlate'
 import { LinearPlate } from '../scene/LinearPlate'
 import { statedReadings } from '../scene/statedReadings'
 import { solve } from '../solver/solve'
-import { presentScene } from './scenePresentation'
+import { extendCalculatedWindow, presentScene } from './scenePresentation'
+import { statedRouteCoordinates } from '../scene/calculatedReadings'
 import { SceneBasis } from './SceneBasis'
 
 function lesson(id: string): Lesson {
@@ -17,6 +18,44 @@ function lesson(id: string): Lesson {
 }
 
 describe('classroom playback from proved facts', () => {
+  it('uses an ordinary exploration window when an inherited duration is the unstated completion time', () => {
+    const source = lesson('ege-work-pairs-01')
+    source.id = 'previously-saved-copy'
+    const proof = extendCalculatedWindow(source, resolveScene(source))
+    const display = presentScene(source, proof, false)
+    expect(source.scene.duration).toBe('576')
+    expect(display.simulation.duration.toString()).toBe('600')
+    expect(display.simulation.stateAt(576).stock?.toString()).toBe('1')
+    expect(solve(source).answerKey).toBe('576')
+    source.observations = [{id:'known',quantity:{kind:'stock'},minutes:'576',value:'1'}]
+    expect(presentScene(source, extendCalculatedWindow(source, resolveScene(source)), false).simulation.duration.toString()).toBe('576')
+  })
+
+  it('keeps a calculated coordinate when an authored condition explicitly gives it', () => {
+    const source = lesson('ege-road-average-time-02')
+    const {simulation} = presentScene(source, resolveScene(source), false)
+    const coordinates = statedRouteCoordinates({version:1,nodes:[{id:'reference',kind:'reference',
+      reference:{kind:'landmark',markId:'end-1',field:'coordinate'}}]})
+    const stated = statedReadings(source, simulation, undefined, true, undefined, coordinates)
+    expect(stated.calculatedMarks).toEqual(new Set(['end-2']))
+    expect(stated.marks.find(mark => mark.id === 'end-1')?.value.toString()).toBe('36')
+  })
+
+  it.each([
+    ['fipi-mr2026-profile-10.3', 'stopFraction', 'Доля пути до остановки'],
+    ['exercise-bike-return', 'fraction', 'Место остановки в долях пути'],
+    ['exercise-split-speed', 'span', 'Длина пути для построения'],
+    ['exercise-split-speed-threshold', 'span', 'Длина пути для построения'],
+  ])('names the free scene input in %s when the answer is determined', (id, parameterId, label) => {
+    const source = lesson(id)
+    const proof = resolveScene(source)
+    expect(proof).toMatchObject({kind:'underdetermined',determinedAnswer:{varyingParameters:[parameterId]}})
+    const html = withAppLocale('ru', () => renderToStaticMarkup(<SceneBasis lesson={source} proof={proof} trial={false} toggle={() => {}}/>))
+    expect(html).toContain('Условие определяет ответ задачи')
+    expect(html).toContain(label)
+    expect(html).not.toContain('несколько скоростей')
+  })
+
   it('separates a route sign from its undisclosed expression and retains the stated coordinates', () => {
     const source = lesson('road-training-two-meetings')
     const {lesson: display, simulation} = presentScene(source, resolveScene(source), false)

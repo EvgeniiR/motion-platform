@@ -33,10 +33,11 @@ import type { NotebookReading } from '../notebook/NotebookPresentation'
 import { ClassroomProof } from './ClassroomProof'
 import { ReadingChoice } from './ReadingChoice'
 import { SceneBasis } from './SceneBasis'
+import { statedRouteCoordinates } from '../scene/calculatedReadings'
 import { statedStageEvents } from '../scene/statedEvents'
 import { relativeSource } from '../scene/relativeReadings'
 import { offersReadingChoice, statedReadings, type StatedReadings } from '../scene/statedReadings'
-import { presentScene } from './scenePresentation'
+import { extendCalculatedWindow, presentScene } from './scenePresentation'
 import { extendForProof, useProofPlayback } from './proofPlayback'
 import { proofMoments, type ProofMoment } from '../solver/evidence'
 import type { ProvenCase } from '../solver/facts'
@@ -208,8 +209,10 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     if (!selectedCase) return undefined
     return viewSource === lesson ? selectedCase.projection : resolveScene(viewSource, run, {bindings:selectedCase.evidence.bindings})
   }, [selectedCase, viewSource, lesson, run])
+  const statedCoordinates = useMemo(() => statedRouteCoordinates(statement), [statement])
   const ordinaryProof = useMemo(() => resolveScene(viewSource, run, {comparisonWindow}), [viewSource, run, comparisonWindow])
-  const proof = caseProof ?? ordinaryProof
+  const openingProof = useMemo(() => extendCalculatedWindow(viewSource, ordinaryProof, statedCoordinates), [viewSource, ordinaryProof, statedCoordinates])
+  const proof = caseProof ?? (measured || reviewing ? ordinaryProof : openingProof)
   const extended = !run && playback.viewSource.scene.duration !== lesson.scene.duration
   const trial = !selectedCase && !run && illustration === lesson
   const display = useMemo(() => presentScene(reviewing ? viewSource : lesson, proof, trial), [reviewing, viewSource, lesson, proof, trial])
@@ -226,11 +229,11 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const inferred = proofOpen && !selectedCase && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
     ? proof.inferred : undefined
   const relativeData = useMemo(() => referenceActorId ? relativeSource(lesson,referenceActorId) : undefined, [lesson,referenceActorId])
-  const canChooseReadings = !selectedCase && !trial && (!!totalThrough || offersReadingChoice(lesson, proof, relativeData))
+  const canChooseReadings = !selectedCase && !trial && (!!totalThrough || offersReadingChoice(lesson, ordinaryProof, relativeData, statedCoordinates))
   const hasUnresolvedEvents = !shown && basis !== 'inconsistent' && !!lesson.eventFacts?.length
   const stated = useMemo(() => canChooseReadings || hasUnresolvedEvents
-    ? statedReadings(visibleLesson, simulation, run, shown, relativeData) : undefined,
-    [canChooseReadings, hasUnresolvedEvents, visibleLesson, simulation, run, shown, relativeData])
+    ? statedReadings(visibleLesson, simulation, run, shown, relativeData, statedCoordinates) : undefined,
+    [canChooseReadings, hasUnresolvedEvents, visibleLesson, simulation, run, shown, relativeData, statedCoordinates])
   const givens = measured && !hasUnresolvedEvents ? undefined : stated
   const readingSwitch = canChooseReadings && <ReadingChoice measured={measured}
     change={value => setReadingChoice({lesson, proofOpen, measured:value})}/>
@@ -247,8 +250,10 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const statedEventIds = useMemo(() => new Set(
     (stated?.events ?? statedStageEvents(lesson, simulation, shown)).map(event => event.id)
   ), [stated, lesson, simulation, shown])
+  const openingWindow = proof === openingProof && openingProof !== ordinaryProof
+  const notebookDuration = run || openingWindow ? simulation.duration.toString() : lesson.scene.duration
   const notebookEvents = useMemo(() => basis === 'absolute'
-    ? simulation.events.filter(event => event.time.cmp(lesson.scene.duration) <= 0) : undefined, [basis, simulation, lesson.scene.duration])
+    ? events.filter(event => event.time.cmp(notebookDuration) <= 0) : undefined, [basis, events, notebookDuration])
   const analysisHeading = useRef<HTMLHeadingElement>(null)
   const proofEntry = useRef<'statement'|'notes'>('statement')
   const workspace = useRef<HTMLDivElement>(null)
@@ -424,7 +429,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   function openPrediction(seed: PredictionSeed) {
     const existing = doc.notes.find(step => step.kind === 'graph' && step.graph.prediction &&
       JSON.stringify(step.graph.prediction.quantity) === JSON.stringify(seed.quantity))
-    const step = existing ?? newPrediction(seed)
+    const duration = openingProof.kind === 'absolute' ? openingProof.simulation.duration.toString() : seed.duration
+    const step = existing ?? newPrediction({...seed, duration})
     if (!existing) changeNotes([...doc.notes, step])
     automatic.fold()
     playback.reset()
@@ -651,7 +657,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       </div>}
       <div hidden={pane !== 'notes'}>
         {pane === 'notes' && <CustomQuestionPrompt doc={doc}/>}
-        <Notebook presentation={notePresentation} onPresentationChange={setNotePresentation} lesson={run ? {...lesson,scene:{...lesson.scene,duration:simulation.duration.toString()}} : lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seekBookmark} openObservation={openObservation} run={run}
+        <Notebook presentation={notePresentation} onPresentationChange={setNotePresentation} lesson={notebookDuration === lesson.scene.duration ? lesson : {...lesson,scene:{...lesson.scene,duration:notebookDuration}}} notes={doc.notes} update={changeNotes} currentTime={time} seek={seekBookmark} openObservation={openObservation} run={run}
         events={selectedCase || run ? undefined : notebookEvents} automatic={automatic} openProof={() => openAnalysis('notes')} reading={!!reading}
         loadComparison={graph => selectedCase ? undefined : comparePrediction(graph, lesson, proof)} custom={warnAboutAuthoredCondition}/></div>
     </section>

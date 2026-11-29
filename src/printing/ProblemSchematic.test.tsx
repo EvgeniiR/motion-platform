@@ -39,6 +39,17 @@ describe('printable problem schematics', () => {
     expect(render('river-turn')).not.toContain('problem-schematic__extension')
   }))
 
+  it('prints the delayed departure and average-speed stages without exposing solved readings', () => withAppLocale('ru', () => {
+    const chase = render('ege-road-delayed-catch-01')
+    expect(chase).toContain('10 мин')
+    expect(chase).toContain('12 км/ч')
+    expect(chase).toContain('18 км/ч')
+    expect(chase).not.toMatch(/Место встречи|(?<!\d)(?:6 км|20 мин|30 мин)/u)
+    const average = render('ege-road-average-time-02')
+    expect(average).toContain('36 км/ч')
+    expect(average).not.toMatch(/36 км(?!\/ч)|48 км/u)
+  }))
+
   it.each(['ru','en'] as const)('labels a given waiting interval as a pause in %s', locale => withAppLocale(locale, () => {
     const markup = render('practice-encounter-lookout-stop')
     expect(markup).toContain(locale === 'ru' ? 'после остановки на 15 мин' : 'after a stop of 15 min')

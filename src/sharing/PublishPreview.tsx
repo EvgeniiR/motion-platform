@@ -7,6 +7,7 @@ import { ReadingChoice } from '../app/ReadingChoice';
 import { SceneBasis } from '../app/SceneBasis';
 import { relativeSource } from '../scene/relativeReadings';
 import { offersReadingChoice, statedReadings } from '../scene/statedReadings';
+import { statedRouteCoordinates } from '../scene/calculatedReadings';
 import { presentScene } from '../app/scenePresentation';
 import { resolveStatement, type ResolvedStatement } from '../content/statementBindings';
 import { describeDomainError, DomainError } from '../domain/errors';
@@ -80,15 +81,17 @@ function reviewSnapshot(doc: LessonDocument, samples: Record<string, string>, in
   }
 }
 
-function PublicScene({ lesson }: { lesson: TaskSnapshot['lesson'] }) {
+function PublicScene({ snapshot: { lesson, statement } }: { snapshot: TaskSnapshot }) {
   const [measured, setMeasured] = useState(false);
   const [trial, setTrial] = useState(false);
   const proof = useMemo(() => resolveScene(lesson), [lesson]);
   const display = useMemo(() => presentScene(lesson, proof, trial), [lesson, proof, trial]);
   const { basis, simulation } = display;
   const relative = useMemo(() => proof.kind === 'relative' ? relativeSource(lesson,proof.referenceActorId) : undefined, [lesson,proof]);
-  const canChoose = !trial && offersReadingChoice(lesson, proof, relative);
-  const givens = useMemo(() => canChoose && !measured ? statedReadings(lesson,simulation,undefined,true,relative) : undefined, [canChoose, measured, lesson, simulation, relative]);
+  const coordinates = useMemo(() => statedRouteCoordinates(statement), [statement]);
+  const canChoose = !trial && offersReadingChoice(lesson, proof, relative, coordinates);
+  const givens = useMemo(() => canChoose && !measured ? statedReadings(lesson,simulation,undefined,true,relative,coordinates) : undefined,
+    [canChoose, measured, lesson, simulation, relative, coordinates]);
   const frame = simulation.stateAt(0);
   const shown = basis === 'absolute' || basis === 'relative' || basis === 'trial';
   return (
@@ -178,7 +181,7 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
                 )}
                 <GivenMotionFigures lesson={review.snapshot.lesson}/>
                 <p className="publish-statement">{review.statement.text}</p>
-                {review.snapshot.lesson.scene.actors.length > 0 && <PublicScene lesson={review.snapshot.lesson} />}
+                {review.snapshot.lesson.scene.actors.length > 0 && <PublicScene snapshot={review.snapshot} />}
                 {review.snapshot.lesson.parameters.some(({ given }) => given) && (
                   <dl className="publish-quantities" aria-label={tr('Известные величины', 'Given quantities')}>
                     {review.snapshot.lesson.parameters.filter(({ given }) => given).map(({ id, label, value, unit }) => (

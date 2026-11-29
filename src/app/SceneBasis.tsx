@@ -4,6 +4,8 @@ import type { ReactNode } from 'react'
 import { exact } from '../timeline/labels'
 import type { Lesson } from '../domain/model'
 import type { SceneResolution } from '../solver/sceneInference'
+import { appLocale } from '../i18n/locale'
+import { parameterUses } from './authoringNavigation'
 
 export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicPreview = false}: {
   readingChoice?: ReactNode; lesson: Lesson; proof: SceneResolution; trial: boolean; toggle: () => void; publicPreview?: boolean
@@ -31,6 +33,18 @@ export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicP
     title = { underdetermined: tr('Условие допускает несколько вариантов сцены', 'The givens allow more than one possible scene'), inconsistent: tr('Противоречие в условии', 'Inconsistent givens'),
       unsupported: tr('Сцену пока не удалось рассчитать по условию', 'The scene couldn’t be calculated from the problem') }[proof.kind]
     description = proof.reason
+    if (proof.kind === 'underdetermined' && proof.determinedAnswer) {
+      const {varyingParameters} = proof.determinedAnswer
+      const displayed = displayLesson(lesson)
+      const labels = displayed.parameters.filter(parameter => varyingParameters.includes(parameter.id) &&
+        parameterUses(displayed, parameter.id).some(use => use.section !== 'Вопрос' && use.section !== 'Равенства'))
+        .map(parameter => tr('«{{0}}»','“{{0}}”',parameter.label))
+      if (labels.length) {
+        const names = new Intl.ListFormat(appLocale()).format(labels)
+        description = tr('Условие определяет ответ задачи. Для сцены отдельно задайте {{0}}.',
+          'The givens determine the answer. To build the scene, choose {{0}}.', names)
+      }
+    }
   }
   return <div className="wb-disclosure"><div><strong>{title}</strong>{readingChoice || <p>{description}</p>}</div>
     {!lesson.workComparison && <button type="button" className="wb-secondary" aria-pressed={trial} onClick={toggle}>
