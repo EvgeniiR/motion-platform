@@ -173,7 +173,9 @@ function equalOutput(props: TeachingDiagramProps, names: [string,string], keys: 
   totalLabel: string): EqualOutput | undefined {
   const [first,second,joint,size] = keys.map(key => given(props,key))
   if (!first || !second || !joint || !size) return
-  return {kind:'equal-output', title:tr('По отдельности и вместе','Working alone and together'),
+  return {kind:'equal-output',
+    title:tr('Во сколько раз изменится объём при переходе к общему времени?',
+      'By what factor does output change from trial time to shared time?'),
     runs:[{label:names[0],time:first},{label:names[1],time:second}],
     equalAmountLabel:tr('Равный объём','Equal output'),
     together:jointWork(contributionLabel(joint),totalLabel,size)}
