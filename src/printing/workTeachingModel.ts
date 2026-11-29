@@ -194,11 +194,11 @@ function scheduledWork(props: TeachingDiagramProps) {
   const [delay] = delays
   if (!delay) return phases(runs.length > 1 ? tr('Работают вместе','Working together') : tr('Работа над заказом','Work on the order'),
     '',runs.map(({actor,rate}) => ({label:actor.name,after:rate})),notes)
-  // For authored schedules, the selected target can already be reached
-  // before a scheduled second phase. Keep the stated data without a misleading endpoint.
+  // A checked variant can reach its target before the scheduled second phase.
+  // Keep the stated data without placing completion after an unused join event.
   const available = (value:Scalar) => parameterIds(value).every(id => lesson.parameters.some(p => p.id === id && p.given))
   const secondStart = runs.find(run => run.delay)!.start
-  if (!premises.catalogId && [initial,scene.extent,secondStart].every(available)) {
+  if ([initial,scene.extent,secondStart].every(available)) {
     const start = resolveQuantity(initial,lesson.parameters,units.quantity)
     const finish = resolveQuantity(scene.extent,lesson.parameters,units.quantity)
     const time = resolveQuantity(secondStart,lesson.parameters,units.time).div(minutesPerPeriod(scene.period))

@@ -59,6 +59,16 @@ describe('print teaching diagrams for work', () => {
     expect(copy).toContain('If one worker did the entire job')
   })
 
+  it('keeps early and exactly-at-join checked variants off the post-join timeline', async () => {
+    const original = source('shared-order')
+    for (const size of ['6','12']) {
+      const result = await runVariants(original,{kind:'teacher',values:{'parameter:order-size':size}})
+      const entry = result.added[0]
+      expect(entry?.verifiedCatalogId,result.message).toBe('shared-order')
+      expect(render({lesson:entry.lesson},'ru',entry.verifiedCatalogId)).toBe('')
+    }
+  })
+
   it('keeps the team that receives workers and the two task assignments explicit', () => {
     const transfer = render(source('exercise-team-transfer'),'ru')
     expect(transfer).toContain('Бригада 2 → бригада 1')
