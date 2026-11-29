@@ -18,7 +18,16 @@ export interface ProvenCase {
   label:string
   checks:CaseCheck[]
 }
-export interface Step { role?: 'requestedParameter'; provenCase?: ProvenCase; title: string; body: string; moment?: ProofMoment; established?: {parameterId:string; value:string} }
+export interface Step {
+  role?: 'requestedParameter'
+  provenCase?: ProvenCase
+  title: string
+  body: string
+  moment?: ProofMoment
+  established?: {parameterId:string; value:string}
+  /** Distinguishes mathematical cases when the same step has several prose renderings. */
+  methodKey?: string
+}
 /** Compare answers to the same question using exact rationals in scene units.
  * A compound pursuit answer joins elapsed minutes and position with a comma. */
 export type Solution = {

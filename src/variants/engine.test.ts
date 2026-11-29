@@ -221,6 +221,32 @@ describe('variant languages', () => {
     expect(invalid.message).not.toMatch(/[А-Яа-яЁё]/u)
   })
 
+  it('reopens archived clock variants phrased in dial marks or clockwise angles', async () => {
+    const scene = subject('clock-hands')
+    const linked: StatementSource = {...scene, statement:{version:1, nodes:[
+      {id:'generated-1', kind:'text', text:'В начале отсчёта часы показывают '},
+      {id:'generated-2', kind:'reference', reference:{kind:'clockStart'}},
+      {id:'generated-3', kind:'text', text:'. Стрелки движутся равномерно.\n\nКогда часовая и минутная стрелки впервые совпадут после начала отсчёта?'},
+    ]}}
+    for (const doc of [scene, linked]) {
+      const saved = newVariantSet(variantBasis(doc), defaultVariantSettings, [
+        {source:'generated', values:{'clock:start':'181'}},
+        {source:'generated', values:{'clock:start':'182'}},
+      ])
+      for (const locale of ['ru', 'en'] as const) {
+        setAppLocale(locale)
+        const checked = await runVariants(doc, {kind:'check', existing:[
+          ...saved.variants, {source:'generated', values:{'clock:start':'0'}},
+        ]})
+        expect(checked.entries.map(row => row.solution.answerKey)).toEqual(['169/11', '158/11'])
+        expect(checked.invalid.map(row => row.index)).toEqual([2])
+        expect(variantBasis(doc)).toBe(saved.basis)
+      }
+    }
+    linked.statement!.nodes.push({id:'extra', kind:'text', text:' Часовая стрелка неподвижна.'})
+    expect((await runVariants(linked, {kind:'check', existing:[]})).status).toBe('unavailable')
+  })
+
   it('rechecks a saved linked graph condition from the previous release', async () => {
     const doc = subject('road-graph-cyclist')
     doc.lesson.id = 'a-teachers-graph'

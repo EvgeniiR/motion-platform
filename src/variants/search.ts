@@ -148,7 +148,7 @@ function methodProfile(solution:Solution, lesson:Lesson): string {
     : ev && [ev.kind, ev.rows.map(r => r.reason)]
   const steps = solution.steps.map(s => [
     numberPattern(s.title), s.established?.parameterId, s.moment?.workRun, s.moment?.markId,
-    s.moment && numberPattern(s.moment.caption), wordPattern(s.body),
+    s.moment && numberPattern(s.moment.caption), s.methodKey ?? wordPattern(s.body),
   ])
   const graphs = lesson.scene.actors.map(a => a.stages.map(s => s.graph &&
     [s.graph.quantity, q(s.graph.to).cmp(s.graph.from), s.graph.direction]))

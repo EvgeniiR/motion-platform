@@ -119,7 +119,14 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
         ' This instant is excluded because the question says “after”.') : '';
     const initialCaption = clock ? tr('Угол в начале промежутка', 'Angle at the start of the interval')
       : tr('Расстояние по дуге в начале промежутка', 'Arc distance at the start of the interval');
-    steps.push({ title: initialCaption, moment:{minutes:start.toString(), caption:initialCaption}, body: moment + ' ' + configuration + '.' + excluded });
+    const initialStep: Step = {
+      title:initialCaption, moment:{minutes:start.toString(), caption:initialCaption},
+      body:moment + ' ' + configuration + '.' + excluded,
+    };
+    // Dial marks and clockwise angles describe the same relative position.
+    if (hands) initialStep.methodKey = ['clock-angle', start.cmp(0) === 0 ? 'initial' : 'later',
+      shorter.cmp(0) === 0 ? 'overlap' : 'apart', excluded ? 'excluded' : 'regular'].join(':');
+    steps.push(initialStep);
     const firstRate = label(first.rate.times(scale), problem);
     const secondRate = label(second.rate.times(scale), problem);
     const sense = tr('Положительное направление — по часовой стрелке. ', 'Take clockwise as positive. ');
