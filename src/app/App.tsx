@@ -595,6 +595,7 @@ export default function App() {
       onClose={closeAccountPanel}>
       <AccountPanel key={accountRevision.current} cloud={cloud} link={accountPanel.link}
         returnTo={accountPanel.destination === 'save' ? { destination: 'save', title: accountPanel.title ?? doc.lesson.title } : accountPanel}
+        saveLabel={accountPanel.destination === 'save' ? displayBuiltinTitle(doc.lesson.id, accountPanel.title ?? doc.lesson.title) : undefined}
         providerOutcome={accountPanel.outcome} waitingForProvider={accountPanel.providerReturn && !accountPanel.outcome}
         onBackToSave={accountPanel.destination === 'save' ? closeAccountPanel : undefined}
         onDiscardToken={() => setModal(current => {
