@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { withAppLocale } from '../i18n/locale'
 import type { Parameter, Scalar } from './model'
-import { displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from './units'
+import { q } from './rational'
+import { displayQuantityUnit, displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from './units'
 
 const ref = (param: string) => ({param})
 const parameter = (id: string, value: string, unit: string): Parameter => ({id, label: id, value, unit, given: true})
@@ -14,7 +16,7 @@ describe('exact unit projection', () => {
     ['м³', 'л', '1000'], ['cm^3', 'mL', '1'], ['л/с', 'm³/min', '3/50'],
     ['об/мин', 'deg/s', '6'], ['job/d', 'работы/ч', '1/24'],
     ['pieces/minute', 'шт./ч', '60'], ['деталей/час', 'деталей/мин', '1/60'],
-    ['%', '1', '1/100'],
+    ['%', '1', '1/100'], ['чел.·h', 'person·min', '60'],
   ])('%s to %s uses factor %s', (source, target, result) => {
     expect(String(resolveQuantity(ref('x'), [parameter('x', '1', source)], target))).toBe(result)
   })
@@ -45,7 +47,7 @@ describe('exact unit projection', () => {
 
   it('rejects incompatible dimensions even for zero or compound expressions', () => {
     const litre = parameter('V', '0', 'L')
-    expect(() => resolveQuantity(ref('V'), [litre], 'км')).toThrow(/V.*л.*км/)
+    expect(() => resolveQuantity(ref('V'), [litre], 'км')).toThrow(/V.*L.*км/)
     expect(() => normalizeScalar({op: 'add', left: ref('V'), right: ref('v')}, [litre, rate], 'L')).toThrow()
     expect(() => normalizeScalar({op: 'mul', left: ref('v'), right: ref('t')}, [rate, time], 'deg')).toThrow()
     expect(() => normalizeScalar(ref('a'), [parameter('a', '0', 'заказов')], 'упаковок')).toThrow()
@@ -55,5 +57,15 @@ describe('exact unit projection', () => {
     expect(displayUnit(sceneUnits({unit: 'km', period: 'hour'}).rate)).toBe('км/ч')
     expect(displayUnit('м³/сут', 'en')).toBe('m³/d')
     expect(displayUnit('Набор A/h')).toBe('Набор A/ч')
+    withAppLocale('en', () => {
+      expect(displayUnit('Набор A/ч')).toBe('Набор A/h')
+      expect(displayUnit('чел.·ч')).toBe('person·h')
+      expect(displayQuantityUnit('чел.', q(9))).toBe('people')
+      expect(displayQuantityUnit('шт./ч', q(-1))).toBe('item/h')
+      expect(displayQuantityUnit('шт./ч', q(0))).toBe('items/h')
+      expect(displayQuantityUnit('чел.·ч', q(2))).toBe('person·h')
+      expect(displayUnit(sceneUnits({unit: 'km', period: 'hour'}).time)).toBe('min')
+      expect(resolveQuantity(ref('v'), [{...rate, value: '0,5'}], 'km/h').toString()).toBe('9/5')
+    })
   })
 })

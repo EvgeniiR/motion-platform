@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest'
+import { withAppLocale } from '../i18n/locale'
 import { solve } from '../solver/solve'
 import type { Lesson } from './model'
 import { compileScene } from './simulation'
 import { describeDomainError } from './errors'
+import { validateLesson } from './validation'
 
 function mixedUnits(): Lesson {
   return {
@@ -53,8 +55,12 @@ it('keeps an undisclosed speed unknown when its units require a conversion', () 
 it('reports the incompatible units in the editor and in a solver result', () => {
   const lesson = mixedUnits()
   lesson.parameters[0].unit = 'л'
-  let readerMessage = ''
-  try { compileScene(lesson) } catch (error) { readerMessage = describeDomainError(error) }
-  expect(readerMessage).toMatch(/л.*км\/ч/)
+  let diagnostic: unknown
+  try { validateLesson(lesson) } catch (error) { diagnostic = error }
+  expect(diagnostic).toMatchObject({code: 'unit', field: 'start.rate'})
+  expect(describeDomainError(diagnostic)).toMatch(/л.*км\/ч/)
+  withAppLocale('en', () => {
+    expect(describeDomainError(diagnostic)).toBe('Incompatible units: v · L → km/h')
+  })
   expect(solve(lesson).status).toBe('inconsistent')
 })

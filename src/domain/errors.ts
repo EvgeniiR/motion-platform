@@ -1,11 +1,14 @@
+import { appLocale, type AppLocale } from '../i18n/locale'
+import { displayUnit } from './unitRegistry'
+
 const messages = {
   fillTest: ['An independent fill needs an empty vessel, one inlet opened at time zero and closed at its measured volume', 'В отдельном опыте пустую ёмкость наполняют одной трубой с момента 0 и закрывают её при достижении заданного объёма'],
   fillCapacity: ['Total capacity must equal the sum of the measured volumes', 'Общая вместимость должна равняться сумме объёмов отдельных ёмкостей'],
-  repeatRoute: ['Invalid repeated route', 'Для повторения нужен один участник на дороге, старт в нуле времени, два этапа положительной длительности, ход вперёд и возврат, а отметка остановки должна лежать впереди старта'],
+  repeatRoute: ['A repeated route needs one participant on a road, a start at time zero, two stages of positive duration (outbound and return), and a stop mark ahead of the start', 'Для повторения нужен один участник на дороге, старт в нуле времени, два этапа положительной длительности, ход вперёд и возврат, а отметка остановки должна лежать впереди старта'],
   experiment: ['Interaction requires participants in a shared experiment', 'Для взаимодействия нужны участники одного опыта'],
   graph: ['Invalid graph condition', 'Проверьте условие, заданное ломаной'],
   interval: ['Interval end must follow its start', 'Конец промежутка должен быть позже начала'],
-  ordinal: ['Expected a positive safe integer', 'Номер события должен быть целым числом от 1 до 9007199254740991'],
+  ordinal: ['The event number must be an integer from 1 to 9007199254740991', 'Номер события должен быть целым числом от 1 до 9007199254740991'],
   separation: ['Arc separation must range from zero to half a circle', 'Расстояние по меньшей дуге должно быть от нуля до половины круга'],
   shape: ['Invalid field', 'Проверьте поле'],
   unit: ['Incompatible units', 'Несовместимые единицы измерения'],
@@ -28,13 +31,37 @@ const messages = {
 } as const
 export type DomainErrorCode = keyof typeof messages
 
+interface UnitMismatch {
+  actual: string
+  expected: string
+  source?: string
+}
+
+type DomainErrorContext = string | UnitMismatch
+
+function formatDetail(context: DomainErrorContext, locale?: AppLocale): string {
+  if (typeof context === 'string') return context
+  const {actual, expected, source} = context
+  const prefix = source ? source + ' · ' : ''
+  const label = (unit: string) => locale ? displayUnit(unit, locale) : unit
+  return prefix + label(actual) + ' → ' + label(expected)
+}
+
 export class DomainError extends Error {
-  constructor(readonly code: DomainErrorCode, readonly detail: string, readonly field?: string) {
+  readonly detail: string
+
+  constructor(readonly code: DomainErrorCode, readonly context: DomainErrorContext, readonly field?: string) {
+    const detail = formatDetail(context)
     super(messages[code][0] + ': ' + detail)
+    this.detail = detail
   }
 }
 
-export function describeDomainError(error: unknown, locale: 'ru' | 'en' = 'ru'): string {
-  if (error instanceof DomainError) return messages[error.code][locale === 'ru' ? 1 : 0] + ': ' + error.detail
+export function domainErrorSummary(error: DomainError, locale: AppLocale = appLocale()): string {
+  return messages[error.code][locale === 'ru' ? 1 : 0]
+}
+
+export function describeDomainError(error: unknown, locale: AppLocale = appLocale()): string {
+  if (error instanceof DomainError) return domainErrorSummary(error, locale) + ': ' + formatDetail(error.context, locale)
   return locale === 'ru' ? 'Проверьте числа, дроби и ссылки в условии.' : 'Check the numbers, fractions and references.'
 }
