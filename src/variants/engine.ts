@@ -1,6 +1,6 @@
 import { appLocale, type AppLocale } from '../i18n/locale'
 import { tr } from '../i18n/messages'
-import type { StatementSource } from '../content/statementBindings'
+import type { LinkedStatement, StatementSource } from '../content/statementBindings'
 import type { Lesson } from '../domain/model'
 import type { Solution } from '../solver/solve'
 import type { StoredVariant, VariantValues } from './model'
@@ -15,6 +15,7 @@ export interface CheckedVariant extends StoredVariant {
   lesson: Lesson
   statement: string
   authoredStatement?: boolean
+  verifiedStatement?: LinkedStatement
   answer: string
   solution: Solution
   warnings: string[]

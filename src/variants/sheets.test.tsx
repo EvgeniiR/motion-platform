@@ -1,9 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { documentForIndependentCopy } from '../content/builtinLocale'
 import { generateStatement, catalog } from '../content/catalog'
+import { builtinDocument } from '../content/taskbookMetadata'
 import type { Lesson } from '../domain/model'
+import { setAppLocale } from '../i18n/locale'
+import { openVariantDocument } from '../library/storage'
 import { solve } from '../solver/solve'
+import { runVariants } from './engine'
 import { VariantCard } from './sheets'
+
+afterEach(() => setAppLocale('ru'))
 
 function card(lesson:Lesson,drawing:boolean) {
   return renderToStaticMarkup(<VariantCard number={3} drawing={drawing} entry={{
@@ -12,6 +19,32 @@ function card(lesson:Lesson,drawing:boolean) {
 }
 
 describe('printed variant premises', () => {
+  it.each(['ru','en'] as const)('prints verified givens from a detached catalog lesson in %s', async locale => {
+    setAppLocale(locale)
+    const source = builtinDocument(catalog.find(lesson => lesson.id === 'practice-flow-paired-pump-tests')!)
+    const request = {kind:'search', count:1} as const
+    const initial = await runVariants(source,request)
+    expect(initial.added).toHaveLength(1)
+    const copy = documentForIndependentCopy({...source,lesson:initial.added[0].lesson})
+    const detached = openVariantDocument(copy,copy.lesson)
+    const checked = await runVariants(detached,request)
+    expect(checked.added).toHaveLength(1)
+    const row = checked.added[0]
+    const print = (entry: typeof row) => renderToStaticMarkup(<VariantCard number={1} drawing entry={entry}/>)
+    expect(row.verifiedStatement).toEqual(detached.statement)
+    expect(print(row)).toContain('data-schematic="tank"')
+
+    const edited = structuredClone(detached)
+    const extra = ' One pipe changes its rate.'
+    edited.statement!.nodes.push({id:'extra',kind:'text',text:extra})
+    expect((await runVariants(edited,request)).status).toBe('unavailable')
+    expect(print({...row,statement:row.statement + extra})).not.toContain('data-schematic')
+
+    const editedScene = structuredClone(detached)
+    editedScene.lesson.scene.actors[0].stages[0].rate = '1'
+    expect((await runVariants(editedScene,request)).status).toBe('unavailable')
+  })
+
   it('keeps a graphical motion law and its labelled exact vertices without optional drawing', () => {
     const lesson = catalog.find(entry => entry.id === 'road-graph-cyclist')!
     const html = card(lesson,false)

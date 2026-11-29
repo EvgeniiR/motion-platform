@@ -81,11 +81,11 @@ export function readPrintPremises(lesson: Lesson, condition: string, verifiedSta
 
 export type PrintPremises = NonNullable<ReturnType<typeof readPrintPremises>>
 
-export function printRiverCoordinateOrigin(source: Lesson, condition: string) {
+export function printRiverCoordinateOrigin(source: Lesson, condition: string, verifiedStatement?: LinkedStatement) {
   const lesson = displayLesson(source)
   if (lesson.scene.environment !== 'river' || lesson.question.kind !== 'position') return
   const origin = lesson.scene.landmarks.find(mark => typeof mark.at === 'string' && q(mark.at).cmp(0) === 0)
-  if (origin && readPrintPremises(lesson,condition)?.has({kind:'landmark',markId:origin.id,field:'name'})) return origin.label
+  if (origin && readPrintPremises(lesson,condition,verifiedStatement)?.has({kind:'landmark',markId:origin.id,field:'name'})) return origin.label
 }
 
 /** A standalone generated graph paragraph can use the plot on paper. Keep

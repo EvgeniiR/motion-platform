@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { Lesson } from '../domain/model'
 import { displayQuantityUnit } from '../domain/units'
 import { displayLesson } from '../content/builtinLocale'
+import type { LinkedStatement } from '../content/statementBindings'
 import type { Solution } from '../solver/solve'
 import { PrintProblemFigures } from '../printing/PrintProblemFigures'
 import { graphReadingPrintStatement, printRiverCoordinateOrigin } from '../printing/printPremises'
@@ -14,6 +15,7 @@ export interface SheetEntry {
   lesson: Lesson
   statement: string
   authoredStatement?: boolean
+  verifiedStatement?: LinkedStatement
   answer: string
   solution?: Solution
   approximation?: string
@@ -48,7 +50,7 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
     </header>
     <p className="variant-statement">{statement.split(/(?<![\p{L}\p{N}])([\p{L}°%]{1,12}\.?\/[\p{L}]{1,8})(?!\p{L})/u)
       .map((part,index) => index % 2 ? <span className="variant-unit" key={index}>{part}</span> : part)}</p>
-    <PrintProblemFigures lesson={lesson} statement={entry.statement} drawing={drawing}/>
+    <PrintProblemFigures lesson={lesson} statement={entry.statement} verifiedStatement={entry.verifiedStatement} drawing={drawing}/>
     {meetingPair ? <div className="paper-answer-line paper-answer-line--compound">
       <div>{tr('Время встречи','Meeting time')} <span/> {displayQuantityUnit('min')}</div>
       <div>{tr('Координата встречи','Meeting coordinate')} <span/> {displayQuantityUnit(lesson.scene.unit)}</div>
@@ -58,8 +60,9 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
 
 function AnswerKey({entries,decimals}:{entries:readonly SheetEntry[]; decimals:boolean}) {
   const title = displayLesson(entries[0].lesson).title
-  const origin = printRiverCoordinateOrigin(entries[0].lesson,entries[0].statement)
-  const heading = origin && entries.slice(1).every(entry => printRiverCoordinateOrigin(entry.lesson,entry.statement) === origin)
+  const originOf = (entry: SheetEntry) => printRiverCoordinateOrigin(entry.lesson,entry.statement,entry.verifiedStatement)
+  const origin = originOf(entries[0])
+  const heading = origin && entries.slice(1).every(entry => originOf(entry) === origin)
     ? tr('Координата от {{0}}','Coordinate from {{0}}',origin) : tr('Точный ответ', 'Exact answer')
   return <section className="variant-answer-key" data-short-title={cardTitle(title)}>
     <h2>{tr('Ответы для учителя', 'Teacher answer key')}</h2>

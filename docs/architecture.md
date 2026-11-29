@@ -645,6 +645,8 @@ A stock goal shown as the scene extent does not establish vessel capacity, so a 
 condition retains the given's own label.
 When a schematic's data cannot be established from the condition, the reader gets the condition
 and its declared graphs.
+Checked catalog cards carry their verified statement links to the figure renderer so cards
+prepared from an independently opened variant can still show the stated givens.
 
 For automatically generated graph-speed questions, a standalone coordinate paragraph can be
 represented by the plot itself. The graph prioritizes exact axis labels at the selected endpoints,
