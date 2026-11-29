@@ -59,7 +59,7 @@ export function Notebook({lesson, notes, update, currentTime, seek, events, cust
       <div className="wb-section-title"><Icon name="bulb"/><h3>Автоматический разбор</h3></div>
       {custom && <AuthoredTextNotice/>}
       {visible && <div className="wb-answer-only">
-        <strong>{visible.result.status === 'solved' || visible.result.status === 'unreachable' ? 'Ответ' : 'Результат проверки'}</strong>
+        <strong>{visible.result.status === 'solved' || visible.result.status === 'unreachable' || visible.result.steps.some(step => step.provenCase) ? 'Ответ' : 'Результат проверки'}</strong>
         <p data-testid="solver-answer">{visible.result.answer}</p>
       </div>}
       <div className="wb-actions">

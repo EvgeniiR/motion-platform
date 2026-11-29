@@ -1,4 +1,7 @@
 import { useMemo, useRef, type KeyboardEvent, type Ref } from 'react'
+import type { Lesson } from '../domain/model'
+import { displayUnit } from '../domain/units'
+import type { ProvenCase } from '../solver/facts'
 import { q } from '../domain/rational'
 import { proofMoments, type ProofMoment } from '../solver/evidence'
 import { exact } from '../timeline/labels'
@@ -31,7 +34,26 @@ function SceneCue({moment, show, compact = false}: {moment:ProofMoment; show:(mo
   </button>
 }
 
-export function ClassroomProof({reading, read, headingRef, duration, custom, onClose, onNotes, onSeekMoment}: {
+function CaseCheck({evidence, lesson, canShow, selected, show}: {
+  evidence:ProvenCase; lesson:Lesson; canShow:boolean; selected:boolean; show:(value:ProvenCase) => void
+}) {
+  return <div className="cp-case-check">
+    {evidence.checks.map(check => <div key={check.relationId}>
+      {check.soloTimes.length > 0 && <>
+        <p className="cp-solo-times">{check.soloTimes.every(t => t.amount === check.soloTimes[0].amount)
+          ? 'Время на ' + exact(q(check.soloTimes[0].amount)) + ' ' + displayUnit(lesson.scene.unit) : 'Время самостоятельной работы'}</p>
+        <dl>{check.soloTimes.map((term, i) =>
+        <div key={i}><dt>{lesson.scene.actors.find(actor => actor.id === term.actorId)?.name}</dt>
+          <dd>{exact(q(term.duration))} {displayUnit(term.unit)}</dd></div>)}</dl></>}
+      <p>{proofText(check.equation)}</p>
+    </div>)}
+    {canShow ? <button type="button" className="cp-replay" aria-pressed={selected} onClick={() => show(evidence)}><Icon name="compass" size={17}/>{selected ? 'Показано на сцене' : 'Проверить на сцене'}</button>
+      : <p className="cp-case-limitation">Этой подстановки недостаточно, чтобы восстановить всю сцену.</p>}
+  </div>
+}
+
+export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, read, headingRef, duration, custom, onClose, onNotes, onSeekMoment}: {
+  selectedCase?:ProvenCase; canShowCase:(value:ProvenCase) => boolean; onShowCase:(value:ProvenCase) => void
   reading: NonNullable<Automatic['visible']>; read: Automatic['read']; headingRef: Ref<HTMLHeadingElement>
   duration: string; custom: boolean; onClose: () => void; onNotes: () => void; onSeekMoment?: (moment: ProofMoment) => void
 }) {
@@ -48,7 +70,7 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
     } catch { return undefined }
   }, [reading.lesson,result.status])
   const guided = method === 'steps'
-  const check = result.status !== 'solved' && result.status !== 'unreachable'
+  const check = result.status !== 'solved' && result.status !== 'unreachable' && !steps.some(entry => entry.provenCase)
   const showAnswer = !guided || answerVisible || check
   const moments = proofMoments(result)
   function showStep(index: number) {
@@ -93,7 +115,8 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
     {custom && <AuthoredTextNotice/>}
     {method === 'whole' && <ol className="cp-whole" aria-label="Все шаги решения">{steps.map((entry,i) =>
       <li key={i}><span className="cp-number" aria-hidden="true">{i+1}</span>
-        <article aria-label={'Шаг ' + (i+1)}><h3>{entry.title}</h3><p>{proofText(entry.body)}</p></article></li>)}</ol>}
+        <article aria-label={'Шаг ' + (i+1)}><h3>{entry.title}</h3><p>{proofText(entry.body)}</p>
+          {entry.provenCase && <CaseCheck evidence={entry.provenCase} lesson={reading.lesson} selected={selectedCase === entry.provenCase} canShow={canShowCase(entry.provenCase)} show={onShowCase}/>}</article></li>)}</ol>}
     {guided && current && <>
       <div className="cp-nav" role="group" aria-label="Навигация по шагам">
         <button type="button" className="cp-prev" aria-label="Предыдущий шаг" disabled={step === 0} onClick={() => showStep(step-1)}>←</button>
@@ -104,8 +127,9 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
       <article className="cp-step" tabIndex={-1} ref={content} aria-label={'Шаг '+(step+1)} aria-live="polite">
         <h3>{current.title}</h3><div className="cp-step-body">{current.body.split(/(?<=[.!?])\s+/u).map((line,i) =>
           <p key={i} className={line.includes('=') ? 'cp-math' : undefined}>{proofText(line)}</p>)}</div>
+        {current.provenCase && <CaseCheck evidence={current.provenCase} lesson={reading.lesson} selected={selectedCase === current.provenCase} canShow={canShowCase(current.provenCase)} show={onShowCase}/>}
         {current.moment && onSeekMoment && <SceneCue moment={current.moment} show={onSeekMoment}/>}
-        {!current.moment && onSeekMoment && <p className="cp-no-moment">Этот шаг не привязан ко времени.</p>}
+        {!current.provenCase && !current.moment && onSeekMoment && <p className="cp-no-moment">Этот шаг не привязан ко времени.</p>}
       </article>
     </>}
     {(method === 'table' || method === 'graph') && (comparison ?

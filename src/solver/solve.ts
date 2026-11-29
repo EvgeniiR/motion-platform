@@ -6,8 +6,11 @@ import { graphSpeedAnswer, localGraphAnswer } from './graphProof';
 import { statedMeasurementEnds } from './eventChecks';
 import { assignments, checkedInstance } from './instances';
 import { answer, parameterAnswer } from './answers';
-import { Contradiction, format, type Problem, project, type Solution, type Step, unitName, Unproved } from './facts';
+import { Contradiction, format, type CaseBinding, type Problem, project, type Solution, type Step, unitName, Unproved } from './facts';
 import { scaledRouteAverage } from './scaledRouteAverage';
+import { symbolFor } from './notation';
+import { q } from '../domain/rational';
+import { provenCase } from './provenCase';
 import { premises } from './intervals';
 import { bindCandidate, reduceGivens } from './relations';
 
@@ -48,7 +51,7 @@ function different(a: Solution, b: Solution): boolean {
 }
 function compare(a: Witness, b: Witness): Solution {
   return { status: 'underdetermined', answer: 'По указанным данным ответ неоднозначен.', steps: [a, b].map((witness, i) => ({
-    title: 'Допустимый вариант ' + (i + 1), body: witness.conditions + '. Получаем ' + witness.result.answer.replace(/\.$/, '') + '.',
+    title: 'Пример подстановки ' + (i + 1), body: witness.conditions + '. Получаем ' + witness.result.answer.replace(/\.$/, '') + '.',
   })) };
 }
 
@@ -91,19 +94,25 @@ function family(problem: Problem, limitation?: Unproved): Solution {
   return diagnose(limitation ?? new Unproved('Не удалось доказать существование и единственность ответа из указанных данных.'));
 }
 
-function branch(problem: Problem, depth = 0): Solution {
+function branch(problem: Problem, path: CaseBinding[] = []): Solution {
   try {
     const reduced = reduceGivens(problem);
     const { roots } = reduced;
     if (!roots) return family(reduced.problem, reduced.limitation);
-    if (depth >= 5) throw new Unproved('Нужно перебрать больше сочетаний корней, чем поддерживает этот метод.');
+    if (path.length >= 5) throw new Unproved('Нужно перебрать больше сочетаний корней, чем поддерживает этот метод.');
     const steps = [...(reduced.problem.observationSteps ?? [])];
-    const viable: Witness[] = [];
+    const viable: (Witness & {problem: Problem; path: CaseBinding[]})[] = [];
     let uncertain: Solution | undefined;
     for (const root of roots.roots) {
-      const result = branch(bindCandidate(reduced.problem, roots.id, root), depth + 1);
-      const unit = problem.parameters.find(p => p.id === roots.id)!.unit;
-      const assignment = roots.symbol + ' = ' + format(root) + (unit && unit !== '1' ? ' ' + unitName(unit) : '');
+      const candidate = bindCandidate(reduced.problem, roots.id, root);
+      const bindings = [...path, {parameterId:roots.id, value:root.toString()}];
+      const result = branch(candidate, bindings);
+      const assignment = bindings.map(({parameterId, value}) => {
+        const parameter = problem.parameters.find(p => p.id === parameterId)!;
+        const symbol = bindings.length === 1 ? roots.symbol : parameter.label || symbolFor(parameter);
+        const unit = parameter.unit && parameter.unit !== '1' ? ' ' + unitName(parameter.unit) : '';
+        return symbol + ' = ' + format(q(value)) + unit;
+      }).join(', ');
       if (result.status === 'inconsistent') {
         steps.push({ title: 'Исключаем корень ' + format(root), body: result.steps.map(step => step.body).join(' ') });
       } else if (result.status === 'unsupported') {
@@ -111,12 +120,18 @@ function branch(problem: Problem, depth = 0): Solution {
       } else if (result.status === 'underdetermined') {
         return { ...result, steps: [...steps, ...result.steps] };
       } else {
-        viable.push({ result, conditions: assignment });
+        viable.push({ result, conditions: assignment, problem:candidate, path:bindings });
       }
     }
     if (viable.length > 1 && different(viable[0].result, viable[1].result)) {
-      const result = compare(viable[0], viable[1]);
-      return { ...result, steps: [...steps, ...result.steps] };
+      for (const [i, witness] of viable.entries()) {
+        const detail = provenCase(reduceGivens(witness.problem).problem, witness.path, witness.conditions);
+        const asksRoot = problem.question.kind === 'parameter' && problem.question.paramId === roots.id;
+        const body = witness.conditions + '.' + (asksRoot ? '' : ' Получаем ' + witness.result.answer.replace(/\.$/, '') + '.');
+        steps.push({title:'Допустимый вариант ' + (i + 1), body, provenCase:detail});
+      }
+      const answers = viable.map(w => w.result.answer.replace(/\.$/, '')).join(' и ');
+      return {status:'underdetermined', answer:'Ответ неоднозначен. Возможны ' + answers + '.', steps};
     }
     if (uncertain) return { ...uncertain, steps: [...steps, ...uncertain.steps] };
     if (!viable.length) return { status: 'inconsistent', answer: 'Ни один корень не удовлетворяет исходным данным.', steps };
@@ -126,7 +141,8 @@ function branch(problem: Problem, depth = 0): Solution {
     const commonFigure = evidence && viable.every(w => JSON.stringify(w.result.evidence) === JSON.stringify(evidence));
     const commonMoment = moment && viable.every(w => JSON.stringify(w.result.moment) === JSON.stringify(moment));
     for (const witness of viable) {
-      if (viable.length > 1) steps.push({title:'Проверяем допустимый корень', body:witness.conditions + '.'});
+      if (viable.length > 1) steps.push({title:'Проверяем допустимый корень', body:witness.conditions + '.',
+        provenCase:provenCase(reduceGivens(witness.problem).problem, witness.path, witness.conditions)});
       for (const [index, source] of witness.result.steps.entries()) {
         const step = viable.length === 1 && index === 0 && source.title !== 'Искомая величина'
           ? {...source, body:'Подставим ' + witness.conditions + '. ' + source.body} : source;

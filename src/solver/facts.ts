@@ -5,7 +5,18 @@ import { q, type Rational } from '../domain/rational';
 import type { MethodEvidence, ProofMoment } from './evidence';
 
 export type Outcome = 'solved' | 'underdetermined' | 'inconsistent' | 'unsupported' | 'unreachable';
-export interface Step { title: string; body: string; moment?: ProofMoment; established?: {parameterId:string; value:string} }
+export interface CaseBinding {parameterId:string; value:string}
+export interface CaseCheck {
+  relationId:string
+  equation:string
+  soloTimes:{actorId:string; amount:string; duration:string; unit:string}[]
+}
+export interface ProvenCase {
+  bindings:CaseBinding[]
+  label:string
+  checks:CaseCheck[]
+}
+export interface Step { provenCase?: ProvenCase; title: string; body: string; moment?: ProofMoment; established?: {parameterId:string; value:string} }
 export interface Solution { status: Outcome; answer: string; steps: Step[]; evidence?: MethodEvidence; moment?: ProofMoment }
 
 export class Unproved extends Error {}

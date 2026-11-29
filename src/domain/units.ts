@@ -90,6 +90,13 @@ function compatible(first: Unit, second: Unit): boolean {
     [...first.dimensions].every(([name, power]) => second.dimensions.get(name) === power)
 }
 
+/** Number of target units in one source unit, or undefined for different dimensions. */
+export function unitConversion(from: string, to: string): Rational | undefined {
+  const source = unitOf(from || '1')
+  const target = unitOf(to || '1')
+  return compatible(source, target) ? source.factor.div(target.factor) : undefined
+}
+
 function ensureCompatible(actual: Unit, expected: Unit, source?: string) {
   if (!compatible(actual, expected)) {
     const prefix = source ? source + ' · ' : ''
