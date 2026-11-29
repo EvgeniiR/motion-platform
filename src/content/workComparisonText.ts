@@ -31,6 +31,14 @@ function actorMode(lesson: Lesson, run: WorkRun) {
     : tr('работает только {{0}}', '{{0}} works alone', name)
 }
 
+function comparisonSubject(lesson: Lesson, run: 'first' | 'second', sentenceStart = false): string {
+  const id = lesson.workComparison?.actorIds[run === 'first' ? 0 : 1]
+  const actor = lesson.scene.actors.find(row => row.id === id)
+  if (!actor) return workRunLabel(lesson, run)
+  const name = statementSubjectName(lesson, actor)
+  return sentenceStart && name !== actor.name ? name[0].toUpperCase() + name.slice(1) : name
+}
+
 function amount(value: string, unit: string) {
   const quantity = q(value)
   return exact(quantity) + (unit === '%' ? '' : ' ') + displayQuantityUnit(unit, quantity)
@@ -51,14 +59,13 @@ export function comparisonSetupText(lesson: Lesson): string {
   const pool = scene.environment === 'tank'
   const first = workRunLabel(lesson, 'first'), second = workRunLabel(lesson, 'second')
   const previous = usesPreviousStatementWording()
-  const worker = scene.actors.find(actor => actor.id === lesson.workComparison!.actorIds[1])
   const context = pool
     ? tr(...statementWording(
       ['Две трубы «{{0}}» и «{{1}}» наполняют один бассейн с постоянными расходами.', 'Two pipes, “{{0}}” and “{{1}}”, fill the same pool at constant rates.'],
       ['Бассейн наполняют две трубы — «{{0}}» и «{{1}}». Расход воды в каждой трубе постоянен.', 'Two pipes, “{{0}}” and “{{1}}”, fill a pool. Each pipe has a constant flow rate.'],
     ), first, second)
-    : tr(...statementWording(['{{0}} и {{1}} выполняют одинаковые заказы. Производительность каждого мастера постоянна.', '{{0}} and {{1}} carry out identical jobs. Each person works at a constant rate.'], ['{{0}} и {{1}} выполняют одинаковые задания. Производительность каждого постоянна.', '{{0}} and {{1}} do identical jobs, each at a constant rate.']), first,
-      worker && !previous ? statementSubjectName(lesson, worker) : second)
+    : tr(...statementWording(['{{0}} и {{1}} выполняют одинаковые заказы. Производительность каждого мастера постоянна.', '{{0}} and {{1}} carry out identical jobs. Each person works at a constant rate.'], ['{{0}} и {{1}} выполняют одинаковые задания. Их производительности постоянны.', '{{0}} and {{1}} do identical jobs, each at a constant rate.']), previous ? first : comparisonSubject(lesson, 'first', true),
+      previous ? second : comparisonSubject(lesson, 'second'))
   const initial = q(start).cmp(0) === 0
     ? pool ? tr(...statementWording(['В начале каждого опыта бассейн пуст.', 'The pool is empty at the start of each trial.'], ['В начале каждого опыта бассейн пуст.', 'The pool starts empty each time.']))
       : tr(...statementWording(['Каждый раз работу начинают с нуля.', 'In every trial, work begins from scratch.'], ['В каждом случае работу начинают с нуля.', 'Each time they start from scratch.']))
@@ -105,7 +112,7 @@ export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): st
       const work = remaining ? tr('оставшуюся работу', 'the remaining work') : tr('всю работу', 'the job')
       if (fact.run === 'together') return tr('Вместе они выполняют {{1}} за {{0}}.', 'Together they finish {{1}} in {{0}}.', duration, work)
       return tr('{{0}} выполняет {{2}} самостоятельно за {{1}}.', '{{0}} finishes {{2}} alone in {{1}}.',
-        workRunLabel(lesson, fact.run), duration, work)
+        comparisonSubject(lesson, fact.run, true), duration, work)
     }
     return tr('Чтобы {{1}}, требуется {{2}}, если {{0}}.', 'It takes {{2}} to {{1}} if {{0}}.',
       actorMode(lesson, fact.run), targetAction(lesson), duration)
@@ -124,7 +131,8 @@ export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): st
     ? tr('Если открыть только «{{0}}», потребуется на {{1}} больше времени, чем с трубой «{{2}}».',
       'With only “{{0}}” open, it takes {{1}} longer than with only “{{2}}” open.', longer, duration, shorter)
     : tr('{{0}} выполняет ту же работу на {{1}} дольше, чем {{2}}.',
-      '{{0}} takes {{1}} longer to do the same work than {{2}}.', longer, duration, shorter)
+      '{{0}} takes {{1}} longer to do the same work than {{2}}.',
+      comparisonSubject(lesson, fact.longer, true), duration, comparisonSubject(lesson, fact.longer === 'first' ? 'second' : 'first'))
 }
 
 export function comparisonQuestionText(lesson: Lesson): string {

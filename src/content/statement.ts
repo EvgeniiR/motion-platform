@@ -705,19 +705,52 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
         if (!entry) return tr('Найдите значение выбранной величины.', 'Find the value of the selected quantity.')
         const unit = displayUnit(entry.unit)
         const unitSuffix = unit && (previousWording || unit !== '1') ? phrase` (${bind({ kind: 'parameter', paramId: entry.id, field: 'unit' }, unit)})` : ''
+        const catalogLabel = !previousWording && catalogQuantityLabel(lesson, entry.id, entry.label)
+        if (catalogLabel) {
+          if (scene.environment === 'road' && entry.id === 'actualSpeed' &&
+              scene.actors.some(subject => subject.id === 'actual' &&
+                subject.stages.some(({rate}) => typeof rate === 'object' && 'param' in rate && rate.param === entry.id))) {
+            return localPhrase(
+              'С какой скоростью пришлось ехать, чтобы прибыть вовремя? Ответ дайте в {{0}}.',
+              'What speed was needed to arrive on time? Give your answer in {{0}}.',
+              bind({ kind: 'parameter', paramId: entry.id, field: 'unit' }, unit))
+          }
+          if (scene.environment === 'road' && entry.id === 'minutesSinceSecondStart' && unit === displayUnit('min')) {
+            const rider = first && conventionalName(first, 'Велосипедист', 'Cyclist')
+            const scooter = second && conventionalName(second, 'Электросамокат', 'Electric scooter rider')
+            const firstRate = first?.stages[0] && known(first.stages[0].rate, units.rate)
+            const secondRate = second?.stages[0] && known(second.stages[0].rate, units.rate)
+            if (rider && scooter && firstRate?.cmp(0) === 1 && secondRate?.cmp(firstRate) === 1)
+              return tr('Через сколько минут после выезда человек на самокате догнал велосипедиста?',
+                'How many minutes after setting off did the scooter rider catch up with the cyclist?')
+            return tr('Через сколько минут после второго выезда они встретились?',
+              'How many minutes after the second departure did they meet?')
+          }
+          if (/^Собственная скорость /u.test(entry.label)) return localPhrase(
+            'Найдите собственную скорость {{0}}{{1}}.', 'Find the still-water speed of {{0}}{{1}}.', entry.label.slice('Собственная скорость '.length), unitSuffix)
+          if (/^Still-water speed /u.test(entry.label)) return phrase`Find the ${entry.label[0].toLowerCase() + entry.label.slice(1)}${unitSuffix}.`
+        }
         if (scene.environment === 'river' && lesson.eventFacts?.length) {
           const usesTarget = (value?: Scalar) => typeof value === 'object' && 'param' in value && value.param === entry.id
           const lower = parameterDomain(entry)?.min
           const magnitude = entry.given ? q(entry.value).cmp(0) >= 0 : lower !== undefined && q(lower).cmp(0) >= 0
           if (usesTarget(scene.current)) {
             const quantity = magnitude ? tr('скорость течения', 'current speed') : tr('направленную скорость течения', 'signed velocity of the current')
+            if (catalogLabel && magnitude && entry.label === 'c') return localPhrase(
+              'Найдите {{0}}{{1}}.', 'Find the {{0}}{{1}}.', quantity, unitSuffix)
             return localPhrase('Найдите {{0}} {{1}}{{2}}.', 'Find the {{0}} {{1}}{{2}}.', quantity, parameterLabel(entry), unitSuffix)
           }
           const boats = scene.actors.filter(a => a.glyph === 'boat' && a.stages.some(stage => usesTarget(stage.rate)))
-          if (magnitude && boats.length === 1) return localPhrase(
-            'Найдите собственную скорость {{0}} {{1}}{{2}}.',
-            'Find the still-water speed of {{0}}, {{1}}{{2}}.',
-            eventActorName(boats[0], lesson), parameterLabel(entry), unitSuffix)
+          if (magnitude && boats.length === 1) {
+            const boat = boats[0]
+            const genitiveName = eventActorName(boat, lesson)
+            if (catalogLabel && entry.label === 'v') return localPhrase(
+              'Найдите собственную скорость {{0}}{{1}}.', 'Find the still-water speed of {{0}}{{1}}.', genitiveName, unitSuffix)
+            return localPhrase(
+              'Найдите собственную скорость {{0}} {{1}}{{2}}.',
+              'Find the still-water speed of {{0}}, {{1}}{{2}}.',
+              genitiveName, parameterLabel(entry), unitSuffix)
+          }
         }
         const train = scene.actors.find(subject => subject.glyph === 'train' &&
           subject.length && typeof subject.length === 'object' && 'param' in subject.length && subject.length.param === entry.id)
@@ -728,12 +761,19 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
         if (!previousWording && train && appLocale() === 'en' && /^Train [1-3]$/u.test(train.name))
           return localPhrase('Найдите длину {{0}}{{1}}.', 'Find the length of {{0}}{{1}}.', actorName(train), unitSuffix)
         if (train) return localPhrase('Найдите длину поезда{{0}}{{1}}.', 'Find the length of the train{{0}}{{1}}.', trainNameSuffix(train), unitSuffix)
-        if (!previousWording && catalogQuantityLabel(lesson, entry.id, entry.label) && /^(Скорость|Длину|Разность|Число|Количество|Объём|Время|Длительность|Расход|Производительность) /u.test(entry.label))
-          return localPhrase('Найдите {{0}}{{1}}.', 'Find {{0}}{{1}}.', entry.label[0].toLowerCase() + entry.label.slice(1), unitSuffix)
-        if (!previousWording && appLocale() === 'en' && catalogQuantityLabel(lesson, entry.id, entry.label) && /\s/u.test(entry.label)) {
-          const description = /^(Speed|Current speed|Time|Length|Distance|Rate|Flow|Volume|Number|Amount|Difference|Duration) /u.test(entry.label)
-            ? 'the ' + entry.label[0].toLowerCase() + entry.label.slice(1) : entry.label
-          return phrase`Find ${description}${unitSuffix}.`
+        if (catalogLabel) {
+          const {label} = entry
+          const lowerInitial = label[0].toLowerCase() + label.slice(1)
+          if (/^(скорость|длина|длину|разность|число|количество|объём|время|длительность|расход|производительность|расстояние) /iu.test(label)) {
+            const description = lowerInitial.startsWith('длина ') ? 'длину ' + lowerInitial.slice('длина '.length) : lowerInitial
+            return localPhrase('Найдите {{0}}{{1}}.', 'Find {{0}}{{1}}.', description, unitSuffix)
+          }
+          if (appLocale() === 'en' && /\s/u.test(label)) {
+            const descriptive = /^(speed |train speed|downhill speed|spring current speed|current speed|time |length |distance |work rate |rate |flow |volume |number |amount |difference |duration |barge speed|freight train’s speed|van’s speed|cyclist’s |old motorboat’s |green team’s |winning cyclist’s )/iu
+            const description = /^(Sheets in one |Cards completed by )/u.test(label) ? 'the number of ' + lowerInitial
+              : descriptive.test(label) ? 'the ' + lowerInitial : label
+            return phrase`Find ${description}${unitSuffix}.`
+          }
         }
         const quantity = entry.role === 'duration' ? tr('время ', 'time ') : ''
         return localPhrase('Найдите {{0}}{{1}}{{2}}.', 'Find {{0}}{{1}}{{2}}.', quantity, parameterLabel(entry), unitSuffix)
@@ -907,6 +947,29 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
           return localPhrase('Когда {{0}} {{1}} совпадут{{2}}', 'When will {{0}} coincide {{1}}{{2}}', labels, occurrence, after)
         }
         if (scene.environment === 'ring') {
+          const riders = [actor(question.firstId), actor(question.secondId)]
+          const [firstRate, secondRate] = riders.map(rider =>
+            rider?.stages.length === 1 && rider.stages[0].start.kind === 'time' &&
+              known(rider.stages[0].start.minutes, units.time)?.cmp(0) === 0
+              ? known(rider.stages[0].rate, units.rate) : undefined)
+          if (!previousWording && !distance && firstRate && secondRate &&
+              firstRate.cmp(0) !== 0 && firstRate.cmp(0) === secondRate.cmp(0) &&
+              firstRate.abs().cmp(secondRate.abs()) !== 0 &&
+              known(question.afterMinutes, units.time)?.cmp(0) === 0) {
+            const fasterIndex = firstRate.abs().cmp(secondRate.abs()) > 0 ? 0 : 1
+            const faster = riders[fasterIndex]!
+            const slower = riders[1 - fasterIndex]!
+            const paired = /^(Первый|Второй) (.+)$/u.exec(faster.name)
+            const other = /^(Первый|Второй) (.+)$/u.exec(slower.name)
+            const fasterName = paired && other && paired[2] === other[2]
+              ? statementSubjectName(lesson, faster) : subjectName(faster.id)
+            const slowerName = paired && other && paired[2] === other[2] && fasterName !== faster.name
+              ? tr(other[1] === 'Первый' ? 'первого' : 'второго', '') : subjectName(slower.id)
+            return localPhrase(
+              'Через сколько минут после старта {{0}} {{2}} догонит {{1}}?',
+              'How many minutes after the start will {{0}} catch up with {{1}} {{2}}?',
+              fasterName, slowerName, occurrence)
+          }
           if (distance !== undefined) {
             return localPhrase(
               'Когда длина меньшей дуги между участниками {{0}} {{1}} будет равна {{2}}{{3}}',

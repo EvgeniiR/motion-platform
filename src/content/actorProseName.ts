@@ -6,13 +6,13 @@ import { appLocale } from '../i18n/locale'
 const roleLabels = new Set([
   'Barge', 'Blue team', 'Boat', 'Bus', 'Car', 'Car from A', 'Car from B', 'City shuttle', 'Courier', 'Cyclist',
   'Delivery driver', 'Drain', 'Electric scooter rider', 'Electric van', 'Freight train', 'Green team', 'Guide',
-  'Hour hand', 'Inlet pipe', 'Inspection trolley', 'Kayak', 'Lead cyclist', 'Maintenance van', 'Minibus',
-  'Minute hand', 'Mobile library', 'Motorboat', 'New motorboat', 'Off-road vehicle', 'Old motorboat', 'Raft',
+  'Hour hand', 'Inlet pipe', 'Inspection trolley', 'Kayak', 'Launch', 'Lead cyclist', 'Maintenance van', 'Minibus',
+  'Minute hand', 'Mobile library', 'Motorboat', 'New motorboat', 'Off-road vehicle', 'Old motorboat', 'Pontoon boat', 'Raft',
   'Rear cyclist', 'Service vehicle', 'Ship', 'Tour bus', 'Train', 'Train from Fir', 'Train from Meadow',
   'Traveller', 'Van', 'Yacht',
 ])
 // Existing catalog families also use ordinals or a comparison to identify otherwise unnamed actors.
-const qualifiedRole = /^(?:First|Second|Third|Faster|Slower) (?:bus|car|courier|cyclist|group of cyclists|inline skater|off-road vehicle|participant|patrol|pipe|racer|racing cyclist|runner|ship|snowmobile|speed skater|technician|tourist|train|van|vessel|walker|worker)$/
+const qualifiedRole = /^(?:First|Second|Third|Faster|Slower) (?:bus|car|courier|craftsperson|crew|cyclist|group of cyclists|inline skater|off-road vehicle|participant|patrol|pipe|racer|racing cyclist|runner|ship|snowmobile|speed skater|technician|tourist|train|van|vessel|walker|worker|workshop)$/
 const projectedRoles = new WeakMap<Actor, string>()
 
 /** Register an actor only after displayLesson has verified and translated its original catalog name. */

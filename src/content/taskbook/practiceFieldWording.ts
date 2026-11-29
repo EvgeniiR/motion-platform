@@ -1,0 +1,101 @@
+import type { AppLocale } from '../../i18n/locale'
+
+type Bilingual = readonly [russian: string, english: string]
+type Roles = readonly [first: Bilingual, second: Bilingual]
+
+/** These role descriptions belong to the story, even when the same scene adapter builds several exercises. */
+const firstSpeed: Readonly<Record<string, Bilingual>> = {
+  'ege-road-opposite-delay-02': ['Скорость первого техника', 'Speed of the first technician'],
+  'ege-road-opposite-delay-03': ['Скорость первой группы велосипедистов', 'Speed of the first group of cyclists'],
+  'ege-road-opposite-delay-04': ['Скорость первого автобуса', 'Speed of the first bus'],
+  'ege-road-opposite-delay-05': ['Скорость первого снегохода', 'Speed of the first snowmobile'],
+}
+
+const secondSpeed: Readonly<Record<string, Bilingual>> = {
+  'ege-road-delayed-catch-02': ['Скорость второго курьера', 'Speed of the second courier'],
+  'ege-road-delayed-catch-03': ['Скорость второго автобуса', 'Speed of the second bus'],
+  'ege-road-delayed-catch-04': ['Скорость второго патруля', 'Speed of the second patrol'],
+  'ege-road-delayed-catch-05': ['Скорость второго велосипедиста', 'Speed of the second cyclist'],
+  'ege-ring-observed-overtakes-01': ['Скорость второго роллера', 'Speed of the second skater'],
+  'ege-ring-observed-overtakes-02': ['Скорость второго велосипедиста', 'Speed of the second cyclist'],
+  'ege-ring-observed-overtakes-03': ['Скорость второго бегуна', 'Speed of the second runner'],
+  'ege-ring-observed-overtakes-04': ['Скорость второго конькобежца', 'Speed of the second skater'],
+  'ege-ring-observed-overtakes-05': ['Скорость второго бегуна', 'Speed of the second runner'],
+}
+
+const comparedSpeeds: Readonly<Record<string, Bilingual>> = {
+  'ege-road-time-gap-01': ['Скорость более быстрого велосипедиста', 'Speed of the faster cyclist'],
+  'ege-road-time-gap-02': ['Скорость более медленного внедорожника', 'Speed of the slower off-road vehicle'],
+  'ege-road-time-gap-03': ['Скорость более быстрого электрофургона', 'Speed of the faster electric van'],
+  'ege-road-time-gap-04': ['Скорость более медленного автобуса', 'Speed of the slower bus'],
+  'ege-road-time-gap-05': ['Скорость более быстрого велогонщика', 'Speed of the faster cyclist'],
+}
+
+const constantSpeed: Readonly<Record<string, Bilingual>> = {
+  'ege-road-equal-arrival-01': ['Скорость первого автомобиля', 'Speed of the first car'],
+  'ege-road-equal-arrival-02': ['Скорость первого фургона', 'Speed of the first van'],
+  'ege-road-equal-arrival-03': ['Скорость первого велосипедиста', 'Speed of the first cyclist'],
+  'ege-road-equal-arrival-04': ['Скорость первого автобуса', 'Speed of the first bus'],
+  'ege-road-equal-arrival-05': ['Скорость первого гонщика', 'Speed of the first racer'],
+}
+
+const boatSpeed: Readonly<Record<string, Bilingual>> = {
+  'ege-river-leg-times-02': ['Собственная скорость лодки съёмочной группы', 'Still-water speed of the survey boat'],
+  'ege-river-leg-times-04': ['Собственная скорость моторной баржи', 'Still-water speed of the motor barge'],
+  'ege-river-return-dwell-01': ['Собственная скорость транспортного катера', 'Still-water speed of the passenger boat'],
+  'ege-river-return-dwell-02': ['Собственная скорость моторной лодки', 'Still-water speed of the motorboat'],
+  'ege-river-return-dwell-03': ['Собственная скорость спасательного катера', 'Still-water speed of the rescue boat'],
+  'ege-river-return-dwell-04': ['Собственная скорость моторной лодки', 'Still-water speed of the motorboat'],
+  'ege-river-return-dwell-05': ['Собственная скорость теплохода', 'Still-water speed of the ship'],
+  'ege-river-raft-return-01': ['Собственная скорость катера', 'Still-water speed of the motorboat'],
+  'ege-river-raft-return-02': ['Собственная скорость патрульного катера', 'Still-water speed of the patrol boat'],
+  'ege-river-raft-return-03': ['Собственная скорость служебного катера', 'Still-water speed of the service boat'],
+  'ege-river-raft-return-04': ['Собственная скорость катера', 'Still-water speed of the motorboat'],
+  'ege-river-raft-return-05': ['Собственная скорость спасательного катера', 'Still-water speed of the rescue boat'],
+}
+
+const openBoat: Bilingual = ['Лодка', 'Boat']
+const riverVessels: Readonly<Record<string, Bilingual>> = {
+  'ege-river-leg-times-02': openBoat,
+  'ege-river-leg-times-04': ['Баржа', 'Barge'],
+  'ege-river-leg-times-05': openBoat,
+  'ege-river-time-difference-01': ['Понтон', 'Pontoon boat'],
+  'ege-river-time-difference-03': openBoat,
+  'ege-river-time-difference-04': ['Баркас', 'Launch'],
+  'ege-river-time-difference-05': openBoat,
+  'ege-river-return-dwell-02': ['Лодка', 'Motorboat'],
+  'ege-river-return-dwell-04': ['Лодка', 'Motorboat'],
+  'ege-river-return-dwell-05': ['Теплоход', 'Ship'],
+}
+
+const workRates: Readonly<Record<string, Roles>> = {
+  'ege-work-rate-compare-01': [['Производительность первого принтера', 'Work rate of the first printer'], ['Производительность второго принтера', 'Work rate of the second printer']],
+  'ege-work-rate-compare-02': [['Производительность первой линии', 'Work rate of the first line'], ['Производительность второй линии', 'Work rate of the second line']],
+  'ege-work-rate-compare-03': [['Производительность первой бригады', 'Work rate of the first crew'], ['Производительность второй бригады', 'Work rate of the second crew']],
+  'ege-work-rate-compare-04': [['Производительность первого стенда', 'Work rate of the first test bench'], ['Производительность второго стенда', 'Work rate of the second test bench']],
+  'ege-work-rate-compare-05': [['Производительность первого мастера', 'Work rate of the first craftsperson'], ['Производительность второго мастера', 'Work rate of the second craftsperson']],
+}
+
+const crews: Roles = [['Первая бригада', 'First crew'], ['Вторая бригада', 'Second crew']]
+const comparisonRoles: Readonly<Record<string, Roles>> = {
+  'ege-work-together-difference-01': crews,
+  'ege-work-together-difference-02': [['Первый мастер', 'First craftsperson'], ['Второй мастер', 'Second craftsperson']],
+  'ege-work-together-difference-03': crews,
+  'ege-work-together-difference-04': crews,
+  'ege-work-together-difference-05': [['Первая мастерская', 'First workshop'], ['Вторая мастерская', 'Second workshop']],
+}
+
+const quantityWording: Readonly<Record<string, Readonly<Record<string, Bilingual>>>> = {
+  firstSpeed, secondSpeed, fasterSpeed:comparedSpeeds, slowerSpeed:comparedSpeeds, constantSpeed, boatSpeed,
+}
+
+export function practiceFieldWording(id: string, path: string, locale: AppLocale): string | undefined {
+  const language = locale === 'ru' ? 0 : 1
+  if (path === 'actor/boat') return riverVessels[id]?.[language]
+  const roles = comparisonRoles[id]
+  if (path === 'actor/faster') return roles?.[0][language]
+  if (path === 'actor/slower') return roles?.[1][language]
+  if (path === 'parameter/firstRate') return workRates[id]?.[0][language]
+  if (path === 'parameter/secondRate') return workRates[id]?.[1][language]
+  if (path.startsWith('parameter/')) return quantityWording[path.slice('parameter/'.length)]?.[id]?.[language]
+}

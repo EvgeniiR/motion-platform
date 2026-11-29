@@ -8,14 +8,14 @@ function problem(statementTemplate: string, title?: string): PracticeWording {
 }
 
 function timedDrive(start: string) {
-  return `${start} It travelled for {minutes0} at {speeds0}, stopped for {stopMinutes}, then travelled for {minutes1} at {speeds1} and for the final {minutes2} at {speeds2}. {question}`
+  return `${start} It spends {minutes0} at {speeds0} and then stops for {stopMinutes}. After the stop it drives for {minutes1} at {speeds1} and for the final {minutes2} at {speeds2}. {question}`
 }
 
 function measuredDrive(start: string) {
-  return `${start} It covered the first {distances0} at {speeds0} and then stopped for {stopMinutes}. After the stop, it covered {distances1} at {speeds1} and the final {distances2} at {speeds2}. {question}`
+  return `${start} It covers the first {distances0} at {speeds0} and then stops for {stopMinutes}. After the stop it drives {distances1} at {speeds1} and the final {distances2} at {speeds2}. {question}`
 }
 
-const distanceShares = 'It covered {fractions0} of the total distance at {speeds0}, the next {fractions1} at {speeds1}, and the final {fractions2} at {speeds2}. {question}'
+const distanceShares = 'It covers {fractions0} of the total distance at {speeds0}, the next {fractions1} at {speeds1}, and the final {fractions2} at {speeds2}. {question}'
 
 function catchUp(travellers: string, origin: string, first: string, second: string) {
   return `${travellers} left ${origin} and followed the same straight road in the same direction at constant speeds. ${first} travelled at {firstSpeed}. ${second} left {delayMinutes} later and caught up with the first {catchAfterMinutes} after setting off. {question}`
@@ -25,7 +25,7 @@ function delayedMeeting(start: string, traveller: string) {
   return `${start} Their starting points were {distance} apart, and both travelled at constant speeds. The second ${traveller} left {delayMinutes} later at {secondSpeed}. They met {meetAfterMinutes} after the second ${traveller} set off. {question}`
 }
 
-const travelTimeGap = ' Both travelled at constant speeds. One travelled {speedDifference} faster than the other and took {timeDifferenceHours} less time over the same distance. {question}'
+const travelTimeGap = ' Both travel at constant speeds. One travels {speedDifference} faster than the other and takes {timeDifferenceHours} less time. {question}'
 
 function recoverDelay(traveller: string, origin: string, destination: string) {
   return `${traveller} was due to cover the remaining {remainingDistance} from ${origin} to ${destination} without stopping, at {usualSpeed}. It left {delayMinutes} late but travelled at a constant speed without stopping and arrived on time. {question}`
@@ -55,8 +55,8 @@ function riverTimeDifference(boat: string) {
   return `Two docks on a river are {distance} apart. ${boat} travels between them and back at a constant still-water speed of {boatSpeed}. The current flows at a constant speed. The upstream leg takes {timeDifferenceMinutes} longer than the downstream leg. {question}`
 }
 
-function riverReturn(boat: string) {
-  return `The distance along the river between two docks is {distance}. ${boat} leaves the upstream dock, stops at the downstream dock for {stopMinutes}, and returns to the upstream dock {elapsedMinutes} after setting off. The current flows at a constant speed of {current}. The boat keeps the same still-water speed in both directions. {question}`
+function riverReturn(boat: string, dock = 'the downstream dock') {
+  return `The distance along the river between two docks is {distance}. ${boat} leaves the upstream dock, stops at ${dock} for {stopMinutes}, and returns to the upstream dock {elapsedMinutes} after setting off. The current flows at a constant speed of {current}. The boat keeps the same still-water speed in both directions. {question}`
 }
 
 function driftAndReturn(float: string, boat: string, marker: string) {
@@ -72,7 +72,7 @@ function loopOpposite(participants: string, track: string) {
 }
 
 function loopPursuit(participants: string, track: string) {
-  return `${participants} start at the same time on ${track}. Each lap is {lapLength}. The first travels at a constant speed of {firstSpeed}, and the second at {secondSpeed}. At the start, the second is {gap} ahead of the first along the track in their direction of travel. {question}`
+  return `${participants} start at the same time on ${track}. Each lap is {lapLength}. They travel in the same direction at constant speeds. The first travels at {firstSpeed}, and the second at {secondSpeed}. At the start, the second is {gap} ahead of the first along the track in their direction of travel. {question}`
 }
 
 function loopOvertakes(participants: string, track: string, role: string) {
@@ -97,7 +97,7 @@ function fillTank(tank: string) {
 }
 
 function pairTimes(start: string, job: string, role: string) {
-  return `${start} Working in pairs, ${role} 1 and 2 take {firstSecondHours} to complete ${job}, 1 and 3 take {firstThirdHours}, and 2 and 3 take {secondThirdHours}. Each works at a constant rate, and their rates add when they work together. This time all three start together. {question}`
+  return `${start} Working in pairs, ${role} 1 and 2 take {firstSecondHours} to complete ${job}, 1 and 3 take {firstThirdHours}, and 2 and 3 take {secondThirdHours}. Each works at a constant rate, and their rates add when they work together. Now all three start at the same time and work together. {question}`
 }
 
 /** Editorial display wording. The original English templates remain available for saved variant checks. */
@@ -112,12 +112,12 @@ export const practiceEnglishEdits: Readonly<Partial<Record<string, PracticeWordi
   'ege-road-average-distance-03': problem(measuredDrive('An off-road vehicle follows a route through a test site.')),
   'ege-road-average-distance-04': problem(measuredDrive('A maintenance van drives to the pumping station.')),
   'ege-road-average-distance-05': problem('A minibus drives to the bay without stopping. ' + distanceShares, 'The road to the bay'),
-  'ege-road-delayed-catch-01': problem('A cyclist sets off from the waterfront along a straight road at a constant speed of {firstSpeed}. After {delayMinutes}, an electric scooter rider sets off from the same point in the same direction and travels at a constant speed of {secondSpeed}. {question}', 'A cyclist and a scooter rider'),
+  'ege-road-delayed-catch-01': problem('A cyclist set off from the waterfront along a straight road at a constant speed of {firstSpeed}. After {delayMinutes}, an electric scooter rider set off from the same point in the same direction and travelled at a constant speed of {secondSpeed}. {question}', 'A cyclist and a scooter rider'),
   'ege-road-delayed-catch-02': problem(catchUp('Two couriers', 'the sorting centre', 'The first courier', 'The second courier')),
   'ege-road-delayed-catch-03': problem(catchUp('Two buses', 'the same depot', 'The first bus', 'The second bus'), 'Two buses from one depot'),
   'ege-road-delayed-catch-04': problem(catchUp('Two patrols', 'the same checkpoint', 'The first patrol', 'The second patrol'), 'Two patrols on the same road'),
   'ege-road-delayed-catch-05': problem(catchUp('Two cyclists', 'the entrance to a forest track', 'The first cyclist', 'The second cyclist'), 'Cyclists on a forest track'),
-  'ege-road-opposite-delay-01': problem('Two tourists cycle towards each other from opposite ends of a route that is {distance} long. The first travels at a constant speed of {firstSpeed}. The second starts {delayMinutes} later and travels at a constant speed of {secondSpeed}. {question}', 'Two tourists on a cycle route'),
+  'ege-road-opposite-delay-01': problem('Two tourists cycled towards each other from opposite ends of a route that was {distance} long. The first travelled at a constant speed of {firstSpeed}. The second started {delayMinutes} later and travelled at a constant speed of {secondSpeed}. {question}', 'Two tourists on a cycle route'),
   'ege-road-opposite-delay-02': problem(delayedMeeting('Two technicians set out towards each other from opposite ends of a straight road.', 'technician'), 'Technicians travelling towards each other'),
   'ege-road-opposite-delay-03': problem(delayedMeeting('Two groups of cyclists set out towards each other from opposite ends of a cycle path.', 'group')),
   'ege-road-opposite-delay-04': problem(delayedMeeting('Two buses set out from different depots and travel towards each other on a straight road.', 'bus'), 'Two buses from different depots'),
@@ -162,11 +162,11 @@ export const practiceEnglishEdits: Readonly<Partial<Record<string, PracticeWordi
   'ege-river-time-difference-03': problem(riverTimeDifference('A ranger boat'), 'Rangers on the river'),
   'ege-river-time-difference-04': problem(riverTimeDifference('A service boat')),
   'ege-river-time-difference-05': problem(riverTimeDifference('A rescue boat'), 'A rescue boat’s round trip'),
-  'ege-river-return-dwell-01': problem(riverReturn('A passenger boat'), 'A stop at the island'),
+  'ege-river-return-dwell-01': problem(riverReturn('A passenger boat', 'the downstream dock by the island'), 'A stop at the island'),
   'ege-river-return-dwell-02': problem(riverReturn('A motorboat delivering first-aid kits')),
   'ege-river-return-dwell-03': problem(riverReturn('A rescue boat'), 'A rescue boat at the fishing camp'),
   'ege-river-return-dwell-04': problem(riverReturn('A motorboat')),
-  'ege-river-return-dwell-05': problem(riverReturn('A service boat'), 'A service boat’s trip to the lighthouse'),
+  'ege-river-return-dwell-05': problem(riverReturn('A service ship'), 'A service ship’s trip to the lighthouse'),
   'ege-river-raft-return-01': problem(driftAndReturn('A measuring float', 'a motorboat', 'float')),
   'ege-river-raft-return-02': problem(driftAndReturn('A buoy', 'a patrol boat', 'buoy'), 'A patrol boat and a drifting buoy'),
   'ege-river-raft-return-03': problem(driftAndReturn('A floating beacon', 'a service boat', 'beacon'), 'A floating beacon for the survey team'),

@@ -11,6 +11,7 @@ import { lessonLabelsEnglish } from './taskbook/lessonLabels.en'
 import { classroomCopyEnglish, classroomCopyRussian, classroomLabelsEnglish, classroomLabelsRussian } from './taskbook/classroomCopy'
 import { practiceEnglishEdits, practiceLabelsEnglishEdits } from './taskbook/practiceCopy.en'
 import { practiceRussian, practiceLabelsRussian } from './taskbook/practice.ru'
+import { practiceFieldWording } from './taskbook/practiceFieldWording'
 
 let originals: Map<string, Lesson> | undefined
 
@@ -158,7 +159,9 @@ export function displayLesson(lesson: Lesson): Lesson {
   const changes = new Map<string, string>()
   for (const [path, current] of wording(lesson)) {
     if (fields.get(path) !== current) continue
-    const next = path === 'title' ? localizedTitle(lesson.id, current, mode) : translatedLabel(current, mode)
+    const editedField = mode === 'editedRussian' || mode === 'editedEnglish'
+      ? practiceFieldWording(lesson.id, path, appLocale()) : undefined
+    const next = path === 'title' ? localizedTitle(lesson.id, current, mode) : editedField ?? translatedLabel(current, mode)
     if (next !== current) changes.set(path, next)
   }
   if (!changes.size) return lesson

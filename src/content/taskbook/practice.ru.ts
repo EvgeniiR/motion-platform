@@ -43,7 +43,7 @@ function twoRailSections(first: string, second: string) {
   return `Поезд двигался с постоянной скоростью. Он полностью прошёл ${first} длиной {firstObstruction} за {firstSeconds}, а ${second} длиной {secondObstruction} — за {secondSeconds}. В обоих случаях время отсчитывали от входа передней части поезда на участок до выхода последнего вагона с участка. {question}`
 }
 
-const trainSpeeds = ' Поезда идут с постоянными скоростями {firstSpeed} и {secondSpeed} соответственно. Длина второго поезда — {secondLength}.'
+const trainSpeeds = ' Они двигались с постоянными скоростями {firstSpeed} и {secondSpeed} соответственно. Длина второго поезда — {secondLength}.'
 const trainMeetingTime = ' От встречи передних частей поездов до полного разъезда прошло {seconds}. {question}'
 const trainPassingTime = ' С момента, когда передняя часть первого поезда поравнялась с концом второго, до момента, когда последний вагон первого поезда полностью миновал второй поезд, прошло {seconds}. {question}'
 
@@ -55,12 +55,12 @@ function riverTimeDifference(boat: string) {
   return `Между двумя причалами {distance} по реке. ${boat} проходит этот путь туда и обратно с постоянной собственной скоростью {boatSpeed}. Скорость течения постоянна. Путь против течения занимает на {timeDifferenceMinutes} больше, чем путь по течению. {question}`
 }
 
-function riverReturn(departure: string) {
-  return `Два причала находятся на расстоянии {distance} друг от друга по реке. ${departure} от верхнего причала к нижнему. Судно простояло у нижнего причала {stopMinutes} и вернулось к верхнему через {elapsedMinutes} после отправления. Скорость течения постоянна и равна {current}. Собственная скорость судна на обоих участках одинакова и постоянна. {question}`
+function riverReturn(departure: string, destination = 'нижнему причалу') {
+  return `Два причала находятся на расстоянии {distance} друг от друга по реке. ${departure} от верхнего причала к ${destination}. Там судно простояло {stopMinutes} и вернулось к верхнему причалу через {elapsedMinutes} после отправления. Скорость течения постоянна и равна {current}. Собственная скорость судна на обоих участках одинакова и постоянна. {question}`
 }
 
 function driftAndReturn(float: string, boat: string, floatName: string) {
-  return `У верхнего причала в воду опустили ${float}. Он поплыл по течению со скоростью {current}. Через {delayMinutes} от того же причала отправился ${boat}. До нижнего причала {distance} по реке. Дойдя до него, судно сразу развернулось и вернулось к верхнему причалу. К моменту возвращения судна ${floatName} проплыл {raftDistance}. Собственная скорость судна была постоянной. {question}`
+  return `У причала выше по течению в воду опустили ${float}. Он поплыл по течению со скоростью {current}. Через {delayMinutes} от того же причала отправился ${boat}. До второго причала {distance} вниз по реке. У второго причала судно сразу развернулось и вернулось обратно. К моменту возвращения судна ${floatName} проплыл {raftDistance}. Собственная скорость судна была постоянной. {question}`
 }
 
 function riverMeeting(boats: string) {
@@ -68,11 +68,11 @@ function riverMeeting(boats: string) {
 }
 
 function loopOpposite(participants: string, track: string) {
-  return `${participants} одновременно начали движение из одной точки ${track}. Длина круга — {lapLength}. Они двигались в противоположных направлениях. Скорости были постоянны и равнялись {firstSpeed} у первого и {secondSpeed} у второго. {question}`
+  return `${participants} одновременно начинают движение из одной точки ${track}. Длина круга — {lapLength}. Они движутся в противоположных направлениях. Их постоянные скорости равны {firstSpeed} у первого и {secondSpeed} у второго. {question}`
 }
 
 function loopPursuit(participants: string, track: string) {
-  return `${participants} одновременно начали движение в одном направлении по ${track}. Длина круга — {lapLength}. Первый двигался с постоянной скоростью {firstSpeed}, второй — с постоянной скоростью {secondSpeed}. При старте от первого до второго было {gap}, если измерять расстояние по дорожке в направлении движения. {question}`
+  return `${participants} одновременно начинают движение в одном направлении по ${track}. Длина круга — {lapLength}. Первый движется с постоянной скоростью {firstSpeed}, второй — с постоянной скоростью {secondSpeed}. При старте от первого до второго {gap}, если измерять расстояние по дорожке в направлении движения. {question}`
 }
 
 function loopOvertakes(participants: string, track: string, role: string) {
@@ -81,7 +81,7 @@ function loopOvertakes(participants: string, track: string, role: string) {
 
 const workTogether = ' Теперь они начинают одновременно и работают вместе до конца с той же производительностью, что и по отдельности. {question}'
 const twoSoloTimes = ' Работая по отдельности, первый справился бы со всей работой за {soloHours0}, а второй — за {soloHours1}.' + workTogether
-const threeSoloTimes = ' Работая по отдельности, они справились бы со всей работой за {soloHours0}, {soloHours1} и {soloHours2} соответственно.' + workTogether
+const threeSoloTimes = ' Каждый мог бы выполнить эту работу самостоятельно. Им понадобилось бы {soloHours0}, {soloHours1} и {soloHours2} соответственно.' + workTogether
 const workComparison = ' {setup} {fact-togetherHours} {fact-timeDifferenceHours} {question}'
 
 function staggeredWork(job: string) {
@@ -162,7 +162,7 @@ export const practiceRussian: Readonly<Partial<Record<string, PracticeWording>>>
   'ege-river-time-difference-03': problem(riverTimeDifference('Лодка егерей'), 'Рейс егерей в заказник'),
   'ege-river-time-difference-04': problem(riverTimeDifference('Служебный баркас')),
   'ege-river-time-difference-05': problem(riverTimeDifference('Спасательная лодка'), 'Рейс спасательной лодки'),
-  'ege-river-return-dwell-01': problem(riverReturn('Транспортный катер отправился'), 'Катер со стоянкой у острова'),
+  'ege-river-return-dwell-01': problem(riverReturn('Транспортный катер отправился', 'причалу у острова'), 'Катер со стоянкой у острова'),
   'ege-river-return-dwell-02': problem(riverReturn('Дежурная моторная лодка отправилась')),
   'ege-river-return-dwell-03': problem(riverReturn('Спасательный катер отправился'), 'Катер у рыбацкой базы'),
   'ege-river-return-dwell-04': problem(riverReturn('Моторная лодка отправилась')),

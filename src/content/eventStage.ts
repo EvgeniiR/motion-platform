@@ -4,11 +4,19 @@ import { statementSubjectName } from './statementNames'
 import type { Actor, Lesson } from '../domain/model'
 import { appLocale, tr } from '../i18n/messages'
 
+const vesselGenitive: Readonly<Record<string, string>> = {
+  'Баржа':'баржи', 'Баркас':'баркаса', 'Понтон':'понтона', 'Теплоход':'теплохода', 'Яхта':'яхты',
+}
+
 export function eventActorName(actor: Actor, lesson: Lesson): string {
   if (appLocale() === 'en') return usesPreviousStatementWording() ? actorProseName(actor) : statementSubjectName(lesson, actor)
   if (actor.glyph === 'boat' && actor.name === 'Катер') return 'катера'
   if (actor.glyph === 'boat' && actor.name === 'Лодка') return 'лодки'
   if (actor.glyph === 'raft' && actor.name === 'Плот') return 'плота'
+  if (actor.glyph === 'boat' && !usesPreviousStatementWording() && statementSubjectName(lesson, actor) !== actor.name) {
+    const genitive = vesselGenitive[actor.name]
+    if (genitive) return genitive
+  }
   return 'участника «' + actor.name + '»'
 }
 
