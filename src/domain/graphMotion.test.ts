@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { withAppLocale } from '../i18n/locale'
 import { generateStatement, generatedStatementNodes } from '../content/statement'
 import { resolveStatement } from '../content/statementBindings'
 import { solve } from '../solver/solve'
-import { applyGraphMotion, graphMotionSpans, graphMotionSubspan, projectGraphMotion, validateGraphMotionVertices } from './graphMotion'
+import { applyGraphMotion, describeGraphMotionError, graphMotionSpans, graphMotionSubspan, projectGraphMotion, validateGraphMotionVertices } from './graphMotion'
 import type { Actor, GraphQuantity, Lesson, Scalar } from './model'
 import { illustrationIssues } from './illustration'
 import { resolveScene } from '../solver/sceneInference'
@@ -82,9 +83,18 @@ describe('a finite linear law given by graph vertices', () => {
     expect(frame(path,'30').slice(0,2)).toEqual(['-1','9'])
     expect(frame(opposite,'30').slice(0,2)).toEqual(['5','9'])
     expect(generateStatement(path)).toContain('в точке с координатой 2 км')
-    expect(() => validateGraphMotionVertices(span,'distance',span.vertices.map(v => ({...v,direction:undefined})))).toThrow(/направление/)
-    expect(() => validateGraphMotionVertices(span,'distance',span.vertices.map((v,i) => i === 2 ? {...v,value:'2'} : v))).toThrow(/убывать/)
-    expect(() => validateGraphMotionVertices(span,'position',span.vertices.map((v,i) => i === 1 ? {...v,minutes:'0'} : v))).toThrow(/время|Время/)
+    expect(() => validateGraphMotionVertices(span,'distance',span.vertices.map(v => ({...v,direction:undefined})))).toThrow(/direction of travel/)
+    expect(() => validateGraphMotionVertices(span,'distance',span.vertices.map((v,i) => i === 2 ? {...v,value:'2'} : v))).toThrow(/cannot decrease/)
+    expect(() => validateGraphMotionVertices(span,'position',span.vertices.map((v,i) => i === 1 ? {...v,minutes:'0'} : v))).toThrow(/vertex time/)
+    let diagnostic: unknown
+    try {
+      validateGraphMotionVertices(span, 'position', span.vertices.map((v,i) => i === 1 ? {...v,value:''} : v))
+    } catch (error) { diagnostic = error }
+    expect(diagnostic).toMatchObject({code:'number', row:1})
+    expect(describeGraphMotionError(diagnostic)).toBe('Введите точное время и значение в строке 2.')
+    withAppLocale('en', () => {
+      expect(describeGraphMotionError(diagnostic)).toBe('Enter an exact time and value in row 2.')
+    })
   })
 
   it('preserves the existing command beyond the declared endpoint and stable IDs on insertion', () => {
@@ -100,7 +110,7 @@ describe('a finite linear law given by graph vertices', () => {
     expect(frame({...lesson,scene:{...lesson.scene,duration:'40'}},'40')).toEqual(['0','10','6'])
     expect(source.scene.actors[0].stages).toHaveLength(1)
     expect(() => validateGraphMotionVertices(graphMotionSpans(lesson,'rider','position')[0], 'position',
-      vertices(lesson).filter((_, i) => i !== 1))).toThrow(/этапы/)
+      vertices(lesson).filter((_, i) => i !== 1))).toThrow(/original stages/)
   })
 
   it('lets known prefix and suffix coexist with unknown stages without substituting illustrative values', () => {
@@ -162,8 +172,11 @@ describe('a finite linear law given by graph vertices', () => {
     const graph = applyGraphMotion(base,'rider','position',middle.id,middle.vertices)
     const regions = graphMotionSpans(graph,'rider','position')
     expect(regions.map(s => [s.label,s.declared])).toEqual([['0–10 мин',false],['10–20 мин',true],['20–30 мин',false]])
+    withAppLocale('en', () => {
+      expect(graphMotionSpans(graph, 'rider', 'position').map(s => s.label)).toEqual(['0–10 min', '10–20 min', '20–30 min'])
+    })
     expect(regions[0].lockEndValue).toBe(true)
-    expect(() => applyGraphMotion(graph,'rider','position',regions[0].id,[regions[0].vertices[0],{minutes:'10',value:'9'}])).toThrow(/следующей/)
+    expect(() => applyGraphMotion(graph,'rider','position',regions[0].id,[regions[0].vertices[0],{minutes:'10',value:'9'}])).toThrow(/next vertex/)
     expect(graph.scene.actors[0].stages[0]).toEqual(base.scene.actors[0].stages[0])
     expect(graph.scene.actors[0].stages[2]).toEqual(base.scene.actors[0].stages[2])
     // A known future command stays at its own time, including after playback.

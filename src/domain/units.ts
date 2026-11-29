@@ -1,6 +1,9 @@
 import { DomainError } from './errors'
 import { parameterIds, resolveScalar, type Parameter, type Scalar, type Scene } from './model'
 import { q, type Rational } from './rational'
+import { findUnitScale, splitUnit, type UnitScale } from './unitRegistry'
+
+export { displayQuantityUnit, displayUnit } from './unitRegistry'
 
 /** Equality used when naming a position from the givens. A shared parameter
  * identifies the same coordinate even if its numerical value is private. */
@@ -10,51 +13,13 @@ export function sameGivenQuantity(first: Scalar, second: Scalar, parameters: Par
   return disclosed(first) && disclosed(second) && resolveQuantity(first, parameters, unit).cmp(resolveQuantity(second, parameters, unit)) === 0
 }
 
-interface Unit {
-  dimensions: ReadonlyMap<string, number>
-  factor: Rational
+interface Unit extends UnitScale {
   label: string
 }
 type Operation = Extract<Scalar, {op: string}>['op']
 type ParameterUnit = Pick<Parameter, 'id' | 'unit'>
-type Locale = 'ru' | 'en'
 
 const one: Unit = {dimensions: new Map(), factor: q(1), label: '1'}
-const aliases = new Map<string, {unit: Unit; ru: string; en: string}>()
-
-function key(label: string): string {
-  return label.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ').replace(/\.$/u, '')
-}
-
-// All factors are rational multiples of metres, seconds, degrees or one job/item.
-function define(dimension: string, power: number, factor: string, en: string, ru: string, synonyms = '') {
-  const unit = {dimensions: power ? new Map([[dimension, power]]) : one.dimensions, factor: q(factor), label: ru}
-  for (const spelling of [en, ru, ...synonyms.split('|').filter(Boolean)]) {
-    aliases.set(key(spelling), {unit, en, ru})
-  }
-}
-
-define('', 0, '1', '1', '1')
-define('', 0, '1/100', '%', '%', 'percent|процент|проценты|процентов')
-define('length', 1, '1', 'm', 'м', 'meter|meters|metre|metres|метр|метра|метры|метров')
-define('length', 1, '1000', 'km', 'км', 'kilometer|kilometers|kilometre|kilometres|километр|километра|километры|километров')
-define('length', 1, '1/10', 'dm', 'дм', 'decimeter|дециметр')
-define('length', 1, '1/100', 'cm', 'см', 'centimeter|centimetre|сантиметр|сантиметров')
-define('length', 1, '1/1000', 'mm', 'мм', 'millimeter|millimetre|миллиметр|миллиметров')
-define('length', 3, '1', 'm³', 'м³', 'm^3|м^3')
-define('length', 3, '1/1000', 'dm³', 'дм³', 'dm^3|дм^3')
-define('length', 3, '1/1000000', 'cm³', 'см³', 'cm^3|см^3')
-define('length', 3, '1/1000', 'L', 'л', 'liter|liters|litre|litres|литр|литра|литры|литров')
-define('length', 3, '1/1000000', 'mL', 'мл', 'milliliter|millilitre|миллилитр|миллилитров')
-define('time', 1, '1', 's', 'с', 'sec|second|seconds|сек|секунда|секунду|секунды|секунд')
-define('time', 1, '60', 'min', 'мин', 'minute|minutes|минута|минуту|минуты|минут')
-define('time', 1, '3600', 'h', 'ч', 'hr|hrs|hour|hours|час|часа|часов')
-define('time', 1, '86400', 'd', 'сут', 'day|days|день|дня|дней|сутки|суток')
-define('angle', 1, '1', '°', '°', 'deg|degree|degrees|град|градус|градуса|градусов')
-define('angle', 1, '360', 'turn', 'об', 'turns|rev|revolution|revolutions|оборот|оборота|обороты|оборотов')
-define('work', 1, '1', 'job', 'работы', 'jobs|work|работа|работ|объём работы')
-define('count', 1, '1', 'item', 'шт.', 'items|piece|pieces|pcs|штука|штуки|штук')
-define('unit', 1, '1', 'unit', 'ед.', 'units|единица|единицы|единиц')
 
 function combine(a: Unit, op: 'mul' | 'div', b: Unit): Unit {
   const dimensions = new Map(a.dimensions)
@@ -66,16 +31,12 @@ function combine(a: Unit, op: 'mul' | 'div', b: Unit): Unit {
   return {dimensions, factor: a.factor[op](b.factor), label: a.label + (op === 'mul' ? '·' : '/') + b.label}
 }
 
-function splitUnit(text: string): string[] {
-  return text.trim().split(/\s*([*/·⋅×⁄])\s*/u)
-}
-
 function unitOf(text: string): Unit {
   const parts = splitUnit(text)
   function atom(label: string): Unit {
     if (!label) throw new DomainError('unit', text || '∅')
-    const known = aliases.get(key(label))
-    if (known) return {...known.unit, label}
+    const known = findUnitScale(label)
+    if (known) return {...known, label}
     return {dimensions: new Map([['custom:' + label.trim().replace(/\s+/gu, ' '), 1]]), factor: q(1), label}
   }
   let result = atom(parts[0])
@@ -99,14 +60,8 @@ export function unitConversion(from: string, to: string): Rational | undefined {
 
 function ensureCompatible(actual: Unit, expected: Unit, source?: string) {
   if (!compatible(actual, expected)) {
-    const prefix = source ? source + ' · ' : ''
-    throw new DomainError('unit', prefix + displayUnit(actual.label) + ' → ' + displayUnit(expected.label))
+    throw new DomainError('unit', {actual: actual.label, expected: expected.label, source}, source)
   }
-}
-
-/** Localize recognized symbols; an author's custom unit name stays intact. */
-export function displayUnit(unit: string, locale: Locale = 'ru'): string {
-  return splitUnit(unit).map((token, i) => i % 2 ? token : aliases.get(key(token))?.[locale] ?? token).join('')
 }
 
 export function sceneUnits(scene: Pick<Scene, 'unit' | 'period'>) {
