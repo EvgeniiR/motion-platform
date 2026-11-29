@@ -1,5 +1,5 @@
 import { soloOrderRelationText } from './soloOrderStory'
-import { statementWording, usesPreviousStatementWording } from './statementWording'
+import { statementWording, usesCurrentStatementWording, usesPreviousStatementWording } from './statementWording'
 import { appLocale, tr } from '../i18n/messages'
 import { landmarkPhrase, statementSubjectName, type LandmarkPhrase } from './statementNames'
 import { eventActorName, eventStages } from './eventStage'
@@ -190,8 +190,21 @@ export function decodeLinkedStatement(input: unknown): LinkedStatement {
 
 const operations = { add: '+', sub: '−', mul: '·', div: '/' } as const
 
+/** Keep fractions exact. Use a short decimal in the same unit when it terminates. */
+function durationDecimal(value: Rational, unit: string): string | undefined {
+  if (!usesCurrentStatementWording() || value.denominator === 1n || !['h', 'min', 's'].includes(displayUnit(unit, 'en'))) return
+  let scale = 1n
+  for (let places = 1; places <= 6; places++) {
+    scale *= 10n
+    if (scale % value.denominator !== 0n) continue
+    const digits = (value.abs().numerator * scale / value.denominator).toString().padStart(places + 1, '0')
+    const sign = value.numerator < 0n ? '−' : ''
+    return sign + digits.slice(0, -places) + tr(',', '.') + digits.slice(-places)
+  }
+}
+
 function withUnit(value: Rational | string, unit: string): string {
-  const text = typeof value === 'string' ? value : renderNumber(value)
+  const text = typeof value === 'string' ? value : durationDecimal(value, unit) ?? renderNumber(value)
   if (unit === '1') return text
   const label = displayQuantityUnit(unit, typeof value === 'string' ? undefined : value)
   return label === '°' || label === '%' || !label ? text + label : text + ' ' + label

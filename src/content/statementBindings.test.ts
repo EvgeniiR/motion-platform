@@ -77,7 +77,7 @@ describe('resolved statements', () => {
     expect(resolveStatementReference(current, { kind: 'stage', actorId: 'rider', stageId: 'ride', field: 'rate', absolute: true }))
       .toEqual({ text: '5/2 км/ч', status: 'resolved' })
     expect(resolveStatementReference(current, { kind: 'stage', actorId: 'rider', stageId: 'ride', field: 'start' }))
-      .toEqual({ text: 'через 3/2 мин от начала отсчёта', status: 'resolved' })
+      .toEqual({ text: 'через 1,5 мин от начала отсчёта', status: 'resolved' })
     stage.start = { kind: 'reaches', actorId: 'rider', markId: 'mark' }
     expect(resolveStatementReference(current, { kind: 'stage', actorId: 'rider', stageId: 'ride', field: 'start' }).text)
       .toBe('когда Велосипедист достигнет отметки «М»')
@@ -226,7 +226,7 @@ describe('English statement presentation', () => {
       const source = {version:3 as const, lesson:current, notes:[], statement}
       expect(resolveStatement(source).text).toBe(generateStatement(current))
       expect(generateStatementQuestion(current)).toBe('How many minutes after the start does Rider {{1}} reach landmark Finish for the 21st time? Count only arrivals strictly after 4 min.')
-      expect(resolveStatement(source).text).toContain('3/2 min after the start')
+      expect(resolveStatement(source).text).toContain('1.5 min after the start')
 
       statement.nodes.unshift(statementTextNode('Мои заметки {{0}}.\n'))
       const saved = decodeLessonDocument(JSON.parse(JSON.stringify(source)))
