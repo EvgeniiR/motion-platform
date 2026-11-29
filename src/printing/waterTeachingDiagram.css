@@ -10,6 +10,10 @@
   margin-block: .26em;
 }
 
+.water-teaching__shared-route {
+  margin: 0;
+}
+
 .water-teaching__ends,
 .water-teaching__time-ends {
   display: grid;

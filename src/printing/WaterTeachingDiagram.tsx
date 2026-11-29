@@ -427,7 +427,6 @@ function journeyComparison(w: Water) {
   const from = w.point(first.initial), to = w.reach(first.stages[1])
   const distance = w.distance(from,to)
   if (!distance) return null
-  const lane = {label:distance}
   const delay = w.time(second.stages[0])
   const fact = w.factTime(first.stages[1],second.stages[1]) ?? w.factTime(second.stages[1],first.stages[1])
   const timedArrival = fact?.kind === 'elapsed' && zero(fact.minutes)
@@ -442,15 +441,23 @@ function journeyComparison(w: Water) {
     ? tr('Береговая скорость второго больше на','Second vessel’s shore speed is higher by')
     : tr('Скорость второго больше на','Second vessel is faster by')
   const details = fasterBy ? [{label:fasterLabel,value:fasterBy}] : []
-  if (sameArrival) return <Panel water={w} kind="same-arrival" title={tr('Два старта и одно прибытие','Different departures, same arrival')}>
-    <Timeline sharedEnd caption={schematicTime()} start={w.mark(from,tr('Отправление','Departure')).name}
-      end={w.mark(to,tr('Общее прибытие','Shared arrival')).name}
-      bands={[
-        {name:first.name,segments:[lane]},
-        {name:second.name,segments:[{label:tr('Задержка {{0}}','Delay {{0}}',delay),kind:'wait'},lane]},
-      ]}/>
-    <Details items={details}/>
-  </Panel>
+  if (sameArrival) {
+    const start = w.mark(from,'').name, finish = w.mark(to,'').name
+    const sharedRoute = start && finish ? start + ' → ' + finish : undefined
+    const underway = {label:tr('В пути','Under way')}
+    return <Panel water={w} kind="same-arrival" title={tr('Отправление и прибытие','Departures and arrival')}>
+      <p className="water-teaching__shared-route"><strong>{tr('Общий маршрут','Shared route')}</strong> ·
+        {' '}<Joined values={[sharedRoute,distance]}/>
+      </p>
+      <Timeline sharedEnd caption={schematicTime()} start={tr('Старт первого','First departure')}
+        end={tr('Одновременное прибытие','Simultaneous arrival')}
+        bands={[
+          {name:first.name,segments:[underway]},
+          {name:second.name,segments:[{label:tr('Задержка {{0}}','Delay {{0}}',delay),kind:'wait'},underway]},
+        ]}/>
+      <Details items={details}/>
+    </Panel>
+  }
   const saving = fact && w.singleton(fact.id,fact.minutes,'min') || comparisonDelay
   if (!saving || !zero(second.stages[0].start.minutes)) return null
   return <Panel water={w} kind="duration-comparison" title={tr('Длительности двух рейсов','Duration of each trip')}>

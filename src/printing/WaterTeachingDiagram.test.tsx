@@ -149,6 +149,24 @@ describe('printed water figures', () => {
     expect(output).not.toContain('72 km')
   }))
 
+  it.each([
+    ['practice-route-river-first','Pines → Beacon · 72 km'],
+    ['practice-route-river-second','Pines → Beacon · 100 km'],
+    ['exercise-ships-arrive-first-1','420 km'],
+    ['exercise-ships-arrive-first-2','323 km'],
+    ['exercise-ships-arrive-second-1','110 km'],
+    ['exercise-ships-arrive-second-2','342 km'],
+  ])('keeps the shared route of %s out of the time diagram', (id, route) => {
+    const output = render(id)
+    const [shared, timing] = output.split('class="water-teaching__timeline"')
+    expect(shared).toContain('Shared route</strong> · ' + route)
+    expect(timing).toContain('Time · not to scale · First departure')
+    expect(timing).toContain('Simultaneous arrival')
+    expect(timing.match(/data-phase="moving">Under way/gu)).toHaveLength(2)
+    expect(timing).not.toMatch(/Pines|Beacon/u)
+    expect(timing).not.toContain(route.split(' · ').at(-1))
+  })
+
   it('does not show a zero current arrow or a route against a known shore direction', () => withAppLocale('en', () => {
     const diagram = (flow: string) => {
       const edited = source('river-turn')
