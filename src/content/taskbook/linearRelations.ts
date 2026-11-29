@@ -84,7 +84,8 @@ function alternateMeeting(b: SceneBuilder): Lesson {
       [run.id + '-olya', 'Оля', '0', run.left],
       [run.id + '-timur', 'Тимур', distance, neg(run.right)],
     ] as const) {
-      riders.push(actor(id, run.label + ' · ' + name, 'cyclist', start, [stage(id + '-start', time(), speed), stop(id, meeting)]))
+      riders.push({...actor(id, run.label + ' · ' + name, 'cyclist', start, [stage(id + '-start', time(), speed), stop(id, meeting)]),
+        trialId:run.label})
     }
   }
   return b.lesson(roadScene(b, distance, actualTime, riders, marks), {kind:'parameter', paramId:'secondSpeed'})

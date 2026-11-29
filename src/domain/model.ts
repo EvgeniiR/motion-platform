@@ -57,6 +57,8 @@ export interface Actor {
   vessel?: VesselStyle
   color: string
   initial: Scalar
+  /** Participants in the same named trial share a physical route and clock. */
+  trialId?: string
   /** A separate river experiment has its own signed current. */
   current?: Scalar
   length?: Scalar

@@ -1,3 +1,4 @@
+import { routeTrialGroups } from '../domain/routeTrials'
 import type { StatedReadings } from './statedReadings';
 import { seriesColor } from './seriesColor';
 import { exact } from '../timeline/labels';
@@ -39,28 +40,33 @@ interface SceneViewProps {
 
 export default function SceneView(props: SceneViewProps) {
   const {scene} = props.lesson
-  if (scene.environment === 'river' && scene.actors.some(actor => actor.current !== undefined) && !props.landmarkEdit)
-    return <RiverExperiments {...props}/>
+  if (scene.actors.some(actor => actor.current !== undefined || actor.trialId !== undefined) && !props.landmarkEdit)
+    return <RouteExperiments {...props}/>
   return <SceneDisplay {...props}/>
 }
 
-function RiverExperiments(props: SceneViewProps) {
+function RouteExperiments(props: SceneViewProps) {
   const {lesson, frame} = props
   const [choice, setChoice] = useState<string>()
-  const actor = lesson.scene.actors.find(actor => actor.id === choice) ?? lesson.scene.actors[0]
-  const state = frame.actors.find(state => state.id === actor.id)!
+  const runs = useMemo(() => routeTrialGroups(lesson.scene).map(actors => ({
+    actors, label:actors[0].current !== undefined ? actors[0].name :
+      actors[0].trialId ?? (actors.length > 1 ? 'Общий опыт' : actors[0].name),
+  })), [lesson.scene])
+  const run = runs.find(run => run.actors[0].id === choice) ?? runs[0]
+  const actor = run.actors[0]
+  const states = frame.actors.filter(state => run.actors.some(item => item.id === state.id))
   const localLesson = useMemo(() => ({...lesson, scene:{...lesson.scene,
-    current:actor.current ?? lesson.scene.current, actors:[actor]}}), [lesson, actor])
-  const localCurrent = state.current ?? frame.current
+    current:actor.current ?? lesson.scene.current, actors:run.actors}}), [lesson, actor, run])
+  const localCurrent = states[0].current ?? frame.current
   const reading = props.givens ? props.givens.actor(actor.id, frame.time)?.current :
     localCurrent && pausedReading(localCurrent) + ' ' + displayUnit(sceneUnits(lesson.scene).rate)
   return <>
-    <div className="mp-river-experiments" role="group" aria-label="Отдельные опыты на реке">
-      {lesson.scene.actors.map(item => <button className="wb-secondary" type="button" key={item.id}
-        aria-pressed={item.id === actor.id} onClick={() => setChoice(item.id)}>{item.name}</button>)}
-      <span>Течение опыта · {reading}</span>
+    <div className="mp-river-experiments" role="group" aria-label={lesson.scene.environment === 'river' ? 'Отдельные опыты на реке' : 'Отдельные заезды'}>
+      {runs.map(item => <button className="wb-secondary" type="button" key={item.actors[0].id}
+        aria-pressed={item === run} onClick={() => setChoice(item.actors[0].id)}>{item.label}</button>)}
+      {lesson.scene.environment === 'river' && <span>Течение опыта · {reading}</span>}
     </div>
-    <SceneDisplay {...props} lesson={localLesson} frame={{...frame, current:localCurrent, actors:[state]}}/>
+    <SceneDisplay {...props} lesson={localLesson} frame={{...frame, current:localCurrent, actors:states}}/>
   </>
 }
 

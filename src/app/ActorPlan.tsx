@@ -1,7 +1,8 @@
+import { differentRouteTrials } from '../domain/routeTrials'
 import type { GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { useState } from 'react'
 import type { Actor, Environment, Glyph, Lesson, Scalar, Stage, Trigger } from '../domain/model'
-import { isAccumulation, vesselStyle } from '../domain/model'
+import { isAccumulation, isLinearRoute, vesselStyle } from '../domain/model'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { Choice, Field, ScalarField, TextField } from './Fields'
 import { defaultGlyph, glyphLabels, vesselLabels, newId } from './labels'
@@ -83,7 +84,7 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
         <TextField path={actor.id + '.name'} label={env === 'tank' ? 'Название трубы' : env === 'work' ? 'Имя исполнителя' : 'Имя участника'} value={actor.name} set={v => edit(a => { a.name = v })}/>
         {!stock && position}
         {env === 'river' && <label><input type="checkbox" checked={actor.current !== undefined}
-          onChange={event => edit(a => { if (event.target.checked) a.current = scene.current ?? '0'; else delete a.current })}/>Отдельный опыт со своим течением</label>}
+          onChange={event => edit(a => { if (event.target.checked) { a.current = scene.current ?? '0'; delete a.trialId } else delete a.current })}/>Отдельный опыт со своим течением</label>}
         {env === 'river' && actor.current !== undefined && scalar(actor.id + '.current', 'Течение опыта, ' + displayUnit(units.rate),
           actor.current, units.rate, v => edit(a => { a.current = v }))}
         {(actor.glyph === 'train' || actor.length !== undefined) && scalar(actor.id + '.length', 'Длина участника, ' + displayUnit(units.quantity), actor.length ?? '0', units.quantity, v => edit(a => { a.length = v }))}
@@ -95,6 +96,14 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
       </div>
       <details className="aw-details"><summary>{stock ? 'Другие настройки' : 'Оформление и удаление'}</summary>
         <div className="wb-fields">
+          {isLinearRoute(env) && actor.current === undefined && <Field path={actor.id + '.trialId'} label="Заезд или опыт участника">
+            <input aria-label="Заезд или опыт участника" value={actor.trialId ?? ''} placeholder="Общий заезд" list="route-trial-names"
+              onChange={event => edit(a => { const name = event.target.value; if (name.trim()) a.trialId = name; else delete a.trialId })}
+              onBlur={() => edit(a => { if (a.trialId) a.trialId = a.trialId.trim() })}/>
+            <datalist id="route-trial-names">{[...new Set(scene.actors.flatMap(a => a.trialId ? [a.trialId] : []))]
+              .map(name => <option key={name} value={name}/>)}</datalist>
+            <small>Участники одного заезда могут встретиться. Для нового заезда введите другое название.</small>
+          </Field>}
           <Choice label="Значок" value={vesselStyle(actor) ?? actor.glyph}
             options={Object.entries(water || actor.vessel ? {...glyphLabels, ...vesselLabels} : glyphLabels)}
             set={v => edit(a => {
@@ -118,7 +127,7 @@ function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimed
   const env = scene.environment
   const water = env === 'river' || env === 'lake'
   const units = sceneUnits(scene)
-  const choices = scene.actors.map(a => [a.id, a.name] as const)
+  const choices = scene.actors.filter(other => !differentRouteTrials(scene, actor.id, other.id)).map(a => [a.id, a.name] as const)
   function scalar(path: string, label: string, value: Scalar, unit: string, set: (v: Scalar) => void) {
     return <ScalarField {...{path, label, value, unit, set}} parameters={draft.parameters}/>
   }

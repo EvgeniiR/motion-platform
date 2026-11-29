@@ -1,3 +1,5 @@
+import { routeTrialGroups } from '../domain/routeTrials'
+import { questionInteractionIssue } from '../domain/experimentInteractions'
 import { eventActorName } from './eventStage'
 import { comparisonQuestionText, isWholeOrder } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
@@ -207,7 +209,12 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         return data.length ? data : 'Движение происходит по прямому железнодорожному пути.'
       case 'river': {
         if (scene.actors.some(actor => actor.current !== undefined)) {
-          const currents = scene.actors.map(actor => line(phrase`В опыте ${quote(actorName(actor))} направленная скорость течения — ${amount(riverCurrent(scene, actor), units.rate)}`))
+          const currents = routeTrialGroups(scene).map(group => {
+            const [first] = group
+            const label = first.current !== undefined ? quote(actorName(first)) : first.trialId ? quote(first.trialId)
+              : phrase`участников ${join(group.map(actorName), ', ')}`
+            return line(phrase`В опыте ${label} направленная скорость течения — ${amount(riverCurrent(scene, first), units.rate)}`)
+          })
           return join([data, ...currents], ' ')
         }
         const flow = scene.current ?? '0'
@@ -423,6 +430,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   }
 
   function ask(): Phrase {
+    if (questionInteractionIssue(lesson)) return 'Выберите участников и этап одного опыта для вопроса об их взаимном положении.'
     switch (question.kind) {
       case 'custom':
         return question.text
@@ -456,7 +464,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
           const participant = subject === leader ? 'первого участника'
             : subject === follower ? 'второго участника' : phrase`участника ${quote(actorName(subject))}`
           const rate = known(stage.rate, units.rate)
-          const current = scene.environment === 'river' ? known(scene.current ?? '0', units.rate) : q(0)
+          const current = scene.environment === 'river' ? known(riverCurrent(scene, subject), units.rate) : q(0)
           const moves = rate && current && rate.add(current).cmp(0) !== 0
           const departs = index === 0 && !stage.docked && isLinearRoute(scene.environment) && moves
           bound = departs ? phrase`начала движения ${participant}` : phrase`начала этапа № ${String(index + 1)} ${participant}`

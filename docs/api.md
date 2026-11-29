@@ -157,7 +157,7 @@ notebook material excludes private time and work-run bookmarks.
 The request limit is 1 MiB.
 
 Private lesson version 9 and public snapshot version 7 carry independent accumulation experiments,
-per-actor river currents, coordinate-only encounter answers, repeat-route rules and integral parameter
+per-actor river currents, named route trials, coordinate-only encounter answers, repeat-route rules and integral parameter
 domains, including linked references to those integer restrictions and authored equality captions.
 A private or public writer chooses this version when one of those features is present.
 Readers require the matching version for these fields and preserve the original format of older records. A true `scene.independentStocks` places each participant on an independent local quantity

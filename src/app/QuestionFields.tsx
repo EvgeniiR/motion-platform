@@ -1,3 +1,4 @@
+import { differentRouteTrials, routeTrialGroups } from '../domain/routeTrials'
 import { isAccumulation, isCyclic, isLinearRoute, parameterIds, type Lesson, type Question, type Scalar } from '../domain/model'
 import { displayUnit, resolveQuantity } from '../domain/units'
 import { Choice, Field, ScalarField } from './Fields'
@@ -46,7 +47,13 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     ? [{actorId:actor.id, stageId:stage.id, label:actor.name+' · этап '+(i+1)}] : []))
   const previouslySelected = 'actorId' in q ? q.actorId : 'firstId' in q ? q.firstId : selectedActorId
   const first = actors.find(([id]) => id === previouslySelected)?.[0] ?? actors[0]?.[0] ?? ''
-  const partners = actors.filter(([id]) => id !== first)
+  const groups = routeTrialGroups(draft.scene)
+  const separateTrials = groups.length > 1
+  const pairedActors = separateTrials ? groups.filter(group => group.length > 1).flat() : draft.scene.actors
+  const pairChoices = pairedActors.map((actor): [string,string] => [actor.id,actor.name])
+  const pairFirst = pairedActors.some(actor => actor.id === first) ? first : pairedActors[0]?.id ?? ''
+  const sharedWith = (id: string, other: string) => !differentRouteTrials(draft.scene, id, other)
+  const partners = pairChoices.filter(([id]) => id !== pairFirst && sharedWith(pairFirst, id))
   const second = ('secondId' in q && partners.find(([id]) => id === q.secondId)?.[0]) || partners[0]?.[0] || ''
   const minutes = 'minutes' in q ? q.minutes : draft.scene.duration
   const afterMinutes = 'afterMinutes' in q ? q.afterMinutes : '0'
@@ -66,7 +73,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     if (kind === 'position') set({kind, actorId:first, minutes:'minutes' in q ? q.minutes : '0'})
     if (kind === 'averageSpeed') set({kind, actorId:first, fromMinutes:'0', toMinutes:draft.scene.duration})
     if (kind === 'distance') set({kind, actorId:first, minutes})
-    if (kind === 'separation') set({kind, firstId:first, secondId:second, minutes})
+    if (kind === 'separation') set({kind, firstId:pairFirst, secondId:second, minutes})
     if (kind === 'arrival') {
       set({kind, actorId:first, markId:defaultArrivalMark(draft, first), afterMinutes, ordinal})
     }
@@ -76,14 +83,15 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
         ?? marks.find(mark => mark.id !== entry?.id) ?? entry
       set({kind, actorId:trainChoices[0]?.[0] ?? '', entryMarkId:entry?.id ?? '', exitMarkId:exit?.id ?? ''})
     }
-    if (kind === 'catch') set({kind, firstId:first, secondId:second, afterStageId:draft.scene.actors.find(a => a.id === second)?.stages[0]?.id ?? ''})
+    if (kind === 'catch') set({kind, firstId:pairFirst, secondId:second, afterStageId:draft.scene.actors.find(a => a.id === second)?.stages[0]?.id ?? ''})
     if (kind === 'stockTarget') set({kind, target:draft.scene.extent})
-    if (kind === 'firstCoincidence') set({kind, firstId:first, secondId:second, afterMinutes, ordinal})
+    if (kind === 'firstCoincidence') set({kind, firstId:pairFirst, secondId:second, afterMinutes, ordinal})
   }
   const stock = isAccumulation(draft.scene.environment)
   const targetLabel = draft.scene.environment === 'tank' ? 'Какой объём воды нужен' : 'Сколько работы выполнить'
   function available(kind: string) {
     if (kind === q.kind || kind === 'custom' || kind === 'parameter') return true
+    if (separateTrials && !pairedActors.length && ['catch','separation','firstCoincidence'].includes(kind)) return false
     if (kind === 'stockTarget') return stock && !draft.scene.independentStocks
     if (kind === 'position' && draft.scene.independentStocks) return true
     if (stock) return false
@@ -94,9 +102,10 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
   }
   const routePair = linear && (q.kind === 'firstCoincidence' || q.kind === 'separation')
   return <div className="wb-fields aw-question-fields">
-    <Choice label="Что найти" value={q.kind} set={defaultQuestion} options={Object.entries(questionNames)
+    <Choice path="question.kind" label="Что найти" value={q.kind} set={defaultQuestion} options={Object.entries(questionNames)
       .filter(([kind]) => available(kind))
       .map(([id, name]) => [id, linear && id === 'firstCoincidence' ? 'Момент встречи или заданного расстояния' : id === 'stockTarget' ? (draft.scene.environment === 'tank' ? 'Время до нужного объёма' : 'Время на заданную работу') : name])}/>
+    {separateTrials && <p className="wb-hint">Вопросы о встрече и расстоянии между участниками доступны для участников одного опыта.</p>}
     {q.kind === 'graphSpeed' && <Choice path="question.stageId" label="Участок ломаной" value={q.stageId}
       options={graphStages.map(s => [s.stageId,s.label])} set={stageId => {
         const chosen = graphStages.find(s => s.stageId === stageId)
@@ -148,9 +157,15 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
         set={v => set({...q,answerUnit:v === 'h' ? 'h' : 'min'})}/>
     </>}
     {(q.kind === 'catch' || q.kind === 'firstCoincidence' || q.kind === 'separation') && <>
-      <Choice path="question.firstId" label="Первый участник" value={q.firstId} options={actors}
-        set={firstId => set({...q, firstId, secondId: routePair && firstId === q.secondId ? q.firstId : q.secondId})}/>
-      <Choice path="question.secondId" label="Второй участник" value={q.secondId} options={actors}
+      <Choice path="question.firstId" label="Первый участник" value={q.firstId} options={pairChoices}
+        set={firstId => {
+          if (separateTrials && (firstId === q.secondId || !sharedWith(firstId, q.secondId))) {
+            const other = pairedActors.find(actor => actor.id !== firstId && sharedWith(firstId, actor.id))!
+            const afterStageId = q.kind === 'catch' && (other.stages[0] ?? pairedActors.find(a => a.id === firstId)?.stages[0])?.id
+            set({...q, firstId, secondId:other.id, ...(afterStageId && {afterStageId})})
+          } else set({...q, firstId, secondId:routePair && firstId === q.secondId ? q.firstId : q.secondId})
+        }}/>
+      <Choice path="question.secondId" label="Второй участник" value={q.secondId} options={separateTrials ? partners : actors}
         set={secondId => set({...q, secondId, firstId: routePair && secondId === q.firstId ? q.secondId : q.firstId})}/>
       {routePair && actors.length < 2 && <p className="wb-hint">{actors.length === 1 ? 'Добавьте ещё одного участника.' : 'Добавьте двух участников.'}</p>}
     </>}
@@ -158,7 +173,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
       value={q.answerQuantity ?? 'timeAndPosition'} options={[['timeAndPosition','Время и координату'],['position','Координату встречи']]}
       set={v => set(v === 'position' ? {...q,answerQuantity:'position'} :
         {kind:q.kind,firstId:q.firstId,secondId:q.secondId,afterStageId:q.afterStageId})}/>}
-    {q.kind === 'catch' && <Choice path="question.afterStageId" label="После начала этапа" value={q.afterStageId} options={draft.scene.actors.flatMap(a => a.stages.map((s,i): [string,string] => [s.id,a.name+' · этап '+(i+1)]))} set={v => set({...q,afterStageId:v})}/>}
+    {q.kind === 'catch' && <Choice path="question.afterStageId" label="После начала этапа" value={q.afterStageId} options={draft.scene.actors.filter(actor => sharedWith(q.firstId, actor.id)).flatMap(a => a.stages.map((s,i): [string,string] => [s.id,a.name+' · этап '+(i+1)]))} set={v => set({...q,afterStageId:v})}/>}
     {(q.kind === 'firstCoincidence' || (q.kind === 'arrival' && !q.answerQuantity)) && <>
       {q.kind === 'firstCoincidence' && (linear || cyclic) && <div>
         <ScalarField path="question.separation" unit={draft.scene.unit} label={separationLabel + ', ' + quantityUnit}

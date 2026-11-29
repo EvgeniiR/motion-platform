@@ -69,7 +69,8 @@ function compareRuns(b: SceneBuilder, rail: boolean): Lesson {
   const fast = add(slow,advantage)
   const point = rail ? station : pier
   function run(id: string, name: string, rate: Scalar): Actor {
-    return actor(id,name,rail ? 'train' : 'boat','0',[stage(id+'-departure',time(),rate),finish(id,'end',!rail)])
+    return {...actor(id,name,rail ? 'train' : 'boat','0',[stage(id+'-departure',time(),rate),finish(id,'end',!rail)]),
+      trialId:name}
   }
   // Each run has its own departure as t=0. The two lines compare durations.
   return journey(b,rail ? 'rail' : 'lake',d,div(d,slow),[point('origin','Южная','0'),point('end','Северная',d)],

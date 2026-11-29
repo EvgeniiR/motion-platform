@@ -106,6 +106,8 @@ function bikeReturn(b: SceneBuilder): Lesson {
   const runs = [actor('out','День 1 · туда','cyclist','0',[stage('out-start',time(),out),arrived('out','b')]),
     actor('back','День 2 · обратно','cyclist',d,[stage('back-start',time(),neg(back)),
       stage('pause',reaches('back','rest'),'0'),stage('resume',after(pause),neg(back)),arrived('back','a')])]
+  runs[0].trialId = 'Первый день'
+  runs[1].trialId = 'Второй день'
   return b.lesson(route(b,d,elapsed,runs,marks),asked(b))
 }
 

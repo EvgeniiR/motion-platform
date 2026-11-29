@@ -79,7 +79,13 @@ A river participant can represent a separate experiment with its own signed curr
 The boat's stage commands remain speeds through the water. The simulator, proof intervals,
 event and graph equations read that experiment's current, falling back to the shared river
 current for ordinary voyages. The scene switches between named experiments on the same time
-axis. Its current and velocity instruments follow the selected experiment.
+axis. Its current and velocity instruments follow the selected experiment. Participants without
+local currents share one run. Meeting and separation questions, their starting stage, and
+movement-triggered commands require participants in the same run. An elapsed observation
+can compare measured times across runs. Two explicit equal current values still represent
+distinct experiments. Named route trials can contain several participants. Their motion
+triggers and spatial questions use the same trial identity, and the scene shows the selected
+trial's participants together.
 
 For finite ships in still water with no fixed landmarks, a free common velocity can cancel
 from the relative trajectory. The scene uses the first vessel's right endpoint as its origin.
@@ -164,6 +170,11 @@ each supplies its editable lesson, bound statement template, topics, expected an
 publisher IDs. The catalog reads those IDs to build the related links in both directions.
 The library, direct handout and personal copy use the same document.
 
+Named route trials group participants who travel together. A private local current identifies a
+separate river experiment even when two currents have equal speeds. Participants in different
+runs share an elapsed-time axis for comparing readings and arrival times. Spatial interactions
+belong to participants in the same run. Private and public documents preserve the grouping.
+
 The external bank contains links and source descriptions. Each entry records its publisher and
 exam level. A verified match can point to a practice scene with its own data. The source material
 opens on the publisher's site. FIPI methodological examples retain their document page and
@@ -189,6 +200,20 @@ row reduction. After substituting those results, the inverse solver can reduce a
 one remaining unknown to a polynomial of degree at most two and verify exact rational candidates
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
+
+### Full-lap overtakes before the race finishes
+
+In the fixed-lap race, both teams start together. Let `N` be the number of laps,
+`T` the winner's race time, `g > 0` the finish-time gap and `t > 0` the first time
+one team gains a whole lap. Their rates in laps per unit time are `N/T` and `N/(T+g)`.
+Multiplying their difference by `t` gives one lap, so `T(T+g) = Ngt`. Since
+`T(T+g)` increases for positive `T`, the overtake occurs by the winner's finish
+exactly when `(N-1)g >= t`. Equality puts the overtake at that finish. The lesson
+uses the nonnegative final-stage duration `h = T-t` as the unknown in the lap-gain equation.
+In expanded form this gives `h² + (2t+g)h + t(t-(N-1)g) = 0`. If the last term
+is positive, the polynomial stays positive throughout the duration's domain. The
+solver rejects that contradiction before trying to extract an exact rational root.
+A valid root also determines the last team's speed and both finish cues.
 
 ### Repeated forward and return stages
 

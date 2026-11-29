@@ -1,3 +1,4 @@
+import { validateExperimentInteractions } from '../domain/experimentInteractions'
 import type { Lesson } from '../domain/model';
 import { describeDomainError, DomainError } from '../domain/validation';
 import { solveRepeatRoute } from './repeatRoute';
@@ -145,6 +146,7 @@ function branch(problem: Problem, depth = 0): Solution {
 
 export function solve(lesson: Lesson): Solution {
   try {
+    validateExperimentInteractions(lesson);
     if (lesson.scene.repeatRoute) return solveRepeatRoute(lesson);
     if (lesson.workComparison) return solveWorkComparison(lesson);
     const problem = project(lesson);

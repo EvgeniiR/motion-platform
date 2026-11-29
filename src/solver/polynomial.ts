@@ -158,6 +158,10 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   };
   const discriminant = text + ' Дискриминант D = ' + factor(b, true) + '² − 4·' + factor(c) + ' = ' + format(d) + '.';
   if (d.cmp(0) < 0) throw new Contradiction(discriminant + ' Действительных корней нет.');
+  // On [0,∞), x² + bx + c is strictly positive when b >= 0 and c > 0.
+  // Decide this contradiction even if its two formal roots need a radical.
+  if (parameter.domain?.min !== undefined && q(parameter.domain.min).cmp(0) >= 0 && b.cmp(0) >= 0 && c.cmp(0) > 0)
+    throw new Contradiction(text + ' Величина «' + parameter.label + '» неотрицательна. При таком значении левая часть строго положительна, поэтому допустимых корней нет.');
   const sqrt = radical(d, parameter.domain?.integer ? discriminant : undefined);
   const x1 = b.mul(-1).add(sqrt).div(2);
   const x2 = b.mul(-1).sub(sqrt).div(2);
