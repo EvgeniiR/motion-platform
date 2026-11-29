@@ -4,6 +4,8 @@ import { DRAFT_STORAGE_KEY } from '../src/library/storage'
 
 test('the workbench follows the first start, a pause and negative production at the exact switch', async ({page}) => {
   const lesson = structuredClone(catalog.find(item => item.id === 'shared-order')!)
+  // The legacy continuous-work lesson allows completed work to be removed.
+  delete lesson.scene.finiteWork
   const nina = lesson.scene.actors[1]
   nina.stages.push(
     {id:'rest',start:{kind:'time',minutes:'130'},rate:'0'},
