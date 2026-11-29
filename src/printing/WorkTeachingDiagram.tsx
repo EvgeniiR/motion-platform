@@ -64,8 +64,8 @@ function MatchingOutput({runs,amount,together}: EqualOutput) {
   return <>
     <div className="work-teaching__matching">
       {runs.map(({label,time},i) => <div key={i} className="work-teaching__matching-row">
-        <span className="work-teaching__label">{label}</span>
-        <span className="work-teaching__matching-bar">{time}</span>
+        <span className="work-teaching__label">{label}<small>{time}</small></span>
+        <span className="work-teaching__matching-bar" aria-hidden="true"/>
       </div>)}
       <span className="work-teaching__matching-result">{amount}</span>
     </div>

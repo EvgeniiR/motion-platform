@@ -188,12 +188,15 @@ function scheduledWork(props: TeachingDiagramProps) {
       ? premises.quantity(scene.extent,units.quantity,{kind:'scene',field:'extent'}) : undefined)
   const notes = note(tr('Цель','Target'),declaredTarget)
   const [delay] = delays
-  if (!delay) return phases(runs.length > 1 ? tr('Работают вместе','Working together') : tr('Работа над заказом','Work on the order'),
-    '',runs.map(({actor,rate}) => ({label:actor.name,after:rate})),notes)
-  return phases(tr('Подключение к общей работе','Joining the shared job'),
+  const wholeJob = sameScalar(question.target,scene.extent)
+  const targetFinish = (schedule: Phases): Phases =>
+    wholeJob ? schedule : {...schedule,finish:tr('Цель','Target')}
+  if (!delay) return targetFinish(phases(runs.length > 1 ? tr('Работают вместе','Working together') : tr('Работа над заказом','Work on the order'),
+    '',runs.map(({actor,rate}) => ({label:actor.name,after:rate})),notes))
+  return targetFinish(phases(tr('Подключение к общей работе','Joining the shared job'),
     tr('Через {{0}}','After {{0}}',delay),
     runs.map(({actor,rate,delay:wait}) => ({label:actor.name,before:wait ? undefined : rate,after:rate})),
-    [...notes,tr('Второй этап, если заказ ещё не готов.','Second phase if the job is still unfinished.')],true)
+    [...notes,tr('Второй этап, если заказ ещё не готов.','Second phase if the job is still unfinished.')],true))
 }
 
 function knownTransfer(props: TeachingDiagramProps, keys: [string,string,string,string]) {
@@ -202,7 +205,7 @@ function knownTransfer(props: TeachingDiagramProps, keys: [string,string,string,
   return phases(tr('Две бригады и одинаковые заказы','Two crews and equal orders'),tr('Через {{0}}','After {{0}}',before),[
     {label:tr('Бригада 1','Crew 1'),before:first,after:'+ ' + moved},
     {label:tr('Бригада 2','Crew 2'),before:second,after:'− ' + moved},
-  ],[tr('Переход из второй бригады в первую · {{0}}','Transferred from crew 2 to crew 1 · {{0}}',moved),
+  ],[tr('Бригада 2 → бригада 1 · {{0}}','Crew 2 → crew 1 · {{0}}',moved),
     ...note(tr('Объём каждого заказа','Size of each order'),given(props,'job'))])
 }
 

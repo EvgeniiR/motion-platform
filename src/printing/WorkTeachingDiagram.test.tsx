@@ -61,12 +61,15 @@ describe('print teaching diagrams for work', () => {
 
   it('keeps the team that receives workers and the two task assignments explicit', () => {
     const transfer = render(source('exercise-team-transfer'),'ru')
-    expect(transfer).toContain('Переход из второй бригады в первую')
+    expect(transfer).toContain('Бригада 2 → бригада 1')
     expect(transfer).toContain('+ 8 чел.')
     expect(transfer).toContain('− 8 чел.')
     const swap = render(source('work-simultaneous-swap'),'en')
     expect(swap).toContain('Swapping tasks')
     expect(swap.match(/½ the ribbon/gu)).toHaveLength(2)
+    const remaining = render(source('work-compared-machinists'),'ru')
+    expect(remaining).toContain('Готово 12 шт. + остаток = партия 96 шт.')
+    expect(remaining).not.toContain('84 шт.')
   })
 
   it('keeps condition-derived work for edited generated lessons and declines unsupported authored roles', () => {
