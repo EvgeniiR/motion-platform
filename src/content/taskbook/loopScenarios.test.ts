@@ -19,8 +19,12 @@ describe('a fixed-lap race with a recorded first overtake and finish gap', () =>
     [{lap:'3',overtake:'15',gap:'30'}, '24 км/ч','60','90'],
     [{gap:'160'}, '6 км/ч','80','240'],
     [{laps:'2',gap:'10'}, '12 км/ч','10','20'],
+    [{overtake:'220'}, '6 км/ч','220','240'],
   ] as const)('derives both finishes and the first gained lap %#', (change, answer, fast, slow) => {
     const lesson = build(race,change)
+    // An unrelated private illustration can finish earlier than the given
+    // overtake. The normal edit/file boundary must still accept the changed data.
+    expect(() => compileScene(lesson)).not.toThrow()
     const result = solve(lesson)
     expect(result, JSON.stringify(result)).toMatchObject({status:'solved',answer})
     const display = resolveScene(lesson)
@@ -30,7 +34,21 @@ describe('a fixed-lap race with a recorded first overtake and finish gap', () =>
     expect(a.distance.sub(b.distance).toString()).toBe(lesson.parameters[0].value)
     expect(simulation.events.find(e => e.id === 'blue-finish')?.time.toString()).toBe(fast)
     expect(simulation.events.find(e => e.id === 'green-finish')?.time.toString()).toBe(slow)
+    const observed = lesson.parameters.find(p => p.id === 'overtake')!.value
+    expect(simulation.events.find(e => e.id === 'lap-ahead')?.time.toString()).toBe(observed)
     expect(result.steps.some(s => s.moment?.minutes === slow)).toBe(true)
+  })
+  it('distinguishes a physically impossible overtake from an admissible irrational speed', () => {
+    for (const values of [{overtake:'221'}, {laps:'2',gap:'1'}, {laps:'3',gap:'4'}]) {
+      const impossible = build(race,values)
+      const result = solve(impossible)
+      expect(result.status).toBe('inconsistent')
+      expect(result.steps[0].body).toContain('«Время от первого обгона до финиша синей команды» неотрицательна')
+      expect(resolveScene(impossible).kind).toBe('inconsistent')
+    }
+    const admissible = solve(build(race,{overtake:'219'}))
+    expect(admissible.status).toBe('unsupported')
+    expect(admissible.steps[0].body).toContain('иррациональный')
   })
   it('checks whole lap counts, a positive time gap, and that the first overtake can occur during racing', () => {
     for (const change of [{laps:'5/2'}, {gap:'0'}, {laps:'1'}]) expect(solve(build(race,change)).status).toBe('inconsistent')
@@ -90,7 +108,7 @@ describe('a repeating two-stage route until first contact', () => {
       const doc = serializeLessonDocument({version:2,notes:[],lesson})
       expect(doc.version).toBe(9)
       expect(decodeLessonDocument(JSON.parse(JSON.stringify(doc))).lesson).toEqual(lesson)
-      const snapshot = createTaskSnapshot(doc,{publicIllustrations:{slow:'24'}})
+      const snapshot = createTaskSnapshot(doc,{publicIllustrations:{slow:'24',toFinish:'30'}})
       expect(snapshot.version).toBe(7)
       const copy = openTaskCopy(snapshot)
       expect(solve(copy.lesson).answer).toBe(solve(lesson).answer)

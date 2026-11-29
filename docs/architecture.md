@@ -185,6 +185,20 @@ one remaining unknown to a polynomial of degree at most two and verify exact rat
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
 
+### Full-lap overtakes before the race finishes
+
+In the fixed-lap race, both teams start together. Let `N` be the number of laps,
+`T` the winner's race time, `g > 0` the finish-time gap and `t > 0` the first time
+one team gains a whole lap. Their rates in laps per unit time are `N/T` and `N/(T+g)`.
+Multiplying their difference by `t` gives one lap, so `T(T+g) = Ngt`. Since
+`T(T+g)` increases for positive `T`, the overtake occurs by the winner's finish
+exactly when `(N-1)g >= t`. Equality puts the overtake at that finish. The lesson
+uses the nonnegative final-stage duration `h = T-t` as the unknown in the lap-gain equation.
+In expanded form this gives `h² + (2t+g)h + t(t-(N-1)g) = 0`. If the last term
+is positive, the polynomial stays positive throughout the duration's domain. The
+solver rejects that contradiction before trying to extract an exact rational root.
+A valid root also determines the last team's speed and both finish cues.
+
 ### Repeated forward and return stages
 
 A road scene can repeat one actor's first two stages until first contact with a named
