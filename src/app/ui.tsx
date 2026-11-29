@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 
 const paths = {
@@ -50,7 +51,7 @@ export function Dialog({ title, onClose, children, wide = false, className = '' 
   }, [])
   return <dialog className={['wb-dialog',wide ? 'wb-dialog-wide' : '',className].filter(Boolean).join(' ')} ref={ref} aria-labelledby={id}
     onCancel={e => { e.preventDefault(); onClose() }}>
-    <div className="wb-dialog-title"><h2 id={id}>{title}</h2><button type="button" className="wb-icon" onClick={onClose} aria-label="Закрыть"><Icon name="close" /></button></div>
+    <div className="wb-dialog-title"><h2 id={id}>{title}</h2><button type="button" className="wb-icon" onClick={onClose} aria-label={tr('Закрыть', 'Close')}><Icon name="close" /></button></div>
     {children}
   </dialog>
 }

@@ -1,6 +1,8 @@
+import { tr } from '../i18n/messages'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { DisplayPreferencesButton } from '../display/DisplayPreferences'
+import { DisplayPreferencesButton, LocaleChangeGuard } from '../display/DisplayPreferences'
 import { catalog } from '../content/catalog'
+import { displayBuiltinTitle, displayDocument, displayLesson } from '../content/builtinLocale'
 import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { describeDomainError } from '../domain/validation'
@@ -17,7 +19,7 @@ import { DraftConflictRecovery, DraftRecovery, type DraftConflict } from '../lib
 import { downloadLessonFile, lessonFileErrorMessage } from '../library/lessonFile'
 import { ACCOUNT_EXIT_KEY, accountDeviceHasDraft, accountDeviceWorkspace, accountWorkspaceInvalidated,
   announceAccountExit, clearAccountDeviceCopies, clearConflictingDraft, clearGuestDraft, LessonStorageError, readConflictingDraft, writeConflictingDraft, openVariantDocument, readDraft, recoverUnreadableDraft,
-  replaceDraft, saveLesson, saveLessonCopy, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
+  replaceDraft, sameLessonDocument, saveLesson, saveLessonCopy, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { parseTaskLink } from '../taskbook/links'
 import { ClassVariantsDialog } from '../variants/ClassVariantsDialog'
@@ -26,7 +28,6 @@ import { StatementDialog } from './StatementDialog'
 import { blankLesson, Settings } from './Settings'
 import type { Destination } from './authoringNavigation'
 import { Workspace } from './Workspace'
-import { environmentLabels } from './labels'
 import { readLessonLink, withoutLessonLink } from './lessonLinks'
 import { Brand, Dialog, Icon } from './ui'
 import './workbench.css'
@@ -77,6 +78,17 @@ function initialDocument(): ReturnType<typeof deviceDocument> & { conflict?: Dra
     if (draft) return { doc: draft, saved: false, error: '', conflict: { persisted: true, wasPersisted: true } }
   } catch { /* Device drafts remain available when tab storage cannot be read. */ }
   return deviceDocument()
+}
+
+function draftNeedsRecovery(doc: LessonDocument, saved: boolean, conflict?: DraftConflict): boolean {
+  if (!conflict) return !saved && !isOriginalBuiltin(doc, catalog)
+  if (!conflict.persisted) return true
+  try {
+    const persisted = readConflictingDraft()
+    return !persisted || !sameLessonDocument(persisted, doc)
+  } catch {
+    return true
+  }
 }
 
 const workspaceKey = 'mathplatform.motion.active-account-workspace'
@@ -221,7 +233,7 @@ export default function App() {
       rememberWorkspace(workspace.uid)
       useDocument(next, workspace, !unsaved)
       unsavedAccountEdits.current.delete(workspace.uid)
-      if (unsaved) notify('В этой вкладке остались несохранённые правки. Сохраните версию или скачайте файл урока.')
+      if (unsaved) notify(tr('В этой вкладке остались несохранённые правки. Сохраните версию или скачайте файл урока.', 'This tab has unsaved changes. Save a version or download the lesson file.'))
       resetWorkspace()
       if (close) setModal(undefined)
     } catch (failure) {
@@ -325,7 +337,7 @@ export default function App() {
         clearedGuest = true
       }
     } catch (failure) {
-      cleanupIssue = 'Вы вышли из аккаунта. Не удалось удалить все выбранные копии. ' + storageErrorMessage(failure)
+      cleanupIssue = tr('Вы вышли из аккаунта. Не удалось удалить все выбранные копии. {{0}}', 'You signed out. Some of the selected copies could not be removed. {{0}}', storageErrorMessage(failure))
     }
     try { announceAccountExit(user.uid, clearedGuest, choice.removeCopies) } catch { /* Other tabs also recheck the shared session on return. */ }
     if (choice.removeCopies) {
@@ -337,8 +349,8 @@ export default function App() {
     cloud.acceptAccount(null)
     setDeviceEpoch(value => value + 1)
     if (cleanupIssue) setIssue(cleanupIssue)
-    else if (archivedEdits) notify('Вы вышли. Последние правки сохранены отдельным уроком на устройстве в этом аккаунте.')
-    else notify(choice.removeCopies ? 'Вы вышли из аккаунта. Локальные копии аккаунта удалены.' : 'Вы вышли из аккаунта. Локальные копии сохранены до следующего входа.')
+    else if (archivedEdits) notify(tr('Вы вышли. Последние правки сохранены отдельным уроком на устройстве в этом аккаунте.', 'You signed out. Your latest changes were saved as a separate lesson on this device for this account.'))
+    else notify(choice.removeCopies ? tr('Вы вышли из аккаунта. Локальные копии аккаунта удалены.', 'You signed out. Your account copies were removed from this device.') : tr('Вы вышли из аккаунта. Локальные копии сохранены до следующего входа.', 'You signed out. Your local copies will be available when you sign in again.'))
   }
 
   function preserveConflictingDraft(next: LessonDocument) {
@@ -432,7 +444,7 @@ export default function App() {
     setRecoveryError('')
     setSaved(true)
     setIssue('')
-    notify('Исходный черновик сохранён в разделе «Мои задачи»')
+    notify(tr('Исходный черновик сохранён в разделе «Мои задачи»', 'The original draft was saved to My lessons'))
     requestAnimationFrame(() => lessonHeading.current?.focus({ preventScroll: true }))
   }
   function closeVariants() {
@@ -486,7 +498,7 @@ export default function App() {
     rememberWorkspace(workspace?.uid)
     useDocument(next, workspace, true)
     resetWorkspace()
-    if (archived) notify('Предыдущий урок доступен в разделе «Мои задачи»')
+    if (archived) notify(tr('Предыдущий урок доступен в разделе «Мои задачи»', 'The previous lesson is available in My lessons'))
     if (modal?.kind === 'handout') closeHandout()
     else {
       setModal(undefined)
@@ -508,7 +520,7 @@ export default function App() {
       if (modal?.kind === 'settings' && modal.fromVariants) setModal({kind:'variants'})
       else setModal(undefined)
     }
-    notify('Настройки сцены применены')
+    notify(tr('Настройки сцены применены', 'Scene settings applied'))
   }
   function observations(value: Observation[]) {
     const next = {...doc.lesson,observations:value}
@@ -517,16 +529,30 @@ export default function App() {
       commitLesson(next)
     } catch (err) { setIssue(describeDomainError(err)) }
   }
-  return <div className="wb-app" ref={workspaceRoot}>
+  function languageChangeWarning() {
+    const suspendedGuest = priorLocal.current
+    const guestNeedsRecovery = suspendedGuest && draftNeedsRecovery(suspendedGuest.doc, suspendedGuest.saved, suspendedGuest.conflict)
+    if (continuing || guestNeedsRecovery || draftNeedsRecovery(latestDoc.current, saved, conflict) ||
+      unsavedAccountEdits.current.size > 0 || (activeWorkspace && !saved)) {
+      return tr('Завершите сохранение правок перед сменой языка.', 'Finish saving your changes before switching languages.')
+    }
+    if (activeWorkspace && storedWorkspace() !== activeWorkspace.uid) {
+      rememberWorkspace(activeWorkspace.uid)
+      if (storedWorkspace() !== activeWorkspace.uid) {
+        return tr('Браузер не может открыть этот черновик автоматически после смены языка.', 'The browser cannot reopen this draft automatically after a language change.')
+      }
+    }
+  }
+  return <LocaleChangeGuard.Provider value={languageChangeWarning}><div className="wb-app" ref={workspaceRoot}>
     <header className="wb-topbar"><div className="wb-topbar-inner">
-      <div className="wb-product"><Brand/><span className="wb-product-name">Движение и работа</span></div>
+      <div className="wb-product"><Brand/><span className="wb-product-name">{tr('Движение и работа', 'Motion and Work')}</span></div>
       <div className="wb-global-actions" data-account={cloud.connection ? 'available' : undefined}>
         <DisplayPreferencesButton/>
-        <button className="wb-library-link wb-library-trigger" aria-haspopup="dialog" onClick={() => setModal({kind:'library'})}><Icon name="library"/>Библиотека</button>
-        <button className="wb-primary wb-save-trigger" aria-haspopup="dialog" onClick={() => setModal({kind:'save'})}><Icon name="save"/>Сохранить</button>
+        <button className="wb-library-link wb-library-trigger" aria-haspopup="dialog" onClick={() => setModal({kind:'library'})}><Icon name="library"/>{tr('Библиотека', 'Library')}</button>
+        <button className="wb-primary wb-save-trigger" aria-haspopup="dialog" onClick={() => setModal({kind:'save'})}><Icon name="save"/>{tr('Сохранить', 'Save')}</button>
         {cloud.connection && <button className="wb-library-link wb-account-trigger"
           title={cloud.session?.email} aria-haspopup="dialog" onClick={() => setModal({kind:'library', entry:'account'})}>
-          <Icon name="account"/>{cloud.session === null ? 'Войти' : 'Аккаунт'}
+          <Icon name="account"/>{cloud.session === null ? tr('Войти', 'Sign in') : tr('Аккаунт', 'Account')}
         </button>}
       </div>
     </div></header>
@@ -535,27 +561,24 @@ export default function App() {
         onDownload={downloadConflict} onOpenDraft={openDeviceDraft}/>}
       {unreadableDraft && <DraftRecovery raw={unreadableDraft.raw} error={recoveryError}
         continuing={continuing} onContinue={continueWithCurrentLesson}/>}
-      {issue && <div role="alert" className="wb-error">{issue}<button className="wb-text" onClick={() => setIssue('')}>Закрыть</button></div>}
-      <div className="wb-lesson-header"><div className="wb-lesson-heading">
-        <div className="wb-context">
-          {!message && <><Icon name="layers" size={15}/>Математическая модель<span aria-hidden="true">/</span>{environmentLabels[doc.lesson.scene.environment]}</>}
-          <span className="wb-message" role="status">{message}</span>
+      {issue && <div role="alert" className="wb-error">{issue}<button className="wb-text" onClick={() => setIssue('')}>{tr('Закрыть', 'Close')}</button></div>}
+      <div className="wb-lesson-header">
+        <h1 ref={lessonHeading} tabIndex={-1} className="wb-lesson-heading">{displayBuiltinTitle(doc.lesson.id, doc.lesson.title)}</h1>
+        <div className="wb-lesson-actions">
+          <button className="wb-secondary wb-new" onClick={() => setModal({kind:'settings',fresh:blankLesson()})}><Icon name="plus"/>{tr('Новый урок', 'New lesson')}</button>
+          <button className="wb-secondary" onClick={() => setModal({kind:'settings'})}><Icon name="sliders"/>{tr('Настроить сцену', 'Edit scene')}</button>
         </div>
-        <h1 ref={lessonHeading} tabIndex={-1}>{doc.lesson.title}</h1>
-      </div><div className="wb-lesson-actions">
-        <button className="wb-secondary wb-new" onClick={() => setModal({kind:'settings',fresh:blankLesson()})}><Icon name="plus"/>Новый урок</button>
-        <button className="wb-secondary" onClick={() => setModal({kind:'settings'})}><Icon name="sliders"/>Настроить сцену</button>
-      </div></div>
+      </div>
       <Workspace key={epoch} doc={doc} paused={!!modal} editActor={editActor} editSource={destination => setModal({kind:'settings',destination})} editValues={parameter => setModal({kind:'settings',section:'Величины',parameter})}
         editStatement={() => setModal({kind:'statement'})} openVariants={modal?.kind === 'handout' ? undefined : event => {
           variantTrigger.current = event.currentTarget
           setModal({kind:'variants'})
         }} changeNotes={notes => commit({...doc,notes})} changeObservations={observations} changeLesson={(lesson,message) => {
           commitLesson(lesson)
-          notify(message ?? 'Положение отметки изменено')
+          notify(message ?? tr('Положение отметки изменено', 'Landmark position updated'))
         }} notify={notify}/>
-      <footer className="wb-footer"><span><Icon name={saved ? 'check' : 'file'} size={15}/>{saved ? (activeWorkspace ? 'Локальный черновик аккаунта' : 'Черновик сохранён на устройстве') : 'Локальный урок'}</span>
-        {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify('Изменение сцены отменено') }}><Icon name="undo" size={15}/>Отменить изменение сцены</button>}
+      <footer className="wb-footer"><span><Icon name={saved ? 'check' : 'file'} size={15}/>{saved ? (activeWorkspace ? tr('Локальный черновик аккаунта', 'Local account draft') : tr('Черновик сохранён на устройстве', 'Draft saved on this device')) : tr('Локальный урок', 'Local lesson')}</span>
+        {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify(tr('Изменение сцены отменено', 'Scene change undone')) }}><Icon name="undo" size={15}/>{tr('Отменить изменение сцены', 'Undo scene change')}</button>}
       </footer>
     </main>
     <Library key={deviceEpoch} catalog={catalog} document={doc}
@@ -568,7 +591,7 @@ export default function App() {
       onClose={() => setModal(undefined)}/>
     {modal?.kind === 'handout' && <LessonHandout key={modal.url} link={modal.link} client={taskbook} checking={cloud.checking}
       hasDraft={saved || !isOriginalBuiltin(doc, catalog)} onOpen={installLesson} onClose={closeHandout}/>}
-    {accountPanel && <Dialog title={accountPanel.destination === 'save' ? 'Сохранение урока в аккаунте' : 'Аккаунт Math Platform'}
+    {accountPanel && <Dialog title={accountPanel.destination === 'save' ? tr('Сохранение урока в аккаунте', 'Save lesson to your account') : tr('Аккаунт Math Platform', 'Math Platform account')}
       onClose={closeAccountPanel}>
       <AccountPanel key={accountRevision.current} cloud={cloud} link={accountPanel.link}
         returnTo={accountPanel.destination === 'save' ? { destination: 'save', title: accountPanel.title ?? doc.lesson.title } : accountPanel}
@@ -596,13 +619,15 @@ export default function App() {
       onSaved={destination => {
         if (!activeWorkspace && conflict) markConflictCopy(doc, destination)
         setModal(undefined)
-        notify(destination === 'account' ? 'Версия сохранена в аккаунте' : 'Версия добавлена в библиотеку на устройстве')
+        notify(destination === 'account' ? tr('Версия сохранена в аккаунте', 'Version saved to your account') : tr('Версия добавлена в библиотеку на устройстве', 'Version added to the library on this device'))
       }}/>}
     {modal?.kind === 'variants' && <ClassVariantsDialog doc={doc} onClose={closeVariants}
       onEditSource={() => setModal({kind:'settings',fromVariants:true})}
       onOpen={(lesson,classVariants,number) => {
         const source = {...doc,classVariants}
-        installLesson(openVariantDocument(source,{...lesson,title:`${lesson.title} — вариант № ${number}`}),activeWorkspace,source)
+        const checked = displayLesson(lesson)
+        const title = tr('{{0}} — вариант № {{1}}', '{{0}} — Variant {{1}}', checked.title, number)
+        installLesson(openVariantDocument(displayDocument(source), {...checked, title}), activeWorkspace, source)
       }}
       onStore={classVariants => {
         const next = {...doc}
@@ -616,5 +641,6 @@ export default function App() {
       delete next.statement
       commit({...next,...fields,version:fields.statement ? 3 : 2}); setModal(undefined)
     }}/>}
-  </div>
+    <div className="wb-message" role="status">{message}</div>
+  </div></LocaleChangeGuard.Provider>
 }

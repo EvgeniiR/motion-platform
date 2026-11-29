@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { cloudErrorMessage, type CloudConnection } from '../cloud/CloudLibrary';
 import { isAccountChange } from '../cloud/client';
@@ -52,7 +53,7 @@ export default function SaveDialog({
     if (saving.current) return;
     const title = name.trim();
     setError('');
-    if (!title) { setError('Введите название версии.'); return; }
+    if (!title) { setError(tr('Введите название версии.', 'Enter a name for this version.')); return; }
     const named = { ...doc, lesson: { ...doc.lesson, title } };
     if (destination === 'device') {
       saving.current = true;
@@ -85,7 +86,7 @@ export default function SaveDialog({
       onSaved('account');
     } catch (failure) {
       if (isAccountChange(failure)) {
-        setError('Сеанс аккаунта изменился. Проверьте аккаунт перед сохранением.');
+        setError(tr('Сеанс аккаунта изменился. Проверьте аккаунт перед сохранением.', 'Your account session changed. Check your account before saving.'));
         void cloud.checkAccount().catch(() => {});
       } else {
         setError(cloudErrorMessage(failure));
@@ -98,41 +99,41 @@ export default function SaveDialog({
 
   const title = name.trim() || doc.lesson.title;
   const fileDocument = { ...doc, lesson: { ...doc.lesson, title } };
-  return <Dialog title="Сохранить урок" onClose={() => { if (!saving.current) onClose(); }}>
+  return <Dialog title={tr('Сохранить урок', 'Save lesson')} onClose={() => { if (!saving.current) onClose(); }}>
     <form className="wb-dialog-form wb-save-form" onSubmit={event => void submit(event)} aria-busy={busy || undefined}>
       <fieldset className="wb-save-fields" disabled={busy}>
-        <TextField label="Название версии" value={name} set={setName}/>
+        <TextField label={tr('Название версии', 'Version name')} value={name} set={setName}/>
         {(connection || destination === 'account') && <fieldset className="wb-save-destinations">
-          <legend>Куда сохранить</legend>
+          <legend>{tr('Куда сохранить', 'Where to save')}</legend>
           <div className="wb-save-choices">
             <label>
               <input type="radio" name={radioId} checked={destination === 'device'} onChange={() => choose('device')}/>
-              На устройстве
+              {tr('На устройстве', 'On this device')}
             </label>
             <label>
               <input type="radio" name={radioId} checked={destination === 'account'} onChange={() => choose('account')}/>
-              В аккаунте
+              {tr('В аккаунте', 'In my account')}
             </label>
           </div>
         </fieldset>}
       </fieldset>
       <p className="wb-hint wb-save-destination-note">
         {destination === 'device' ? (deviceWorkspace
-          ? 'Локальная копия будет доступна после входа в этот аккаунт.'
+          ? tr('Локальная копия будет доступна после входа в этот аккаунт.', 'The local copy will be available after signing back in to this account.')
           : conflict
-          ? 'Сохраните правки этой вкладки отдельной версией в библиотеке.'
-          : 'Условие и решение сохранятся в библиотеке этого браузера.')
-          : !connection ? (cloud.checking ? 'Проверяем хранилище аккаунта…' : 'Хранилище аккаунта сейчас недоступно.')
-          : paused ? 'Возобновите доступ к аккаунту, чтобы сохранить версию.'
-          : session ? <>Приватная версия в аккаунте <strong>{session.email}</strong>.</>
-          : 'Войдите в Math Platform, чтобы сохранить приватную версию.'}
+          ? tr('Сохраните правки этой вкладки отдельной версией в библиотеке.', 'Save this tab’s changes as a separate version in your library.')
+          : tr('Условие и решение сохранятся в библиотеке этого браузера.', 'The problem and solution will be saved in this browser’s library.'))
+          : !connection ? (cloud.checking ? tr('Проверяем хранилище аккаунта…', 'Checking account storage…') : tr('Хранилище аккаунта сейчас недоступно.', 'Account storage is currently unavailable.'))
+          : paused ? tr('Возобновите доступ к аккаунту, чтобы сохранить версию.', 'Resume account access to save this version.')
+          : session ? <>{tr('Приватная версия в аккаунте', 'A private version in the account')} <strong>{session.email}</strong>.</>
+          : tr('Войдите в Math Platform, чтобы сохранить приватную версию.', 'Sign in to Math Platform to save a private version.')}
       </p>
       {error && <p role="alert" className="wb-error">{error}</p>}
       <div className="wb-dialog-actions">
-        <button type="button" className="wb-secondary" disabled={busy} onClick={onClose}>Отмена</button>
+        <button type="button" className="wb-secondary" disabled={busy} onClick={onClose}>{tr('Отмена', 'Cancel')}</button>
         <button className="wb-primary" disabled={busy || (destination === 'account' && !connection)}>
-          {busy ? 'Сохраняем…' : destination === 'account' && paused ? 'К аккаунту'
-            : destination === 'account' && !session ? 'Войти в аккаунт' : 'Сохранить версию'}
+          {busy ? tr('Сохраняем…', 'Saving…') : destination === 'account' && paused ? tr('К аккаунту', 'Open account')
+            : destination === 'account' && !session ? tr('Войти в аккаунт', 'Sign in') : tr('Сохранить версию', 'Save version')}
         </button>
       </div>
     </form>
