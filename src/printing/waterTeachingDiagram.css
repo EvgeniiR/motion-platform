@@ -44,6 +44,15 @@
   inset: auto 0 -3px auto;
 }
 
+.water-teaching__route[data-through-origin] .water-teaching__ends {
+  margin-inline-start: 13.33%;
+}
+
+.water-teaching__route[data-through-origin] .problem-schematic__span {
+  position: relative;
+  inset-inline-start: 6.665%;
+}
+
 .water-teaching__ends span {
   display: block;
 }

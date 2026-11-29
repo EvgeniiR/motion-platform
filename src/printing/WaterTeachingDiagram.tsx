@@ -102,8 +102,10 @@ function Panel({water,kind,title,children,geometric = true}: {
   </figure>
 }
 
-function Arrow({direction,slot='whole',short}: {direction: Direction; slot?: Slot; short?: boolean}) {
-  const [left,right] = short ? [2,35] : slot === 'left' ? [3,55] : slot === 'right' ? [65,117] : [3,117]
+function Arrow({direction,slot='whole',short,inset}: {
+  direction: Direction; slot?: Slot; short?: boolean; inset?: boolean
+}) {
+  const [left,right] = short ? [2,35] : slot === 'left' ? [3,55] : slot === 'right' ? [65,117] : [inset ? 16 : 3,117]
   return <svg className="water-teaching__arrow" viewBox={short ? '0 0 37 8' : '0 0 120 8'} preserveAspectRatio="none" aria-hidden="true">
     <path vectorEffect="non-scaling-stroke" d={direction === 1
       ? 'M'+left+' 4H'+right+'m-3-2 3 2-3 2'
@@ -111,11 +113,11 @@ function Arrow({direction,slot='whole',short}: {direction: Direction; slot?: Slo
   </svg>
 }
 
-function WaterRoute({marks,lanes,distance,current,origin,language}: {
+function WaterRoute({marks,lanes,distance,current,origin,throughOrigin,language}: {
   marks: [Mark, Mark]; lanes: Lane[]; distance?: string;
-  current?: Water['current']; origin?: boolean; language: TeachingDiagramProps['language']
+  current?: Water['current']; origin?: boolean; throughOrigin?: boolean; language: TeachingDiagramProps['language']
 }) {
-  return <div className="water-teaching__route">
+  return <div className="water-teaching__route" data-through-origin={throughOrigin || undefined}>
     {current && <div className="water-teaching__current" data-direction={current.direction}>
       <Arrow direction={current.direction} short/><span>{current.caption} · {current.value}</span>
     </div>}
@@ -129,7 +131,7 @@ function WaterRoute({marks,lanes,distance,current,origin,language}: {
     {origin && <div className="water-teaching__current" data-direction="1"><Arrow direction={1} short/><span>{language === 'ru' ? 'Ось x' : 'Positive x'}</span></div>}
     {lanes.map(({direction,label,measure,slot},i) => <div key={i} className="water-teaching__lane" data-direction={direction}>
       <div data-slot={slot ?? 'whole'}><Joined values={[label,measure]}/></div>
-      <Arrow direction={direction} slot={slot}/>
+      <Arrow direction={direction} slot={slot} inset={throughOrigin && direction === 1}/>
     </div>)}
   </div>
 }
@@ -250,6 +252,8 @@ function returnTrip(w: Water) {
   const destination = w.mark(turn,berth(w,sense))
   const originMark = w.mark(home,berth(w,sense === 1 ? -1 : 1))
   const drawCoordinate = w.lesson.question.kind === 'position' && home !== undefined && zero(home.at) && sense === 1
+  const throughOrigin = drawCoordinate && !finished &&
+    /проходит исходную отметку без остановки|passes the starting mark without stopping/iu.test(w.premises.condition)
   const independentCoordinates = !w.river && w.lesson.question.kind === 'distance' && home && turn
   const startMark = independentCoordinates ? w.mark(home,originMark.name,true) : originMark
   const farMark = independentCoordinates ? w.mark(turn,destination.name,true) : destination
@@ -284,7 +288,8 @@ function returnTrip(w: Water) {
   ]
   return <Panel water={w} kind={delay ? 'drift-return' : timing.knownIn ? 'measured-legs' : 'return-trip'}
     title={timing.knownIn ? tr('Расстояние и время переходов','Distance and time for each leg') : tr('Маршрут туда и обратно','Outward and return route')}>
-    <WaterRoute marks={marks} distance={span} lanes={routeLanes} current={w.current} origin={drawCoordinate} language={w.language}/>
+    <WaterRoute marks={marks} distance={span} lanes={routeLanes} current={w.current} origin={drawCoordinate}
+      throughOrigin={throughOrigin} language={w.language}/>
     {delay && raft
       ? <Timeline start={startMark.name} end={tr('Судно вернулось','Boat returns')} sharedEnd
         bands={[

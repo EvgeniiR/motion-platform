@@ -41,9 +41,12 @@ describe('printed water figures', () => {
 
   it('recognizes delay and origin from native scene statements and keeps the stop at its given time', () => {
     expect(render('river-raft-meeting')).toContain('leaves after 20 min')
-    expect(render('river-turn')).toContain('x = 0')
+    const throughOrigin = render('river-turn')
+    expect(throughOrigin).toContain('x = 0')
+    expect(throughOrigin).toContain('data-through-origin="true"')
     const pause = render('lake-return-stop')
     expect(pause).toContain('B · Wait until 55 min after departure')
+    expect(pause).not.toContain('data-through-origin')
     expect(pause).not.toContain('70 min')
   })
 
