@@ -227,6 +227,14 @@ derivation. Questions outside those conditions keep their ordinary proof.
 
 ### Full-lap overtakes before the race finishes
 
+For constant circular motion, the worked solution uses the directed gap to the first
+meeting and one full relative lap between successive meetings. Opposing speeds add,
+and a shared unknown velocity cancels in the difference. The strict cutoff excludes
+a meeting at the cutoff itself. With a delayed start and two recorded overtakes,
+the lap and the interval between passes give the speed advantage. The first catch
+then determines the early starter's lead and speed. These presentations use the
+disclosed stages and relations after the solver checks their domains.
+
 In the fixed-lap race, both teams start together. Let `N` be the number of laps,
 `T` the winner's race time, `g > 0` the finish-time gap and `t > 0` the first time
 one team gains a whole lap. Their rates in laps per unit time are `N/T` and `N/(T+g)`.

@@ -170,7 +170,10 @@ export function solve(lesson: Lesson): Solution {
     if (lesson.scene.repeatRoute) return solveRepeatRoute(lesson);
     if (lesson.workComparison) return solveWorkComparison(lesson);
     const problem = project(lesson);
-    if (problem.parameters.every(p => p.value !== undefined)) return evaluate(problem);
+    if (problem.parameters.every(p => p.value !== undefined)) {
+      const result = evaluate(problem);
+      return problem.scene.environment === 'ring' ? shortProof(problem, result) : result;
+    }
     const result = branch(problem);
     // A local graph answer can be independent of which prior inverse root is
     // admissible. Show its direct derivation after existence has been checked.

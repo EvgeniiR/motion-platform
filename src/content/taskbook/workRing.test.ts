@@ -61,6 +61,20 @@ describe('editable work and circular taskbook scenes', () => {
     expect(solve(lesson).status).toBe('inconsistent')
   })
 
+  it('uses the entire directed lead and only counts passes strictly after the cutoff', () => {
+    const lesson = workRing(row('ring-pursuit', 'meeting', {
+      lapLength:400, firstSpeed:130, secondSpeed:110, gap:350, ordinal:2,
+    }, {value:'37.5',unit:'min'}))
+    if (lesson.question.kind !== 'firstCoincidence') throw Error('Expected a circular meeting')
+    lesson.question.afterMinutes = '35/2'
+    const result = solve(lesson)
+    expect(result.answerKey).toBe('115/2')
+    const text = result.steps.map(s => s.body).join(' ')
+    expect(text).toContain('350 ÷ 20 = 17,5 мин')
+    expect(text).toContain('17,5 + 40 = 57,5 мин')
+    expect(text).not.toContain('в долях круга')
+  })
+
   it('checks that the three observed pairs imply three positive individual contributions', () => {
     const lesson = workRing(row('work-pairs', 'togetherHours', {
       firstSecondHours:9, firstThirdHours:12, secondThirdHours:18,

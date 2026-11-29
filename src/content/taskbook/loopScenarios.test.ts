@@ -38,9 +38,10 @@ describe('a fixed-lap race with a recorded first overtake and finish gap', () =>
     expect(simulation.events.find(e => e.id === 'lap-ahead')?.time.toString()).toBe(observed)
     expect(result.steps.some(s => s.moment?.minutes === slow)).toBe(true)
   })
-  it('checks the bound on the actual time variable when rejecting the negative root', () => {
-    const rejection = solve(build(race)).steps.find(step => step.title === 'Исключаем корень -70')
-    expect(rejection?.body).toContain('Требуется t ≥ 0 мин.')
+  it('uses the positive finishing time when taking the square root', () => {
+    const proof = solve(build(race)).steps.map(s => s.body).join(' ')
+    expect(proof).toContain('T(T + 20) = 12 × 10 × 20 = 2400')
+    expect(proof).toContain('Время положительно, поэтому T + 10 = 50 и T = 50 − 10 = 40 мин.')
   })
   it('distinguishes a physically impossible overtake from an admissible irrational speed', () => {
     for (const values of [{overtake:'221'}, {laps:'2',gap:'1'}, {laps:'3',gap:'4'}]) {

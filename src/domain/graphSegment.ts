@@ -1,5 +1,5 @@
 import { DomainError } from './errors'
-import { riverCurrent, isLinearRoute, minutesPerPeriod, type Actor, type GraphSegment, type Lesson, type Observation, type Scalar, type Scene, type Stage } from './model'
+import { sameScalar, riverCurrent, isLinearRoute, minutesPerPeriod, type Actor, type GraphSegment, type Lesson, type Observation, type Scalar, type Scene, type Stage } from './model'
 import { q } from './rational'
 
 export function graphShoreRate(graph: GraphSegment, start: string, period: Scene['period']) {
@@ -17,13 +17,6 @@ export function graphStageRate(scene: Scene, actor: Actor, stage: Stage): Scalar
   if (scene.environment !== 'river') return shore.toString()
   return typeof current === 'string' ? shore.sub(current).toString()
     : {op:'sub', left:shore.toString(), right:current}
-}
-
-function sameScalar(a: Scalar, b: Scalar): boolean {
-  if (typeof a === 'string' || typeof b === 'string')
-    return typeof a === 'string' && typeof b === 'string' && q(a).cmp(b) === 0
-  if ('param' in a || 'param' in b) return 'param' in a && 'param' in b && a.param === b.param
-  return a.op === b.op && sameScalar(a.left, b.left) && sameScalar(a.right, b.right)
 }
 
 export function validateGraphSegment(scene: Scene, actor: Actor, stage: Stage, next?: Stage) {

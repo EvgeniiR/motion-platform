@@ -6,6 +6,8 @@ import { roadEncounterProof } from './roadEncounterProof'
 import { roadTimeProof } from './roadTimeProof'
 import { equalRailTrips } from './equalRailTrips'
 import { railPassageProof } from './railPassageProof'
+import { ringMeetingProof } from './ringMeetingProof'
+import { ringRaceProof } from './ringRaceProof'
 import { pairedContributions } from './pairedContributions'
 
 /** Select a classroom derivation only after the full solver has verified the original
@@ -19,6 +21,10 @@ export function shortProof(problem:Problem, result:Solution): Solution {
     if (rail) return {...result,...rail}
     const trips = equalRailTrips(problem,result)
     if (trips) return {...result,steps:trips}
+    if (problem.scene.environment === 'ring') {
+      const steps = ringMeetingProof(problem,result) ?? ringRaceProof(problem,result)
+      return steps ? {...result,steps} : result
+    }
     const steps = pairedContributions(problem,result) ?? compareMeetingPlans(problem)
     return steps ? {...result,steps,equationSteps:result.steps} : result
   } catch (error) {

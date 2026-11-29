@@ -21,7 +21,7 @@ test('the first overtake can be moved exactly to the finish but not beyond it', 
     await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
     if (minutes === '220') {
       await expect(proof).toContainText('6 км/ч')
-      await expect(proof).toContainText('240 − 220 = 20 мин')
+      await expect(proof).toContainText('220 + 20 = 240 мин')
     } else {
       await expect(proof).toContainText('допустимых корней нет')
     }

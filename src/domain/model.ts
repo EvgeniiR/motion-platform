@@ -163,6 +163,13 @@ export function containsParameterValue(domain: ParameterDomain | undefined, valu
   return true
 }
 
+export function sameScalar(a: Scalar, b: Scalar): boolean {
+  if (typeof a === 'string' || typeof b === 'string')
+    return typeof a === 'string' && typeof b === 'string' && q(a).cmp(b) === 0
+  if ('param' in a || 'param' in b) return 'param' in a && 'param' in b && a.param === b.param
+  return a.op === b.op && sameScalar(a.left, b.left) && sameScalar(a.right, b.right)
+}
+
 export function parameterIds(value: Scalar): string[] {
   const ids = new Set<string>()
   function visit(scalar: Scalar) {
