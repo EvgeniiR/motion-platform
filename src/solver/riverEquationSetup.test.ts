@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { exerciseById } from '../content/exercises'
 import type { Lesson } from '../domain/model'
 import { withAppLocale } from '../i18n/locale'
-import { project } from './facts'
+import { project, rawReader } from './facts'
 import { riverEquationSetup } from './riverEquationSetup'
 
 const lesson = (id: string) => structuredClone(exerciseById.get(id)!.lesson)
@@ -18,6 +18,7 @@ describe('set up river equalities from the voyage and stated quantities', () => 
     ['exercise-ship-current-3','16 + x км/ч','7 ч стоянки'],
     ['exercise-ship-still-water-1','18 − 10 = 8 ч','150 мин = 2,5 ч'],
     ['exercise-ship-still-water-2','x + 1 км/ч','2 ч стоянки'],
+    ['exercise-voyage-distance','x/2 км','(x/2)·(1/28 + 1/22) = 25'],
     ['exercise-yacht-raft','24/2 = 12 ч','Судно вышло на 1 ч позже'],
     ['exercise-seasonal-current','v = 4·x','v = 5·(x − 1)'],
   ])('explains the checkable physical quantities in %s', (id, one, two) => {
@@ -40,6 +41,16 @@ describe('set up river equalities from the voyage and stated quantities', () => 
     expect(step?.body).not.toContain('900')
   })
 
+  it('returns the two directed speeds in the relation’s rate units', () => {
+    const source = lesson('exercise-river-time-current')
+    source.parameters.find(p => p.id === 'x')!.unit = 'm/min'
+    const read = rawReader(project(source))
+    const [up,down] = setup(source)!.positiveRates!.map(read)
+    expect(up.constant.toString()).toBe('11')
+    expect(up.terms.get('x')!.toString()).toBe('-3/50')
+    expect(down.terms.get('x')!.toString()).toBe('3/50')
+  })
+
   it('requires the current and commands to support the meaning of the equality', () => {
     const changed = lesson('exercise-ship-still-water-2')
     changed.scene.actors[0].stages[1].rate = '0'
@@ -52,5 +63,8 @@ describe('set up river equalities from the voyage and stated quantities', () => 
     const hidden = lesson('exercise-ship-current-2')
     hidden.parameters.find(p => p.id === 'p')!.given = false
     expect(setup(hidden)).toBeUndefined()
+    const oneWay = lesson('exercise-voyage-distance')
+    oneWay.scene.actors[0].stages.splice(1,2)
+    expect(setup(oneWay)).toBeUndefined()
   })
 })
