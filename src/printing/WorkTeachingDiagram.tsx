@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { withAppLocale } from '../i18n/locale'
 import type { TeachingDiagramProps } from './teachingDiagramTypes'
-import { workTeachingModel, type WorkTeachingModel } from './workTeachingModel'
+import { workTeachingModel, type JointWork, type WorkTeachingModel } from './workTeachingModel'
 import './workTeachingDiagram.css'
 
 type Trials = Extract<WorkTeachingModel, {kind:'trials'}>
@@ -39,8 +39,12 @@ function DurationComparison({runs,gap,longer,together}: Durations) {
       </div>)}
     </div>
     {longer === undefined && gap && <p className="work-teaching__note">{'Δt = ' + gap}</p>}
-    {together && <div className="work-teaching__combined">
-      <strong>{together.label}</strong><span>{together.time}</span>
+    {together && <div className="work-teaching__matching work-teaching__matching--joint">
+      <span className="work-teaching__matching-time">{together.timeLabel}</span>
+      {runs.map(({label},i) => <div key={i} className="work-teaching__matching-row">
+        <span className="work-teaching__label">{label}</span>
+      </div>)}
+      <JointResult total={together.total}/>
     </div>}
   </>
 }
@@ -60,10 +64,17 @@ function PhaseTimeline({start,change,finish,runs,conditional}: Phases) {
   </div>
 }
 
-function MatchingOutput({runs,equalAmountLabel,sharedTimeLabel,total}: EqualOutput) {
+function JointResult({total}: Pick<JointWork,'total'>) {
+  return <div className="work-teaching__matching-result">
+    <span className="work-teaching__matching-merge" aria-hidden="true"><span>?</span><span>?</span></span>
+    <span>{total.label}{total.amount && <strong>{total.amount}</strong>}</span>
+  </div>
+}
+
+function MatchingOutput({runs,equalAmountLabel,together}: EqualOutput) {
   return <div className="work-teaching__matching">
     <span className="work-teaching__matching-equal">{equalAmountLabel}</span>
-    <span className="work-teaching__matching-time">{sharedTimeLabel}</span>
+    <span className="work-teaching__matching-time">{together.timeLabel}</span>
     {runs.map(({label,time},i) => <div key={i} className="work-teaching__matching-row">
       <span className="work-teaching__label">{label}</span>
       <span className="work-teaching__matching-trial">
@@ -71,10 +82,7 @@ function MatchingOutput({runs,equalAmountLabel,sharedTimeLabel,total}: EqualOutp
         <span className="work-teaching__matching-bar" aria-hidden="true"/>
       </span>
     </div>)}
-    <div className="work-teaching__matching-result">
-      <span className="work-teaching__matching-merge" aria-hidden="true"><span>?</span><span>?</span></span>
-      <span>{total.label}<strong>{total.amount}</strong></span>
-    </div>
+    <JointResult total={together.total}/>
   </div>
 }
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { displayLesson } from '../content/builtinLocale'
 import { catalog } from '../content/catalog'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
+import { resolveStatementQuantity } from '../content/statementNodes'
 import { builtinDocument } from '../content/taskbookMetadata'
 import { withAppLocale, type AppLocale } from '../i18n/locale'
 import { openVariantDocument } from '../library/storage'
@@ -84,6 +85,21 @@ describe('print teaching diagrams for work', () => {
     }
   })
 
+  it('joins both workers in the stated duration of each inverse shared-order variant', async () => {
+    const original = source('inverse-shared-order')
+    const result = await runVariants(original,{kind:'search',count:4})
+    expect(result.added,result.message).toHaveLength(4)
+    for (const entry of result.added) {
+      for (const language of ['ru','en'] as const) {
+        const html = render({lesson:entry.lesson},language,entry.verifiedCatalogId)
+        expect(html).toMatch(/work-teaching__matching-merge" aria-hidden="true"><span>\?<\/span><span>\?<\/span>/u)
+        const time = withAppLocale(language,() => resolveStatementQuantity(entry.lesson,{param:'together-time'},'h').text)
+        expect(html).toContain((language === 'ru' ? 'Вместе за ' : 'Together for ') + time)
+        expect(html).toContain(language === 'ru' ? 'Один заказ' : 'One job')
+      }
+    }
+  })
+
   it('keeps early and exactly-at-join checked variants off the post-join timeline', async () => {
     const original = source('shared-order')
     for (const size of ['6','12']) {
@@ -104,6 +120,8 @@ describe('print teaching diagrams for work', () => {
     expect(swap.match(/½ the ribbon/gu)).toHaveLength(2)
     const remaining = render(source('work-compared-machinists'),'ru')
     expect(remaining).toContain('Готово 12 шт. + остаток = партия 96 шт.')
+    expect(remaining).toContain('Вместе за 20 мин')
+    expect(remaining).toContain('Остаток партии')
     expect(remaining).not.toContain('84 шт.')
   })
 

@@ -94,14 +94,6 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.work-teaching__combined {
-  display: flex;
-  align-items: baseline;
-  gap: 2mm;
-  margin-top: .7mm;
-  padding: .3mm .7mm;
-  border-left: .5mm solid var(--work-ink);
-}
 .work-teaching__timeline {
   --work-phase-cols: minmax(0,3fr) minmax(0,3fr) minmax(0,4fr);
 }
@@ -186,6 +178,15 @@
   padding-left: .5mm;
 }
 .work-teaching__matching-result strong { display: block; }
+.work-teaching__matching--joint {
+  grid-template-columns: minmax(0, 30fr) minmax(0, 70fr);
+  margin-top: 1mm;
+}
+.work-teaching__matching--joint .work-teaching__matching-time,
+.work-teaching__matching--joint .work-teaching__matching-result {
+  grid-column: 2;
+}
+.work-teaching__matching--joint .work-teaching__matching-time { text-align: left; }
 .work-teaching__matching-merge {
   position: relative;
   align-self: stretch;
