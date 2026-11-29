@@ -513,7 +513,10 @@ screen width allow. Guided navigation seeks a step's exact moment, including its
 clears the previous cue when the step has no time. An explicit cue can also bring the scene
 into view. A declared graph can occupy the same stage as the animated scene. Its projection
 reads the authored segments, retains the question or authored condition, and draws the shared
-time cursor. Graph projection and solution presentation are temporary workspace views.
+time cursor. Each projected figure maps pointer positions through its own time axis and snaps near
+stated vertices and drawn ticks. Arrow keys use the transport's current manual or automatic step.
+The time settings retain the independent lesson-wide ruler, zoom, repeat and exact seek for
+frames outside a figure's domain. Graph projection and solution presentation are temporary workspace views.
 
 The **Вид** control is available from the workbench and solution reader. Theme and reading size
 are independent device choices under `mathplatform.motion.display`. The first paint uses the same

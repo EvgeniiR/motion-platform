@@ -12,7 +12,7 @@ import { centeredWindow, classroomIncrement, clampTime, fractionSteps, fromSlide
 import type { Direction, Interval, TimeInput } from './transport'
 import './timeline.css'
 
-export interface TimelineHandle { seek: (time: TimeInput) => void; stepBy: (direction: Direction) => void }
+export interface TimelineHandle { seek: (time: TimeInput) => void; stepBy: (direction: Direction, bounds?: Interval) => void }
 interface Props {
   simulation: Simulation
   onTime: (time: Rational, playing: boolean) => void
@@ -21,6 +21,7 @@ interface Props {
   stageOrigin?: (event: SceneEvent) => string
   proofMoments?: readonly ProofMoment[]
   onMoment?: (moment: ProofMoment) => void
+  graphTimeControl?: boolean
   eventChoice?: ReactNode
 }
 const noMoments: readonly ProofMoment[] = []
@@ -75,7 +76,7 @@ interface Playback {
   repeating: boolean
 }
 
-export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, onTime, events = emptyEvents, eventLabel, stageOrigin, proofMoments = noMoments, onMoment, eventChoice}, ref) {
+export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, onTime, events = emptyEvents, eventLabel, stageOrigin, proofMoments = noMoments, onMoment, eventChoice, graphTimeControl}, ref) {
   const duration = simulation.duration
   const scale = useMemo(() => readingScale(duration), [duration])
   const whole = useMemo(() => ({start: zero, end: duration}), [duration])
@@ -139,7 +140,10 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     setJumpText(target.toString())
     setError('')
   }, [publish, stop, whole])
-  const moveStep = useCallback((dir: Direction) => seek(current.current.add(step.mul(dir))), [seek, step])
+  const moveStep = useCallback((dir: Direction, bounds = whole) => {
+    const origin = clampTime(current.current, bounds)
+    seek(clampTime(origin.add(step.mul(dir)), bounds))
+  }, [seek, step, whole])
   useImperativeHandle(ref, () => ({seek, stepBy:moveStep}), [seek, moveStep])
 
   useLayoutEffect(() => {
@@ -263,14 +267,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     requestAnimationFrame(() => document.getElementById(detailsId + '-jump')?.focus())
   }
 
-  return <section className="mt-transport" aria-label="Управление временем">
-    <div className="mt-ruler-row">
-      <div className="mt-readout" style={{'--mt-digits': scale.width} as CSSProperties}><span className="mt-caption"><Glyph name="clock" />Время кадра</span>
-        <button type="button" className="mt-open-time" title="Открыть точное время" aria-label="Открыть точное время" onClick={openExactTime}>
-          <output aria-live="off">{timeLabel} <small>мин</small></output>
-        </button>
-      </div>
-      <div className="mt-ruler-column">
+  const ruler = <div className="mt-ruler-column">
         {repeat && <RepeatBand range={range} window={window} id={detailsId + '-repeat'}/>}
         <div className="mt-ruler">
         <RulerMarks window={window} groups={eventGroups} />
@@ -278,6 +275,16 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
           style={{'--mt-progress': sliderValue / 100 + '%'} as CSSProperties}
           value={sliderValue} onKeyDown={keyboard} onChange={e => seek(fromSlider(Number(e.target.value), window))} />
       </div></div>
+
+  return <section className="mt-transport" data-graph-time={graphTimeControl || undefined} aria-label="Управление временем">
+    <div className="mt-ruler-row">
+      <div className="mt-readout" style={{'--mt-digits': scale.width} as CSSProperties}><span className="mt-caption"><Glyph name="clock" />Время кадра</span>
+        <button type="button" className="mt-open-time" title="Открыть точное время" aria-label="Открыть точное время" onClick={openExactTime}>
+          <output aria-live="off">{timeLabel} <small>мин</small></output>
+        </button>
+        {graphTimeControl && repeat && <small>Повтор {exact(range.start)}–{exact(range.end)} мин</small>}
+      </div>
+      {!graphTimeControl && ruler}
     </div>
     <div className="mt-controls">
       <div className="mt-play-group" role="group" aria-label="Пуск и пошаговый показ">
@@ -298,6 +305,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     </div>
     <EventPicker groups={eventGroups} window={window} time={time} direction={direction} duration={duration} select={seekEvent} choice={eventChoice} />
     {expanded && <div className="mt-details" id={detailsId}>
+      {graphTimeControl && <div className="mt-lesson-ruler"><strong>Шкала урока · {exact(window.start)}–{exact(window.end)} мин</strong>{ruler}</div>}
       <div className="mt-inputs">
         <form onSubmit={e => applyInput(e, () => seek(getMinute(jumpText)), 'Введите время от 0 до ' + exact(duration) + ' мин. Можно использовать дробь.')}>
           <label>Точное время, мин<input id={detailsId + '-jump'} type="text" value={jumpText} onChange={e => setJumpText(e.target.value)} /></label><button>Перейти</button>
@@ -306,7 +314,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
           <label>Шаг, мин<input type="text" value={stepText} onChange={e => setStepDraft(e.target.value)} /></label><button>Задать шаг</button>
           {customStep && <button type="button" onClick={() => {setCustomStep(undefined); setStepDraft(undefined)}}>Автошаг</button>}
         </form>
-        <label className="mt-zoom">Масштаб<select value={zoom} onChange={e => changeZoom(Number(e.target.value))}>
+        <label className="mt-zoom">{graphTimeControl ? 'Масштаб шкалы урока' : 'Масштаб'}<select value={zoom} onChange={e => changeZoom(Number(e.target.value))}>
           {[1, 2, 4, 8, 16].map(z => <option value={z} key={z}>{z === 1 ? 'Вся шкала' : '×' + z}</option>)}</select></label>
       </div>
       <form onSubmit={e => applyInput(e, setIntervalRepeat, 'Начало повтора должно быть раньше конца, оба момента — в пределах шкалы.')}>

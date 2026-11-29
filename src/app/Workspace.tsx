@@ -3,7 +3,7 @@ import { isAccumulation, isCyclic, type Lesson, type Observation, type WorkRun }
 import { workRunChoices, workRunLabel } from '../content/workComparisonText'
 import { CustomQuestionPrompt, Statement } from './Statement'
 import { GivenMotionFigures, hasGivenMotionGraph } from '../graphAuthoring/GivenMotionFigures'
-import type { Axes } from '../graphAuthoring/GraphPaper'
+import { GraphTimeControl } from '../graphAuthoring/GraphTimeControl'
 import { generateStatementQuestion } from '../content/statement'
 import { resolveStatement } from '../content/statementBindings'
 import { isMeasuredTrain } from '../domain/train'
@@ -64,14 +64,9 @@ function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}
   return <Views {...props} frame={frame} playing={frame.playing}/>
 }
 
-function ProjectedGraphCursor({store, axis, proofMoment}: {store:Store; axis:Axes; proofMoment?: ProofMoment}) {
-  const {time} = useSyncExternalStore(store.subscribe, store.get, store.get)
-  if (time.cmp(axis.time.min) < 0 || time.cmp(axis.time.max) > 0) return null
-  const x = axis.x(time)
-  return <g data-proof-time={proofMoment && time.cmp(proofMoment.minutes) === 0 ? proofMoment.minutes : undefined}>
-    <line className="wb-graph-cursor" x1={x} x2={x} y1={axis.top} y2={axis.bottom}/>
-    <path d={`M${x-6} ${axis.top-8}h12l-6 8Z`} fill="var(--terra)"/>
-  </g>
+function ProjectedGraphCursor({store,...props}: Omit<ComponentProps<typeof GraphTimeControl>, 'time'|'playing'> & {store:Store}) {
+  const {time,playing} = useSyncExternalStore(store.subscribe,store.get,store.get)
+  return <GraphTimeControl {...props} time={time} playing={playing}/>
 }
 
 export function Workspace({doc, paused, editActor, editStatement, openVariants, editValues, editSource, changeNotes, changeObservations, changeLesson, notify}: {
@@ -368,7 +363,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       </div>
   const controlsFirst = isCyclic(lesson.scene.environment) && (transportLayout === 'phone' ||
     (transportLayout === 'shortDesktop' && pane === 'statement' && !expanded && !reading))
-  const transport = <div key="transport" className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}
+  const transport = <div key="transport" className="wb-transport" hidden={editing}><Timeline graphTimeControl={graphOnStage} {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}
     stageOrigin={event => statedEventIds.has(event.id) ? 'Из условия' : trial ? 'Пробная сцена' : 'По расчёту'}
     proofMoments={timelineMoments} onMoment={replayProof}
     eventChoice={canShowMoments && <><label className="mt-event-choice"><input type="checkbox" checked={showMoments}
@@ -378,7 +373,9 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const picture = <Fragment key="picture">
     {graphOnStage ? <div className="wb-projected-graph">
       {graphPrompt && <p className="wb-graph-question">{graphPrompt}</p>}
-      <GivenMotionFigures lesson={lesson} cursor={axis => <ProjectedGraphCursor axis={axis} store={store} proofMoment={sceneMoment}/>}/>
+      <GivenMotionFigures lesson={lesson} cursor={(axis, intervals, name) => <ProjectedGraphCursor axis={axis} store={store}
+        intervals={intervals} name={name} duration={simulation.duration} cueTime={sceneMoment?.minutes}
+        seek={seek} step={(direction,bounds) => timeline.current?.stepBy(direction,bounds)}/>}/>
     </div> : shown && <>
       {trial && <IllustrationNotice lesson={lesson} simulation={simulation}/>}
       <SceneFrame projected={expanded} departures={display.departures} givens={givens} relative={relative} proofMoment={sceneMoment} lesson={display.lesson} simulation={simulation} store={store} schematic={stageView === 'schematic'} onSelectActor={editActor}
