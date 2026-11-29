@@ -1,6 +1,6 @@
 import { useMemo, useRef, type KeyboardEvent, type Ref } from 'react'
 import { q } from '../domain/rational'
-import type { ProofMoment } from '../solver/evidence'
+import { proofMoments, type ProofMoment } from '../solver/evidence'
 import { exact } from '../timeline/labels'
 import { DisplayPreferencesButton } from '../display/DisplayPreferences'
 import { AuthoredTextNotice, type Automatic, type ProofMethod } from './Notebook'
@@ -50,11 +50,7 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
   const guided = method === 'steps'
   const check = result.status !== 'solved' && result.status !== 'unreachable'
   const showAnswer = !guided || answerVisible || check
-  const moments = new Map<string,ProofMoment>()
-  for (const entry of steps) {
-    if (entry.moment && !moments.has(momentKey(entry.moment))) moments.set(momentKey(entry.moment), entry.moment)
-  }
-  if (result.moment) moments.set(momentKey(result.moment), result.moment)
+  const moments = proofMoments(result)
   function showStep(index: number) {
     read({step:index,method:'steps'})
     requestAnimationFrame(() => {
@@ -120,8 +116,8 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
       <div className="cp-actions">
         {guided && !check && <button type="button" className="cp-hide-answer" aria-expanded={answerVisible}
           onClick={() => read({answerVisible:!answerVisible})}>{answerVisible ? 'Скрыть ответ' : 'Показать ответ'}</button>}
-        {method === 'whole' && moments.size > 0 && onSeekMoment && <div className="cp-moments" role="group" aria-label="Показать на сцене">
-          <span>Показать на сцене</span>{Array.from(moments.values(), moment => <SceneCue key={momentKey(moment)} moment={moment} show={onSeekMoment} compact/>)}
+        {method === 'whole' && moments.length > 0 && onSeekMoment && <div className="cp-moments" role="group" aria-label="Показать на сцене">
+          <span>Показать на сцене</span>{moments.map(moment => <SceneCue key={momentKey(moment)} moment={moment} show={onSeekMoment} compact/>)}
         </div>}
         <button type="button" className="cp-notes" onClick={onNotes}><Icon name="notes" size={17}/>Своё решение</button>
       </div>
