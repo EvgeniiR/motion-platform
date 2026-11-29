@@ -1,5 +1,5 @@
-.wb-statement-heading { flex-wrap: wrap; }
 .wb-statement-heading-actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.wb-statement-heading-actions .wb-icon:first-child { margin-right: 0; }
 
 .source-lesson-print {
   position: fixed;

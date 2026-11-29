@@ -24,10 +24,10 @@ export function Statement({doc, edit, variants}: {
     }
   }
   return <div className="wb-pane-body">
-    <div className="wb-pane-title wb-statement-heading">
+    <div className="wb-pane-title">
       <h2>Условие задачи</h2>
       <div className="wb-statement-heading-actions">
-        <PrintLessonButton subject={doc}/>
+        <PrintLessonButton subject={doc} compact/>
         <button type="button" className="wb-icon" aria-label="Редактировать условие" onClick={edit}><Icon name="edit"/></button>
       </div>
     </div>

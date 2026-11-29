@@ -12,6 +12,7 @@ const paths = {
   landscape: 'M3 17l5-7 4 5 3-4 6 8H3z M16 5h.01',
   diagram: 'M3 17h18M6 14v6m6-6v6m6-6v6 M5 7h14m-3-3 3 3-3 3',
   statement: 'M5 3h11l3 3v15H5z M8 9h8M8 13h8M8 17h5',
+  print: 'M6 7V3h12v4 M6 17H3V7h18v10h-3 M6 13h12v8H6z M17 10h1',
   graph: 'M3 3v17h18M6 15l4-6 4 3 6-8',
   table: 'M3 4h18v16H3z M3 9h18M3 14h18M10 4v16',
   notes: 'M3 20l4-1L20 6l-3-3L4 16z M14 6l4 4',
