@@ -7,12 +7,12 @@ import { normalizedSearchText, searchTerms } from './search';
 
 const byLabel = new Intl.Collator('ru-RU', { numeric: true });
 
-export default function BankCatalog({ problems, catalog, hidden, preview, onRelated, onFilter }: {
+export default function BankCatalog({ problems, catalog, hidden, preview, onPreview, onFilter }: {
   problems: readonly BankProblem[];
   catalog: readonly Lesson[];
   hidden: boolean;
   preview?: ReactNode;
-  onRelated: (lesson: Lesson, card: HTMLButtonElement) => void;
+  onPreview: (lesson: Lesson, card: HTMLButtonElement) => void;
   onFilter: () => void;
 }) {
   const [query, setQuery] = useState('');
@@ -94,7 +94,8 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onRela
     <div ref={listing} className="lesson-library__listing">
       {results.length > 0 && <ul className="lesson-library__bank-cards" aria-label="Ссылки на задания из банков">
         {results.map(({ problem }) => {
-          const related = problem.relatedLessonId && byId.get(problem.relatedLessonId);
+          const exact = problem.exactLessonId ? byId.get(problem.exactLessonId) : undefined;
+          const represented = exact ?? (problem.relatedLessonId ? byId.get(problem.relatedLessonId) : undefined);
           return <li key={problem.id}>
             <a className="lesson-library__bank-link" href={problem.url} target="_blank" rel="noreferrer">
               <span className="lesson-library__card-title">{problem.title}</span>
@@ -103,9 +104,11 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onRela
               </span>
               <span className="lesson-library__bank-action">На сайт источника <span aria-hidden="true">↗</span></span>
             </a>
-            {related && <div className="lesson-library__bank-related">
-              <button type="button" className="wb-secondary" onClick={event => onRelated(related, event.currentTarget)}>Похожая задача</button>
-              <p>В сцене свои числовые данные.</p>
+            {represented && <div className="lesson-library__bank-related">
+              <button type="button" className="wb-secondary" onClick={event => onPreview(represented, event.currentTarget)}>
+                {exact ? 'Разобрать в песочнице' : 'Похожая задача'}
+              </button>
+              <p>{exact ? 'В сцене исходные числовые данные.' : 'В сцене свои числовые данные.'}</p>
             </div>}
           </li>;
         })}

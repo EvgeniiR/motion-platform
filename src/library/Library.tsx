@@ -204,7 +204,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     setPreview({ id: lesson.id, doc: builtinDocument(lesson) });
   }
 
-  function inspectRelatedLesson(lesson: Lesson, card: HTMLButtonElement) {
+  function inspectBankLesson(lesson: Lesson, card: HTMLButtonElement) {
     lastCard.current = card;
     setOpenError(undefined);
     inspectReadyLesson(lesson);
@@ -309,11 +309,16 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
 
   const builtIn = collection === 'built-in';
   const previewMetadata = builtIn && indexedPreview ? taskbookMetadataFor(indexedPreview.id) : undefined;
+  const previewSource = previewMetadata?.origin === 'source-model' ? 'Модель с данными источника'
+    : previewMetadata ? 'Практика к ЕГЭ' : builtIn ? 'Готовая задача' : undefined;
   const selectedFilters = Boolean(query || topic || environment || difficulty);
   const cards = builtIn
     ? ready.map(({ lesson, topics, metadata }) => ({
       id: lesson.id, title: lesson.title, lesson,
-      detail: [environmentLabels[lesson.scene.environment], metadata?.difficulty].filter(Boolean).join(' · '),
+      detail: [
+        environmentLabels[lesson.scene.environment], metadata?.difficulty,
+        metadata?.origin === 'source-model' && 'Модель с данными источника',
+      ].filter(Boolean).join(' · '),
       topic: metadata?.family ?? topics.find(item => item.id === topic)?.label ?? topics[0]?.label,
     }))
     : listing.lessons.map(({ id, title, updated, environment }) => ({
@@ -337,7 +342,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
             </button>
           )}
           <p className="lesson-library__preview-topic">
-            {previewMetadata ? 'Практика к ЕГЭ · ' : builtIn ? 'Готовая задача · ' : ''}
+            {previewSource && previewSource + ' · '}
             {environmentLabels[preview.doc.lesson.scene.environment]}{filePreview && ' · Из файла'}
             {previewMetadata?.difficulty && ' · ' + previewMetadata.difficulty}
           </p>
@@ -424,7 +429,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       )}
       {open && bankProblems.length > 0 && (
         <BankCatalog problems={bankProblems} catalog={catalog} hidden={!showBank}
-          preview={showBank ? localPreview : undefined} onFilter={resetPreview} onRelated={inspectRelatedLesson} />
+          preview={showBank ? localPreview : undefined} onFilter={resetPreview} onPreview={inspectBankLesson} />
       )}
       {open && showLocal && (
       <div className={builtIn ? 'lesson-library__body lesson-library__body--ready' : 'lesson-library__body'} data-preview={Boolean(preview)}>

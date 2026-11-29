@@ -389,8 +389,10 @@ taskbook includes ready lessons, links to external preparation banks and teacher
 Ready tasks are indexed in the browser by title, statement, environment and curated mathematical
 topics. A lesson can appear under several topics. Practice previews identify the platform's
 authored tasks and link to related source material. The external bank section indexes titles,
-topics, environments and publisher data. Its links open the source in a separate tab. A verified
-model relation can lead to the preview of an authored lesson using its own givens. Teachers'
+topics, environments and publisher data. Its links open the source in a separate tab. A bank
+record can preview a verified model using the publisher's original givens or a related practice
+lesson using its own givens. The source label appears on the canonical model preview. Saved
+device and teacher-published versions use their own preview metadata. Teachers'
 tasks use the public catalogue on an enabled host. Personal
 tasks switch between device saves and the account panel, and the publications section manages
 the signed-in teacher's links and listings. Ready tasks can be narrowed by mathematical topic and environment at the same time, alongside

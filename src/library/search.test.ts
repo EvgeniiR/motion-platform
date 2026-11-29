@@ -40,7 +40,7 @@ it('combines separate environment and mathematical filters with words from the d
   const source = { url: 'https://example.org/problem', label: 'Источник №42' };
   const enriched = indexReadyTasks(catalog, {
     metadataFor: id => id === 'river-raft-meeting' ? {
-      family: 'Путь по реке', source, attribution: 'По мотивам', difficulty: 'Профильный',
+      family: 'Путь по реке', source, attribution: 'По мотивам', origin: 'authored', difficulty: 'Профильный',
     } : undefined,
     documentFor: lesson => ({
       lesson, version: 2, notes: [],

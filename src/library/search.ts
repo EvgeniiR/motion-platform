@@ -11,6 +11,7 @@ export interface PracticeMetadata {
   family: string;
   source: { url: string; label: string };
   attribution: string;
+  origin: 'authored' | 'source-model';
   difficulty?: PracticeDifficulty;
 }
 
@@ -43,7 +44,7 @@ export function indexReadyTasks(catalog: readonly Lesson[], { documentFor, metad
       resolveStatement(documentFor?.(lesson) ?? { lesson }).text,
       ...topics.map(topic => topic.label),
     ];
-    if (metadata) text.push('Практика к ЕГЭ', metadata.family, metadata.difficulty ?? '', metadata.source.label);
+    if (metadata) text.push(metadata.attribution, metadata.family, metadata.difficulty ?? '', metadata.source.label);
     return { lesson, text: normalizedSearchText(text.join(' ')), topics, metadata };
   });
 }
