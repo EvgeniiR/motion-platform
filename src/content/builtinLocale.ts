@@ -28,15 +28,15 @@ export function displayBuiltinTitle(id: string, title: string): string {
   return classroomTitlesEnglish[id] ?? translatedRecord(id)?.title ?? title
 }
 
-/** The stored name identifies a whole trial. A teacher's renamed group keeps its exact name. */
+/** The stored name identifies a whole trial. An original member anchors a catalog group even after others join. */
 function trialCaptions(lesson: Lesson, original: Lesson): Map<string, string> {
   const captions = new Map<string, string>()
   for (const actor of lesson.scene.actors) {
     const name = actor.trialId
     if (name === undefined) continue
     const owner = original.scene.actors.find(row => row.id === actor.id)
-    if (owner?.trialId !== name) captions.set(name, name)
-    else if (!captions.has(name)) captions.set(name, translatedLabel(name))
+    if (owner?.trialId === name) captions.set(name, translatedLabel(name))
+    else if (!captions.has(name)) captions.set(name, name)
   }
   const used = new Set([...captions].filter(([name, caption]) => name === caption).map(([name]) => name))
   for (const [name, caption] of captions) {

@@ -120,8 +120,10 @@ describe('viewer wording for built-in documents', () => {
       detached.lesson.scene.actors.map(a => a.trialId))
     added.trialId = dayOne.trialId!
     expect(documentForIndependentCopy(doc).lesson.scene.actors.map(a => a.trialId)).toEqual([
-      'Первый день', 'План', 'Первый день', 'Day one (2)',
+      'Day one', 'План', 'Day one', 'Day one (2)',
     ])
+    doc.lesson.scene.actors.shift()
+    expect(documentForIndependentCopy(doc).lesson.scene.actors[1].trialId).toBe('Первый день')
     doc.lesson.id = 'private'
     expect(documentForIndependentCopy(doc)).toBe(doc)
   }))
