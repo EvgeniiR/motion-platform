@@ -41,6 +41,17 @@ describe('set up river equalities from the voyage and stated quantities', () => 
     expect(step?.body).not.toContain('900')
   })
 
+  it('chooses separate symbols and shows the converted current in a renamed seasonal problem', () => {
+    const source = lesson('exercise-seasonal-current')
+    const current = source.parameters.find(p => p.id === 'x')!
+    current.label = 'v'
+    current.unit = 'm/min'
+    const step = withAppLocale('en', () => setup(source))
+    expect(step?.body).toContain('Let u be the boat’s constant still-water speed')
+    expect(step?.body).toContain('Measure both in km/h')
+    expect(step?.body).toContain('the current speed is 0.06·v')
+  })
+
   it('returns the two directed speeds in the relation’s rate units', () => {
     const source = lesson('exercise-river-time-current')
     source.parameters.find(p => p.id === 'x')!.unit = 'm/min'
