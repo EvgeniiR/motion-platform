@@ -1,6 +1,6 @@
 import { appLocale } from '../i18n/locale';
 import { tr } from '../i18n/messages';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { environmentLabels } from '../app/labels';
 import type { CatalogBankProblem } from '../content/taskbookMetadata';
 import type { Environment, Lesson } from '../domain/model';
@@ -14,12 +14,41 @@ function filterOptions(problems: readonly CatalogBankProblem[], field: 'family' 
   return [...labels].sort((left, right) => collator.compare(left[1], right[1]));
 }
 
+function BankCard({ problem, exact, onPreview }: {
+  problem: CatalogBankProblem;
+  exact?: Lesson;
+  onPreview: (lesson: Lesson, card: HTMLButtonElement) => void;
+}) {
+  const id = useId();
+  const name = `${id}-open ${id}-title`;
+  const body = <>
+    <span className="lesson-library__card-title" id={`${id}-title`}>{problem.title}</span>
+    <span className="lesson-library__card-detail">
+      {problem.publisher} · {problem.level}<span>{environmentLabels[problem.environment]} · {problem.family}</span>
+    </span>
+    <span className="lesson-library__bank-action">
+      <span id={`${id}-open`}>{tr('Открыть задачу', 'Open problem')}</span> <span aria-hidden="true">{exact ? '→' : '↗'}</span>
+    </span>
+  </>;
+  return <li>
+    {exact ? <button className="lesson-library__bank-open" type="button" aria-labelledby={name}
+      onClick={event => onPreview(exact, event.currentTarget)}>{body}</button>
+      : <a className="lesson-library__bank-open" href={problem.url} target="_blank" rel="noopener noreferrer"
+        aria-labelledby={name} aria-describedby={`${id}-destination`}>
+        {body}
+        <span className="lesson-library__bank-destination" id={`${id}-destination`}>
+          {tr('На сайте источника, в новой вкладке', 'On the publisher’s site, in a new tab')}
+        </span>
+      </a>}
+  </li>;
+}
+
 export default function BankCatalog({ problems, catalog, hidden, preview, onPreview, onFilter }: {
   problems: readonly CatalogBankProblem[];
   catalog: readonly Lesson[];
   hidden: boolean;
   preview?: ReactNode;
-  onPreview: (lesson: Lesson, card: HTMLButtonElement, comparedSourceId?: string) => void;
+  onPreview: (lesson: Lesson, card: HTMLButtonElement) => void;
   onFilter: () => void;
 }) {
   const [query, setQuery] = useState('');
@@ -55,7 +84,7 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
   return <section className="lesson-library__body lesson-library__body--ready" aria-label={tr('ФИПИ и «Решу ЕГЭ»', 'FIPI and Reshu EGE')}
     data-preview={Boolean(preview)} hidden={hidden}>
     <CatalogToolbar count={results.length} extraControl={publishers.length > 1}
-      description={tr('По ссылке открывается оригинал. Если к задаче есть модель, в ней сохранены исходные данные и вопрос. Похожие задачи предназначены для тренировки.', 'Follow the link to read the original problem. Where available, its model uses the original givens and question. Related problems are for extra practice.')}
+      description={tr('Если есть модель, задача откроется здесь. Ссылка ↗ откроет задачу на сайте источника.', 'If a model is available, the problem opens here. A link marked ↗ opens the problem on the publisher’s website.')}
       onReset={filtered ? () => {
         search.current?.focus();
         setQuery('');
@@ -102,25 +131,8 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
     </CatalogToolbar>
     <div ref={listing} className="lesson-library__listing">
       {results.length > 0 && <ul className="lesson-library__bank-cards" aria-label={tr('Задачи ФИПИ и «Решу ЕГЭ»', 'FIPI and Reshu EGE problems')}>
-        {results.map(({ problem }) => {
-          const exact = problem.exactLessonId ? byId.get(problem.exactLessonId) : undefined;
-          const represented = exact ?? (problem.relatedLessonId ? byId.get(problem.relatedLessonId) : undefined);
-          return <li key={problem.id}>
-            <a className="lesson-library__bank-link" href={problem.url} target="_blank" rel="noreferrer">
-              <span className="lesson-library__card-title">{problem.title}</span>
-              <span className="lesson-library__card-detail">
-                {problem.publisher} · {problem.level}<span>{environmentLabels[problem.environment]} · {problem.family}</span>
-              </span>
-              <span className="lesson-library__bank-action">{tr('Открыть оригинал', 'Open original problem')} <span aria-hidden="true">↗</span></span>
-            </a>
-            {represented && <div className="lesson-library__bank-related">
-              <button type="button" className="wb-secondary"
-                onClick={event => onPreview(represented, event.currentTarget, exact ? undefined : problem.id)}>
-                {exact ? tr('Разобрать эту задачу', 'Explore this problem') : tr('Открыть похожую задачу', 'Open related practice problem')}
-              </button>
-            </div>}
-          </li>;
-        })}
+        {results.map(({ problem }) => <BankCard key={problem.id} problem={problem}
+          exact={problem.exactLessonId ? byId.get(problem.exactLessonId) : undefined} onPreview={onPreview} />)}
       </ul>}
     </div>
     {preview}

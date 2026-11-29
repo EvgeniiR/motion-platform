@@ -50,7 +50,7 @@ interface LibraryProps {
 }
 
 type LibraryPreview =
-  | { id: string; doc: LessonDocument; installed?: string; comparedSourceId?: string; workspace?: AccountDeviceWorkspace }
+  | { id: string; doc: LessonDocument; installed?: string; workspace?: AccountDeviceWorkspace }
   | { fromFile: true; doc: LessonDocument };
 
 interface LibraryListing {
@@ -224,15 +224,15 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     setDifficulty('');
   }
 
-  function inspectReadyLesson(lesson: Lesson, comparedSourceId?: string) {
+  function inspectReadyLesson(lesson: Lesson) {
     setPreviewError(undefined);
-    setPreview({ id: lesson.id, doc: builtinDocument(lesson), comparedSourceId });
+    setPreview({ id: lesson.id, doc: builtinDocument(lesson) });
   }
 
-  function inspectBankLesson(lesson: Lesson, card: HTMLButtonElement, comparedSourceId?: string) {
+  function inspectBankLesson(lesson: Lesson, card: HTMLButtonElement) {
     lastCard.current = card;
     setOpenError(undefined);
-    inspectReadyLesson(lesson, comparedSourceId);
+    inspectReadyLesson(lesson);
   }
 
   function changeSection(next: Section) {
@@ -336,8 +336,6 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
 
   const builtIn = collection === 'built-in';
   const previewMetadata = builtIn && indexedPreview ? taskbookMetadataFor(indexedPreview.id) : undefined;
-  const comparedSource = indexedPreview?.comparedSourceId
-    ? bankProblems.find(problem => problem.id === indexedPreview.comparedSourceId) : undefined;
   const previewSource = builtIn && !previewMetadata ? tr('Готовая задача', 'Ready-to-use problem') : undefined;
   const selectedFilters = Boolean(query || topic || environment || difficulty);
   const dateFormat = new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeStyle: 'short' });
@@ -382,15 +380,9 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       <div className="lesson-library__preview-reading" role="group" ref={detailPane} tabIndex={0} aria-label={tr('Условие и материалы урока', 'Problem and lesson materials')}>
         {indexedPreview?.installed && <p className="lesson-file-status" role="status">{indexedPreview.installed}</p>}
         <StatementPreview subject={preview.doc} className="lesson-library__statement" showAuthoredNotice={!previewMetadata} />
-        {comparedSource && <p className="lesson-library__attribution">
-          {tr('Это отдельная задача для тренировки. У неё свои данные и вопрос.', 'This is a separate practice problem with its own givens and question.')}{' '}
-          <a href={comparedSource.url} target="_blank" rel="noreferrer">{tr('Открыть исходную задачу', 'Open original problem')}</a>
-        </p>}
         {previewMetadata && <p className="lesson-library__attribution">
-          {previewMetadata.attribution}
-          {!comparedSource && <> <span aria-hidden="true">·</span>{' '}
-            <a href={previewMetadata.source.url} target="_blank" rel="noreferrer">{previewMetadata.source.label}</a>
-          </>}
+          {previewMetadata.attribution} <span aria-hidden="true">·</span>{' '}
+          <a href={previewMetadata.source.url} target="_blank" rel="noreferrer">{previewMetadata.source.label}</a>
         </p>}
         {preview.doc.notes.length > 0 && (
           <p className="lesson-library__preview-notes">

@@ -1,98 +1,128 @@
-import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { displayBuiltinTitle } from '../src/content/builtinLocale';
 import { catalog } from '../src/content/catalog';
 import { bankProblems } from '../src/content/taskbook/bank';
-import { fipiExamples } from '../src/content/taskbook/fipi';
+import { bankEnglish } from '../src/content/taskbook/bank.en';
+import { withAppLocale } from '../src/i18n/locale';
 
-const sourceModelIds = new Set(fipiExamples.map(example => example.id));
+const exactSource = bankProblems.find(problem => problem.id === 'fipi-mr2026-basic-20.3')!;
+const relatedSource = bankProblems.find(problem => problem.id === 'reshu-profile-26578')!;
+const sourceOnly = bankProblems.find(problem => problem.id === 'reshu-basic-506397')!;
+const qa = process.env.MOTION_QA_DIR;
+const copy = {
+  ru: {
+    library: 'Библиотека', bank: 'ФИПИ и «Решу ЕГЭ»', ready: 'Готовые задачи',
+    listing: 'Задачи ФИПИ и «Решу ЕГЭ»', open: 'Открыть задачу', openLesson: 'Открыть урок',
+    preview: 'Предпросмотр урока', back: 'К списку', external: /На сайте источника, в новой вкладке/,
+  },
+  en: {
+    library: 'Library', bank: 'FIPI and Reshu EGE', ready: 'Ready-to-use problems',
+    listing: 'FIPI and Reshu EGE problems', open: 'Open problem', openLesson: 'Open lesson',
+    preview: 'Lesson preview', back: 'Back to list', external: /On the publisher’s site, in a new tab/,
+  },
+};
+
+async function openBank(page: Page, lang: keyof typeof copy) {
+  const words = copy[lang];
+  await page.goto(`/motion/?lang=${lang}`);
+  await page.getByRole('button', { name: words.library, exact: true }).click();
+  const library = page.getByRole('dialog', { name: words.library });
+  const bankTab = library.getByRole('button', { name: words.bank, exact: true });
+  await bankTab.click();
+  const bank = library.getByRole('region', { name: words.bank, exact: true });
+  const listing = bank.getByRole('list', { name: words.listing, exact: true });
+  return { library, bankTab, bank, listing, search: bank.getByRole('searchbox') };
+}
+
+async function capture(page: Page, name: string) {
+  if (qa) await page.screenshot({ path: join(qa, name + '.png'), animations: 'disabled' });
+}
 
 test('bank filters identify outside sources and keep their search when browsing ready lessons', async ({ page }) => {
-  await page.goto('/motion/');
-  await page.getByRole('button', { name: 'Библиотека', exact: true }).click();
-  const library = page.getByRole('dialog', { name: 'Библиотека' });
-  const bankTab = library.getByRole('button', { name: 'Задания из банков', exact: true });
-  const readyTab = library.getByRole('button', { name: 'Готовые задачи', exact: true });
-  await bankTab.click();
-  const bank = library.getByRole('region', { name: 'Задания из банков', exact: true });
-  const listing = bank.getByRole('list', { name: 'Ссылки на задания из банков' });
+  const { library, bankTab, bank, listing, search } = await openBank(page, 'ru');
   await expect(listing.getByRole('listitem')).toHaveCount(bankProblems.length);
-  const sample = bankProblems.find(problem => problem.publisher === 'ФИПИ')!;
-  await bank.getByRole('combobox', { name: 'Источник' }).selectOption(sample.publisher);
-  await bank.getByRole('combobox', { name: 'Среда' }).selectOption(sample.environment);
-  const search = bank.getByRole('searchbox');
-  await search.fill(sample.title);
+  await bank.getByRole('combobox', { name: 'Источник' }).selectOption(sourceOnly.publisher);
+  await bank.getByRole('combobox', { name: 'Среда' }).selectOption(sourceOnly.environment);
+  await search.fill(sourceOnly.title);
+  await expect(bank.getByRole('status')).toHaveText('1 задача');
   const source = listing.getByRole('link');
   await expect(source).toHaveCount(1);
-  await expect(source).toContainText(sample.publisher);
-  await expect(source).toContainText(sample.level);
-  await expect(source).toHaveAttribute('href', sample.url);
-  await expect(source).toHaveAttribute('target', '_blank');
+  await expect(source).toContainText(sourceOnly.publisher);
+  await expect(source).toContainText(sourceOnly.level);
+  await expect(source).toHaveAttribute('href', sourceOnly.url);
   expect(await source.evaluate(link => {
     const title = link.querySelector('.lesson-library__card-title')?.getBoundingClientRect();
     const detail = link.querySelector('.lesson-library__card-detail')?.getBoundingClientRect();
     return title && detail && title.bottom <= detail.top;
   })).toBe(true);
-  await expect(bank.getByRole('button', { name: 'Открыть урок', exact: true })).toHaveCount(0);
-  await readyTab.click();
+  await library.getByRole('button', { name: copy.ru.ready, exact: true }).click();
   await expect(bank).toBeHidden();
   await bankTab.click();
-  await expect(search).toHaveValue(sample.title);
+  await expect(search).toHaveValue(sourceOnly.title);
   await expect(source).toHaveCount(1);
 });
 
-test('a narrow bank result can preview a related authored lesson and return to the same result', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const sample = bankProblems.find(problem => problem.relatedLessonId && !sourceModelIds.has(problem.id))!;
-  const relatedLesson = catalog.find(lesson => lesson.id === sample.relatedLessonId)!;
-  await page.goto('/motion/');
-  await page.getByRole('button', { name: 'Библиотека', exact: true }).click();
-  const library = page.getByRole('dialog', { name: 'Библиотека' });
-  await library.getByRole('button', { name: 'Задания из банков', exact: true }).click();
-  const bank = library.getByRole('region', { name: 'Задания из банков', exact: true });
-  const search = bank.getByRole('searchbox');
-  await search.fill(sample.title);
-  await expect(bank.getByText(/свои числовые данные/)).toHaveCount(0);
-  const related = bank.getByRole('button', { name: 'Похожая задача' });
-  await related.click();
-  const preview = bank.getByRole('region', { name: 'Предпросмотр урока' });
-  await expect(preview.getByRole('heading', { name: relatedLesson.title })).toBeFocused();
-  await expect(preview.getByRole('button', { name: 'Открыть урок', exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(preview).toContainText('В похожей задаче свои числовые данные.');
-  await expect(preview.getByRole('link', { name: 'Условие из банка' })).toHaveAttribute('href', sample.url);
-  await preview.getByRole('button', { name: 'К списку' }).click();
-  await expect(search).toHaveValue(sample.title);
-  await expect(related).toBeFocused();
-});
+for (const lang of ['ru', 'en'] as const) {
+  for (const width of [390, 1280]) {
+    test(`${lang} bank cards open the exact task with one action at ${width}px`, async ({ page, context }) => {
+      const words = copy[lang];
+      await page.setViewportSize({ width, height: 844 });
+      const { library, bank, listing, search } = await openBank(page, lang);
+      const sourceLesson = catalog.find(lesson => lesson.id === exactSource.id)!;
+      const expectedTitle = withAppLocale(lang, () => displayBuiltinTitle(sourceLesson.id, sourceLesson.title));
+      await search.fill('20.3');
+      const exact = listing.getByRole('listitem');
+      await expect(exact).toHaveCount(1);
+      const exactTitle = lang === 'ru' ? exactSource.title : bankEnglish[exactSource.id].title;
+      const action = exact.getByRole('button', { name: `${words.open} ${exactTitle}`, exact: true });
+      await expect(action).toBeVisible();
+      await expect(exact.getByRole('button')).toHaveCount(1);
+      await expect(exact.getByRole('link')).toHaveCount(0);
+      await capture(page, `${lang}-bank-exact-card-${width}`);
+      await action.focus();
+      await action.press('Enter');
+      const preview = bank.getByRole('region', { name: words.preview, exact: true });
+      await expect(preview.getByRole('heading', { name: expectedTitle, exact: true })).toBeFocused();
+      for (const given of ['320', '170']) await expect(preview.locator('.lesson-library__statement')).toContainText(given);
+      await expect(preview.locator('.lesson-library__attribution').getByRole('link')).toHaveAttribute('href', exactSource.url);
+      await expect(preview.getByRole('button', { name: words.openLesson, exact: true })).toBeInViewport({ ratio: 1 });
+      await capture(page, `${lang}-bank-exact-preview-${width}`);
+      await preview.getByRole('button', { name: words.back, exact: true }).click();
+      await expect(search).toHaveValue('20.3');
+      await expect(action).toBeFocused();
 
+      expect(relatedSource.relatedLessonId).toBeTruthy();
+      expect(sourceOnly.relatedLessonId).toBeUndefined();
+      for (const [kind, problem] of [['related', relatedSource], ['source-only', sourceOnly]] as const) {
+        const title = lang === 'ru' ? problem.title : bankEnglish[problem.id].title;
+        await search.fill(title);
+        const card = listing.getByRole('listitem');
+        await expect(card).toHaveCount(1);
+        await expect(card.getByRole('button')).toHaveCount(0);
+        await expect(card.getByRole('link')).toHaveCount(1);
+        const link = card.getByRole('link', { name: `${words.open} ${title}`, exact: true });
+        await expect(link).toHaveAccessibleDescription(words.external);
+        await expect(link).toHaveAttribute('href', problem.url);
+        await expect(link).toHaveAttribute('target', '_blank');
+        await capture(page, `${lang}-bank-${kind}-${width}`);
+        await context.route(problem.url, route => route.fulfill({ contentType: 'text/plain', body: 'Publisher fixture' }));
+        await link.focus();
+        const [popup] = await Promise.all([page.waitForEvent('popup'), link.press('Enter')]);
+        await expect(popup.locator('body')).toHaveText('Publisher fixture');
+        expect(popup.url()).toBe(problem.url);
+        expect(await popup.evaluate(() => window.opener)).toBeNull();
+        await popup.close();
+        await expect(preview).toHaveCount(0);
+        await expect(library).toBeVisible();
+        await expect(search).toHaveValue(title);
+      }
 
-test('a verified source scene retains its original numbers and still links to its publisher', async ({ page }) => {
-  const sample = bankProblems.find(problem => sourceModelIds.has(problem.id))!;
-  const sourceLesson = catalog.find(lesson => lesson.id === sample.id)!;
-  await page.goto('/motion/');
-  await page.getByRole('button', { name: 'Библиотека', exact: true }).click();
-  const library = page.getByRole('dialog', { name: 'Библиотека' });
-  await library.getByRole('button', { name: 'Задания из банков', exact: true }).click();
-  const bank = library.getByRole('region', { name: 'Задания из банков', exact: true });
-  await bank.getByRole('searchbox').fill(sample.title);
-  await expect(bank.getByRole('link', { name: /На сайт источника/ })).toHaveAttribute('href', sample.url);
-  await expect(bank.getByText(/исходные числовые данные/)).toHaveCount(0);
-  await expect(bank.getByRole('button', { name: 'Похожая задача' })).toHaveCount(0);
-  await bank.getByRole('button', { name: 'Разобрать в песочнице' }).click();
-  const preview = bank.getByRole('region', { name: 'Предпросмотр урока' });
-  await expect(preview.getByRole('heading', { name: sourceLesson.title })).toBeFocused();
-  await expect(preview).toContainText('Интерактивная модель задачи ФИПИ с исходными данными');
-  await preview.getByRole('button', { name: 'Открыть урок', exact: true }).click();
-  await expect(library).toBeHidden();
-  await expect(page.getByRole('heading', { name: sourceLesson.title, exact: true })).toBeVisible();
-
-  await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
-  const save = page.getByRole('dialog', { name: 'Сохранить урок', exact: true });
-  const title = 'Личная версия примера ФИПИ';
-  await save.getByRole('textbox', { name: 'Название версии' }).fill(title);
-  await save.getByRole('button', { name: 'Сохранить версию', exact: true }).click();
-  await page.getByRole('button', { name: 'Библиотека', exact: true }).click();
-  await library.getByRole('button', { name: 'Мои задачи', exact: true }).click();
-  await library.getByRole('button', { name: title, exact: true }).click();
-  const privatePreview = library.getByRole('region', { name: 'Предпросмотр урока' });
-  await expect(privatePreview.getByRole('heading', { name: title, exact: true })).toBeVisible();
-  await expect(privatePreview).not.toContainText('Модель с данными источника');
-});
+      await search.fill('20.3');
+      await action.click();
+      await preview.getByRole('button', { name: words.openLesson, exact: true }).click();
+      await expect(library).toBeHidden();
+      await expect(page.getByRole('heading', { name: expectedTitle, exact: true })).toBeVisible();
+    });
+  }
+}
