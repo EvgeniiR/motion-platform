@@ -130,6 +130,50 @@ test('exact landmark editing with the keyboard preserves units, notes and time t
 test.describe('whiteboard landmark drag', () => {
   test.use({ hasTouch: true })
 
+  test('route signs keep their names and open complete symbolic coordinates by touch or keyboard', async ({ page }) => {
+    await page.goto('/motion/?lesson=road-training-two-meetings')
+    await button(page, 'Открыть урок').click()
+    const landmark = (id: string) => scene(page).locator('[data-landmark-id="' + id + '"]')
+    const plans = page.getByRole('group', { name: 'Отдельные заезды' })
+    await plans.getByRole('button', { name: 'План', exact: true }).tap()
+    await expect(landmark('alternate-meeting').locator('text')).toHaveText('План · встреча')
+    await plans.getByRole('button', { name: 'Тренировка', exact: true }).tap()
+    await expect(landmark('actual-meeting').locator('text')).toHaveText('Тренировка · встреча')
+    await expect(landmark('quay').locator('text')).toHaveText('Причал · 90 км')
+
+    const edit = button(page, 'Редактировать отметки')
+    const tools = page.getByRole('form', { name: 'Перемещение отметки' })
+    const reading = tools.locator('.mp-landmark-reading')
+    await edit.tap()
+    await scene(page).getByRole('button', { name: 'Отметка План · встреча', exact: true }).press('Enter')
+    await expect(reading).toHaveText('План · встреча · (2 · («Скорость Оли на тренировке» + 1)) км')
+    await scene(page).getByRole('button', { name: 'Отметка Тренировка · встреча', exact: true }).tap()
+    await expect(reading).toHaveText('Тренировка · встреча · (3 · «Скорость Оли на тренировке») км')
+    await tools.getByRole('button', { name: 'Отмена', exact: true }).tap()
+    const disclose = page.getByRole('checkbox', { name: 'Показать вычисленные значения' })
+    await disclose.check()
+    await expect(landmark('alternate-meeting').locator('text')).toHaveText('План · встреча · 34 км')
+    await expect(landmark('actual-meeting').locator('text')).toHaveText('Тренировка · встреча · 48 км')
+    await disclose.uncheck()
+
+    const name = 'Встреча велогруппы на длинной лесной дороге у старого причала'
+    await button(page, 'Настроить сцену').click()
+    const settings = settingDialog(page)
+    await settings.getByRole('button', { name: 'Отметки', exact: true }).click()
+    await settings.getByRole('group', { name: 'Тренировка · встреча', exact: true })
+      .getByRole('textbox', { name: 'Название отметки', exact: true }).fill(name)
+    await settings.getByRole('button', { name: 'Применить', exact: true }).click()
+    await button(page, 'Вид').click()
+    await page.getByRole('radio', { name: 'Тёмная', exact: true }).check()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(landmark('actual-meeting').locator('text')).toHaveText('Встреча велогруппы на…')
+    await edit.click()
+    await scene(page).getByRole('button', { name: 'Отметка ' + name, exact: true }).click()
+    await expect(reading).toHaveText(name + ' · (3 · «Скорость Оли на тренировке») км')
+    await shot(page, 'dark-long-landmark-coordinate')
+  })
+
   for (const [device, width, height] of [['board', 1024, 768], ['phone', 390, 844]] as const) {
     test(`touch drag commits once and cancellation preserves the ${device}`, async ({ page }) => {
       await page.setViewportSize({ width, height })

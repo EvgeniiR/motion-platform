@@ -453,6 +453,9 @@ projection steady during a drag. Keyboard activation and exact value entry use t
 path, preserving the unit and identity of a referenced given. Formula and hidden sources stay
 read-only. Each validated action commits one lesson edit to the existing undo path while the
 current cursor and notebook remain in place.
+Linear route signs keep the stated coordinate or a simple symbol beside the name. For an
+undisclosed expression, the sign shows the landmark name and the landmark editor shows the
+full stated expression without substituting calculated values.
 
 Circular scenes use one centered track or dial and a shared table below it. A wide
 ring viewport places labels in the available side margins, with leaders ending at

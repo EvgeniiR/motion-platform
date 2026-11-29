@@ -189,6 +189,10 @@ function symbol(label: string): string {
   return /\s/u.test(label) ? '«' + label + '»' : label
 }
 
+export function isSimpleQuantitySymbol(label: string): boolean {
+  return /^\p{L}[₀-₉0-9]*$/u.test(label.trim())
+}
+
 function coordinateLabel(label: string): string {
   return label.replace(/[«»“”„"]/gu, '').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ru')
 }

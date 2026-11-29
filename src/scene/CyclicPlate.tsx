@@ -127,11 +127,11 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
   const marks = useMemo(() => {
     if (!relative) return lesson.scene.landmarks.map(m => {
       const value = resolveQuantity(m.at, lesson.parameters, lesson.scene.unit);
-      return {id:m.id, text:m.label+' · '+(givens?.mark(m.id) ?? measure(value)+' '+unit), angle:angle(value,simulation.extent), reference:false};
+      return {id:m.id, text:m.label+' · '+(givens?.mark(m.id)?.text ?? measure(value)+' '+unit), angle:angle(value,simulation.extent), reference:false};
     });
     const starts = (opening ? departures ?? [] : []).map(m => {
       const value = resolveQuantity(lesson.scene.actors[m.actorIndex].initial, lesson.parameters, lesson.scene.unit).mod(simulation.extent);
-      return {id:'departure-'+m.id, text:m.label+' · '+(givens?.mark(m.id) ?? measure(value)+' '+unit), angle:angle(value,simulation.extent), reference:value.cmp(0) === 0};
+      return {id:'departure-'+m.id, text:m.label+' · '+(givens?.mark(m.id)?.text ?? measure(value)+' '+unit), angle:angle(value,simulation.extent), reference:value.cmp(0) === 0};
     });
     return starts.some(m => m.reference) ? starts : [...starts, {id:'relative-origin',text:'0 '+unit,angle:0,reference:true}];
   }, [lesson,simulation,unit,relative,opening,departures,givens]);

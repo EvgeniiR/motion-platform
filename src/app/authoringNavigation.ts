@@ -1,6 +1,6 @@
 import { isCyclic, parameterIds, type Lesson, type Parameter, type Scalar } from '../domain/model'
 import { workerForOrderRate } from '../domain/workRate'
-import type { StatementReference } from '../content/statementBindings'
+import { isSimpleQuantitySymbol, type StatementReference } from '../content/statementNodes'
 import { describeDomainError, DomainError } from '../domain/errors'
 
 export const sections = ['Сцена', 'Участники', 'Отметки', 'Величины', 'Равенства', 'Вопрос'] as const
@@ -133,7 +133,7 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
 
 export function quantityCardLabel(lesson: Lesson, parameter: Parameter): string {
   const {label} = parameter
-  if (parameter.given || !/^\p{L}[₀-₉0-9]*$/u.test(label.trim())) return label
+  if (parameter.given || !isSimpleQuantitySymbol(label)) return label
   if (parameter.role === 'duration' && lesson.scene.environment === 'work') {
     const order = lesson.scene.extent
     const worker = workerForOrderRate(lesson.scene, order, {op:'div', left:order, right:{param:parameter.id}})
