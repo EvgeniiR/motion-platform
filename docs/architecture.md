@@ -574,10 +574,7 @@ time readout pauses and focuses the exact seek input. The event picker groups th
 stage changes by exact time. Its summary follows the cursor, naming a coincidence or the
 next group in the playback direction, with the visible boundary group at either end.
 The event list identifies stated stage times, simulated stages and landmarks from a solved
-question. The proof view and timeline use the same deduplicated solver moments. Selecting
-one requests the same exact replay, including temporary extension beyond the authored end.
-A givens-only scene omits proof landmarks. Guided reading can expose the moments reached
-through the current step without disclosing later steps.
+question. The timeline groups solver moments by run and exact time. Steps in the numbered solution keep their own scene annotations, including the separation or landmark that the step establishes. Either control can replay an exact moment and extend the timeline beyond the authored end. A givens-only scene omits proof landmarks.
 
 `src/timeline/Views.tsx` draws piecewise lines from the simulation's interval knots. Both
 measurement views can seek the timeline and record an observation with its exact current
