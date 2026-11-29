@@ -186,7 +186,7 @@ export const fipiExamples: readonly FipiExample[] = [
     'По дороге АБ длиной {distance} первая машина едет из А со скоростью {firstSpeed}. Встречная машина отправилась из Б через {delay} после первой. Её скорость равна {secondSpeed}. {question}',meeting),
   example('2026-profile-10.1','Два рабочих и одинаковые заказы','work-inverse-rate','secondRate',
     {amount:192,difference:4,gap:4},'12','item/h',
-    'Каждый рабочий самостоятельно изготавливает партию из {amount}. У первого производительность выше на {difference}, поэтому он заканчивает свою партию на {gap} раньше второго. {question}',measuredRates),
+    'Оба рабочих получают одинаковый заказ объёмом {amount} и выполняют его по отдельности. У первого производительность выше на {difference}, поэтому он заканчивает свою партию на {gap} раньше второго. {question}',measuredRates),
   example('2026-profile-10.2','Один финиш при разных скоростях','road-equal-arrival','firstSpeed',
     {fraction:'1/2',difference:7,lastSpeed:72,lower:30},'63',speed,
     'Две машины выезжают из А вместе и в один момент достигают Б. Первая сохраняет постоянную скорость выше {lower}. Вторая машина проходит долю {fraction} всего пути со скоростью на {difference} ниже скорости первой. Затем она едет со скоростью {lastSpeed}. {question}',equalArrival),
