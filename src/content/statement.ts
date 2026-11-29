@@ -65,6 +65,10 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
   const param = (id: string) => parameters.find(entry => entry.id === id)
   const actor = (id: string) => scene.actors.find(entry => entry.id === id)
   const landmark = (id: string) => scene.landmarks.find(entry => entry.id === id)
+  // A linked cycle question supplies the starting position to both authored and automatic prose.
+  const cycleQuestionActor = usesCurrentStatementWording() && question.kind === 'arrival' &&
+    question.answerQuantity === 'cycle' && scene.repeatRoute?.stopMarkId === question.markId
+    ? actor(question.actorId) : undefined
 
   function bind(reference: StatementAtom, original?: string, form?: StatementForm): Phrase {
     const resolved = resolveStatementAtom(lesson, reference, form)
@@ -340,13 +344,14 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
     const river = scene.environment === 'river'
     const sign = river ? statementDirection(lesson, stage.rate, units.rate) : known(stage.rate, units.rate)?.cmp(0)
     const flow = river ? statementDirection(lesson, riverCurrent(scene, subject), units.rate) : undefined
-    const initial = isFirst ? phrase` ${location(subject.initial)}` : ''
+    const stateStartingPosition = isFirst && subject !== cycleQuestionActor
+    const initial = stateStartingPosition ? phrase` ${location(subject.initial)}` : ''
     if (stage.docked) return isFirst ? localPhrase('остаётся{{0}} без движения относительно берега', 'remains stationary relative to the bank{{0}}', initial) : tr('останавливается относительно берега', 'comes to rest relative to the bank')
     if (sign === 0 && (!river || flow === 0)) {
       return isFirst ? localPhrase('находится{{0}} без движения', 'remains stationary{{0}}', initial) : tr('останавливается', 'stops')
     }
     const verb = subject.glyph === 'cyclist' && isFirst ? tr('выезжает', 'sets off') : isFirst ? tr('начинает движение', 'starts moving') : tr('движется', 'moves')
-    const departure = isFirst ? phrase` ${location(subject.initial, true)}` : ''
+    const departure = stateStartingPosition ? phrase` ${location(subject.initial, true)}` : ''
     const base = phrase`${verb}${departure}`
     if (scene.environment === 'river') {
       if (sign === 0) return localPhrase('дрейфует{{0}} вместе с водой', 'drifts with the current{{0}}', departure)
@@ -797,10 +802,8 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
               'On which cycle does the trolley first reach the signal marker?')
             : localPhrase('В каком по счёту цикле участник {{0}} впервые достигнет отметки {{1}}?',
               'During which cycle does {{0}} first reach landmark {{1}}?', name(question.actorId), target)
-          // A linked question can follow authored prose that does not repeat the initial position.
-          if (usesCurrentStatementWording() && questionOnly && subject && scene.repeatRoute?.stopMarkId === question.markId)
-            return localPhrase('Начальная координата — {{0}}. {{1}}', 'The starting position is {{0}}. {{1}}',
-              amount(subject.initial, units.quantity), cycleQuestion)
+          if (cycleQuestionActor) return localPhrase('Начальная координата — {{0}}. {{1}}', 'The starting position is {{0}}. {{1}}',
+            amount(cycleQuestionActor.initial, units.quantity), cycleQuestion)
           return cycleQuestion
         }
         const action = returns ? localPhrase('вернётся к отметке {{0}}', 'return to landmark {{0}}', target) : localPhrase('достигнет отметки {{0}}', 'reach landmark {{0}}', target)

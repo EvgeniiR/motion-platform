@@ -7,7 +7,7 @@ import { runVariants } from '../../variants/engine'
 import { resolveScene } from '../../solver/sceneInference'
 import { solve } from '../../solver/solve'
 import { catalog } from '../catalog'
-import { generateStatement } from '../statement'
+import { generateStatement, generatedStatementNodes } from '../statement'
 import { resolveStatement } from '../statementBindings'
 import { withReleasedStatementWording } from '../statementWording'
 import { builtinDocument } from '../taskbookMetadata'
@@ -106,6 +106,11 @@ describe('a repeating two-stage route until first contact', () => {
       expect(solve(doc.lesson)).toMatchObject({status:'solved', answer:'3'})
       const snapshot = createTaskSnapshot(doc, {publicIllustrations:{}})
       expect(resolveStatement(openTaskCopy(snapshot)).text).toContain(moved)
+      const scene = {lesson:doc.lesson, statement:{version:1 as const, nodes:generatedStatementNodes(doc.lesson)}}
+      const generated = generateStatement(doc.lesson)
+      expect(resolveStatement(scene).text).toBe(generated)
+      expect(generated.split(moved)).toHaveLength(2)
+      expect(generated.match(locale === 'ru' ? /(?<!\d)6 м(?=[., ])/gu : /\b6 m\b/gu)).toHaveLength(1)
     })
   })
   it('states and checks a changed starting position on a variant from the scene', async () => {
