@@ -522,13 +522,15 @@ rebuilds a candidate lesson, resolves its actual student-facing statement, and u
 solver to check its exact answer. Verified catalog conditions retain their edited linked wording.
 The current Russian and English conditions must each expose every changed quantity. Each change
 must visibly affect the rendered condition on its own, and all linked references must resolve.
-Other linked conditions qualify through exact agreement with the full generated condition in a
+Catalog variants, including teacher-entered rows, preserve the solution branch that supports the
+conditions described in the edited text. Other linked conditions qualify through exact agreement with the full generated condition in a
 supported edition and language. The engine verifies that agreement before and after substitution.
 The teacher can explicitly prepare cards from the scene when authored wording cannot be checked.
 This uses the generated condition for the checked cards and lessons opened from them while the
 source lesson retains its authored wording. The search runs in a browser worker with progress,
-cancellation and a bounded candidate budget. It may return fewer cards than requested. Teacher-entered numbers
-use the same checks and surface differences in difficulty for the teacher to consider. Their
+cancellation and a bounded candidate budget. It may return fewer cards than requested.
+Teacher-entered numbers use the same checks and surface differences in difficulty for the teacher
+to consider. Their
 form keeps checking and adding in the action bar and returns focus to the new row. A clock's
 initial-angle proof uses a stable method key so dial marks and angles compare as the same
 calculation. The key still distinguishes overlap, separation, and an excluded cutoff. The list
