@@ -63,6 +63,34 @@ describe('road proofs from the disclosed journey',() => {
     } finally { setAppLocale('ru') }
   })
 
+  it('adds the outward and return paths only if the walkers meet after the stop',() => {
+    const lesson = copy('practice-encounter-lookout-stop')
+    const solution = solve(lesson)
+    expect(solution.steps[1].body).toContain('4 × 1,75 = 7 км')
+    expect(solution.steps[2].body).toContain('2 ÷ 10 = 0,2 ч')
+    expect(solution.steps.at(-1)?.body).toContain('7 + 0,8 = 7,8 км')
+    lesson.parameters.find(p => p.id === 'pause')!.value = '60'
+    const atTurn = solve(lesson)
+    expect(atTurn.answerKey).toBe('9')
+    expect(atTurn.steps[0].title).not.toBe(solution.steps[0].title)
+  })
+
+  it('shows the return distance, its time origin and the magnitude of a descending graph reading',() => {
+    const checkpoint = copy('road-second-checkpoint')
+    checkpoint.parameters.find(p => p.id === 'restart')!.value = '43'
+    const passes = solve(checkpoint)
+    expect(passes.answerKey).toBe('51')
+    expect(passes.steps[1].body).toContain('6000 − 4000 = 2000 м')
+    expect(passes.steps.at(-1)?.body).toContain('43 + 8 = 51 мин')
+    const graph = copy('road-graph-cyclist')
+    if (graph.question.kind !== 'graphSpeed') throw new Error('Expected graph speed')
+    graph.question.stageId = 'back'
+    const speed = solve(graph)
+    expect(speed.answerKey).toBe('36')
+    expect(speed.steps[0].body).toContain('5 − (-1) = 6 км')
+    expect(speed.steps[0].body).toContain('6 ÷ (1/6) = 36 км/ч')
+  })
+
   it('constructs the target crossing and average secant from the stage rates',() => {
     const separation = solve(copy('road-walking-gap')).evidence
     expect(separation?.kind).toBe('route')

@@ -1,9 +1,10 @@
 import { tr } from '../i18n/messages'
 import { illustrationIssues } from '../domain/illustration'
-import type { Lesson } from '../domain/model'
+import { minutesPerPeriod, type Lesson } from '../domain/model'
 import { repeatRouteMotion } from '../domain/repeatRoute'
 import { compileScene } from '../domain/simulation'
-import { resolveQuantity } from '../domain/units'
+import { resolveQuantity, sceneUnits } from '../domain/units'
+import { divisionText } from './notation'
 import { Contradiction, format, Unproved, unitName, type Solution, type Step } from './facts'
 
 export function solveRepeatRoute(lesson: Lesson): Solution {
@@ -34,10 +35,13 @@ export function solveRepeatRoute(lesson: Lesson): Solution {
     throw new Unproved(tr('Для этого вопроса автоматический разбор повторяющегося маршрута пока не предусмотрен.',
       'There is no automatic solution for this question on a repeating route yet.'))
   const unit = unitName(scene.unit)
+  const period = minutesPerPeriod(scene.period), returnTime = m.cycleTime.sub(m.forwardTime)
+  const backRate = resolveQuantity(m.actor.stages[1].rate,lesson.parameters,sceneUnits(scene).rate).abs()
+  const timeUnit = unitName(scene.period === 'hour' ? 'h' : 'min')
   const steps: Step[] = [{title:tr('Один полный цикл', 'One complete cycle'),
-    body:tr('За первый ход участник продвигается на {{0}} {{1}}, затем отступает на {{2}} {{1}}. За {{3}} мин его смещение составляет {{0}} − {{2}} = {{4}} {{1}}.',
-      'The participant advances {{0}} {{1}}, then retreats {{2}} {{1}}. The displacement over {{3}} min is {{0}} − {{2}} = {{4}} {{1}}.',
-      format(m.advance), unit, format(m.retreat), format(m.cycleTime), format(m.gain))}]
+    body:tr('Вперёд участник движется {{0}} {{1}} и проходит {{2}} × {{0}} = {{3}} {{4}}. Назад за {{5}} {{1}} он проходит {{6}} × {{5}} = {{7}} {{4}}. Смещение за полный цикл равно {{3}} − {{7}} = {{8}} {{4}}.',
+      'The forward leg lasts {{0}} {{1}} and covers {{2}} × {{0}} = {{3}} {{4}}. The return leg lasts {{5}} {{1}} and covers {{6}} × {{5}} = {{7}} {{4}}. The net movement per complete cycle is {{3}} − {{7}} = {{8}} {{4}}.',
+      format(m.forwardTime.div(period)),timeUnit,format(m.forwardRate),format(m.advance),unit,format(returnTime.div(period)),format(backRate),format(m.retreat),format(m.gain))}]
   const firstPeak = m.initial.add(m.advance)
   if (m.finish === undefined || !m.completed || !m.remaining || !m.lastStart) {
     steps.push({title:tr('Проверяем ближайшую точку к цели', 'Find the closest point to the target'), body:tr('В первом цикле наибольшая координата равна {{0}} {{1}}, а метка находится на {{2}} {{1}}. При неположительном смещении за цикл следующие максимумы не выше первого.',
@@ -47,17 +51,23 @@ export function solveRepeatRoute(lesson: Lesson): Solution {
   }
   const extra = m.target.sub(firstPeak)
   steps.push({title:tr('Сколько циклов пройдёт до последнего хода', 'Count the full cycles before the final advance'),
+    methodKey:m.completed.cmp(0) === 0 ? 'reaches-on-first-advance' : 'compare-cycle-peaks',
     body:m.completed.cmp(0) === 0 ? tr('Уже на первом ходе участник может достичь координаты {{0}} {{1}}. Отметка лежит на этом участке.',
       'The first advance can reach {{0}} {{1}}. The landmark lies on this leg.',
       format(firstPeak), unit)
-      : tr('Наибольшая координата в первом цикле — {{0}} {{1}}. Не хватает {{2}} {{1}}. Ищем наименьшее целое число n, при котором n · {{3}} ≥ {{2}}. Значит, до последнего движения вперёд число полных циклов равно {{4}}.',
-        'The greatest coordinate in the first cycle is {{0}} {{1}}, which is {{2}} {{1}} short of the landmark. Find the smallest integer n for which n · {{3}} ≥ {{2}}. There are n = {{4}} complete cycles before the final advance.',
-        format(firstPeak), unit, format(extra), format(m.gain), format(m.completed)),
+      : m.completed.cmp(5) <= 0 ? tr('В первом цикле ход вперёд заканчивается на отметке {{0}} {{1}}. Каждый следующий ход может довести на {{2}} {{1}} дальше. Дальние отметки по порядку: {{3}} {{1}}. Цель {{4}} {{1}} попадает на последний из этих ходов.',
+        'The first advance ends at {{0}} {{1}}. Each later advance can reach {{2}} {{1}} farther. The successive farthest positions would be {{3}} {{1}}. The {{4}} {{1}} target is first reached on the last of these advances.',
+        format(firstPeak),unit,format(m.gain),Array.from({length:Number(m.completed.numerator)+1},(_,i)=>format(firstPeak.add(m.gain.mul(i)))).join(', '),format(m.target))
+      : tr('В первый раз участник доходит до отметки {{0}} {{1}}. До цели не хватает {{2}} − {{0}} = {{3}} {{1}}. Каждый следующий ход вперёд позволяет продвинуться ещё на {{4}} {{1}}. Делим {{5}} = {{6}}. Чтобы пройти весь остаток, число дополнительных ходов вперёд должно быть целым и не меньше {{6}}. Получается {{7}}.',
+        'The first advance reaches {{0}} {{1}}, which leaves {{2}} − {{0}} = {{3}} {{1}} to the target. Each later advance can reach {{4}} {{1}} farther. Divide {{5}} = {{6}}. The number of additional advances must be a whole number at least {{6}}. This gives {{7}}.',
+        format(firstPeak),unit,format(m.target),format(extra),format(m.gain),divisionText(extra,m.gain),format(extra.div(m.gain)),format(m.completed)),
     moment:{minutes:m.lastStart.toString(),caption:tr('Начало заключительного хода', 'Start of the final advance')}})
   const ordinal = m.completed.add(1)
   const moment = {minutes:m.finish.toString(), markId:m.mark.id, caption:tr('Первое прибытие к отметке', 'First arrival at the landmark')}
   steps.push({title:tr('Первое прибытие к отметке', 'First arrival at the landmark'), moment,
-    body:tr('При движении вперёд в {{0}}-й раз остаётся пройти {{1}} {{2}}. Это займёт {{3}} мин. От начала движения пройдёт {{4}} + {{3}} = {{5}} мин.',
+    body:question.answerQuantity === 'cycle' ? tr('В каждом цикле один ход вперёд. Значит, участник впервые достигает отметки в цикле номер {{0}}{{1}}.',
+      'There is one forward leg in each cycle. The target is first reached in cycle {{0}}{{1}}.',m.completed.cmp(0) === 0 ? '' : '1 + '+format(m.completed)+' = ', format(ordinal))
+      : tr('При движении вперёд в {{0}}-й раз остаётся пройти {{1}} {{2}}. Это займёт {{3}} мин. От начала движения пройдёт {{4}} + {{3}} = {{5}} мин.',
       'On advance {{0}}, the participant needs to cover another {{1}} {{2}}. This takes {{3}} min. The total time from the start is {{4}} + {{3}} = {{5}} min.',
       format(ordinal), format(m.remaining), unit, format(m.finish.sub(m.lastStart)), format(m.lastStart), format(m.finish))})
   const answerKey = (question.answerQuantity === 'cycle' ? ordinal : m.finish).toString()

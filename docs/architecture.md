@@ -485,6 +485,13 @@ comparing two sections and adds both train lengths for full clearance. Equal-dis
 trips use their departure times and recorded arrivals to distinguish a delayed start from
 a difference in journey duration. These derivations run after the general solver checks the givens.
 
+Road journey proofs use the declared departures, changes of direction and stops to distinguish a
+later meeting from a common start, or a return passage from an outward one. When two walkers
+start together and one turns back immediately, their paths to the next meeting add to twice the
+route length. A stop at the turnaround instead calls for the gap when the return leg begins.
+Distance and travel-time equations use each leg's positive speed and the stated bounds to explain
+which computed root can answer the question.
+
 ## Problem variants
 
 A class set belongs to the current private lesson. The variant sources in `src/variants/`

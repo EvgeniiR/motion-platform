@@ -1,4 +1,5 @@
 import { tr } from '../i18n/messages'
+import { divisionText } from './notation'
 import { graphShoreRate } from '../domain/graphSegment'
 import { minutesPerPeriod, type Actor, type GraphSegment, type Question, type Stage } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -37,7 +38,20 @@ export function graphSpeedAnswer(problem: Problem, question: Extract<Question, {
   const step = slopeStep(problem, actor, stage.graph, stage.start.minutes)
   const speed = graphShoreRate(stage.graph, stage.start.minutes, problem.scene.period).abs()
   const answer = format(speed) + ' ' + unitName(sceneUnits(problem.scene).rate)
-  if (stage.graph.quantity === 'position') step.body += tr(' Модуль скорости равен {{0}}.', ' The speed is the magnitude of the velocity, {{0}}.', answer)
+  const graph = stage.graph, start = q(stage.start.minutes), end = q(graph.endMinutes)
+  const from = q(graph.from), to = q(graph.to), distance = to.sub(from).abs()
+  const elapsed = end.sub(start), hours = problem.scene.period === 'hour', duration = elapsed.div(hours ? 60 : 1)
+  const unit = unitName(problem.scene.unit)
+  const operand = (n:Rational) => n.cmp(0) < 0 ? '('+format(n)+')' : format(n)
+  const difference = (to.cmp(from) >= 0 ? operand(to)+' − '+operand(from) : operand(from)+' − '+operand(to))
+  const reading = graph.quantity === 'position'
+    ? tr('На прямолинейном участке графика координата меняется от {{0}} до {{1}} {{2}}. Пройденный путь равен {{3}} = {{4}} {{2}}.',
+      'On this straight graph segment the position goes from {{0}} to {{1}} {{2}}. The distance travelled is {{3}} = {{4}} {{2}}.',format(from),format(to),unit,difference,format(distance))
+    : tr('График пути показывает {{0}} и {{1}} {{2}} в начале и конце участка. На этом участке пройдено {{3}} = {{4}} {{2}}.',
+      'The distance graph reads {{0}} and {{1}} {{2}} at the start and end of the segment. The distance travelled on this leg is {{3}} = {{4}} {{2}}.',format(from),format(to),unit,difference,format(distance))
+  const time = tr(' Время движения {{0}} − {{1}} = {{2}} мин', ' The elapsed time is {{0}} − {{1}} = {{2}} min',format(end),format(start),format(elapsed))+
+    (hours ? tr(' = {{0}} ч.', ' = {{0}} h.',format(duration)) : '.')
+  step.body = reading+time+tr(' Делим путь на время: {{0}} = {{1}}.', ' Divide distance by time: {{0}} = {{1}}.',divisionText(distance,duration),answer)
   const point = (minutes: string, value: string) => ({minutes:q(minutes).toString(), value:q(value).toString()})
   return {status:'solved', answerKey:speed.toString(), answer, steps:[step], moment:step.moment,
     evidence:{kind:'graphSpeed', name:actor.name, quantity:stage.graph.quantity, unit:unitName(problem.scene.unit),

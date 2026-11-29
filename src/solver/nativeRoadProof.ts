@@ -93,7 +93,7 @@ function transfer(p:Problem,result:Extract<Solution,{status:'solved'}>,id:string
   const pause = read(resume.start.minutes,'min').exact(), total = d1.div(v), moving = total.sub(pause.div(60))
   if (moving.cmp(0) <= 0 || d2.div(moving).cmp(result.answerKey) !== 0) return
   return [{title:tr('Общее время поездки','Common journey time'),body:tr('Оба выехали и прибыли одновременно. Поездка без остановки заняла {{0}} = {{1}} ч.', 'Both leave and arrive together. The traveller without a stop took {{0}} = {{1}} h.',divisionText(d1,v),f(total))},
-    {title:tr('Время движения без остановки','Time spent moving'),body:tr('Остановка длилась {{0}} мин = {{1}} ч. На движение осталось {{2}} − {{1}} = {{3}} ч.', 'The stop lasted {{0}} min = {{1}} h. The time spent moving was {{2}} − {{1}} = {{3}} h.',f(pause),f(pause.div(60)),f(total),f(moving))},
+    {title:tr('Время в движении','Time spent moving'),body:tr('Остановка длилась {{0}} мин = {{1}} ч. На движение осталось {{2}} − {{1}} = {{3}} ч.', 'The stop lasted {{0}} min = {{1}} h. The time spent moving was {{2}} − {{1}} = {{3}} h.',f(pause),f(pause.div(60)),f(total),f(moving))},
     {title:tr('Скорость во время движения','Speed while moving'),body:tr('За это время пройдено {{0}} {{1}} с постоянной скоростью. Делим путь на время движения: {{2}} = {{3}} {{4}}.', 'The traveller covered {{0}} {{1}} in that time at constant speed. Divide by the moving time: {{2}} = {{3}} {{4}}.',f(d2),unitName(du),divisionText(d2,moving),f(d2.div(moving)),unitName(su)),moment:result.steps.find(s => s.moment?.markId === finishMark)?.moment}]
 }
 

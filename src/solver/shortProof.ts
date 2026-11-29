@@ -2,6 +2,7 @@ import { DomainError } from '../domain/errors'
 import { Contradiction, Unproved, type Problem, type Solution } from './facts'
 import { compareMeetingPlans } from './meetingPlans'
 import { nativeRoadProof } from './nativeRoadProof'
+import { roadJourneyProof } from './roadJourneyProof'
 import { roadContactProof } from './roadContactProof'
 import { roadEncounterProof } from './roadEncounterProof'
 import { roadTimeProof } from './roadTimeProof'
@@ -18,7 +19,7 @@ import { pairedContributions } from './pairedContributions'
 export function shortProof(problem:Problem, result:Solution): Solution {
   if (result.status !== 'solved') return result
   try {
-    const travel = roadEncounterProof(problem,result) ?? roadContactProof(problem,result) ?? roadTimeProof(problem,result) ?? nativeRoadProof(problem,result)
+    const travel = roadJourneyProof(problem,result) ?? roadEncounterProof(problem,result) ?? roadContactProof(problem,result) ?? roadTimeProof(problem,result) ?? nativeRoadProof(problem,result)
     if (travel) return {...result,steps:travel}
     const rail = railPassageProof(problem,result)
     if (rail) return {...result,...rail}

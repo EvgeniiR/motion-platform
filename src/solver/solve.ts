@@ -173,7 +173,7 @@ export function solve(lesson: Lesson): Solution {
     if (problem.parameters.every(p => p.value !== undefined)) {
       const result = evaluate(problem);
       const environment = problem.scene.environment;
-      return environment === 'ring' || environment === 'river' || environment === 'lake'
+      return environment === 'road' || environment === 'ring' || environment === 'river' || environment === 'lake'
         ? shortProof(problem, result) : result;
     }
     const result = branch(problem);

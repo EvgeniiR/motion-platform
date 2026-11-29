@@ -147,7 +147,9 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
                 // Multiplied by both moving-speed denominators, then divided by the known time.
                 const u = factor(whole.speed), w = factor(changing.speed)
                 clearing = tr('Умножаем обе части на {{0}}·{{1}}. ', 'Multiply both sides by {{0}}·{{1}}. ',u,w)
-                  + (tFixed.cmp(1) === 0 ? '' : tr('Делим обе части на {{0}}. ', 'Divide both sides by {{0}}. ', f(tFixed)))
+                  + (tFixed.cmp(1) === 0 ? '' : tFixed.numerator === 1n
+                    ? tr('Чтобы избавиться от дробей, умножаем на {{0}}. ', 'To clear the numerical fractions, multiply by {{0}}. ', f(q(1).div(tFixed)))
+                    : tr('Делим обе части на {{0}}. ', 'Divide both sides by {{0}}. ', f(tFixed)))
                   + f(whole.d.div(tFixed))+'·'+w+' = '+u+'·'+w+' + '+f(changing.d.div(tFixed))+'·'+u+'. '
               }
             }

@@ -81,7 +81,8 @@ describe('a repeating two-stage route until first contact', () => {
       const frame = simulation.stateAt(t).actors[0]
       expect([frame.position,frame.distance,frame.rate].map(x => x.toString())).toEqual([pos,path,rate])
     }
-    expect(result.steps.at(-1)?.body).toContain('65/3')
+    expect(result.steps.at(-1)?.body).toContain('1 + 3 = 4')
+    expect(result.steps[1].body).toContain('12, 18, 24, 30')
   })
   it.each([
     ['9','3','1','3'], ['12','3','1','4'], ['9','7','1','3'], ['18','3','2','10'],
