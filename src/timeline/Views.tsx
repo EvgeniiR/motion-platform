@@ -9,6 +9,9 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 import { isMeasuredTrain } from '../domain/train'
 import { isAccumulation, isCyclic, type Lesson, type Observation as GivenObservation } from '../domain/model'
 import ObservationEditor from '../observations/ObservationEditor'
+import type { NotebookObservation } from '../notebook/model'
+import type { WorkRun } from '../domain/model'
+import type { SceneResolution } from '../solver/sceneInference'
 import type { Frame, Simulation } from '../domain/simulation'
 import { q, type Rational } from '../domain/rational'
 import { compact, exact } from './labels'
@@ -21,6 +24,7 @@ import type { Direction, TimeInput } from './transport'
 import './views.css'
 
 export interface Observation {
+  view: 'graph' | 'table'
   time: string
   quantity: GivenObservation['quantity']['kind'] | 'rate'
   actorId?: string
@@ -28,7 +32,15 @@ export interface Observation {
   unit: string
 }
 type Metric = Observation['quantity']
+export interface ObservationComparison {
+  snapshot: NotebookObservation
+  stepNumber: number
+  basis: SceneResolution['kind'] | 'trial'
+  run?: WorkRun
+  back: () => void
+}
 interface Props {
+  comparison?: ObservationComparison
   playing?: boolean
   lesson: Lesson
   simulation: Simulation
@@ -48,6 +60,13 @@ interface Props {
 }
 interface Series { id: string; label: string; color: string; index: number; dash?: string }
 const dashStyles = [undefined, '8 4', '2 4', '12 4 2 4']
+function availableMetrics(lesson:Lesson, measured:boolean):Metric[] {
+  const scene = lesson.scene
+  const choices:Metric[] = scene.independentStocks ? ['position'] : isAccumulation(scene.environment) ? ['stock'] : ['position','distance']
+  if (scene.actors.some(actor => isMeasuredTrain(scene.environment, actor))) choices.push('leftEnd')
+  if (measured) choices.push('rate')
+  return choices
+}
 function metricLabel(metric: Metric, lesson: Lesson, relative: boolean): string {
   if (relative) {
     if (metric === 'rate') return 'Относительная скорость'
@@ -359,12 +378,82 @@ function GivenTable({points, series, frame, unit, onSeek, onSelect}:
   </table></ScrollableTable>
 }
 
+function compareObservation({snapshot, basis, run}:ObservationComparison, {lesson, simulation, referenceActorId, stated, totalThrough}:Props) {
+  const at = q(snapshot.time)
+  const actor = lesson.scene.actors.find(actor => actor.id === snapshot.actorId)
+  if (snapshot.actorId && !actor) return {reason:'Участника больше нет в сцене.'}
+  if (snapshot.environment !== lesson.scene.environment) return {reason:'Теперь у сцены другое окружение.'}
+  if (snapshot.workRun !== run) return {reason:'Исходный опыт недоступен в этом уроке.'}
+  if (snapshot.basis === 'trial' && basis !== 'trial') return {reason:'Запись сделана в пробной сцене. Для сверки откройте пробную подстановку.'}
+  if (snapshot.basis === 'relative' && (basis !== 'relative' || snapshot.referenceActorId !== referenceActorId) ||
+      snapshot.basis === 'absolute' && basis === 'relative') return {reason:'Исходная система отсчёта недоступна.'}
+  if (at.cmp(simulation.duration) > 0) return {reason:'Этот момент за пределами текущего опыта.'}
+  const metric = snapshot.metric
+  if (basis === 'inconsistent') return {reason:'В текущем условии есть противоречие.'}
+  if (!availableMetrics(lesson,true).includes(metric) || metric === 'leftEnd' && !isMeasuredTrain(lesson.scene.environment, actor)) {
+    return {reason:'Эта величина больше не измеряется для выбранного участника.'}
+  }
+  const provenTotal = metric === 'stock' && snapshot.basis === 'absolute' && totalThrough && at.cmp(totalThrough) <= 0
+  if (basis === snapshot.basis || provenTotal) {
+    const frame = simulation.stateAt(at)
+    const value = metric === 'stock' ? frame.stock : frame.actors.find(item => item.id === snapshot.actorId)?.[metric]
+    if (value) return {value, measured:true}
+    return {reason:'Эта величина больше не измеряется для выбранного участника.'}
+  }
+  // An unresolved scene may still give this one reading explicitly.
+  if (snapshot.basis === 'absolute' && metric !== 'rate') {
+    const given = [...(lesson.observations ?? []), ...(stated?.points ?? [])].find(point => point.quantity.kind === metric &&
+      (point.quantity.kind === 'stock' || point.quantity.actorId === snapshot.actorId) && q(point.minutes).cmp(at) === 0)
+    if (given) return {value:q(given.value), measured:false}
+    if (snapshot.actorId && (metric === 'position' || metric === 'distance')) {
+      const segment = declaredGraphSegments(lesson,snapshot.actorId,metric)
+        .find(({minutes,graph}) => at.cmp(minutes) >= 0 && at.cmp(graph.endMinutes) <= 0)
+      if (segment) {
+        const {minutes,graph} = segment
+        const fraction = at.sub(minutes).div(q(graph.endMinutes).sub(minutes))
+        return {value:q(graph.from).add(q(graph.to).sub(graph.from).mul(fraction)), measured:false}
+      }
+    }
+  }
+  return {reason:'По текущему условию значение не определено.'}
+}
+
 export default function Views(props: Props) {
-  // A different authored quantity system starts a fresh set of table samples and selection.
+  const review = props.comparison
+  if (review) return <ComparisonView {...props} comparison={review}/>
   return <MeasurementView key={props.lesson.id + '/' + props.lesson.scene.environment} {...props} />
 }
 
-function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, totalThrough, stated, referenceActorId, seedMeasurements = true}: Props) {
+function ComparisonView(props:Props & {comparison:ObservationComparison}) {
+  const {comparison, lesson, frame, simulation, referenceActorId, stated, mode, totalThrough} = props
+  const {snapshot, stepNumber, back} = comparison
+  const outcome = useMemo(() => compareObservation(comparison,props),
+    [comparison,lesson,simulation,referenceActorId,stated,totalThrough])
+  const recordedUnit = displayUnit(snapshot.unit)
+  const unit = metricUnit(snapshot.metric,lesson)
+  const actor = lesson.scene.actors.find(actor => actor.id === snapshot.actorId)
+  const target = actor?.name ?? snapshot.actorName
+  const at = exact(q(snapshot.time)) + ' мин'
+  const changed = outcome.value && displayUnit(snapshot.unit,'en') === displayUnit(unit,'en')
+    ? outcome.value.cmp(snapshot.value) !== 0 : undefined
+  return <section className="mv-review" aria-label="Сверка наблюдения">
+    <header><div><h3 tabIndex={-1}>Сверка шага {stepNumber}</h3>
+      <p>{[target,metricLabel(snapshot.metric,lesson,snapshot.basis === 'relative'),at].filter(Boolean).join(' · ')}</p></div>
+      <button type="button" className="mv-action" onClick={back}>К шагу {stepNumber}</button></header>
+    <div className="mv-comparison-amounts">
+      <div><span>В записи</span><strong>{exact(q(snapshot.value))} {recordedUnit}</strong></div>
+      <div><span>{outcome.measured === false ? 'Дано сейчас' : 'По текущей сцене'}</span>
+        {outcome.value ? <strong>{exact(outcome.value)} {unit}</strong> : <p>{outcome.reason}</p>}</div>
+    </div>
+    {outcome.value && <p className="mv-review-result">{changed === undefined ? 'Единицы измерения изменились.' :
+      changed ? 'Значение изменилось.' : 'Значение совпадает.'}</p>}
+    {outcome.value && frame.time.cmp(snapshot.time) !== 0 && <button className="mv-action" type="button" onClick={() => props.onSeek(snapshot.time)}>К наблюдению · {at}</button>}
+    {outcome.value && <MeasurementView {...props} key={snapshot.actorId + '/' + snapshot.metric + '/' + mode}
+      showMeasurements={outcome.measured} onRecord={undefined} onEditGraph={undefined} onObservationsChange={undefined}/>}
+  </section>
+}
+
+function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, totalThrough, stated, referenceActorId, seedMeasurements = true, comparison}: Props) {
   const heading = useViewWidth()
   const labelScale = useDisplayLabelScale()
   const compactFrame = !!referenceActorId && heading.width < 360*labelScale
@@ -373,16 +462,15 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   const initialMetric: Metric = lesson.scene.independentStocks ? 'position' : hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
   const [selectedMetric, setMetric] = useState<Metric>(initialMetric)
   const [selectedId, setSelectedId] = useState<string>()
-  const metrics: Metric[] = lesson.scene.independentStocks ? ['position'] : hasStock ? ['stock'] : ['position','distance']
-  if (hasTrain) metrics.push('leftEnd')
-  if (showMeasurements && !totalThrough) metrics.push('rate')
-  const metric = metrics.includes(selectedMetric) ? selectedMetric : initialMetric
+  const metrics = availableMetrics(lesson,showMeasurements && !totalThrough)
+  const focus = comparison?.snapshot
+  const metric = focus?.metric ?? (metrics.includes(selectedMetric) ? selectedMetric : initialMetric)
   const series = useMemo<Series[]>(() => metric === 'stock' ? [{
     id: 'stock', label: lesson.scene.environment === 'tank' ? 'В баке' : 'Общий результат', index: -1, color: 'var(--teal)',
   }] : lesson.scene.actors.flatMap((actor, index) => {
-    if (metric === 'leftEnd' && !isMeasuredTrain(lesson.scene.environment, actor)) return []
+    if (focus && actor.id !== focus.actorId || metric === 'leftEnd' && !isMeasuredTrain(lesson.scene.environment, actor)) return []
     return [{id: actor.id, label: actor.name, color: seriesColor(actor.color), index, dash: dashStyles[index % dashStyles.length]}]
-  }), [lesson.scene.actors, lesson.scene.environment, metric])
+  }), [lesson.scene.actors, lesson.scene.environment, metric, focus])
   const reference = metric === 'position' && showMeasurements && lesson.scene.environment === 'ring'
     ? series.find(item => item.id === referenceActorId) : undefined
   const marks = metric === 'position' || metric === 'leftEnd' ? stated?.marks ?? noMarks : noMarks
@@ -414,12 +502,12 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   } : undefined
   function record() {
     if (!currentMeasured || !selected || !onRecord) return
-    onRecord({time: frame.time.toString(), quantity: metric, actorId: metric === 'stock' ? undefined : selected.id,
+    onRecord({view:mode, time: frame.time.toString(), quantity: metric, actorId: metric === 'stock' ? undefined : selected.id,
       value: seriesValue(frame, metric, selected).toString(), unit})
   }
   return <section className="mv-view" aria-label={mode === 'graph' ? 'График' : 'Таблица'}>
-    <div className="mv-heading" ref={heading.wrapper}><label className="mv-metric"><select aria-label="Измеряемая величина" value={metric} onChange={e => setMetric(e.target.value as Metric)}>
-      {metrics.map(value => {
+    <div className="mv-heading" ref={heading.wrapper}><label className="mv-metric"><select aria-label="Измеряемая величина" disabled={!!focus} value={metric} onChange={e => setMetric(e.target.value as Metric)}>
+      {(focus ? [metric] : metrics).map(value => {
         const name = metricLabel(value, lesson, !!referenceActorId)
         // The heading directly above already names the co-moving reference.
         const short = compactFrame && value === 'position'

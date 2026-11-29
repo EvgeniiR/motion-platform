@@ -47,7 +47,8 @@ export function AuthoredTextNotice() {
   return <p className="wb-proof-notice">Расчёт использует величины и вопрос из настроек сцены. Авторский текст хранится отдельно.</p>
 }
 
-export function Notebook({lesson, notes, update, currentTime, seek, events, custom, automatic, openProof, reading, run, presentation, onPresentationChange}: {
+export function Notebook({lesson, notes, update, currentTime, seek, openObservation, events, custom, automatic, openProof, reading, run, presentation, onPresentationChange}: {
+  openObservation?: (step:NotebookStep) => void
   lesson: Lesson; notes: NotebookStep[]; update: (value: NotebookStep[]) => void
   run?: WorkRun; currentTime: () => string; seek: (at: string, run?: WorkRun) => void; events?: readonly SceneEvent[]; custom: boolean
   automatic: Automatic; openProof: () => void; reading: boolean
@@ -55,7 +56,7 @@ export function Notebook({lesson, notes, update, currentTime, seek, events, cust
 }) {
   const { visible, reveal, hide } = automatic
   return <div className="wb-pane-body wb-notebook">
-    <StudentNotebook presentation={presentation} onPresentationChange={onPresentationChange} lesson={lesson} notes={notes} onChange={update} events={events} currentTime={currentTime} run={run} onSeek={(at, run) => seek(at.toString(), run)}/>
+    <StudentNotebook presentation={presentation} onPresentationChange={onPresentationChange} lesson={lesson} notes={notes} onChange={update} events={events} onOpenObservation={openObservation} currentTime={currentTime} run={run} onSeek={(at, run) => seek(at.toString(), run)}/>
     {!reading && !presentation && lesson.question.kind !== 'custom' && <section className="wb-analysis wb-notebook-analysis" aria-label="Автоматический разбор">
       <div className="wb-section-title"><Icon name="bulb"/><h3>Автоматический разбор</h3></div>
       {custom && <AuthoredTextNotice/>}

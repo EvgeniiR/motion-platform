@@ -28,13 +28,22 @@ function ReadingTable({ table }: { table: NotebookTable }) {
   </ScrollableTable>;
 }
 
-function ReadingStep({ step, number, lesson, onSeek }: {
+export function ObservationLink({step, open}: {step:NotebookStep; open:(step:NotebookStep) => void}) {
+  const observation = step.observation;
+  if (!observation) return null;
+  return <button type="button" className="notebook-time-link" data-review-observation={step.id} onClick={() => open(step)}>
+    {observation.view === 'graph' ? 'Сверить с графиком' : 'Сверить с таблицей'} · {observation.time} мин
+  </button>;
+}
+
+function ReadingStep({ step, number, lesson, onSeek, onOpenObservation }: {
   step: NotebookStep;
+  onOpenObservation?: (step:NotebookStep) => void;
   number: number;
   lesson: Lesson;
   onSeek: (at: string, run?: WorkRun) => void;
 }) {
-  return <li className="notebook-reading-step">
+  return <li className="notebook-reading-step" data-note-id={step.id}>
     <h3 className="notebook-visually-hidden">Шаг {number}</h3>
     <span className="notebook-reading-number" aria-hidden="true">{number}</span>
     <div className="notebook-reading-content">
@@ -45,7 +54,8 @@ function ReadingStep({ step, number, lesson, onSeek }: {
         {step.graph.caption && <figcaption>{step.graph.caption}</figcaption>}
         <GraphPlot graph={step.graph} />
       </figure>}
-      {step.at !== undefined && <button type="button" className="notebook-time-link"
+      {step.observation && onOpenObservation && <ObservationLink step={step} open={onOpenObservation}/>}
+      {step.at !== undefined && (!onOpenObservation || step.at !== step.observation?.time || step.workRun !== step.observation?.workRun) && <button type="button" className="notebook-time-link"
         disabled={Boolean(step.workRun) !== Boolean(lesson.workComparison)}
         onClick={() => onSeek(step.at!, step.workRun)}>
         К моменту {step.at} мин{step.workRun && ' · ' + workRunLabel(lesson, step.workRun)}
@@ -54,11 +64,12 @@ function ReadingStep({ step, number, lesson, onSeek }: {
   </li>;
 }
 
-export function NotebookPresentation({ notes, lesson, reading, onStepChange, onSeek }: {
+export function NotebookPresentation({ notes, lesson, reading, onStepChange, onSeek, onOpenObservation }: {
   notes: readonly NotebookStep[];
   lesson: Lesson;
   reading: NotebookReading;
   onStepChange: (stepId: string) => void;
+  onOpenObservation?: (step:NotebookStep) => void;
   onSeek: (at: string, run?: WorkRun) => void;
 }) {
   const stepSelect = useRef<HTMLSelectElement>(null);
@@ -87,7 +98,7 @@ export function NotebookPresentation({ notes, lesson, reading, onStepChange, onS
     </div>}
     <ol className="notebook-steps notebook-reading-steps" start={index + 1}
       aria-label={guided ? 'Текущий шаг' : 'Все шаги'} aria-live={guided ? 'polite' : undefined}>
-      {visible.map((step, offset) => <ReadingStep key={step.id} {...{ step, lesson, onSeek }} number={index + offset + 1} />)}
+      {visible.map((step, offset) => <ReadingStep key={step.id} {...{ step, lesson, onSeek, onOpenObservation }} number={index + offset + 1} />)}
     </ol>
   </section>;
 }
