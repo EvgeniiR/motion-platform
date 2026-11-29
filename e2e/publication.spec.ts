@@ -435,7 +435,7 @@ test('a river preview opens the same proved scene as the recipient and labels th
     const substitutions = preview.getByRole('region', {name:'Пробные значения в копии', exact:true})
     await expect(substitutions.getByText('c', {exact:true})).toBeVisible()
     await expect(substitutions).toContainText('8 км/ч')
-    await expect(preview.locator('.publish-statement')).toContainText('Найдите скорость течения c (км/ч).')
+    await expect(preview.locator('.publish-statement')).toContainText('Найдите скорость течения (км/ч).')
     await scene.getByRole('button', {name:'Показать пробную сцену', exact:true}).click()
     await expect(scene).toHaveAttribute('data-scene-basis', 'trial')
     await expect(rate).toHaveAttribute('data-rate', '23')
