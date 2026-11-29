@@ -1,9 +1,11 @@
-import { resolveStatementQuantity } from '../content/statementNodes'
+import { resolveStatementAtom, resolveStatementQuantity } from '../content/statementNodes'
 import { declaredGraphSegments } from '../domain/graphMotion'
-import { parameterIds, type Lesson, type Observation, type Scalar, type WorkRun } from '../domain/model'
+import { isLinearRoute, type Lesson, type Observation, type Scalar, type WorkRun } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import type { Simulation } from '../domain/simulation'
-import { resolveQuantity, sceneUnits } from '../domain/units'
+import { sceneUnits } from '../domain/units'
+import { statedQuantity, statedStageEvents } from './statedEvents'
+import { isMeasuredTrain } from '../domain/train'
 import type { SceneResolution } from '../solver/sceneInference'
 
 export function offersReadingChoice(lesson: Lesson, proof: SceneResolution) {
@@ -15,14 +17,15 @@ export function offersReadingChoice(lesson: Lesson, proof: SceneResolution) {
 
 // Keep authored expressions and observations separate from the numeric display lesson.
 // Simulation events select the active command; their computed times and values are not givens.
-export function statedReadings(lesson: Lesson, simulation: Simulation, run: WorkRun | undefined = lesson.workComparison?.questionRun) {
-  const {scene, parameters} = lesson
+export function statedReadings(lesson: Lesson, simulation: Simulation, run: WorkRun | undefined = lesson.workComparison?.questionRun, hasTrajectory = true) {
+  const {scene} = lesson
   const units = sceneUnits(scene)
-  const stated = (value: Scalar) => parameterIds(value).every(id => parameters.some(p => p.id === id && p.given))
   const quantity = (value: Scalar, unit: string) => resolveStatementQuantity(lesson, value, unit).text
-  const known = (value: Scalar, unit: string) => stated(value) ? resolveQuantity(value, parameters, unit).toString() : undefined
+  const known = (value: Scalar, unit: string) => statedQuantity(lesson,value,unit)?.toString()
   const points: Observation[] = []
   const pointValues = new Map<string, string>()
+  const occupiedIds = new Set(lesson.observations?.map(point => point.id))
+  let sequence = 0
   function key(quantity: Observation['quantity'], minutes: string) {
     return JSON.stringify([quantity.kind, 'actorId' in quantity ? quantity.actorId : null, minutes])
   }
@@ -41,7 +44,9 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
   }
   function add(quantity: Observation['quantity'], value: string | undefined, minutes = '0') {
     if (value === undefined || pointValues.has(key(quantity, minutes))) return
-    const point = {id: 'scene-' + points.length, quantity, value, minutes}
+    let id: string
+    do { id = 'scene-' + sequence++ } while (occupiedIds.has(id))
+    const point = {id, quantity, value, minutes}
     remember(point)
     points.push(point)
   }
@@ -56,10 +61,46 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
       }
     }
   }
-  const events = simulation.events.filter(event => {
-    const stage = scene.actors.find(actor => actor.id === event.actorId)?.stages.find(stage => stage.id === event.stageId)
-    return stage?.start.kind === 'time' && stated(stage.start.minutes)
+  const events = statedStageEvents(lesson,simulation,hasTrajectory)
+  const byStage = new Map(events.map(event => [event.stageId,event]))
+  const eventLabels = new Map<string,string>()
+  const marks = scene.landmarks.flatMap(mark => {
+    const value = statedQuantity(lesson,mark.at,units.quantity)
+    return value && isLinearRoute(scene.environment) ? [{id:mark.id,label:mark.label,value}] : []
   })
+  for (const actor of scene.actors) {
+    for (const [index,stage] of actor.stages.entries()) {
+      const event = byStage.get(stage.id)
+      if (!event) continue
+      const time = event.time.toString()
+      const start = stage.start
+      // A pending first departure keeps the participant at its authored initial position.
+      if (index === 0 && isLinearRoute(scene.environment)) add({kind:'position',actorId:actor.id},known(actor.initial,units.quantity),time)
+      if (start.kind === 'reaches') {
+        const mark = marks.find(mark => mark.id === start.markId)
+        const observer = scene.actors.find(actor => actor.id === start.actorId)
+        if (!mark || !observer) continue
+        add({kind:'position',actorId:observer.id},mark.value.toString(),time)
+        const label = isMeasuredTrain(scene.environment, observer) ? 'Правый конец поезда «'+observer.name+'»' : observer.name
+        eventLabels.set(event.id,label+' у отметки «'+mark.label+'»')
+      } else if (start.kind === 'distance') {
+        add({kind:'distance',actorId:start.actorId},known(start.distance,units.quantity),time)
+      }
+    }
+  }
+  const eventNotes: string[] = []
+  const statedDistances: Rational[] = []
+  for (const fact of lesson.eventFacts ?? []) {
+    if (fact.kind === 'distanceAtStage') {
+      const value = statedQuantity(lesson,fact.distance,units.quantity)
+      const event = byStage.get(fact.stageId)
+      if (value) {
+        statedDistances.push(value)
+        if (event) add({kind:'distance',actorId:fact.actorId},value.toString(),event.time.toString())
+      }
+    }
+    eventNotes.push(resolveStatementAtom(lesson,{kind:'eventFact',factId:fact.id}).text)
+  }
   const current = quantity(scene.current ?? '0', units.rate)
   const hasCurrent = scene.environment === 'river' && known(scene.current ?? '0', units.rate) !== '0'
   const actors = scene.actors.map(actor => {
@@ -85,7 +126,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     }
   })
   return {
-    events, points, current, hasCurrent,
+    events, points, marks, statedDistances, eventNotes, eventLabels, current, hasCurrent,
     actor: (id: string, time: Rational) => actors.find(actor => actor.id === id)?.at(time),
     stock: (time: Rational) => pointValues.get(key({kind:'stock'}, time.toString())),
     mark: (id: string) => {

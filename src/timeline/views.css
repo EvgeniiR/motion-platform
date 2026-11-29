@@ -53,3 +53,7 @@
 .mv-author-graph { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: .6rem; }
 .mv-author-graph span { color: var(--muted); font-size: .875rem; }
 .mv-author-graph .mv-action { min-height: max(48px,var(--display-control-size)); color: var(--teal); }
+
+.mv-source-facts { margin-block: .55rem; padding-inline-start: .7rem; border-inline-start: 2px solid var(--teal); }
+.mv-source-facts p { margin: .2rem 0; line-height: 1.4; }
+.mv-source-facts p span { display: inline-block; margin-inline-start: .7em; }

@@ -62,6 +62,14 @@ explicit proof cue opens the calculated readings for checking that result. Readi
 belong to the current lesson session and do not change the problem, its private sample
 values, the notebook or the solver's premises.
 
+`src/scene/statedEvents.ts` anchors stage times to the stated clock. It propagates known
+elapsed measurements and delays from those anchors in either direction, converting units
+before adding or subtracting. The timeline, scene readings and linked graph/table use the
+same anchored events. At a known contact the reached landmark gives the observed actor's
+coordinate. A stated path at that event remains a path of its named actor. Measurements
+without a clock anchor keep their event wording. Named route marks set the coordinate
+graph's scale without asserting an arrival time or drawing a trajectory.
+
 The compiled water frame carries the signed current and each actor's state before departure,
 while moored or afloat. The optional velocity comparison derives motion through the water from
 the shore velocity and current. A pending departure has no through-water reading. The boat
