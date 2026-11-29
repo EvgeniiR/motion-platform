@@ -5,7 +5,7 @@ import { tr } from '../i18n/messages'
 import { format as f, reader, type Problem, type Solution, type Step, unitName } from './facts'
 import { divisionText, introduce, symbolFor } from './notation'
 import { polynomialRoots } from './polynomial'
-import { operation } from './roadTimeProof'
+import { easyFactors, operation } from './roadTimeProof'
 
 const same = (a:Scalar,b:Scalar) => JSON.stringify(a) === JSON.stringify(b)
 const targetOf = (p:Problem,id:string) => p.parameters.find(v => v.id === id)!
@@ -68,9 +68,12 @@ function fractionsAtMeeting(p:Problem,result:Extract<Solution,{status:'solved'}>
     if (viable.length !== 1 || viable[0].cmp(result.answerKey) !== 0) continue
     const source = targetOf(p,reference(sum.left.left) ?? '')
     const conversion = source?.value && unitConversion(source.unit,target.unit)?.cmp(1) !== 0 ? f(source.value)+' '+unitName(source.unit)+' = '+f(elapsed)+' '+tu+'. ' : ''
+    const rejected = roots.roots.find(r => r.cmp(offset) <= 0)
+    const reason = rejected ? tr('При {{0}} = {{1}} второй участник затратил бы {{1}} − {{2}} = {{3}} {{4}}, хотя для поездки нужно положительное время. ',
+      'If {{0}} = {{1}}, the shorter journey would take {{1}} − {{2}} = {{3}} {{4}}, but covering the route takes positive time. ',name,f(rejected),f(offset),f(rejected.sub(offset)).replace(/^-/,'−'),tu) : ''
     return [{title:tr('Время на весь путь','Time to cover the full route'),body:introduce(target)+tr('У другого участника дорога занимает на {{0}} {{1}} меньше, то есть ({{2}} − {{0}}) {{1}}. Это время положительно, поэтому {{2}} > {{0}}.', 'The other traveller takes {{0}} {{1}} less, or ({{2}} − {{0}}) {{1}} for the whole route. This time must be positive, so {{2}} > {{0}}.',f(offset),tu,name)},
       {title:tr('Какие доли пути пройдены до встречи','Fractions of the route covered before meeting'),body:conversion+tr('При постоянной скорости доля пути равна доле затраченного времени. За {{0}} {{1}} участники вместе прошли всю дорогу: {{0}}/({{2}} − {{3}}) + {{0}}/{{2}} = 1.', 'At constant speed, the fraction of the route covered equals the fraction of the full travel time used. In {{0}} {{1}} the two travellers covered the whole route between them: {{0}}/({{2}} − {{3}}) + {{0}}/{{2}} = 1.',f(elapsed),tu,name,f(offset))},
-      {title:tr('Находим время в пути','Find the journey time'),body:tr('Умножаем обе части на {{0}}({{0}} − {{1}}). ', 'Multiply both sides by {{0}}({{0}} − {{1}}). ',name,f(offset))+roots.explanation+' '+tr('Условию {{0}} > {{1}} удовлетворяет только {{2}} {{3}}.', 'Only {{2}} {{3}} satisfies {{0}} > {{1}}.',name,f(offset),f(viable[0]),tu)}]
+      {title:tr('Находим время в пути','Find the journey time'),methodKey:'road-time-from-route-shares:'+roots.roots.length,body:tr('Умножаем обе части на {{0}}({{0}} − {{1}}). ', 'Multiply both sides by {{0}}({{0}} − {{1}}). ',name,f(offset))+(easyFactors(name,roots.roots) ?? roots.explanation)+' '+reason+tr('Искомое время равно {{0}} {{1}}.', 'The requested travel time is {{0}} {{1}}.',f(viable[0]),tu)}]
   }
 }
 

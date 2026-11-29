@@ -94,7 +94,7 @@ describe('average speed along the ground', () => {
     lesson.parameters = [{id:'scale', label:'T', unit:'h', given:false, value:'111', domain:{min:'0',minExclusive:true}}]
     const answer = solve(lesson)
     expect(answer).toMatchObject({answer:'70 км/ч'})
-    expect(answer.steps.at(-1)?.body).toContain('Сокращаем T')
+    expect(answer.steps.at(-1)?.body).toContain('37 + 33 = 70 км')
     expect(answer.moment).toBeUndefined()
   })
 

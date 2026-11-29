@@ -18,14 +18,15 @@ function speedProduct(slower:string,faster:string,distance:Rational,gain:Rationa
 }
 
 /** For small integral roots Vieta's factorization is shorter than a discriminant calculation. */
-function easyFactors(symbol:string, roots:Rational[]) {
+export function easyFactors(symbol:string, roots:Rational[]) {
   if (roots.length !== 2 || roots.some(r => r.denominator !== 1n || r.abs().cmp(100) > 0)) return
+  const signed = (r:Rational) => format(r).replace(/^-/,'−')
   const [a,b] = roots, sum = a.add(b), product = a.mul(b)
   const term = (r:Rational,variable = '') => r.cmp(0) === 0 ? '' : (r.cmp(0) < 0 ? ' − ' : ' + ')+(r.abs().cmp(1) === 0 && variable ? '' : format(r.abs()))+variable
   const bracket = (r:Rational) => '('+symbol+term(r.mul(-1))+')'
   const polynomial = symbol+'²'+term(sum.mul(-1),symbol)+term(product)
   return tr('Раскрываем скобки и переносим слагаемые влево: {{0}} = 0. Числа {{1}} и {{2}} дают в сумме {{3}}, а в произведении {{4}}. Поэтому {{5}}{{6}} = 0, откуда {{7}} = {{1}} или {{7}} = {{2}}.',
-    'Expand and move the terms to the left: {{0}} = 0. The numbers {{1}} and {{2}} have sum {{3}} and product {{4}}. Hence {{5}}{{6}} = 0, giving {{7}} = {{1}} or {{7}} = {{2}}.',polynomial,format(a),format(b),format(sum),format(product),bracket(a),bracket(b),symbol)
+    'Expand and move the terms to the left: {{0}} = 0. The numbers {{1}} and {{2}} have sum {{3}} and product {{4}}. Hence {{5}}{{6}} = 0, giving {{7}} = {{1}} or {{7}} = {{2}}.',polynomial,signed(a),signed(b),signed(sum),signed(product),bracket(a),bracket(b),symbol)
 }
 
 /** Work in the unit of the requested speed and in the same time unit on both sides. */

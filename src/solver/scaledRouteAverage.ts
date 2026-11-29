@@ -86,19 +86,17 @@ export function scaledRouteAverage(problem: Problem): Solution | undefined {
       'The total time is t = S·({{0}}). Cancel S in the ratio S / t. The average speed is 1 ÷ ({{0}}) = {{1}}.',
       times.join(' + '), result.answer)})
   } else if (timeLegs) {
-    steps.push({title:tr('Обозначаем всё время', 'Define the total time'), body:tr('Пусть T — общее время в пути. Умножим скорость каждого участка на его долю времени.',
-      'Let T be the total time. Multiply each speed by the fraction of time spent travelling at that speed.')})
-    const products = legs.map(({time, speed}, i) => {
-      const share = time.div(elapsed)
-      const product = format(speed) + ' × (' + format(share) + ')'
-      steps.push({title:tr('Участок {{0}}', 'Leg {{0}}', (i + 1)), body:tr('На этот участок приходится {{0}}·T времени. Путь на нём равен {{1}}·T.',
-        'Time spent on this leg is {{0}}·T. The distance covered is {{1}}·T.',
-        format(share), product)})
-      return product
+    const period = unitName(scene.period === 'hour' ? 'h' : 'min')
+    steps.push({title:tr('Выбираем время поездки для расчёта','Choose a journey time for the calculation'),body:tr('Если увеличить длительность поездки, сохранив доли времени и скорости, во столько же раз возрастёт весь путь. Средняя скорость останется прежней. Для расчёта возьмём поездку длительностью 1 {{0}}.',
+      'Scaling the length of the trip in time, with the same time shares and speeds, scales the distance by the same factor. The average speed stays the same. Use a journey lasting 1 {{0}}.',period)})
+    const paths = legs.map(({time,speed},i) => {
+      const share = time.div(elapsed), distance = speed.mul(share)
+      return tr('Участок {{0}}: {{1}} {{2}} при скорости {{3}} {{4}} дают {{3}} × {{1}} = {{5}} {{6}}.',
+        'Leg {{0}} takes {{1}} {{2}} at {{3}} {{4}}, covering {{3}} × {{1}} = {{5}} {{6}}.',i+1,format(share),period,format(speed),rateUnit,format(distance),unitName(scene.unit))
     })
-    steps.push({title:tr('Делим суммарный путь на время', 'Divide the total distance by the total time'), body:tr('Весь путь S = ({{0}})·T. Сокращаем T в отношении S / T и получаем {{1}}.',
-      'The total distance is S = ({{0}})·T. Cancel T in S / T to obtain {{1}}.',
-      products.join(' + '), result.answer)})
+    const sum = legs.map(({time,speed})=>format(speed.mul(time.div(elapsed)))).join(' + ')
+    steps.push({title:tr('Путь за это время','Distance in that time'),body:paths.join(' ')+' '+tr('За 1 {{0}} пройдено {{1}} = {{2}} {{3}}. Средняя скорость равна {{4}}.',
+      'The distance covered in 1 {{0}} is {{1}} = {{2}} {{3}}. The average speed is {{4}}.',period,sum,format(total.div(elapsed)),unitName(scene.unit),result.answer)})
   } else {
     steps.push({title:tr('Выбираем масштаб для расчёта', 'Choose a scale for the calculation'), body:tr('Длины и длительности пропорциональны величине «{{0}}». При увеличении этой величины в одно и то же число раз возрастают путь и время. Их отношение сохраняется. Рассчитаем его для условного значения 1 {{1}}.',
       'Both distances and times are proportional to “{{0}}”. Multiplying this quantity by a factor multiplies the total distance and time by that same factor, so their ratio stays constant. Calculate the ratio with the quantity set to 1 {{1}}.',
