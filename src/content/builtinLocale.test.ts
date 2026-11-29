@@ -5,6 +5,7 @@ import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing
 import { openVariantDocument } from '../library/storage'
 import { catalog } from './catalog'
 import { withReleasedStatementWording } from './statementWording'
+import { generateStatementQuestion } from './statement'
 import { displayBuiltinTitle, displayDocument, displayLesson, displayTrialName, documentForIndependentCopy, restoreLessonWording, withCanonicalCatalogWording } from './builtinLocale'
 import { variantBasis } from '../variants/model'
 import { mathTopicsFor } from './catalogTopics'
@@ -82,6 +83,27 @@ describe('viewer wording for built-in documents', () => {
       expect(displayDocument(edited).lesson.parameters.find(p => p.id === 'returnSpeed')?.label)
         .toBe('Teacher’s own  question')
       expect(JSON.stringify(doc)).toBe(raw)
+    })
+  })
+
+  it('reads released public-copy labels after the catalog label changes', () => {
+    const doc = builtinDocument(byId('fipi-mr2026-profile-10.3'))
+    const publicIllustrations = Object.fromEntries(doc.lesson.parameters.filter(p => !p.given).map(p => [p.id,p.value]))
+    for (const locale of ['ru', 'en'] as const) withAppLocale(locale, () => {
+      const released = withReleasedStatementWording(() => documentForIndependentCopy(doc))
+      const snapshot = createTaskSnapshot(released, {publicIllustrations})
+      const raw = JSON.stringify(snapshot)
+      const first = openTaskCopy(decodeTaskSnapshot(JSON.parse(raw)))
+      const next = openTaskCopy(createTaskSnapshot(first, {publicIllustrations}))
+      const expected = withReleasedStatementWording(() => generateStatementQuestion(first.lesson))
+      expect(expected).not.toMatch(/[«“]/u)
+      expect(generateStatementQuestion(first.lesson)).toBe(expected)
+      expect(generateStatementQuestion(next.lesson)).toBe(expected)
+      const ownLabel = locale === 'ru' ? 'Своя скорость  — М' : 'My own rate  — M'
+      next.lesson.parameters.find(p => p.id === 'returnSpeed')!.label = ownLabel
+      expect(generateStatementQuestion(next.lesson)).toContain(ownLabel)
+      expect(next.lesson.parameters.find(p => p.id === 'returnSpeed')?.label).toBe(ownLabel)
+      expect(JSON.stringify(snapshot)).toBe(raw)
     })
   })
 

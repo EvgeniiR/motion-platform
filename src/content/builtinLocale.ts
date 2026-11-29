@@ -23,7 +23,7 @@ function originalLesson(id: string): Lesson | undefined {
   return originals.get(id)
 }
 
-type CatalogWording = 'canonical' | 'english' | 'editedRussian' | 'editedEnglish' | 'pupilRussian' | 'pupilEnglish'
+export type CatalogWording = 'canonical' | 'english' | 'editedRussian' | 'editedEnglish' | 'pupilRussian' | 'pupilEnglish'
 
 function editedRussian(mode:CatalogWording):boolean { return mode === 'editedRussian' || mode === 'pupilRussian' }
 function editedEnglish(mode:CatalogWording):boolean { return mode === 'editedEnglish' || mode === 'pupilEnglish' }
@@ -37,7 +37,7 @@ export function withCanonicalCatalogWording<T>(run: () => T): T {
   try { return run() } finally { applyEditorialWording = previous }
 }
 
-function catalogWording(): CatalogWording {
+export function catalogWording(): CatalogWording {
   const russian = appLocale() === 'ru'
   if (!applyEditorialWording) return russian ? 'canonical' : 'english'
   if (usesCurrentStatementWording()) return russian ? 'pupilRussian' : 'pupilEnglish'
@@ -159,7 +159,10 @@ const views = {
 
 /** View of product wording. A saved field must still match its own catalog field by ID and text. */
 export function displayLesson(lesson: Lesson): Lesson {
-  const mode = catalogWording()
+  return lessonWithCatalogWording(lesson, catalogWording())
+}
+
+export function lessonWithCatalogWording(lesson: Lesson, mode: CatalogWording): Lesson {
   if (mode === 'canonical') return lesson
   const localized = views[mode]
   const cached = localized.get(lesson)
@@ -177,7 +180,7 @@ export function displayLesson(lesson: Lesson): Lesson {
     if (fields.get(path) !== current) continue
     const pupilLabel = path.startsWith('parameter/') ? pupil?.parameterLabels?.[path.slice('parameter/'.length)] : undefined
     const editedField = editedRussian(mode) || editedEnglish(mode)
-      ? practiceFieldWording(lesson.id, path, appLocale()) : undefined
+      ? practiceFieldWording(lesson.id, path, editedRussian(mode) ? 'ru' : 'en') : undefined
     const next = path === 'title' ? localizedTitle(lesson.id, current, mode) : pupilLabel ?? editedField ?? translatedLabel(current, mode)
     if (next !== current) changes.set(path, next)
   }
