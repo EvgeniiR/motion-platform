@@ -263,7 +263,7 @@ function DirectionSketch(props: TeachingDiagramProps, lap: string) {
       </Track>
       <dl className="ctd-key">
         <div><dt>{angle ? tr('Старт','Start') : commonStart()}</dt>
-          <dd>{half ? tr('Точки напротив','Opposite points') : opposite ? tr('Навстречу','Opposite directions') : tr('В одну сторону','Same direction')}</dd></div>
+          <dd>{half ? tr('Точки напротив','Opposite points') : opposite ? tr('В противоположные стороны','Opposite directions') : tr('В одну сторону','Same direction')}</dd></div>
         {rates.map((speed,index) => speed && <div key={index}>
           <dt><span className={'ctd-key-dot' + (index ? ' ctd-key-open' : '')} />{index+1}</dt><dd>{speed}</dd>
         </div>)}
