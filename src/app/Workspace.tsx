@@ -154,7 +154,15 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const runTimes = useRef(new Map<WorkRun,string>())
   const pendingNotebookTime = useRef<string | undefined>(undefined)
   const playback = useProofPlayback(lesson)
-  const proof = useMemo(() => resolveScene(playback.viewSource, run), [playback.viewSource, run])
+  const automatic = useAutomaticSolution(lesson, playback.reset)
+  const disclosed = automatic.visible && (automatic.visible.mode === 'answer' || automatic.visible.method !== 'steps' || automatic.visible.answerVisible)
+  const proofOpen = !!disclosed || (automatic.visible?.mode === 'proof' && !!playback.moment)
+  const [readingChoice, setReadingChoice] = useState<{lesson: Lesson; proofOpen: boolean; measured: boolean}>()
+  const measured = readingChoice?.lesson === lesson && readingChoice.proofOpen === proofOpen
+    ? readingChoice.measured : proofOpen
+  const viewSource = run ? lesson : playback.viewSource
+  const comparisonWindow = run && !measured ? 'stated' : 'completion'
+  const proof = useMemo(() => resolveScene(viewSource, run, comparisonWindow), [viewSource, run, comparisonWindow])
   const extended = !run && playback.viewSource.scene.duration !== lesson.scene.duration
   const trial = !run && illustration === lesson
   const display = useMemo(() => presentScene(lesson, proof, trial), [lesson, proof, trial])
@@ -164,15 +172,9 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const referenceActorId = relative && proof.kind === 'relative' ? proof.referenceActorId : undefined
   const reference = lesson.scene.actors.find(actor => actor.id === referenceActorId)?.name
   const canSeekProof = basis === 'absolute' || relative
-  const automatic = useAutomaticSolution(lesson, playback.reset)
-  const disclosed = automatic.visible && (automatic.visible.mode === 'answer' || automatic.visible.method !== 'steps' || automatic.visible.answerVisible)
   const inferred = disclosed && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
     ? proof.inferred : undefined
-  const proofOpen = !!disclosed || (automatic.visible?.mode === 'proof' && !!playback.moment)
-  const [readingChoice, setReadingChoice] = useState<{lesson: Lesson; proofOpen: boolean; measured: boolean}>()
   const canChooseReadings = !trial && offersReadingChoice(lesson, proof)
-  const measured = readingChoice?.lesson === lesson && readingChoice.proofOpen === proofOpen
-    ? readingChoice.measured : proofOpen
   const hasUnresolvedEvents = !shown && basis !== 'inconsistent' && !!lesson.eventFacts?.length
   const stated = useMemo(() => canChooseReadings || hasUnresolvedEvents
     ? statedReadings(lesson, simulation, run, shown) : undefined,

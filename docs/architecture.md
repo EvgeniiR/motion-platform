@@ -107,7 +107,10 @@ names a solo or joint run and its elapsed time. A difference fact names the long
 solo run. The base actors have no stages. `src/solver/workComparison.ts` derives
 rates from the shared remaining amount, converts fact units before comparing times,
 and uses the exact polynomial solver for a duration difference. The selected run is
-projected to an ordinary constant-rate scene ending at its first target contact.
+projected to an ordinary constant-rate scene. In the stated view, its clock ends at
+the selected run’s stated completion or uses the authored playback duration when that
+completion is unknown to the class. Production stops at the target even if the authored
+window continues. Calculated readings and proof cues use the proved completion time.
 An explicit stock-target answer unit controls the displayed elapsed time in both staged and
 comparison lessons. Playback and proof cues always use minutes. Without an explicit unit, staged
 stock targets use minutes and comparisons follow the scene period.
