@@ -11,7 +11,7 @@ import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
 import { at } from '../solver/answers'
 import { excludedCyclicMatches } from '../solver/cyclic'
 import { number, project, reader, type Linear } from '../solver/facts'
-import { premises } from '../solver/intervals'
+import { premises, type Premises } from '../solver/intervals'
 import { analyzeWorkComparison } from '../solver/workComparison'
 import { solve, type Solution } from '../solver/solve'
 import { VariantValueError, variantInputs, varyLesson, type VariantInput } from './sources'
@@ -85,10 +85,23 @@ function measurementProfile(lesson:Lesson) {
 
 function knownSign(value:Linear) { return value.terms.size ? null : value.constant.cmp(0) }
 
+function reachesTerminalReturn(lesson:Lesson, proof:Premises, read:ReturnType<typeof reader>) {
+  const {question, scene} = lesson
+  if ((scene.environment !== 'lake' && scene.environment !== 'river') ||
+      (question.kind !== 'position' && question.kind !== 'distance')) return false
+  const actor = scene.actors.find(candidate => candidate.id === question.actorId)
+  const finish = actor?.stages.at(-1)
+  if (!actor || actor.stages.length < 3 || finish?.start.kind !== 'reaches' || finish.start.actorId !== actor.id) return false
+  const arrival = proof.starts.get(finish.id)
+  const motion = proof.intervals.at(-1)?.actors.get(actor.id)
+  return arrival !== undefined && arrival.time.cmp(0) > 0 && motion !== undefined &&
+    knownSign(motion.rate) === 0 && knownSign(motion.position.minus(read(actor.initial, scene.unit))) === 0
+}
+
 function physicalProfile(lesson:Lesson, solution:Solution) {
   if (lesson.workComparison) {
     const {rates} = analyzeWorkComparison(lesson)
-    return [rates.first && rates.second && rates.first.cmp(rates.second)]
+    return {features:[rates.first && rates.second && rates.first.cmp(rates.second)]}
   }
   const problem = project(lesson)
   const read = reader(problem)
@@ -130,17 +143,17 @@ function physicalProfile(lesson:Lesson, solution:Solution) {
       const distance = read(question.separation ?? '0', units.quantity).exact()
       skipped = cutoff.cmp(0) ? excludedCyclicMatches(proof, question, cutoff, distance) : '0'
     }
-    return [changes, ordering(bounds), regimes, skipped]
+    return {features:[changes, ordering(bounds), regimes, skipped], terminalReturn:reachesTerminalReturn(lesson, proof, read)}
   } catch {
     // Inverse measurements can establish the answer before an absolute
     // trajectory is known. The proved steps and evidence still define its method.
-    return [changes]
+    return {features:[changes]}
   }
 }
 
 /** The solver exposes proof events, rejected roots, branch-specific explanations and
  * evidence rows. Compare these, including the named participants and runs, in order. */
-function methodProfile(solution:Solution, lesson:Lesson): string {
+function methodProfile(solution:Solution, lesson:Lesson) {
   const ev = solution.evidence
   const evidence = ev?.kind === 'route' ? [ev.kind, ev.quantity, ev.rows.map(r => numberPattern(r.caption))]
     : ev?.kind === 'trainPassage' ? [ev.kind, ev.direction, ev.origin, ev.rows.map(r => r.reason)]
@@ -153,7 +166,8 @@ function methodProfile(solution:Solution, lesson:Lesson): string {
   ])
   const graphs = lesson.scene.actors.map(a => a.stages.map(s => s.graph &&
     [s.graph.quantity, q(s.graph.to).cmp(s.graph.from), s.graph.direction]))
-  return JSON.stringify([lesson.question.kind, evidence, steps, graphs, measurementProfile(lesson), physicalProfile(lesson, solution), wordPattern(generateStatementQuestion(lesson))])
+  const {features, terminalReturn} = physicalProfile(lesson, solution)
+  return {key:JSON.stringify([lesson.question.kind, evidence, steps, graphs, measurementProfile(lesson), features, wordPattern(generateStatementQuestion(lesson))]), terminalReturn}
 }
 
 function answerProfile(answer:string) {
@@ -220,7 +234,7 @@ interface Basis {
   renderings:readonly StatementRendering[]
   catalogWording:boolean
   solution:Solution
-  method:string
+  method:ReturnType<typeof methodProfile>
   answerForm:ReturnType<typeof answerProfile>
   warnings:string[]
 }
@@ -286,7 +300,11 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   const solution = verificationWording('ru', 'original', () => solve(lesson))
   if (solution.status !== 'solved') throw new VariantValueError(proofFailure()[solution.status])
   if (used.answers.has(solution.answer)) throw new VariantValueError(sameAnswer())
-  const changedMethod = verificationWording('ru', 'original', () => methodProfile(solution, lesson)) !== base.method
+  const method = verificationWording('ru', 'original', () => methodProfile(solution, lesson))
+  if (base.method.terminalReturn && !method.terminalReturn) throw new VariantValueError(tr(
+    'При этих данных судно не возвращается к исходной отметке.',
+    'With these givens, the vessel does not return to its starting point.'))
+  const changedMethod = method.key !== base.method.key
   const changedForm = !balancedAnswer(base.answerForm, solution.answer)
   // Editorial prose can state that a later phase happens. A new solution
   // branch could make that claim false even with every number linked.

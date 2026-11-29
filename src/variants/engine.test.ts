@@ -7,6 +7,7 @@ import { isDetachedCatalogVariantCondition } from './catalogVariantStatement'
 import { generatedStatementNodes } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
 import { q } from '../domain/rational'
+import { compileScene } from '../domain/simulation'
 import { variantInputs } from './sources'
 import { format } from '../solver/facts'
 import { approximateVariantAnswer, runVariants, type VariantRequest } from './engine'
@@ -100,6 +101,62 @@ describe('individual checked problems', () => {
     expect(approximateVariantAnswer('36 с (0,6 мин)')).toBeUndefined()
     const auto = await runVariants(subject('train-pole-slowdown'), {kind:'check', existing:[{...noSlowdownDuringPass.added[0],source:'generated'}]})
     expect(auto.invalid[0].index).toBe(0)
+  })
+
+  it.each([
+    ['105/2', '6,5 км'],
+    ['55', '7 км'],
+    ['95', '7 км'],
+  ])('counts a teacher-entered kayak trip through minute %s', async (reading, answer) => {
+    const values = {'landmark:buoy:at':'11/2', 'parameter:restart':'75/2', 'parameter:reading':reading}
+    const request = {kind:'teacher', values} as const
+    const subjectDoc = subject('lake-paddling-distance')
+    const ru = await runVariants(subjectDoc, request)
+    const row = ru.added[0]
+    expect(row?.statement, ru.message).toContain('Через 37,5 мин')
+    expect(row.statement).toContain('По возвращении к лодочной станции байдарка останавливается.')
+    expect(row.answer).toBe(answer)
+    const scene = compileScene(row.lesson)
+    expect(scene.events.find(event => event.stageId === 'kayak-finish')?.time.toString()).toBe('55')
+    for (const minute of [55, 95]) {
+      const frame = scene.stateAt(minute).actors[0]
+      expect([frame.position.toString(),frame.distance.toString(),frame.waterMotion]).toEqual(['2','7','moored'])
+    }
+    if (reading === '95') expect(row.solution.steps).toEqual(expect.arrayContaining([
+      expect.objectContaining({moment:expect.objectContaining({minutes:'55',markId:'base'}),body:expect.stringContaining('37,5 + 17,5 = 55 мин')}),
+      expect.objectContaining({body:expect.stringContaining('3,5 + 3,5 = 7 км')}),
+    ]))
+    setAppLocale('en')
+    const en = await runVariants(subjectDoc, {kind:'check', existing:[row]})
+    expect(en.entries[0]?.statement).toContain('On returning to the boathouse, the kayak stops.')
+    expect(en.entries[0]?.answer).toBe(answer.replace(',', '.').replace('км','km'))
+  })
+
+  it('preserves a complete return trip for both manual and automatically picked routes', async () => {
+    const doc = subject('lake-paddling-distance')
+    const blocked = await runVariants(doc, {kind:'teacher', values:{'landmark:buoy:at':'1'}})
+    expect(blocked).toMatchObject({status:'rejected',message:'При этих данных судно не возвращается к исходной отметке.'})
+    const earlyDeparture = await runVariants(doc, {kind:'teacher', values:{'parameter:restart':'59'}})
+    expect(earlyDeparture.status).toBe('rejected')
+    const batch = await runVariants(doc, {kind:'search', count:4})
+    expect(batch.added).toHaveLength(4)
+    for (const row of batch.added) {
+      const voyage = row.lesson
+      const span = q(voyage.scene.landmarks[1].at as string).sub(2)
+      const value = (id:string) => q(voyage.parameters.find(p => p.id === id)!.value)
+      const back = value('reading').sub(value('restart')).mul(value('inbound')).div(60)
+      expect(value('restart').cmp(span.mul(60).div(value('outbound')))).toBeGreaterThan(0)
+      expect(back.cmp(0)).toBeGreaterThan(0)
+      expect(back.cmp(span)).toBeLessThan(0)
+      expect(row.answer).toBe(format(span.add(back)) + ' км')
+      expect(row.statement).toContain('По возвращении к лодочной станции байдарка останавливается.')
+    }
+  })
+
+  it('reads the original coordinate after the analogous lake boat has returned', async () => {
+    const result = await teacher('lake-return-stop', {'parameter:return-speed':'36'})
+    expect(result.added[0]?.answer, result.message).toBe('0 км')
+    expect(result.added[0]?.statement).toContain('По возвращении в А лодка останавливается.')
   })
 
   it.each([

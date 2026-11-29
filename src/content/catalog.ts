@@ -367,7 +367,7 @@ export const catalog: readonly Lesson[] = [
       parameter('return-start', 'Начало обратного пути', '55', 'min'),
     ],
     scene: {
-      environment: 'lake', unit: 'km', period: 'hour', extent: '8', duration: '80',
+      environment: 'lake', unit: 'km', period: 'hour', extent: '8', duration: '90',
       landmarks: [{ id: 'a', label: 'А', at: '0' }, { id: 'b', label: 'Б', at: '8' }],
       actors: [{
         id: 'boat', name: 'Лодка', glyph: 'boat', color: teal, initial: '0',
@@ -375,6 +375,7 @@ export const catalog: readonly Lesson[] = [
           { id: 'boat-outward', start: time(), rate: ref('outward-speed') },
           { id: 'boat-stop', start: { kind: 'reaches', actorId: 'boat', markId: 'b' }, rate: '0' },
           { id: 'boat-return', start: time(ref('return-start')), rate: negative(ref('return-speed')) },
+          { id: 'boat-finish', start: { kind: 'reaches', actorId: 'boat', markId: 'a' }, rate: '0' },
         ],
       }],
     },
@@ -483,7 +484,7 @@ export const catalog: readonly Lesson[] = [
       parameter('reading', 'Время измерения пути', '95', 'min'),
     ],
     scene: {
-      environment: 'lake', unit: 'km', period: 'hour', extent: '12', duration: '110',
+      environment: 'lake', unit: 'km', period: 'hour', extent: '12', duration: '120',
       landmarks: [{ id: 'base', label: 'Лодочная станция', at: '2', appearance: 'pier' }, { id: 'buoy', label: 'Буй', at: '11' }],
       actors: [{
         id: 'kayak', name: 'Байдарка', glyph: 'boat', color: teal, initial: '2',
@@ -491,6 +492,7 @@ export const catalog: readonly Lesson[] = [
           { id: 'paddle', start: time(), rate: ref('outbound') },
           { id: 'pause', start: {kind: 'reaches', actorId: 'kayak', markId: 'buoy'}, rate: '0' },
           { id: 'back', start: time(ref('restart')), rate: negative(ref('inbound')) },
+          { id: 'kayak-finish', start: {kind: 'reaches', actorId: 'kayak', markId: 'base'}, rate: '0', docked: true },
         ],
       }],
     },
