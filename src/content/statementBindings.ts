@@ -1,8 +1,13 @@
+import { displayDocument, displayLesson } from './builtinLocale'
 import type { Lesson } from '../domain/model'
 import { generateStatement, generateStatementQuestion } from './statement'
-import { resolveStatementAtom, type LinkedStatement, type ResolvedReference, type StatementReference } from './statementNodes'
+import { resolveStatementAtom, statementReferenceOptions as referenceOptions, type LinkedStatement, type ResolvedReference, type StatementReference } from './statementNodes'
 
 export * from './statementNodes'
+
+export function statementReferenceOptions(lesson: Lesson) {
+  return referenceOptions(displayLesson(lesson))
+}
 
 export interface StatementSource {
   lesson: Lesson
@@ -17,28 +22,33 @@ export interface ResolvedStatement {
   unknown: number
 }
 
-export function resolveStatementReference(lesson: Lesson, ref: StatementReference): ResolvedReference {
+function resolveReference(lesson: Lesson, ref: StatementReference): ResolvedReference {
   return ref.kind === 'question'
     ? { text: generateStatementQuestion(lesson), status: 'resolved' }
     : resolveStatementAtom(lesson, ref)
 }
 
-export function resolveStatement(source: StatementSource): ResolvedStatement {
-  if (source.statement) {
-    let missing = 0
-    let unknown = 0
-    const text = source.statement.nodes.map((node) => {
-      if (node.kind === 'text') return node.text
-      const ref = resolveStatementReference(source.lesson, node.reference)
-      if (ref.status === 'missing') missing++
-      if (ref.status === 'unknown') unknown++
-      return ref.text
-    }).join('')
-    return { text, mode: 'linked', missing, unknown }
+export function resolveStatementReference(lesson: Lesson, ref: StatementReference): ResolvedReference {
+  return resolveReference(displayLesson(lesson), ref)
+}
+
+export function resolveStatement(input: StatementSource): ResolvedStatement {
+  if (!input.statement) {
+    if (input.statementOverride !== undefined) {
+      return { text: input.statementOverride, mode: 'plain', missing: 0, unknown: 0 }
+    }
+    return { text: generateStatement(input.lesson), mode: 'automatic', missing: 0, unknown: 0 }
   }
 
-  if (source.statementOverride !== undefined) {
-    return { text: source.statementOverride, mode: 'plain', missing: 0, unknown: 0 }
-  }
-  return { text: generateStatement(source.lesson), mode: 'automatic', missing: 0, unknown: 0 }
+  const source = displayDocument({...input, statement:input.statement})
+  let missing = 0
+  let unknown = 0
+  const text = source.statement.nodes.map((node) => {
+    if (node.kind === 'text') return node.text
+    const ref = resolveReference(source.lesson, node.reference)
+    if (ref.status === 'missing') missing++
+    if (ref.status === 'unknown') unknown++
+    return ref.text
+  }).join('')
+  return { text, mode: 'linked', missing, unknown }
 }

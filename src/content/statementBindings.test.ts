@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest'
+import { withAppLocale } from '../i18n/locale'
+import { generatedStatementNodes } from './statement'
 import type { Lesson } from '../domain/model'
 import { decodeLessonDocument, type LessonDocument } from '../library/storage'
 import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
@@ -210,5 +212,46 @@ describe('statement document and public snapshot formats', () => {
     expect(resolveStatement(copy).text).toContain('9 км')
     expect(resolveStatement(snapshot).text).toContain('6 км')
     expect(Object.isFrozen(doc.statement?.nodes)).toBe(false)
+  })
+})
+
+describe('English statement presentation', () => {
+  test('keeps exact givens and live references when an English condition is edited and reopened', () => {
+    const current = lesson()
+    current.scene.actors[0].name = 'Rider {{1}}'
+    current.scene.landmarks[1].label = 'Finish'
+    current.question = {kind:'arrival', actorId:'rider', markId:'finish', afterMinutes:'4', ordinal:21}
+    withAppLocale('en', () => {
+      const statement = {version: 1 as const, nodes: generatedStatementNodes(current)}
+      const source = {version:3 as const, lesson:current, notes:[], statement}
+      expect(resolveStatement(source).text).toBe(generateStatement(current))
+      expect(generateStatementQuestion(current)).toBe('How many minutes after the start does “Rider {{1}}” reach marker “Finish” for the 21st time? Count only arrivals strictly after 4 min.')
+      expect(resolveStatement(source).text).toContain('3/2 min after the start')
+
+      statement.nodes.unshift(statementTextNode('Мои заметки {{0}}.\n'))
+      const saved = decodeLessonDocument(JSON.parse(JSON.stringify(source)))
+      saved.lesson.parameters[1].value = '13/2'
+      expect(resolveStatement(saved).text).toContain('13/2 km/h')
+      expect(resolveStatement(saved).text).toContain('Мои заметки {{0}}.\n')
+      expect(resolveStatementReference(current, {kind:'actor', actorId:'gone'})).toEqual({
+        text:'[missing reference]', status:'missing',
+      })
+      expect(statementReferenceOptions(current)).toContainEqual(expect.objectContaining({group:'Stages', label:'Rider {{1}} · stage 1 — start'}))
+    })
+  })
+
+  test('loads a Russian authored statement without translating its literal text or changing its stored values', () => {
+    const current = lesson()
+    const statement = linked()
+    const doc = decodeLessonDocument({version:3, lesson:current, notes:[], statement})
+    const original = JSON.stringify(doc)
+    const russian = resolveStatement(doc)
+    withAppLocale('en', () => {
+      expect(resolveStatement(doc).text).toBe('  Отметка М имеет координату 6 km.\nВелосипедист едет со скоростью 12 km/h  ')
+      const legacy = decodeLessonDocument({version:2, lesson:current, notes:[], statementOverride:'Вместе {{0}}.\n'})
+      expect(resolveStatement(legacy).text).toBe('Вместе {{0}}.\n')
+    })
+    expect(resolveStatement(doc)).toEqual(russian)
+    expect(JSON.stringify(doc)).toBe(original)
   })
 })

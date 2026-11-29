@@ -1,9 +1,10 @@
+import { tr } from '../i18n/messages'
 import { eventActorName, eventStages } from './eventStage'
 import { comparisonFactText, comparisonSetupText } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
 import { isAccumulation, parameterDomain, parameterIds, type Actor, type GraphSegment, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
-import { displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
+import { displayQuantityUnit, displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
 
 export type StatementReference =
   | { kind: 'parameter'; paramId: string; field: 'value'; absolute?: true }
@@ -175,10 +176,11 @@ export function decodeLinkedStatement(input: unknown): LinkedStatement {
 
 const operations = { add: '+', sub: '−', mul: '·', div: '/' } as const
 
-function withUnit(value: string, unit: string): string {
-  if (unit === '1') return value
-  const label = displayUnit(unit)
-  return label === '°' || label === '%' || !label ? value + label : value + ' ' + label
+function withUnit(value: Rational | string, unit: string): string {
+  const text = typeof value === 'string' ? value : renderNumber(value)
+  if (unit === '1') return text
+  const label = displayQuantityUnit(unit, typeof value === 'string' ? undefined : value)
+  return label === '°' || label === '%' || !label ? text + label : text + ' ' + label
 }
 
 function renderNumber(value: Rational): string {
@@ -186,7 +188,7 @@ function renderNumber(value: Rational): string {
 }
 
 function symbol(label: string): string {
-  return /\s/u.test(label) ? '«' + label + '»' : label
+  return /\s/u.test(label) ? tr('«{{0}}»', '“{{0}}”', label) : label
 }
 
 export function isSimpleQuantitySymbol(label: string): boolean {
@@ -201,7 +203,9 @@ function resolved(text: string): ResolvedReference {
   return { text, status: 'resolved' }
 }
 
-const missing = { text: '[ссылка недоступна]', status: 'missing' } as const
+function missing(): ResolvedReference {
+  return { text: tr('[ссылка недоступна]', '[missing reference]'), status: 'missing' }
+}
 
 function expression(term: Scalar, parameter: (id: string) => Parameter | undefined, nested = false): string {
   if (typeof term === 'string') return renderNumber(q(term))
@@ -263,19 +267,19 @@ export function resolveStatementQuantity(
   const parameters = lesson.parameters
   const parameter = (id: string) => parameters.find((entry) => entry.id === id)
   const dependencies = parameterIds(value).map(parameter)
-  if (dependencies.some((entry) => !entry)) return missing
+  if (dependencies.some((entry) => !entry)) return missing()
 
-  function formatMagnitude(value: Rational): string {
-    return renderNumber(absolute ? value.abs() : value)
+  function magnitude(value: Rational): Rational {
+    return absolute ? value.abs() : value
   }
 
   if (typeof value === 'object' && 'param' in value) {
     const entry = parameter(value.param)!
-    if (entry.given) return resolved(withUnit(formatMagnitude(q(entry.value)), entry.unit || unit))
+    if (entry.given) return resolved(withUnit(magnitude(q(entry.value)), entry.unit || unit))
   }
 
   if (dependencies.every((entry) => entry?.given)) {
-    return resolved(withUnit(formatMagnitude(resolveQuantity(value, parameters, unit)), unit))
+    return resolved(withUnit(magnitude(resolveQuantity(value, parameters, unit)), unit))
   }
 
   const {operand, negative} = directedTerm(value)
@@ -295,33 +299,32 @@ export function resolveStatementQuantity(
 function resolveStageStart(lesson: Lesson, start: Trigger, previous?: Stage): ResolvedReference {
   const units = sceneUnits(lesson.scene)
   if (start.kind === 'afterPrevious') {
-    if (!previous) return missing
+    if (!previous) return missing()
     const duration = resolveStatementQuantity(lesson, start.minutes, units.time)
     if (duration.status === 'missing') return duration
-    const anchor = previous.docked ? 'стоянки у берега' : 'предыдущего этапа'
+    const anchor = previous.docked ? tr('стоянки у берега', 'the stop at the bank') : tr('предыдущего этапа', 'the previous stage')
     if (duration.status === 'resolved' && resolveQuantity(start.minutes, lesson.parameters, units.time).cmp(0) === 0) {
-      return resolved('сразу после начала ' + anchor)
+      return resolved(tr('сразу после начала {{0}}', 'as soon as {{0}} begins', anchor))
     }
-    return {...duration, text:'через ' + duration.text + ' после начала ' + anchor}
+    return {...duration, text:tr('через {{0}} после начала {{1}}', '{{0}} after the start of {{1}}', duration.text, anchor)}
   }
   if (start.kind === 'time') {
     const time = resolveStatementQuantity(lesson, start.minutes, units.time)
     if (time.status === 'missing') return time
     if (time.status === 'resolved' && resolveQuantity(start.minutes, lesson.parameters, units.time).cmp(0) === 0) {
-      return resolved('в начале отсчёта')
+      return resolved(tr('в начале отсчёта', 'at the start'))
     }
-    return { ...time, text: 'через ' + time.text + ' от начала отсчёта' }
+    return { ...time, text: tr('через {{0}} от начала отсчёта', '{{0}} after the start', time.text) }
   }
 
   const actor = lesson.scene.actors.find((entry) => entry.id === start.actorId)
-  if (!actor) return missing
-  const prefix = 'в момент, когда участник «' + actor.name + '»'
+  if (!actor) return missing()
   if (start.kind === 'reaches') {
     const mark = lesson.scene.landmarks.find((entry) => entry.id === start.markId)
-    return mark ? resolved(prefix + ' достигнет отметки «' + mark.label + '»') : missing
+    return mark ? resolved(tr('в момент, когда участник «{{0}}» достигнет отметки «{{1}}»', 'when “{{0}}” reaches marker “{{1}}”', actor.name, mark.label)) : missing()
   }
   const distance = resolveStatementQuantity(lesson, start.distance, units.quantity)
-  return distance.status === 'missing' ? distance : { ...distance, text: prefix + ' пройдёт суммарно ' + distance.text }
+  return distance.status === 'missing' ? distance : { ...distance, text: tr('в момент, когда участник «{{0}}» пройдёт суммарно {{1}}', 'when “{{0}}” has travelled a total of {{1}}', actor.name, distance.text) }
 }
 
 type GraphStage = Stage & {graph:GraphSegment; start:{kind:'time'; minutes:string}}
@@ -345,21 +348,24 @@ export function graphRunEnd(stages:readonly Stage[], first:number):number {
 function graphRunText(lesson:Lesson, actor:Actor, first:number, untilStageId:string):ResolvedReference {
   const last = actor.stages.findIndex(stage => stage.id === untilStageId) - 1
   // A missing endpoint or detached interval needs the author's attention.
-  if (last < first || last > graphRunEnd(actor.stages,first)) return missing
+  if (last < first || last > graphRunEnd(actor.stages,first)) return missing()
   const stages = actor.stages.slice(first,last+1)
-  if (!stages.every(isGraphStage)) return missing
+  if (!stages.every(isGraphStage)) return missing()
   const start = stages[0]
-  const point = (minutes:string,value:string) => '(' + renderNumber(q(minutes)) + ' мин, ' +
+  const point = (minutes:string,value:string) => '(' + renderNumber(q(minutes)) + ' ' + displayUnit('min') + ', ' +
     renderNumber(q(value)) + ' ' + displayUnit(lesson.scene.unit) + ')'
   const points = [point(start.start.minutes,start.graph.from), ...stages.map(s => point(s.graph.endMinutes,s.graph.to))]
-  const axis = start.graph.quantity === 'position' ? 'координаты x(t)' : 'пути s(t)'
-  const frame = ['river','lake'].includes(lesson.scene.environment) ? ' относительно берега' : ''
-  const who = actor.glyph === 'cyclist' && actor.name === 'Велосипедист' ? 'велосипедиста' : eventActorName(actor)
-  const text = 'График ' + axis + ' ' + who + frame + ' проходит через точки ' +
-    points.slice(0,-1).join(', ') + ' и ' + points.at(-1) + '. Соседние точки соединены отрезками.'
+  const axis = start.graph.quantity === 'position' ? tr('координаты x(t)', 'position x(t)') : tr('пути s(t)', 'distance travelled s(t)')
+  const frame = ['river','lake'].includes(lesson.scene.environment) ? tr(' относительно берега', ' relative to the bank') : ''
+  const who = actor.glyph === 'cyclist' && actor.name === tr('Велосипедист', 'Cyclist')
+    ? tr('велосипедиста', 'the cyclist') : eventActorName(actor)
+  const text = tr('График {{0}} {{1}}{{2}} проходит через точки {{3}} и {{4}}. Соседние точки соединены отрезками.',
+    'The graph of {{0}} for {{1}}{{2}} passes through {{3}} and {{4}}. Consecutive points are joined by straight lines.',
+    axis, who, frame, points.slice(0,-1).join(', '), points.at(-1)!)
   const directions = stages.flatMap(({start,graph}) => graph.direction === undefined ? [] : [
-    'С ' + renderNumber(q(start.minutes)) + ' до ' + renderNumber(q(graph.endMinutes)) +
-    ' мин координата ' + (graph.direction > 0 ? 'возрастает.' : 'убывает.'),
+    tr('С {{0}} до {{1}} мин координата {{2}}.', 'From {{0}} to {{1}} min, the coordinate {{2}}.',
+      renderNumber(q(start.minutes)), renderNumber(q(graph.endMinutes)),
+      graph.direction > 0 ? tr('возрастает', 'increases') : tr('убывает', 'decreases')),
   ])
   return resolved([text,...directions].join(' '))
 }
@@ -372,76 +378,78 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       if (ref.field === 'current') {
         return scene.environment === 'river'
           ? resolveStatementQuantity(lesson, scene.current ?? '0', units.rate, ref.absolute)
-          : missing
+          : missing()
       }
       if (ref.field === 'extent') return resolveStatementQuantity(lesson, scene.extent, units.quantity)
       return isAccumulation(scene.environment)
         ? resolveStatementQuantity(lesson, scene.initialStock ?? '0', units.quantity)
-        : missing
+        : missing()
     }
     case 'clockStart': {
       const clock = conventionalClockStart(lesson)
-      return clock === undefined ? missing : resolved(clock)
+      return clock === undefined ? missing() : resolved(clock)
     }
     case 'eventFact': {
       const fact = lesson.eventFacts?.find(entry => entry.id === ref.factId)
-      if (!fact) return missing
+      if (!fact) return missing()
       const stages = eventStages(lesson)
       const onset = (id: string) => stages.find(stage => stage.stageId === id)?.description
       if (fact.kind === 'elapsed') {
         const from = onset(fact.fromStageId)
         const to = onset(fact.toStageId)
         const amount = resolveStatementQuantity(lesson, fact.minutes, 'min')
-        if (!from || !to || amount.status === 'missing') return missing
-        return {...amount, text: 'От ' + from + ' до ' + to + ' прошло ' + amount.text + '.'}
+        if (!from || !to || amount.status === 'missing') return missing()
+        return {...amount, text: tr('От {{0}} до {{1}} прошло {{2}}.', 'The time from {{0}} to {{1}} is {{2}}.', from, to, amount.text)}
       }
       const to = onset(fact.stageId)
       const actor = lesson.scene.actors.find(actor => actor.id === fact.actorId)
       const amount = resolveStatementQuantity(lesson, fact.distance, lesson.scene.unit)
-      if (!to || !actor || amount.status === 'missing') return missing
-      return {...amount, text: 'К моменту ' + to + ' путь ' + eventActorName(actor) + ' составил ' + amount.text + '.'}
+      if (!to || !actor || amount.status === 'missing') return missing()
+      return {...amount, text: tr('К моменту {{0}} путь {{1}} составил {{2}}.', 'By {{0}}, {{1}} has travelled {{2}}.', to, eventActorName(actor), amount.text)}
     }
     case 'workComparisonSetup':
-      return lesson.workComparison ? resolved(comparisonSetupText(lesson)) : missing
+      return lesson.workComparison ? resolved(comparisonSetupText(lesson)) : missing()
     case 'workComparisonFact': {
       const fact = lesson.workComparison?.facts.find(fact => fact.id === ref.factId)
-      return fact ? resolved(comparisonFactText(lesson, fact)) : missing
+      return fact ? resolved(comparisonFactText(lesson, fact)) : missing()
     }
     case 'relation': {
       const relation = lesson.relations?.find(({ id }) => id === ref.relationId)
-      if (!relation) return missing
+      if (!relation) return missing()
       const parameter = (id: string) => lesson.parameters.find((entry) => entry.id === id)
       const dependencies = [...parameterIds(relation.left), ...parameterIds(relation.right)].map(parameter)
-      if (dependencies.some((entry) => !entry)) return missing
+      if (dependencies.some((entry) => !entry)) return missing()
       const formula = (value: Scalar) => expression(normalizeScalar(value, lesson.parameters, relation.unit), parameter)
       const unit = displayUnit(relation.unit)
-      const text = (relation.label ? relation.label + '. ' : '') + 'Дано равенство ' + formula(relation.left) + ' = ' + formula(relation.right) +
-        (unit ? ' (единицы «' + unit + '»)' : '') + '.'
+      const units = unit ? tr(' (единицы «{{0}}»)', ' (in {{0}})', unit) : ''
+      const text = (relation.label ? relation.label + '. ' : '') + tr('Дано равенство {{0}} = {{1}}{{2}}.',
+        'The given equality is {{0}} = {{1}}{{2}}.', formula(relation.left), formula(relation.right), units)
       return { text, status: dependencies.every((entry) => entry?.given) ? 'resolved' : 'unknown' }
     }
     case 'parameter': {
       const param = lesson.parameters.find((entry) => entry.id === ref.paramId)
-      if (!param) return missing
+      if (!param) return missing()
       if (ref.field === 'value') return resolveStatementQuantity(lesson, { param: ref.paramId }, param.unit, ref.absolute)
       if (ref.field === 'integer') return resolved(param.domain?.integer
-        ? param.label + ' принимает целые значения' + (param.unit && param.unit !== '1' ? ' в ' + displayUnit(param.unit) : '') + '.'
+        ? tr('{{0}} принимает целые значения{{1}}.', '{{0}} takes integer values{{1}}.', param.label,
+          param.unit && param.unit !== '1' ? tr(' в {{0}}', ' in {{0}}', displayUnit(param.unit)) : '')
         : '')
       return resolved(ref.field === 'unit' ? displayUnit(param.unit) : param.label)
     }
     case 'actor': {
       const actor = lesson.scene.actors.find((entry) => entry.id === ref.actorId)
-      return actor ? resolved(actor.name) : missing
+      return actor ? resolved(actor.name) : missing()
     }
     case 'landmark': {
       const mark = lesson.scene.landmarks.find((entry) => entry.id === ref.markId)
-      if (!mark) return missing
+      if (!mark) return missing()
       if (ref.field === 'name') return resolved(mark.label)
       const coordinate = resolveStatementQuantity(lesson, mark.at, lesson.scene.unit)
       if (coordinate.status === 'unknown' && typeof mark.at === 'object' && 'param' in mark.at) {
         const id = mark.at.param
         const parameter = lesson.parameters.find(entry => entry.id === id)!
         // A descriptive label can simply repeat the name of the field.
-        if (coordinateLabel(parameter.label) === coordinateLabel('Координата отметки ' + mark.label)) {
+        if (['Координата отметки ', 'Coordinate of marker '].some(prefix => coordinateLabel(parameter.label) === coordinateLabel(prefix + mark.label))) {
           return { ...coordinate, text: withUnit('?', parameter.unit || lesson.scene.unit) }
         }
       }
@@ -450,19 +458,22 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
     case 'stage': {
       const actor = lesson.scene.actors.find((entry) => entry.id === ref.actorId)
       const stage = actor?.stages.find((entry) => entry.id === ref.stageId)
-      if (!actor || !stage) return missing
+      if (!actor || !stage) return missing()
       if (ref.field === 'graph') {
         if (ref.untilStageId !== undefined) return graphRunText(lesson,actor,actor.stages.indexOf(stage),ref.untilStageId)
-        if (!stage.graph || stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string') return missing
+        if (!stage.graph || stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string') return missing()
         const g = stage.graph
         const unit = displayUnit(lesson.scene.unit)
         const symbol = g.quantity === 'position' ? 'x(t)' : 's(t)'
-        const axis = g.quantity === 'position' ? 'координата' : 'накопленный путь'
-        const frame = lesson.scene.environment === 'river' || lesson.scene.environment === 'lake' ? ' относительно берега' : ''
-        const point = (minutes: string, value: string) => '(' + renderNumber(q(minutes)) + ' мин, ' + renderNumber(q(value)) + ' ' + unit + ')'
-        const direction = g.direction === undefined ? '' : ' Направление движения — в сторону ' + (g.direction > 0 ? 'роста' : 'уменьшения') + ' координаты.'
-        return resolved('График ' + symbol + ' участника «' + actor.name + '» (' + axis + frame + ') — отрезок с вершинами '
-          + point(stage.start.minutes, g.from) + ' и ' + point(g.endMinutes, g.to) + '.' + direction)
+        const axis = g.quantity === 'position' ? tr('координата', 'position') : tr('накопленный путь', 'total distance travelled')
+        const frame = lesson.scene.environment === 'river' || lesson.scene.environment === 'lake' ? tr(' относительно берега', ' relative to the bank') : ''
+        const point = (minutes: string, value: string) => '(' + renderNumber(q(minutes)) + ' ' + displayUnit('min') + ', ' + renderNumber(q(value)) + ' ' + unit + ')'
+        const direction = g.direction === undefined ? '' : g.direction > 0
+          ? tr(' Направление движения — в сторону роста координаты.', ' The coordinate increases.')
+          : tr(' Направление движения — в сторону уменьшения координаты.', ' The coordinate decreases.')
+        return resolved(tr('График {{0}} участника «{{1}}» ({{2}}{{3}}) — отрезок с вершинами {{4}} и {{5}}.{{6}}',
+          'The graph of {{0}} for “{{1}}” ({{2}}{{3}}) is a straight line segment from {{4}} to {{5}}.{{6}}',
+          symbol, actor.name, axis, frame, point(stage.start.minutes, g.from), point(g.endMinutes, g.to), direction))
       }
       return ref.field === 'start'
         ? resolveStageStart(lesson, stage.start, actor.stages[actor.stages.indexOf(stage) - 1])
@@ -477,52 +488,52 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
     result.push({ key: JSON.stringify(reference), label, group, reference })
   }
   for (const { id: paramId, label, unit, domain } of lesson.parameters) {
-    append('Параметры', label + ' — значение', { kind: 'parameter', paramId, field: 'value' })
-    append('Параметры', label + ' — название', { kind: 'parameter', paramId, field: 'label' })
-    if (domain?.integer) append('Параметры', label + ' — целочисленность', {kind:'parameter',paramId,field:'integer'})
-    if (unit) append('Параметры', label + ' — единица измерения', { kind: 'parameter', paramId, field: 'unit' })
+    append(tr('Параметры', 'Parameters'), label + tr(' — значение', ' — value'), { kind: 'parameter', paramId, field: 'value' })
+    append(tr('Параметры', 'Parameters'), label + tr(' — название', ' — label'), { kind: 'parameter', paramId, field: 'label' })
+    if (domain?.integer) append(tr('Параметры', 'Parameters'), label + tr(' — целочисленность', ' — integer constraint'), {kind:'parameter',paramId,field:'integer'})
+    if (unit) append(tr('Параметры', 'Parameters'), label + tr(' — единица измерения', ' — unit'), { kind: 'parameter', paramId, field: 'unit' })
   }
   for (const { id: actorId, name } of lesson.scene.actors) {
-    append('Участники', name + ' — имя', { kind: 'actor', actorId })
+    append(tr('Участники', 'Participants'), name + tr(' — имя', ' — name'), { kind: 'actor', actorId })
   }
   for (const { id: markId, label } of lesson.scene.landmarks) {
-    append('Отметки', label + ' — название', { kind: 'landmark', markId, field: 'name' })
-    append('Отметки', label + ' — координата', { kind: 'landmark', markId, field: 'coordinate' })
+    append(tr('Отметки', 'Markers'), label + tr(' — название', ' — label'), { kind: 'landmark', markId, field: 'name' })
+    append(tr('Отметки', 'Markers'), label + tr(' — координата', ' — coordinate'), { kind: 'landmark', markId, field: 'coordinate' })
   }
   for (const { id: actorId, name, stages } of lesson.scene.actors) {
     stages.forEach(({ id: stageId, graph }, index) => {
-      const label = name + ' · этап ' + (index + 1)
-      if (graph) append('Этапы', label + ' — графическое условие', { kind: 'stage', actorId, stageId, field: 'graph' })
-      else append('Этапы', label + ' — темп', { kind: 'stage', actorId, stageId, field: 'rate' })
-      append('Этапы', label + ' — начало', { kind: 'stage', actorId, stageId, field: 'start' })
+      const label = name + tr(' · этап ', ' · stage ') + (index + 1)
+      if (graph) append(tr('Этапы', 'Stages'), label + tr(' — графическое условие', ' — graph segment'), { kind: 'stage', actorId, stageId, field: 'graph' })
+      else append(tr('Этапы', 'Stages'), label + tr(' — темп', ' — rate'), { kind: 'stage', actorId, stageId, field: 'rate' })
+      append(tr('Этапы', 'Stages'), label + tr(' — начало', ' — start'), { kind: 'stage', actorId, stageId, field: 'start' })
     })
     for (let i=0; i<stages.length; i++) {
       if (!stages[i].graph) continue
       const end = graphRunEnd(stages,i)
       const next = stages[end+1]
       const axis = stages[i].graph?.quantity === 'position' ? 'x(t)' : 's(t)'
-      const label = i === end ? 'этап ' + (i+1) : 'этапы ' + (i+1) + '–' + (end+1)
-      if (next) append('Графики',name + ' · ' + axis + ' · ' + label,
+      const label = i === end ? tr('этап ', 'stage ') + (i+1) : tr('этапы ', 'stages ') + (i+1) + '–' + (end+1)
+      if (next) append(tr('Графики', 'Graphs'),name + ' · ' + axis + ' · ' + label,
         {kind:'stage',actorId,stageId:stages[i].id,field:'graph',untilStageId:next.id})
       i=end
     }
   }
-  append('Сцена', 'Размер сцены', { kind: 'scene', field: 'extent' })
-  if (lesson.scene.environment === 'river') append('Сцена', 'Скорость течения', { kind: 'scene', field: 'current' })
-  if (isAccumulation(lesson.scene.environment)) append('Сцена', 'Начальный объём', { kind: 'scene', field: 'initialStock' })
-  if (conventionalClockStart(lesson) !== undefined) append('Сцена', 'Начальное время на часах', { kind: 'clockStart' })
+  append(tr('Сцена', 'Scene'), tr('Размер сцены', 'Scene extent'), { kind: 'scene', field: 'extent' })
+  if (lesson.scene.environment === 'river') append(tr('Сцена', 'Scene'), tr('Скорость течения', 'Current speed'), { kind: 'scene', field: 'current' })
+  if (isAccumulation(lesson.scene.environment)) append(tr('Сцена', 'Scene'), tr('Начальный объём', 'Initial amount'), { kind: 'scene', field: 'initialStock' })
+  if (conventionalClockStart(lesson) !== undefined) append(tr('Сцена', 'Scene'), tr('Начальное время на часах', 'Initial clock reading'), { kind: 'clockStart' })
   lesson.relations?.forEach(({ id: relationId }, index) => {
-    append('Равенства', 'Равенство ' + (index + 1), { kind: 'relation', relationId })
+    append(tr('Равенства', 'Equalities'), tr('Равенство ', 'Equality ') + (index + 1), { kind: 'relation', relationId })
   })
   lesson.eventFacts?.forEach((fact, index) => {
-    append('Данные о событиях', (index + 1) + '. ' + (fact.kind === 'elapsed' ? 'Время между событиями' : 'Путь к событию'),
+    append(tr('Данные о событиях', 'Event facts'), (index + 1) + '. ' + (fact.kind === 'elapsed' ? tr('Время между событиями', 'Elapsed time between events') : tr('Путь к событию', 'Distance travelled by an event')),
       {kind: 'eventFact', factId: fact.id})
   })
   if (lesson.workComparison) {
-    append('Опыты', 'Общие условия опытов', {kind:'workComparisonSetup'})
-    lesson.workComparison.facts.forEach((fact, i) => append('Опыты', 'Измерение ' + (i + 1),
+    append(tr('Опыты', 'Trials'), tr('Общие условия опытов', 'Shared trial conditions'), {kind:'workComparisonSetup'})
+    lesson.workComparison.facts.forEach((fact, i) => append(tr('Опыты', 'Trials'), tr('Измерение ', 'Measurement ') + (i + 1),
       {kind:'workComparisonFact', factId:fact.id}))
   }
-  append('Задача', 'Вопрос задачи', { kind: 'question' })
+  append(tr('Задача', 'Problem'), tr('Вопрос задачи', 'Question'), { kind: 'question' })
   return result
 }
