@@ -5,6 +5,7 @@ import { resolveStatement } from '../content/statementBindings'
 import { builtinDocument } from '../content/taskbookMetadata'
 import type { Lesson } from '../domain/model'
 import { withAppLocale } from '../i18n/locale'
+import { varyLesson } from '../variants/sources'
 import { ProblemSchematic } from './ProblemSchematic'
 
 function entry(id: string) {
@@ -272,7 +273,14 @@ describe('printable problem schematics', () => {
 
   it('names the measured rear of a train whose motion defines that end', () => withAppLocale('en', () => {
     const markup = render('train-length-observation')
-    expect(markup).toContain('Train · Rear')
+    expect(markup).toContain('<td>45 s</td><td>Train · Rear</td><td>450 m</td>')
+    expect(markup).not.toContain('Bridge length')
+    expect(markup).not.toContain('End of the bridge')
+    const original = entry('train-length-observation').lesson
+    const lesson = varyLesson(original, {'observation:left-end-at-exit:value':'502'})
+    const variant = renderToStaticMarkup(<ProblemSchematic lesson={lesson} statement={resolveStatement({lesson}).text}/>)
+    expect(variant).toContain('<td>45 s</td><td>Train · Rear</td><td>502 m</td>')
+    expect(variant).not.toContain('Bridge length')
   }))
 
   it('never reads an unknown value for a catalog story, even if it has a diagram', () => withAppLocale('en', () => {

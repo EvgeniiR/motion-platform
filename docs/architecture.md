@@ -665,10 +665,11 @@ landmarks on measured positions. A route landmark can carry an optional pier, st
 Its illustrated contact post follows the same projected coordinate and live drag preview as
 its guide. Boat actors can carry a barge or ship illustration. Their signed stage rates,
 heading and shore motion use the same physics as the ordinary boat. A name edit changes
-the authored label independently of these choices. The two named roles on rail landmarks define the physical
-span of the bridge. The schematic switch keeps the scale and removes decorative
-layers. HTML controls and readings make actions and quantities available through accessibility
-roles and keyboard focus. The explicit landmark editor pauses playback and holds the route
+the authored label independently of these choices. On rail routes a bridge entrance alone
+can anchor a timed observation. When both bridge boundaries are given, their roles define
+the drawn span and the far end must have a greater coordinate. The schematic switch keeps
+the scale and removes decorative layers. HTML controls and readings make actions and quantities
+available through accessibility roles and keyboard focus. The explicit landmark editor pauses playback and holds the route
 projection steady during a drag. Keyboard activation and exact value entry use the same edit
 path, preserving the unit and identity of a referenced given. Formula and hidden sources stay
 read-only. Each validated action commits one lesson edit to the existing undo path while the

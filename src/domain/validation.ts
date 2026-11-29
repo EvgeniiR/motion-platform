@@ -180,7 +180,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
   }
   const bridgeStart = bridge.get('bridgeStart')
   const bridgeEnd = bridge.get('bridgeEnd')
-  if (bridge.size && (!bridgeStart || !bridgeEnd || bridgeStart.cmp(bridgeEnd) >= 0)) {
+  if (bridgeEnd && (!bridgeStart || bridgeStart.cmp(bridgeEnd) >= 0)) {
     fail('bridge', 'bridgeStart / bridgeEnd')
   }
   const actors = list(scene.actors, 'actors').map(item => record(item, 'actor'))

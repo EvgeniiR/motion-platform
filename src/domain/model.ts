@@ -34,7 +34,14 @@ export interface Relation {
   right: Scalar
   unit: string
 }
-export interface Landmark {id: string; label: string; at: Scalar; role?: 'bridgeStart' | 'bridgeEnd'; appearance?: LandmarkAppearance}
+export interface Landmark {
+  id: string
+  label: string
+  at: Scalar
+  /** A bridge entrance can locate an observation independently of the far end. */
+  role?: 'bridgeStart' | 'bridgeEnd'
+  appearance?: LandmarkAppearance
+}
 export type Trigger =
   | {kind: 'time'; minutes: Scalar}
   | {kind: 'afterPrevious'; minutes: Scalar}

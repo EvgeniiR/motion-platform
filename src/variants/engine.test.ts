@@ -3,7 +3,7 @@ import { catalog } from '../content/catalog'
 import { documentForIndependentCopy } from '../content/builtinLocale'
 import { builtinDocument } from '../content/taskbookMetadata'
 import { withReleasedStatementWording } from '../content/statementWording'
-import { openVariantDocument } from '../library/storage'
+import { decodeLessonDocument, openVariantDocument } from '../library/storage'
 import { isDetachedCatalogVariantCondition } from './catalogVariantStatement'
 import { generatedStatementNodes } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
@@ -14,7 +14,7 @@ import { variantInputs } from './sources'
 import { format } from '../solver/facts'
 import { solve } from '../solver/solve'
 import { approximateVariantAnswer, runVariants, type VariantRequest } from './engine'
-import { setAppLocale } from '../i18n/locale'
+import { setAppLocale, withAppLocale } from '../i18n/locale'
 import { decodeClassVariantSet, defaultVariantSettings, newVariantSet, variantBasis, type VariantValues } from './model'
 
 afterEach(() => setAppLocale('ru'))
@@ -78,6 +78,35 @@ describe('individual checked problems', () => {
     expect(restored.entries).toEqual(batch.slice(0,2))
     const next = await runVariants(doc, {kind:'search', count:1, existing:restored.entries, excluded:[batch[2].values]})
     expect(next.added).toEqual([batch[3]])
+  })
+
+  it('rechecks saved variants from the original bridge model and varies the rear reading in the revised lesson', async () => {
+    const modern = builtinDocument(subject('train-length-observation').lesson)
+    const legacy = structuredClone(modern)
+    legacy.lesson.scene.landmarks.push({id:'exit', label:'Конец моста', at:'450', role:'bridgeEnd'})
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      expect(resolveStatement(modern).text).toBe(resolveStatement(legacy).text)
+      expect(solve(modern.lesson)).toEqual(solve(legacy.lesson))
+    })
+    legacy.classVariants = newVariantSet(variantBasis(legacy), defaultVariantSettings, [
+      {source:'teacher', values:{'parameter:train-speed':'324/5'}},
+      {source:'teacher', values:{'observation:left-end-at-exit:minutes':'2/3'}},
+    ])
+    legacy.version = 7
+    const restored = decodeLessonDocument(JSON.parse(JSON.stringify(legacy)))
+    expect(restored).toEqual(legacy)
+    expect(variantBasis(restored)).toBe(legacy.classVariants.basis)
+    const checked = await runVariants(restored, {kind:'check', existing:restored.classVariants!.variants})
+    expect(checked.invalid).toEqual([])
+    expect(checked.entries.map(row => row.answer)).toEqual(['360 м', '150 м'])
+
+    const input = 'observation:left-end-at-exit:value'
+    const varied = await runVariants(modern, {kind:'teacher', values:{[input]:'502'}})
+    expect(varied.added[0]?.statement, varied.message).toContain('Через 45 с хвост поезда был в 502 м от начала моста')
+    expect(varied.added[0].answer).toBe('173 м')
+    expect(varied.added[0].lesson.scene.landmarks.map(mark => mark.role)).toEqual(['bridgeStart'])
+    const invalid = await runVariants(modern, {kind:'teacher', values:{[input]:'900'}})
+    expect(invalid.status).toBe('rejected')
   })
 
   it('uses a rational inverse calculation independently of the private current sample', async () => {

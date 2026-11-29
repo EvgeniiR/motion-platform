@@ -13,13 +13,14 @@ const start: Landmark = {id: 'west', label: 'A', at: '1', role: 'bridgeStart'}
 const end: Landmark = {id: 'east', label: 'B', at: {param: 'end'}, role: 'bridgeEnd'}
 
 describe('authored bridge boundaries', () => {
-  it('accepts old rail lessons and compares bridge endpoints in common scene coordinates', () => {
+  it('accepts a standalone entrance and compares paired bridge endpoints in common scene coordinates', () => {
     validateLesson(scene([]))
+    validateLesson(scene([start]))
     validateLesson(scene([end, start]))
     expect(() => validateLesson(scene([{...start, at:'5/4'}, end]))).toThrow(/bridge/)
     expect(() => validateLesson(scene([{...start, at:'2'}, end]))).toThrow(/bridge/)
   })
-  it('rejects missing, repeated and non-rail bridge roles', () => {
+  it('rejects a far end without an entrance, repeated roles and non-rail bridge roles', () => {
     expect(() => validateLesson(scene([end]))).toThrow(/bridge/)
     expect(() => validateLesson(scene([start, {...start, id:'other'}, end]))).toThrow(/bridge/)
     const road = scene([start, end])

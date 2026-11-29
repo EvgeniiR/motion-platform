@@ -24,14 +24,15 @@ function railStory(ctx: StoryContext): StatementStory | undefined {
   const markAt = (m:Landmark) => ctx.amount(m.at,units.quantity,false,{kind:'landmark',markId:m.id,field:'coordinate'})
   const bridgeStart = scene.landmarks.find(m => m.role === 'bridgeStart')
   const bridgeEnd = scene.landmarks.find(m => m.role === 'bridgeEnd')
-  const atBridge = bridgeStart && bridgeEnd && ctx.equals(actor.initial,bridgeStart.at,units.quantity) &&
+  const atBridgeStart = bridgeStart && ctx.equals(actor.initial,bridgeStart.at,units.quantity) &&
     ctx.known(bridgeStart.at,units.quantity)?.cmp(0) === 0
   const facts:Phrase[] = []
   const speed = ctx.stageRate(actor,first,true)
   if (question.kind === 'trainPassage' && question.actorId === actor.id && ctx.known(actor.length,units.quantity)) {
     const length = ctx.amount(actor.length,units.quantity)
-    if (atBridge && question.entryMarkId === bridgeStart.id && question.exitMarkId === bridgeEnd.id &&
-        ctx.known(bridgeEnd.at,units.quantity)?.cmp(0) === 1) {
+    const crossesBridge = atBridgeStart && bridgeEnd && question.entryMarkId === bridgeStart.id && question.exitMarkId === bridgeEnd.id &&
+      ctx.known(bridgeEnd.at,units.quantity)?.cmp(0) === 1
+    if (crossesBridge) {
       const constant = usesCurrentStatementWording() && !next
       facts.push(localPhrase(constant ? '{{0}} длиной {{1}} проходит мост длиной {{2}} с постоянной скоростью {{3}}.'
         : '{{0}} длиной {{1}} въезжает на мост длиной {{2}} со скоростью {{3}}.',
@@ -56,20 +57,20 @@ function railStory(ctx: StoryContext): StatementStory | undefined {
       else facts.push(localPhrase('Через {{0}} после начала наблюдения поезд продолжает движение со скоростью {{1}}.',
         'After {{0}}, the train changes speed to {{1}}.', ctx.amount(next.start.minutes,'min'),ctx.stageRate(actor,next,true)))
     }
-    if (usesCurrentStatementWording()) return {facts:[join(facts,' ')],question:atBridge && question.entryMarkId !== question.exitMarkId
+    if (usesCurrentStatementWording()) return {facts:[join(facts,' ')],question:crossesBridge
       ? tr('Через сколько секунд после въезда головы поезда на мост последний вагон полностью сойдёт с моста?',
         'How many seconds after the front of the train enters the bridge will the last carriage clear it?')
       : localPhrase('Сколько секунд пройдёт от появления головы поезда {{0}} до момента, когда мимо {{1}} пройдёт последний вагон?',
         'How many seconds pass between the front of the train reaching {{1}} and the last carriage clearing it?',
         ctx.bind({kind:'landmark',markId:question.entryMarkId,field:'name'},undefined,'atPlace'),
         ctx.bind({kind:'landmark',markId:question.entryMarkId,field:'name'},undefined,'ofPlace'))}
-    return {facts:[join(facts,' ')], question: atBridge && question.entryMarkId !== question.exitMarkId
+    return {facts:[join(facts,' ')], question: crossesBridge
       ? tr('Сколько секунд пройдёт от въезда головы поезда на мост до полного выхода последнего вагона?',
         'How many seconds pass between the front of the train entering the bridge and the last carriage clearing its far end?')
       : tr('Сколько секунд пройдёт от момента, когда голова поезда поравняется с отметкой, до полного прохода последнего вагона мимо неё?',
         'How many seconds pass between the front of the train reaching the marker and the last carriage clearing it?')}
   }
-  if (!atBridge || next || question.kind !== 'parameter' || typeof actor.length === 'string' ||
+  if (!atBridgeStart || next || question.kind !== 'parameter' || typeof actor.length === 'string' ||
     !('param' in actor.length) || actor.length.param !== question.paramId || lesson.observations?.length !== 1) return
   const [reading] = lesson.observations
   if (reading.quantity.kind !== 'leftEnd' || reading.quantity.actorId !== actor.id || ctx.known(reading.value,units.quantity)?.cmp(0) !== 1) return

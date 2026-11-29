@@ -179,6 +179,11 @@ test('a measured return supplies a table row and timeline event while the untime
 
 test('an inferred train uses the same symbolic marker until computed readings are revealed', async ({page}) => {
   await open(page,'train-length-observation')
+  await button(page,'График').click()
+  const graph = page.getByRole('region',{name:'График',exact:true})
+  await expect(graph.getByRole('combobox',{name:'Измеряемая величина'})).toHaveValue('leftEnd')
+  await expect(graph.locator('[data-given][data-series="train"] title')).toContainText('450')
+  await expect(graph.locator('[data-reference-mark="exit"]')).toHaveCount(0)
   await button(page,'Таблица').click()
   const plate = page.getByTestId('scene-plate')
   const ticks = plate.locator('.mp-plate-axis text')
@@ -199,10 +204,12 @@ test('an inferred train uses the same symbolic marker until computed readings ar
     const geometry = await symbol.innerHTML()
     if (marker !== undefined) expect(geometry).toBe(marker)
     marker = geometry
-    await expect(plate.locator('[data-landmark-id="exit"] text')).toHaveText('Конец моста · 450 м')
+    await expect(plate.locator('[data-landmark-id="exit"]')).toHaveCount(0)
+    await expect(plate.getByTestId('rail-bridge')).toHaveCount(0)
     await expect(plate.locator('[data-landmark-id="entry"] text')).toHaveText('Начало моста · 0 м')
     await capture(page,'train-stated-ruler-'+length)
     await reveal(page).check()
+    await expect(plate.locator('[data-landmark-id="exit"]')).toHaveCount(0)
     await expect(ticks).toContainText(['-'+length])
     await expect(symbol).toHaveCount(0)
     await reveal(page).uncheck()
