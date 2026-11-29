@@ -145,7 +145,7 @@ function stageRate(lesson: Lesson, premises: PrintPremises, actor: Actor, stage:
       sameScalar(stage.rate, {op:'sub', left:'0', right:riverCurrent(lesson.scene, actor)})) return
   // In a bound word problem, keep the declared leg-specific parameter label.
   if (!explicitRate && lesson.scene.environment === 'road' && lesson.question.kind === 'parameter' &&
-      actor.stages.filter(item => !zeroLiteral(item.rate)).length > 1) return
+      actor.stages.some(item => !zeroLiteral(item.rate) && !sameScalar(item.rate, stage.rate))) return
   return premises.quantity(stage.rate, rate, absoluteRef, true) ??
     (premises.has(ref) ? premises.quantity(stage.rate, rate, ref, true) : undefined)
 }
