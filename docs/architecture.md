@@ -344,7 +344,10 @@ For an observed difference between two legs, the proof matches the return route 
 speed before subtracting its travel time. Two measured equal-distance legs in opposite
 directions give the half-sum and half-difference of their shore speeds. The water proof also
 uses two position readings on one uniform leg, complete vessel clearances, or two identified
-current trials when the original premises establish those quantities. All shorter derivations
+current trials when the original premises establish those quantities. For a stop followed by a scheduled departure, the proof subtracts the arrival time from
+the given departure time. For a stated stop duration it adds that duration to the arrival time.
+Water measurement checks compare the original journey times or drift distance with the named
+arrivals on the verified timeline, using the units of the condition. All shorter derivations
 retain the exact answer and the table or graph evidence supplied by the verified solution.
 Distances, rates and times are normalized before entering the same affine and rational
 equation reduction used for authored equalities. Every concrete candidate must also realize

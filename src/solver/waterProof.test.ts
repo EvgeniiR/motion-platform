@@ -53,3 +53,16 @@ describe('school derivations for water motion', () => {
     expect(solve(lesson).answerKey).toBe('720/11')
   })
 })
+
+it('derives the length of an untimed stop from the scheduled departure and checks both observation clocks', () => {
+  const lake = source('lake-return-stop')
+  expect(proof(lake)).toContain('55 − 40 = 15 мин')
+  lake.parameters.find(p=>p.id==='return-start')!.value='60'
+  expect(proof(lake)).toContain('60 − 40 = 20 мин')
+  const statedStop = source('river-pier-return')
+  expect(proof(statedStop)).toContain('60 + 15 = 75 мин')
+  const roundTrip = source('fipi-mr2026-profile-10.6')
+  expect(proof(roundTrip)).toContain('18 + 3 + 26 = 47 ч')
+  const drift = source('fipi-mr2026-profile-10.8')
+  expect(proof(drift)).toContain('4 × 23 = 92 км')
+})

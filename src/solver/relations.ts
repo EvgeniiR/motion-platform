@@ -8,7 +8,7 @@ import { impose, reduceObservations } from '../observations/equations';
 import { label } from './answers';
 import { Contradiction, format, type Linear, number, type Problem, rawParameter, rawReader, reader, sentence, type Step, unitName, Unproved } from './facts';
 import { pathReadingRoots } from './pathReadings';
-import { eventEquation, passageDomain } from './eventEquations';
+import { eventEquation, passageDomain, riverUnknown } from './eventEquations';
 import { expressionText, introduce, signedValue, symbolFor } from './notation';
 import { polynomialRoots, type RootSet } from './polynomial';
 
@@ -270,7 +270,8 @@ export function reduceGivens(problem: Problem): Reduction {
         if (work) projected.observationSteps.push(work.method);
         const denominators = new Set<string>();
         const equation = expressionText(left, projected, roots.id, denominators) + ' = ' + expressionText(right, projected, roots.id, denominators);
-        const definition = work?.meaning && symbolFor(param) === param.label.trim() ? '' : introduce(param);
+        const water = relation.method && riverUnknown(projected, param.id);
+        const definition = water ?? (work?.meaning && symbolFor(param) === param.label.trim() ? '' : introduce(param));
         const meaning = relation.method ? relation.method.body + ' ' : work?.meaning ?? '';
         projected.observationSteps.push({ title: relation.method?.title ?? relation.authored?.label ?? tr('Составляем уравнение', 'Set up the equation'), body: definition + meaning + equation + '.' });
         const hasDenominators = denominators.size > 0;
@@ -281,9 +282,13 @@ export function reduceGivens(problem: Problem): Reduction {
           projected.parameters = projected.parameters.map(p => p.id === param.id ? {...p, domain} : p);
           // Positivity of a directed shore speed already rules out its zero.
           for (const rate of rates) denominators.delete(expressionText(rate, projected, roots.id) + ' ≠ 0');
-          feasibility = tr('Чтобы дойти до каждой отметки, скорость в её сторону должна быть положительной. С учётом условия {{0}}. ',
-            'To reach each landmark, the velocity towards it must be positive. Combined with the given bounds, this requires {{0}}. ',
-            intervalText(roots.symbol, domain));
+          const waterPassages = water ? rates.map(rate => expressionText(rate,projected,roots.id)) : [];
+          feasibility = (waterPassages.length ? tr('Для каждого перехода нужна положительная скорость относительно берега: {{0}}. ',
+            'The vessel needs positive speed towards its destination on each leg: {{0}}. ',
+            [...new Set(waterPassages)].map(rate => rate+' > 0').join(tr(' и ', ' and '))) :
+            tr('Чтобы дойти до каждой отметки, скорость в её сторону должна быть положительной. ',
+              'To reach each landmark, the velocity towards it must be positive. ')) + tr('С учётом условия {{0}}. ',
+              'The admissible range is {{0}}. ',intervalText(roots.symbol, domain));
         }
         const remaining = denominators.size ? tr('Знаменатели должны быть отличны от нуля. ', 'Each denominator must be nonzero. ') + [...denominators].join(', ') + '. ' : '';
         const preparation = hasDenominators ? tr('Умножаем обе части на общий знаменатель и приводим подобные слагаемые. ', 'Multiply both sides by the common denominator and collect like terms. ')

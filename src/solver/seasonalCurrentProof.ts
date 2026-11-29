@@ -47,15 +47,22 @@ export function seasonalCurrentProof(problem:Problem,result:Extract<Solution,{st
       if (v.mul(target.share).cmp(result.answerKey)!==0) continue
       const steps = [a,b].map((trial,i) => {
         const c = i===0?'c₁':'c₂'
-        const ratio = trial.ratio.toString()
-        const scale = trial.ratio.denominator===1n ? f(trial.ratio)+'·(v − '+c+')' : '('+ratio+')·(v − '+c+')'
-        return {title:trial.name,body:tr('Пусть v — собственная скорость, {{0}} — скорость течения в этом опыте. Скорости по течению и против него равны v + {{0}} и v − {{0}}. Из отношения {{1}} получаем v + {{0}} = {{2}}, откуда {{0}} = {{3}}·v.',
-          'Let v be the still-water speed and {{0}} the current speed in this trial. The downstream and upstream speeds are v + {{0}} and v − {{0}}. Their ratio {{1}} gives v + {{0}} = {{2}}, so {{0}} = {{3}}·v.',
-          c,ratio,scale,trial.share.toString())}
+        const n = trial.ratio.numerator, d = trial.ratio.denominator
+        const multiple = (k:bigint, value:string) => (k===1n ? '' : k.toString())+value
+        const cross = multiple(d,'(v + '+c+')')+' = '+multiple(n,'(v − '+c+')')
+        const collect = multiple(n+d,c)+' = '+multiple(n-d,'v')
+        const currentName = problem.parameters.find(p=>p.id===trial.current)?.label ?? trial.name
+        const intro = i===0
+          ? tr('Обозначим собственную скорость катера в обоих случаях через v, а скорость течения в первом случае через {{0}}. ',
+            'Let v be the boat’s still-water speed in both cases and {{0}} the current speed in the first. ',c)
+          : tr('Для второго значения скорости течения используем {{0}}. ', 'Use {{0}} for the second current speed. ',c)
+        return {title:currentName,body:intro+tr('Отношение скоростей по течению и против течения равно (v + {{0}})/(v − {{0}}) = {{1}}. Умножим на знаменатели: {{2}}. Раскроем скобки и соберём слагаемые: {{3}}, поэтому {{0}} = {{4}}·v.',
+          'The ratio of downstream to upstream speed is (v + {{0}})/(v − {{0}}) = {{1}}. Clearing denominators gives {{2}}. Expanding and collecting terms gives {{3}}, so {{0}} = {{4}}·v.',
+          c,trial.ratio.toString(),cross,collect,trial.share.toString())}
       })
       const share = a.share.sub(b.share)
-      steps.push({title:tr('Разность скоростей течения','Difference between the currents'),body:tr('Собственная скорость v в обоих опытах одна и та же. По условию c₁ − c₂ = {{0}} {{1}}. Значит, ({{2}} − {{3}})·v = {{0}}, откуда v = {{0}} ÷ ({{4}}) = {{5}} {{1}}. Тогда {{6}} = {{7}} × {{5}} = {{8}}.',
-        'The still-water speed v is the same in both trials. The given difference is c₁ − c₂ = {{0}} {{1}}. Thus ({{2}} − {{3}})·v = {{0}}, giving v = {{0}} ÷ ({{4}}) = {{5}} {{1}}. Then {{6}} = {{7}} × {{5}} = {{8}}.',
+      steps.push({title:tr('Разность скоростей течения','Difference between the currents'),body:tr('По условию скорость течения уменьшилась на {{0}} {{1}}, то есть c₁ − c₂ = {{0}}. Значит, ({{2}} − {{3}})·v = {{0}}, откуда v = {{0}} ÷ ({{4}}) = {{5}} {{1}}. Тогда {{6}} = {{7}} × {{5}} = {{8}}.',
+        'The current speed fell by {{0}} {{1}}, so c₁ − c₂ = {{0}}. Thus ({{2}} − {{3}})·v = {{0}}, giving v = {{0}} ÷ ({{4}}) = {{5}} {{1}}. Then {{6}} = {{7}} × {{5}} = {{8}}.',
         f(drop),unitName(unit),a.share.toString(),b.share.toString(),share.toString(),f(v),target===a?'c₁':'c₂',target.share.toString(),result.answer)})
       return steps
     }

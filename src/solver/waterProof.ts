@@ -142,9 +142,9 @@ function approachingBoats(problem:Problem, result:Solved): Step[] | undefined {
   const initialTitle = tr('Расстояние до второго старта','Separation before the second departure')
   if (late.start.cmp(0)>0) steps.push({title:initialTitle,
     moment:separationMoment(q(0),initialTitle,question,gap),
-    body:tr('{{0}} ещё в точке старта. {{2}} за первые {{1}} мин проходит {{3}} × {{4}} = {{5}} {{6}} со скоростью {{3}} {{7}}. Расстояние уменьшается с {{8}} до {{8}} − {{5}} = {{9}} {{6}}.',
-      '{{0}} is still at the starting point. In the first {{1}} min, {{2}} covers {{3}} × {{4}} = {{5}} {{6}} at {{3}} {{7}}. The gap narrows from {{8}} to {{8}} − {{5}} = {{9}} {{6}}.',
-      actorProseName(late.actor,'start'),f(late.start),actorProseName(early.actor),f(earlySpeed),f(late.start.div(period)),f(spent),unit,rateUnit,f(gap),f(rest))})
+    body:tr('{{0}} пока стоит. {{2}} движется со скоростью {{3}} {{7}}. За {{1}} мин{{10}} пройдено {{3}} × {{4}} = {{5}} {{6}}. Перед вторым стартом осталось {{8}} − {{5}} = {{9}} {{6}}.',
+      '{{0}} is still waiting. In the first {{1}} min{{10}}, {{2}} travels at {{3}} {{7}} and covers {{3}} × {{4}} = {{5}} {{6}}. The remaining gap is {{8}} − {{5}} = {{9}} {{6}}.',
+      actorProseName(late.actor,'start'),f(late.start),actorProseName(early.actor),f(earlySpeed),f(late.start.div(period)),f(spent),unit,rateUnit,f(gap),f(rest),period===60 ? tr(' ({{0}} ч)',' ({{0}} h)',f(late.start.div(period))) : '')})
   const rateTitle = tr('Скорость сближения','Closing speed')
   const rateBody = driven ? tr('Скорость против течения относительно берега равна {{0}} − {{1}} = {{2}} {{3}}. Плот плывёт навстречу со скоростью {{1}} {{3}}, поэтому скорость сближения равна {{2}} + {{1}} = {{4}} {{3}}.',
     'The upstream speed relative to shore is {{0}} − {{1}} = {{2}} {{3}}. The raft drifts towards the vessel at {{1}} {{3}}, so their closing speed is {{2}} + {{1}} = {{4}} {{3}}.',
@@ -165,7 +165,11 @@ function approachingBoats(problem:Problem, result:Solved): Step[] | undefined {
       body:tr('Чтобы расстояние {{0}} {{1}} сократилось до нуля, потребуется {{2}}{{3}} = {{4}} мин.',
         'To close the gap of {{0}} {{1}} takes {{2}}{{3}} = {{4}} min.',f(rest),unit,divisionText(rest,closing),period===60?' × 60':'',f(wait))+delay})
     if (driven) steps.push({title:tr('Проверяем место встречи','Check the meeting point'),moment:result.moment,
-      body:tr('За {{0}} мин плот переместился от отметки {{1}} до отметки {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}.',
+      body: early.initial.cmp(0)===0 && direction>0 && period===60
+        ? tr('За {{0}} мин, или {{1}} ч, плот проплывёт от места спуска {{2}} × {{1}} = {{3}} {{4}}. Здесь он и встретит судно.',
+          'In {{0}} min, or {{1}} h, the raft travels {{2}} × {{1}} = {{3}} {{4}} from its launch point. This is where it meets the vessel.',
+          f(when),f(when.div(period)),f(earlySpeed),f(place),unit)
+        : tr('За {{0}} мин плот переместился от отметки {{1}} до отметки {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}.',
         'In {{0}} min the raft moves from position {{1}} to position {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}.',
         f(when),f(early.initial),direction>0?'+':'−',f(earlySpeed),f(when.div(period)),f(place),unit)})
   }

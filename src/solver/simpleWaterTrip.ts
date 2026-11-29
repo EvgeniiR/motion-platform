@@ -43,14 +43,26 @@ export function simpleWaterTrip(problem:Problem,result:Extract<Solution,{status:
       'The speed relative to shore is {{0}} {{1}} {{2}} = {{3}} {{4}}. ',
       format(own.abs()),current.mul(sense).cmp(0)>0?'+':'−',format(current.abs()),format(actual),rateUnit)
   const minutes = (d:Rational,v:Rational) => divisionText(d,v)+(period===60?' × 60':'')
+  const startMark = origin.cmp(0) === 0
+    ? tr('До отметки «{{0}}» нужно пройти {{1}} {{2}}. ', 'The distance to {{0}} is {{1}} {{2}}. ',mark.label,format(distance),unit)
+    : tr('Расстояние до отметки «{{0}}» равно разности показаний шкалы: {{1}} − {{2}} = {{3}} {{4}}. ',
+      'The distance to {{0}} is the difference between the two scale readings: {{1}} − {{2}} = {{3}} {{4}}. ',
+      mark.label,format(direction>0?destination:origin),
+      (direction>0?origin:destination).cmp(0)<0 ? '('+format(direction>0?origin:destination)+')' : format(direction>0?origin:destination),format(distance),unit)
   const steps:Step[] = [{title:first,moment:{minutes:turnAt.toString(),caption:first,markId:mark.id},
-    body:shore(outbound,direction,speed)+tr('До отметки «{{0}}» нужно пройти {{1}} {{2}}. На это уйдёт {{3}} = {{4}} мин.',
-      'The distance to {{0}} is {{1}} {{2}}. This takes {{3}} = {{4}} min.',mark.label,format(distance),unit,minutes(distance,speed),format(turnAt))}]
+    body:shore(outbound,direction,speed)+startMark+tr('На это уйдёт {{0}} = {{1}} мин.',
+      'This takes {{0}} = {{1}} min.',minutes(distance,speed),format(turnAt))}]
   if (departAt.cmp(turnAt)>0) {
     const stop = tr('Стоянка у отметки «{{0}}»','Stop at {{0}}',mark.label)
-    steps.push({title:stop,moment:{minutes:departAt.toString(),caption:stop},body:tr('Во время стоянки пройденный путь и положение не меняются. Обратный путь начинается через {{0}} + {{1}} = {{2}} мин от старта.',
-      'During the stop the position and distance travelled stay the same. The return leg begins {{0}} + {{1}} = {{2}} min after departure.',
-      format(turnAt),format(departAt.sub(turnAt)),format(departAt))})
+    const wait = format(departAt.sub(turnAt))
+    const body = resume?.start.kind === 'time'
+      ? tr('До места разворота судно дошло за {{0}} мин, а обратно отправилось через {{1}} мин от старта. Значит, стоянка длилась {{1}} − {{0}} = {{2}} мин.',
+        'The vessel reached the turning point {{0}} min after departure and set off again at {{1}} min. The stop therefore lasted {{1}} − {{0}} = {{2}} min.',
+        format(turnAt),format(departAt),wait)
+      : tr('На путь туда ушло {{0}} мин. Прибавим {{1}} мин стоянки. Обратный путь начался через {{0}} + {{1}} = {{2}} мин от отправления.',
+        'The outward leg took {{0}} min. Add the {{1}} min stop. The return leg began {{0}} + {{1}} = {{2}} min after departure.',
+        format(turnAt),wait,format(departAt))
+    steps.push({title:stop,moment:{minutes:departAt.toString(),caption:stop},body})
   }
   const framing = shore(returning,-direction,returnSpeed)
   if (question.kind==='arrival') {
@@ -59,8 +71,8 @@ export function simpleWaterTrip(problem:Problem,result:Extract<Solution,{status:
     if (!home || read(home.at,units.quantity).exact().cmp(origin)!==0) return
     const elapsed = distance.div(returnSpeed).mul(period), total = departAt.add(elapsed)
     if (total.cmp(result.answerKey)!==0) return
-    steps.push({title:tr('Первое возвращение','First return'),moment:result.moment,body:framing+tr('Старт у отметки «{{0}}» в момент 0 не считается возвращением. На обратный путь уйдёт {{1}} = {{2}} мин. Всего пройдёт {{3}} + {{2}} = {{4}} мин.',
-      'Departing from {{0}} at time zero is excluded. The trip back takes {{1}} = {{2}} min. The first return is at {{3}} + {{2}} = {{4}} min.',home.label,minutes(distance,returnSpeed),format(elapsed),format(departAt),format(total))})
+    steps.push({title:tr('Первое возвращение','First return'),moment:result.moment,body:framing+tr('Обратно до отметки «{{0}}» судно проходит те же {{5}} {{6}}. На это уйдёт {{1}} = {{2}} мин. Всего пройдёт {{3}} + {{2}} = {{4}} мин.',
+      'The return to {{0}} covers the same {{5}} {{6}}. This takes {{1}} = {{2}} min. The first return is at {{3}} + {{2}} = {{4}} min.',home.label,minutes(distance,returnSpeed),format(elapsed),format(departAt),format(total),format(distance),unit)})
   } else {
     const at = read(question.minutes,'min').exact(), elapsed = at.sub(departAt)
     if (elapsed.cmp(0)<=0) return
@@ -69,9 +81,9 @@ export function simpleWaterTrip(problem:Problem,result:Extract<Solution,{status:
     const answer = path ? distance.add(length) : destination.sub(length.mul(direction))
     if (answer.cmp(result.answerKey)!==0) return
     const title = path ? tr('Путь за оба участка','Distance over both legs') : tr('Положение на обратном пути','Position on the return leg')
-    steps.push({title,moment:{minutes:at.toString(),caption:title},body:framing+tr('После разворота в движении прошло {{0}} − {{1}} = {{2}} мин. За это время пройдено {{3}} × {{4}} = {{5}} {{6}}. ',
-      'Time under way on the return leg is {{0}} − {{1}} = {{2}} min. The distance covered is {{3}} × {{4}} = {{5}} {{6}}. ',
-      format(at),format(departAt),format(elapsed),format(returnSpeed),format(elapsed.div(period)),format(length),unit) +
+    steps.push({title,moment:{minutes:at.toString(),caption:title},body:framing+tr('От начала обратного пути прошло {{0}} − {{1}} = {{2}} мин{{7}}. За это время пройдено {{3}} × {{4}} = {{5}} {{6}}. ',
+      'The time since the return leg began is {{0}} − {{1}} = {{2}} min{{7}}. The distance covered is {{3}} × {{4}} = {{5}} {{6}}. ',
+      format(at),format(departAt),format(elapsed),format(returnSpeed),format(elapsed.div(period)),format(length),unit,period===60 ? tr(', или {{0}} ч',', or {{0}} h',format(elapsed.div(period))) : '') +
       (path ? tr('Общий путь равен {{0}} + {{1}} = {{2}}.', 'The total distance is {{0}} + {{1}} = {{2}}.',format(distance),format(length),result.answer)
         : tr('Координата равна {{0}} {{1}} {{2}} = {{3}}.', 'The position is {{0}} {{1}} {{2}} = {{3}}.',format(destination),direction>0?'−':'+',format(length),result.answer))})
   }

@@ -33,7 +33,7 @@ describe('numbered instants on exact stage intervals', () => {
     expect(proof).toContain('часовая стрелка у отметки 3, минутная — у отметки 12. Между ними 90°');
     expect(proof).toContain('360° ÷ 60 = 6°, часовая — 360° ÷ 720 = 0,5°');
     expect(proof).toContain('5,5°/мин');
-    expect(proof).toContain('До следующего прямого угла требуется относительный поворот на 180°');
+    expect(proof).toContain('прямой угол с противоположной стороны');
     expect(proof).toContain('180 + 180 = 360°');
     expect(proof).not.toMatch(/остаток|0·360|Прибавляем к 0 мин/);
   });

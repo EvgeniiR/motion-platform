@@ -1,3 +1,4 @@
+import { waterEventCheck } from './waterEventCheck'
 import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { eventFactReading } from '../domain/eventFacts'
@@ -93,6 +94,11 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
         const moment = cue(lesson, actor, current, to.toString())
         steps.push({title:moment.caption, body, moment})
       }
+    }
+    const waterCheck = waterEventCheck(lesson,fact,actor,proof,actual,at.time)
+    if (waterCheck) {
+      steps.push({...waterCheck,moment:cue(lesson,actor,actor.stages[end],at.time.toString())})
+      continue
     }
     let body: string
     if (fact.kind === 'elapsed') {

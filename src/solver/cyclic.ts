@@ -115,8 +115,8 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
       }
     }
     const excluded = start.cmp(after) === 0 && shorter.cmp(separation) === 0
-      ? tr(' Этот момент не входит в счёт, потому что в вопросе сказано «после».',
-        ' This instant is excluded because the question says “after”.') : '';
+      ? tr(' Этот момент пропускаем. Считаем только следующие положения.',
+        ' Exclude this instant and count only later occurrences.') : '';
     const initialCaption = clock ? tr('Угол в начале промежутка', 'Angle at the start of the interval')
       : tr('Расстояние по дуге в начале промежутка', 'Arc distance at the start of the interval');
     const initialStep: Step = {
@@ -135,8 +135,8 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
       !second.rate.terms.size && !first.rate.terms.size && second.rate.constant.mul(scale).cmp(6) === 0 &&
       first.rate.constant.mul(scale).cmp('1/2') === 0;
     const rateBody = usualHandRates
-      ? tr('За минуту минутная стрелка проходит 360° ÷ 60 = 6°, часовая — 360° ÷ 720 = 0,5°. Минутная выигрывает 6 − 0,5 = 5,5°/мин.',
-        'In one minute the minute hand turns 360° ÷ 60 = 6° and the hour hand turns 360° ÷ 720 = 0.5°. The minute hand gains 6 − 0.5 = 5.5°/min.')
+      ? tr('Оборот минутной стрелки занимает 60 мин, часовой — 12 ч, или 720 мин. За минуту минутная стрелка проходит 360° ÷ 60 = 6°, часовая — 360° ÷ 720 = 0,5°. Минутная выигрывает 6 − 0,5 = 5,5°/мин.',
+        'The minute hand makes one turn in an hour and the hour hand in 12 hours, or 720 minutes. In one minute the minute hand turns 360° ÷ 60 = 6° and the hour hand turns 360° ÷ 720 = 0.5°. The minute hand gains 6 − 0.5 = 5.5°/min.')
       : sense + tr('{{1}} за {{0}} {{2}} на {{3}}{{4}}. {{5}} за то же время — на {{6}}{{4}}. Разность скоростей равна {{7}} = {{8}}{{9}}.',
         'In one {{0}}, {{1}} {{2}} {{3}}{{4}} and {{5}} {{2}} {{6}}{{4}}. Their relative velocity is {{7}} = {{8}}{{9}}.',
         (perHour ? tr('час', 'hour') : tr('минуту', 'minute')), actorProseName(second.actor), verb, secondRate, unit,
@@ -192,10 +192,10 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
             actorProseName(speed.cmp(0)>0 ? first.actor : second.actor), actorProseName(speed.cmp(0)>0 ? second.actor : first.actor), measure(offsets[0]));
         }
       }
-      if (hands && quarter && shorter.cmp(separation) === 0)
-        reasoning += tr(' При следующем прямом угле одна стрелка окажется с другой стороны от второй.',
-          ' At the next right angle one hand will be on the opposite side of the other.');
-      if (remaining > 1n) {
+      if (hands && quarter && shorter.cmp(separation) === 0 && ordinal === 2 && remaining === 2n) {
+        reasoning = tr('Если считать одну стрелку неподвижной, другая сначала повернётся на пол-оборота и образует прямой угол с противоположной стороны. Ещё через пол-оборота получится второй прямой угол. Всего нужно 180 + 180 = 360°.',
+          'Imagine holding one hand still. After half a relative turn the other hand forms a right angle on the opposite side. A further half turn gives the second right angle, so the total gain is 180 + 180 = 360°.');
+      } else if (remaining > 1n) {
         const repeats = remaining - 1n;
         const additional = (repeats === 1n ? '' : repeats + '·') + magnitude(recurrence);
         const repetition = quarter
