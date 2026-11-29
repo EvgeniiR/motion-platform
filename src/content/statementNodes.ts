@@ -30,7 +30,7 @@ export type StatementAtom = Exclude<StatementReference, { kind: 'question' }>
 
 // A grammatical form is display-only. The source identity stays identical to a
 // manually inserted reference. Documents with a form require a newer reader.
-export type StatementForm = 'subject' | 'indefinite' | 'genitive' | 'dative' | 'opening' | LandmarkPhrase
+export type StatementForm = 'subject' | 'indefinite' | 'genitive' | 'dative' | 'opening' | 'place' | LandmarkPhrase
 
 export type StatementNode =
   | { id: string; kind: 'text'; text: string }
