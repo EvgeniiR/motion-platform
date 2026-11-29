@@ -74,8 +74,8 @@ export function checkRelations(problem: Problem): Step[] {
     if ((problem.scene.environment === 'work' || problem.scene.environment === 'tank') && measured && duration(measured.left) && duration(measured.right) && ['h','min'].includes(relation.unit)) {
       const before = read(measured.left,relation.unit).exact(), after = read(measured.right,relation.unit).exact();
       const calculation = (term:Scalar) => expressionText(normalizeScalar(term,problem.parameters,relation.unit),problem);
-      return {title:tr('Проверяем разность времён','Check the time difference'),body:tr('Первое время равно {{0}} = {{1}} {{5}}, второе равно {{2}} = {{3}} {{5}}. Разность {{1}} − {{3}} = {{4}} {{5}} совпадает с условием.',
-        'The first time is {{0}} = {{1}} {{5}}, and the second is {{2}} = {{3}} {{5}}. Their difference, {{1}} − {{3}} = {{4}} {{5}}, agrees with the problem.',calculation(measured.left),format(before),calculation(measured.right),format(after),format(right),unitName(relation.unit))};
+      return {title:tr('Проверяем разность времён','Check the time difference'),body:tr('Проверим разность длительностей. {{0}} − {{2}} = {{1}} − {{3}} = {{4}} {{5}}. Получилась разность из условия.',
+        'Use the calculated rates to check the time difference. {{0}} − {{2}} = {{1}} − {{3}} = {{4}} {{5}}, as stated.',calculation(measured.left),format(before),calculation(measured.right),format(after),format(right),unitName(relation.unit))};
     }
     return { title: tr('Проверка в исходном равенстве', 'Check the original equation'), body: expressionText(normalizeScalar(relation.left, problem.parameters, relation.unit), problem) + ' = ' + expressionText(normalizeScalar(relation.right, problem.parameters, relation.unit), problem)
       + tr('. После вычисления получаем ', '. Evaluating both sides gives ') + format(left) + ' = ' + format(right) + '.' };

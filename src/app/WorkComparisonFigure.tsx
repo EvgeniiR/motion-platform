@@ -2,7 +2,7 @@ import { GapComparison } from './GapComparison'
 import { tr } from '../i18n/messages'
 import { displayLesson } from '../content/builtinLocale'
 import { appLocale } from '../i18n/locale'
-import { workRunLabel } from '../content/workComparisonText'
+import { comparisonSoloSubject, workRunLabel } from '../content/workComparisonText'
 import { minutesPerPeriod, workRuns, type Lesson, type WorkRun } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { displayQuantityUnit, displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
@@ -53,7 +53,7 @@ function RunPlot({rows, initial, target, amountUnit, timeUnit, sample}: PlotProp
         <line x1={left} x2={x(row.elapsed)} y1={y(initial)} y2={y(target)} stroke={colors[row.run]} strokeWidth={2.6} strokeDasharray={dashes[row.run]}/>
         {sample.cmp(row.elapsed) < 0 && <rect x={-2.6} y={-2.6} width={5.2} height={5.2} fill={colors[row.run]}
           transform={`translate(${x(sample)} ${y(initial.add(row.rate.mul(sample)))}) rotate(45)`}>
-          <title>{exact(sample)+' '+timeUnit+' · '+exact(initial.add(row.rate.mul(sample)))+' '+amountUnit}</title></rect>}
+          <title>{exact(sample)+' '+timeUnit+' · '+exact(initial.add(row.rate.mul(sample)))+' '+displayQuantityUnit(amountUnit,initial.add(row.rate.mul(sample)))}</title></rect>}
         <circle cx={x(row.elapsed)} cy={y(target)} r={3.7} fill="var(--surface)" stroke={colors[row.run]} strokeWidth={2}/>
       </g>)}
     </svg>
@@ -92,14 +92,14 @@ export function WorkComparisonFigure({lesson, analysis, method, replay}: {
   const shorter = gapFact && rows.find(row => row.run !== gapFact.longer && row.run !== 'together')
   if (analysis.soloEquation && gapFact && joint && longer && shorter && !facts.some(f => f.kind === 'completion' && f.run !== 'together')) {
     return <div className="cp-evidence-grid wc-gap-proof" style={{gridTemplateColumns:"minmax(0, 1fr)"}}><GapComparison water={scene.environment === 'tank'} equation={analysis.soloEquation} method={method} joint={joint.elapsed} gap={longer.elapsed.sub(shorter.elapsed)} solo={shorter.elapsed}
-      shorter={shorter.name} longer={longer.name} timeUnit={timeUnit} amount={exact(remaining)+' '+displayQuantityUnit(scene.unit,remaining)}/>
+      shorter={comparisonSoloSubject(visibleLesson,gapFact.longer === 'first' ? 'second' : 'first')} longer={comparisonSoloSubject(visibleLesson,gapFact.longer)} timeUnit={timeUnit} amount={exact(remaining)+' '+displayQuantityUnit(scene.unit,remaining)}/>
       <ul className="wc-legend" aria-label={tr('Время каждого участника', 'Completion times')}>{rows.map(row => <li key={row.run}>{row.name} · {runTime(row)}</li>)}</ul></div>
   }
   // A common time gives an independent point on every line, even for the unmeasured run.
   const measured = rows.filter(row => facts.some(f => f.kind === 'completion' && f.run === row.run))
   const measuredMin = measured.reduce((min,row) => row.elapsed.cmp(min)<0 ? row.elapsed : min,measured[0].elapsed)
   const sample = measuredMin.div(2)
-  const changes = measured.map(row => row.name+' · '+exact(remaining)+' × '+exact(sample)+' ÷ '+exact(row.elapsed)+' = '+exact(row.rate.mul(sample)))
+  const changes = measured.map(row => row.name+' · '+exact(remaining)+' × '+exact(sample)+' ÷ '+exact(row.elapsed)+' = '+exact(row.rate.mul(sample))+' '+displayQuantityUnit(scene.unit,row.rate.mul(sample)))
   const missing = rows.find(row => !measured.includes(row))
   const knownSolo = measured.find(row => row.run !== 'together')
   const construction = missing && measured.length === 2 && knownSolo ? (missing.run === 'together'
@@ -109,7 +109,7 @@ export function WorkComparisonFigure({lesson, analysis, method, replay}: {
     {method === 'table' ? <ol>{analysis.steps.map((step,i) => <li key={i}><strong>{step.title}</strong><p>{step.body}</p></li>)}</ol> : <>
       <p>{tr('Все линии начинаются в одной точке (0; {{0}}). До цели нужно добавить {{1}}. Найдём, сколько прибавится за первые {{2}} {{3}} в каждом известном случае.',
         'All lines start at (0, {{0}}). The amount still needed is {{1}}. Use the measured times to find the increase in the first {{2}} {{3}} in each known case.',exact(initial),exact(remaining)+' '+displayQuantityUnit(scene.unit,remaining),exact(sample),timeUnit)}</p>
-      <ul>{changes.map(change => <li key={change}>{change} {amountUnit}</li>)}</ul>
+      <ul>{changes.map(change => <li key={change}>{change}</li>)}</ul>
       {construction ? <p>{tr('За одно и то же время совместный прирост складывается из двух отдельных. Для линии «{{0}}» прирост равен {{1}}. Вторая точка этой линии — ({{2}}; {{3}}).',
         'Over the same time, the two individual increases add up to the combined increase. For “{{0}}” the increase is {{1}}. The second point on this line is ({{2}}, {{3}}).',missing!.name,construction,exact(sample),exact(initial.add(missing!.rate.mul(sample))))}</p>
         : missing && <ol>{analysis.steps.map((step,i) => <li key={i}>{step.body}</li>)}</ol>}

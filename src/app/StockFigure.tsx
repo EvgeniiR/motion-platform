@@ -29,13 +29,14 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
   const rate = q(line.perMinute).mul(period).abs()
   const wait = q(last.minutes).div(period).sub(start)
   const phase = (row: ProofRow) => {
+    if (row.caption) return row.caption
     if (row.reason === 'answer') return tr('Цель достигнута', 'Target reached')
     if (row.reason === 'bound') return q(row.values[0]).cmp(0) === 0 ? tr('Ёмкость пуста', 'Container empty') : tr('Ёмкость полна', 'Container full')
     return row.reason === 'start' ? tr('Начало', 'Start') : tr('Смена этапа', 'Stage change')
   }
   function point(row: ProofRow, graph: boolean) {
     const caption = phase(row)
-    const reading = elapsed(row.minutes) + ' ' + timeUnit + ' · ' + exact(q(row.values[0])) + ' ' + unit
+    const reading = elapsed(row.minutes) + ' ' + timeUnit + ' · ' + exact(q(row.values[0])) + ' ' + displayQuantityUnit(unit,q(row.values[0]))
     const text = graph ? <><strong>{caption}</strong><span>{reading}</span></> : elapsed(row.minutes)
     if (!onReplayProof && (!onSeek || q(row.minutes).cmp(duration) > 0)) return <span key={row.minutes}>{text}</span>
     return <button type="button" key={row.minutes} data-proof-knot={graph ? row.minutes : undefined}
@@ -45,6 +46,8 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
   }
   const targetText = exact(q(target)) + ' ' + displayQuantityUnit(unit,q(target))
   const answerTime = elapsed(last.minutes) + ' ' + timeUnit
+  const conversion = evidence.answerUnit && evidence.answerUnit !== evidence.timeUnit
+    ? answerTime+' = '+exact(q(last.minutes).div(evidence.answerUnit === 'h' ? 60 : 1))+' '+displayUnit(evidence.answerUnit)+'.' : undefined
   const description = tr('Уровень {{0}} впервые достигнут через {{1}}.', 'The amount first reaches {{0}} at {{1}}.', targetText, answerTime)
   // Include rate derivations when they precede the final division, including inferred and pair rates.
   const finish = steps.findIndex(s => s.moment?.minutes === last.minutes)
@@ -78,10 +81,11 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
       <div className="ms-knots">{rows.slice(1).map(row => point(row,true))}</div>
     </div>}
     <div className="cp-evidence-reading">
-      <p>{tr('Осталось {{0}} {{1}}', '{{1}} remains to be {{0}}',action,gapLabel).replace(/\.?$/,'.')}{' '}
+      <p>{tr('Осталось {{0}} {{1}}', '{{2}}: {{1}}',action,gapLabel,remainingLabel).replace(/\.?$/,'.')}{' '}
         {tr('При темпе {{0}} {{1}} понадобится {{2}} = {{3}} {{4}}.', 'At a rate of {{0}} {{1}}, this takes {{2}} = {{3}} {{4}}.',
           rateNumber(rateUnit,rate),rateUnitInProse(rateUnit,rate),timeAtRate(gap,rate,rateUnit),exact(wait),timeUnit)}
-        {start.cmp(0) > 0 && ' ' + tr('От начала прошло {{0}} + {{1}} = {{2}}.', 'The elapsed time from the start is {{0}} + {{1}} = {{2}}.',exact(start),exact(wait),answerTime)}</p>
+        {start.cmp(0) > 0 && ' ' + tr('От начала прошло {{0}} + {{1}} = {{2}}.', 'The elapsed time from the start is {{0}} + {{1}} = {{2}}.',exact(start),exact(wait),answerTime)}
+        {conversion && ' '+conversion}</p>
     </div>
   </div></div>
 }

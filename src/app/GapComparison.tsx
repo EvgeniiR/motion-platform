@@ -30,12 +30,11 @@ export function GapComparison({joint,gap,timeUnit,shorter,longer,solo,amount,met
   }
   const exactTrial = share(high).cmp(1) === 0 || integerTrials.some(t => share(t).cmp(1) === 0)
   return <div className="wc-proof">
-    <p>{tr('Примем за 1 весь объём, оставшийся до цели ({{0}}). Обозначим меньшее время через t, тогда большее равно t + {{2}}. Время измеряем в {{1}}.',
-      'Count the amount still needed ({{0}}) as one whole. Write t for the shorter time in {{1}}. The longer time is t + {{2}}.',amount,timeUnit,D)}</p>
-    <p>{water ? tr('Через более быструю трубу за {{0}} {{1}} поступит доля {{0}}/t, а через другую — {{0}}/(t + {{2}}). Ищем t, при котором сумма долей равна 1.',
-      'In {{0}} {{1}}, the faster pipe supplies a fraction {{0}}/t and the other pipe supplies {{0}}/(t + {{2}}). Find t for which the fractions add up to 1.',J,timeUnit,D)
-      : tr('За {{0}} {{1}} тот, кто работает быстрее, выполнит долю {{0}}/t, а второй — {{0}}/(t + {{2}}). Ищем t, при котором сумма долей равна 1.',
-        'During the measured {{0}} {{1}}, the faster worker completes a fraction {{0}}/t and the other completes {{0}}/(t + {{2}}). Find t for which the two fractions add up to 1.',J,timeUnit,D)}</p>
+    <p>{tr('Примем оставшийся объём ({{0}}) за одно целое.', 'Count the remaining amount ({{0}}) as one whole.',amount)}{' '}
+      {water ? tr('Пусть {{0}} подаёт весь этот объём за t {{1}}. Тогда {{2}} подаёт такой же объём за (t + {{3}}) {{1}}.', 'Suppose {{0}} can supply this volume in t {{1}}. Then {{2}} needs (t + {{3}}) {{1}}.',shorter,timeUnit,longer,D)
+        : tr('Пусть {{0}} выполнит работу самостоятельно за t {{1}}. Тогда {{2}} выполнит её за (t + {{3}}) {{1}}.', 'Suppose {{0}} finishes the work alone in t {{1}}. Then {{2}} takes (t + {{3}}) {{1}}.',shorter,timeUnit,longer,D)}</p>
+    <p>{tr('За известные {{0}} {{1}} доли составят {{0}}/t и {{0}}/(t + {{2}}). Ищем t, при котором их сумма равна 1.',
+      'During the measured {{0}} {{1}}, the two fractions are {{0}}/t and {{0}}/(t + {{2}}). Find t for which their sum is 1.',J,timeUnit,D)}</p>
     <p>{tr('Проверим значения t от {{0}} до {{1}} {{2}}. При t = {{0}} первая доля уже равна 1. При t = {{1}} она равна половине, а вторая — не больше половины. Чем больше t, тем меньше обе доли.',
       'Try values of t from {{0}} to {{1}} {{2}}. At t = {{0}} the first fraction alone is 1. At t = {{1}} it is half and the second fraction is at most half. Both fractions decrease as t increases.',J,exact(joint.mul(2)),timeUnit)}</p>
     <div className="ms-table-scroll"><table aria-label={tr('Доли работы за известное время', 'Fractions completed in the measured time')}>

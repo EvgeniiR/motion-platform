@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lesson, Parameter, Scalar } from '../domain/model';
+import { catalog } from '../content/catalog';
 import { solve } from './solve';
 
 const variable = (param: string): Scalar => ({ param });
@@ -249,3 +250,16 @@ describe('inverse algebra from stated equations', () => {
     expect(solve(problem).status).toBe('underdetermined');
   });
 });
+
+it('explains the two shares of a complete order, then identifies the requested worker after rejecting negative time',() => {
+  const lesson = structuredClone(catalog.find(l => l.id === 'inverse-shared-order')!)
+  lesson.scene.actors[0].name = 'Вера'
+  lesson.scene.actors.reverse()
+  const result = solve(lesson)
+  const text = result.steps.map(s => s.body).join(' ')
+  expect(result.steps).toHaveLength(3)
+  expect(text).toContain('Примем весь заказ за 1.')
+  expect(text).toContain('6/t + 6/(t + 5) = 1')
+  expect(text).toContain('Вера выполнит заказ самостоятельно за 10 ч.')
+  expect(text).not.toContain('1 = 1')
+})

@@ -94,7 +94,7 @@ export function comparisonSetupText(lesson: Lesson): string {
   }
   if (usesCurrentStatementWording() && !pool && isWholeOrder(scene.unit,q(question.target),q(scene.extent))) {
     const namedRoles = /^(Первая|Первый|First) /u.test(first) && /^(Вторая|Второй|Second) /u.test(second)
-    const sameRate = namedRoles ? tr('При совместной работе каждый сохраняет свою производительность.', 'Each works at the same rate alone and together.')
+    const sameRate = namedRoles ? tr('При совместной работе их производительности не меняются.', 'Each works at the same rate alone and together.')
       : tr('{{0}} и {{1}} работают с той же производительностью, что и по отдельности.', '{{0}} and {{1}} each work at the same rate together as when working alone.',first,second)
     return q(start).cmp(0) === 0 ? sameRate : sentence(tr('Перед началом работы уже выполнено {{0}}', 'The amount already completed is {{0}}', amount(start,scene.unit))) + ' ' + sameRate
   }

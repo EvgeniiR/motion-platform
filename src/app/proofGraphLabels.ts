@@ -1,4 +1,5 @@
 import type { ProofRow } from '../solver/evidence'
+import { displayQuantityUnit } from '../domain/units'
 import { exact } from '../timeline/labels'
 import { decimalMagnitude } from '../timeline/chart'
 import { q, type Rational } from '../domain/rational'
@@ -23,7 +24,7 @@ export function proofGraphLabels(rows: ProofRow[], x: (time: string) => number, 
     if (occupiedTicks.every(other => separate(tick, other))) { times.add(row.minutes); occupiedTicks.push(tick) }
     for (const value of new Set(row.values)) {
       if (row.reason === 'start' && q(value).cmp(0) === 0) continue
-      const label = exact(q(value)) + ' ' + unit
+      const label = exact(q(value)) + ' ' + displayQuantityUnit(unit,q(value))
       const width = label.length * 6.5 * labelScale + 5, height = 15 * labelScale
       const cy = y(value)
       const left = cx - width - 6, right = cx + 6

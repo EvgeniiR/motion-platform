@@ -3,6 +3,8 @@ import type { Scalar } from '../domain/model'
 import { q } from '../domain/rational'
 import { unitConversion } from '../domain/units'
 import { format, reader, type Problem, type Solution, type Step, unitName } from './facts'
+import { workerForOrderRate } from '../domain/workRate'
+import { polynomialRoots } from './polynomial'
 import { divisionText } from './notation'
 
 type Relation = NonNullable<Problem['relations']>[number]
@@ -37,6 +39,44 @@ function stagedOrder(problem:Problem, bound:Bindings, timings:Pattern[], rates:P
     return actor.stages.every((stage,i) => stage.start.kind === 'time' && !stage.graph && !stage.docked &&
       match(timings[i],stage.start.minutes,found) && match(rates[i],stage.rate,found))
   })
+}
+
+/** One order covered by two measured shares during a common working time. */
+function jointOrder(problem:Problem, answer:string): Step[] | undefined {
+  const {scene,question,relations=[]} = problem
+  if (question.kind !== 'parameter' || scene.independentStocks || scene.period !== 'hour' || scene.actors.length !== 2 ||
+    scene.actors.some(a => a.stages.length !== 1 || a.stages[0].graph || a.stages[0].docked || a.stages[0].start.kind !== 'time' || a.stages[0].start.minutes !== '0') ||
+    relations.length !== 1 || relations[0].label || problem.eventFacts?.length || problem.observations?.length) return
+  const parameter = problem.parameters.find(p => p.id === question.paramId)!
+  if (parameter.unit !== 'h' || parameter.label !== 't') return
+  const base:Scalar = {param:question.paramId}
+  const bound = new Map<string,Scalar>([['whole',scene.extent],['shorter',base]])
+  const sum:Pattern = ['add',['div','whole','shorter'],['div','whole',['add','shorter','extra']]]
+  const eq = equality(relations,['mul',sum,'joint'],'whole',bound)
+  if (!eq) return
+  const first = workerForOrderRate(scene,scene.extent,{op:'div',left:scene.extent,right:base})
+  const second = workerForOrderRate(scene,scene.extent,{op:'div',left:scene.extent,right:{op:'add',left:base,right:eq.get('extra')!}})
+  if (!first || !second || first === second) return
+  const read = reader(problem)
+  const joint = read(eq.get('joint')!,'h').exact(), gap = read(eq.get('extra')!,'h').exact()
+  if (read(scene.initialStock ?? '0',scene.unit).exact().cmp(0) || read(scene.extent,'job').exact().cmp(1) || joint.cmp(0)<=0 || gap.cmp(0)<=0) return
+  const term = (denominator:Scalar):Scalar => ({op:'div',left:joint.toString(),right:denominator})
+  const longer:Scalar = {op:'add',left:base,right:gap.toString()}
+  const roots = polynomialRoots(problem,{op:'add',left:term(base),right:term(longer)},'1')
+  const good = q(answer), bad = roots?.roots.find(r => r.cmp(0)<0)
+  if (!roots || !bad || !roots.roots.some(r => r.cmp(good) === 0) || good.cmp(0)<=0) return
+  const J=format(joint), D=format(gap), T=format(good)
+  return [
+    {title:tr('Доли заказа за час','Shares of the order completed in one hour'),
+      body:tr('Примем весь заказ за 1. Пусть {{0}} выполнит его самостоятельно за t часов. Тогда {{1}} выполнит заказ за t + {{2}} часов. За час они выполняют соответственно 1/t и 1/(t + {{2}}) заказа.',
+        'Count the whole order as one job. Suppose {{0}} can finish it alone in t hours. Then {{1}} needs t + {{2}} hours. In one hour they complete fractions 1/t and 1/(t + {{2}}) of the order, respectively.',first.name,second.name,D)},
+    {title:tr('Весь заказ выполнен вдвоём','Together they complete the whole order'),
+      body:tr('За {{0}} ч вклады составят {{0}}/t и {{0}}/(t + {{1}}). Вместе это весь заказ, поэтому {{0}}/t + {{0}}/(t + {{1}}) = 1. Умножим обе части на t(t + {{1}}). Получим {{0}}·(t + {{1}}) + {{0}}t = t(t + {{1}}).',
+        'In {{0}} h their shares are {{0}}/t and {{0}}/(t + {{1}}). Together these make the whole order, so {{0}}/t + {{0}}/(t + {{1}}) = 1. Multiply by t(t + {{1}}) to get {{0}}·(t + {{1}}) + {{0}}t = t(t + {{1}}).',J,D)},
+    {title:tr('Время самостоятельной работы','Time to finish alone'), body:roots.explanation+' '+
+      tr('Время работы положительно, поэтому {{0}} ч не подходит. {{1}} выполнит заказ самостоятельно за {{2}} ч.',
+        'A working time must be positive, so reject {{0}} h. {{1}} takes {{2}} h to complete the order alone.',format(bad),first.name,T)},
+  ]
 }
 
 function teamTransfer(problem:Problem, answer:string): Step[] | undefined {
@@ -189,5 +229,5 @@ function equalPrintRuns(problem:Problem, result:Solution): Step[] | undefined {
 
 export function workshopArithmetic(problem:Problem, result:Solution): Step[] | undefined {
   if (result.status !== 'solved' || problem.scene.environment !== 'work') return
-  return teamTransfer(problem,result.answerKey) ?? swappedWork(problem,result.answerKey) ?? equalContributions(problem,result) ?? equalPrintRuns(problem,result)
+  return jointOrder(problem,result.answerKey) ?? teamTransfer(problem,result.answerKey) ?? swappedWork(problem,result.answerKey) ?? equalContributions(problem,result) ?? equalPrintRuns(problem,result)
 }

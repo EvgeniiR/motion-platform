@@ -47,7 +47,7 @@ describe('editable work relations', () => {
     expect(solve(lesson).status).toBe('inconsistent')
   })
   it('uses the workshop arithmetic only for the corresponding schedules and equations', () => {
-    const examples = [[equal,'Как делится общая выработка'],[volume,'Время на одно изделие'],
+    const examples = [[equal,'Как делится общая выработка'],[volume,'Время печати одного листа'],
       [team,'Опережение второй бригады'],[swap,'Сравним время до и после обмена']] as const
     for (const [source,title] of examples) {
       const lesson = source.build()

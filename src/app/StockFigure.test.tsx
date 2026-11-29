@@ -1,5 +1,6 @@
 import {renderToStaticMarkup} from 'react-dom/server'
-import {expect,it} from 'vitest'
+import {setAppLocale} from '../i18n/locale'
+import {afterEach,expect,it} from 'vitest'
 import {catalog} from '../content/catalog'
 import {solve} from '../solver/solve'
 import {StockFigure} from './StockFigure'
@@ -15,6 +16,8 @@ it('shows the amount to remove when the target is an empty tank',() => {
   const table = figure('tank-fill-and-drain','table')
   expect(table).toContain('<td>40</td><td>40</td>')
   expect(table).toContain('Осталось слить 40 л.')
+  expect(table).toContain('Подача прекращена')
+  expect(table).toContain('Слив воды')
   expect(table).toContain('24 ÷ 8 = 3 мин')
   expect(table).not.toContain('<td>-40</td>')
 })
@@ -33,4 +36,14 @@ it('constructs the final workshop line from an independent rate before reading o
   expect(graph.indexOf('6 + 4 = 10')).toBeLessThan(graph.indexOf('<svg'))
   expect(graph).not.toContain('шт..')
   expect(figure('shared-order','table')).toContain('Осталось выполнить, шт.')
+})
+
+afterEach(() => setAppLocale('ru'))
+it.each(['table','graph'] as const)('connects chart hours to elapsed minutes in the %s conclusion',method => {
+  expect(figure('shared-order',method)).toContain('5,6 ч = 336 мин')
+  expect(figure('ege-work-stagger-04',method)).toContain('присоединяется к работе с производительностью 24 шт./ч')
+  setAppLocale('en')
+  expect(figure('shared-order',method)).toContain('5.6 h = 336 min')
+  expect(figure('shared-order',method)).toContain('Work remaining: 36 items.')
+  expect(figure('ege-work-solo-to-together-01',method)).not.toContain('1 jobs')
 })

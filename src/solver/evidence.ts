@@ -35,6 +35,8 @@ export function separationMoment(time: Rational, caption: string, {firstId, seco
 }
 
 export interface ProofRow {
+  /** An observed change in active work or flow at this stage boundary. */
+  caption?: string
   minutes: string
   values: string[]
   reason: 'start' | 'stage' | 'pursuit' | 'after' | 'meeting' | 'bound' | 'answer'
@@ -71,7 +73,7 @@ interface MeetingProof {
 export type PiecewiseEvidence = PiecewiseProof & (
   | (MeetingProof & {kind: 'catch'; answerQuantity?: 'position'})
   | (MeetingProof & {kind: 'meeting'; ordinal: number})
-  | {kind: 'stock'; water?: boolean; rateUnit?:string; timeUnit?: 'h' | 'min'; target: string; series: [ProofSeries]}
+  | {kind: 'stock'; water?: boolean; rateUnit?:string; timeUnit?: 'h' | 'min'; answerUnit?:'h'|'min'; target: string; series: [ProofSeries]}
 )
 
 export interface TrainEvidence {

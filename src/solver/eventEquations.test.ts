@@ -176,3 +176,10 @@ it('checks both independent volumes against actual filling times after the teach
   expect(text).toContain('180 ÷ 12 = 15 мин')
   expect(text).not.toContain('18 = 18')
 })
+
+it('keeps the mathematical order of the subtracted times distinct from the numbering of the printers',() => {
+  const proof = solve(catalog.find(l => l.id === 'ege-work-rate-compare-01')!)
+  const check = proof.steps.find(s => s.title === 'Проверяем разность времён')!
+  expect(check.body).toContain('60/12 − 45/(12 + 3) = 5 − 3 = 2 ч')
+  expect(check.body).not.toContain('Первое время')
+})

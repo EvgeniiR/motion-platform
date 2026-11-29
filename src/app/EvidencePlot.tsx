@@ -1,5 +1,5 @@
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
-import { displayUnit } from '../domain/units'
+import { displayQuantityUnit, displayUnit } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { q } from '../domain/rational'
 import { chartScale } from '../timeline/chart'
@@ -55,7 +55,7 @@ export function EvidencePlot({rows,series,unit,target,description,averageSpeed,s
       {rows.map(row => <g key={row.minutes} data-knot-time={row.minutes}>
         {Array.from(new Set(row.values)).map(value => <circle key={value} cx={x(row.minutes)} cy={y(value)}
           r={row.reason === 'answer' ? 4.8 : 3.4} fill="var(--surface)" stroke="var(--ink)" strokeWidth="1.8">
-          <title>{tr('{{0}} {{1}} · {{2}} {{3}}', '{{0}} {{1}} · {{2}} {{3}}', n(row.minutes), timeUnit, n(value), unit)}</title>
+          <title>{tr('{{0}} {{1}} · {{2}} {{3}}', '{{0}} {{1}} · {{2}} {{3}}', n(row.minutes), timeUnit, n(value), displayQuantityUnit(unit,q(value)))}</title>
         </circle>)}
       </g>)}
       {labels.values.map(label => <text key={label.minutes+'/'+label.value} x={label.x} y={label.y} className="ms-value-label">{label.label}</text>)}
