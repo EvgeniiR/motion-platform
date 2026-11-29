@@ -10,7 +10,7 @@ import './roadEncounterTeachingDiagram.css'
 
 type RoadDirection = -1 | 1
 type Point = { name: string; note?: string }
-type Lane = { id: string; label: string; from: number; to: number; note?: string }
+type Lane = { id: string; label: string; from: number; to: number; note?: string; secondDeparture?: boolean }
 type Span = { from: number; to: number; value: string }
 type SnapshotRider = { actor: Actor; point: string; action: string; rate: string; coordinate?: string }
 
@@ -86,10 +86,19 @@ function Strip({points, lanes, spans = [], language, middle, breakBeforeMiddle =
       </div>)}
     </div>
     <div className="paper-road-lanes">
-      {lanes.map(({id,label,note,from,to}) => <div className="paper-road-lane" key={id}>
+      {lanes.map(({id,label,note,from,to,secondDeparture}) => <div className="paper-road-lane" key={id}>
         <div className="paper-road-shaft" style={style(from,to)} data-direction={from < to ? 'right' : 'left'}
-          role="img" aria-label={localized(language,'Направление','Direction') + ' ' + points[from].name + ' → ' + points[to].name}/>
+          data-solo-phase={secondDeparture ? '' : undefined}
+          role="img" aria-label={localized(language,'Направление','Direction') + ' ' + points[from].name + ' → ' + points[to].name}>
+          {secondDeparture && <span className="paper-road-solo-route" aria-hidden="true">
+            <span className="paper-road-departure-mark"/>
+          </span>}
+        </div>
         <div className="paper-road-lane-label">{label}{note && <span> · {note}</span>}</div>
+        {secondDeparture && <div className="paper-road-departure-label">
+          <span className="paper-road-departure-mark" aria-hidden="true"/>
+          {localized(language,'Первый в момент старта второго','First traveller at the second departure')}
+        </div>}
       </div>)}
     </div>
   </div>
@@ -327,13 +336,14 @@ function headOn(props: TeachingDiagramProps, facts: OpposingFacts) {
     ...(!fromB && !middle ? [{from:1,to:2,value:unknown}] : []),
   ]
   const namedMiddle = atSecondStart ? localized(language,'Первая машина','First car') : localized(language,'Встреча','Meeting')
+  const secondDeparture = !atSecondStart && Boolean(delay) && wait?.cmp(0) === 1 && exactStartsAtZero(first.stages[0])
   return <Figure kind={atSecondStart ? 'opposite-late-start' : 'opposite-approach'} language={language}
     caption={atSecondStart ? localized(language,'В момент выезда второй машины','At the second car’s departure') : localized(language,'Встречное движение','Travelling towards each other')}>
     <Strip language={language} middle={middle} breakBeforeMiddle={!middle} points={[
       {name:left}, {name:namedMiddle,note:atSecondStart ? localized(language,'Через ' + delay + ' после выезда из ' + left,delay + ' after leaving ' + left) : timeNote || undefined},
       {name:right},
     ]} spans={spans} lanes={[
-      {id:first.id,label:subject(first,firstSpeed),from:atSecondStart ? 1 : 0,to:atSecondStart || fullJourney ? 2 : 1},
+      {id:first.id,label:subject(first,firstSpeed),from:atSecondStart ? 1 : 0,to:atSecondStart || fullJourney ? 2 : 1,secondDeparture},
       {id:second.id,label:subject(second,secondSpeed),note:atSecondStart ? localized(language,'Выезжает из ' + right,'Sets off from ' + right) : late,from:2,to:fullJourney ? 0 : 1},
     ]}/>
     {lead && <p className="paper-road-note">{localized(language,'Курьер прибывает на ' + lead + ' раньше','The driver arrives ' + lead + ' earlier')}</p>}

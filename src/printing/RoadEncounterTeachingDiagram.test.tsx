@@ -100,6 +100,22 @@ describe('printed road approaches and shared starts', () => {
     expect(html).toContain('Sets off from B')
     expect(html).not.toContain('50 km<')
     expect(html).not.toContain('Meeting</strong>')
+    expect(html).not.toContain('data-solo-phase')
+  })
+
+  it.each([
+    ...[1,2,3,4,5].map(number => 'ege-road-opposite-delay-0' + number),
+    ...[1,2].map(number => 'exercise-meeting-position-' + number),
+    ...[1,2,3].map(number => 'exercise-delayed-meeting-speed-' + number),
+  ])('marks the end of the first traveller’s solo phase in %s', id => {
+    const html = print(id,'en')
+    expect(html.match(/data-solo-phase/gu)).toHaveLength(1)
+    expect(html).toContain('paper-road-solo-route')
+    expect(html).toContain('First traveller at the second departure')
+  })
+
+  it('keeps simultaneous departure as a single phase', () => {
+    expect(print('exercise-opposing-cars','en')).not.toContain('data-solo-phase')
   })
 
   it('draws both full trips in the station-to-mill story and leaves the route length unstated', () => {

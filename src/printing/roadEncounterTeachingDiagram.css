@@ -108,6 +108,54 @@
   width: var(--road-width);
 }
 
+.paper-road-shaft[data-solo-phase] {
+  --solo-section: 38%;
+  border-block-start-color: transparent;
+}
+
+.paper-road-solo-route,
+.paper-road-shaft[data-solo-phase]::before {
+  inset-block-start: -1px;
+  position: absolute;
+}
+
+.paper-road-solo-route {
+  border-block-start: 1px dashed currentColor;
+  inset-inline-start: 0;
+  width: var(--solo-section);
+}
+
+.paper-road-shaft[data-solo-phase]::before {
+  border-block-start: 1px solid currentColor;
+  content: '';
+  inset-inline: var(--solo-section) 0;
+}
+
+.paper-road-departure-mark {
+  background: #fff;
+  border: 1px solid currentColor;
+  display: inline-block;
+  height: .36em;
+  transform: rotate(45deg);
+  width: .36em;
+}
+
+.paper-road-solo-route .paper-road-departure-mark {
+  inset-block-start: -.24em;
+  inset-inline-end: -.18em;
+  position: absolute;
+}
+
+.paper-road-departure-label {
+  margin-block-start: .12em;
+  line-height: 1.18;
+}
+
+.paper-road-departure-label .paper-road-departure-mark {
+  margin-inline-end: .4em;
+  vertical-align: .12em;
+}
+
 .paper-road-shaft::after,
 .paper-road-snapshot-arrow::after {
   border: solid currentColor;
