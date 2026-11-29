@@ -10,6 +10,7 @@ import { serializeLessonDocument } from '../../library/storage'
 import { variantBasis } from '../../variants/model'
 import { solve } from '../../solver/solve'
 import { catalog } from '../catalog'
+import { documentForIndependentCopy } from '../builtinLocale'
 import { mathTopicsFor } from '../catalogTopics'
 import { resolveStatement } from '../statementBindings'
 import { bankProblems, builtinDocument, taskbookMetadataFor } from '../taskbookMetadata'
@@ -55,7 +56,7 @@ describe('the authored exam practice collection', () => {
     const expected = solve(doc.lesson).answer
     const publicIllustrations = Object.fromEntries(doc.lesson.parameters.filter(p => !p.given).map(p => [p.id, p.value]))
     const file = decodeLessonFile(JSON.parse(await encodeLessonFile(doc).text()))
-    const snapshot = createTaskSnapshot(doc, {publicIllustrations})
+    const snapshot = createTaskSnapshot(documentForIndependentCopy(doc), {publicIllustrations})
     const publicCopy = openTaskCopy(decodeTaskSnapshot(JSON.parse(JSON.stringify(snapshot))))
     for (const other of [file, publicCopy]) {
       expect(resolveStatement(other).text).toBe(original)

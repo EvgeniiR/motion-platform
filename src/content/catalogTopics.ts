@@ -4,24 +4,25 @@ import { fipiExamples } from './taskbook/fipi';
 import { problemById } from './taskbook/rows';
 
 export const mathTopics = [
-  { id: 'math:opposite', get label() { return tr('Встречное движение', 'Opposite directions') } },
-  { id: 'math:pursuit', get label() { return tr('Догонка и обгон', 'Pursuit and overtaking') } },
+  { id: 'math:opposite', get label() { return tr('Встречное движение', 'Towards each other') } },
+  { id: 'math:pursuit', get label() { return tr('Движение вдогонку', 'Catching up and overtaking') } },
   { id: 'math:average', get label() { return tr('Средняя скорость', 'Average speed') } },
-  { id: 'math:route', get label() { return tr('Путь, прибытие и возвращение', 'Distance, arrival and return') } },
-  { id: 'math:gap', get label() { return tr('Расстояние между участниками', 'Separation between participants') } },
-  { id: 'math:stages', get label() { return tr('Остановки и смена этапов', 'Stops and stage changes') } },
+  { id: 'math:route', get label() { return tr('Расстояние и время в пути', 'Distance and travel time') } },
+  { id: 'math:gap', get label() { return tr('Расстояние между участниками', 'Distance between travellers') } },
+  { id: 'math:stages', get label() { return tr('Движение и работа по этапам', 'Motion and work in stages') } },
   { id: 'math:cycle', get label() { return tr('Движение по окружности', 'Circular motion') } },
   { id: 'math:current', get label() { return tr('По течению и против течения', 'Downstream and upstream') } },
-  { id: 'math:comparison', get label() { return tr('По отдельности и вместе', 'Working alone and together') } },
-  { id: 'math:rates', get label() { return tr('Производительность и расход', 'Work and flow rates') } },
+  { id: 'math:comparison', get label() { return tr('Работа по отдельности и вместе', 'Working alone and together') } },
+  { id: 'math:rates', get label() { return tr('Производительность и расход воды', 'Work and flow rates') } },
   { id: 'math:inference', get label() { return tr('Измерения и обратные задачи', 'Measurements and inverse problems') } },
-  { id: 'math:passage', get label() { return tr('Длина объекта и полный проезд', 'Object length and complete passage') } },
+  { id: 'math:passage', get label() { return tr('Проезд и обгон с учётом длины', 'Passing and overtaking with lengths') } },
 ] as const;
 
 export type MathTopicId = (typeof mathTopics)[number]['id'];
 
 // Each assignment names an instructional concept in the authored lesson.
 const topicsByLesson: Readonly<Partial<Record<string, readonly MathTopicId[]>>> = {
+  'fipi-mr2026-basic-20.3': ['math:opposite', 'math:inference'],
   'cyclist-pursuit': ['math:pursuit', 'math:stages'],
   'tank-compared-inlets': ['math:comparison', 'math:rates', 'math:inference'],
   'work-compared-machinists': ['math:comparison', 'math:rates', 'math:inference'],
@@ -85,6 +86,6 @@ const topicsByFamily: Record<string, readonly MathTopicId[]> = {
 
 export function mathTopicsFor(lessonId: string) {
   const family = problemById.get(lessonId)?.family ?? sourceFamilies.get(lessonId);
-  const ids = additionalCaseById.get(lessonId)?.topics ?? (family ? topicsByFamily[family] : topicsByLesson[lessonId]) ?? [];
+  const ids = additionalCaseById.get(lessonId)?.topics ?? topicsByLesson[lessonId] ?? (family ? topicsByFamily[family] : undefined) ?? [];
   return mathTopics.filter(topic => ids.includes(topic.id));
 }

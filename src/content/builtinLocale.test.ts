@@ -4,7 +4,8 @@ import { routeTrialGroups } from '../domain/routeTrials'
 import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
 import { openVariantDocument } from '../library/storage'
 import { catalog } from './catalog'
-import { displayBuiltinTitle, displayDocument, displayLesson, displayTrialName, documentForIndependentCopy, restoreLessonWording } from './builtinLocale'
+import { displayBuiltinTitle, displayDocument, displayLesson, displayTrialName, documentForIndependentCopy, restoreLessonWording, withCanonicalCatalogWording } from './builtinLocale'
+import { variantBasis } from '../variants/model'
 import { mathTopicsFor } from './catalogTopics'
 import { bankProblems, builtinDocument, difficultyLabel, taskbookMetadataFor } from './taskbookMetadata'
 
@@ -37,6 +38,51 @@ describe('viewer wording for built-in documents', () => {
       expect([row.title, row.family, row.publisher, row.level].filter(v => cyrillic.test(v)), row.id).toEqual([])
     }
   }))
+
+  it('revises the same catalog field in both languages and keeps the stored wording and variant basis', () => {
+    const original = builtinDocument(byId('shared-order'))
+    const doc = structuredClone(original)
+    const basis = variantBasis(doc)
+    for (const [locale, title, label, originalTitle, originalLabel] of [
+      ['ru', 'Алексей и Нина выполняют один заказ', 'Производительность Нины', 'Заказ в мастерской', 'Темп Нины'],
+      ['en', 'Alexei and Nina work on the same order', 'When Nina starts work', 'An order at the workshop', 'Time when Nina joins'],
+    ] as const) withAppLocale(locale, () => {
+      expect(displayBuiltinTitle(doc.lesson.id, doc.lesson.title)).toBe(title)
+      const field = locale === 'ru' ? 'nina-rate' : 'join-time'
+      const view = displayDocument(doc)
+      expect(view.lesson.title).toBe(title)
+      expect(view.lesson.parameters.find(parameter => parameter.id === field)?.label).toBe(label)
+      const copy = documentForIndependentCopy(doc)
+      expect(copy.lesson.title).toBe(title)
+      const legacy = withCanonicalCatalogWording(() => displayDocument(doc))
+      expect(legacy.lesson.title).toBe(originalTitle)
+      expect(legacy.lesson.parameters.find(parameter => parameter.id === field)?.label).toBe(originalLabel)
+      expect(variantBasis(doc)).toBe(basis)
+      expect(doc).toEqual(original)
+    })
+  })
+
+  it('keeps every linked quantity in the edited conditions and leaves edited text as authored', () => {
+    function references(doc: ReturnType<typeof builtinDocument>) {
+      return doc.statement?.nodes.flatMap(node => node.kind === 'reference' ? [JSON.stringify(node.reference)] : []).sort()
+    }
+    for (const locale of ['ru', 'en'] as const) withAppLocale(locale, () => {
+      for (const lesson of catalog) {
+        const doc = builtinDocument(lesson)
+        expect(references(displayDocument(doc)), lesson.id).toEqual(references(doc))
+      }
+      const doc = structuredClone(builtinDocument(byId('fipi-mr2026-basic-20.2')))
+      const original = JSON.stringify(doc)
+      expect(displayDocument(doc).statement).not.toEqual(doc.statement)
+      expect(JSON.stringify(doc)).toBe(original)
+      const first = doc.statement?.nodes[0]
+      if (first?.kind !== 'text') throw new Error('Expected an editable text node')
+      first.text = 'Мой текст. '
+      doc.lesson.title = 'Моя задача'
+      expect(displayDocument(doc).statement).toBe(doc.statement)
+      expect(displayDocument(doc).lesson.title).toBe('Моя задача')
+    })
+  })
 
   it('translates only an exact built-in field, even if an edit matches another built-in label', () => english(() => {
     const doc = structuredClone(builtinDocument(byId('cyclist-pursuit')))
@@ -104,7 +150,7 @@ describe('viewer wording for built-in documents', () => {
         expect(withAppLocale('ru', () => displayDocument(detached))).toBe(detached)
       }
       expect(lesson.scene.actors.map(a => a.trialId)).toEqual(raw)
-      expect(withAppLocale('ru', () => documentForIndependentCopy(doc))).toBe(doc)
+      expect(withAppLocale('ru', () => documentForIndependentCopy(doc))).toEqual(withAppLocale('ru', () => displayDocument(doc)))
     }
   }))
 
