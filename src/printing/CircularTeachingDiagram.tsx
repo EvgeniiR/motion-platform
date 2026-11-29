@@ -107,13 +107,16 @@ function Track({marks, children, label}: {marks: Mark[]; children?: ReactNode; l
   </svg>
 }
 
-function TimedStrip({events, intervals}: {events: string[]; intervals: (string | undefined)[]}) {
-  return <ol className="ctd-timeline" style={{gridTemplateColumns:`repeat(${events.length}, minmax(0,1fr))`}}>
-    {events.map((event,index) => <li key={event}>
-      <span className="ctd-event-label">{event}</span>
-      {index < intervals.length && <span className="ctd-interval" data-unknown={intervals[index] === undefined || undefined}>
-        {intervals[index] ?? <span aria-hidden="true">···</span>}
-      </span>}
+type SequenceEvent = {
+  label: string
+  elapsed?: {duration: string; from: string}
+}
+
+function EventSequence({events}: {events: SequenceEvent[]}) {
+  return <ol className="ctd-events">
+    {events.map(({label,elapsed}) => <li key={label}>
+      <span className="ctd-event-label">{label}</span>
+      {elapsed && <p className="ctd-event-time"><strong>{elapsed.duration}</strong> {elapsed.from}</p>}
     </li>)}
   </ol>
 }
@@ -163,7 +166,12 @@ function LateStart(props: TeachingDiagramProps, lap: string) {
   const interval = bound(props, practice ? 'nextOvertakeMinutes' : 'lap')
   if (!delay || !first || !interval) return null
   return <Figure title={title(lap) + ' · ' + tr('Порядок событий','Event sequence')}>
-    <TimedStrip events={[start1(),start2(),firstPass(),nextPass()]} intervals={[delay,first,interval]}/>
+    <EventSequence events={[
+      {label:start1()},
+      {label:start2(), elapsed:{duration:delay, from:tr('после старта 1-го','after Start 1')}},
+      {label:firstPass(), elapsed:{duration:first, from:tr('после старта 2-го','after Start 2')}},
+      {label:nextPass(), elapsed:{duration:interval, from:tr('после 1-го обгона','after first pass')}},
+    ]}/>
     <div className="ctd-timed-detail">
       <Track marks={[{angle:0}]} label={commonStart()}><Arc from={8} to={67} arrow/></Track>
       <div>
@@ -185,10 +193,13 @@ function RaceFinish(props: TeachingDiagramProps, lap: string) {
   const finish = bound(props, teams ? 'gap' : 'mins')
   if (!laps || !pass || !finish) return null
   return <Figure title={title(lap) + ' · ' + tr('Порядок событий','Event sequence')}>
-    <TimedStrip events={[commonStart(),firstPass(),
-      teams ? tr('Финиш синей','Blue finish') : tr('Финиш 1-го','Finish 1'),
-      teams ? tr('Финиш зелёной','Green finish') : tr('Финиш 2-го','Finish 2')]}
-      intervals={[pass,undefined,finish]}/>
+    <EventSequence events={[
+      {label:commonStart()},
+      {label:firstPass(), elapsed:{duration:pass, from:tr('от старта','from start')}},
+      {label:teams ? tr('Финиш синей','Blue finish') : tr('Финиш 1-го','Finish 1')},
+      {label:teams ? tr('Финиш зелёной','Green finish') : tr('Финиш 2-го','Finish 2'),
+        elapsed:{duration:finish, from:teams ? tr('после финиша синей','after blue finish') : tr('после финиша 1-го','after Finish 1')}},
+    ]}/>
     <div className="ctd-timed-detail">
       <Track marks={[{angle:0}]} label={commonStart()}><Arc from={8} to={346} arrow/></Track>
       <div>

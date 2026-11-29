@@ -74,41 +74,26 @@
 .ctd .ctd-short-road { text-align: center; }
 .ctd .ctd-short-road span { display: block; line-height: 1.1; font-size: .9em; margin-block-end: .25em; }
 
-.ctd .ctd-timeline {
+.ctd .ctd-events {
   display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .35em;
   list-style: none;
-  margin: .35em 0 .18em;
-  padding: 1.25em 0 0;
+  margin: .4em 0 .3em;
+  padding: 0;
 }
-.ctd .ctd-timeline li {
-  position: relative;
+.ctd .ctd-events li {
+  box-sizing: border-box;
+  border: 1px solid #aaa;
+  border-radius: .28em;
   text-align: center;
-  padding: .6em .12em 0;
-  line-height: 1.2;
+  padding: .32em .16em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
-.ctd .ctd-timeline li::before {
-  position: absolute;
-  inset-block-start: -.24em;
-  inset-inline-start: calc(50% - .24em);
-  width: .48em;
-  height: .48em;
-  border-radius: 50%;
-  content: '';
-  background: currentColor;
-  z-index: 1;
-}
-.ctd .ctd-event-label { display: block; }
-.ctd .ctd-interval {
-  position: absolute;
-  inset-block-end: 100%;
-  inset-inline-start: 50%;
-  inline-size: 100%;
-  border-block-end: 1px solid currentColor;
-  padding-block-end: .13em;
-  white-space: nowrap;
-  font-weight: 650;
-}
-.ctd .ctd-interval[data-unknown] { border-block-end-style: dotted; }
+.ctd .ctd-event-label { display: block; font-weight: 650; }
+.ctd .ctd-event-time { margin: .22em 0 0; font-size: .9em; }
+.ctd .ctd-event-time strong { white-space: nowrap; }
 .ctd .ctd-timed-detail {
   display: grid;
   grid-template-columns: 3.2em minmax(0,1fr);

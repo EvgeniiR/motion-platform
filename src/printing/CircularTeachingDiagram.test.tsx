@@ -64,9 +64,20 @@ describe('printed diagrams for rings and clocks', () => {
     expect(markup.match(/ctd-event-label">[^<]+/gu)).toEqual([
       'ctd-event-label">Start 1','ctd-event-label">Start 2','ctd-event-label">First pass','ctd-event-label">Second pass',
     ])
-    expect(markup.match(/ctd-interval">[^<]+/gu)).toEqual(['ctd-interval">2 min','ctd-interval">2 min','ctd-interval">3 min'])
+    expect(markup.match(/ctd-event-time"><strong>[^<]+<\/strong> [^<]+/gu)).toEqual([
+      'ctd-event-time"><strong>2 min</strong> after Start 1',
+      'ctd-event-time"><strong>2 min</strong> after Start 2',
+      'ctd-event-time"><strong>3 min</strong> after first pass',
+    ])
     expect(markup).toContain('the second gains 1 lap (480 m)')
     expect(markup).not.toContain('data-point=')
+  })
+
+  it('ties each given race duration to its event pair without marking the first finish time', () => {
+    const markup = figure('ring-finish-gap','en',{overtake:'5',gap:'10'})
+    expect(markup).toContain('ctd-event-label">First pass</span><p class="ctd-event-time"><strong>5 min</strong> from start')
+    expect(markup).toContain('ctd-event-label">Blue finish</span></li>')
+    expect(markup).toContain('ctd-event-label">Green finish</span><p class="ctd-event-time"><strong>10 min</strong> after blue finish')
   })
 
   it('keeps the requested coincidence time out of the picture and renders both distinct hands at 8:00', () => {
