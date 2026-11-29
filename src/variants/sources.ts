@@ -1,3 +1,6 @@
+import { appLocale } from '../i18n/locale'
+import { displayLesson } from '../content/builtinLocale'
+import { tr } from '../i18n/messages'
 import { clockStartField, setClockStart } from '../domain/clock'
 import { projectGraphMotion } from '../domain/graphSegment'
 import {
@@ -17,8 +20,10 @@ function equalLiterals(a: Scalar | undefined, b: Scalar | undefined) {
   return typeof a === 'string' && typeof b === 'string' && q(a).cmp(b) === 0
 }
 
+export class VariantValueError extends RangeError {}
+
 function invalid(id: string): never {
-  throw new RangeError('Недопустимое значение величины «' + id + '».')
+  throw new VariantValueError(tr('Недопустимое значение величины «{{0}}».', 'Invalid value for “{{0}}”.', id))
 }
 
 /** A vertex owns the next stage's start. Its ordinate continues across a
@@ -32,10 +37,10 @@ function graphBindings(lesson: Lesson, actor: Actor, add: Add) {
     if (!graph || next?.start.kind !== 'time' || typeof next.start.minutes !== 'string') continue
     const asked = question.kind === 'graphSpeed' ? question.stageId : undefined
     const prefix = 'graph:' + stage.id
-    const label = 'График «' + actor.name + '», вершина ' + (index + 2)
+    const label = tr('График «{{0}}», вершина {{1}}', 'Graph for “{{0}}”, vertex {{1}}', actor.name, index + 2)
     if (!asked || asked === stage.id || asked === next.id) {
       const start = next.start
-      add(prefix + ':minutes', label + ', время', 'min', graph.endMinutes, value => {
+      add(prefix + ':minutes', label + tr(', время', ', time'), 'min', graph.endMinutes, value => {
         graph.endMinutes = value
         start.minutes = value
       })
@@ -53,7 +58,7 @@ function graphBindings(lesson: Lesson, actor: Actor, add: Add) {
     const following = stages[end]?.graph
     const joins = following?.quantity === graph.quantity && equalLiterals(following.from, graph.to)
     if (asked && !stages.slice(index, end + (joins ? 1 : 0)).some(s => s.id === asked)) continue
-    add(prefix + ':to', label + (graph.quantity === 'distance' ? ', путь' : ', координата'), scene.unit, graph.to, value => {
+    add(prefix + ':to', label + (graph.quantity === 'distance' ? tr(', путь', ', distance') : tr(', координата', ', position')), scene.unit, graph.to, value => {
       graph.to = value
       for (const plateau of governed.slice(1)) plateau.from = plateau.to = value
       if (joins) following.from = value
@@ -91,7 +96,8 @@ function bindings(lesson: Lesson): Binding[] {
   if (lesson.workComparison) {
     for (const fact of lesson.workComparison.facts) {
       const run = fact.kind === 'completion' ? fact.run : fact.longer
-      const label = (fact.kind === 'completion' ? 'Время опыта «' : 'Разница во времени, дольше «') + workRunLabel(lesson, run) + '»'
+      const label = fact.kind === 'completion' ? tr('Время опыта «{{0}}»', 'Time for trial “{{0}}”', workRunLabel(lesson, run))
+        : tr('Разница во времени, дольше «{{0}}»', 'Time difference, longer trial “{{0}}”', workRunLabel(lesson, run))
       scalar('work:' + fact.id + ':value', label, fact.unit, fact.value, v => { fact.value = v })
     }
     return rows
@@ -103,7 +109,7 @@ function bindings(lesson: Lesson): Binding[] {
   }
   if (scene.repeatRoute) {
     const repeat = scene.repeatRoute
-    scalar('repeatRoute:returnMinutes','Длительность обратного хода','min',repeat.returnMinutes, value => { repeat.returnMinutes = value })
+    scalar('repeatRoute:returnMinutes',tr('Длительность обратного хода', 'Return trip duration'),'min',repeat.returnMinutes, value => { repeat.returnMinutes = value })
   }
   const clock = scene.environment === 'clock'
   const field = clock ? clockStartField(lesson) : undefined
@@ -111,16 +117,16 @@ function bindings(lesson: Lesson): Binding[] {
     refs(scene.extent, fixed)
     if (field?.editable) {
       const [h, m] = field.time.split(':').map(Number)
-      add('clock:start', 'Начало отсчёта (минут после 12:00)', 'min', String(h % 12 * 60 + m), value => {
+      add('clock:start', tr('Начало отсчёта (минут после 12:00)', 'Starting time (minutes after 12:00)'), 'min', String(h % 12 * 60 + m), value => {
         const minutes = q(value)
-        if (minutes.denominator !== 1n || minutes.cmp(0) < 0 || minutes.cmp(720) >= 0) invalid('Время на часах')
+        if (minutes.denominator !== 1n || minutes.cmp(0) < 0 || minutes.cmp(720) >= 0) invalid(tr('Время на часах', 'Clock time'))
         const hours = minutes.div(60).floor() || 12n
-        if (!setClockStart(lesson, hours + ':' + minutes.mod(60).toString().padStart(2, '0'))) invalid('Время на часах')
+        if (!setClockStart(lesson, hours + ':' + minutes.mod(60).toString().padStart(2, '0'))) invalid(tr('Время на часах', 'Clock time'))
       })
     }
   }
-  if (scene.environment === 'ring') scalar('scene:extent', 'Длина круга', units.quantity, scene.extent, v => { scene.extent = v })
-  if (scene.environment === 'river') scalar('scene:current', 'Скорость течения', units.rate, scene.current, v => { scene.current = v })
+  if (scene.environment === 'ring') scalar('scene:extent', tr('Длина круга', 'Lap length'), units.quantity, scene.extent, v => { scene.extent = v })
+  if (scene.environment === 'river') scalar('scene:current', tr('Скорость течения', 'Current speed'), units.rate, scene.current, v => { scene.current = v })
   const marks = new Set<string>()
   if (question.kind === 'arrival') marks.add(question.markId)
   if (question.kind === 'trainPassage') {
@@ -138,16 +144,16 @@ function bindings(lesson: Lesson): Binding[] {
     const oneJob = displayUnit(units.quantity, 'en') === 'job' && knownQuantity(scene.extent)?.cmp(1) === 0
     if (oneJob || coincident) refs(scene.extent, fixed)
     else if (whole || scene.environment === 'tank') {
-      scalar('scene:extent', scene.environment === 'tank' ? 'Вместимость бака' : 'Размер заказа',
+      scalar('scene:extent', scene.environment === 'tank' ? tr('Вместимость бака', 'Tank capacity') : tr('Размер заказа', 'Order size'),
         units.quantity, scene.extent, v => {
           scene.extent = v
           if (whole) question.target = v
         })
     }
-    scalar('scene:initialStock', 'Начальное количество', units.quantity, scene.initialStock, v => { scene.initialStock = v })
+    scalar('scene:initialStock', tr('Начальное количество', 'Initial amount'), units.quantity, scene.initialStock, v => { scene.initialStock = v })
     if (question.kind === 'stockTarget') {
       if (coincident) refs(question.target, fixed)
-      else if (!whole) scalar('question:target', 'Заданный уровень', units.quantity, question.target, v => { question.target = v })
+      else if (!whole) scalar('question:target', tr('Заданный уровень', 'Target level'), units.quantity, question.target, v => { question.target = v })
     }
   }
   for (const actor of scene.actors) {
@@ -157,24 +163,24 @@ function bindings(lesson: Lesson): Binding[] {
       // an editable link. Keep the coincidence in this family of problems.
       if (!scene.landmarks.some(mark => equalLiterals(mark.at, actor.initial)) &&
           !scene.actors.some(other => other !== actor && equalLiterals(other.initial, actor.initial))) {
-        scalar('actor:' + actor.id + ':initial', 'Начальная координата «' + actor.name + '»', units.quantity, actor.initial, v => { actor.initial = v })
+        scalar('actor:' + actor.id + ':initial', tr('Начальная координата «{{0}}»', 'Starting position of “{{0}}”', actor.name), units.quantity, actor.initial, v => { actor.initial = v })
       }
     }
-    scalar('actor:' + actor.id + ':current', 'Течение опыта «' + actor.name + '»', units.rate, actor.current, v => { actor.current = v })
-    scalar('actor:' + actor.id + ':length', 'Длина «' + actor.name + '»', units.quantity, actor.length, v => { actor.length = v })
+    scalar('actor:' + actor.id + ':current', tr('Течение опыта «{{0}}»', 'Current for trial “{{0}}”', actor.name), units.rate, actor.current, v => { actor.current = v })
+    scalar('actor:' + actor.id + ':length', tr('Длина «{{0}}»', 'Length of “{{0}}”', actor.name), units.quantity, actor.length, v => { actor.length = v })
     for (const [i, stage] of actor.stages.entries()) {
       const start = stage.start
       const prefix = 'stage:' + stage.id
-      const label = '«' + actor.name + '», этап ' + (i + 1)
+      const label = tr('«{{0}}», этап {{1}}', '“{{0}}”, stage {{1}}', actor.name, i + 1)
       if (start.kind === 'reaches') marks.add(start.markId)
-      else if (start.kind === 'distance') scalar(prefix + ':distance', label + ', путь до начала', units.quantity, start.distance, v => { start.distance = v })
+      else if (start.kind === 'distance') scalar(prefix + ':distance', label + tr(', путь до начала', ', distance before start'), units.quantity, start.distance, v => { start.distance = v })
       else if (clock) refs(start.minutes, fixed)
       else if (!actor.stages[i - 1]?.graph) {
-        scalar(prefix + ':minutes', label + (start.kind === 'time' ? ', начало' : ', время после предыдущего этапа'),
+        scalar(prefix + ':minutes', label + (start.kind === 'time' ? tr(', начало', ', start') : tr(', время после предыдущего этапа', ', time after previous stage')),
           'min', start.minutes, v => { start.minutes = v })
       }
       if (clock || stage.docked || actor.glyph === 'raft') refs(stage.rate, fixed)
-      else if (!stage.graph) scalar(prefix + ':rate', label + (isAccumulation(scene.environment) ? ', темп' : ', скорость'),
+      else if (!stage.graph) scalar(prefix + ':rate', label + (isAccumulation(scene.environment) ? tr(', темп', ', rate') : tr(', скорость', ', speed')),
         units.rate, stage.rate, v => { stage.rate = v })
     }
     graphBindings(lesson, actor, add)
@@ -182,37 +188,37 @@ function bindings(lesson: Lesson): Binding[] {
   for (const mark of scene.landmarks) {
     if (marks.has(mark.id) && !scene.actors.some(a => equalLiterals(a.initial, mark.at)) &&
         !lesson.observations?.some(o => (o.quantity.kind === 'position' || o.quantity.kind === 'leftEnd') && equalLiterals(o.value, mark.at))) {
-      scalar('landmark:' + mark.id + ':at', 'Координата «' + mark.label + '»', units.quantity, mark.at, v => { mark.at = v })
+      scalar('landmark:' + mark.id + ':at', tr('Координата «{{0}}»', 'Position of “{{0}}”', mark.label), units.quantity, mark.at, v => { mark.at = v })
     }
   }
   if (question.kind === 'averageSpeed') {
-    scalar('question:fromMinutes', 'Начало промежутка', 'min', question.fromMinutes, v => { question.fromMinutes = v })
+    scalar('question:fromMinutes', tr('Начало промежутка', 'Start of interval'), 'min', question.fromMinutes, v => { question.fromMinutes = v })
     if ('toMinutes' in question)
-      scalar('question:toMinutes', 'Конец промежутка', 'min', question.toMinutes, v => { question.toMinutes = v })
+      scalar('question:toMinutes', tr('Конец промежутка', 'End of interval'), 'min', question.toMinutes, v => { question.toMinutes = v })
   }
-  if ('minutes' in question) scalar('question:minutes', 'Время в вопросе', 'min', question.minutes, v => { question.minutes = v })
-  if ('afterMinutes' in question) scalar('question:afterMinutes', 'Начало поиска события', 'min', question.afterMinutes, v => { question.afterMinutes = v })
+  if ('minutes' in question) scalar('question:minutes', tr('Время в вопросе', 'Time in the question'), 'min', question.minutes, v => { question.minutes = v })
+  if ('afterMinutes' in question) scalar('question:afterMinutes', tr('Начало поиска события', 'Start of event search'), 'min', question.afterMinutes, v => { question.afterMinutes = v })
   if (question.kind === 'firstCoincidence') {
     if (clock) refs(question.separation, fixed)
-    else scalar('question:separation', 'Заданное расстояние', units.quantity, question.separation, v => { question.separation = v })
+    else scalar('question:separation', tr('Заданное расстояние', 'Given distance'), units.quantity, question.separation, v => { question.separation = v })
   }
   for (const [i, obs] of (lesson.observations ?? []).entries()) {
     const prefix = 'observation:' + obs.id
-    const label = 'Наблюдение ' + (i + 1)
-    scalar(prefix + ':minutes', label + ', время', 'min', obs.minutes, v => { obs.minutes = v })
+    const label = tr('Наблюдение ', 'Observation ') + (i + 1)
+    scalar(prefix + ':minutes', label + tr(', время', ', time'), 'min', obs.minutes, v => { obs.minutes = v })
     if ((obs.quantity.kind === 'position' || obs.quantity.kind === 'leftEnd') && scene.landmarks.some(m => equalLiterals(m.at, obs.value))) continue
-    const name = {stock:'количество', position:'координата', leftEnd:'координата левого конца', distance:'путь'}[obs.quantity.kind]
+    const name = {stock:tr('количество', 'amount'), position:tr('координата', 'position'), leftEnd:tr('координата левого конца', 'left end position'), distance:tr('путь', 'distance')}[obs.quantity.kind]
     scalar(prefix + ':value', label + ', ' + name, units.quantity, obs.value, v => { obs.value = v })
   }
   for (const [i, fact] of (lesson.eventFacts ?? []).entries()) {
     const prefix = 'event:' + fact.id
-    const label = 'Наблюдение за этапами ' + (i + 1)
-    if (fact.kind === 'elapsed') scalar(prefix + ':minutes', label + ', время', 'min', fact.minutes, v => { fact.minutes = v })
-    else scalar(prefix + ':distance', label + ', путь', units.quantity, fact.distance, v => { fact.distance = v })
+    const label = tr('Наблюдение за этапами ', 'Stage observation ') + (i + 1)
+    if (fact.kind === 'elapsed') scalar(prefix + ':minutes', label + tr(', время', ', time'), 'min', fact.minutes, v => { fact.minutes = v })
+    else scalar(prefix + ':distance', label + tr(', путь', ', distance'), units.quantity, fact.distance, v => { fact.distance = v })
   }
   for (const [i, relation] of (lesson.relations ?? []).entries()) {
     for (const side of ['left', 'right'] as const) {
-      const label = 'Равенство ' + (i + 1) + (side === 'left' ? ', левая часть' : ', правая часть')
+      const label = tr('Равенство ', 'Equation ') + (i + 1) + (side === 'left' ? tr(', левая часть', ', left side') : tr(', правая часть', ', right side'))
       scalar('relation:' + relation.id + ':' + side, label, relation.unit, relation[side], v => { relation[side] = v })
     }
   }
@@ -232,7 +238,7 @@ function bindings(lesson: Lesson): Binding[] {
 }
 
 export function variantInputs(lesson: Lesson): VariantInput[] {
-  return bindings(lesson).map(({id, label, unit, value}) => ({id, label, unit, value}))
+  return bindings(displayLesson(lesson)).map(({id, label, unit, value}) => ({id, label, unit, value}))
 }
 
 export function varyLesson(lesson: Lesson, values: Record<string, string>): Lesson {
@@ -242,7 +248,16 @@ export function varyLesson(lesson: Lesson, values: Record<string, string>): Less
     const binding = available.get(id)
     if (!binding || typeof raw !== 'string') invalid(id)
     const value = q(raw).toString()
-    if (binding.value !== value) binding.write(value)
+    if (binding.value === value) continue
+    try {
+      binding.write(value)
+    } catch (error) {
+      // Bind writes to raw fields. Use the same label as the teacher's input
+      // when explaining why an edited field is outside its allowed range.
+      if (error instanceof VariantValueError && appLocale() === 'en')
+        invalid(variantInputs(lesson).find(input => input.id === id)?.label ?? binding.label)
+      throw error
+    }
   }
   for (const [i, actor] of copy.scene.actors.entries()) {
     for (const [j, stage] of actor.stages.entries()) {
@@ -251,7 +266,7 @@ export function varyLesson(lesson: Lesson, values: Record<string, string>): Less
       const original = lesson.scene.actors[i].stages[j].graph!
       if (stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string' ||
           q(graph.endMinutes).cmp(stage.start.minutes) <= 0 || q(graph.to).cmp(graph.from) !== q(original.to).cmp(original.from)) {
-        invalid('Вершина графика')
+        invalid(tr('Вершина графика', 'Graph vertex'))
       }
     }
   }

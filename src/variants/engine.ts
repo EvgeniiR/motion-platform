@@ -1,3 +1,5 @@
+import { appLocale, type AppLocale } from '../i18n/locale'
+import { tr } from '../i18n/messages'
 import type { StatementSource } from '../content/statementBindings'
 import type { Lesson } from '../domain/model'
 import type { Solution } from '../solver/solve'
@@ -27,7 +29,8 @@ export interface VariantResult {
 
 export interface VariantProgress { attempts:number; found:number; requested:number }
 export interface VariantOptions {signal?:AbortSignal; onProgress?:(progress:VariantProgress)=>void}
-export type WorkerUpdate = {result:VariantResult} | {
+export type VariantWorkerRequest = {doc:StatementSource; request:VariantRequest; locale:AppLocale}
+export type WorkerUpdate = {result:VariantResult} | {failure:string} | {
   progress:VariantProgress
   existing?:Pick<VariantResult, 'entries'|'invalid'>
   accepted?:CheckedVariant
@@ -36,7 +39,7 @@ export type WorkerUpdate = {result:VariantResult} | {
 export { approximateVariantAnswer } from './search'
 
 function cancelled(result?:VariantResult): VariantResult {
-  return {...(result ?? {entries:[], added:[], invalid:[]}), status:'cancelled', message:'Подбор остановлен.'}
+  return {...(result ?? {entries:[], added:[], invalid:[]}), status:'cancelled', message:tr('Подбор остановлен.', 'Search stopped.')}
 }
 
 export async function runVariants(doc:StatementSource, request:VariantRequest, options:VariantOptions = {}): Promise<VariantResult> {
@@ -58,7 +61,10 @@ export async function runVariants(doc:StatementSource, request:VariantRequest, o
     }
     options.signal?.addEventListener('abort', abort, {once:true})
     worker.onmessage = ({data}:{data:WorkerUpdate}) => {
-      if ('result' in data) {
+      if ('failure' in data) {
+        finish()
+        reject(new Error(data.failure))
+      } else if ('result' in data) {
         finish()
         resolve(data.result)
       } else {
@@ -72,8 +78,8 @@ export async function runVariants(doc:StatementSource, request:VariantRequest, o
     }
     worker.onerror = event => {
       finish()
-      reject(new Error(event.message || 'Не удалось запустить проверку вариантов.'))
+      reject(new Error(event.message || tr('Не удалось запустить проверку вариантов.', 'Could not start the variant check.')))
     }
-    worker.postMessage({doc:subject, request})
+    worker.postMessage({doc:subject, request, locale:appLocale()} satisfies VariantWorkerRequest)
   })
 }

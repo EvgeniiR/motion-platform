@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
 import { generatedStatementNodes } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
@@ -6,7 +6,10 @@ import { q } from '../domain/rational'
 import { variantInputs } from './sources'
 import { format } from '../solver/facts'
 import { approximateVariantAnswer, runVariants, type VariantRequest } from './engine'
-import type { VariantValues } from './model'
+import { setAppLocale } from '../i18n/locale'
+import { decodeClassVariantSet, defaultVariantSettings, newVariantSet, variantBasis, type VariantValues } from './model'
+
+afterEach(() => setAppLocale('ru'))
 
 function subject(id:string):StatementSource {
   return {lesson:structuredClone(catalog.find(l => l.id === id)!)}
@@ -182,5 +185,59 @@ describe('individual checked problems', () => {
     expect(scarcity.status).toBe('short')
     expect(scarcity.added).toEqual([])
     expect(scarcity.message).toContain('другим ответом')
+  })
+})
+
+
+describe('variant languages', () => {
+  it('keeps the legacy basis and checked rows while regenerating translated answers', async () => {
+    const doc = subject('cyclist-pursuit')
+    const original = structuredClone(doc)
+    const request = {kind:'search', count:6} as const
+    const russian = await runVariants(doc, request)
+    const teacherRow = {source:'teacher', values:{'parameter:marker-m':'25/7'}} as const
+    const saved = newVariantSet(variantBasis(doc), defaultVariantSettings, [...russian.added, teacherRow])
+    const json = JSON.stringify(saved)
+
+    setAppLocale('en')
+    const restored = decodeClassVariantSet(JSON.parse(json))
+    expect(variantBasis(doc)).toBe(saved.basis)
+    const english = await runVariants(doc, {kind:'check', existing:restored.variants})
+    expect(english.status).toBe('ok')
+    expect(english.invalid).toEqual([])
+    expect(english.entries.map(row => row.values)).toEqual(restored.variants.map(row => row.values))
+    expect((await runVariants(doc, request)).added.map(row => row.values)).toEqual(russian.added.map(row => row.values))
+    const card = english.entries.at(-1)!
+    expect(card.answer).toContain('375/7 min')
+    expect(card.answer).toContain('75/7 km')
+    expect(approximateVariantAnswer(card.answer)).toContain('53.571 min')
+    expect(card.solution.answer).toBe(card.answer)
+    expect([card.statement, ...card.solution.steps.map(s => s.body)].join(' ')).not.toMatch(/[А-Яа-яЁё]/u)
+    expect(card.lesson.scene.actors).toEqual(original.lesson.scene.actors)
+    expect(JSON.stringify(restored)).toBe(json)
+    expect(doc).toEqual(original)
+    const invalid = await runVariants(doc, {kind:'teacher', values:{'parameter:marker-m':'-2'}})
+    expect(invalid.message).toContain('Invalid value')
+    expect(invalid.message).not.toMatch(/[А-Яа-яЁё]/u)
+  })
+
+  it('rechecks author-language linked fields without rewriting the author’s wording', async () => {
+    const doc = subject('cyclist-pursuit')
+    doc.statement = {version:1,nodes:generatedStatementNodes(doc.lesson)}
+    const source = structuredClone(doc)
+    const request = {kind:'search', count:2} as const
+    const russian = await runVariants(doc, request)
+    expect(russian.added).toHaveLength(2)
+    setAppLocale('en')
+    const restored = await runVariants(doc, {kind:'check', existing:russian.added})
+    expect(restored.status).toBe('ok')
+    expect(restored.invalid).toEqual([])
+    expect(restored.entries).toHaveLength(2)
+    expect(doc).toEqual(source)
+    doc.statement.nodes.push({id:'mine',kind:'text',text:' Это моё уточнение.'})
+    const changed = await runVariants(doc, request)
+    expect(changed.status).toBe('unavailable')
+    expect(changed.message).toContain('authored statement')
+    expect(doc.statement.nodes.at(-1)).toMatchObject({text:' Это моё уточнение.'})
   })
 })

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { Lesson } from '../domain/model'
 import type { LessonDocument } from '../library/storage'
@@ -20,13 +21,13 @@ type View = Ready | { kind: 'empty' } | { kind: 'stale' | 'unavailable' | 'check
 type Work = { title: string; total?: number; progress?: VariantProgress; stopping?: boolean }
 
 const empty: View = {kind:'empty'}
-const checkFailed = 'Не удалось проверить варианты. Повторите попытку.'
-const staleSource = 'Исходное условие изменилось. Пересчитайте набор для текущих данных.'
-const staleRows = 'Сохранённый набор не прошёл повторную проверку.'
+const checkFailed = () => tr('Не удалось проверить варианты. Повторите попытку.', 'Could not check the variants. Please try again.')
+const staleSource = () => tr('Исходное условие изменилось. Пересчитайте набор для текущих данных.', 'The source problem has changed. Recalculate the set using the current givens.')
+const staleRows = () => tr('Сохранённый набор не прошёл повторную проверку.', 'The saved set did not pass the check.')
 
 function invalidRows(result: VariantResult) {
   const invalid = result.invalid[0]
-  return invalid ? `${staleRows} Вариант № ${invalid.index+1}. ${invalid.reason}` : result.message || staleRows
+  return invalid ? tr('{{0}} Вариант № {{1}}. {{2}}', '{{0}} Variant {{1}}. {{2}}', staleRows(), invalid.index+1, invalid.reason) : result.message || staleRows()
 }
 
 function ready(set: ClassVariantSet, candidates: readonly CheckedVariant[]): Ready {
@@ -56,7 +57,7 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
     return set.basis === (isSceneVariantBasis(set.basis) ? sceneBasis : authoredBasis)
   }
   const [view, setView] = useState<View>(() => doc.classVariants && !matchesSource(doc.classVariants)
-    ? {kind:'stale',message:staleSource} : empty)
+    ? {kind:'stale',message:staleSource()} : empty)
   const [countText, setCountText] = useState(String(doc.classVariants?.count ?? defaultVariantSettings.count))
   const [work, setWork] = useState<Work>()
   const [notice, setNotice] = useState('')
@@ -90,12 +91,12 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
     setCountText(String(undo.view.kind === 'ready' ? undo.view.set.count : undo.saved?.count ?? defaultVariantSettings.count))
     setUndo(undefined)
     setError('')
-    setNotice('Изменение набора отменено.')
+    setNotice(tr('Изменение набора отменено.', 'Set change undone.'))
     save(undo.saved)
   }
 
   function execute(request: VariantRequest, status: Work, accept: (result: VariantResult) => void,
-    {fail = () => setError(checkFailed), byScene = sceneMode}: {fail?: () => void; byScene?: boolean} = {}) {
+    {fail = () => setError(checkFailed()), byScene = sceneMode}: {fail?: () => void; byScene?: boolean} = {}) {
     if (running.current) return
     const controller = new AbortController()
     running.current = controller
@@ -125,33 +126,33 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
 
   function keepOnStop(result: VariantResult, apply: () => void) {
     if (result.added.length) setPartial({count:result.added.length,apply})
-    else setNotice('Подбор остановлен. Новые варианты не найдены.')
+    else setNotice(tr('Подбор остановлен. Новые варианты не найдены.', 'Search stopped. No new variants were found.'))
   }
 
   function settlePartial(keep: boolean) {
     if (!partial) return
     setPartial(undefined)
     if (keep) partial.apply()
-    else setNotice('Подбор остановлен.')
+    else setNotice(tr('Подбор остановлен.', 'Search stopped.'))
   }
 
   function searchResult(result: VariantResult, apply: () => void) {
     if (result.invalid.length) {
-      setView({kind:'stale',message:staleRows})
+      setView({kind:'stale',message:staleRows()})
     } else if (result.status === 'cancelled') {
       keepOnStop(result, apply)
     } else if (result.status === 'ok' || result.status === 'short') {
-      if (result.status === 'short') setNotice(result.message || 'Больше подходящих вариантов не найдено.')
+      if (result.status === 'short') setNotice(result.message || tr('Больше подходящих вариантов не найдено.', 'No further suitable variants were found.'))
       apply()
     } else {
-      setError(result.message || checkFailed)
+      setError(result.message || checkFailed())
     }
   }
 
   function searchFresh(target: number, recalculation: boolean, byScene = sceneMode) {
-    execute({kind:'search',count:target}, {title:'Подбираем варианты',total:target}, result => {
+    execute({kind:'search',count:target}, {title:tr('Подбираем варианты', 'Finding variants'),total:target}, result => {
       if (result.status === 'unavailable') {
-        const message = result.message || 'Для этого условия подбор вариантов недоступен.'
+        const message = result.message || tr('Для этого условия подбор вариантов недоступен.', 'The search is unavailable for this statement.')
         if (current) setError(message)
         else setView(recalculation ? {kind:'stale',message} : {kind:'unavailable',message})
         return
@@ -173,16 +174,16 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
 
   function checkSaved(set: ClassVariantSet) {
     if (!matchesSource(set)) {
-      setView({kind:'stale',message:staleSource})
+      setView({kind:'stale',message:staleSource()})
       return
     }
-    execute({kind:'check',existing:set.variants}, {title:'Проверяем сохранённый набор'}, result => {
+    execute({kind:'check',existing:set.variants}, {title:tr('Проверяем сохранённый набор', 'Checking the saved set')}, result => {
       if (result.status !== 'ok' || result.invalid.length || result.entries.length !== set.variants.length) {
         setView({kind:'stale',message:invalidRows(result)})
       } else {
         show(ready(set, result.entries))
       }
-    }, {fail:() => setView({kind:'check-error',message:checkFailed}),byScene:isSceneVariantBasis(set.basis)})
+    }, {fail:() => setView({kind:'check-error',message:checkFailed()}),byScene:isSceneVariantBasis(set.basis)})
   }
 
   const initialize = useEffectEvent(() => {
@@ -212,7 +213,7 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
     }
     const needed = count - current.entries.length
     execute({kind:'search',count:needed,existing:current.set.variants,excluded:current.set.excluded},
-      {title:'Дополняем набор',total:needed}, result => searchResult(result, () => {
+      {title:tr('Дополняем набор', 'Finding more variants'),total:needed}, result => searchResult(result, () => {
         if (count === current.set.count && !result.added.length) return
         commit(ready(withVariantCount(current.set,count,result.added.map(stored)), [...result.entries,...result.added]))
       }))
@@ -222,14 +223,14 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
     if (!current) return
     const existing = current.set.variants.filter((_, at) => at !== index)
     execute({kind:'search',count:1,existing,excluded:excludedVariantValues(current.set)},
-      {title:`Ищем замену для варианта № ${index + 1}`,total:1}, result => searchResult(result, () => {
+      {title:tr('Ищем замену для варианта № {{0}}', 'Finding a replacement for variant {{0}}', index + 1),total:1}, result => searchResult(result, () => {
         const [addition] = result.added
         if (!addition) {
-          setNotice('Другой подходящий вариант не найден.')
+          setNotice(tr('Другой подходящий вариант не найден.', 'No suitable replacement was found.'))
           return
         }
         commit(ready(replaceVariant(current.set,index,stored(addition)), [...result.entries,addition]))
-        setNotice(`Вариант № ${index + 1} заменён.`)
+        setNotice(tr('Вариант № {{0}} заменён.', 'Variant {{0}} replaced.', index + 1))
       }))
   }
 
@@ -237,30 +238,30 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
     if (!current) return
     commit(ready(removeVariant(current.set,index), current.entries))
     setError('')
-    setNotice('Вариант убран из набора и исключён из автоподбора.')
+    setNotice(tr('Вариант убран из набора и исключён из автоподбора.', 'Variant removed from the set and excluded from automatic search.'))
   }
 
   function restoreExcluded(index: number) {
     if (!current) return
     commit(ready(restoreExcludedVariant(current.set,index), current.entries))
-    setNotice('Эти числа снова участвуют в автоподборе.')
+    setNotice(tr('Эти числа снова участвуют в автоподборе.', 'These numbers are included in the search again.'))
   }
 
   function checkTeacher(values: VariantValues, accept: (entry: CheckedVariant | undefined, message: string) => void) {
     if (!current) return
-    execute({kind:'teacher',values,existing:current.set.variants}, {title:'Проверяем ваш вариант'}, result => {
+    execute({kind:'teacher',values,existing:current.set.variants}, {title:tr('Проверяем ваш вариант', 'Checking your variant')}, result => {
       if (result.invalid.length) {
         setView({kind:'stale',message:invalidRows(result)})
         return
       }
-      accept(result.status === 'ok' ? result.added[0] : undefined, result.message || checkFailed)
-    }, {fail:() => accept(undefined, checkFailed)})
+      accept(result.status === 'ok' ? result.added[0] : undefined, result.message || checkFailed())
+    }, {fail:() => accept(undefined, checkFailed())})
   }
 
   function addTeacher(entry: CheckedVariant) {
     if (!current) return
     commit(ready(withTeacherVariant(current.set,entry.values), [...current.entries,entry]))
-    setNotice(`Вариант № ${current.entries.length + 1} добавлен.`)
+    setNotice(tr('Вариант № {{0}} добавлен.', 'Variant {{0}} added.', current.entries.length + 1))
   }
 
   function changeSettings(patch: Partial<Omit<VariantSettings,'count'>>) {

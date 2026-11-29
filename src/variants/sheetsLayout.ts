@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 // Paginate at the paper's physical width. Both the dialog and the browser print
 // the resulting pages; neither measures text at the width of the dialog.
 const clone = <T extends HTMLElement>(element:T) => element.cloneNode(true) as T
@@ -39,7 +40,7 @@ function fullCardPages(root:HTMLElement, source:HTMLElement) {
     const card = source.cloneNode(false) as HTMLElement
     const head = clone(header)
     if (part > 1) {
-      head.querySelector('h3')!.append(' · продолжение ' + part)
+      head.querySelector('h3')!.append(tr(' · продолжение ', ' · continued ') + part)
       head.querySelector('.variant-name')?.remove()
     }
     card.append(head)
@@ -180,7 +181,7 @@ function answerPages(root:HTMLElement, source:HTMLElement) {
         current = newPage()
         const continuation = current.body.insertRow()
         const number = clone(row.cells[0])
-        number.append(' · продолжение')
+        number.append(tr(' · продолжение', ' · continued'))
         continuation.append(number)
         target = continuation.insertCell()
       }

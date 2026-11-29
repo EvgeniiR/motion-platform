@@ -429,6 +429,12 @@ for the current check and stay in memory. Private draft, file, device and accoun
 The public snapshot projection omits it so neither a share link nor the taskbook distributes the
 teacher's set or answer key.
 
+The workbench sends the reader's language to each variant worker before the worker loads its search
+and rendering modules. The fingerprint uses the stored lesson fields. Candidate selection, duplicate
+detection, and proof comparisons use the historical Russian rendering so older sets keep their numbers
+and acceptance criteria in either language. Linked statements can match the generated condition in
+either authoring language. Accepted cards get a fresh statement and solution for the current reader.
+
 Opening a variant uses the usual workspace replacement and recovery operation. The new lesson has
 its own identity and starts with its solution hidden and an empty notebook. The preceding lesson
 and its set remain available through the device library. The same checked cards feed the preview

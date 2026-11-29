@@ -1,5 +1,7 @@
+import { tr } from '../i18n/messages'
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Dialog, Icon } from '../app/ui'
+import { displayLesson } from '../content/builtinLocale'
 import { displayUnit } from '../domain/units'
 import { approximateVariantAnswer, type CheckedVariant } from './engine'
 import { cardPlan, hasVariantRoom, variantCount, variantShortfall, variantValuesKey, type ClassVariantSet, type VariantSettings, type VariantValues } from './model'
@@ -10,7 +12,9 @@ import './variantWorkbench.css'
 
 type Workbench = ReturnType<typeof useVariantWorkbench>
 
-const printModes = {cards:'Только карточки',answers:'Только ключ ответов',both:'Карточки и ключ ответов'} as const
+function printModes() {
+  return {cards:tr('Только карточки', 'Cards only'),answers:tr('Только ключ ответов', 'Answer key only'),both:tr('Карточки и ключ ответов', 'Cards and answer key')}
+}
 
 function valueLabel(input: VariantInput, value: string) {
   return [value,displayUnit(input.unit)].filter(Boolean).join(' ')
@@ -30,15 +34,15 @@ function VariantDetails({entry, number, drawing}: {entry: CheckedVariant; number
   return <>
     <details className="cv-disclosure">
       <summary>
-        <span className="cv-disclosure-show">Показать условие</span>
-        <span className="cv-disclosure-hide">Скрыть условие</span>
+        <span className="cv-disclosure-show">{tr('Показать условие', 'Show problem')}</span>
+        <span className="cv-disclosure-hide">{tr('Скрыть условие', 'Hide problem')}</span>
       </summary>
       <VariantCard entry={entry} number={number} drawing={drawing}/>
     </details>
     <details className="cv-disclosure">
       <summary>
-        <span className="cv-disclosure-show">Показать ответ</span>
-        <span className="cv-disclosure-hide">Скрыть ответ</span>
+        <span className="cv-disclosure-show">{tr('Показать ответ', 'Show answer')}</span>
+        <span className="cv-disclosure-hide">{tr('Скрыть ответ', 'Hide answer')}</span>
       </summary>
       <p className="cv-answer">{entry.answer}</p>
     </details>
@@ -53,12 +57,12 @@ function VariantRow({entry, number, varying, compare, expanded, blocked, toggle,
   const id = useId()
   const changed = varying.filter(input => differs(input,entry.values))
   const shown = compare ? varying : changed.slice(0,3)
-  const origin = [entry.source === 'teacher' && 'Свой вариант', entry.warnings.length > 0 && 'С замечаниями'].filter(Boolean).join(' · ')
+  const origin = [entry.source === 'teacher' && tr('Свой вариант', 'Custom variant'), entry.warnings.length > 0 && tr('С замечаниями', 'Review suggested')].filter(Boolean).join(' · ')
   return <li className="cv-row" data-variant-number={number}>
     <button type="button" ref={register} className="cv-row-trigger" aria-expanded={expanded}
       aria-labelledby={id + '-title'} aria-controls={id} aria-describedby={origin ? id + '-values ' + id + '-origin' : id + '-values'} onClick={toggle}>
       <span className="cv-row-heading">
-        <span className="cv-row-title" id={id + '-title'}>Вариант № {number}</span>
+        <span className="cv-row-title" id={id + '-title'}>{tr('Вариант №', 'Variant')} {number}</span>
         {origin && <span className="cv-row-origin" id={id + '-origin'}>{origin}</span>}
       </span>
       <span className="cv-row-values" id={id + '-values'}>
@@ -68,25 +72,25 @@ function VariantRow({entry, number, varying, compare, expanded, blocked, toggle,
             <span className="cv-quantity-label">{input.label} </span>
             <span className="cv-quantity-value">{entry.values[input.id] ?? input.value}</span>
             {input.unit && <span className="cv-quantity-unit"> {displayUnit(input.unit)}</span>}
-            <span className="cv-quantity-status"> ({changedFromSource ? 'изменено' : 'исходное значение'})</span>
+            <span className="cv-quantity-status"> ({changedFromSource ? tr('изменено', 'changed') : tr('исходное значение', 'original value')})</span>
           </span>
         })}
-        {changed.length > shown.length && <span>ещё {changed.length - shown.length}</span>}
+        {changed.length > shown.length && <span>{tr('ещё {{0}}', '{{0}} more', changed.length - shown.length)}</span>}
       </span>
       <Icon name="chevron" size={18}/>
     </button>
     <div id={id} hidden={!expanded} className="cv-row-detail">
       {expanded && <>
         {varying.length > 1 && <details className="cv-disclosure cv-row-numbers">
-          <summary>Значения для сравнения</summary>
+          <summary>{tr('Значения для сравнения', 'Values for comparison')}</summary>
           <Numbers inputs={varying} values={entry.values}/>
         </details>}
         {entry.warnings.length > 0 && <ul className="cv-warning">{entry.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
         <VariantDetails entry={entry} number={number} drawing/>
         <div className="cv-actions">
-          <button type="button" className="wb-secondary" onClick={open} disabled={blocked}>Открыть в песочнице</button>
-          <button type="button" className="wb-text" onClick={replace} disabled={blocked}>Заменить</button>
-          <button type="button" className="wb-text" onClick={remove} disabled={blocked}>Убрать</button>
+          <button type="button" className="wb-secondary" onClick={open} disabled={blocked}>{tr('Открыть в песочнице', 'Open in sandbox')}</button>
+          <button type="button" className="wb-text" onClick={replace} disabled={blocked}>{tr('Заменить', 'Replace')}</button>
+          <button type="button" className="wb-text" onClick={remove} disabled={blocked}>{tr('Убрать', 'Remove')}</button>
         </div>
       </>}
     </div>
@@ -119,9 +123,9 @@ function TeacherVariant({title, inputs, number, busy, check, add, cancel}: {
           setError(entry ? '' : message)
         })
       }}>
-        <h3 ref={heading} id={id + '-title'} tabIndex={-1}>Свой вариант</h3>
+        <h3 ref={heading} id={id + '-title'} tabIndex={-1}>{tr('Свой вариант', 'Custom variant')}</h3>
         <p className="cv-teacher-source">{title}</p>
-        <p className="wb-hint" id={helpId}>Измените хотя бы одну величину. Можно вводить целые числа, десятичные и обыкновенные дроби.</p>
+        <p className="wb-hint" id={helpId}>{tr('Измените хотя бы одну величину. Можно вводить целые числа, десятичные и обыкновенные дроби.', 'Change at least one value. You can enter whole numbers, decimals, or fractions.')}</p>
         <div className="cv-inputs">{inputs.map(input => <label className="wb-field" key={input.id}>
           {input.label}{input.unit && ` (${displayUnit(input.unit)})`}
           <input type="text" required value={values[input.id]} aria-describedby={helpId} disabled={busy}
@@ -133,19 +137,19 @@ function TeacherVariant({title, inputs, number, busy, check, add, cancel}: {
         </label>)}</div>
         {error && <p ref={refusal} tabIndex={-1} className="cv-error" role="alert">{error}</p>}
         {candidate && <div className="cv-candidate">
-          <p ref={confirmation} tabIndex={-1} role="status">Вариант проверен. Его можно добавить в набор.</p>
+          <p ref={confirmation} tabIndex={-1} role="status">{tr('Вариант проверен. Его можно добавить в набор.', 'Variant checked. You can add it to the set.')}</p>
           {candidate.warnings.length > 0 && <ul className="cv-warning">{candidate.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
           <VariantDetails entry={candidate} number={number} drawing/>
         </div>}
       </form>
     </div>
     <footer className="cv-footer">
-      <p role="status">{busy ? 'Проверяем введённые числа…' : ''}</p>
+      <p role="status">{busy ? tr('Проверяем введённые числа…', 'Checking your numbers…') : ''}</p>
       <div className="cv-actions">
-        <button type="button" className="wb-text" onClick={cancel} disabled={busy}>Отмена</button>
+        <button type="button" className="wb-text" onClick={cancel} disabled={busy}>{tr('Отмена', 'Cancel')}</button>
         {candidate
-          ? <button type="button" className="wb-primary" onClick={() => add(candidate)}>Добавить в набор</button>
-          : <button type="submit" form={id} className="wb-primary" disabled={busy}>Проверить вариант</button>}
+          ? <button type="button" className="wb-primary" onClick={() => add(candidate)}>{tr('Добавить в набор', 'Add to set')}</button>
+          : <button type="submit" form={id} className="wb-primary" disabled={busy}>{tr('Проверить вариант', 'Check variant')}</button>}
       </div>
     </footer>
   </>
@@ -155,22 +159,22 @@ function PrintOptions({settings, change}: {
   settings: VariantSettings; change: Workbench['changeSettings']
 }) {
   return <div className="cv-print-options">
-    <label className="wb-field">На листе A4
+    <label className="wb-field">{tr('На листе A4', 'Per A4 sheet')}
       <select value={settings.perPage} disabled={settings.print === 'answers'} onChange={event => change({perPage:event.target.value === '4' ? 4 : 2})}>
-        <option value="2">2 карточки</option><option value="4">4 карточки</option>
+        <option value="2">{tr('2 карточки', '2 cards')}</option><option value="4">{tr('4 карточки', '4 cards')}</option>
       </select>
     </label>
-    <label className="wb-field">Печатать
+    <label className="wb-field">{tr('Печатать', 'Print')}
       <select value={settings.print} onChange={event => change({print:event.target.value as VariantSettings['print']})}>
-        {Object.entries(printModes).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+        {Object.entries(printModes()).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
       </select>
     </label>
     <label className="wb-check"><input type="checkbox" checked={settings.drawing} disabled={settings.print === 'answers'}
-      onChange={event => change({drawing:event.target.checked})}/>Схема в карточке</label>
+      onChange={event => change({drawing:event.target.checked})}/>{tr('Схема в карточке', 'Include a diagram')}</label>
     <label className="wb-check"><input type="checkbox" checked={settings.nameLine} disabled={settings.print === 'answers'}
-      onChange={event => change({nameLine:event.target.checked})}/>Строка для имени</label>
+      onChange={event => change({nameLine:event.target.checked})}/>{tr('Строка для имени', 'Include a name line')}</label>
     <label className="wb-check"><input type="checkbox" checked={settings.decimals} disabled={settings.print === 'cards'}
-      onChange={event => change({decimals:event.target.checked})}/>Приближения в ключе ответов</label>
+      onChange={event => change({decimals:event.target.checked})}/>{tr('Приближения в ключе ответов', 'Show approximations in the answer key')}</label>
   </div>
 }
 
@@ -193,6 +197,7 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
   const rows = useRef(new Map<number, HTMLButtonElement>())
   const countHelp = useId()
   const printControlsId = useId()
+  const lesson = useMemo(() => displayLesson(doc.lesson), [doc.lesson])
   const inputs = useMemo(() => variantInputs(doc.lesson), [doc.lesson])
   const set = current?.set
   const adding = !!set && editing === set
@@ -210,12 +215,15 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
   const sheetEntries = useMemo(() => set?.decimals ? current?.entries.map(entry => ({
     ...entry,approximation:approximateVariantAnswer(entry.answer),
   })) : current?.entries, [current?.entries,set?.decimals])
-  const summary = !set ? '' : set.print === 'answers' ? `${printModes.answers} · ответов: ${found}` :
-    `${printModes[set.print]} · ${plan.length}${shortfall && set.repeat ? ' с повторами' : ''} · до ${set.perPage} карточек на листе A4`
-  const printReason = countChanged && !blocked ? 'Примените новое число вариантов или верните прежнее.' :
-    set && !blocked && found < variantCount.min ? 'Для печати нужны хотя бы два разных проверенных варианта.' : ''
-  const countAction = view.kind === 'stale' ? 'Пересчитать набор' : !set ? 'Подобрать варианты' :
-    wb.count === set.count && shortfall ? 'Дополнить набор' : 'Изменить число вариантов'
+  const modes = printModes()
+  const summary = !set ? '' : set.print === 'answers'
+    ? tr('{{0}} · ответов: {{1}}', '{{0}} · {{1}} answers', modes.answers, found)
+    : tr('{{0}} · {{1}}{{2}} · до {{3}} карточек на листе A4', '{{0}} · {{1}}{{2}} · up to {{3}} cards per A4 sheet',
+      modes[set.print], plan.length, shortfall && set.repeat ? tr(' с повторами', ' with repeats') : '', set.perPage)
+  const printReason = countChanged && !blocked ? tr('Примените новое число вариантов или верните прежнее.', 'Apply the new variant count or restore the previous count.') :
+    set && !blocked && found < variantCount.min ? tr('Для печати нужны хотя бы два разных проверенных варианта.', 'At least two different checked variants are needed for printing.') : ''
+  const countAction = view.kind === 'stale' ? tr('Пересчитать набор', 'Recalculate set') : !set ? tr('Подобрать варианты', 'Find variants') :
+    wb.count === set.count && shortfall ? tr('Дополнить набор', 'Complete set') : tr('Изменить число вариантов', 'Change variant count')
 
   useEffect(() => { if (printing) printHeading.current?.focus() }, [printing])
   useEffect(() => { if (partial) keepButton.current?.focus() }, [partial])
@@ -228,8 +236,8 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
     setTarget(undefined)
   }, [target,work,partial])
 
-  if (adding) return <Dialog title="Варианты задачи" className="cv-dialog" onClose={onClose}>
-    <TeacherVariant title={doc.lesson.title} inputs={inputs} number={found + 1} busy={blocked} check={wb.checkTeacher}
+  if (adding) return <Dialog title={tr('Варианты задачи', 'Problem variants')} className="cv-dialog" onClose={onClose}>
+    <TeacherVariant title={lesson.title} inputs={inputs} number={found + 1} busy={blocked} check={wb.checkTeacher}
       cancel={() => {
         setEditing(undefined)
         requestAnimationFrame(() => addButton.current?.focus())
@@ -242,13 +250,13 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
       }}/>
   </Dialog>
 
-  return <Dialog title="Варианты задачи" className="cv-dialog" onClose={onClose}>
+  return <Dialog title={tr('Варианты задачи', 'Problem variants')} className="cv-dialog" onClose={onClose}>
     <div className="cv-body">
       {!printing && <div className="cv-source">
-        <span>Исходная задача <strong>{doc.lesson.title}</strong></span>
-        <button type="button" className="wb-text" onClick={() => { wb.preserve(); onEditSource() }} disabled={blocked}>Изменить исходные данные</button>
+        <span>{tr('Исходная задача', 'Source problem')} <strong>{lesson.title}</strong></span>
+        <button type="button" className="wb-text" onClick={() => { wb.preserve(); onEditSource() }} disabled={blocked}>{tr('Изменить исходные данные', 'Edit source data')}</button>
       </div>}
-      {!printing && wb.sceneMode && <p className="cv-source-mode">Карточки составлены по данным сцены. Авторское условие сохранено в исходной задаче.</p>}
+      {!printing && wb.sceneMode && <p className="cv-source-mode">{tr('Карточки составлены по данным сцены. Авторское условие сохранено в исходной задаче.', 'These cards use the scene data. The source problem keeps its authored wording.')}</p>}
       {!printing && view.kind !== 'unavailable' && view.kind !== 'check-error' && <form className="cv-count" noValidate
         onSubmit={event => {
           event.preventDefault()
@@ -256,7 +264,7 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
           wb.applyCount()
           setTarget('count')
         }}>
-        <label className="wb-field">Число вариантов
+        <label className="wb-field">{tr('Число вариантов', 'Number of variants')}
           <input ref={countInput} type="number" inputMode="numeric" min={variantCount.min} max={variantCount.max} step={1} value={wb.countText}
             aria-invalid={wb.count === undefined} aria-describedby={countHelp} disabled={blocked}
             onChange={event => wb.setCountText(event.target.value)}/>
@@ -264,66 +272,66 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
         <button type="submit" className={view.kind === 'stale' || !set ? 'wb-primary' : 'wb-secondary'}
           disabled={blocked || wb.count === undefined || (!!set && wb.count === set.count && !shortfall)}>{countAction}</button>
         <span id={countHelp} className="wb-hint">{wb.count === undefined
-          ? `Введите целое число от ${variantCount.min} до ${variantCount.max}.` : `${variantCount.min}–${variantCount.max}`}</span>
+          ? tr('Введите целое число от {{0}} до {{1}}.', 'Enter a whole number from {{0}} to {{1}}.', variantCount.min, variantCount.max) : `${variantCount.min}–${variantCount.max}`}</span>
         {set && countChanged && <button type="button" className="wb-text" disabled={blocked}
           onClick={() => {
             wb.setCountText(String(set.count))
             countInput.current?.focus()
-          }}>Вернуть прежнее число</button>}
+          }}>{tr('Вернуть прежнее число', 'Restore previous count')}</button>}
       </form>}
       {work && <div className="cv-progress">
         <div role="status">
-          <strong>{work.stopping ? 'Останавливаем подбор' : work.title}</strong>
-          {work.total !== undefined && <span>Найдено {work.progress?.found ?? 0} из {work.total}</span>}
+          <strong>{work.stopping ? tr('Останавливаем подбор', 'Stopping search') : work.title}</strong>
+          {work.total !== undefined && <span>{tr('Найдено', 'Found')} {work.progress?.found ?? 0} {tr('из', 'of')} {work.total}</span>}
         </div>
-        {work.total !== undefined && <button type="button" className="wb-secondary" onClick={() => { wb.stop(); setTarget('count') }} disabled={work.stopping}>Остановить подбор</button>}
+        {work.total !== undefined && <button type="button" className="wb-secondary" onClick={() => { wb.stop(); setTarget('count') }} disabled={work.stopping}>{tr('Остановить подбор', 'Stop search')}</button>}
       </div>}
       {partial && <div className="cv-progress">
-        <div role="status"><strong>Подбор остановлен</strong><span>Найдено вариантов: {partial.count}</span></div>
+        <div role="status"><strong>{tr('Подбор остановлен', 'Search stopped')}</strong><span>{tr('Найдено вариантов:', 'Variants found:')} {partial.count}</span></div>
         <div className="cv-actions">
-          <button ref={keepButton} type="button" className="wb-secondary" onClick={() => wb.settlePartial(true)}>Оставить найденные</button>
-          <button type="button" className="wb-text" onClick={() => wb.settlePartial(false)}>Не сохранять найденные</button>
+          <button ref={keepButton} type="button" className="wb-secondary" onClick={() => wb.settlePartial(true)}>{tr('Оставить найденные', 'Keep results')}</button>
+          <button type="button" className="wb-text" onClick={() => wb.settlePartial(false)}>{tr('Не сохранять найденные', 'Discard results')}</button>
         </div>
       </div>}
       {!work && (view.kind === 'stale' || view.kind === 'unavailable' || view.kind === 'check-error') && <div className="cv-warning" role="status">
-        <strong>{view.kind === 'stale' ? 'Набор устарел' : view.kind === 'unavailable' ? 'Подбор недоступен' : 'Проверка не завершилась'}</strong>
+        <strong>{view.kind === 'stale' ? tr('Набор устарел', 'Set needs updating') : view.kind === 'unavailable' ? tr('Подбор недоступен', 'Search unavailable') : tr('Проверка не завершилась', 'Check unfinished')}</strong>
         <p>{view.message}</p>
-        {view.kind === 'check-error' && <button type="button" className="wb-secondary" onClick={wb.recheck}>Повторить проверку</button>}
+        {view.kind === 'check-error' && <button type="button" className="wb-secondary" onClick={wb.recheck}>{tr('Повторить проверку', 'Retry check')}</button>}
       </div>}
       {!printing && fallback && <div className="cv-scene-fallback">
-        <p>Можно попробовать подобрать карточки по данным сцены. Авторский текст сохранится в исходной задаче.</p>
+        <p>{tr('Можно попробовать подобрать карточки по данным сцены. Авторский текст сохранится в исходной задаче.', 'You can use the scene data to make cards. The source problem will keep its authored wording.')}</p>
         <button ref={sceneFallbackButton} type="button" className="wb-secondary" disabled={blocked} onClick={() => {
           wb.prepareScene()
           setTarget('count')
-        }}>Подготовить по сцене</button>
+        }}>{tr('Подготовить по сцене', 'Use scene data')}</button>
       </div>}
       {wb.error && <p className="cv-error" role="alert">{wb.error}</p>}
-      {wb.saveError && <p className="cv-error" role="alert">Набор остался в этой вкладке. {wb.saveError}</p>}
+      {wb.saveError && <p className="cv-error" role="alert">{tr('Набор остался в этой вкладке.', 'The set is still in this tab.')} {wb.saveError}</p>}
       {!printing && wb.notice && <p className="cv-notice" role="status">{wb.notice}</p>}
 
-      {!printing && current && <section aria-label="Проверенные варианты">
+      {!printing && current && <section aria-label={tr('Проверенные варианты', 'Checked variants')}>
         <div className="cv-list-title">
           <p>
-            <strong>{found} из {current.set.count}</strong> проверено
-            {compare && <small className="cv-comparison-key">Жирным выделены отличия от исходных данных.</small>}
-            {shortfall > 0 && <small>Можно дополнить набор вручную.</small>}
+            <strong>{found} {tr('из', 'of')} {current.set.count}</strong> {tr('проверено', 'checked')}
+            {compare && <small className="cv-comparison-key">{tr('Жирным выделены отличия от исходных данных.', 'Bold values differ from the source problem.')}</small>}
+            {shortfall > 0 && <small>{tr('Можно дополнить набор вручную.', 'You can add more variants manually.')}</small>}
           </p>
           <div className="cv-actions">
             <button type="button" ref={addButton} className="wb-secondary"
               disabled={blocked || !hasVariantRoom(current.set)}
-              onClick={() => setEditing(current.set)}><Icon name="plus" size={17}/>Добавить свой вариант</button>
+              onClick={() => setEditing(current.set)}><Icon name="plus" size={17}/>{tr('Добавить свой вариант', 'Add custom variant')}</button>
             {wb.canUndo && <button type="button" className="wb-text" disabled={blocked} onClick={() => {
               wb.undoChange()
               setExpanded(undefined)
               setTarget('count')
-            }}><Icon name="undo" size={17}/>Отменить изменение набора</button>}
+            }}><Icon name="undo" size={17}/>{tr('Отменить изменение набора', 'Undo set change')}</button>}
           </div>
         </div>
-        {!hasVariantRoom(current.set) && <p className="wb-hint">В наборе уже {variantCount.max} вариантов.</p>}
+        {!hasVariantRoom(current.set) && <p className="wb-hint">{tr('В наборе уже', 'The set already contains')} {variantCount.max} {tr('вариантов.', 'variants.')}</p>}
         {found > 0 && <div className="cv-comparison" data-columns={compare || undefined}
           style={compare ? {'--cv-quantity-columns':varying.length} as CSSProperties : undefined}>
           {compare && <div className="cv-comparison-head" aria-hidden="true">
-            <span>Вариант</span>
+            <span>{tr('Вариант', 'Variant')}</span>
             <div>
               {varying.map(input => <span key={input.id}>{input.label}{input.unit && `, ${displayUnit(input.unit)}`}</span>)}
             </div>
@@ -343,34 +351,34 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
           </ol>
         </div>}
         {found > 0 && shared.length > 0 && <details className="cv-disclosure cv-shared">
-          <summary>Одинаковые во всех вариантах ({shared.length})</summary>
+          <summary>{tr('Одинаковые во всех вариантах (', 'Shared by all variants (')}{shared.length})</summary>
           <Numbers inputs={shared} values={{}}/>
         </details>}
         {current.set.excluded.length > 0 && <details className="cv-disclosure cv-excluded">
-          <summary ref={excludedSummary}>Исключено из автоподбора ({current.set.excluded.length})</summary>
+          <summary ref={excludedSummary}>{tr('Исключено из автоподбора (', 'Excluded from automatic search (')}{current.set.excluded.length})</summary>
           <ul>{current.set.excluded.map((values,index) => <li key={variantValuesKey(values)}>
             <Numbers inputs={inputs.filter(input => differs(input,values))} values={values}/>
-            <button type="button" className="wb-text" disabled={blocked} onClick={() => { wb.restoreExcluded(index); setTarget('excluded') }}>Вернуть в подбор</button>
+            <button type="button" className="wb-text" disabled={blocked} onClick={() => { wb.restoreExcluded(index); setTarget('excluded') }}>{tr('Вернуть в подбор', 'Include in search')}</button>
           </li>)}</ul>
         </details>}
       </section>}
 
       {printing && <>
-        <h3 ref={printHeading} className="cv-print-title" tabIndex={-1}>Настройки печати</h3>
-        {wb.sceneMode && <p className="cv-source-mode">В карточках используется условие, составленное по данным сцены.</p>}
+        <h3 ref={printHeading} className="cv-print-title" tabIndex={-1}>{tr('Настройки печати', 'Print settings')}</h3>
+        {wb.sceneMode && <p className="cv-source-mode">{tr('В карточках используется условие, составленное по данным сцены.', 'The cards use a problem statement generated from the scene.')}</p>}
       </>}
       {canPrint && set && sheetEntries && <div className={printing ? 'cv-print-layout' : undefined} data-options-open={printing ? showPrintControls : undefined}>
         {printing && <div className="cv-print-controls">
           <button type="button" className="wb-secondary cv-print-controls-trigger" aria-expanded={showPrintControls}
             aria-controls={printControlsId} onClick={() => setShowPrintControls(value => !value)}>
-            Параметры печати<Icon name="chevron" size={17}/>
+            {tr('Параметры печати', 'Print options')}<Icon name="chevron" size={17}/>
           </button>
           <div id={printControlsId} className="cv-print-controls-content" data-expanded={showPrintControls}>
             <PrintOptions settings={set} change={wb.changeSettings}/>
             {shortfall > 0 && <div className="cv-repeat">
-              <p>Проверено {found} из {set.count}. {set.repeat ? 'В комплект входят повторные карточки с теми же номерами.' : 'Будут напечатаны доступные карточки.'}</p>
+              <p>{tr('Проверено', 'Checked')} {found} {tr('из', 'of')} {set.count}. {set.repeat ? tr('В комплект входят повторные карточки с теми же номерами.', 'Repeated cards keep the same numbers.') : tr('Будут напечатаны доступные карточки.', 'The available cards will be printed.')}</p>
               <label className="wb-check"><input type="checkbox" checked={set.repeat} disabled={set.print === 'answers'}
-                onChange={event => wb.changeSettings({repeat:event.target.checked})}/>Заполнить недостающие места повторными карточками</label>
+                onChange={event => wb.changeSettings({repeat:event.target.checked})}/>{tr('Заполнить недостающие места повторными карточками', 'Fill remaining spaces with repeated cards')}</label>
             </div>}
           </div>
         </div>}
@@ -384,9 +392,9 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
           ? <button type="button" className="wb-secondary" onClick={() => {
               setPrinting(false)
               requestAnimationFrame(() => printOptions.current?.focus())
-            }}>К вариантам</button>
-          : <button ref={printOptions} type="button" className="wb-secondary" disabled={!canPrint} onClick={() => setPrinting(true)}>Настроить печать</button>}
-        <button type="button" className="wb-primary" onClick={wb.print} disabled={!canPrint}>Печать</button>
+            }}>{tr('К вариантам', 'Back to variants')}</button>
+          : <button ref={printOptions} type="button" className="wb-secondary" disabled={!canPrint} onClick={() => setPrinting(true)}>{tr('Настроить печать', 'Set up printing')}</button>}
+        <button type="button" className="wb-primary" onClick={wb.print} disabled={!canPrint}>{tr('Печать', 'Print')}</button>
       </div>
     </footer>
   </Dialog>
