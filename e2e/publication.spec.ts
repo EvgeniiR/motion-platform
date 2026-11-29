@@ -518,7 +518,7 @@ test('the save dialog resumes after sign-in and retries the same account copy', 
     expect(writes).toHaveLength(0)
     const confirm = save.getByRole('button', { name: 'Сохранить версию', exact: true })
     await confirm.click()
-    await expect(save.getByRole('alert')).toContainText('Связь с аккаунтом прервалась')
+    await expect(save.getByRole('alert')).toContainText('Не удалось подключиться к аккаунту')
     await confirm.click()
     await expect(save).toBeHidden()
     expect(writes).toHaveLength(2)

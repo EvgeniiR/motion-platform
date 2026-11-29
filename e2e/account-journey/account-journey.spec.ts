@@ -317,7 +317,7 @@ test('shared exit removes only account-derived copies and personal exit keeps th
     await library(page).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
     await exit.getByRole('radio', { name: /^Личное устройство/ }).check()
     await button('Выйти и оставить копии').click()
-    await expect(exit.getByRole('alert')).toContainText('Не удалось оставить последние правки')
+    await expect(exit.getByRole('alert')).toContainText('Не удалось сохранить последние правки на устройстве')
     await expect(button('Скачать файл урока')).toBeVisible()
     expect(await accountId(page, origin)).toBe(uid)
     await page.evaluate(() => window.dispatchEvent(new Event('test-enable-storage')))

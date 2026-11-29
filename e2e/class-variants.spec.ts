@@ -525,7 +525,7 @@ test('zero eligible cards stay unavailable for print and invalid teacher numbers
   }
   await seed(page, { version: 2, lesson, notes: [] })
   const dialog = await variants(page)
-  await expect(dialog.getByRole('status').filter({ hasText: /не нашёл новых карточек/i })).toBeVisible({ timeout: 20_000 })
+  await expect(dialog.getByRole('status').filter({ hasText: /с другим ответом/i })).toBeVisible({ timeout: 20_000 })
   await expect(button(dialog, 'Печать')).toBeDisabled()
   await expect(rows(dialog)).toHaveCount(0)
   await addTeacherNumbers(dialog, /Координата отметки М/, '-1')
