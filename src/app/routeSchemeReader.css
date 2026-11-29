@@ -1,0 +1,36 @@
+.rs-reader { padding:1rem var(--cp-pad); color:var(--ink); overflow-wrap:anywhere; container-type:inline-size; }
+.rs-reader header h3 { margin:0; font-size:1.45rem; line-height:1.22; }
+.rs-question { margin:.35rem 0 .8rem; font-size:1.12rem; }
+.rs-scale { margin:.2rem 0 .5rem; color:var(--muted); font-size:.94rem; }
+.rs-panels { display:grid; gap:.75rem; align-items:start; }
+.rs-panel { min-width:0; margin:0; border:1px solid var(--control-line); border-radius:.55rem; }
+.rs-panel figcaption { padding:.65rem .85rem .25rem; font-size:1.05rem; font-weight:680; line-height:1.3; }
+.rs-drawing { container-type:inline-size; padding:.35rem .9rem .65rem; }
+.rs-drawing svg { display:block; width:100%; overflow:visible; }
+.rs-drawing line { stroke:currentColor; }
+.rs-arrow { color:var(--teal); font-weight:640; line-height:1.22; font-size:1.05rem; }
+.rs-arrow + .rs-arrow { margin-top:.2rem; }
+.rs-arrow.rs-second { color:var(--terra); }
+.rs-arrow svg { height:18px; }
+.rs-baseline { height:18px; stroke-width:2px; }
+.rs-marks { display:flex; margin-top:-1px; }
+.rs-mark { container-type:inline-size; min-width:0; font-weight:650; font-size:.98rem; line-height:1.2; }
+.rs-mark svg { height:10px; stroke-width:1.5px; }
+.rs-caption { display:block; width:fit-content; max-width:100%;
+  transform:translateX(clamp(0px,calc(var(--rs-at) - 50%),calc(100cqi - 100%))); }
+.rs-span { margin-top:.2rem; font-size:1.05rem; line-height:1.25; }
+.rs-span svg { height:17px; stroke-width:1.7px; }
+.rs-cue.cp-replay { margin:0 .65rem .45rem; max-width:calc(100% - 1.3rem); font-size:.92rem; padding:.3rem .6rem; }
+.rs-steps { margin:1rem 0 0; padding-inline-start:1.65rem; }
+.rs-steps li { padding-inline-start:.25rem; }
+.rs-steps li+li { margin-top:.7rem; }
+.rs-steps li::marker { color:var(--teal); font-weight:700; }
+.rs-steps h4 { margin:0; font-size:1.12rem; line-height:1.3; }
+.rs-steps p { margin:.2rem 0 0; max-width:72ch; font-size:1.12rem; line-height:1.42; }
+@container (min-width:52rem) {
+  .rs-panels { grid-template-columns:repeat(auto-fit,minmax(22rem,1fr)); }
+}
+@media(forced-colors:active) {
+  .rs-drawing { color:CanvasText; }
+  .rs-arrow,.rs-arrow.rs-second { color:CanvasText; }
+}

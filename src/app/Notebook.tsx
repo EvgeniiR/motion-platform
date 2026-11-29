@@ -11,7 +11,7 @@ import type { NotebookStep } from '../library/storage'
 import { solve, type Solution } from '../solver/solve'
 import { Icon } from './ui'
 
-export type ProofMethod = 'whole' | 'table' | 'graph'
+export type ProofMethod = 'whole' | 'table' | 'graph' | 'scheme'
 interface Reading { method: ProofMethod; wide: boolean }
 interface Disclosure extends Reading { lesson: Lesson; mode: 'answer' | 'proof' }
 

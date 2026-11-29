@@ -11,6 +11,8 @@ import { DisplayPreferencesButton } from '../display/DisplayPreferences'
 import { AuthoredTextNotice, type Automatic, type ProofMethod } from './Notebook'
 import { analyzeWorkComparison } from '../solver/workComparison'
 import { WorkComparisonFigure } from './WorkComparisonFigure'
+import { routeScheme } from '../solver/routeScheme'
+import { RouteSchemeReader } from './RouteSchemeReader'
 import { VerifiedFigure } from './SolutionMethods'
 import { proofMethodAvailability } from './proofMethodAvailability'
 import { Icon } from './ui'
@@ -58,7 +60,9 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
   const methodNames: Record<ProofMethod,string> = {
     whole:tr('Решение', 'Solution'),
     table:tr('Таблица', 'Table'), graph:tr('График', 'Graph'),
+    scheme:tr('По схеме', 'Diagram'),
   }
+  const scheme = useMemo(() => routeScheme(displayLesson(reading.lesson), result), [reading.lesson, result])
   const {steps} = result
   const evidence = result.status === 'solved' ? result.evidence : undefined
   const available = proofMethodAvailability(evidence)
@@ -104,11 +108,12 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
       <summary>{tr('Решение уравнениями', 'Solution using equations')}</summary>
       <ol>{result.equationSteps.map((entry,i) => <li key={i}><strong>{entry.title}</strong><p>{proofText(entry.body)}</p></li>)}</ol>
     </details>}
+    {method === 'scheme' && scheme && <RouteSchemeReader scheme={scheme} onSeekMoment={onSeekMoment}/>}
     {(method === 'table' || method === 'graph') && (comparison ?
       <WorkComparisonFigure lesson={reading.lesson} analysis={comparison} method={method} replay={onSeekMoment}/> :
       <VerifiedFigure method={method} result={result} duration={duration} onReplayProof={onSeekMoment}/>)}
     <footer className="cp-footer">
-      <div className="cp-answer"><h3>{check ? tr('Результат проверки', 'Check result') : tr('Ответ', 'Answer')}</h3><p data-testid="solver-answer">{result.answer}</p>
+      <div className="cp-answer"><h3>{check ? tr('Результат проверки', 'Check result') : tr('Ответ', 'Answer')}</h3><p data-testid="solver-answer">{method === 'scheme' && scheme ? scheme.answer : result.answer}</p>
         {method === 'whole' && separateAnswerCue && onSeekMoment && <SceneCue moment={answerMoment} show={onSeekMoment}/>}
       </div>
       <div className="cp-actions">

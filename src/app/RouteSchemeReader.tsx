@@ -1,0 +1,123 @@
+import { useId, type CSSProperties } from 'react'
+import { q } from '../domain/rational'
+import { tr } from '../i18n/messages'
+import type { ProofMoment } from '../solver/evidence'
+import type { RouteScheme, SchemePanel } from '../solver/routeScheme'
+import { exact } from '../timeline/labels'
+import { Icon } from './ui'
+import './routeSchemeReader.css'
+
+// Keep the same spatial reference across phases. Give an unusually short
+// interval room for an arrowhead, while preserving all shared endpoints.
+function routeLayout(panels: SchemePanel[]) {
+  const coordinates = panels.flatMap(panel => [
+    ...panel.marks.map(mark => mark.at),
+    ...[...panel.arrows, ...panel.spans].flatMap(segment => [segment.from, segment.to]),
+  ])
+  const points = [...new Set(coordinates)].sort((a, b) => q(a).cmp(b))
+  const first = points[0], last = points.at(-1)!
+  const interval = points.length - 1
+  if (interval < 1) return { x: () => 50, schematic: false }
+  const width = q(last).sub(first)
+  const fractions = points.map(point => q(point).sub(first).div(width).toNumber())
+  const uniform = 1 / interval
+  const minGap = Math.min(.075, uniform / 2)
+  let spread = 0
+  for (let i = 1; i < fractions.length; i++) {
+    const gap = fractions[i] - fractions[i - 1]
+    if (gap < minGap) spread = Math.max(spread, (minGap - gap) / (uniform - gap))
+  }
+  const offsets = new Map(points.map((point, i) => [point, 100 * (fractions[i] * (1 - spread) + i * uniform * spread)]))
+  return { x: (point: string) => offsets.get(point)!, schematic: spread > 0 }
+}
+
+function captionAt(percent: number): CSSProperties {
+  return {'--rs-at': percent + 'cqi'} as CSSProperties
+}
+
+function NamedMarks({marks, x}: {marks: SchemePanel['marks']; x: (at: string) => number}) {
+  const names = new Map<string,string[]>()
+  for (const mark of marks) names.set(mark.at, [...names.get(mark.at) ?? [], mark.label])
+  const ordered = [...names.entries()].sort(([a], [b]) => q(a).cmp(b))
+  const positions = ordered.map(([at]) => x(at))
+  const boundaries = [0, ...positions.slice(1).map((at, i) => (at + positions[i]) / 2), 100]
+  return <div className="rs-marks">
+    {ordered.map(([at, labels], i) => {
+      const position = positions[i]
+      // A label near the edge of its cell grows inward into the available space.
+      const width = boundaries[i+1] - boundaries[i]
+      const offset = position - boundaries[i]
+      const anchor = offset / width
+      return <div key={at} className="rs-mark" style={{width: width + '%', ...captionAt(100 * anchor)}}>
+        <svg aria-hidden="true" focusable="false"><line x1={100 * anchor + '%'} x2={100 * anchor + '%'} y1="0" y2="9"/></svg>
+        <span className="rs-caption">{labels.join(' · ')}</span>
+      </div>
+    })}
+  </div>
+}
+
+function Direction({arrow, x, second}: {arrow: SchemePanel['arrows'][number]; x: (at: string) => number; second: boolean}) {
+  const marker = useId()
+  const from = x(arrow.from), to = x(arrow.to)
+  const direction = to === from ? tr('На месте', 'Stationary') : to < from ? tr('Влево', 'Leftward') : tr('Вправо', 'Rightward')
+  const midpoint = (from + to) / 2
+  return <div className={'rs-arrow' + (second ? ' rs-second' : '')} role="img" aria-label={arrow.label + ' · ' + direction}
+    style={captionAt(midpoint)}>
+    <span className="rs-caption">{arrow.label}</span>
+    <svg aria-hidden="true" focusable="false">
+      <defs><marker id={marker} viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M1 1 L11 6 L1 11" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round"/>
+      </marker></defs>
+      {from === to ? <rect x={from + '%'} y="5" width="8" height="8" transform="translate(-4)" fill="currentColor"/> :
+        <><line x1={from + '%'} x2={to + '%'} y1="9" y2="9" strokeWidth="3" strokeDasharray={second ? '7 3' : undefined} markerEnd={'url(#' + marker + ')'}/>
+          <circle cx={from + '%'} cy="9" r="3.2" fill="currentColor"/></>}
+    </svg>
+  </div>
+}
+
+function DiagramPanel({panel, x, secondActor, onSeekMoment}: {
+  panel: SchemePanel; x: (at: string) => number; secondActor?: string; onSeekMoment?: (moment: ProofMoment) => void
+}) {
+  const title = useId()
+  const endpoints = [...panel.marks.map(mark => mark.at), ...panel.arrows.flatMap(arrow => [arrow.from,arrow.to]),
+    ...panel.spans.flatMap(span => [span.from,span.to])].map(x)
+  return <figure className="rs-panel" aria-labelledby={title}>
+    <figcaption id={title}>{panel.title}</figcaption>
+    <div className="rs-drawing">
+      {panel.arrows.map((arrow,i) => <Direction key={i} arrow={arrow} x={x} second={arrow.actorId === secondActor}/>)}
+      <svg className="rs-baseline" aria-hidden="true" focusable="false">
+        <line x1={Math.min(...endpoints) + '%'} x2={Math.max(...endpoints) + '%'} y1="12" y2="12"/>
+        {Array.from(new Set(endpoints)).map(at => <line key={at} x1={at + '%'} x2={at + '%'} y1="7" y2="17"/>)}
+      </svg>
+      {panel.marks.length > 0 && <NamedMarks marks={panel.marks} x={x}/>}
+      {panel.spans.map((span,i) => {
+        const from = x(span.from) + '%', to = x(span.to) + '%'
+        const middle = (x(span.from) + x(span.to)) / 2
+        return <div className="rs-span" key={i} style={captionAt(middle)}>
+          <svg aria-hidden="true" focusable="false">
+            <line x1={from} x2={from} y1="2" y2="10"/><line x1={from} x2={to} y1="10" y2="10"/>
+            <line x1={to} x2={to} y1="10" y2="2"/><line x1={middle+'%'} x2={middle+'%'} y1="10" y2="15"/>
+          </svg>
+          <strong className="rs-caption">{span.label}</strong>
+        </div>
+      })}
+    </div>
+    {onSeekMoment && panel.moment && <button type="button" className="rs-cue cp-replay" onClick={() => onSeekMoment(panel.moment)}>
+      <Icon name="compass" size={16}/>{tr('Показать на сцене · {{0}} мин', 'Show in the scene · {{0}} min', exact(q(panel.moment.minutes)))}
+    </button>}
+  </figure>
+}
+
+export function RouteSchemeReader({scheme, onSeekMoment}: {scheme: RouteScheme; onSeekMoment?: (moment: ProofMoment) => void}) {
+  const layout = routeLayout(scheme.panels)
+  const actorIds = [...new Set(scheme.panels.flatMap(panel => panel.arrows.map(arrow => arrow.actorId)))]
+  return <section className="rs-reader" aria-label={tr('Решение по схеме', 'Diagram solution')}>
+    <header><h3>{scheme.title}</h3><p className="rs-question">{scheme.question}</p></header>
+    {layout.schematic && <p className="rs-scale">{tr('Длины показаны не в масштабе.', 'Lengths are not drawn to scale.')}</p>}
+    <div className="rs-panels">{scheme.panels.map((panel,i) => <DiagramPanel key={i} panel={panel}
+      x={layout.x} secondActor={actorIds[1]} onSeekMoment={onSeekMoment}/>)}</div>
+    <ol className="rs-steps" aria-label={tr('Рассуждение по схеме', 'Reasoning from the diagram')}>
+      {scheme.steps.map((step,i) => <li key={i}><h4>{step.title}</h4><p>{step.body}</p></li>)}
+    </ol>
+  </section>
+}

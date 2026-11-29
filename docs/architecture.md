@@ -418,7 +418,11 @@ carries its exact `ProofMoment` from the solver. A linear separation cue carries
 participant IDs and their proved distance. At the matching paused frame the route draws a
 dimension under the coordinate axis only if the positions agree with that distance. The
 endpoints are the same actor coordinates used in the proof, including the right coordinate
-of a measured train. A coincidence has no separation bracket. An evidence control explicitly moves the
+of a measured train. A coincidence has no separation bracket. The Diagram solution reader uses the solver's
+route construction to draw named points, directed travel and distance brackets on a common
+spatial line across phases. Text labels wrap independently of the geometry and retain exact
+quantities. When very short intervals need extra room, the reader identifies the drawing as
+out of scale. Selecting a phase's scene cue passes its exact proof moment to the shared timeline. An evidence control explicitly moves the
 scene to that time. A route table and its graph share the same exact rows of cumulative path,
 signed offset from a landmark, or absolute separation. Evidence from distinct admissible
 roots is available for unconditional replay only when they agree. For a verified alternative,
