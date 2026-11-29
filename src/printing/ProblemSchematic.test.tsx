@@ -87,16 +87,17 @@ describe('printable problem schematics', () => {
     expect(markup).toContain('540 м')
     expect(markup).toContain('Въезд головы')
     expect(markup).toContain('Выход хвоста')
-    expect(markup.match(/>Мост<\/text>/gu)).toHaveLength(2)
-    expect(markup.match(/problem-schematic__passage-direction/gu)).toHaveLength(2)
-    expect(markup).not.toContain('problem-schematic__vehicle')
+    expect(markup).toContain('data-track-drawing="bridge"')
+    expect(markup).toContain('data-contact="front-entry"')
+    expect(markup).toContain('data-contact="rear-clearance"')
     expect(markup).not.toContain('720 м')
   }))
 
   it('keeps each train in its own lane and leaves an unknown length out', () => withAppLocale('en', () => {
     const markup = render('ege-rail-train-crossing-01')
-    expect(markup.match(/class="problem-schematic__vehicle"/gu)).toHaveLength(2)
-    expect(markup).toContain('scale(-1 1)')
+    expect(markup.match(/data-rail-train=/gu)).toHaveLength(4)
+    expect(markup.match(/data-heading="-1"/gu)).toHaveLength(2)
+    expect(markup).toContain('data-passage-phase="clearance"')
     expect(markup.match(/km\/h/gu)).toHaveLength(2)
     expect(markup).not.toContain('m/min')
     expect(markup).not.toContain('200 m')
@@ -273,7 +274,8 @@ describe('printable problem schematics', () => {
 
   it('names the measured rear of a train whose motion defines that end', () => withAppLocale('en', () => {
     const markup = render('train-length-observation')
-    expect(markup).toContain('<td>45 s</td><td>Train · Rear</td><td>450 m</td>')
+    expect(markup).toContain('aria-label="Position of the rear · 45 s · 450 m"')
+    expect(markup).toContain('data-contact="observed-rear"')
     expect(markup).not.toContain('Bridge length')
     expect(markup).not.toContain('End of the bridge')
     const original = entry('train-length-observation').lesson
@@ -287,6 +289,6 @@ describe('printable problem schematics', () => {
     const doc = entry('ege-rail-train-crossing-01')
     const statement = resolveStatement(doc).text
     hideSampleValues(doc.lesson)
-    expect(renderToStaticMarkup(<ProblemSchematic lesson={doc.lesson} statement={statement}/>)).toContain('Train passage schematic')
+    expect(renderToStaticMarkup(<ProblemSchematic lesson={doc.lesson} statement={statement}/>)).toContain('data-rail-diagram="head-on"')
   }))
 })

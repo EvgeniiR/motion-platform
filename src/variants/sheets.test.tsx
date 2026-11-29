@@ -72,8 +72,12 @@ describe('printed variant premises', () => {
     const html = renderToStaticMarkup(<VariantCard number={1} drawing={false} entry={{
       lesson, statement:generateStatement(lesson), answer:solution.answer, solution,
     }}/>)
-    expect(html).toContain('Время встречи <span></span> мин')
+    expect(html).toContain('От старта первого до встречи <span></span> мин')
     expect(html).toContain('Координата встречи <span></span> км')
+    const authored = renderToStaticMarkup(<VariantCard number={1} drawing={false} entry={{
+      lesson, statement:'Найдите момент встречи по общей шкале времени.', answer:solution.answer, solution,
+    }}/>)
+    expect(authored).toContain('Время встречи <span></span> мин')
     expect(html).not.toContain(solution.answer)
   })
   it('prints the same condition when only unknown sample values or the animation horizon change', () => {

@@ -89,6 +89,18 @@ test('the workbench prints the linked wording without an unknown parameter sampl
   await finishPrint(page)
 })
 
+test('the direct print locates the observed train rear without inventing a bridge end', async ({page}) => {
+  await page.goto('/motion/?lesson=train-length-observation')
+  const preview = page.getByRole('dialog',{name:'Предпросмотр урока'})
+  await beginPrint(page,printButton(preview))
+  const figure = printSheet(page).locator('[data-rail-diagram="rear-observation"]')
+  await expect(figure.getByRole('img')).toHaveAccessibleName(/45 с · 450 м/u)
+  await expect(figure.locator('[data-contact="observed-rear"]')).toHaveCount(1)
+  await expect(figure).not.toContainText(/Длина моста|Конец моста/u)
+  expect(await makePdf(page,'source-print-train-rear')).toBe(1)
+  await finishPrint(page)
+})
+
 test('a ready direct link prints its generated condition and exact graph before opening the lesson', async ({ page }) => {
   await page.goto('/motion/?lesson=road-graph-cyclist')
   const preview = page.getByRole('dialog', { name: 'Предпросмотр урока' })

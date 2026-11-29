@@ -7,7 +7,7 @@ import { displayLesson } from '../content/builtinLocale'
 import type { LinkedStatement } from '../content/statementBindings'
 import type { Solution } from '../solver/solve'
 import { PrintProblemFigures } from '../printing/PrintProblemFigures'
-import { graphReadingPrintStatement, printRiverCoordinateOrigin } from '../printing/printPremises'
+import { graphReadingPrintStatement, printRiverCoordinateOrigin, readPrintPremises } from '../printing/printPremises'
 import { paginateVariants } from './sheetsLayout'
 import './sheets.css'
 
@@ -43,6 +43,8 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
   const statement = entry.authoredStatement ? entry.statement : graphReadingPrintStatement(lesson,entry.statement)
   const meetingPair = lesson.question.kind === 'catch' && !lesson.question.answerQuantity &&
     entry.solution?.answerKey?.includes(',')
+  const timeFromFirstStart = meetingPair && (entry.verifiedCatalogId ?? lesson.id) === 'cyclist-pursuit' &&
+    readPrintPremises(lesson,entry.statement,entry.verifiedStatement,entry.verifiedCatalogId)?.catalogId === 'cyclist-pursuit'
   return <article className="variant-card paper-problem" data-variant={number}>
     <header>
       <h3>{tr('Вариант', 'Variant')} {number}</h3>
@@ -54,7 +56,9 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
     <PrintProblemFigures lesson={lesson} statement={entry.statement} verifiedStatement={entry.verifiedStatement}
       verifiedCatalogId={entry.verifiedCatalogId} drawing={drawing}/>
     {meetingPair ? <div className="paper-answer-line paper-answer-line--compound">
-      <div>{tr('Время встречи','Meeting time')} <span/> {displayQuantityUnit('min')}</div>
+      <div>{timeFromFirstStart
+        ? tr('От старта первого до встречи','Time from the first start to the meeting')
+        : tr('Время встречи','Meeting time')} <span/> {displayQuantityUnit('min')}</div>
       <div>{tr('Координата встречи','Meeting coordinate')} <span/> {displayQuantityUnit(lesson.scene.unit)}</div>
     </div> : <p className="paper-answer-line">{tr('Ответ', 'Answer')} <span/></p>}
   </article>
