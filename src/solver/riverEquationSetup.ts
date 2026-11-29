@@ -79,10 +79,17 @@ function timeConversion(problem: Problem, time: Scalar, unit: string) {
   return format(p.value) + ' ' + unitName(p.unit) + ' = ' + format(p.value.mul(conversion)) + ' ' + unitName(unit) + '. '
 }
 
+function shoreSpeedSetup(problem: Problem, legs: Legs, speed: string, target: string) {
+  const show = (term: Scalar) => expressionText(normalizeScalar(term,problem.parameters,speed),problem,target)
+  return tr('По течению к собственной скорости прибавляем скорость течения и получаем {{0}} {{2}}. Против течения вычитаем её и получаем {{1}} {{2}}. ',
+    'Add the current speed to the still-water speed downstream to get {{0}} {{2}}. Subtract it upstream to get {{1}} {{2}}. ',
+    show(legs.down.right),show(legs.up.right),unitName(speed))
+}
+
 function voyageSetup(problem: Problem, relation: Relation, target: string) {
   const {scene} = problem, time = relation.unit, timeUnit = unitName(time)
   if (!unitConversion(time,'min')) return
-  const read = reader(problem), speed = scene.unit + '/' + time, speedUnit = unitName(speed)
+  const read = reader(problem), speed = scene.unit + '/' + time
   const show = (term: Scalar, unit: string) => expressionText(normalizeScalar(term,problem.parameters,unit),problem,target)
   for (const [side, comparison] of [[relation.left,relation.right],[relation.right,relation.left]]) {
     const passages = operation(side,'add') ?? operation(side,'sub')
@@ -94,9 +101,9 @@ function voyageSetup(problem: Problem, relation: Relation, target: string) {
     const distance = read(legs.distance,scene.unit).exact()
     if (distance.cmp(0) <= 0) continue
     const positiveRates = [legs.up.right,legs.down.right].map(rate => normalizeScalar(rate,problem.parameters,speed))
-    const framing = tr('По течению к собственной скорости прибавляем скорость течения и получаем {{0}} {{2}}. Против течения вычитаем её и получаем {{1}} {{2}}. Делим путь {{3}} {{4}} на каждую скорость, чтобы найти время движения на соответствующем участке. ',
-      'Add the current speed to the still-water speed downstream to get {{0}} {{2}}. Subtract it upstream to get {{1}} {{2}}. Dividing {{3}} {{4}} by each speed gives the travel time for that leg. ',
-      show(legs.down.right,speed), show(legs.up.right,speed), speedUnit, format(distance), unitName(scene.unit))
+    const framing = shoreSpeedSetup(problem,legs,speed,target) +
+      tr('Делим путь {{0}} {{1}} на каждую скорость, чтобы найти время движения на соответствующем участке. ',
+        'Dividing {{0}} {{1}} by each speed gives the travel time for that leg. ',format(distance),unitName(scene.unit))
     if (passages.op === 'sub') {
       if (passages.left !== legs.up || !scene.actors.some(a => matchVoyage(a,legs,problem) !== undefined)) continue
       const gap = read(comparison,time).exact()
@@ -146,6 +153,41 @@ function voyageSetup(problem: Problem, relation: Relation, target: string) {
   }
 }
 
+/** The direct formula has already factored out the single-leg distance.
+ * Match the round-trip distance to the corresponding stage time before
+ * showing where the sum of reciprocal speeds comes from. */
+function voyageDistanceSetup(problem: Problem, relation: Relation, target: string) {
+  const {scene} = problem, distanceUnit = relation.unit
+  if (!unitConversion(distanceUnit,scene.unit)) return
+  const time = scene.period === 'hour' ? 'h' : 'min', speed = distanceUnit + '/' + time
+  const read = reader(problem)
+  for (const [distance,formula] of [[relation.left,relation.right],[relation.right,relation.left]]) {
+    if (!sameScalar(distance,{param:target})) continue
+    const division = operation(formula,'div')
+    const doubled = division && operation(division.left,'mul')
+    const duration = doubled && otherTerm(doubled,'2')
+    const moving = duration !== undefined && operation(duration,'sub')
+    const reciprocals = division && operation(division.right,'add')
+    const legs = reciprocals && matchLegs(reciprocals)
+    if (!moving || !legs || !sameScalar(legs.distance,'1')) continue
+    const travelTime = (leg: Operation): Operation => ({
+      op:'div', left:distance, right:{op:'mul',left:'2',right:leg.right},
+    })
+    const voyage = {...legs,up:travelTime(legs.up),down:travelTime(legs.down)}
+    if (!scene.actors.some(a => matchVoyage(a,voyage,problem,moving.right) !== undefined)) continue
+    const elapsed = read(moving.left,time).exact(), stop = read(moving.right,time).exact()
+    const down = read(legs.down.right,speed).exact(), up = read(legs.up.right,speed).exact()
+    if (stop.cmp(0) <= 0 || elapsed.cmp(stop) <= 0 || up.cmp(0) <= 0 || down.cmp(up) <= 0) continue
+    const half: Scalar = {op:'div',left:distance,right:'2'}
+    const legDistance = expressionText(normalizeScalar(half,problem.parameters,distanceUnit),problem,target)
+    return {title:tr('Длина двух переходов','Distance over the two legs'),
+      body:shoreSpeedSetup(problem,legs,speed,target) + timeConversion(problem,moving.right,time) +
+        tr('Без стоянки судно шло {{0}} − {{1}} = {{2}} {{3}}. В каждую сторону оно прошло по {{4}} {{5}}. Делим эту длину на скорость каждого перехода и складываем времена. Получаем ({{4}})·(1/{{6}} + 1/{{7}}) = {{2}}. Чтобы найти длину одного перехода, делим время движения на сумму обратных скоростей, затем удваиваем результат для всего рейса.',
+          'The boat spent {{0}} − {{1}} = {{2}} {{3}} under way. Each leg covers {{4}} {{5}}. Divide this distance by each speed and add the travel times to get ({{4}})·(1/{{6}} + 1/{{7}}) = {{2}}. Divide the time under way by the sum of the reciprocal speeds to get one leg’s distance, then double it for the whole journey.',
+          format(elapsed),format(stop),format(elapsed.sub(stop)),unitName(time),legDistance,unitName(distanceUnit),format(down),format(up))}
+  }
+}
+
 /** The authored equation may already have eliminated the boat's own speed.
  * Recover each ratio only when its +1 and −1 terms use that same input. */
 function reducedRatio(term: Scalar) {
@@ -186,9 +228,9 @@ function seasonalSetup(problem: Problem, relation: Relation, target: string) {
       return (k.includes('/') ? '(' + k + ')' : k) + '·' + current
     }
     return {title:tr('Отношения скоростей при двух течениях','Speed ratios at two current speeds'),
-      body:tr('Пусть {{0}} — постоянная собственная скорость судна, а {{1}} — скорость течения. Отношение скорости по течению к скорости против течения равно {{8}} = ({{0}} + {{1}})/({{0}} − {{1}}). Умножаем на знаменатель и собираем слагаемые, получаем ({{8}} − 1)·{{0}} = ({{8}} + 1)·{{1}}. При {{8}} = {{2}} скорость течения равна {{3}}, поэтому {{0}} = {{4}}. После замедления течения до {{5}} отношение равно {{6}}, поэтому {{0}} = {{7}}. Приравниваем два выражения для одной и той же скорости.',
-        'Let {{0}} be the boat’s constant still-water speed and {{1}} the current speed. The downstream-to-upstream speed ratio is {{8}} = ({{0}} + {{1}})/({{0}} − {{1}}). Multiply by the denominator and collect terms to get ({{8}} − 1)·{{0}} = ({{8}} + 1)·{{1}}. With {{8}} = {{2}} the current speed is {{3}}, giving {{0}} = {{4}}. After the current slows to {{5}}, the ratio is {{6}}, giving {{0}} = {{7}}. Equate the two expressions for the same speed.',
-        boat,current,format(a),show(first.current),multiple(a,show(first.current)),show(second.current),format(b),multiple(b,'('+show(second.current)+')'),ratio)}
+      body:tr('Пусть {{0}} — постоянная собственная скорость судна, а {{1}} — скорость течения. Обе скорости измеряем в {{9}}. Отношение скорости по течению к скорости против течения равно {{8}} = ({{0}} + {{1}})/({{0}} − {{1}}). Умножаем на знаменатель и собираем слагаемые, получаем ({{8}} − 1)·{{0}} = ({{8}} + 1)·{{1}}. При {{8}} = {{2}} скорость течения равна {{3}}, поэтому {{0}} = {{4}}. После замедления течения до {{5}} отношение равно {{6}}, поэтому {{0}} = {{7}}. Приравниваем два выражения для одной и той же скорости.',
+        'Let {{0}} be the boat’s constant still-water speed and {{1}} the current speed. Measure both in {{9}}. The downstream-to-upstream speed ratio is {{8}} = ({{0}} + {{1}})/({{0}} − {{1}}). Multiply by the denominator and collect terms to get ({{8}} − 1)·{{0}} = ({{8}} + 1)·{{1}}. With {{8}} = {{2}} the current speed is {{3}}, giving {{0}} = {{4}}. After the current slows to {{5}}, the ratio is {{6}}, giving {{0}} = {{7}}. Equate the two expressions for the same speed.',
+        boat,current,format(a),show(first.current),multiple(a,show(first.current)),show(second.current),format(b),multiple(b,'('+show(second.current)+')'),ratio,unitName(relation.unit))}
   }
 }
 
@@ -201,6 +243,7 @@ export function riverEquationSetup(problem: Problem, relation: Relation, target?
   const premises = {...problem, substitutions:undefined}
   try {
     return voyageSetup(premises,relation,target)
+      ?? voyageDistanceSetup(premises,relation,target)
       ?? (premises.scene.actors.length === 1 ? seasonalSetup(premises,relation,target) : undefined)
   } catch (error) {
     if (error instanceof Unproved || error instanceof Contradiction || error instanceof DomainError || error instanceof RangeError) return
