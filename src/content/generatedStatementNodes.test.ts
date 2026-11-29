@@ -174,12 +174,12 @@ describe('editing an automatic statement', () => {
   it('can keep a target value live separately from the author’s question wording', () => {
     const task = lesson('river-turn')
     const statement = linked(task)
-    expect(generateStatementQuestion(task)).toBe('Где окажется катер через 55 мин от начала отсчёта?')
-    const question = statement.nodes.find(node => node.kind === 'text' && node.text.includes('Где окажется катер'))
+    expect(generateStatementQuestion(task)).toBe('Какова координата судна через 55 мин после отправления из А?')
+    const question = statement.nodes.find(node => node.kind === 'text' && node.text.includes('Какова координата судна'))
     if (!question || question.kind !== 'text') throw new Error('Missing question wording')
-    question.text = question.text.replace('Где окажется катер', 'Укажите положение катера')
+    question.text = question.text.replace('Какова координата судна', 'Укажите положение катера')
     task.parameters.find(entry => entry.id === 'observation-time')!.value = '61'
-    expect(resolveStatement({ lesson: task, statement }).text).toContain('Укажите положение катера через 61 мин от начала отсчёта?')
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('Укажите положение катера через 61 мин после отправления из А?')
   })
 
   it('keeps an unknown rate symbolic and responds to author disclosure', () => {

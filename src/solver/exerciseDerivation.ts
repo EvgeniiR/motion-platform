@@ -12,7 +12,7 @@ function premiseShape(lesson: Lesson): string {
   const {duration: _duration, actors, ...scene} = lesson.scene
   return JSON.stringify({
     scene: {...scene, actors: actors.map(({name: _name, color: _color, trialId: _trial, ...actor}) => actor)},
-    parameters: lesson.parameters.map(({label: _label, value: _value, ...parameter}) => parameter),
+    parameters: lesson.parameters.map(({id, unit, given, role, domain}) => ({id, unit, given, role, domain})),
     question: lesson.question,
     relations: lesson.relations ?? [],
     eventFacts: lesson.eventFacts ?? [],

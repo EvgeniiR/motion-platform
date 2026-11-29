@@ -64,7 +64,9 @@ describe('set up river equalities from the voyage and stated quantities', () => 
 
   it('requires the current and commands to support the meaning of the equality', () => {
     const changed = lesson('exercise-ship-still-water-2')
-    changed.scene.actors[0].stages[1].rate = '0'
+    const stop = changed.scene.actors[0].stages[1]
+    stop.rate = '0'
+    delete stop.docked
     expect(setup(changed)).toBeUndefined()
     const moved = lesson('exercise-yacht-raft')
     moved.scene.actors.reverse()
