@@ -142,3 +142,11 @@
   .mt-ruler input[type=range]::-moz-range-track { border: 1px solid CanvasText; }
   .mt-controls .mt-reverse[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
+
+.mt-transport[data-graph-time] { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem 1rem; }
+.mt-transport[data-graph-time] .mt-ruler-row { flex:0 0 auto; }
+.mt-transport[data-graph-time] .mt-readout { flex:auto; }
+.mt-transport[data-graph-time] .mt-controls { flex:1 1 auto; margin:0; }
+.mt-transport[data-graph-time] :is(.mt-event-labels,.mt-details) { flex-basis:100%; }
+.mt-lesson-ruler { grid-column:1/-1; padding:.65rem .75rem; background:var(--surface); border:1px solid var(--line); border-radius:8px; }
+.mt-lesson-ruler > strong { font-size:.9rem; }

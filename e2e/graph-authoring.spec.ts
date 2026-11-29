@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { join } from 'node:path'
+import { catalog } from '../src/content/catalog'
 import type { Lesson } from '../src/domain/model'
-import { DRAFT_STORAGE_KEY } from '../src/library/storage'
+import { DRAFT_STORAGE_KEY, requiredLessonDocumentVersion } from '../src/library/storage'
 
 const button = (page:Page, name:string) => page.getByRole('button',{name,exact:true})
 const editor = (page:Page) => page.getByRole('dialog',{name:'Задать ломаной'})
@@ -117,8 +118,9 @@ test('a linked stage opens its original event rule and a derived rate follows it
 
 async function openOwnLesson(page:Page, lesson:Lesson) {
   await page.goto('/motion/')
-  await page.evaluate(({key,lesson}) => localStorage.setItem(key,JSON.stringify({version:2,lesson,notes:[]})),
-    {key:DRAFT_STORAGE_KEY,lesson})
+  const version = requiredLessonDocumentVersion({lesson,notes:[]})
+  await page.evaluate(({key,lesson,version}) => localStorage.setItem(key,JSON.stringify({version,lesson,notes:[]})),
+    {key:DRAFT_STORAGE_KEY,lesson,version})
   await page.reload()
   await expect(page.getByRole('heading',{name:lesson.title,exact:true})).toBeVisible()
 }
@@ -269,7 +271,7 @@ test('a teacher can project the given graph with its question and return to the 
   await expand.click()
   await expect(stage.getByText(question,{exact:true})).toBeInViewport()
   await expect(stage.getByRole('img',{name:/Велосипедист.*Координата/})).toBeInViewport({ratio:1})
-  await expect(stage.getByRole('slider',{name:'Шкала времени'})).toBeInViewport({ratio:1})
+  await expect(stage.getByRole('slider',{name:/Время на графике/})).toBeInViewport({ratio:1})
   await page.keyboard.press('Escape')
   await expect(expand).toBeFocused()
   await button(page,'По шагам').click()
@@ -278,4 +280,97 @@ test('a teacher can project the given graph with its question and return to the 
   await expect(page.getByRole('region',{name:'Автоматический разбор'})).toBeHidden()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('article',{name:'Шаг 1'})).toBeVisible()
+})
+
+test.describe('projected time coordinates', () => {
+  test.use({hasTouch:true})
+  for (const [width,height] of [[1440,1000],[1024,768],[390,844]]) {
+    test('the drawn 0, 20 and 30 minute marks seek the shared frame at width '+width, async ({page}) => {
+      await page.setViewportSize({width,height})
+      await openLesson(page,'road-graph-cyclist')
+      const stage = page.getByRole('region',{name:'Модель и шкала времени'})
+      await stage.getByRole('button',{name:'График условия',exact:true}).tap()
+      if (width === 1024) await stage.getByRole('button',{name:'Развернуть график условия'}).tap()
+      const slider = stage.getByRole('slider',{name:/Время на графике/})
+      const ruler = stage.getByRole('slider',{name:'Шкала времени',exact:true})
+      await expect(ruler).toBeHidden()
+      const vertices = stage.locator('.gm-given svg circle')
+      const readout = stage.locator('.mt-open-time output')
+      async function touchPoint(index:number) {
+        await slider.scrollIntoViewIfNeeded()
+        const vertex = (await vertices.nth(index).boundingBox())!
+        const plot = (await slider.boundingBox())!
+        return {x:Math.round(vertex.x+vertex.width/2),y:Math.round(plot.y+plot.height/2)}
+      }
+      // Keep the pointer halfway up the plot, away from the actual vertices.
+      for (const [index,time] of [[0,0],[2,20],[3,30]]) {
+        const {x,y} = await touchPoint(index)
+        await page.touchscreen.tap(x,y)
+        await expect(slider).toHaveAttribute('aria-valuenow',String(time))
+        await expect(readout).toHaveText(time+' мин')
+        const cursor = (await slider.locator('.gm-frame').boundingBox())!
+        expect(Math.abs(cursor.x+cursor.width/2-x)).toBeLessThan(1.5)
+        if (time === 20) await capture(page,'projected-20-'+width)
+      }
+      const from = await touchPoint(3), to = await touchPoint(1)
+      const touch = await page.context().newCDPSession(page)
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      await expect(slider).toHaveAttribute('aria-valuenow','10')
+
+      await stage.getByRole('button',{name:'Настройки времени'}).click()
+      await expect(ruler).toBeVisible()
+      await stage.getByRole('combobox',{name:'Масштаб шкалы урока'}).selectOption('4')
+      await stage.getByRole('textbox',{name:'Шаг, мин',exact:true}).fill('2,5')
+      await stage.getByRole('button',{name:'Задать шаг'}).click()
+      await stage.getByRole('button',{name:'Настройки времени'}).click()
+      const {x,y} = await touchPoint(2)
+      await page.touchscreen.tap(x,y)
+      await expect(slider).toHaveAttribute('aria-valuenow','20')
+      await slider.press('ArrowRight')
+      await expect(readout).toHaveText('22,5 мин')
+      await slider.press('End')
+      await expect(readout).toHaveText('30 мин')
+      await slider.press('Home')
+      await expect(readout).toHaveText('0 мин')
+    })
+  }
+})
+
+test('each projected graph identifies its gaps and bounds while the lesson can run beyond both',async({page}) => {
+  const lesson = structuredClone(catalog.find(entry => entry.id === 'road-graph-cyclist')!)
+  lesson.id = 'two-graph-ranges'
+  lesson.title = 'Два интервала движения'
+  lesson.scene.duration = '60'
+  lesson.scene.actors.push({id:'peer',name:'Пешеход',color:'#116b64',glyph:'runner',initial:'0',stages:[
+    {id:'peer-a',start:{kind:'time',minutes:'0'},rate:'12',graph:{quantity:'position',from:'0',to:'1',endMinutes:'5'}},
+    {id:'peer-rest',start:{kind:'time',minutes:'5'},rate:'0'},
+    {id:'peer-b',start:{kind:'time',minutes:'10'},rate:'12',graph:{quantity:'position',from:'1',to:'2',endMinutes:'15'}},
+    {id:'peer-end',start:{kind:'time',minutes:'15'},rate:'0'}
+  ]})
+  await openOwnLesson(page,lesson)
+  const stage = page.getByRole('region',{name:'Модель и шкала времени'})
+  await stage.getByRole('button',{name:'График условия',exact:true}).click()
+  const cyclist = stage.getByRole('slider',{name:/Время на графике · Велосипедист/})
+  const walker = stage.getByRole('slider',{name:/Время на графике · Пешеход/})
+  await stage.getByRole('button',{name:'Открыть точное время'}).click()
+  const input = stage.getByRole('textbox',{name:'Точное время, мин'})
+  for (const [time,expected] of [['7','7 мин · нет заданного участка'],['20','Кадр вне графика · 20 мин'],['45','Кадр вне графика · 45 мин']]) {
+    await input.fill(time)
+    await stage.getByRole('button',{name:'Перейти',exact:true}).click()
+    await expect(walker).toHaveAttribute('aria-valuetext',expected)
+    await expect(cyclist).toHaveAttribute('aria-valuetext',time === '45' ? 'Кадр вне графика · 45 мин' : time+' мин')
+    await expect(walker.locator('.gm-frame')).toHaveCount(time === '7' ? 1 : 0)
+  }
+  await stage.getByRole('button',{name:'Настройки времени'}).click()
+  await walker.press('End')
+  await expect(cyclist).toHaveAttribute('aria-valuenow','15')
+  await expect(walker).toHaveAttribute('aria-valuenow','15')
+  await stage.getByRole('button',{name:'Шаг вперёд'}).click()
+  await expect(walker).toHaveAttribute('aria-valuetext',/Кадр вне графика/)
+  await capture(page,'projected-two-intervals')
+  const readout = await stage.locator('.mt-open-time output').textContent()
+  await stage.getByRole('button',{name:'К сцене',exact:true}).click()
+  await expect(stage.getByRole('slider',{name:'Шкала времени',exact:true})).toHaveAttribute('aria-valuetext',readout!)
 })

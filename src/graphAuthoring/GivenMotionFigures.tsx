@@ -8,7 +8,7 @@ import { exact } from '../timeline/labels'
 import { graphAxes, GraphGrid, usePlotSize, type Axes } from './GraphPaper'
 import './graphAuthoring.css'
 
-type Cursor = (axis:Axes) => ReactNode
+type Cursor = (axis:Axes, intervals:readonly {start:string; end:string}[], name:string) => ReactNode
 
 export function hasGivenMotionGraph(lesson:Lesson) {
   return lesson.scene.actors.some(actor => actor.stages.some(stage => stage.graph))
@@ -40,16 +40,15 @@ function GivenMotionFigure({lesson,actor,quantity,cursor,paper}:{
   }
   const unit = displayUnit(lesson.scene.unit)
   return <figure className="gm-figure gm-given">
-    <figcaption id={id}><strong>{actor.name} · {quantity === 'position' ? 'Координата x' : 'Путь s'}, {unit}</strong><span>Время t, мин</span></figcaption>
+    <figcaption id={id}><strong>{actor.name} · {quantity === 'position' ? 'Координата x' : 'Путь s'}, {unit}</strong><span>{cursor ? 'Время t, мин · выберите кадр' : 'Время t, мин'}</span></figcaption>
     <div ref={wrapper} className="gm-plot"><svg viewBox={`0 0 ${axis.width} ${axis.height}`} aria-labelledby={id} role="img">
       <desc>{segments.map(({minutes,graph}) => `От ${minutes} до ${graph.endMinutes} мин: ${graph.from}–${graph.to} ${unit}.`).join(' ')}</desc>
       <GraphGrid axis={axis} labelScale={labelScale}/>
-      {cursor?.(axis)}
       {segments.map(({stageId,minutes,graph}) => <path key={stageId} className="gm-line" fill="none"
         d={`M${axis.x(q(minutes))} ${axis.y(q(graph.from))} L${axis.x(q(graph.endMinutes))} ${axis.y(q(graph.to))}`}/>)}
       {vertices.map(v => <circle key={v.minutes} cx={axis.x(q(v.minutes))} cy={axis.y(q(v.value))} r={4*labelScale} fill="var(--teal)">
         <title>{v.minutes} мин · {v.value} {unit}</title></circle>)}
-    </svg></div>
+    </svg>{cursor?.(axis,segments.map(({minutes,graph}) => ({start:minutes,end:graph.endMinutes})),actor.name + ' · ' + (quantity === 'position' ? 'Координата' : 'Путь'))}</div>
     {paper && <p className="gm-vertices">Вершины {vertices.map(({minutes,value}) =>
       `(${exact(q(minutes))} мин, ${exact(q(value))} ${unit})`).join(', ')}.</p>}
   </figure>

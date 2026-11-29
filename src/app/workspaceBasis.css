@@ -75,7 +75,6 @@
 .wb-projected-graph { padding: .85rem clamp(10px,1.5vw,26px); }
 .wb-graph-question { margin: 0 0 .8rem; color: var(--ink); font-size: 1.15rem; line-height: 1.38; white-space: pre-line; overflow-wrap: anywhere; }
 .wb-projected-graph .gm-given { margin: .5rem 0 0; background: var(--surface); }
-.gm-plot .wb-graph-cursor { stroke: var(--terra); stroke-width: 2px; stroke-dasharray: 5 4; }
 .wb-expanded .wb-projected-graph { max-width: 76rem; margin-inline: auto; }
 .wb-expanded .wb-graph-question { font-size: 1.45rem; font-weight: 590; }
 .wb-stage:has(.wb-toggle button:nth-child(3)) :is(.wb-stage-header,.wb-stage-tools,.wb-toggle) { flex-wrap: wrap; }
