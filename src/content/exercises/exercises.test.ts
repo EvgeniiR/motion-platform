@@ -78,6 +78,21 @@ describe('local exercise collection', () => {
     })
   })
 
+  it.each([
+    ['exercise-split-speed', '2S / x = S / 24 + S / (x + 16)', '2 / x = 1 / 24 + 1 / (x + 16)', '32'],
+    ['exercise-split-speed-threshold', '2S / x = S / (x − 13) + S / 78', '2 / x = 1 / (x − 13) + 1 / 78', '52'],
+  ])('%s cancels the length of one half from equal travel times', (id, times, normalized, answer) => {
+    const lesson = exerciseById.get(id)!.lesson
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      const result = solve(lesson)
+      expect(result).toMatchObject({status:'solved',answerKey:answer})
+      const body = result.steps[0].body
+      expect(body).toContain(locale === 'ru' ? 'S — длина одной половины пути' : 'S be the length of either half of the route')
+      expect(body).toContain(times + '.')
+      expect(body).toContain(normalized + '.')
+    })
+  })
+
   it('keeps the ordinary proof after an equation edit even if the number stays the same', () => {
     const lesson = structuredClone(exerciseById.get('exercise-cars-after-passing')!.lesson)
     lesson.relations![0].right = '7.5'

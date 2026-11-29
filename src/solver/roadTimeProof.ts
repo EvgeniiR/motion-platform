@@ -136,7 +136,7 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
             const second = leg(other)
             if (!second || first.d.add(second.d).cmp(whole.d) !== 0) continue
             legs.push(whole,first,second)
-            meaning = fractional ? tr('Обозначим длину дороги через S. Чтобы найти время, умножаем S на долю пути и делим на скорость каждого участка. Время поездок одинаково. После деления обеих частей на S получаем уравнение.', 'Let S be the route length. For each leg, multiply S by its share of the route and divide by its speed. The journeys take the same time. Divide both sides by S.') :
+            meaning = fractional ? '' :
               tr('Один участник проходит все {{0}} {{1}} с постоянной скоростью. Для другого складываем время двух участков, {{2}} и {{3}} {{1}}. На каждом участке время равно пути, делённому на скорость. Участники прибыли одновременно.',
                 'One traveller covers all {{0}} {{1}} at constant speed. For the other, add the travel times for the {{2}} and {{3}} {{1}} legs. Each time equals distance divided by speed. Both journeys take the same time.',f(whole.d),lengthUnit,f(first.d),f(second.d))
             equation = whole.text+' = '+first.text+' + '+second.text
@@ -156,6 +156,22 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
             }
             meaning += tr(' Скорость на всём пути у первого — {{0}} {{1}}, скорости на двух участках у второго — {{2}} и {{3}} {{1}}.',
               ' The first traveller maintains {{0}} {{1}}. The two legs for the second traveller use {{2}} and {{3}} {{1}}.',whole.speed,speedUnit,first.speed,second.speed)
+            if (fractional) {
+              const reference = first.d.cmp(1) === 0 && second.d.cmp(1) === 0
+                ? tr('Пусть S — длина одной половины пути.', 'Let S be the length of either half of the route.')
+                : whole.d.cmp(1) === 0
+                  ? tr('Пусть S — длина всего пути.', 'Let S be the length of the whole route.')
+                  : tr('Пусть S — длина всего пути, делённая на {{0}}.', 'Let S be the whole route length divided by {{0}}.',f(whole.d))
+              const travelTime = ({d,speed}:Leg) => {
+                const coefficient = f(d)
+                const distance = d.cmp(1) === 0 ? 'S' :
+                  coefficient.includes('/') ? '('+coefficient+')·S' : coefficient+'S'
+                return distance+' / '+factor(speed)
+              }
+              const times = travelTime(whole)+' = '+travelTime(first)+' + '+travelTime(second)
+              meaning += ' '+reference+' '+tr('Делим каждый путь на его скорость и приравниваем времена поездок. Получаем {{0}}. Делим обе части на S.',
+                'Divide each distance by its speed and equate the journey times. This gives {{0}}. Divide both sides by S.',times)
+            }
           }
           break
         }
