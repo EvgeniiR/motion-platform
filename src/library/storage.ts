@@ -1,3 +1,4 @@
+import { usesExtendedLessonModel } from '../domain/lessonFeatures'
 import { decodeLinkedStatement, type LinkedStatement } from '../content/statementNodes';
 import type { Environment, Lesson } from '../domain/model';
 import { compileScene } from '../domain/simulation';
@@ -8,7 +9,7 @@ import { decodeClassVariantSet, isSceneVariantBasis, type ClassVariantSet } from
 
 export type { NotebookStep } from '../notebook/model';
 
-const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 export const LATEST_LESSON_DOCUMENT_VERSION = Math.max(...lessonDocumentVersions);
 
 export interface LessonDocument {
@@ -81,7 +82,8 @@ function isLessonDocumentVersion(value: unknown): value is LessonDocument['versi
 /** The earliest wire version that understands all the teaching data in this document. */
 export function requiredLessonDocumentVersion({
   lesson, statement, notes, classVariants,
-}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 | 8 {
+}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 {
+  if (usesExtendedLessonModel(lesson)) return 9;
   if (lesson.scene.actors.some(actor => actor.glyph === 'marker') || lesson.question.kind === 'averageSpeed' ||
     (lesson.question.kind === 'stockTarget' && lesson.question.answerUnit !== undefined)) return 8;
   if (classVariants !== undefined) return 7;

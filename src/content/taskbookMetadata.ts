@@ -6,10 +6,17 @@ import familyRecords from './taskbook/families.json'
 import { bankProblems as publisherProblems } from './taskbook/bank'
 import { fipiExamples } from './taskbook/fipi'
 
+import { additionalCaseById, additionalCases } from './taskbook/additionalCases'
+
 const families = new Map(familyRecords.map(family => [family.id, family]))
 
 const sourceExamples = new Map(fipiExamples.map(example => [example.id, example]))
-export const bankProblems = publisherProblems.map(row => sourceExamples.has(row.id) ? {...row, exactLessonId:row.id} : row)
+const relatedBySource = new Map(additionalCases.flatMap(example => example.sourceIds.map(id => [id, example.id] as const)))
+export const bankProblems: readonly BankProblem[] = publisherProblems.map(row => ({
+  ...row,
+  ...(sourceExamples.has(row.id) && {exactLessonId:row.id}),
+  ...(relatedBySource.has(row.id) && {relatedLessonId:relatedBySource.get(row.id)}),
+}))
 const bankById = new Map(bankProblems.map(row => [row.id, row]))
 
 export function taskbookMetadataFor(lessonId: string) {
@@ -20,11 +27,16 @@ export function taskbookMetadataFor(lessonId: string) {
       attribution:'Интерактивная модель задачи ФИПИ с исходными данными',
       difficulty:item.level === 'Базовый' ? 'Базовый' : 'Профильный'} as const
   }
-  const problem = problemById.get(lessonId)
+  const extra = additionalCaseById.get(lessonId)
+  const problem = problemById.get(lessonId) ?? extra
   if (!problem) return
-  const family = families.get(problem.family)!
+  const family = families.get(problem.family)
+  const sources = extra ? extra.sourceIds.map(id => {
+    const item = bankById.get(id)!
+    return {url:item.url, label:'Задача того же типа · ' + item.publisher + ' · ' + item.title}
+  }) : family!.sources
   return {
-    origin:'authored', family:family.title, source:family.sources[0], sources:family.sources,
+    origin:'authored', family:extra?.family ?? family!.title, source:sources[0], sources,
     attribution:'Авторская задача для подготовки к ЕГЭ',
     difficulty:problem.level === 'basic' ? 'Базовый' : 'Профильный',
   } as const
@@ -61,7 +73,7 @@ function boundStatement(template: string): LinkedStatement {
 }
 
 export function builtinDocument(lesson: Lesson): LessonDocument {
-  const record = problemById.get(lesson.id) ?? sourceExamples.get(lesson.id)
+  const record = problemById.get(lesson.id) ?? additionalCaseById.get(lesson.id) ?? sourceExamples.get(lesson.id)
   const statement = record && boundStatement(record.statementTemplate)
   const doc: LessonDocument = {version:2, lesson, notes:[], ...(statement && {statement})}
   doc.version = requiredLessonDocumentVersion(doc)

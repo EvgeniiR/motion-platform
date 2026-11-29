@@ -291,6 +291,10 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       text(question.text, 'question.text', true)
       break
     case 'catch':
+      if (question.answerQuantity !== undefined) {
+        oneOf(question.answerQuantity, ['position'] as const, 'question.answerQuantity')
+        if (!isLinearRoute(env)) fail('medium','question.answerQuantity')
+      }
       reference(question.afterStageId, 'question.afterStageId', stages)
       reference(question.firstId, 'question.firstId', actorIds)
       reference(question.secondId, 'question.secondId', actorIds)

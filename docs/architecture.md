@@ -212,6 +212,13 @@ Distances, rates and times are normalized before entering the same affine and ra
 equation reduction used for authored equalities. Every concrete candidate must also realize
 the named events and the stated measurement in the physical scene.
 
+A zero elapsed observation between the arrivals of two participants equates their
+arrival times on the shared clock, including staggered departures. For a linear route,
+a relative wait after a proved zero ground speed adds elapsed time at the same position.
+This includes stops on roads and railways. Independent comparison trips can use a
+common departure origin to compare the durations between their own departure and arrival.
+These rules support inverse speed problems without storing an expected answer in the scene.
+
 In the question editor, linear routes offer arrival at a named mark, cumulative path by a
 time, separation at a time, and time at a selected separation. Time and separation fields
 accept numbers, parameters in the author's units and expressions. When editing the surrounding
@@ -239,6 +246,12 @@ after a cutoff inside such a stretch, the matching times have no first successor
 `src/domain/clock.ts` converts a conventional clock time into the initial positions of both
 hands. The optional angle instrument measures the smaller angle of the current frame. It shares
 the scene's disclosure requirements and leaves the authored question unchanged.
+
+A linear meeting after a stage can request just the common coordinate. Its proof locates the
+first isolated contact after the selected stage, using the same exact time, coordinate and
+replay cue as the combined time-and-position answer. Compound pursuit lessons bind turn and
+overtake landmarks to editable quantities. Elapsed facts compare actual arrivals at each
+contact and check their order on the compiled route.
 
 On roads, rails, rivers and lakes, `src/solver/route.ts` answers route questions from the
 proved constant-rate intervals. An arrival is a fresh contact with the named landmark, strictly

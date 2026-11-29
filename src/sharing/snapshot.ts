@@ -20,8 +20,8 @@ interface TaskSnapshotContent {
 export type TaskSnapshot = TaskSnapshotContent & (
   | { version: 1; statementOverride?: string; statement?: never }
   | { version: 2; statement: LinkedStatement; statementOverride?: never }
-  | { version: 3 | 4 | 5 | 6; statementOverride?: string; statement?: never }
-  | { version: 3 | 4 | 5 | 6; statement: LinkedStatement; statementOverride?: never }
+  | { version: 3 | 4 | 5 | 6 | 7; statementOverride?: string; statement?: never }
+  | { version: 3 | 4 | 5 | 6 | 7; statement: LinkedStatement; statementOverride?: never }
 );
 
 export interface TaskSnapshotOptions {
@@ -69,7 +69,8 @@ function question(input: Question): Question {
     };
     case 'parameter': return { kind: input.kind, paramId: input.paramId };
     case 'custom': return { kind: input.kind, text: input.text };
-    case 'catch': return { kind: input.kind, firstId: input.firstId, secondId: input.secondId, afterStageId: input.afterStageId };
+    case 'catch': return { kind: input.kind, firstId: input.firstId, secondId: input.secondId, afterStageId: input.afterStageId,
+      ...(input.answerQuantity === undefined ? {} : {answerQuantity:input.answerQuantity}) };
     case 'stockTarget': return { kind: input.kind, target: scalar(input.target),
       ...(input.answerUnit !== undefined && { answerUnit: input.answerUnit }) };
     case 'arrival': return { kind: input.kind, actorId: input.actorId, markId: input.markId, afterMinutes: scalar(input.afterMinutes),
@@ -131,6 +132,7 @@ function scene(input: Scene): Scene {
     period: input.period,
     extent: scalar(input.extent),
     duration: input.duration,
+    ...(input.independentStocks && {independentStocks:true as const}),
     ...(input.current === undefined ? {} : { current: scalar(input.current) }),
     ...(input.initialStock === undefined ? {} : { initialStock: scalar(input.initialStock) }),
     landmarks: input.landmarks.map(({ id, label, at, role, appearance }) => ({
@@ -172,7 +174,7 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
   const required = requiredLessonDocumentVersion({ lesson, statement, notes });
   const routeArtwork = lesson.scene.landmarks.some(mark => mark.appearance !== undefined)
     || lesson.scene.actors.some(vesselStyle);
-  const semanticVersion = required === 8 ? 6 as const : routeArtwork || required === 6 ? 5 as const : required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
+  const semanticVersion = required === 9 ? 7 as const : required === 8 ? 6 as const : routeArtwork || required === 6 ? 5 as const : required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
   const statementContent = statement === undefined
     ? { version: semanticVersion ?? 1 as const, ...(statementOverride === undefined ? {} : { statementOverride }) }
     : { version: semanticVersion ?? 2 as const, statement };
@@ -264,7 +266,7 @@ function assertPublicShape(input: unknown, projected: unknown, path: string): vo
 }
 
 export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
-  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4 && input.version !== 5 && input.version !== 6)) {
+  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4 && input.version !== 5 && input.version !== 6 && input.version !== 7)) {
     throw new Error('Unsupported public lesson format');
   }
   const content = {
@@ -273,7 +275,7 @@ export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
     statement: input.statement,
     notes: input.notes === undefined ? [] : input.notes,
   };
-  const doc = input.version === 6 || input.version === 5 ? decodeLessonContent(content)
+  const doc = input.version === 6 || input.version === 5 || input.version === 7 ? decodeLessonContent(content)
     : decodeLessonDocument({ ...content, version: documentVersions[input.version] });
   const snapshot = projectDocument(doc);
   assertPublicShape(input, snapshot, 'snapshot');
