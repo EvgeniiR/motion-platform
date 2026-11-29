@@ -55,8 +55,8 @@ const conditions = [
   },
   {
     ids: ["exercise-bear-cookies"],
-    ru: "Маша и Медведь съели печенье ({total}) и банку варенья. Начали и закончили вместе. Сначала Маша ела варенье, Медведь — печенье, потом поменялись. Медведь ест каждый продукт в {ratio} раза быстрее Маши. Варенье разделилось поровну. {question}",
-    en: "Masha and Bear eat a batch of cookies ({total}) and a jar of jam, starting and finishing together. Masha starts on jam and Bear on cookies, then they swap. Bear eats either food {ratio} times as fast as Masha. Each eats half the jam. {question}",
+    ru: "Маша и Медведь съели печенье ({total}) и банку варенья. Начали и закончили вместе. Сначала Маша ела варенье, Медведь — печенье, потом поменялись. Для обоих продуктов отношение скорости Медведя к скорости Маши равно {ratio} : 1. Варенье разделилось поровну. {question}",
+    en: "Masha and Bear eat a batch of cookies ({total}) and a jar of jam, starting and finishing together. Masha starts on jam and Bear on cookies, then they swap. For both foods, the ratio of Bear’s eating rate to Masha’s is {ratio} : 1. Each eats half the jam. {question}",
   },
 ]
 

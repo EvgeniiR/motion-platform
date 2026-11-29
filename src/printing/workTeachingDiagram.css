@@ -242,6 +242,25 @@
   border-bottom: .25mm solid var(--work-ink);
 }
 .work-teaching__scaling tfoot :is(th, td) { border-bottom: 0; }
+.work-teaching__swap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 3mm;
+}
+.work-teaching__swap table {
+  width: 100%;
+  border: .25mm solid var(--work-line);
+  border-collapse: collapse;
+}
+.work-teaching__swap :is(caption, th, td) {
+  padding: .6mm .8mm;
+  text-align: left;
+}
+.work-teaching__swap caption { font-weight: 700; }
+.work-teaching__swap th { white-space: nowrap; }
+.work-teaching__swap td { overflow-wrap: normal; }
+.work-teaching__swap tr + tr { border-top: .2mm solid #bbb; }
 @media (max-width: 500px) {
   .work-teaching__duration-track { grid-template-columns: minmax(0,6fr) minmax(0,4fr); }
 }

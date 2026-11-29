@@ -47,7 +47,15 @@ interface EqualOutput extends CommonDiagram {
   contributionLabel: string
   total: string
 }
-export type WorkTeachingModel = Trials | Durations | Phases | EqualOutput
+interface SwapStage {
+  label: string
+  assignments: {actor: string; task: string}[]
+}
+interface TaskSwap extends CommonDiagram {
+  kind: 'task-swap'
+  stages: [SwapStage, SwapStage]
+}
+export type WorkTeachingModel = Trials | Durations | Phases | EqualOutput | TaskSwap
 
 function quantityLabel(value: string, unit: string) {
   const number = q(value)
@@ -279,7 +287,7 @@ function finishGap(props: TeachingDiagramProps, names: [string,string], keys: [s
     commonStart}
 }
 
-function switchTasks(props: TeachingDiagramProps, cookies: boolean) {
+function switchTasks(props: TeachingDiagramProps, cookies: boolean): TaskSwap | undefined {
   const size = given(props,cookies ? 'total' : 'sheets')
   const ratio = given(props,cookies ? 'ratio' : 'factor')
   if (!size || !ratio) return
@@ -287,11 +295,11 @@ function switchTasks(props: TeachingDiagramProps, cookies: boolean) {
   const second = cookies ? tr('Медведь','Bear') : tr('Ира','Ira')
   const equalPart = cookies ? tr('½ банки варенья','½ jar of jam') : tr('½ ленты','½ the ribbon')
   const counted = cookies ? tr('Печенье','Cookies') : tr('Карточки','Cards')
-  return phases(tr('Обмен заданиями','Swapping tasks'),tr('Обмен','Swap'),[
-    {label:first,before:equalPart,after:counted},
-    {label:second,before:counted,after:equalPart},
-  ],[tr('Всего: {{0}} · {{1}}','{{0}} in total · {{1}}',counted,size),
-    tr('Темп на каждом задании, {{0}} : {{1}} = {{2}} : 1','Rates on each task, {{0}} : {{1}} = {{2}} : 1',second,first,ratio)])
+  return {kind:'task-swap',title:tr('Обмен заданиями','Swapping tasks'),stages:[
+    {label:tr('До обмена','Before the swap'),assignments:[{actor:first,task:equalPart},{actor:second,task:counted}]},
+    {label:tr('После обмена','After the swap'),assignments:[{actor:first,task:counted},{actor:second,task:equalPart}]},
+  ],notes:[tr('Всего: {{0}} · {{1}}','{{0}} in total · {{1}}',counted,size),
+    tr('Темп на каждом задании, {{0}} : {{1}} = {{2}} : 1','Rates on each task, {{0}} : {{1}} = {{2}} : 1',second,first,ratio)]}
 }
 
 function matchingSizes(props: TeachingDiagramProps) {

@@ -160,14 +160,39 @@ describe('print teaching diagrams for work', () => {
     }
   })
 
-  it('keeps the team that receives workers and the two task assignments explicit', () => {
+  it.each(['exercise-bear-cookies','work-simultaneous-swap'])(
+    'shows the two stages of %s as separate assignment tables', async id => {
+      const result = await runVariants(source(id),{kind:'search',count:4})
+      expect(result.added,result.message).toHaveLength(4)
+      for (const entry of result.added) {
+        for (const language of ['ru','en'] as const) {
+          const doc = {lesson:entry.lesson,statement:entry.verifiedStatement}
+          const html = render(doc,language,entry.verifiedCatalogId)
+          const words = language === 'ru'
+            ? {before:'До обмена',after:'После обмена',masha:'Маша',bear:'Медведь',jam:'½ банки варенья',cookies:'Печенье',lena:'Лена',ira:'Ира',ribbon:'½ ленты',cards:'Карточки'}
+            : {before:'Before the swap',after:'After the swap',masha:'Masha',bear:'Bear',jam:'½ jar of jam',cookies:'Cookies',lena:'Lena',ira:'Ira',ribbon:'½ the ribbon',cards:'Cards'}
+          const cookies = id === 'exercise-bear-cookies'
+          const [first,second,half,total] = cookies
+            ? [words.masha,words.bear,words.jam,words.cookies]
+            : [words.lena,words.ira,words.ribbon,words.cards]
+          const row = (actor:string,task:string) => '<tr><th scope="row">' + actor + '</th><td>' + task + '</td></tr>'
+          expect(html).toContain('<caption>' + words.before + '</caption><tbody>' + row(first,half) + row(second,total))
+          expect(html).toContain('<caption>' + words.after + '</caption><tbody>' + row(first,total) + row(second,half))
+          expect(html).not.toContain('work-teaching__timeline')
+          if (cookies) withAppLocale(language,() => {
+            const ratio = resolveStatementQuantity(entry.lesson,{param:'ratio'},'1').text
+            expect(resolveStatement(doc).text).toContain(ratio + ' : 1')
+          })
+        }
+      }
+    },
+  )
+
+  it('identifies the team that receives workers and the remaining work before the trials', () => {
     const transfer = render(source('exercise-team-transfer'),'ru')
     expect(transfer).toContain('Бригада 2 → бригада 1')
     expect(transfer).toContain('+ 8 чел.')
     expect(transfer).toContain('− 8 чел.')
-    const swap = render(source('work-simultaneous-swap'),'en')
-    expect(swap).toContain('Swapping tasks')
-    expect(swap.match(/½ the ribbon/gu)).toHaveLength(2)
     const remaining = render(source('work-compared-machinists'),'ru')
     expect(remaining).toContain('Готово 12 шт. + остаток = партия 96 шт.')
     expect(remaining).toContain('Вклад за 20 мин')

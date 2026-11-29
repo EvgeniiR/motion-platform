@@ -116,6 +116,15 @@ function EqualOutputTable({runs,jointTime,contributionLabel,total,language}: Equ
   </table>
 }
 
+function SwapAssignments({stages}: Extract<WorkTeachingModel,{kind:'task-swap'}>) {
+  return <div className="work-teaching__swap">
+    {stages.map(({label,assignments}) => <table key={label}>
+      <caption>{label}</caption>
+      <tbody>{assignments.map(({actor,task}) => <tr key={actor}><th scope="row">{actor}</th><td>{task}</td></tr>)}</tbody>
+    </table>)}
+  </div>
+}
+
 export function WorkTeachingDiagram(props: TeachingDiagramProps): ReactElement | null {
   const diagram = withAppLocale(props.language, () => workTeachingModel(props))
   if (!diagram) return null
@@ -127,6 +136,7 @@ export function WorkTeachingDiagram(props: TeachingDiagramProps): ReactElement |
     {diagram.kind === 'durations' && <DurationComparison {...diagram} language={props.language}/>}
     {diagram.kind === 'phases' && <PhaseTimeline {...diagram}/>}
     {diagram.kind === 'equal-output' && <EqualOutputTable {...diagram} language={props.language}/>}
+    {diagram.kind === 'task-swap' && <SwapAssignments {...diagram}/>}
     {diagram.notes?.map((line,i) => <p className="work-teaching__note" key={i}>{line}</p>)}
   </figure>
 }
