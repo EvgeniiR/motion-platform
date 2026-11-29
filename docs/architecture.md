@@ -549,7 +549,8 @@ hidden, the teacher can explicitly open a sample simulation. Sample values that 
 stated facts produce a warning next to the scene.
 
 The train model treats the measured position `x` as the geometric right endpoint of a rigid
-segment `[x−length, x]`, independently of travel direction. A left-end observation supplies
+segment `[x−length, x]`, independently of travel direction. In the linear scene the locomotive
+faces the direction of travel while both projection guides stay at the geometric endpoints. A left-end observation supplies
 the second geometric quantity to the graph, table and premise solver. It can determine an
 unknown length when the right end is known at that time. `src/solver/trainPassage.ts` chooses
 the leading and trailing endpoints from the direction of a complete traversal. Its proof
@@ -557,7 +558,11 @@ includes stops and measures elapsed minutes from entry contact to exit clearance
 table can seek to a proved time when the current scene represents it on its visible scale.
 For timed passes, `src/solver/railPassageProof.ts` matches distance equalities to the actual
 train lengths, signed rates and route geometry. It eliminates the shared train length when
-comparing two sections and adds both train lengths for full clearance. Equal-distance rail
+comparing two sections and adds both train lengths for full clearance. A timed pass offers
+start and clearance cues when the initial geometry places the relevant ends at contact.
+For two trains this means the right end of the train with the higher signed velocity touches the left
+end of the other segment.
+A fixed section uses landmarks for the front at entry and the rear at clearance. Equal-distance rail
 trips use their departure times and recorded arrivals to distinguish a delayed start from
 a difference in journey duration. These derivations run after the general solver checks the givens.
 

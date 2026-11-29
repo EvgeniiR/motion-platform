@@ -107,7 +107,8 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
   const hullGap = state.waterMotion === 'moored' ? 55 : 38;
   const labelGap = !schematic && (vessel || state.waterMotion) ? hullGap : 29;
   const hitRadius = vessel && !schematic ? 36 : 24;
-  const endGap = hasLength && actor.glyph === 'train' ? 6 : undefined;
+  const measuredTrain = hasLength && actor.glyph === 'train';
+  const endGap = measuredTrain ? 6 : undefined;
   const labelX = travellerLabelLeft(at, span, labelGap, labelWidth, width, guides, endGap) - at;
   return <g style={{color:schematic ? seriesColor(actor.color) : actor.color}} data-scene-actor={actor.id}>
     <g transform={`translate(${at})`} fill="currentColor">
@@ -123,7 +124,10 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
       {hasLength ? <>
         {actor.glyph === 'boat' && !schematic ? <g transform={`translate(${-span/2}) scale(${span/78} .72)`}>
           <Figure glyph="boat" vessel={vessel ?? 'barge'} touring={false}/>
-        </g> : actor.glyph === 'train' && !schematic ? <g transform={`translate(${-span})`}><TrainBody width={span}/></g> : <path d={`M${-span} 0H0`} stroke="currentColor" strokeWidth={schematic ? 7 : 6}/>}
+        </g> : measuredTrain && !schematic ? <g data-train-heading={heading} transform={heading < 0 ? 'scale(-1 1)' : `translate(${-span})`}><TrainBody width={span}/></g> : <path d={`M${-span} 0H0`} stroke="currentColor" strokeWidth={schematic ? 7 : 6}/>}
+        {measuredTrain && schematic && heading !== 0 && <path data-train-heading={heading}
+          transform={`translate(${heading < 0 ? -span : 0}) scale(${heading} 1)`}
+          d="M-8 -6L0 0L-8 6" fill="none" stroke="currentColor" strokeWidth="2.5"/>}
         <path d={`M${-span} -4v9M0 -4v9`} stroke="currentColor" strokeWidth={schematic ? 3 : 2}/>
       </> : schematic ? <g fill="currentColor" stroke="var(--plate-paper, #fff9e8)" strokeWidth="1.5"><ActorMark radius={7*labelScale} index={index}/></g> : <>
         <ellipse cy="1" rx="23" ry="2.3" fill="#53634e" opacity=".18"/>

@@ -1,4 +1,4 @@
-import type { Actor, Environment, Glyph, Lesson, Parameter, Scalar } from '../../domain/model'
+import type { Actor, Environment, Glyph, Landmark, Lesson, Parameter, Scalar } from '../../domain/model'
 import { resolveQuantity } from '../../domain/units'
 import { actor, stage, time } from '../taskbook/builder'
 import type { MathTopicId } from '../catalogTopics'
@@ -63,6 +63,7 @@ export interface Model {
   extent: string
   duration: string
   current?: string
+  landmarks?: {id: string; name: Pair; at: string; appearance?: Landmark['appearance']}[]
   runs: Run[]
   separateStocks?: boolean
   statementEvidence?: 'speed-profile-graph'
@@ -163,11 +164,15 @@ export function buildExercise(model: Model, entry: Entry): Exercise {
     if (run.separate) participant.trialId = run.name[0]
     return participant
   })
+  const landmarks = (model.landmarks ?? []).map(({id, name:[label,english], at, appearance}): Landmark => {
+    labels[label] = english
+    return {id,label,at:read(at),appearance}
+  })
   const lesson: Lesson = {id:entry.id,title:entry.title[0],parameters,
     question:{kind:'parameter',paramId:'x'},
     relations:model.equations.map(([left,right,unit],i) => ({id:'equation-'+(i+1),left:read(left),right:read(right),unit})),
     scene:{environment:model.environment,unit:model.unit,period:model.period ?? 'hour',
-      extent:read(model.extent),duration:resolveQuantity(read(model.duration),parameters,'min').toString(),actors,landmarks:[],
+      extent:read(model.extent),duration:resolveQuantity(read(model.duration),parameters,'min').toString(),actors,landmarks,
       ...(model.current && {current:read(model.current)}),
       ...(['tank','work'].includes(model.environment) && {initialStock:'0'}),
       ...(model.separateStocks && {independentStocks:true})}}

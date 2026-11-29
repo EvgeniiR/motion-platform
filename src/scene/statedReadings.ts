@@ -121,12 +121,26 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
   const sourceQuantities = relative ? lesson.parameters.filter(p => p.given).map(p => p.label + ' · ' + quantity({param:p.id},p.unit)) : []
   const current = quantity(scene.current ?? '0', units.rate)
   const hasCurrent = scene.environment === 'river' && scene.actors.some(actor => known(riverCurrent(scene, actor), units.rate) !== '0')
+  function trainRate(value: Scalar) {
+    const negative = typeof value === 'object' && 'op' in value && value.op === 'sub' && value.left === '0'
+    const magnitude = negative ? value.right : value
+    if (typeof magnitude !== 'object' || !('param' in magnitude)) return
+    const parameter = lesson.parameters.find(p => p.id === magnitude.param)
+    if (!parameter?.given) return
+    const speed = statedQuantity(lesson,magnitude,parameter.unit)
+    if (!speed) return
+    const direction = speed.cmp(0) * (negative ? -1 : 1)
+    return [direction < 0 ? '←' : direction > 0 ? '→' : '', quantityReading(speed.abs(),displayUnit(parameter.unit))].filter(Boolean).join(' ')
+  }
   const actors = scene.actors.map(actor => {
+    const measuredTrain = isMeasuredTrain(scene.environment,actor)
+    const length = measuredTrain && known(actor.length,units.quantity) !== undefined ? quantity(actor.length,units.quantity) : undefined
     const initial = quantity(actor.initial, units.quantity)
     const commands = actor.stages.map(stage => ({
       stage,
       start: simulation.events.find(event => event.stageId === stage.id)?.time,
       rate: stage.graph || calculatedRates.has(stage.id) ? undefined : quantity(stage.rate, units.rate),
+      trainRate: measuredTrain && !stage.graph && !calculatedRates.has(stage.id) ? trainRate(stage.rate) : undefined,
     })).reverse()
     return {
       id: actor.id,
@@ -136,7 +150,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
           : commands.find(command => command.stage.id === repeated)
         const position = pointValues.get(key({kind:'position', actorId:actor.id}, time.toString())) ?? (time.cmp(0) === 0 ? initial : undefined)
         return {
-          position,
+          position, length, trainRate:active?.trainRate,
           current: quantity(riverCurrent(scene, actor), units.rate),
           commandedRate: repeated === null ? quantity('0',units.rate) : active?.rate,
           rateFromGraph: !!active?.stage.graph,

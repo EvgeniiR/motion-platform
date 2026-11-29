@@ -7,8 +7,9 @@ import { exact } from '../timeline/labels';
 import type { ProofMoment } from '../solver/evidence';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isAccumulation, isCyclic, type Environment, type Lesson } from '../domain/model';
+import { isMeasuredTrain } from '../domain/train';
 import type { Frame, Simulation } from '../domain/simulation';
-import { displayUnit, sceneUnits } from '../domain/units';
+import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units';
 import { velocitySceneUnits } from '../domain/velocityScene';
 import { q } from '../domain/rational';
 import { RoundReadings } from './RoundReadings';
@@ -149,12 +150,17 @@ function SceneDisplay(props: SceneViewProps) {
         const value = props.playing ? '' : formatPosition(position,unit);
         const amount = env==='tank' ? (state.rate.cmp(0)===0 ? tr('кран закрыт', 'valve closed') : tr('кран открыт', 'valve open')) : value;
         const given = props.givens?.actor(actor.id,frame.time);
+        const measuredTrain = isMeasuredTrain(env,actor);
+        const length = !measuredTrain ? undefined : props.givens ? given?.length
+          : quantityReading(resolveQuantity(actor.length,lesson.parameters,lesson.scene.unit),unit);
         const rate = props.givens
-          ? given?.rateFromGraph ? tr('Скорость по графику', 'Velocity from graph') : [given?.commandedRate, props.givens.hasCurrent && given?.waterRate && tr('отн. воды', 'relative to water')].filter(Boolean).join(' ')
+          ? given?.rateFromGraph ? tr('Скорость по графику', 'Velocity from graph') : [given?.trainRate ?? given?.commandedRate, props.givens.hasCurrent && given?.waterRate && tr('отн. воды', 'relative to water')].filter(Boolean).join(' ')
           : stock ? quantityReading(state.rate,rateUnit)
             : [state.rate.cmp(0) < 0 ? '←' : state.rate.cmp(0) > 0 ? '→' : '', quantityReading(state.rate.abs(),rateUnit)].filter(Boolean).join(' ');
         const reading = props.givens && env !== 'tank' ? given?.position : amount;
-        const label = [(!props.playing || env === 'tank') && reading, rate].filter(Boolean).join(' · ');
+        const coordinate = reading && measuredTrain ? tr('Правый конец {{0}}', 'Right end {{0}}', reading) : reading;
+        const label = [(!props.playing || env === 'tank') && coordinate,
+          length && tr('Длина {{0}}', 'Length {{0}}', length), rate].filter(Boolean).join(' · ');
         const content = <>
           <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:seriesColor(actor.color)}} aria-hidden="true"/>
           <span className="mp-scene-name">{actor.name}</span>
