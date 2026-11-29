@@ -36,6 +36,24 @@ describe('classroom journey narratives', () => {
     expect(generateStatement(lesson)).toContain('Нина')
   })
 
+  it('preserves a saved speed question without requesting acceleration units after a unit edit', () => {
+    const lesson = example('road-graph-cyclist')
+    lesson.question = {kind:'graphSpeed',actorId:'rider',stageId:'back'}
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      const unitPrompt = locale === 'ru' ? 'Ответ дайте в' : 'Give your answer in'
+      lesson.scene.unit = 'km'
+      expect(generateStatementQuestion(lesson)).toContain(unitPrompt)
+      lesson.scene.unit = 'km/h'
+      const question = generateStatementQuestion(lesson)
+      expect(question).toContain(locale === 'ru' ? 'скорость на участке' : 'speed from')
+      expect(question).not.toContain(unitPrompt)
+      expect(generateStatement(lesson)).not.toContain(locale === 'ru' ? 'движение прекращается' : 'then stops')
+      lesson.scene.landmarks.push({id:'mark',at:'2',label:'X'})
+      expect(generateStatementQuestion(lesson)).not.toContain(unitPrompt)
+      lesson.scene.landmarks.pop()
+    })
+  })
+
   it('retains other observations when a special lake story no longer applies', () => {
     const lesson = example('lake-crossing')
     lesson.observations!.push({id:'s', minutes:'40', value:'8',quantity:{kind:'distance',actorId:'boat'}})

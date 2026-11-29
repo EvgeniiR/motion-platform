@@ -17,6 +17,7 @@ import {
 import { isMeasuredTrain } from '../domain/train'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sameGivenQuantity, sceneUnits } from '../domain/units'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { graphRunEnd, isUndisclosedDescription, resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementForm, type StatementNode } from './statementNodes'
 
 import { encounterStory } from './encounterStory'
@@ -882,9 +883,10 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
             amount(stage.start.minutes, units.time), amount(stage.graph.endMinutes, units.time)) : ''
         const frame = scene.environment === 'river' || scene.environment === 'lake' ? tr(' относительно берега', ' relative to the bank') : ''
         return localPhrase(
-          'Чему равен модуль скорости участника {{0}}{{1}} на участке графика{{2}}? Ответ дайте в {{3}}.',
-          'What is the speed of {{0}}{{1}} on the graph segment{{2}}? Give your answer in {{3}}.',
-          name(question.actorId), frame, span, displayUnit(units.rate))
+          'Чему равен модуль скорости участника {{0}}{{1}} на участке графика{{2}}?{{3}}',
+          'What is the speed of {{0}}{{1}} on the graph segment{{2}}?{{3}}',
+          name(question.actorId), frame, span, velocitySceneUnits(scene) ? '' :
+            localPhrase(' Ответ дайте в {{0}}.', ' Give your answer in {{0}}.', displayUnit(units.rate)))
       }
       case 'position': {
         const subject = actor(question.actorId)

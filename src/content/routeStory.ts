@@ -3,6 +3,7 @@ import { conventionalClockStart } from '../domain/clock'
 import { minutesPerPeriod, parameterDomain, type Actor, type Landmark, type Stage } from '../domain/model'
 import { q } from '../domain/rational'
 import { displayUnit } from '../domain/units'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { appLocale, tr } from '../i18n/messages'
 import { graphRunEnd, isUndisclosedDescription, statementDirection } from './statementNodes'
 import { statementSubjectName } from './statementNames'
@@ -133,17 +134,20 @@ function graph(ctx: StoryContext, actor: Actor): StatementStory | undefined {
       !ctx.equals(terminal.start.minutes, listed[last].graph!.endMinutes, ctx.units.time) ||
       !startsAtZero(ctx, listed[0]) || !ctx.equals(actor.initial, listed[0].graph!.from, ctx.units.quantity)) return
   const end = ctx.amount(selected.graph.endMinutes,ctx.units.time)
-  const unit = displayUnit(ctx.units.rate)
+  const velocity = velocitySceneUnits(scene)
+  const answerUnit = velocity ? '' : say(' Ответ дайте в {{0}}.', ' Give your answer in {{0}}.', displayUnit(ctx.units.rate))
   const first = startsAtZero(ctx,selected)
   const cyclist = actor.glyph === 'cyclist' && statementSubjectName(ctx.lesson,actor) === tr('велосипедист', 'the cyclist')
-  const ask = first ? say(cyclist ? 'С какой скоростью ехал велосипедист в первые {{0}}? Ответ дайте в {{1}}.' : 'По графику определите скорость в первые {{0}}. Ответ дайте в {{1}}.',
-    cyclist ? 'How fast was the cyclist travelling in the first {{0}}? Give your answer in {{1}}.' : 'Use the graph to find the speed in the first {{0}}. Give your answer in {{1}}.', end, unit)
-    : say('По графику определите скорость на участке от {{0}} до {{1}}. Ответ дайте в {{2}}.',
-      'Use the graph to find the speed from {{0}} to {{1}}. Give your answer in {{2}}.',
-      ctx.amount(selected.start.minutes,ctx.units.time), end, unit)
+  const ask = first ? say(cyclist ? 'С какой скоростью ехал велосипедист в первые {{0}}?{{1}}' : 'По графику определите скорость в первые {{0}}.{{1}}',
+    cyclist ? 'How fast was the cyclist travelling in the first {{0}}?{{1}}' : 'Use the graph to find the speed in the first {{0}}.{{1}}', end, answerUnit)
+    : say('По графику определите скорость на участке от {{0}} до {{1}}.{{2}}',
+      'Use the graph to find the speed from {{0}} to {{1}}.{{2}}',
+      ctx.amount(selected.start.minutes,ctx.units.time), end, answerUnit)
+  const participant = ctx.bind({kind:'actor',actorId:actor.id},undefined,'indefinite')
   return {facts:[
-    say('По прямой дороге движется {{0}}. В конце показанного участка движение прекращается.',
-      'On a straight road, {{0}} travels as shown on the graph and then stops.', ctx.bind({kind:'actor',actorId:actor.id},undefined,'indefinite')),
+    velocity ? say('По прямой дороге движется {{0}}.', 'On a straight road, {{0}} travels as shown on the graph.', participant)
+      : say('По прямой дороге движется {{0}}. В конце показанного участка движение прекращается.',
+        'On a straight road, {{0}} travels as shown on the graph and then stops.', participant),
     ctx.bind({kind:'stage', actorId:actor.id, stageId:listed[0].id, field:'graph', untilStageId:terminal.id}),
   ], question:ask}
 }
