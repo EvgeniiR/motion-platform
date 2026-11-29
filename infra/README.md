@@ -1,8 +1,10 @@
 # Deployment
 
 The intended host is the existing Math Platform server in Yandex Cloud, with `mathplatform.app`
-served by the existing Caddy instance. The working application prefix is `/motion/`, with
-`/motion/api/` for private lesson data and public snapshots and the existing `/api/auth/` routes for shared sign-in. Confirm the public application prefix before publishing links that users will rely on.
+served by the existing Caddy instance. The application prefix is `/motion/`, with
+`/motion/api/` for private lesson data and public snapshots and the existing `/api/auth/` routes for shared sign-in.
+
+The [shared-host runbook](shared-host/README.md) covers the server configuration and rollout.
 
 ## Shared host routing
 
@@ -27,8 +29,29 @@ routing, and the worker leaves caches outside stereometry intact.
 A profile still controlled by the previous worker can fall back to stereometry during a failed
 Motion navigation. Deploy the updated worker with the Motion build. Open both subjects in a
 profile with the previous worker, wait for the controller to change, then check both subjects
-online and offline. If Motion adds a
-service worker, scope it to `/motion/`.
+online and offline. Motion registers its own worker at `/motion/sw.js` with scope
+`/motion/`. The slashless `/motion` redirect still requires the host.
+
+Publish `sw.js`, `precache.json`, all HTML entries and `assets/` from the same
+production build. Serve the worker as JavaScript and the manifest as JSON. Set
+`Cache-Control: no-cache` on the worker, manifest and entry documents. Hashed
+assets can be immutable. Keep uncompressed file contents byte-for-byte intact
+for integrity verification. Publish the release atomically and retain outgoing
+hashed assets for pages loaded before service worker installation.
+
+Build the release from the stable revision with `npm ci` and `VITE_MOTION_CLOUD=true npm run build`
+when the host exposes both account APIs. Keep the revision, build settings and previous distribution
+with the release. Rolling back the static application means restoring the complete previous build.
+The browser's update protocol applies the same integrity and activation checks in either direction.
+Keep the database and its migration journal in place across application rollbacks.
+
+Each Motion worker owns the cache named `motion-release:/motion/:<digest>`, where the digest
+identifies its manifest and worker implementation. Manifest entries carry the path and SHA-256
+integrity of each public file. Inspect the Motion registration and this cache in browser
+developer tools to identify the installed version. A waiting version takes control after the
+old Motion tabs close. Cold starts with a saved release work during an outage or server error.
+Public copy and task links still need their API responses. Keep both `/motion/api/*` and
+`/api/auth/*` on their original routes, including their error statuses.
 
 Treat both apps as part of the same browser trust boundary. Use app-specific browser storage names
 for drafts, saved lessons and device settings.
@@ -79,5 +102,8 @@ configured OAuth provider across success, cancellation and error.
 - With one account, save a draft in each app and reopen both. Check the return from sign-in and
   recovery for each subject, along with links that were issued before motion launched.
 - Check both apps in a fresh browser profile and in one with stereometry already installed. Verify
-  stereometry's offline behavior and give an offline visit to `/motion/` the expected outcome for
-  motion without redirecting it to stereometry.
+  stereometry's offline behavior. After visiting Motion online, wait for its own worker to
+  activate, disconnect and reopen `/motion/` and a built-in lesson link in a new tab.
+  Exercise the local library and variants. Confirm a shared copy reports the unavailable
+  service and unrelated assets and API paths still use the network. On upgrade, keep one
+  old Motion tab open, close all Motion tabs, then reopen and verify the installed release.

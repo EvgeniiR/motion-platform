@@ -39,6 +39,10 @@ to make cards with the generated text while preserving the original lesson. The 
 private lesson when you save it or download its file. An edit to the source can make the set
 require recalculation. Public copies carry the source problem only.
 
+After one online visit completes the offline download, the production app reopens at `/motion/`
+without a connection. Built-in lesson links, device saves, the solver and problem variants
+work offline. Account saves, shared copies and the public taskbook require a connection.
+
 The app keeps a current draft and named versions in the browser. Personal lesson files can carry
 the editable scene and notebook to another device. Built-in problems cover route arrivals, path
 and separation, water motion, clocks and circular encounters, train passage, changing tank flow

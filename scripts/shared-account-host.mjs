@@ -11,6 +11,7 @@ const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
   '.svg': 'image/svg+xml',
 };
 
@@ -53,6 +54,9 @@ function mountFrontend(app, outputs, buildDirectory) {
 
   app.get('/motion', (request, reply) => reply.redirect('/motion/' + request.url.slice('/motion'.length), 308));
   app.get('/motion/', (_request, reply) => serve('index.html', reply));
+  for (const name of ['sw.js', 'precache.json', ...[...files].filter(name => name.endsWith('.html'))]) {
+    app.get('/motion/' + name, (_request, reply) => serve(name, reply));
+  }
   app.get('/motion/assets/*', (request, reply) => serve('assets/' + request.params['*'], reply));
 }
 

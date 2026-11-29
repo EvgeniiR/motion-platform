@@ -811,3 +811,20 @@ stock observation belongs to a shared tank. Separate trials can be compared usin
 such as `V₁/q₁ − V₂/q₂ = Δt` with both rates positive. Simultaneous pumping into one tank continues
 to use the summed stock and its existing capacity bounds. Private document 9 and public snapshot 7
 preserve this distinction and the coordinate-only result of an encounter question.
+
+## Offline application releases
+
+The production entry registers `/motion/sw.js` with scope `/motion/`. The Vite
+plugin in `scripts/offlineRelease.ts` emits a SHA-256 integrity manifest for the
+entry documents and every runtime file under `assets/`, including the separate
+variant calculation worker. The generated worker pins that manifest by digest.
+Its install transaction fetches the plain public files without credentials and
+commits them together to a scope- and release-specific Cache Storage cache.
+An interrupted or mixed deployment leaves the previous installed release available.
+
+Controlled navigations to a known entry use its installed document, preserving the
+lesson, copy or task query in the address for the application to interpret. The
+worker never stores navigation responses, API requests or device documents.
+Browser storage continues to own drafts and device saves. The browser installs a new
+release in the background and activates it after the previous release's tabs close.
+Only retired Motion release caches in the same scope are removed.
