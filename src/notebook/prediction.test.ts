@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest'
+import { withAppLocale } from '../i18n/locale'
 import { catalog } from '../content/catalog'
 import { decodeLessonFile, encodeLessonFile } from '../library/lessonFile'
 import { decodeLessonDocument, serializeLessonDocument, type LessonDocument } from '../library/storage'
 import { createTaskSnapshot, decodeTaskSnapshot } from '../sharing/snapshot'
-import { newPrediction, predictionHeading } from './prediction'
+import { resolveScene } from '../solver/sceneInference'
+import { comparePrediction, newPrediction, predictionAxes, predictionHeading } from './prediction'
 
 it('retains prediction data in private lesson documents and omits only private predictions from public copies', async () => {
   const lesson = catalog[0]
@@ -28,4 +30,28 @@ it('retains prediction data in private lesson documents and omits only private p
   expect(publicCopy.version).toBe(1)
   expect(publicCopy.notes).toEqual([{id:'old',text:'Обычная запись'}])
   expect(() => decodeTaskSnapshot({...publicCopy,notes:serialized.notes})).toThrow()
+})
+
+it('localizes a saved prediction without rewriting its caption, axes or exact comparison', () => {
+  const lesson = catalog[0]
+  const { graph } = newPrediction({
+    quantity:{kind:'distance',actorId:lesson.scene.actors[0].id},
+    yAxis:{label:'Путь',unit:'км'}, duration:lesson.scene.duration, statedValues:[],
+  })
+  graph.caption = 'Мой график'
+  const before = structuredClone(graph)
+  const proof = resolveScene(lesson)
+  const comparison = comparePrediction(graph, lesson, proof)
+  expect(comparison?.length).toBeGreaterThan(1)
+
+  withAppLocale('en', () => {
+    expect(predictionAxes(graph, lesson)).toEqual({
+      xAxis:{label:'Time', unit:'min'}, yAxis:{label:'Distance traveled', unit:'km'},
+    })
+    expect(predictionHeading(graph, lesson)).toMatchObject({
+      label:expect.stringMatching(/^Prediction: Distance traveled · /u), caption:'Мой график',
+    })
+    expect(comparePrediction(graph, lesson, proof)).toEqual(comparison)
+    expect(graph).toEqual(before)
+  })
 })

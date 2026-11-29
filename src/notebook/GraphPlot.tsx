@@ -1,5 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
-import { useDisplayLabelScale } from '../display/DisplayPreferences';
+import { tr } from '../i18n/messages';
+import { appLocale } from '../i18n/locale';
+import { useDisplayLabelScale, usePendingLanguageEdit } from '../display/DisplayPreferences';
 import { q, Rational } from '../domain/rational';
 import { chartScale, decimalMagnitude } from '../timeline/chart';
 import { exact } from '../timeline/labels';
@@ -33,13 +35,16 @@ function scale(value: Rational, domain: Bounds, from: number, to: number): numbe
   return from + fraction.toNumber() * (to - from);
 }
 
-const mantissa = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const mantissas = {
+  ru: new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }),
+  en: new Intl.NumberFormat('en', { maximumFractionDigits: 2 }),
+};
 
 function tickLabel(value: Rational): string {
   const text = exact(value);
   if (text.length <= 8) return text;
   const { power, exponent } = decimalMagnitude(value);
-  return mantissa.format(value.div(power).toNumber()) + 'e' + exponent;
+  return mantissas[appLocale()].format(value.div(power).toNumber()) + 'e' + exponent;
 }
 
 function labelWidth(text: string, fontSize: number) {
@@ -75,8 +80,9 @@ interface Gesture {
   existing: boolean;
 }
 
-export default function GraphPlot({graph, label, onDraw, onPick, selected, comparison}: {
+export default function GraphPlot({graph, axes = graph, label, onDraw, onPick, selected, comparison}: {
   graph: NotebookGraph;
+  axes?: Pick<NotebookGraph, 'xAxis' | 'yAxis'>;
   label?: string;
   onDraw?: (point:GraphPoint) => void;
   onPick?: (id:string) => void;
@@ -88,6 +94,7 @@ export default function GraphPlot({graph, label, onDraw, onPick, selected, compa
   const svg = useRef<SVGSVGElement>(null);
   const [measuredWidth, setMeasuredWidth] = useState(400);
   const [gesture, setGesture] = useState<Gesture>();
+  usePendingLanguageEdit(gesture !== undefined);
   const activeGesture = useRef<Gesture>(undefined);
   function preview(next?: Gesture) {
     activeGesture.current = next;
@@ -127,7 +134,7 @@ export default function GraphPlot({graph, label, onDraw, onPick, selected, compa
   }, [hasPlot, interactive]);
 
   if (!hasPlot) {
-    return <p className="notebook-hint">Введите координаты точки. Дробь можно записать как 7/3.</p>;
+    return <p className="notebook-hint">{tr('Введите координаты точки. Дробь можно записать как 7/3.', 'Enter the point coordinates. You can enter a fraction such as 7/3.')}</p>;
   }
 
   const xValues = complete.map(({xExact}) => xExact).concat((comparison ?? []).map(point => q(point.x)));
@@ -158,8 +165,10 @@ export default function GraphPlot({graph, label, onDraw, onPick, selected, compa
     const command = index > 0 && linePoints[index - 1] ? 'L' : 'M';
     return `${command}${cx(point.xExact)},${cy(point.yExact)}`;
   }).join(' ');
-  const xLabel = axisLabel(graph.xAxis, 'x');
-  const yLabel = axisLabel(graph.yAxis, 'y');
+  const {xAxis, yAxis} = axes;
+  const xLabel = axisLabel(xAxis, 'x');
+  const yLabel = axisLabel(yAxis, 'y');
+  const modelLabel = tr('Модель по условию', 'Model from the givens');
   const readings = (points:readonly GraphPoint[]) => points.map(({x,y}) => `(${x}; ${y})`).join(', ');
 
   function location(event: PointerEvent<SVGSVGElement>) {
@@ -209,8 +218,8 @@ export default function GraphPlot({graph, label, onDraw, onPick, selected, compa
         className={onDraw ? 'notebook-draw-plot' : undefined} onPointerDown={startDraw} onPointerMove={moveDraw}
         onPointerUp={event => finishDraw(event,true)} onPointerCancel={event => finishDraw(event,false)}
         onLostPointerCapture={event => finishDraw(event,false)}>
-        <title id={labelId}>{label ?? (graph.caption || 'График по точкам')}</title>
-        <desc>{`${xLabel}. ${yLabel}. ${readings(complete)}${comparison ? '. Модель по условию: ' + readings(comparison) : ''}`}</desc>
+        <title id={labelId}>{label ?? (graph.caption || tr('График по точкам', 'Graph of points'))}</title>
+        <desc>{`${xLabel}. ${yLabel}. ${readings(complete)}${comparison ? '. ' + modelLabel + ': ' + readings(comparison) : ''}`}</desc>
         <rect className="notebook-plot-paper" x={left} y={top} width={right - left} height={plotHeight} />
         {xDomain.ticks.map((tick, index) => (
           <g key={tick.toString()} data-x-tick={tick.toString()}>
@@ -230,11 +239,11 @@ export default function GraphPlot({graph, label, onDraw, onPick, selected, compa
         <line className="notebook-plot-axis" x1={left} x2={right} y1={yZero} y2={yZero} />
         <text x={right + 7} y={yZero} dominantBaseline="middle">x</text>
         <text x={xZero} y={top - 7} textAnchor="middle">y</text>
-        {comparison && <g className="notebook-comparison-line" aria-label="Модель по условию">
+        {comparison && <g className="notebook-comparison-line" aria-label={modelLabel}>
           <desc>{comparison.map(({x,y}) => `(${x}; ${y})`).join(', ')}</desc>
           <path d={comparison.map(({x,y},index) => `${index ? 'L' : 'M'}${cx(q(x))},${cy(q(y))}`).join(' ')} />
           {comparison.map(({id,x,y}) => <circle key={id} cx={cx(q(x))} cy={cy(q(y))} r={8 * labelScale}>
-            <title>Модель: ({x}; {y})</title>
+            <title>{tr('Модель: ({{0}}; {{1}})', 'Model: ({{0}}, {{1}})', x, y)}</title>
           </circle>)}
         </g>}
         {graph.connect && <path className="notebook-plot-line" d={path} />}
@@ -245,12 +254,12 @@ export default function GraphPlot({graph, label, onDraw, onPick, selected, compa
           </circle>
         ))}
       </svg>
-      {(graph.xAxis.label || graph.xAxis.unit || graph.yAxis.label || graph.yAxis.unit) && (
+      {(xAxis.label || xAxis.unit || yAxis.label || yAxis.unit) && (
         <figcaption>
-          {(graph.xAxis.label || graph.xAxis.unit) && <span>x — {xLabel}</span>}
-          {(graph.yAxis.label || graph.yAxis.unit) && <span>y — {yLabel}</span>}
-          {comparison && <><span className="notebook-prediction-key">━ Прогноз</span>
-            <span className="notebook-model-key">┅ Модель по условию</span></>}
+          {(xAxis.label || xAxis.unit) && <span>x — {xLabel}</span>}
+          {(yAxis.label || yAxis.unit) && <span>y — {yLabel}</span>}
+          {comparison && <><span className="notebook-prediction-key">━ {tr('Прогноз', 'Prediction')}</span>
+            <span className="notebook-model-key">┅ {modelLabel}</span></>}
         </figcaption>
       )}
     </figure>
