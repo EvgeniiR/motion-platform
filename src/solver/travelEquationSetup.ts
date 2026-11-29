@@ -376,4 +376,3 @@ export function travelEquationSetup(p: Problem, relation: Relation, target?: str
     if (choice) return choice
   }
 }
-

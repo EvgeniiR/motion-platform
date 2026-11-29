@@ -73,4 +73,3 @@ describe('deriving an equation from its physical premises', () => {
     expect(doc).toEqual(saved)
   })
 })
-
