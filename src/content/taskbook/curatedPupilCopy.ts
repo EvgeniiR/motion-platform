@@ -3,6 +3,7 @@ type PupilWording = Readonly<Partial<Record<string, {
   title?: string
   statementTemplate?: string
   parameterLabels?: Readonly<Record<string, string>>
+  actorNames?: Readonly<Record<string, string>>
 }>>>
 
 export const curatedPupilCopyRussian: PupilWording = {
@@ -103,6 +104,40 @@ export const curatedPupilCopyRussian: PupilWording = {
   },
   "fipi-mr2026-profile-10.8": {
     "statementTemplate": "От верхней пристани вниз по реке поплыл плот. Скорость течения — {current}. Через {delay} с той же пристани отправилась яхта. Она прошла {distance} до нижней пристани и сразу повернула обратно. На обоих участках собственная скорость яхты одинакова. Когда яхта вернулась к верхней пристани, плот находился в {raftDistance} от неё. {question}"
+  },
+  "practice-flow-orchard-pumps": {
+    "actorNames": {
+      "pipe-1": "Первый насос",
+      "pipe-2": "Второй насос",
+      "pipe-3": "Третий насос"
+    },
+    "parameterLabels": {
+      "timeA": "Время работы первого насоса отдельно",
+      "timeB": "Время работы второго насоса отдельно",
+      "timeC": "Время работы третьего насоса отдельно"
+    }
+  },
+  "practice-flow-rock-pool": {
+    "actorNames": {
+      "pipe-1": "Первый насос",
+      "pipe-2": "Второй насос",
+      "pipe-3": "Третий насос"
+    },
+    "parameterLabels": {
+      "timeA": "Время работы первого насоса отдельно",
+      "timeB": "Время работы второго насоса отдельно",
+      "timeC": "Время работы третьего насоса отдельно"
+    }
+  },
+  "practice-flow-calibrated-pumps": {
+    "actorNames": {
+      "pipe-1": "Первый насос",
+      "pipe-2": "Второй насос"
+    },
+    "parameterLabels": {
+      "timeA": "Время работы первого насоса отдельно",
+      "timeB": "Время работы второго насоса отдельно"
+    }
   }
 }
 
@@ -176,7 +211,17 @@ export const curatedPupilCopyEnglish: PupilWording = {
     "statementTemplate": "A wash station compares two pipes that supply water at constant rates. The first fills an empty tank of {firstVolume}. The second fills its own empty tank of {secondVolume}. The second pipe’s flow rate is {rateGap} higher and it takes {timeGap} less time to fill its tank. {question}"
   },
   "practice-flow-orchard-pumps": {
-    "statementTemplate": "A cistern needs {volume} of water for irrigation. Tested separately, the first pump supplies that volume in {timeA}, the second in {timeB} and the third in {timeC}. Each pump supplies water at a constant rate. All three now start together. {question}"
+    "statementTemplate": "A cistern needs {volume} of water for irrigation. Tested separately, the first pump supplies that volume in {timeA}, the second in {timeB} and the third in {timeC}. Each pump supplies water at a constant rate. All three now start together. {question}",
+    "actorNames": {
+      "pipe-1": "Pump 1",
+      "pipe-2": "Pump 2",
+      "pipe-3": "Pump 3"
+    },
+    "parameterLabels": {
+      "timeA": "Time for the first pump alone",
+      "timeB": "Time for the second pump alone",
+      "timeC": "Time for the third pump alone"
+    }
   },
   "practice-flow-paired-pump-tests": {
     "statementTemplate": "Each of three pipes has a constant flow rate. Every trial uses the same volume of water, {volume}. The first and second pipes take {timeAB} to supply this volume together. The first and third take {timeAC}, and the second and third take {timeBC}. Now all three pipes are opened together. {question}"
@@ -213,5 +258,27 @@ export const curatedPupilCopyEnglish: PupilWording = {
   },
   "fipi-mr2026-profile-10.8": {
     "statementTemplate": "A raft leaves the upstream dock and drifts downstream. The current speed is {current}. A yacht leaves the same dock {delay} later, travels {distance} to the downstream dock and turns back immediately. Its speed in still water is the same on both legs. When the yacht returns to the upstream dock, the raft is {raftDistance} from that dock. {question}"
+  },
+  "practice-flow-rock-pool": {
+    "actorNames": {
+      "pipe-1": "Pump 1",
+      "pipe-2": "Pump 2",
+      "pipe-3": "Pump 3"
+    },
+    "parameterLabels": {
+      "timeA": "Time for the first pump alone",
+      "timeB": "Time for the second pump alone",
+      "timeC": "Time for the third pump alone"
+    }
+  },
+  "practice-flow-calibrated-pumps": {
+    "actorNames": {
+      "pipe-1": "Pump 1",
+      "pipe-2": "Pump 2"
+    },
+    "parameterLabels": {
+      "timeA": "Time for the first pump alone",
+      "timeB": "Time for the second pump alone"
+    }
   }
 }
