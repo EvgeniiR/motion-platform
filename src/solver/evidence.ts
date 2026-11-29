@@ -61,6 +61,8 @@ interface MeetingProof {
   rateUnit: string
   period: 1 | 60
   after: string
+  /** Calculation of a departure or turn tied to another event in the problem. */
+  stageReasons?: string[]
   series: [ProofSeries, ProofSeries]
   /** Optional next point on the proved lines, used only to draw past an intersection. */
   continuation?: {minutes: string; values: [string, string]}
@@ -82,7 +84,7 @@ export interface TrainEvidence {
   entryLevel: string
   exitLevel: string
   /** The geometric right endpoint and its signed velocity at each change through clearance. */
-  segments: { minutes: string; right: string; perMinute: string }[]
+  segments: { minutes: string; right: string; perMinute: string; speedReading?: string }[]
   origin: 'scene' | 'entry'
   entry: string
   exit: string

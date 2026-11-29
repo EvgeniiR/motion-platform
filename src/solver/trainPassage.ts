@@ -5,7 +5,8 @@ import { q, type Rational } from '../domain/rational'
 import { Contradiction, format, reader, unitName, type Linear, type Problem, type Solution, type Step } from './facts'
 import type { Premises } from './intervals'
 import type { TrainEvidence } from './evidence'
-import { trainTimingSteps } from './trainTimingSteps'
+import { sceneUnits } from '../domain/units'
+import { trainMeasurement, trainTimingSteps } from './trainTimingSteps'
 
 type Passage = Extract<Question, {kind:'trainPassage'}>
 type Direction = 1 | -1
@@ -78,8 +79,11 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
     const rate = motion.rate.exact().div(proof.period)
     const base = origin === 'entry' ? motion.position.minus(mark) : motion.position
     const position = base.exact()
-    if (segments.at(-1)?.perMinute !== rate.toString())
-      segments.push({minutes:interval.start.toString(), right:position.toString(), perMinute:rate.toString()})
+    if (segments.at(-1)?.perMinute !== rate.toString()) {
+      const stage = motion.actor.stages[motion.next-1]
+      const speedReading = trainMeasurement(problem,stage?.rate,sceneUnits(problem.scene).rate,rate.abs(),problem.scene.unit+'/min')
+      segments.push({minutes:interval.start.toString(), right:position.toString(), perMinute:rate.toString(), speedReading})
+    }
     if (interval.end && interval.end.cmp(entry) <= 0) continue
     const from = interval.start.cmp(entry) < 0 ? entry : interval.start
     const to = interval.end && interval.end.cmp(exit) < 0 ? interval.end : exit

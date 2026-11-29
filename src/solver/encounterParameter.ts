@@ -132,9 +132,9 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
         format(legs[event.timed.from].start), format(event.timed.elapsed.constant), format(end)),
     },{
       title:tr('Находим общую точку', 'Locate the shared point'),
-      body:tr('По данным о движении строим линию участника «{{0}}». На вертикали встречи вычисляем её координату. {{1}} {{2}}. Обе линии проходят через эту точку.',
-        'Use the motion data to draw the line for {{0}}. Calculate its position at the meeting time. {{1}} {{2}}. Both lines pass through that point.',
-        actorProseName(source.actor), intervalCalculation(number(source.initial), source.rate, end.sub(source.start), period, problem) + ' = ' + format(ordinate), unit),
+      body:tr('{{0}} отправляется в {{1}} мин с отметки {{2}} {{3}} со скоростью {{4}} {{5}}. Найдём координату в момент встречи: {{6}} {{3}}. Соединяем эту точку с точкой старта. Вторая линия движения проходит через ту же точку встречи.',
+        '{{0}} leaves at {{1}} min from {{2}} {{3}}, travelling at {{4}} {{5}}. Calculate the position at the meeting time: {{6}} {{3}}. Join this point to the starting point. The second line must pass through that same meeting point.',
+        actorProseName(source.actor,'start'),format(source.start),format(source.initial),unit,format(source.rate.exact().abs()),unitName(units.rate),intervalCalculation(number(source.initial),source.rate,end.sub(source.start),period,problem)+' = '+format(ordinate)),
     },{
       title:tr('Читаем скорость по наклону', 'Read the speed from the slope'),
       body:tr('Соединяем точку старта «{{0}}» ({{1}} мин, {{2}} {{3}}) с точкой встречи. По горизонтали прошло {{4}} {{5}}, по вертикали координата изменилась на {{6}} {{3}}. Скорость равна {{7}} = {{8}} {{9}}.',
@@ -160,14 +160,21 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
     value = kind === 'interval' ? end.sub(legs[index].start) : coordinate
     steps.push({
       title:tr('Строим две линии движения', 'Draw the two position lines'),
-      body:indices.map(i => tr('«{{0}}» начинает движение в {{1}} мин с координаты {{2}} {{3}}. После старта изменение за минуту равно {{4}} {{3}}.',
-        '{{0}} starts at {{1}} min from position {{2}} {{3}}. After departure the position changes by {{4}} {{3}} per minute.',
-        actorProseName(legs[i].actor,'start'), format(legs[i].start), format(legs[i].initial), unit, format(slopes[i]))).join(' '),
+      body:indices.map(i => {
+        const leg = legs[i], speed = leg.rate.exact().abs()
+        const change = period.cmp(1) === 0 ? format(speed) : divisionText(speed,period)+' = '+format(slopes[i].abs())
+        const direction = slopes[i].cmp(0) < 0 ? tr('уменьшается','decreases') : tr('увеличивается','increases')
+        return tr('{{0}} отправляется в {{1}} мин с отметки {{2}} {{3}}. При скорости {{4}} {{5}} координата за минуту {{6}} на {{7}} {{3}}.',
+          '{{0}} leaves at {{1}} min from {{2}} {{3}}. At {{4}} {{5}}, the position {{6}} by {{7}} {{3}} each minute.',
+          actorProseName(leg.actor,'start'),format(leg.start),format(leg.initial),unit,format(speed),unitName(units.rate),direction,change)
+      }).join(' '),
     },{
       title:tr('Находим пересечение', 'Locate the intersection'),
-      body:tr('В {{0}} мин координаты равны {{1}} и {{2}} {{3}}. Расстояние между линиями уменьшается на {{4}} {{3}} за минуту. До пересечения остаётся {{5}} = {{6}} мин. На шкале времени это {{7}} мин.',
-        'At {{0}} min the positions are {{1}} and {{2}} {{3}}. The gap between the lines shrinks by {{4}} {{3}} per minute. They intersect after another {{5}} = {{6}} min, at {{7}} min on the time axis.',
-        format(latest),format(positions[0]),format(positions[1]),unit,format(difference.abs()),divisionText(gap.abs(),difference.abs()),format(remaining),format(end)),
+      body:indices.filter(i => legs[i].start.cmp(latest)<0).map(i => tr('Найдём координату к моменту второго старта. {{0}} {{1}}. ', 'At the later departure the first traveller has reached {{0}} {{1}}. ',
+        intervalCalculation(number(legs[i].initial),legs[i].rate,latest.sub(legs[i].start),period,problem)+' = '+format(positions[i]),unit)).join('')
+        + tr('В {{0}} мин между ними {{1}} {{2}}. За минуту расстояние уменьшается на {{3}} {{2}}. Линии пересекутся ещё через {{4}} = {{5}} мин. От начала отсчёта это {{0}} + {{5}} = {{6}} мин.',
+          'At {{0}} min they are {{1}} {{2}} apart. Their separation decreases by {{3}} {{2}} each minute. The lines intersect after another {{4}} = {{5}} min, at {{0}} + {{5}} = {{6}} min from the start.',
+          format(latest),format(gap.abs()),unit,format(difference.abs()),divisionText(gap.abs(),difference.abs()),format(remaining),format(end)),
     },kind === 'interval' ? {
       title:tr('Читаем промежуток на оси времени', 'Read the interval on the time axis'),
       body:tr('От старта участника «{{0}}» до встречи прошло {{1}} − {{2}} = {{3}} мин.',

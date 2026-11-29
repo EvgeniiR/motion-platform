@@ -37,6 +37,8 @@ test('the bridge graph times the leading and trailing ends; reversing changes wh
   await expect(page.getByRole('slider',{name:'Шкала времени'})).toHaveAttribute('aria-valuetext','1,3 мин')
   await reader.getByRole('button',{name:'Таблица',exact:true}).click()
   await expect(reader.getByRole('table',{name:'Прохождение поезда'})).toBeVisible()
+  await expect(reader.locator('.cp-evidence-reading')).toContainText('780 − 180 = 600 м')
+  await expect(reader.locator('.cp-evidence-reading')).toContainText('1,3 − 0,1 = 1,2 мин = 72 с')
 })
 
 test('the post graph includes the approach and slowdown and subtracts the entry time on a phone', async ({page}) => {
@@ -51,6 +53,12 @@ test('the post graph includes the approach and slowdown and subtracts the entry 
   const figure = reader.locator('.cp-evidence-figure')
   expect(await figure.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   if (process.env.MOTION_QA_DIR) await figure.screenshot({path:process.env.MOTION_QA_DIR+'/post-graph-phone.png'})
+  await reader.getByRole('button',{name:'Таблица',exact:true}).click()
+  const calculation = reader.locator('.cp-evidence-reading')
+  await expect(calculation).toContainText('24 км/ч = 400 м/мин')
+  await expect(calculation).toContainText('200 − 120 = 80 м')
+  await expect(calculation).toContainText('0,5 + (180 − 80) ÷ 200 = 1 мин')
+  await expect(calculation).toContainText('1 − 0,45 = 0,55 мин = 33 с')
 })
 
 test('a given graph supplies the signed slope, and speed is its magnitude in the requested unit', async ({page}) => {

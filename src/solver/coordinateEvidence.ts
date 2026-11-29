@@ -89,7 +89,13 @@ export function meetingFigure(proof: Premises, question: Meeting, final: Interva
     ? {minutes:end.toString(), values:[next(first),next(second)] as [string,string]} : undefined
   const series: [ProofSeries, ProofSeries] = [line(first), line(second)]
   const common = {unit, rows, rateUnit:unitName(sceneUnits(scene).rate), period:minutesPerPeriod(scene.period), segmentStart:final.start.toString(), after:after.toString(), series, ...(continuation && {continuation})}
+  const switches = ids.flatMap(id => participant(final,id).actor.stages.flatMap(stage => {
+    const event = proof.starts.get(stage.id)
+    return event?.reason && event.time.cmp(time)<0 ? [{time:event.time, body:event.reason.body}] : []
+  }))
+  const stageReasons = [...new Set(switches.sort((a,b) => a.time.cmp(b.time)).map(event => event.body))]
+  const timing = stageReasons.length ? {stageReasons} : {}
   return question.kind === 'catch'
-    ? {...common, kind:'catch', ...(question.answerQuantity === 'position' && {answerQuantity:'position'})}
-    : {...common, kind:'meeting', ordinal:earlierMeetings.length+1}
+    ? {...common,...timing, kind:'catch', ...(question.answerQuantity === 'position' && {answerQuantity:'position'})}
+    : {...common,...timing, kind:'meeting', ordinal:earlierMeetings.length+1}
 }

@@ -4,11 +4,11 @@ import { separationMoment, type PiecewiseEvidence, type ProofMoment, type ProofR
 import { q } from '../domain/rational'
 import { exact } from '../timeline/labels'
 import { EvidencePlot } from './EvidencePlot'
-import { GraphSlopeFigure, TrainPassageGraph } from './SpecialGraphMethods'
+import { GraphSlopeFigure, TrainPassageGraph, TrainPassageReading } from './SpecialGraphMethods'
 import { EncounterParameterGraph } from './EncounterParameterGraph'
 import { PositionConstruction } from './PositionConstruction'
 import { StockFigure } from './StockFigure'
-import { MeetingFigure } from './MeetingFigure'
+import { MeetingConstruction, MeetingFigure, MeetingIntersection } from './MeetingFigure'
 import './solutionMethods.css'
 
 interface Props { result: Solution; duration: string; onSeek?: (minutes: string) => void; onReplayProof?: (moment: ProofMoment) => void }
@@ -22,10 +22,6 @@ function proofReason(reason: ProofRow['reason']) {
 const n = (value: string) => exact(q(value))
 function MeetingTable({evidence, duration, onSeek, onReplayProof}: {evidence:Extract<PiecewiseEvidence,{kind:'catch'|'meeting'}>} & Pick<Props,'duration'|'onSeek'|'onReplayProof'>) {
   const {rows,series,unit} = evidence
-  const first = q(series[0].intercept), second = q(series[1].intercept)
-  const gap = first.sub(second).abs()
-  const closingRate = q(series[1].perMinute).sub(series[0].perMinute).abs()
-  const wait = q(rows[rows.length-1].minutes).sub(evidence.segmentStart)
   return <div className="ms-table-method cp-evidence-grid">
     <div className="cp-evidence-figure"><div className="ms-table-scroll"><table aria-label={tr('Табличное решение', 'Solution table')}>
       <thead><tr><th scope="col">{tr('Время, мин', 'Time, min')}</th>{series.map((line,i) =>
@@ -39,13 +35,11 @@ function MeetingTable({evidence, duration, onSeek, onReplayProof}: {evidence:Ext
         {row.values.map((value,i) => <td key={i}>{n(value)}</td>)}<td>{exact(q(row.values[0]).sub(row.values[1]).abs())}</td>
       </tr>)}</tbody>
     </table></div></div>
-    <div className="cp-evidence-reading"><p>{tr('Когда координаты равны, расстояние между участниками равно нулю.', 'When the positions are equal, the separation is zero.')}{' '}
+    <div className="cp-evidence-reading"><MeetingConstruction evidence={evidence} graph={false}/><p>{tr('Когда координаты равны, расстояние между участниками равно нулю.', 'When the positions are equal, the separation is zero.')}{' '}
       {evidence.kind === 'meeting' && evidence.ordinal > 1
         ? tr('После {{0}} мин ищем встречу № {{1}}.', 'After {{0}} min, look for meeting number {{1}}.',n(evidence.after),evidence.ordinal)
         : tr('Ищем первую такую строку после {{0}} мин.', 'Find the first such row after {{0}} min.',n(evidence.after))}</p>
-      {wait.cmp(0)>0 && <p>{tr('В момент {{0}} мин расстояние равно {{1}} {{2}}. За минуту оно уменьшается на {{3}} {{2}}. До встречи остаётся {{1}} ÷ {{3}} = {{4}} мин.',
-        'At {{0}} min the separation is {{1}} {{2}}. It shrinks by {{3}} {{2}} per minute, so the participants meet {{1}} ÷ {{3}} = {{4}} min later.',
-        n(evidence.segmentStart),exact(gap),unit,exact(closingRate),exact(wait))}</p>}
+      <MeetingIntersection evidence={evidence}/>
     </div>
   </div>
 }
@@ -70,9 +64,7 @@ function TrainTable({evidence, duration, onSeek, onReplayProof}: {evidence: Trai
         {row.values.map((value,i) => <td key={i}>{n(value)}</td>)}
       </tr>)}</tbody>
     </table></div>
-    <div className="cp-evidence-reading">{evidence.origin === 'entry' && <p>{tr('Ноль координат — на отметке въезда.', 'Positions are measured from the entry landmark.')}</p>}
-    <p>{tr('Из времени выхода вычитаем время входа. Получаем {{0}} − {{1}} = {{2}} мин.',
-      'Subtract the entry time from the exit time to get {{0}} − {{1}} = {{2}} min.', n(evidence.exit), n(evidence.entry), n(evidence.elapsed))}</p></div>
+    <TrainPassageReading evidence={evidence}/>
   </div>
 }
 
@@ -82,12 +74,14 @@ function routeReading(quantity: RouteEvidence['quantity']) {
     landmarkOffset:tr('Вычитаем координату отметки из координаты участника. Ноль означает, что участник находится у отметки.', 'Subtract the landmark position from the participant’s position. Zero means the participant is at the landmark.'),
     averageSpeed:tr('Делим пройденный за промежуток путь на его длительность. Время остановок входит в эту длительность.', 'Divide the distance traveled during the interval by its duration, including any stops.'),
     path:tr('Складываем длины участков пути. При развороте пройденный путь продолжает расти, во время остановки остаётся прежним.', 'Add the distances traveled on each segment. The total keeps growing after a turn and stays constant during a stop.'),
-    separation:tr('Берём модуль разности координат. При встрече расстояние равно нулю. На участке после разворота расстояние может снова увеличиться или уменьшиться.', 'Take the absolute difference of the two positions. Separation is zero at a meeting point. After a turn, separation may increase or decrease.'),
+    separation:tr('Берём модуль разности координат. В момент встречи оно равно нулю.', 'Take the absolute difference of the two positions. Their separation is zero when they meet.'),
   }[quantity]
 }
 
-function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'table'|'graph'; evidence:RouteEvidence} & Pick<Props,'duration'|'onReplayProof'|'onSeek'>) {
+function RouteFigure({method,evidence,steps,duration,onReplayProof,onSeek}: {steps:Solution['steps']; method:'table'|'graph'; evidence:RouteEvidence} & Pick<Props,'duration'|'onReplayProof'|'onSeek'>) {
   const {rows,unit,name,target} = evidence
+  const observedLaw = evidence.positionLaw && rows.some(row => row.givenPosition)
+  const construction = evidence.construction?.length ? evidence.construction : observedLaw ? undefined : steps.map(step => step.body)
   const last = rows[rows.length-1]
   const reading = tr('{{0}} мин · {{1}} {{2}}', '{{0}} min · {{1}} {{2}}', n(last.minutes), n(last.value), unit)
   const knots: ProofRow[] = rows.map((row,i) => ({minutes:row.minutes,values:[row.value], reason:i === rows.length-1 ? 'answer' : i === 0 ? 'start' : 'stage'}))
@@ -118,7 +112,9 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
             <div key={row.minutes}>{content}</div>
         })}</div>
       </div>}
-    <div className="cp-evidence-reading">{method === 'graph' && evidence.positionLaw && <PositionConstruction evidence={evidence} law={evidence.positionLaw}/>}
+    <div className="cp-evidence-reading">{construction && <ol>{construction.map((line,i) => <li key={i}>{line}</li>)}</ol>}
+      {observedLaw && evidence.positionLaw && <PositionConstruction evidence={evidence} law={evidence.positionLaw} method={method}/>}
+      {method === 'graph' && evidence.quantity === 'position' && !observedLaw && <p>{tr('Отметьте начальную координату и координату в конце каждого участка. При постоянной скорости соедините соседние точки отрезком. Во время стоянки он горизонтален, на обратном пути наклон меняет знак.', 'Plot the starting position and the position at the end of each leg. Join adjacent points by a straight segment while the velocity is constant. A stop gives a horizontal segment and reversing changes the sign of the slope.')}</p>}
       <p>{routeReading(evidence.quantity)}</p>
       {method === 'graph' && evidence.quantity !== 'position' && <p>{evidence.quantity === 'landmarkOffset'
         ? tr('Прибытие видно там, где линия подходит к нулю. Горизонтальный участок на нуле означает стоянку у отметки. Считаем каждое прибытие один раз.', 'An arrival occurs where the line reaches zero. A horizontal segment at zero means the participant stops at the landmark. Count each arrival once.')
@@ -127,7 +123,6 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
         : target !== undefined ? tr('Ищем точки на уровне {{0}} {{1}} после указанного в вопросе момента и считаем их по порядку.',
           'Find the points at {{0}} {{1}} after the time stated in the question and count them in order.', n(target), unit)
         : tr('На каждом отрезке величина меняется равномерно. От заданного времени поднимаемся до графика и читаем значение по вертикальной оси.', 'The quantity changes at a constant rate along each segment. At the given time, trace up to the line and read the value from the vertical axis.')}</p>}
-      {evidence.construction && <ol>{evidence.construction.map((line,i) => <li key={i}>{line}</li>)}</ol>}
       <p>{last.caption} · {reading}.</p></div>
   </div>
 }
@@ -144,7 +139,7 @@ export function VerifiedFigure({method, result, duration, onSeek, onReplayProof}
   if (evidence.kind === 'encounterParameter') return <EncounterParameterGraph evidence={evidence} {...props}/>
   if (evidence.kind === 'trainPassage') return method === 'table'
     ? <TrainTable evidence={evidence} {...props}/> : <TrainPassageGraph evidence={evidence} {...props}/>
-  if (evidence.kind === 'route') return <RouteFigure method={method} evidence={evidence} {...props}/>
+  if (evidence.kind === 'route') return <RouteFigure method={method} steps={result.steps} evidence={evidence} {...props}/>
   if (evidence.kind === 'stock') return <StockFigure steps={result.steps} method={method} evidence={evidence} {...props}/>
   if (method === 'table') return <MeetingTable evidence={evidence} {...props}/>
   const replay = onReplayProof ?? (onSeek ? (cue:ProofMoment) => onSeek(cue.minutes) : undefined)

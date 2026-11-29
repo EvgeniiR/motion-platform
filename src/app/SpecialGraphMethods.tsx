@@ -140,6 +140,33 @@ function crossingCalculation(evidence:TrainEvidence, point:Point, leftEnd:boolea
   return 't = ' + (start.cmp(0) === 0 ? '' : number(start) + ' + ') + delta + ' = ' + number(start.add(wait)) + ' ' + minute()
 }
 
+export function TrainPassageReading({evidence,graph=false}: {evidence:TrainEvidence; graph?:boolean}) {
+  const {segments,length,unit,entryName,exitName} = evidence
+  const leftFirst = evidence.direction === -1
+  const entry = {minutes:evidence.entry,value:evidence.entryLevel}, exit = {minutes:evidence.exit,value:evidence.exitLevel}
+  const elapsed = q(exit.minutes).sub(entry.minutes)
+  const initial = q(segments[0].right)
+  return <div className="cp-evidence-reading">
+    {evidence.origin === 'entry' && <p>{tr('Начало координат — у отметки въезда.', 'Measure positions from the entry landmark.')}</p>}
+    <p>{tr('В начале правый конец поезда находится на отметке {{0}} {{1}}, левый — на длину поезда левее: {{0}} − {{2}} = {{3}} {{1}}.', 'The right end starts at {{0}} {{1}}. The left end is one train length to its left: {{0}} − {{2}} = {{3}} {{1}}.',number(initial),unit,number(length),number(initial.sub(length)))}</p>
+    {segments.map((s,i) => {
+      const next = segments[i+1], rate = q(s.perMinute)
+      const direction = rate.cmp(0)>0 ? tr('вправо','to the right') : tr('влево','to the left')
+      const start = tr('С {{0}} мин', 'From {{0}} min',number(s.minutes))
+      return <p key={s.minutes}>{rate.cmp(0) === 0
+        ? tr('{{0}} поезд стоит, координаты обоих концов постоянны.', '{{0}} the train is stationary. Both ends keep their positions.',start)
+        : tr('{{0}} поезд движется {{1}} со скоростью {{2}}.', '{{0}} the train moves {{1}} at {{2}}.',start,direction,s.speedReading ?? (number(rate.abs())+' '+unit+'/'+minute()))}{' '}
+        {next && rate.cmp(0) !== 0 && tr('К {{0}} мин правый конец дойдёт до отметки {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}, а левый — до {{5}} − {{7}} = {{8}} {{6}}.', 'At {{0}} min the right end reaches {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}, and the left end reaches {{5}} − {{7}} = {{8}} {{6}}.',number(next.minutes),number(s.right),rate.cmp(0)>0 ? '+' : '−',number(rate.abs()),number(q(next.minutes).sub(s.minutes)),number(next.right),unit,number(length),number(q(next.right).sub(length)))}</p>
+    })}
+    {graph && <p>{tr('Откладываем по горизонтали время, по вертикали — координату. Линии двух концов параллельны: за минуту обе координаты меняются на одно и то же расстояние. При изменении скорости меняется их наклон.', 'Plot time horizontally and position vertically. The lines for the two ends are parallel because both positions change by the same distance each minute. A change in speed changes both slopes.')}</p>}
+    <p>{graph && <strong>A. </strong>}{leftFirst ? tr('Левый конец доходит до отметки', 'The left end reaches') : tr('Правый конец доходит до отметки', 'The right end reaches')} {tr('«{{0}}»', '“{{0}}”',entryName)} ({number(entry.value)} {unit}).
+      {' '}{crossingCalculation(evidence,entry,leftFirst)}.</p>
+    <p>{graph && <strong>B. </strong>}{leftFirst ? tr('Правый конец доходит до отметки', 'The right end reaches') : tr('Левый конец доходит до отметки', 'The left end reaches')} {tr('«{{0}}»', '“{{0}}”',exitName)} ({number(exit.value)} {unit}).
+      {' '}{tr('Теперь последний вагон прошёл отметку.', 'The last carriage has now cleared the landmark.')} {crossingCalculation(evidence,exit,!leftFirst)}.</p>
+    <p>{tr('Время прохождения равно', 'The passage time is')} {number(exit.minutes)} − {number(entry.minutes)} = {number(elapsed)} {minute()} = {number(elapsed.mul(60))} {tr('с','s')}.</p>
+  </div>
+}
+
 export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence:TrainEvidence}) {
   const {segments,length,entryLevel,exitLevel,entryName,exitName,entryMoment,exitMoment,unit} = evidence
   const entry = {minutes:evidence.entry,value:entryLevel}, exit = {minutes:evidence.exit,value:exitLevel}
@@ -152,7 +179,6 @@ export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence
   const leftFirst = evidence.direction === -1
   const leftLabel = tr('Левый конец', 'Left end'), rightLabel = tr('Правый конец', 'Right end')
   const levels = oneMark ? [{name:entryName, value:entryLevel}] : [{name:entryName,value:entryLevel},{name:exitName,value:exitLevel}]
-  const elapsed = q(exit.minutes).sub(entry.minutes)
   return <div className="ms-graph-method cp-evidence-grid">
     <div className="cp-evidence-figure">
       <Paper points={[...left,...right,entry,exit]} readings={[entry,exit]} ordinate={tr('Координата x, {{0}}', 'Position x, {{0}}', unit)}
@@ -180,17 +206,6 @@ export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence
         <Reading {...replay} point={exit} letter="B" unit={unit} moment={exitMoment}/>
       </div>
     </div>
-    <div className="cp-evidence-reading">
-      {evidence.origin === 'entry' && <p>{tr('Начало координат — у отметки въезда.', 'Measure positions from the entry landmark.')}</p>}
-      <p>{tr('В начальный момент правый конец находится в точке {{0}} {{1}}. Левый конец всё время на {{2}} {{1}} левее.',
-        'The right end starts at {{0}} {{1}}. The left end always stays {{2}} {{1}} to its left.',number(right[0].value),unit,number(length))}
-        {' '}{tr('По наклону видно, как быстро и в какую сторону движется поезд.', 'The slope of each line shows how fast the train moves and in which direction.')}</p>
-      <ul className="special-rates">{segments.map(s => <li key={s.minutes}>{tr('С {{0}} мин', 'From {{0}} min',number(s.minutes))} · {number(s.perMinute)} {unit}/{minute()}</li>)}</ul>
-      <p><strong>A.</strong> {leftFirst ? tr('Левый конец доходит до отметки', 'The left end reaches') : tr('Правый конец доходит до отметки', 'The right end reaches')} {tr('«{{0}}»', '“{{0}}”', entryName)}.
-        {' '}{crossingCalculation(evidence,entry,leftFirst)}.</p>
-      <p><strong>B.</strong> {leftFirst ? tr('Правый конец доходит до отметки', 'The right end reaches') : tr('Левый конец доходит до отметки', 'The left end reaches')} {tr('«{{0}}»', '“{{0}}”', exitName)}.
-        {' '}{tr('Теперь последний вагон прошёл отметку.', 'The last carriage has now cleared the landmark.')} {crossingCalculation(evidence,exit,!leftFirst)}.</p>
-      <p>{tr('Время прохождения между A и B равно', 'The passage time from A to B is')} {number(exit.minutes)} − {number(entry.minutes)} = {number(elapsed)} {minute()} = {number(elapsed.mul(60))} {tr('с', 's')}.</p>
-    </div>
+    <TrainPassageReading evidence={evidence} graph/>
   </div>
 }

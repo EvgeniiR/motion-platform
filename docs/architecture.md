@@ -432,6 +432,12 @@ at a given time, the reader constructs each constant-velocity segment using the 
 and velocity or a pair of stated position observations. The class can compute a second point from
 the velocity, then read the requested ordinate. The workspace computes the solution on request and
 clears disclosure when the lesson changes. The statement opens a numbered explanation and its answer.
+When a table contains calculated readings, its explanation shows the calculation from the givens.
+For two observed positions it uses their signed change per minute to extend the table in either
+direction. A route with bends uses the turn or stop times from its verified derivation. For
+meetings the two methods use the departure and turn calculations, individual signed velocities
+and the closing gap. Train tables and graphs share the construction of both ends from one length
+and the piecewise velocities, including conversion of the stated speed into distance per minute.
 Selecting an available table or graph and returning to the text keeps the scene time. Each seekable step
 carries its exact `ProofMoment` from the solver. A linear separation cue carries the two
 participant IDs and their proved distance. At the matching paused frame the route draws a

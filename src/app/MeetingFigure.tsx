@@ -79,9 +79,10 @@ function MeetingPlot({evidence}: {evidence:Meeting}) {
 }
 
 /** Changes of slope and exact starting coordinates determine the lines before their intersection is read. */
-function Construction({evidence}: {evidence:Meeting}) {
+export function MeetingConstruction({evidence, graph}: {evidence:Meeting; graph:boolean}) {
   const {rows,series,unit,rateUnit,period} = evidence
-  return <section className="mf-construction"><h3>{tr('Построение графиков', 'Draw the two lines')}</h3>
+  return <section className="mf-construction"><h3>{graph ? tr('Построение графиков', 'Draw the two lines') : tr('Как заполнить таблицу', 'Fill in the positions')}</h3>
+    {evidence.stageReasons?.map((reason,i) => <p key={i}>{reason}</p>)}
     {series.map((line,actor) => {
       const legs:{start:string; value:string; end:string; rate:Rational}[] = []
       for (let i=1; i<rows.length; i++) {
@@ -89,14 +90,16 @@ function Construction({evidence}: {evidence:Meeting}) {
         const rate = q(previous.minutes).cmp(evidence.segmentStart) >= 0 ? q(line.perMinute)
           : q(next.values[actor]).sub(previous.values[actor]).div(q(next.minutes).sub(previous.minutes))
         const last = legs.at(-1)
-        if (last && last.rate.cmp(rate) === 0) last.end = next.minutes
+        if (graph && last && last.rate.cmp(rate) === 0) last.end = next.minutes
         else legs.push({start:previous.minutes,value:previous.values[actor],end:next.minutes,rate})
       }
       return <div key={actor} className="mf-construction-line"><h4>{line.name} · x({n(rows[0].minutes)}) = {n(rows[0].values[actor])} {unit}</h4>
         {legs.map((leg,i) => {
-          if (leg.rate.cmp(0) === 0) return <p key={leg.start}>{tr('С {{0}} до {{1}} мин — стоянка. Проведите горизонталь на отметке {{2}} {{3}}.', 'From {{0}} to {{1}} min the position stays fixed. Draw a horizontal line at {{2}} {{3}}.',n(leg.start),n(leg.end),n(leg.value),unit)}</p>
+          if (leg.rate.cmp(0) === 0) return <p key={leg.start}>{i === legs.length-1
+            ? tr('С {{0}} мин до встречи координата остаётся равной {{1}} {{2}}.', 'From {{0}} min until the meeting the position stays at {{1}} {{2}}.',n(leg.start),n(leg.value),unit)
+            : tr('С {{0}} до {{1}} мин координата остаётся равной {{2}} {{3}}.', 'From {{0}} to {{1}} min the position stays at {{2}} {{3}}.',n(leg.start),n(leg.end),n(leg.value),unit)}{' '}{graph && tr('Проведите горизонтальный отрезок.', 'Draw a horizontal segment.')}</p>
           const speed = leg.rate.mul(period).abs()
-          const water = i === legs.length-1 && line.water
+          const water = q(leg.end).cmp(evidence.segmentStart)>0 && line.water
           const still = water && q(water.stillRate), current = water && q(water.current)
           let slope: string
           if (still && current && current.cmp(0) !== 0) {
@@ -108,19 +111,45 @@ function Construction({evidence}: {evidence:Meeting}) {
               slope = tr('Скорость относительно берега равна {{0}}.', 'Its speed relative to the bank is {{0}}.',expression)
             }
           } else slope = tr('Скорость равна {{0}} {{1}}.', 'The speed is {{0}} {{1}}.',exact(speed),rateUnit)
+          const finalLeg = i === legs.length-1
           const knownBend = rows.find(row => q(row.minutes).cmp(leg.start)>0 && q(row.minutes).cmp(leg.end)<0)
-          // Select a convenient elapsed time. The point itself follows from the starting position and slope.
-          const length = q(leg.end).sub(leg.start)
-          const step = constructionInterval(length)
-          const nextTime = knownBend ? q(knownBend.minutes) : q(leg.start).add(step)
+          // Before the meeting, plot a point obtainable from the rate without using the meeting time.
+          const span = q(leg.end).sub(leg.start)
+          const nextTime = graph && finalLeg
+            ? knownBend ? q(knownBend.minutes) : q(leg.start).add(constructionInterval(span))
+            : q(leg.end)
+          const elapsed = nextTime.sub(leg.start).div(period)
           const nextValue = q(leg.value).add(leg.rate.mul(nextTime.sub(leg.start)))
-          return <p key={leg.start}>{slope}{' '}{tr('При t = {{0}} мин отметьте x = {{1}} {{2}}. Проведите прямую через эту точку и точку ({{3}}; {{4}}).',
-            'At t = {{0}} min, mark x = {{1}} {{2}}. Draw the line through that point and ({{3}}, {{4}}).',
-            exact(nextTime),exact(nextValue),unit,n(leg.start),n(leg.value))}</p>
+          const sign = leg.rate.cmp(0)>0 ? '+' : '−'
+          if (!graph && finalLeg) return <p key={leg.start}>{slope}{' '}
+            {tr('От {{0}} {{1}} координата {{2}} на {{3}} {{1}} за минуту.', 'Starting at {{0}} {{1}}, the position {{2}} by {{3}} {{1}} per minute.',n(leg.value),unit,leg.rate.cmp(0)>0 ? tr('увеличивается','increases') : tr('уменьшается','decreases'),exact(leg.rate.abs()))}</p>
+          return <p key={leg.start}>{slope}{' '}
+            {period === 60 && tr('{{0}} мин = {{1}} ч. ', '{{0}} min = {{1}} h. ',exact(nextTime.sub(leg.start)),exact(elapsed))}
+            {tr('При t = {{0}} мин получаем x = {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}.', 'At t = {{0}} min, x = {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}.',exact(nextTime),n(leg.value),sign,exact(speed),exact(elapsed),exact(nextValue),unit)}{' '}
+            {graph && tr('Соедините эту точку с ({{0}}; {{1}}).', 'Join this point to ({{0}}, {{1}}).',n(leg.start),n(leg.value))}</p>
         })}
       </div>
     })}
   </section>
+}
+
+export function MeetingIntersection({evidence}: {evidence:Meeting}) {
+  const {series,unit} = evidence
+  const gap = q(series[0].intercept).sub(series[1].intercept).abs()
+  const firstRate = q(series[0].perMinute), secondRate = q(series[1].perMinute)
+  const closing = secondRate.sub(firstRate).abs()
+  if (!closing.cmp(0) || !gap.cmp(0)) return null
+  const [fast,slow] = [firstRate.abs(),secondRate.abs()].sort((a,b) => b.cmp(a))
+  const expression = slow.cmp(0) === 0 ? exact(fast) : exact(fast) + (firstRate.cmp(0) === secondRate.cmp(0) ? ' − ' : ' + ') + exact(slow) + ' = ' + exact(closing)
+  const divisor = exact(closing).includes('/') ? '('+exact(closing)+')' : exact(closing)
+  const wait = gap.div(closing), start = q(evidence.segmentStart)
+  const place = q(series[0].intercept).add(firstRate.mul(wait))
+  return <>
+    <p>{tr('В {{0}} мин между ними {{1}} {{2}}. За минуту расстояние уменьшается на {{3}} {{2}}. До встречи пройдёт {{1}} ÷ {{4}} = {{5}} мин.', 'At {{0}} min they are {{1}} {{2}} apart. The separation decreases by {{3}} {{2}} per minute. They meet after another {{1}} ÷ {{4}} = {{5}} min.',exact(start),exact(gap),unit,expression,divisor,exact(wait))}{' '}
+      {start.cmp(0) !== 0 && tr('От начала отсчёта это {{0}} + {{1}} = {{2}} мин.', 'Measured from the start, this is {{0}} + {{1}} = {{2}} min.',exact(start),exact(wait),exact(start.add(wait)))}</p>
+    {evidence.kind === 'catch' && <p>{tr('Координата встречи по движению первого участника:', 'Use the first traveller’s motion to find the meeting position:')}{' '}
+      {n(series[0].intercept)} {firstRate.cmp(0)<0 ? '−' : '+'} {exact(firstRate.abs())} × {exact(wait)} = {exact(place)} {unit}.</p>}
+  </>
 }
 
 function equation(series: ProofSeries, start: string) {
@@ -148,9 +177,10 @@ export function MeetingFigure({evidence,moment,replay,maxReplayTime}: {evidence:
       <ul className="mf-legend">{series.map((line,i) => <li key={i}><i className={'mf-swatch mf-swatch-'+i}/>{line.name}</li>)}</ul>
       <MeetingPlot evidence={evidence}/>
     </div>
-    <div className="cp-evidence-reading mf-explanation"><Construction evidence={evidence}/><h3>{label}</h3>
+    <div className="cp-evidence-reading mf-explanation"><MeetingConstruction evidence={evidence} graph/><h3>{label}</h3>
       <div className="mf-coordinates"><strong>t = {n(answer.minutes)} {tr('мин','min')}</strong><strong>x = {n(answer.values[0])} {unit}</strong></div>
       <p>{findPosition ? tr('Вопрос о месте встречи. От точки пересечения идём влево до шкалы координат и читаем отметку {{0}} {{1}}.', 'To find where they meet, trace left from the intersection to the position axis and read {{0}} {{1}}.',n(answer.values[0]),unit) : tr('В точке пересечения участники находятся в одном месте. {{0}} По вертикальной оси читаем координату встречи.', 'At the intersection, both participants are at the same place. {{0}} Read their meeting position on the vertical axis.',originCaption)}</p>
+      <MeetingIntersection evidence={evidence}/>
       {rows[0].values[0] === rows[0].values[1] && q(after).cmp(0) === 0 && <p>{tr('Общий старт не считается встречей. Берём пересечение после старта.', 'Exclude the shared start and use the intersection after departure.')}</p>}
       {(ordinal>1 || q(after).cmp(0)>0) && <p>{tr('Считаем встречи слева направо, начиная строго после {{0}} мин.', 'Count the meetings from left to right, starting strictly after {{0}} min.',n(after))}</p>}
       {replay && canReplay(answer.minutes) && <button type="button" className="cp-replay mf-replay" data-proof-knot={answer.minutes} onClick={() => replay(moment ?? {minutes:answer.minutes,caption:label})}><Icon name="compass" size={18}/>{tr('Показать встречу на сцене', 'Show the meeting in the scene')}</button>}
