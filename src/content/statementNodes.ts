@@ -7,7 +7,7 @@ import { comparisonFactText, comparisonSetupText } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
 import { isAccumulation, parameterDomain, parameterIds, type Actor, type GraphSegment, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
-import { sameGivenQuantity, displayQuantityUnit, displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
+import { sameGivenQuantity, displayQuantityUnit, displayUnit, normalizeScalar, resolveQuantity, sceneUnits, unitConversion } from '../domain/units'
 
 export type StatementReference =
   | { kind: 'parameter'; paramId: string; field: 'value'; absolute?: true }
@@ -190,9 +190,15 @@ export function decodeLinkedStatement(input: unknown): LinkedStatement {
 
 const operations = { add: '+', sub: '−', mul: '·', div: '/' } as const
 
-/** Keep fractions exact. Use a short decimal in the same unit when it terminates. */
-function durationDecimal(value: Rational, unit: string): string | undefined {
-  if (!usesCurrentStatementWording() || value.denominator === 1n || !['h', 'min', 's'].includes(displayUnit(unit, 'en'))) return
+/** Keep durations and linear speeds exact in the stated units, including after edits. */
+function measuredDecimal(value: Rational, unit: string): string | undefined {
+  if (!usesCurrentStatementWording() || value.denominator === 1n) return
+  try {
+    if (!unitConversion(unit, 's') && !unitConversion(unit, 'm/s')) return
+  } catch {
+    // Unrecognized authored spellings still render in their original units.
+    return
+  }
   let scale = 1n
   for (let places = 1; places <= 6; places++) {
     scale *= 10n
@@ -204,7 +210,7 @@ function durationDecimal(value: Rational, unit: string): string | undefined {
 }
 
 function withUnit(value: Rational | string, unit: string): string {
-  const text = typeof value === 'string' ? value : durationDecimal(value, unit) ?? renderNumber(value)
+  const text = typeof value === 'string' ? value : measuredDecimal(value, unit) ?? renderNumber(value)
   if (unit === '1') return text
   const label = displayQuantityUnit(unit, typeof value === 'string' ? undefined : value)
   return label === '°' || label === '%' || !label ? text + label : text + ' ' + label

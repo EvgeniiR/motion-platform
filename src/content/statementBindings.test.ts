@@ -73,9 +73,9 @@ describe('resolved statements', () => {
     const stage = current.scene.actors[0].stages[0]
     stage.rate = '-5/2'
     expect(resolveStatementReference(current, { kind: 'stage', actorId: 'rider', stageId: 'ride', field: 'rate' }))
-      .toEqual({ text: '−5/2 км/ч', status: 'resolved' })
+      .toEqual({ text: '−2,5 км/ч', status: 'resolved' })
     expect(resolveStatementReference(current, { kind: 'stage', actorId: 'rider', stageId: 'ride', field: 'rate', absolute: true }))
-      .toEqual({ text: '5/2 км/ч', status: 'resolved' })
+      .toEqual({ text: '2,5 км/ч', status: 'resolved' })
     expect(resolveStatementReference(current, { kind: 'stage', actorId: 'rider', stageId: 'ride', field: 'start' }))
       .toEqual({ text: 'через 1,5 мин от начала отсчёта', status: 'resolved' })
     stage.start = { kind: 'reaches', actorId: 'rider', markId: 'mark' }
@@ -231,7 +231,7 @@ describe('English statement presentation', () => {
       statement.nodes.unshift(statementTextNode('Мои заметки {{0}}.\n'))
       const saved = decodeLessonDocument(JSON.parse(JSON.stringify(source)))
       saved.lesson.parameters[1].value = '13/2'
-      expect(resolveStatement(saved).text).toContain('13/2 km/h')
+      expect(resolveStatement(saved).text).toContain('6.5 km/h')
       expect(resolveStatement(saved).text).toContain('Мои заметки {{0}}.\n')
       expect(resolveStatementReference(current, {kind:'actor', actorId:'gone'})).toEqual({
         text:'[missing reference]', status:'missing',

@@ -6,7 +6,7 @@ import { solve } from '../../solver/solve'
 import { boundStatement } from '../builtinStatement'
 import { displayDocument } from '../builtinLocale'
 import { catalog } from '../catalog'
-import { resolveStatement } from '../statementBindings'
+import { resolveStatement, resolveStatementReference } from '../statementBindings'
 import { withPreviousStatementWording, withReleasedStatementWording } from '../statementWording'
 import { builtinDocument } from '../taskbookMetadata'
 import { practiceEnglishEdits } from './practiceCopy.en'
@@ -81,4 +81,16 @@ describe.each(editions)('Pupil practice wording in $locale', ({locale, current, 
     source.value = '958/3'
     expect(resolveStatement(doc).text).toContain(locale === 'ru' ? '958/3 мин' : '958/3 min')
   }))
+
+  it('uses a short exact decimal for a measured linear speed while an archived reference keeps the fraction', () => withAppLocale(locale, () => {
+    const lesson = structuredClone(catalog.find(row => row.id === 'ege-road-average-time-01')!)
+    const speed = lesson.parameters.find(p => p.id === 'speeds0')!
+    const ref = {kind:'parameter', paramId:speed.id, field:'value'} as const
+    speed.value = '9/4'
+    expect(resolveStatementReference(lesson, ref).text).toBe(locale === 'ru' ? '2,25 км/ч' : '2.25 km/h')
+    expect(withReleasedStatementWording(() => resolveStatementReference(lesson, ref).text))
+      .toBe(locale === 'ru' ? '9/4 км/ч' : '9/4 km/h')
+    expect(speed.value).toBe('9/4')
+  }))
+
 })

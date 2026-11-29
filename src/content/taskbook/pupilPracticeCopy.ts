@@ -234,7 +234,7 @@ function enRecoverDelay(traveller: string, origin: string, destination: string) 
 }
 
 function enEqualArrival(travellers: string, destination: string) {
-  return `${travellers} left the same point at the same time and followed a straight route to ${destination}. They arrived at the same time. The first kept a constant speed. The second covered the first {firstSegmentDistance} at {firstSegmentSpeed} and the final {secondSegmentDistance} at a speed {secondSpeedAdvantage} higher than the first. {question}`
+  return `${travellers} left the same point at the same time and followed a straight route to ${destination}. They arrived at the same time. The first kept a constant speed. The second covered the first {firstSegmentDistance} at {firstSegmentSpeed} and the final {secondSegmentDistance} at a speed {secondSpeedAdvantage} higher than the first traveller’s speed. {question}`
 }
 
 function enTwoRailSections(first: string, second: string) {
