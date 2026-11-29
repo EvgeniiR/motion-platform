@@ -114,6 +114,41 @@
   right: 0;
 }
 
+.problem-schematic__extension {
+  position: absolute;
+  top: -1px;
+  width: 1em;
+  border-top: 1px solid currentColor;
+}
+
+.problem-schematic__extension::after {
+  position: absolute;
+  top: -3px;
+  width: 4px;
+  height: 4px;
+  border-top: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  content: '';
+}
+
+.problem-schematic__extension[data-side='right'] {
+  left: 100%;
+}
+
+.problem-schematic__extension[data-side='right']::after {
+  right: 0;
+  transform: rotate(45deg);
+}
+
+.problem-schematic__extension[data-side='left'] {
+  right: 100%;
+}
+
+.problem-schematic__extension[data-side='left']::after {
+  left: 0;
+  transform: rotate(-135deg);
+}
+
 .problem-schematic__mark-value {
   font-weight: 600;
 }

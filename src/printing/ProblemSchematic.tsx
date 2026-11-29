@@ -67,12 +67,19 @@ function stageRows({lesson, premises}: Props, actor: Actor): Row[] {
     const start = stage.start
     const elapsed = start.kind === 'time' || start.kind === 'afterPrevious'
       ? premises.quantity(start.minutes, units.time) : undefined
+    const previous = actor.stages[index-1]
+    const followsPause = start.kind === 'afterPrevious' && previous && !previous.graph &&
+      (previous.docked || (!water && zeroLiteral(previous.rate)))
+    const pauseTime = followsPause && start.kind === 'afterPrevious' &&
+      (elapsed || (resolvedStart && premises.quantity(start.minutes, units.time, stageRef)))
     const namedPoint = start.kind === 'reaches' ? lesson.scene.landmarks.find(mark => mark.id === start.markId) : undefined
     const named = namedPoint && markName(premises,namedPoint) && start.kind === 'reaches' && start.actorId === actor.id
       ? namedPoint.label : undefined
     // Only an explicit trigger starts a lane. Reach geometry and stop times may
     // exist solely to seed the animation, even for an entirely authored scene.
-    const stageStart = resolvedStart || (elapsed && (start.kind === 'time'
+    const stageStart = !accumulation && start.kind === 'afterPrevious'
+      ? pauseTime && tr('после остановки на {{0}}', 'after a stop of {{0}}', pauseTime)
+      : resolvedStart || (elapsed && (start.kind === 'time'
       ? tr('через {{0}} от начала', '{{0}} after the start', elapsed)
       : tr('через {{0}} после начала этапа', '{{0}} after the previous stage began', elapsed)))
     const direction = rate && !stage.docked ? statementDirection(lesson, stage.rate, units.rate) : undefined
@@ -133,14 +140,33 @@ function remainingParameters({lesson, premises}: Props): Row[] {
   })
 }
 
-function VisibleMarks({marks}: {marks: {label: string; value?: string}[]}) {
+type RouteMark = {id?: string; label: string; value?: string}
+
+function VisibleMarks({marks, continues}: {marks: RouteMark[]; continues?: 1 | -1}) {
   return <div className="problem-schematic__marks">
     {marks.map(({label, value}, index) => <div key={index}>
-      <span className="problem-schematic__mark" aria-hidden="true"/>
+      <span className="problem-schematic__mark" aria-hidden="true">
+        {continues === -1 && index === 0 && <span className="problem-schematic__extension" data-side="left"/>}
+        {continues === 1 && index === marks.length - 1 && <span className="problem-schematic__extension" data-side="right"/>}
+      </span>
       <span>{label}</span>
       {value && <span className="problem-schematic__mark-value">{value}</span>}
     </div>)}
   </div>
+}
+
+function routeContinuation({lesson,premises}: Props, marks: RouteMark[]) {
+  const {question,scene} = lesson
+  if (question.kind !== 'catch' || marks.length < 2 || scene.environment !== 'road') return
+  const follower = scene.actors.find(actor => actor.id === question.secondId)
+  const trigger = follower?.stages.find(stage => stage.id === question.afterStageId)
+  if (!follower || trigger?.start.kind !== 'reaches' || trigger.start.actorId !== question.firstId ||
+    !premises.has({kind:'stage',actorId:follower.id,stageId:trigger.id,field:'start'})) return
+  const leader = scene.actors.find(actor => actor.id === question.firstId)
+  if (!leader || leader.stages.length !== 1 || !stageRate(lesson,premises,leader,leader.stages[0])) return
+  const direction = statementDirection(lesson,leader.stages[0].rate,sceneUnits(scene).rate)
+  const edge = direction === 1 ? marks.at(-1) : direction === -1 ? marks[0] : undefined
+  if (edge?.id === trigger.start.markId) return direction || undefined
 }
 
 function Route(props: Props) {
@@ -148,11 +174,11 @@ function Route(props: Props) {
   const {scene} = lesson
   const units = sceneUnits(scene)
   const separateTrials = scene.actors.some(actor => actor.trialId !== undefined || actor.current !== undefined)
-  let marks = separateTrials ? [] : scene.landmarks.filter(mark => markName(premises,mark)).flatMap(mark => {
+  let marks: RouteMark[] = separateTrials ? [] : scene.landmarks.filter(mark => markName(premises,mark)).flatMap(mark => {
     const value = premises.quantity(mark.at, units.quantity, {kind:'landmark', markId:mark.id, field:'coordinate'})
     const origin = zeroLiteral(mark.at)
-    return value || origin ? [{label:mark.label, value, at: resolveQuantity(mark.at,lesson.parameters,units.quantity)}] : []
-  }).sort((a,b) => a.at.cmp(b.at)).map(({label,value}) => ({label,value}))
+    return value || origin ? [{id:mark.id, label:mark.label, value, at: resolveQuantity(mark.at,lesson.parameters,units.quantity)}] : []
+  }).sort((a,b) => a.at.cmp(b.at)).map(({id,label,value}) => ({id,label,value}))
   const starts = scene.actors.map(actor => actor.initial)
   const same = starts.length === 2 && sameGivenQuantity(starts[0], starts[1], lesson.parameters, units.quantity)
   const road = scene.environment === 'road'
@@ -206,8 +232,9 @@ function Route(props: Props) {
   const shown = [...rows, ...remainingParameters(props)]
   if (!marks.length && !shown.length) return null
   const title = river ? tr('Речной маршрут · схема','River journey schematic') : tr('Схема маршрута','Route schematic')
+  const shownMarks = marks.slice(0,6)
   return <Panel title={title} type={scene.environment} rows={shown} unscaled
-    graphic={marks.length > 0 && <VisibleMarks marks={marks.slice(0,6)}/>}/>
+    graphic={shownMarks.length > 0 && <VisibleMarks marks={shownMarks} continues={routeContinuation(props,shownMarks)}/>}/>
 }
 
 function TrackGlyph({kind,direction}: {kind:'train' | 'ship' | 'bridge' | 'pole'; direction?:1|-1}) {
