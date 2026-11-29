@@ -325,22 +325,27 @@
   background: var(--surface);
 }
 
-.lesson-library__bank-link {
+.lesson-library__bank-open {
   display: grid;
   flex: 1 1 auto;
   align-content: start;
   gap: 6px;
   padding: 10px 12px;
+  border: 0;
   border-radius: inherit;
+  background: transparent;
   color: var(--ink);
+  font: inherit;
+  text-align: start;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.lesson-library__bank-link:hover {
+.lesson-library__bank-open:hover {
   background: var(--hover);
 }
 
-.lesson-library__bank-link:focus-visible {
+.lesson-library__bank-open:focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 2px;
 }
@@ -354,10 +359,9 @@
   text-underline-offset: 2px;
 }
 
-.lesson-library__bank-related {
-  margin: 0 12px;
-  padding: 8px 0 10px;
-  border-top: 1px solid var(--line);
+.lesson-library__bank-destination {
+  color: var(--muted);
+  font-size: .875rem;
 }
 
 .lesson-library__preview {
