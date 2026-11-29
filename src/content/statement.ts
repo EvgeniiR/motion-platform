@@ -1,4 +1,4 @@
-import { statementWording, usesPreviousStatementWording } from './statementWording'
+import { statementWording, usesCurrentStatementWording, usesPreviousStatementWording } from './statementWording'
 import { catalogLandmarkLabel, catalogQuantityLabel, statementSubjectName } from './statementNames'
 import { displayLesson, displayTrialName } from './builtinLocale'
 import { appLocale, tr } from '../i18n/messages'
@@ -742,15 +742,21 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
         const mark = landmark(question.markId)
         const returns = subject && mark && equals(subject.initial, mark.at, units.quantity)
         const target = markName(question.markId)
-        if (!previousWording && question.answerQuantity === 'cycle' && subject &&
-            subject.name === tr('Тележка для проверки шва', 'Trolley for inspecting the seam') &&
-            mark?.label === tr('Сигнальная метка', 'Signal marker'))
-          return tr('В каком по счёту цикле тележка впервые достигнет сигнальной метки?',
-            'On which cycle does the trolley first reach the signal marker?')
-        if (question.answerQuantity === 'cycle') return localPhrase(
-          'В каком по счёту цикле участник {{0}} впервые достигнет отметки {{1}}?',
-          'During which cycle does {{0}} first reach landmark {{1}}?',
-          name(question.actorId), target)
+        if (question.answerQuantity === 'cycle') {
+          const inspection = !previousWording &&
+            subject?.name === tr('Тележка для проверки шва', 'Trolley for inspecting the seam') &&
+            mark?.label === tr('Сигнальная метка', 'Signal marker')
+          const cycleQuestion = inspection
+            ? tr('В каком по счёту цикле тележка впервые достигнет сигнальной метки?',
+              'On which cycle does the trolley first reach the signal marker?')
+            : localPhrase('В каком по счёту цикле участник {{0}} впервые достигнет отметки {{1}}?',
+              'During which cycle does {{0}} first reach landmark {{1}}?', name(question.actorId), target)
+          // A linked question can follow authored prose that does not repeat the initial position.
+          if (usesCurrentStatementWording() && questionOnly && subject && scene.repeatRoute?.stopMarkId === question.markId)
+            return localPhrase('Начальная координата — {{0}}. {{1}}', 'The starting position is {{0}}. {{1}}',
+              amount(subject.initial, units.quantity), cycleQuestion)
+          return cycleQuestion
+        }
         const action = returns ? localPhrase('вернётся к отметке {{0}}', 'return to landmark {{0}}', target) : localPhrase('достигнет отметки {{0}}', 'reach landmark {{0}}', target)
         const traveller = isMeasuredTrain(scene.environment, subject)
           ? localPhrase('правый конец поезда{{0}}', 'the right-hand end of the train{{0}}', trainNameSuffix(subject)) : previousWording ? localPhrase('участник {{0}}', '{{0}}', name(question.actorId)) : subjectName(question.actorId)

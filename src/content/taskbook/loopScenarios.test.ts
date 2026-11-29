@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { compileScene } from '../../domain/simulation'
 import { openTaskCopy, createTaskSnapshot } from '../../sharing/snapshot'
 import { decodeLessonDocument, serializeLessonDocument } from '../../library/storage'
+import { withAppLocale } from '../../i18n/locale'
+import { runVariants } from '../../variants/engine'
 import { resolveScene } from '../../solver/sceneInference'
 import { solve } from '../../solver/solve'
+import { catalog } from '../catalog'
 import { generateStatement } from '../statement'
+import { resolveStatement } from '../statementBindings'
+import { withReleasedStatementWording } from '../statementWording'
+import { builtinDocument } from '../taskbookMetadata'
 import { authoredLoopScenarios } from './loopScenarios'
 
 const [race, repeated] = authoredLoopScenarios
@@ -83,6 +89,31 @@ describe('a repeating two-stage route until first contact', () => {
   ])('uses the first forward contact at target %s', (target,returnRate,cycle,minutes) => {
     const lesson = build(repeated,{target,returnRate})
     expect(solve(lesson)).toMatchObject({status:'solved',answer:cycle,moment:{minutes}})
+  })
+  it.each([
+    ['ru', 'Начальная координата — 0 м.', 'Начальная координата — 6 м.'],
+    ['en', 'The starting position is 0 m.', 'The starting position is 6 m.'],
+  ] as const)('prints the initial coordinate from the same %s scene the solver reads', (locale, initial, moved) => {
+    const doc = structuredClone(builtinDocument(catalog.find(lesson => lesson.id === repeated.id)!))
+    withAppLocale(locale, () => {
+      expect(resolveStatement(doc).text).toContain(initial)
+      expect(withReleasedStatementWording(() => resolveStatement(doc).text)).not.toContain(initial)
+      doc.lesson.scene.actors[0].initial = '6'
+      const handout = resolveStatement(doc).text
+      expect(handout).toContain(moved)
+      expect(handout).not.toContain(initial)
+      expect(solve(doc.lesson)).toMatchObject({status:'solved', answer:'3'})
+      const snapshot = createTaskSnapshot(doc, {publicIllustrations:{}})
+      expect(resolveStatement(openTaskCopy(snapshot)).text).toContain(moved)
+    })
+  })
+  it('states and checks a changed starting position on a variant from the scene', async () => {
+    const lesson = repeated.build()
+    lesson.scene.actors[0].initial = '6'
+    const result = await runVariants({lesson}, {kind:'teacher', values:{'actor:cart:initial':'12'}})
+    expect(result.added[0], result.message).toMatchObject({answer:'2'})
+    expect(result.added[0]?.statement).toContain('12 м')
+    expect(lesson.scene.actors[0].initial).toBe('6')
   })
   it('handles zero or negative net progress and huge horizons without enumerating elapsed cycles', () => {
     for (const returnRate of ['6','7']) {
