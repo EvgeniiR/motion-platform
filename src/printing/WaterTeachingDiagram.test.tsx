@@ -4,6 +4,7 @@ import { displayDocument, displayLesson, documentForIndependentCopy } from '../c
 import { catalog } from '../content/catalog'
 import { resolveStatement } from '../content/statementBindings'
 import { builtinDocument } from '../content/taskbookMetadata'
+import { validateLesson } from '../domain/validation'
 import { type AppLocale, withAppLocale } from '../i18n/locale'
 import { openVariantDocument } from '../library/storage'
 import { runVariants } from '../variants/engine'
@@ -91,6 +92,25 @@ describe('printed water figures', () => {
     expect(output).not.toContain('problem-schematic__span')
     lesson.parameters.find(p => p.id === 'restart')!.value = '20'
     expect(renderCurrent()).toBe('')
+  }))
+
+  it.each([{min:'1'}, {min:'4',max:'4'}])('checks no sample coordinate when only a bound establishes direction', domain => withAppLocale('en', () => {
+    const lesson = displayLesson(source('lake-paddling-distance'))
+    lesson.id = 'lake-with-hidden-home'
+    const home = {id:'home-position',label:'Boathouse coordinate',unit:'km',value:'4',given:false,domain}
+    lesson.parameters.push(home)
+    const [boat] = lesson.scene.actors
+    boat.initial = {param:home.id}
+    boat.stages[0].rate = {op:'sub',left:'0',right:{param:'outbound'}}
+    boat.stages[2].rate = {param:'inbound'}
+    lesson.scene.landmarks.find(m => m.id === 'base')!.at = boat.initial
+    lesson.scene.landmarks.find(m => m.id === 'buoy')!.at = '0'
+    validateLesson(lesson)
+    Object.defineProperty(home,'value',{get: () => {throw new Error('A private coordinate reached a printed figure')}})
+    const condition = resolveStatement({lesson}).text
+    const premises = readPrintPremises(lesson,condition)!
+    expect(premises.automatic).toBe(true)
+    expect(renderToStaticMarkup(<WaterTeachingDiagram lesson={lesson} premises={premises} language="en"/>)).toBe('')
   }))
 
   it('matches a simultaneous-arrival variant by checked provenance without using the solution', () => withAppLocale('en', () => {

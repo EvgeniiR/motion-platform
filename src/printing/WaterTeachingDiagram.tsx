@@ -34,6 +34,7 @@ function context(props: TeachingDiagramProps) {
       premises.quantity(stage.rate,units.rate,{kind:'stage',actorId:actor.id,stageId:stage.id,field:'rate'},true)
     return value && river ? tr('{{0}} отн. воды','{{0}} through water',value) : value
   }
+  const disclosed = (term: Scalar) => parameterIds(term).every(id => lesson.parameters.some(p => p.id === id && p.given))
   const direction = (term: Scalar, unit = units.rate) => statementDirection(lesson,term,unit)
   const time = (stage: Stage) => {
     if (stage.start.kind !== 'time' && stage.start.kind !== 'afterPrevious' || zero(stage.start.minutes)) return
@@ -84,7 +85,7 @@ function context(props: TeachingDiagramProps) {
   } : undefined
   const shore = (actor: Actor, stage: Stage) => river
     ? direction({op:'add',left:stage.rate,right:riverCurrent(scene,actor)}) : direction(stage.rate)
-  return {lesson,premises,language,scene,units,river,param,amount,rate,direction,shore,time,mark,point,reach,distance,singleton,factTime,current}
+  return {lesson,premises,language,scene,units,river,param,amount,rate,disclosed,direction,shore,time,mark,point,reach,distance,singleton,factTime,current}
 }
 type Water = ReturnType<typeof context>
 
@@ -248,6 +249,7 @@ function generatedLakeTrip(w: Water, boat: Actor, home: Landmark | undefined, tu
   if (!stop) return true
   if (!w.time(back) || back.start.kind === 'reaches' || back.start.kind === 'distance') return false
   if (back.start.kind === 'afterPrevious') return w.direction(back.start.minutes,'min') === 1
+  if (![turn.at,home.at,first.rate,back.start.minutes].every(w.disclosed)) return false
   const read = (term: Scalar, unit: string) => resolveQuantity(term,w.lesson.parameters,unit)
   const travel = read(turn.at,w.units.quantity).sub(read(home.at,w.units.quantity)).abs()
   const arrive = travel.mul(minutesPerPeriod(w.scene.period)).div(read(first.rate,w.units.rate).abs())
@@ -483,8 +485,7 @@ function cargoComparison(w: Water) {
   if (w.river || w.scene.actors.length !== 2 || one.glyph !== 'boat' || two.glyph !== 'boat' ||
     one.length === undefined || two.length === undefined || !before || !after || !elapsed) return null
   const length = (actor: Actor) => actor.length !== undefined && w.amount(actor.length)
-  const safeInitial = (actor: Actor) => parameterIds(actor.initial).every(id => w.lesson.parameters.some(p => p.id === id && p.given))
-  if (!safeInitial(one) || !safeInitial(two)) return null
+  if (!w.disclosed(one.initial) || !w.disclosed(two.initial)) return null
   const initial = (actor: Actor) => resolveQuantity(actor.initial,w.lesson.parameters,w.units.quantity)
   const [lead,fast] = initial(one).cmp(initial(two)) > 0 ? [one,two] : [two,one]
   const a = length(lead), b = length(fast)
