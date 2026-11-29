@@ -263,7 +263,7 @@ function contactCaption(count:number, arrival:boolean, destination:string|undefi
     ? tr('Вторая встреча','Second meeting') : tr('{{0}}-я встреча','Meeting {{0}}',count)
   if (count === 1) return tr('Расстояние впервые равно {{0}}','The gap first reaches {{0}}',measure)
   if (count === 2) return tr('Расстояние во второй раз равно {{0}}','The gap reaches {{0}} for the second time',measure)
-  return tr('Расстояние равно {{0}} в {{1}}-й раз','The gap reaches {{0}} for time {{1}}',measure,count)
+  return tr('Расстояние равно {{0}} в {{1}}-й раз','The gap reaches {{0}} again ({{1}} times in all)',measure,count)
 }
 
 function separationAt(problem: Problem, proof: Premises, question: Separation): Solution {
