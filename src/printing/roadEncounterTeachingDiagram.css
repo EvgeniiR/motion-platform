@@ -1,0 +1,178 @@
+.paper-road-figure {
+  break-inside: avoid;
+}
+
+.paper-road-strip {
+  margin-block-start: .32em;
+}
+
+.paper-road-points,
+.paper-road-snapshot {
+  display: grid;
+  grid-template-columns: repeat(var(--road-points, 2), minmax(0, 1fr));
+  position: relative;
+  text-align: center;
+}
+
+.paper-road-point {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: .08em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-inline: .2em;
+}
+
+.paper-road-tick {
+  background: #fff;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  display: block;
+  width: .42em;
+  height: .42em;
+  margin-block: .08em .17em;
+  z-index: 1;
+}
+
+.paper-road-baseline,
+.paper-road-bracket {
+  border-top: 1px solid currentColor;
+  inset-inline-start: var(--road-from);
+  position: absolute;
+  width: var(--road-width);
+}
+
+.paper-road-baseline {
+  inset-block-start: .28em;
+}
+
+.paper-road-span {
+  min-height: 1.53em;
+  padding-block-end: .2em;
+  position: relative;
+  text-align: center;
+}
+
+.paper-road-span strong {
+  display: block;
+  margin-inline-start: var(--road-from);
+  width: var(--road-width);
+}
+
+.paper-road-bracket {
+  border-inline: 1px solid currentColor;
+  border-top: 0;
+  border-bottom: 1px solid currentColor;
+  height: .25em;
+  inset-block-end: .13em;
+}
+
+.paper-road-lanes {
+  margin-block-start: .22em;
+}
+
+.paper-road-lane {
+  display: grid;
+  margin-block-start: .18em;
+  text-align: center;
+}
+
+.paper-road-lane-label {
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.paper-road-shaft,
+.paper-road-snapshot-arrow {
+  border-block-start: 1px solid currentColor;
+  display: inline-block;
+  margin: .16em 0;
+  position: relative;
+}
+
+.paper-road-shaft {
+  margin-block: .28em .2em;
+  margin-inline-start: var(--road-from);
+  width: var(--road-width);
+}
+
+.paper-road-shaft::after,
+.paper-road-snapshot-arrow::after {
+  border: solid currentColor;
+  border-width: 1px 1px 0 0;
+  content: '';
+  height: .32em;
+  inset-block-start: -.21em;
+  position: absolute;
+  width: .32em;
+}
+
+.paper-road-shaft[data-direction='right']::after,
+.paper-road-snapshot-arrow[data-direction='right']::after {
+  inset-inline-end: 0;
+  transform: rotate(45deg);
+}
+
+.paper-road-shaft[data-direction='left']::after,
+.paper-road-snapshot-arrow[data-direction='left']::after {
+  inset-inline-start: 0;
+  transform: rotate(-135deg);
+}
+
+.paper-road-note,
+.paper-road-snapshot-distance {
+  margin: .22em 0 0;
+  text-align: center;
+}
+
+.paper-road-snapshot {
+  margin-block-start: .35em;
+}
+
+.paper-road-snapshot::after {
+  border-top: 1px solid currentColor;
+  content: '';
+  inset-block-end: 1.41em;
+  inset-inline: 25%;
+  position: absolute;
+}
+
+.paper-road-snapshot-person {
+  display: grid;
+  gap: .14em;
+  grid-template-rows: 1fr auto auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-inline: .2em;
+}
+
+.paper-road-snapshot-motion {
+  align-items: center;
+  display: flex;
+  gap: .35em;
+  justify-content: center;
+}
+
+.paper-road-snapshot-arrow {
+  width: 2.1em;
+}
+
+.paper-road-snapshot-mark {
+  display: block;
+  padding-block-start: .5em;
+  position: relative;
+}
+
+.paper-road-snapshot-mark::before {
+  background: #fff;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  content: '';
+  height: .42em;
+  inset-block-start: .03em;
+  inset-inline-start: calc(50% - .21em);
+  position: absolute;
+  width: .42em;
+  z-index: 1;
+}
