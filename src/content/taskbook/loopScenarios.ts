@@ -15,7 +15,9 @@ const race: AuthoredCase = {
   expected:{value:'24', unit:'km/h'},
   build(): Lesson {
     const laps = given('laps','Количество кругов','12','1')
-    laps.domain = {...laps.domain, integer:true}
+    // At the first lap gained, the slower team has already travelled a positive
+    // distance. The winner must therefore cover more than one lap before stopping.
+    laps.domain = {min:'2', integer:true}
     const parameters = [given('lap','Длина круга','2','km'), laps, given('overtake','Время первого обгона','10','min'),
       given('gap','Разность времён финиша','20','min'),
       {...given('slow','Скорость зелёной команды','24','km/h'), given:false}]

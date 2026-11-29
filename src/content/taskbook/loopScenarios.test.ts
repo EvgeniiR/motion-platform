@@ -18,6 +18,7 @@ describe('a fixed-lap race with a recorded first overtake and finish gap', () =>
     [{}, '24 км/ч','40','60'],
     [{lap:'3',overtake:'15',gap:'30'}, '24 км/ч','60','90'],
     [{gap:'160'}, '6 км/ч','80','240'],
+    [{laps:'2',gap:'10'}, '12 км/ч','10','20'],
   ] as const)('derives both finishes and the first gained lap %#', (change, answer, fast, slow) => {
     const lesson = build(race,change)
     const result = solve(lesson)
@@ -32,7 +33,10 @@ describe('a fixed-lap race with a recorded first overtake and finish gap', () =>
     expect(result.steps.some(s => s.moment?.minutes === slow)).toBe(true)
   })
   it('checks whole lap counts, a positive time gap, and that the first overtake can occur during racing', () => {
-    for (const change of [{laps:'5/2'}, {gap:'0'}, {laps:'1'}]) expect(solve(build(race,change)).status).not.toBe('solved')
+    for (const change of [{laps:'5/2'}, {gap:'0'}, {laps:'1'}]) expect(solve(build(race,change)).status).toBe('inconsistent')
+    const oneLap = build(race,{laps:'1'})
+    expect(solve(oneLap).steps[0].body).toContain('≥ 2')
+    expect(resolveScene(oneLap).kind).toBe('inconsistent')
   })
 })
 describe('a repeating two-stage route until first contact', () => {
