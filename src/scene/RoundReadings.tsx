@@ -1,3 +1,4 @@
+import { displayQuantityUnit } from '../domain/units'
 import { tr } from '../i18n/messages'
 import type { Lesson } from '../domain/model'
 import type { Frame, Simulation } from '../domain/simulation'
@@ -15,9 +16,10 @@ function exactReading(value: Rational) {
 function Coordinate({value, unit, actor}: {value: Rational; unit: string; actor: string}) {
   const display = comparisonReading(value)
   if (!display.startsWith('≈')) return <strong>{display}</strong>
+  const label = displayQuantityUnit(unit, value)
   return <details className="mp-round-exact">
-    <summary aria-label={tr('{{0}} · {{1}} {{2}} · Точное значение', '{{0}} · {{1}} {{2}} · Exact value', actor, display, unit)}>{display}</summary>
-    <span>{tr('Точно', 'Exactly')} {exactReading(value)} {unit}</span>
+    <summary aria-label={tr('{{0}} · {{1}} {{2}} · Точное значение', '{{0}} · {{1}} {{2}} · Exact value', actor, display, label)}>{display}</summary>
+    <span>{tr('Точно', 'Exactly')} {exactReading(value)} {label}</span>
   </details>
 }
 

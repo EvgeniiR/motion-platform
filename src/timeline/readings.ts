@@ -1,3 +1,4 @@
+import { displayQuantityUnit } from '../domain/units'
 import { appLocale } from '../i18n/locale'
 import { q, type Rational } from '../domain/rational'
 import { decimalMagnitude } from './chart'
@@ -45,4 +46,9 @@ export function comparisonReading(value: Rational): string {
   const full = exact(value)
   if (!full.includes('/') || (value.denominator <= 12n && value.abs().numerator < 1000n)) return full
   return '≈' + compact(value)
+}
+
+/** Format a measured value together with its unit, including count-unit agreement. */
+export function quantityReading(value: Rational, unit: string, format = pausedReading): string {
+  return format(value) + ' ' + displayQuantityUnit(unit, value)
 }

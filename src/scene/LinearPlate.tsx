@@ -5,7 +5,7 @@ import { ActorMark } from './ActorMark';
 import { seriesColor } from './seriesColor';
 import type { ProofMoment } from '../solver/evidence';
 import { resolveQuantity } from '../domain/units';
-import { pausedReading } from '../timeline/readings';
+import { quantityReading } from '../timeline/readings';
 import { memo, useId, useMemo } from 'react';
 import { vesselStyle, type Actor, type Environment, type Lesson } from '../domain/model';
 import type { Rational } from '../domain/rational';
@@ -182,7 +182,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const source = original ? landmarkSource(authoredLesson, original) : undefined;
       const stated = givens?.mark(mark.id);
       const hidden = source && !source.editable && source.reason === 'unknown';
-      const reading = givens ? stated?.compact : hidden ? undefined : measure(at) + ' ' + unit;
+      const reading = givens ? stated?.compact : hidden ? undefined : quantityReading(at, unit, measure);
       const detail = stated?.text ?? reading;
       const text = detail ? mark.label + ' · ' + detail : mark.label;
       const inset = (source?.editable ? 32 : 16)*labelScale;
@@ -224,7 +224,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
   const gap = (!givens && !playing && !editing ? proofGap(frame,proofMoment) : undefined) ?? clearance;
   const bracketY = axis + 33*labelScale;
   const height = axis + (gap ? 61 : 34)*labelScale;
-  const gapLabel = gap && (gap === clearance ? tr('Между корпусами · ', 'Hull clearance · ') : '') + pausedReading(gap.distance)+' '+unit;
+  const gapLabel = gap && (gap === clearance ? tr('Между корпусами · ', 'Hull clearance · ') : '') + quantityReading(gap.distance, unit);
   const labelInset = Math.min(width/2, (gapLabel?.length ?? 0)*5.8*labelScale + 6);
   const gapLabelX = gap && Math.max(labelInset,Math.min(width-labelInset,(x(gap.a)+x(gap.b))/2));
   const current = relative ? undefined : frame.current;
@@ -234,7 +234,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const preview = controls.preview!;
     const bounded = preview.cmp(layout.left) < 0 ? layout.left : preview.cmp(layout.right) > 0 ? layout.right : preview;
     const pos = x(bounded);
-    const reading = measure(preview) + ' ' + unit;
+    const reading = quantityReading(preview, unit, measure);
     const text = m.label + ' · ' + reading;
     const box = Math.min(width-12, Math.max(48,text.length*glyphWidth+m.inset));
     const display = fitLandmarkCaption(m.label, reading, Math.max(1, Math.floor((box-m.inset)/glyphWidth)));

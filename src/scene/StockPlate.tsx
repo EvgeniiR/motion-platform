@@ -10,7 +10,7 @@ import { resolveQuantity } from '../domain/units';
 import { q } from '../domain/rational';
 import type { Frame, Simulation, WorkActivity } from '../domain/simulation';
 import { Figure } from './Figures';
-import { pausedReading } from '../timeline/readings';
+import { quantityReading } from '../timeline/readings';
 import type { StatedReadings } from './statedReadings';
 import { measure } from './projection';
 
@@ -114,7 +114,7 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
         <rect x={px-15*labelScale} y={top-45} width={30*labelScale} height={50+11*(labelScale-1)} fill="transparent"/>
       </g>;
     })}
-    {!playing && <text x={x+w/2} y={bottom+30*labelScale} textAnchor="middle" className="mp-plate-readout">{givens ? statedVolume : pausedReading(amount)+' '+unit}</text>}
+    {!playing && <text x={x+w/2} y={bottom+30*labelScale} textAnchor="middle" className="mp-plate-readout">{givens ? statedVolume : quantityReading(amount,unit)}</text>}
   </svg>;
 }
 
@@ -167,7 +167,7 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
       const py = 117+rowHeight*Math.floor(i/cols);
       const state = frame.actors[i];
       const activity = state.workActivity!;
-      const amountText = !playing && (givens ? givens.actor(actor.id,frame.time)?.position : pausedReading(state.position)+' '+unit);
+      const amountText = !playing && (givens ? givens.actor(actor.id,frame.time)?.position : quantityReading(state.position,unit));
       return <g key={actor.id} data-work-activity={activity} data-scene-actor={actor.id} transform={`translate(${px} ${py})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
         {!schematic ? <Workbench activity={activity}/> : <g fill="currentColor" transform="translate(0 -22)">
           <ActorMark index={i} radius={11}/>
@@ -190,7 +190,7 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
     {!independent && <g>
     <rect x="17" y={height-band} width={width-34} height={band-13} rx="5" fill="var(--plate-card, #f8f4e3)" stroke="var(--plate-axis, #b6b69c)"/>
     <text className="mp-plate-mark" x="29" y={height-35}>{tr('Выполнено', 'Work completed')}</text>
-    {!playing && <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{givens ? givens.stock(frame.time) : pausedReading(amount)+' '+unit}</text>}
+    {!playing && <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{givens ? givens.stock(frame.time) : quantityReading(amount,unit)}</text>}
     <rect x="29" y={height-27} width={width-58} height="5" stroke={schematic ? 'var(--plate-axis)' : 'none'} strokeWidth="1.5" fill="var(--plate-card, #d8decc)"/><rect x="29" y={height-27} width={(width-58)*full} height="5" fill="var(--plate-accent, #418b7c)"/>
     </g>}
   </svg>;

@@ -1,3 +1,4 @@
+import { quantityReading } from '../timeline/readings'
 import { tr } from '../i18n/messages'
 import { RingCourse } from './RingCourse';
 import { RingMeetingMark } from './RingMeetingMark';
@@ -128,13 +129,13 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
   const marks = useMemo(() => {
     if (!relative) return lesson.scene.landmarks.map(m => {
       const value = resolveQuantity(m.at, lesson.parameters, lesson.scene.unit);
-      return {id:m.id, text:m.label+' · '+(givens?.mark(m.id)?.text ?? measure(value)+' '+unit), angle:angle(value,simulation.extent), reference:false};
+      return {id:m.id, text:m.label+' · '+(givens?.mark(m.id)?.text ?? quantityReading(value, unit, measure)), angle:angle(value,simulation.extent), reference:false};
     });
     const starts = (opening ? departures ?? [] : []).map(m => {
       const value = resolveQuantity(lesson.scene.actors[m.actorIndex].initial, lesson.parameters, lesson.scene.unit).mod(simulation.extent);
-      return {id:'departure-'+m.id, text:m.label+' · '+(givens?.mark(m.id)?.text ?? measure(value)+' '+unit), angle:angle(value,simulation.extent), reference:value.cmp(0) === 0};
+      return {id:'departure-'+m.id, text:m.label+' · '+(givens?.mark(m.id)?.text ?? quantityReading(value, unit, measure)), angle:angle(value,simulation.extent), reference:value.cmp(0) === 0};
     });
-    return starts.some(m => m.reference) ? starts : [...starts, {id:'relative-origin',text:'0 '+unit,angle:0,reference:true}];
+    return starts.some(m => m.reference) ? starts : [...starts, {id:'relative-origin',text:quantityReading(q(0), unit),angle:0,reference:true}];
   }, [lesson,simulation,unit,relative,opening,departures,givens]);
   // Long hands go beneath short hands, so both outlines survive a coincidence.
   const actors = useMemo(() => lesson.scene.actors.map((actor,i) => ({actor,i})).sort((a,b) =>
@@ -169,7 +170,7 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
   return <>{!clock && !sideLabels && <CompactRingLabels lesson={lesson} frame={frame} givens={givens} rateUnit={rateUnit} schematic={schematic}/>}
     <div className="mp-round-viewport" ref={viewport}><svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 ${-extraTop} ${width} ${height+extraTop+extraBottom}`}>
     {(extraTop>0 || extraBottom>0) && <rect x="0" y={-extraTop} width={width} height={height+extraTop+extraBottom} fill="var(--plate-paper, #e5ede4)"/>}
-    <RoundBase atStart={frame.time.cmp(0) === 0} meetingText={givens || shared === undefined ? undefined : measure(q(shared))+' '+unit} asphalt={!clock && lesson.scene.actors.some(a => a.glyph === 'car')} lanes={actors.length} sideLabels={sideLabels} clock={clock} height={height} width={width} schematic={schematic} relative={relative} extentText={givens?.extent ?? measure(simulation.extent)+' '+unit} labelScale={labelScale}/>
+    <RoundBase atStart={frame.time.cmp(0) === 0} meetingText={givens || shared === undefined ? undefined : quantityReading(q(shared), unit, measure)} asphalt={!clock && lesson.scene.actors.some(a => a.glyph === 'car')} lanes={actors.length} sideLabels={sideLabels} clock={clock} height={height} width={width} schematic={schematic} relative={relative} extentText={givens?.extent ?? quantityReading(simulation.extent, unit, measure)} labelScale={labelScale}/>
     <g transform={`translate(${width/2} ${height/2})`}>
       {marks.map(m => <g key={m.id} data-landmark-id={relative ? undefined : m.id} data-ring-mark={clock ? undefined : m.id} data-reference-origin={m.reference || undefined} transform={`rotate(${m.angle})`}>
         <title>{m.text}</title>
@@ -223,7 +224,7 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
       {[...occupied].filter(([, group]) => group.length > 1).map(([coordinate, members]) => {
         const pin = point(angle(q(coordinate), simulation.extent), radius);
         return <g key={coordinate} data-ring-meeting={coordinate} transform={`translate(${pin.x} ${pin.y})`} pointerEvents="none">
-          <title>{givens ? tr('В одной точке', 'At the same point') : tr('В одной точке · {{0}} {{1}}', 'At the same point · {{0}} {{1}}', measure(q(coordinate)), unit)}</title>
+          <title>{givens ? tr('В одной точке', 'At the same point') : tr('В одной точке · {{0}}', 'At the same point · {{0}}', quantityReading(q(coordinate), unit, measure))}</title>
           {schematic ? <RingMeetingMark members={members} participants={lesson.scene.actors} onSelectActor={onSelectActor}/> : <>
             <circle r="4" fill="var(--plate-card, #fffcf0)" stroke="var(--plate-axis, #253f42)" strokeWidth="1.6"/>
             <circle r="1.5" fill="var(--plate-axis, #253f42)"/>
