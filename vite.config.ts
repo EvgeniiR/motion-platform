@@ -10,6 +10,7 @@ const localServer = {
 
 export default defineConfig({
   base: '/motion/',
+  worker: {format: 'es'},
   plugins: [react(), {
     name: 'motion-display-boot',
     transformIndexHtml: {

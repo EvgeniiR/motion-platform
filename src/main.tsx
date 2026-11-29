@@ -1,15 +1,4 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import App from './app/App'
-import './display/displayScale.css'
+import { initializeLocale } from './i18n/locale'
 
-const root = document.getElementById('root')
-if (!root) {
-  throw new Error('The application root is missing.')
-}
-
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// Catalog metadata and static UI labels use the language selected before these modules load.
+void initializeLocale(import.meta.env.VITE_MOTION_CLOUD === 'true').then(() => import('./bootstrap'))
