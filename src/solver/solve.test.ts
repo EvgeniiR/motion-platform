@@ -104,6 +104,28 @@ describe('stage equations from stated facts', () => {
     expect(solve(problem).status).toBe('unreachable');
   });
 
+  it('uses the finite-order stop for target and participant observations', () => {
+    const problem = lesson('work', [
+      actor('a','0',time('start','0','3')),
+      actor('b','0',time('join','10','5')),
+    ], {kind:'stockTarget', target:'24'});
+    Object.assign(problem.scene,{period:'minute',unit:'item',extent:'24',duration:'30',finiteWork:true});
+    problem.observations = [{id:'stock',quantity:{kind:'stock'},minutes:'15',value:'24'}];
+    expect(solve(problem).answerKey).toBe('8');
+    problem.question = {kind:'stockTarget',target:'25'};
+    expect(solve(problem).status).toBe('unreachable');
+    problem.question = {kind:'position',actorId:'b',minutes:'15'};
+    expect(solve(problem).answerKey).toBe('0');
+    problem.observations[0].value = '25';
+    expect(solve(problem).status).toBe('inconsistent');
+    problem.parameters = [{id:'rate',label:'Rate',unit:'item/min',given:false,value:'6'}];
+    problem.scene.actors[0].stages[0].rate = value('rate');
+    problem.observations[0].value = '24';
+    problem.observations.push({id:'early',quantity:{kind:'stock'},minutes:'4',value:'12'});
+    problem.question = {kind:'stockTarget',target:'24'};
+    expect(solve(problem).answerKey).toBe('8');
+  });
+
   it('recognizes a free common rate cancels in relative motion', () => {
     const problem = lesson('ring', [
       actor('a', '0', time('a0', '0', value('u'))),

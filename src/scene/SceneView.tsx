@@ -16,7 +16,7 @@ import type { RingDeparture } from './projection';
 import { CyclicPlate } from './CyclicPlate';
 import { LandmarkEditor, type EditLandmarks } from './LandmarkEditor';
 import { LinearPlate } from './LinearPlate';
-import { quantityReading } from '../timeline/readings';
+import { workContributionReading, quantityReading } from '../timeline/readings';
 import { StockPlate } from './StockPlate';
 import './scene.css';
 import { TankBalance, WaterSpeeds } from './WaterInstruments';
@@ -145,7 +145,8 @@ function SceneDisplay(props: SceneViewProps) {
       {lesson.scene.actors.map((actor,i) => {
         const state = frame.actors[i];
         const position = state.position;
-        const value = props.playing ? '' : quantityReading(position,unit);
+        const formatPosition = lesson.scene.finiteWork ? workContributionReading : quantityReading;
+        const value = props.playing ? '' : formatPosition(position,unit);
         const amount = env==='tank' ? (state.rate.cmp(0)===0 ? tr('кран закрыт', 'valve closed') : tr('кран открыт', 'valve open')) : value;
         const given = props.givens?.actor(actor.id,frame.time);
         const rate = props.givens
@@ -157,7 +158,7 @@ function SceneDisplay(props: SceneViewProps) {
         const content = <>
           <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:seriesColor(actor.color)}} aria-hidden="true"/>
           <span className="mp-scene-name">{actor.name}</span>
-          <span className="mp-scene-value" title={props.playing || props.givens ? undefined : quantityReading(position, unit, String)}>{label}</span>
+          <span className="mp-scene-value" title={props.playing || props.givens ? undefined : formatPosition(position, unit, String)}>{label}</span>
         </>;
         const metadata = { 'data-actor-id':actor.id, 'data-position': state.position.toString(), 'data-distance':state.distance.toString(), 'data-rate':state.rate.toString() };
         return onSelectActor ? <button type="button" key={actor.id} {...metadata} aria-label={tr('Настройки · {{0}}', 'Settings for {{0}}', actor.name)} className="mp-scene-legend-item" onClick={() => onSelectActor(actor.id)}>{content}</button> : <span key={actor.id} {...metadata} className="mp-scene-legend-item">{content}</span>;

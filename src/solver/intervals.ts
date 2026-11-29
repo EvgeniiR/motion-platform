@@ -2,6 +2,7 @@ import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages';
 import { divisionText } from './notation';
 import { riverCurrent, isAccumulation, isCyclic, minutesPerPeriod, type Actor, type Stage } from '../domain/model';
+import { minutesToStock } from '../domain/stock';
 import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import { Contradiction, format, Linear, number, type Problem, reader, type Step, unitName, Unproved } from './facts';
@@ -30,7 +31,7 @@ function later(motion: Motion, minutes: Rational, period: Rational): Motion {
 
 // Each interval is an equation x(t) = x₀ + v·(t−t₀) in the stated quantities.
 // Unknown coefficients can cancel before reading a numeric result.
-export function premises(problem: Problem): Premises {
+export function premises(problem: Problem, {order = 'bounded'}: {order?: 'bounded' | 'prefix' | 'unbounded'} = {}): Premises {
   const { scene } = problem;
   const read = reader(problem);
   const units = sceneUnits(scene);
@@ -57,6 +58,10 @@ export function premises(problem: Problem): Premises {
     actors.set(actor.id, { actor, next: 0, rate: number(0), position: read(actor.initial, units.quantity), distance: q(0) });
   }
   let now = q(0);
+  const finiteWork = scene.finiteWork && order !== 'unbounded';
+  let stock = finiteWork ? read(scene.initialStock ?? '0', units.quantity).exact() : undefined;
+  if (stock && (stock.cmp(0) < 0 || stock.cmp(extent) > 0))
+    throw new Contradiction(tr('Начальное количество выходит за пределы заказа.', 'The initial amount is outside the order size.'));
   function candidate(motion: Motion): Candidate | undefined {
     const stage = motion.actor.stages[motion.next];
     if (!stage) return;
@@ -133,20 +138,32 @@ export function premises(problem: Problem): Premises {
   const starts: Premises['starts'] = new Map();
   const switchedAt = new Map<string, Rational>();
   while (true) {
-    const pending = [...actors.values()].filter(m => m.next < m.actor.stages.length);
-    if (pending.length === 0) break;
-    const candidates = pending.map(candidate).filter((c): c is Candidate => c !== undefined);
-    if (!candidates.length) break;
-    const delay = candidates.reduce((min, c) => c.delay.cmp(min) < 0 ? c.delay : min, candidates[0].delay);
+    if (stock?.cmp(extent) === 0) {
+      actors = new Map([...actors].map(([id, motion]) => [id, {...motion, rate:number(0)}]));
+      break;
+    }
+    const candidates = [...actors.values()].map(candidate).filter((c): c is Candidate => c !== undefined);
+    const switchDelay = candidates.reduce<Rational | undefined>((min, c) => !min || c.delay.cmp(min) < 0 ? c.delay : min, undefined);
+    const total = stock && switchDelay?.cmp(0) !== 0 ? netRate({start:now,actors}) : number(0);
+    if (order === 'prefix' && total.terms.size) break;
+    const rate = total.exact();
+    const finish = stock && minutesToStock(stock, extent, rate, period);
+    const finishing = finish && (!switchDelay || finish.cmp(switchDelay) <= 0);
+    const delay = finishing ? finish : switchDelay;
+    if (!delay) break;
     if (delay.cmp(0) > 0) {
       const end = now.add(delay);
       intervals.push({ start: now, end, actors });
       actors = new Map([...actors].map(([id, motion]) => [id, later(motion, delay, period)]));
+      stock = stock?.add(rate.mul(delay).div(period));
       now = end;
     }
+    if (finishing) continue;
     for (const { id, stage, reason, delay: d } of candidates) {
       if (d.cmp(delay) !== 0) continue;
       const authored = read(stage.rate, units.rate);
+      if (scene.finiteWork && !authored.terms.size && authored.constant.cmp(0) < 0)
+        throw new Contradiction(tr('Темп выполнения конечного заказа должен быть неотрицательным.', 'A finite order requires nonnegative production rates.'));
       if (stage.docked && (!water || authored.exact().cmp(0) !== 0))
         throw new Contradiction(tr('На этапе стоянки у берега собственная скорость должна быть нулевой.', 'A vessel moored at the bank must have zero commanded speed.'));
       const motion = actors.get(id)!;

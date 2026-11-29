@@ -2,6 +2,7 @@ import { observedStageIds } from './eventFacts'
 import { DomainError } from './errors'
 import { riverCurrent, isAccumulation, isCyclic, minutesPerPeriod, shoreRate, type Lesson, type Scalar } from './model'
 import { q, type Rational, type RationalInput } from './rational'
+import { minutesToStock, tankStock } from './stock'
 import { resolveQuantity, sceneUnits } from './units'
 import { isMeasuredTrain, trainLeftEnd } from './train'
 import { validateLesson } from './validation'
@@ -12,7 +13,7 @@ export { resolveScalar } from './model'
 
 export interface SceneEvent {id: string; time: Rational; actorId: string; stageId: string}
 export type WaterMotion = 'waiting' | 'moored' | 'afloat'
-export type WorkActivity = 'waiting' | 'paused' | 'adding' | 'removing'
+export type WorkActivity = 'waiting' | 'paused' | 'adding' | 'removing' | 'complete'
 export interface ActorFrame {
   /** Current phase of a repeating two-stage journey, null after stopping. */
   repeatStageId?: string | null
@@ -29,8 +30,12 @@ export function velocityThroughWater(actor: ActorFrame, current: Rational): Rati
   return actor.waterMotion && actor.waterMotion !== 'waiting' ? actor.rate.sub(actor.current ?? current) : undefined
 }
 
+export interface StockBoundary {
+  time: Rational
+  kind: 'order-complete' | 'tank-full' | 'tank-empty'
+}
 export interface TankFlow { retained: Rational; overflow: Rational; dry: boolean }
-export interface Frame {time: Rational; actors: ActorFrame[]; stock?: Rational; tankFlow?: TankFlow; current?: Rational}
+export interface Frame {time: Rational; actors: ActorFrame[]; stock?: Rational; orderComplete?: true; tankFlow?: TankFlow; current?: Rational}
 export interface Simulation {
   duration: Rational
   extent: Rational
@@ -39,7 +44,8 @@ export interface Simulation {
   events: SceneEvent[]
   /** Stages that can never start, including dependent successors. */
   unreached: readonly string[]
-  /** Piecewise-linear boundaries, including tank contact with either physical bound. */
+  stockBoundaries?: readonly StockBoundary[]
+  /** Piecewise-linear boundaries, including stock contact with a physical bound. */
   knots: readonly Rational[]
   /** Restart the plotted line here when cycles exceed the display resolution. */
   graphBreaks?: ReadonlySet<string>
@@ -54,12 +60,6 @@ type RuleStart =
 interface Rule {id: string; start: RuleStart; rate: Rational; docked?: boolean}
 interface Segment {frame: Frame; netRate: Rational}
 const zero = q(0)
-
-function bounded(value: Rational, maximum: Rational): Rational {
-  if (value.cmp(0) < 0) return zero
-  if (value.cmp(maximum) > 0) return maximum
-  return value
-}
 
 /** Return the first instant of occupancy while this trigger is armed. Remaining
  * candidates are recalculated whenever another rule changes a velocity.
@@ -137,6 +137,7 @@ export function compileScene(lesson: Lesson): Simulation {
     const frame: Frame = {
       time,
       ...(water && {current}),
+      ...(from.orderComplete && {orderComplete:true as const}),
       actors: from.actors.map(actor => {
         const change = actor.rate.mul(elapsed)
         return {
@@ -149,7 +150,7 @@ export function compileScene(lesson: Lesson): Simulation {
     }
     if (from.stock !== undefined) {
       const stock = from.stock.add(start.netRate.mul(elapsed))
-      frame.stock = tank ? bounded(stock, extent) : stock
+      frame.stock = tank ? tankStock(stock, extent) : stock
       if (tank) {
         const spilling = frame.stock.cmp(extent) === 0 && start.netRate.cmp(0) > 0
         const dry = frame.stock.cmp(0) === 0 && start.netRate.cmp(0) < 0
@@ -184,6 +185,7 @@ export function compileScene(lesson: Lesson): Simulation {
   const observedFrames = new Map<string, Frame>()
   const next = rules.map(() => 0)
   const lastSwitch = rules.map((): SceneEvent | undefined => undefined)
+  const stockBoundaries: StockBoundary[] = []
   while (true) {
     let earliest: Rational | undefined
     const batch: number[] = []
@@ -197,6 +199,24 @@ export function compileScene(lesson: Lesson): Simulation {
         batch.length = 0
       }
       batch.push(i)
+    }
+    if (scene.finiteWork) {
+      const wait = minutesToStock(active.frame.stock!, extent, active.netRate, period)
+      const completion = wait && active.frame.time.add(wait)
+      if (completion && (!earliest || completion.cmp(earliest) <= 0)) {
+        if (completion.cmp(duration) <= 0) {
+          const frame = project(active, completion)
+          frame.orderComplete = true
+          for (const actor of frame.actors) {
+            actor.rate = zero
+            actor.workActivity = 'complete'
+          }
+          if (segments.at(-1)!.frame.time.cmp(completion) === 0) segments.pop()
+          segments.push(segment(frame))
+          stockBoundaries.push({time:completion, kind:'order-complete'})
+        }
+        break
+      }
     }
     if (!earliest) break
     // Use one common pre-transition state for the entire batch. No actor reads
@@ -231,14 +251,19 @@ export function compileScene(lesson: Lesson): Simulation {
     knots.push(frame.time)
     if (!tank || frame.stock === undefined || netRate.cmp(0) === 0) continue
     const limit = netRate.cmp(0) > 0 ? extent : zero
-    const contact = frame.time.add(limit.sub(frame.stock).div(netRate).mul(period))
+    const wait = minutesToStock(frame.stock, limit, netRate, period)!
+    const contact = frame.time.add(wait)
     const end = segments[i + 1]?.frame.time ?? duration
-    if (contact.cmp(frame.time) > 0 && contact.cmp(end) < 0) knots.push(contact)
+    if (contact.cmp(frame.time) > 0 && contact.cmp(end) <= 0) {
+      stockBoundaries.push({time:contact, kind:limit.cmp(0) === 0 ? 'tank-empty' : 'tank-full'})
+      if (contact.cmp(end) < 0) knots.push(contact)
+    }
   }
   if (knots[knots.length - 1].cmp(duration) < 0) knots.push(duration)
 
   return {
     duration, extent, events, knots,
+    ...(stockBoundaries.length && {stockBoundaries}),
     ...(watched.size && {observedFrames}),
     unreached: rules.flatMap((stages, i) => stages.slice(next[i]).map(stage => stage.id)),
     stateAt(input: RationalInput): Frame {

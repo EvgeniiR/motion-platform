@@ -17,7 +17,7 @@ export function provedWorkTotal(problem: Problem): WorkTotal | undefined {
   const {scene} = problem
   if (scene.environment !== 'work' || scene.independentStocks) return
   try {
-    const proof = premises(problem)
+    const proof = premises(problem, {order:'prefix'})
     const duration = q(scene.duration)
     let initial = reader(problem)(scene.initialStock ?? '0', sceneUnits(scene).quantity).exact()
     const segments: WorkInterval[] = []

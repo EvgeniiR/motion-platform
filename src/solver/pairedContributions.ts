@@ -1,52 +1,78 @@
 import { tr } from '../i18n/messages'
-import { isAccumulation, minutesPerPeriod, type Scalar } from '../domain/model'
+import { isAccumulation, minutesPerPeriod, type Lesson, type Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { displayQuantityUnit, displayUnit, sceneUnits } from '../domain/units'
-import { format, reader, type Problem, type Solution, type Step } from './facts'
+import { format, project, reader, type Problem, type Solution, type Step, Unproved } from './facts'
 import { divisionText, rateNumber, rateUnitInProse, timeAtRate } from './notation'
 
-/** Three distinct edges on the three active contributors count every rate twice. */
-export function pairedContributions(problem:Problem, result:Solution): {steps:Step[]; equationSteps:Step[]} | undefined {
-  const {scene, question} = problem
-  const evidence = result.evidence
-  if (question.kind !== 'stockTarget' || !isAccumulation(scene.environment) || scene.independentStocks ||
-    scene.actors.length !== 3 || evidence?.kind !== 'stock') return
-  const units = sceneUnits(scene)
-  const read = reader(problem)
+type PairScene = Pick<Problem, 'scene' | 'question' | 'relations'>
+
+function pairedTrials({scene, question, relations}:PairScene, startsAtZero:(time:Scalar) => boolean) {
+  if (question.kind !== 'stockTarget' || !isAccumulation(scene.environment) || scene.independentStocks || scene.actors.length !== 3) return
   const actors = new Map<string,string>()
   for (const actor of scene.actors) {
     const [stage] = actor.stages
-    if (actor.stages.length !== 1 || stage.start.kind !== 'time' || read(stage.start.minutes,'min').exact().cmp(0) !== 0 ||
+    if (actor.stages.length !== 1 || stage.start.kind !== 'time' || !startsAtZero(stage.start.minutes) ||
       typeof stage.rate === 'string' || !('param' in stage.rate) || stage.docked || stage.graph) return
-    const id = stage.rate.param
-    const parameter = problem.parameters.find(p => p.id === id)
-    if (!parameter || parameter.value || displayUnit(parameter.unit, 'en') !== displayUnit(units.rate, 'en')) return
-    actors.set(parameter.id, actor.name)
+    actors.set(stage.rate.param, actor.name)
   }
   if (actors.size !== 3) return
-  const period = minutesPerPeriod(scene.period)
-  const timeUnit = period === 60 ? 'h' : 'min'
-  const pairs = new Map<string,{name:string; rate:Rational; sample?:{amount:Rational; elapsed:Rational}}>()
-  for (const relation of problem.relations ?? []) {
-    if (displayUnit(relation.unit, 'en') !== displayUnit(units.rate, 'en')) continue
+  const unit = displayUnit(sceneUnits(scene).rate, 'en')
+  const trials = new Map<string,{name:string; given:Scalar}>()
+  for (const relation of relations ?? []) {
+    if (displayUnit(relation.unit, 'en') !== unit) continue
     for (const [sum, given] of [[relation.left,relation.right],[relation.right,relation.left]]) {
       if (typeof sum === 'string' || !('op' in sum) || sum.op !== 'add') continue
       const member = (term:Scalar) => typeof term === 'object' && 'param' in term && actors.has(term.param) ? term.param : undefined
       const a = member(sum.left), b = member(sum.right)
-      if (!a || !b || a === b) continue
-      const rate = read(given,units.rate).exact()
-      if (rate.cmp(0) <= 0) return
-      let sample
-      if (typeof given === 'object' && 'op' in given && given.op === 'div') {
-        const amount = read(given.left,units.quantity).exact()
-        const elapsed = read(given.right,timeUnit).exact()
-        if (amount.cmp(0) <= 0 || elapsed.cmp(0) <= 0 || amount.div(elapsed).cmp(rate) !== 0) return
-        sample = {amount,elapsed}
-      }
-      pairs.set(JSON.stringify([a,b].sort()),{name:[actors.get(a),actors.get(b)].join(' + '),rate,sample})
+      if (a && b && a !== b) trials.set(JSON.stringify([a,b].sort()), {name:[actors.get(a),actors.get(b)].join(' + '),given})
     }
   }
-  if (pairs.size !== 3) return
+  if (trials.size === 3) return {actors,trials}
+}
+
+function jointCaption(tank:boolean) {
+  return tank
+    ? tr('Все три трубы открыты одновременно', 'All three pipes open together')
+    : tr('Все трое начинают работу вместе', 'All three contributors start together')
+}
+
+export function pairedTrialCaption(lesson:Lesson) {
+  const startsAtZero = (time:Scalar) => {
+    try { return reader(project(lesson))(time,'min').exact().cmp(0) === 0 }
+    catch (error) {
+      if (!(error instanceof Unproved)) throw error
+      return false
+    }
+  }
+  if (pairedTrials(lesson, startsAtZero)) return jointCaption(lesson.scene.environment === 'tank')
+}
+
+/** Three distinct edges on the three active contributors count every rate twice. */
+export function pairedContributions(problem:Problem, result:Solution) {
+  const {scene, question} = problem
+  const evidence = result.evidence
+  const read = reader(problem)
+  const paired = pairedTrials(problem, time => read(time,'min').exact().cmp(0) === 0)
+  if (!paired || question.kind !== 'stockTarget' || evidence?.kind !== 'stock') return
+  const {actors,trials} = paired
+  if ([...actors.keys()].some(id => !problem.parameters.some(parameter => parameter.id === id && parameter.value === undefined))) return
+  const units = sceneUnits(scene)
+  const period = minutesPerPeriod(scene.period)
+  const timeUnit = period === 60 ? 'h' : 'min'
+  const pairs = new Map<string,{name:string; rate:Rational; sample?:{amount:Rational; elapsed:Rational}}>()
+  for (const [key, {name,given}] of trials) {
+    const rate = read(given,units.rate).exact()
+    if (rate.cmp(0) <= 0) return
+    let sample
+    if (typeof given === 'object' && 'op' in given && given.op === 'div') {
+      const amount = read(given.left,units.quantity).exact()
+      const elapsed = read(given.right,timeUnit).exact()
+      if (amount.cmp(0) <= 0 || elapsed.cmp(0) <= 0 || amount.div(elapsed).cmp(rate) !== 0) return
+      sample = {amount,elapsed}
+    }
+    pairs.set(key,{name,rate,sample})
+  }
   const measurements = [...pairs.values()]
   const samples = measurements.flatMap(p => p.sample ? [p.sample] : [])
   const rates = measurements.map(p => p.rate)
@@ -61,22 +87,26 @@ export function pairedContributions(problem:Problem, result:Solution): {steps:St
   if (q(evidence.rows.at(-1)!.minutes).cmp(minutes) !== 0) return
   const liquid = scene.environment === 'tank'
   const unit = displayQuantityUnit(units.quantity, remaining), rateUnit = rateUnitInProse(units.rate, combined)
+  const caption = jointCaption(liquid)
+  const startCaption = tr('{{0}. Начальное количество — {{1}} {{2}}.', '{{0}}. The starting amount is {{1}} {{2}}.',
+    caption, format(initial), displayQuantityUnit(units.quantity, initial))
   const answerUnit = question.answerUnit === 'h' ? 'h' : 'min'
   const answerTime = answerUnit === 'h' ? minutes.div(60) : minutes
   const wholeJob = !liquid && samples.length > 0 && samples[0].amount.cmp(1) === 0 && displayUnit(units.quantity, 'en') === 'job'
   const showRate = (value:Rational) => rateNumber(units.rate,value)
   const steps:Step[] = [
-    {title:liquid ? tr('Расход воды для каждой пары труб', 'Flow rate for each pair of pipes') : tr('Производительность каждой пары', 'Work rate for each pair'), body:(wholeJob ? tr('Примем объём одной работы за 1. Для каждой пары разделим 1 на её время работы. ', 'Count one job as one unit of work. Divide 1 by the time each pair takes. ')
-      : samples.length > 0 ? tr('Делим {{0}} {{1}} на время работы в {{2}}. ', 'Divide {{0}} {{1}} by the time in {{2}}. ', format(samples[0].amount), displayQuantityUnit(units.quantity, samples[0].amount),
+    {title:liquid ? tr('Расход воды для каждой пары труб', 'Flow rate for each pair of pipes') : tr('Производительность каждой пары', 'Work rate for each pair'), body:(wholeJob ? tr('В трёх отдельных опытах каждая пара выполняет одну такую работу. Делим 1 на время каждой пары. ', 'Each pair completes one such job in a separate trial. Divide one unit of work by the time each pair takes. ')
+      : samples.length > 0 ? tr('В каждом из трёх опытов своя пара набирает {{0}} {{1}}. Делим объём на время в {{2}}. ', 'A different pair fills {{0}} {{1}} in each of the three trials. Divide this amount by the time in {{2}}. ', format(samples[0].amount), displayQuantityUnit(units.quantity, samples[0].amount),
         period === 60 ? tr('часах', 'hours') : tr('минутах', 'minutes')) : (liquid ? tr('Известен расход воды для каждой пары труб. ', 'The flow rate for each pair of pipes is given. ') : tr('Известна производительность каждой пары. ', 'The work rate for each pair is given. '))) +
-      measurements.map(m => m.name + ': ' + (m.sample ? divisionText(m.sample.amount,m.sample.elapsed) + ' = ' : '') + showRate(m.rate) + ' ' + rateUnitInProse(units.rate, m.rate)).join('. ') + '.'},
+      '\n' + measurements.map(m => m.name + ' · ' + (m.sample ? divisionText(m.sample.amount,m.sample.elapsed) + ' = ' : '') + showRate(m.rate) + ' ' + rateUnitInProse(units.rate, m.rate)).join('.\n') + '.'},
     {title:liquid ? tr('Общий расход трёх труб', 'Combined flow rate of all three pipes') : tr('Общая производительность', 'Combined work rate'), body:
       (liquid ? tr('В трёх парах каждая труба учтена дважды.', 'Each pipe occurs in two of the three pairs.') : tr('В трёх парах каждый участник учтён дважды.', 'Each participant occurs in two of the three pairs.')) +
       tr(' Складываем три результата и делим сумму пополам. ({{0}}) ÷ 2 = {{1}} {{2}}.', ' Add the three rates and divide the sum by two. ({{0}}) ÷ 2 = {{1}} {{2}}.', rates.map(showRate).join(' + '), showRate(combined), rateUnit),
-      moment:{minutes:'0',caption:tr('Начало совместной работы', 'Start of joint work')}},
+      moment:{minutes:'0',caption:startCaption}},
     {title:liquid ? tr('Время наполнения', 'Filling time') : tr('Время совместной работы', 'Time working together'), body:(initial.cmp(0) !== 0 ? tr('Осталось {{0}} − {{1}} = {{2}} {{3}}. ', 'The amount remaining is {{0}} − {{1}} = {{2}} {{3}}. ', format(target), format(initial), format(remaining), unit) : '') +
       timeAtRate(remaining,combined,units.rate) + ' = ' + format(elapsed) + ' ' + displayUnit(timeUnit) +
-      (timeUnit === answerUnit ? '' : ' = ' + format(answerTime) + ' ' + displayUnit(answerUnit)) + '.',
+      (timeUnit === answerUnit ? '' : ' = ' + format(answerTime) + ' ' + displayUnit(answerUnit)) +
+      (timeUnit === 'h' && answerUnit === 'h' ? ' = ' + format(minutes) + ' ' + displayUnit('min') : '') + '.',
       moment:{minutes:minutes.toString(),caption:liquid ? tr('Набран заданный объём', 'The tank reaches the given volume') : tr('Заданный объём работы выполнен', 'The given amount of work is complete')}}
   ]
   const ids = [...actors.keys()]
@@ -87,8 +117,8 @@ export function pairedContributions(problem:Problem, result:Solution): {steps:St
   const ratesUnit = displayUnit(units.rate)
   const equationSteps = [
     {title:liquid ? tr('Расходы трёх труб', 'Flow rates of the three pipes') : tr('Производительность участников', 'The individual work rates'),
-      body:tr('Обозначим величины в {{0}} буквами a, b, c в таком порядке: {{1}}. Для каждой пары делим измеренное количество на время или берём известный темп. Получаем a + b = {{2}}, a + c = {{3}}, b + c = {{4}}.',
-        'Let a, b and c be the rates in {{0}} for {{1}}, respectively. For each pair use the measured amount divided by its time, or its given rate. This gives a + b = {{2}}, a + c = {{3}} and b + c = {{4}}.',
+      body:tr('Обозначим величины в {{0}} буквами a, b, c в таком порядке: {{1}}. Для каждой пары делим измеренное количество на время или берём известный темп. Получаем\na + b = {{2}}\na + c = {{3}}\nb + c = {{4}}',
+        'Let a, b and c be the rates in {{0}} for {{1}}, respectively. For each pair use the measured amount divided by its time, or its given rate. The equations are\na + b = {{2}}\na + c = {{3}}\nb + c = {{4}}',
         ratesUnit, [...actors.values()].join(', '), showRate(ab),showRate(ac),showRate(bc))},
     {title:tr('Находим a', 'Find a'),
       body:tr('Складываем первые два уравнения и вычитаем третье. Тогда b и c сокращаются. Остаётся 2a = {{0}} + {{1}} − {{2}} = {{3}}, откуда a = {{4}} {{5}}.',
@@ -101,5 +131,6 @@ export function pairedContributions(problem:Problem, result:Solution): {steps:St
       'Add the three individual rates. {{0}} + {{1}} + {{2}} = {{3}} {{4}}.', showRate(first),showRate(second),showRate(third),showRate(combined),rateUnit)},
     steps[2],
   ]
-  return {steps,equationSteps}
+  const [start,...rows] = evidence.rows
+  return {steps,equationSteps,evidence:{...evidence,trialCaption:caption,rows:[{...start,caption},...rows]}}
 }

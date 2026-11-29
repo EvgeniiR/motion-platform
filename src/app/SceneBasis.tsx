@@ -3,6 +3,7 @@ import { displayLesson } from '../content/builtinLocale'
 import type { ReactNode } from 'react'
 import { exact } from '../timeline/labels'
 import type { Lesson } from '../domain/model'
+import { pairedTrialCaption } from '../solver/pairedContributions'
 import type { SceneResolution } from '../solver/sceneInference'
 import { appLocale } from '../i18n/locale'
 import { parameterUses } from './authoringNavigation'
@@ -10,6 +11,7 @@ import { parameterUses } from './authoringNavigation'
 export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicPreview = false}: {
   readingChoice?: ReactNode; lesson: Lesson; proof: SceneResolution; trial: boolean; toggle: () => void; publicPreview?: boolean
 }) {
+  const paired = pairedTrialCaption(lesson)
   const hidden = lesson.parameters.some(parameter => !parameter.given)
   if (!hidden && proof.kind === 'absolute') return readingChoice ?? null
   let title: string
@@ -19,7 +21,7 @@ export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicP
     description = publicPreview ? tr('Так получатель увидит выбранную вами подстановку.', 'This is how recipients will see the trial values you chose.') :
       tr('Для показа взяты пробные значения из настроек.', 'The scene uses trial values from the settings.')
   } else if (proof.kind === 'absolute') {
-    title = tr('Сцена рассчитана по условию', 'Scene calculated from the givens')
+    title = paired ?? tr('Сцена рассчитана по условию', 'Scene calculated from the givens')
     description = tr('Данных задачи хватает для расчёта сцены. Искомые величины остаются неизвестными в условии.', 'The givens determine the scene. The quantities to find still appear as unknowns in the problem.')
   } else if (proof.kind === 'relative') {
     const reference = displayLesson(lesson).scene.actors.find(actor => actor.id === proof.referenceActorId)!

@@ -6,6 +6,7 @@ import { checkMeetingSeparation, meetingOrdinal } from '../domain/meeting';
 import { differenceText, divisionText, intervalCalculation, rateNumber, rateSumText, rateUnitInProse, signedValue, timeAtRate } from './notation';
 import { measuredFlowSteps } from './measuredFlowSteps';
 import { continuousMatch, cyclicMeeting } from './cyclic';
+import { minutesToStock, tankStock } from '../domain/stock';
 import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import { Contradiction, format, label, Linear, number, type Problem, rawParameter, reader, sentence, type Solution, type Step, unitName, Unproved } from './facts';
@@ -61,22 +62,17 @@ function position(problem: Problem, proof: Premises, question: Extract<Question,
   return { status: 'solved', answerKey:answer.toString(), answer: format(answer) + ' ' + unit, steps, ...(evidence && {evidence}) };
 }
 
-function boundedStock(amount: Rational, extent: Rational): Rational {
-  if (amount.cmp(0) < 0) return q(0);
-  return amount.cmp(extent) > 0 ? extent : amount;
-}
-
 export function stockAt(problem: Problem, proof: Premises, time: Rational): Linear {
   checkTime(time);
   const { scene } = problem;
-  if (!isAccumulation(scene.environment)) throw new Contradiction(tr('На этой сцене нет общего количества для наблюдения.', 'This scene has no shared quantity to measure.'));
+  if (!isAccumulation(scene.environment) || scene.independentStocks) throw new Contradiction(tr('На этой сцене нет общего количества для наблюдения.', 'This scene has no shared quantity to measure.'));
   let amount = reader(problem)(scene.initialStock ?? '0', sceneUnits(scene).quantity);
   for (const interval of proof.intervals) {
     const end = interval.end && interval.end.cmp(time) < 0 ? interval.end : time;
     const elapsed = end.sub(interval.start);
     if (elapsed.cmp(0) > 0) {
       amount = amount.plus(netRate(interval).times(elapsed.div(proof.period)));
-      if (scene.environment === 'tank') amount = number(boundedStock(amount.exact(), proof.extent));
+      if (scene.environment === 'tank') amount = number(tankStock(amount.exact(), proof.extent));
     }
     if (end.cmp(time) === 0) break;
   }
@@ -89,11 +85,13 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   let amount = read(scene.initialStock ?? '0', sceneUnits(scene).quantity).exact();
   const target = read(question.target, sceneUnits(scene).quantity).exact();
   const tank = scene.environment === 'tank';
+  const completing = scene.finiteWork && target.cmp(proof.extent) === 0;
   const unit = unitName(scene.unit);
   const rateUnit = sceneUnits(scene).rate;
   const targetCaption = tank
     ? tr('В баке {{0}} {{1}}', 'Water in the tank: {{0}} {{1}}', format(target), unitName(scene.unit, target))
-    : tr('Выполнено {{0}} {{1}}', 'Work completed: {{0}} {{1}}', format(target), unitName(scene.unit, target));
+    : completing ? tr('Заказ готов', 'Order complete')
+      : tr('Выполнено {{0}} {{1}}', 'Work completed: {{0}} {{1}}', format(target), unitName(scene.unit, target));
   const steps: Step[] = measuredFlowSteps(problem);
   const rows: ProofRow[] = [proofRow(q(0), [amount], 'start')];
   const periodUnit = scene.period === 'hour' ? 'h' : 'min';
@@ -114,6 +112,8 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     return { status: 'unreachable', answer: tr('Бак не может содержать {{0}} {{1}}.', 'The tank cannot hold {{0}} {{1}}.', format(target), unitName(scene.unit, target)), steps: [
       { title: tr('Границы объёма', 'Volume limits'), body: tr('Объём воды в баке лежит между 0 и {{0}} {{1}}.', 'The tank can hold between 0 and {{0}} {{1}} of water.', format(proof.extent), unitName(scene.unit, proof.extent)) },
     ] };
+  if (scene.finiteWork && (target.cmp(0) < 0 || target.cmp(proof.extent) > 0))
+    return {status:'unreachable', answer:tr('Заданное количество выходит за пределы заказа.', 'The target amount is outside the order size.'), steps};
   let previous:Interval | undefined;
   for (const interval of proof.intervals) {
     const remaining = target.sub(amount);
@@ -125,7 +125,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     const contributions = active.map(motion => motion.rate);
     const rate = netRate(interval).exact();
     const duration = interval.end?.sub(interval.start);
-    const wait = rate.cmp(0) !== 0 ? remaining.div(rate).mul(proof.period) : undefined;
+    const wait = minutesToStock(amount, target, rate, proof.period);
     const sum = contributions.length > 0 && contributions.every(c => !c.terms.size && c.constant.cmp(0) > 0)
       ? contributions.map(c => rateNumber(rateUnit,c.constant)).join(' + ') : rateSumText(contributions, problem);
     const rateValue = rateNumber(rateUnit,rate);
@@ -180,14 +180,14 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
       });
       const evidence: MethodEvidence = {
         kind: 'stock', water:tank, rateUnit, unit, timeUnit:periodUnit, answerUnit:question.answerUnit ?? 'min', target: target.toString(), segmentStart: interval.start.toString(),
-        rows: [...rows, proofRow(result, [target], 'answer')],
+        rows: [...rows, {...proofRow(result, [target], 'answer'), ...(completing && {caption:targetCaption})}],
         series: [{name: tank ? tr('Объём воды', 'Water volume') : tr('Выполненная работа', 'Work completed'), intercept: amount.toString(), perMinute: rate.div(proof.period).toString()}],
       };
       return { status: 'solved', answerKey:result.toString(), answer: elapsedAnswer(result), steps, evidence };
     }
     if (duration !== undefined) {
       const unconstrained = amount.add(rate.mul(duration).div(proof.period));
-      const end = tank ? boundedStock(unconstrained, proof.extent) : unconstrained;
+      const end = tank ? tankStock(unconstrained, proof.extent) : unconstrained;
       const bounds = end.cmp(unconstrained) !== 0 ? (end.cmp(0) === 0 ? tr(' К этому времени бак уже пуст.', ' The tank is already empty by this time.')
         : tr(' Бак вмещает только {{0}} {{1}}. Лишняя вода переливается через край.', ' The tank holds only {{0}} {{1}}. Any extra water overflows.', format(end), unitName(scene.unit, end))) : '';
       const added = rate.abs().mul(duration).div(proof.period);

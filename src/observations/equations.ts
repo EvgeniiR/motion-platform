@@ -62,6 +62,9 @@ function valueAt(problem: Problem, proof: Premises, reading: Observation, time: 
   const { quantity } = reading
   if (quantity.kind === 'stock') {
     const value = q(reading.value)
+    if (problem.scene.finiteWork && (value.cmp(0) < 0 || value.cmp(proof.extent) > 0)) {
+      throw new Contradiction(tr('Измеренное количество выходит за пределы заказа.', 'The measured amount is outside the order size.'))
+    }
     if (problem.scene.environment === 'tank' && (value.cmp(0) < 0 || value.cmp(proof.extent) > 0)) {
       throw new Contradiction(tr('Заданный объём воды выходит за границы вместимости бака.', 'The given volume lies outside the range from zero to the tank’s capacity.'))
     }
@@ -203,7 +206,14 @@ export function reduceObservations(problem: Problem): Problem {
   let proof: Premises
   do {
     const projected = { ...problem, substitutions: bindings }
-    proof = premises(projected)
+    let unknownCompletion: Unproved | undefined
+    try {
+      proof = premises(projected)
+    } catch (error) {
+      if (!projected.scene.finiteWork || !(error instanceof Unproved)) throw error
+      unknownCompletion = error
+      proof = premises(projected, {order:'unbounded'})
+    }
     const retry: Observation[] = []
     const previousRank = bindings.size
     let limitation: Unproved | undefined
@@ -213,6 +223,9 @@ export function reduceObservations(problem: Problem): Problem {
       const value = q(reading.value)
       let expression: Linear
       try {
+        // A reading below the total of a finite order proves that work had
+        // not stopped yet. A full reading does not establish the exact rate.
+        if (unknownCompletion && (reading.quantity.kind !== 'stock' || value.cmp(proof.extent) === 0)) throw unknownCompletion
         expression = valueAt(projected, proof, reading, q(reading.minutes))
       } catch (error) {
         if (!(error instanceof Unproved)) throw error

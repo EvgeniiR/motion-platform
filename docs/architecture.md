@@ -18,7 +18,13 @@ It advances all actors to the next simultaneous boundary before applying stage c
 exposes exact stage events, knots and random access to frame state in minutes. Signed rates feed
 coordinates and accumulation. Magnitudes feed distance travelled. Water rates are relative to
 the medium until converted to signed shore rates. Cyclic coordinates stay unwrapped in the
-model. Tank saturation starts a new interval so a graph follows the physical stock. A conditional
+model. A tank's retained volume stays between zero and capacity. Contacts with these bounds
+are exact graph knots, and pipe commands can continue to produce overflow or change later.
+In finite shared work, the order size is the scene extent. Nonnegative contributions stop
+together on first reaching it, and starts at or after completion do not take effect. The
+simulation and proof intervals derive the stop from the same level-crossing equation. The
+scene, measurement graph and table share the completion frame and its plateau. Open shared work
+continues to accumulate the signed authored rates, and its scene extent does not cap production. A conditional
 stage remains inactive when the watched actor never reaches its target. An `afterPrevious`
 start measures a nonnegative duration from the preceding stage of the same actor. Both
 the simulator and the proof intervals keep this anchor when another actor switches. A
@@ -57,6 +63,9 @@ remain free. The workspace offers this one measured series across the common pro
 of all feasible branches. The time axis keeps the whole lesson window. Beyond that prefix
 the cursor and table have no calculated stock, and the graph ends at its last proved knot.
 Independent experiments and tanks retain their own stock semantics. A trial scene remains visibly labeled.
+For lessons with pair measurements of three contributors, the current scene, solution graph and
+solution table identify the single joint run. The earlier pair measurements supply rate
+equations without adding stages to the joint clock.
 
 In an absolute scene with inferred parameters, calculated route marks, graph-defined rates or
 independent work experiments, the class initially reads the authored quantities and observations. The
@@ -843,6 +852,7 @@ description. Linked statements can select a grammatical form for an actor or lan
 or an opening clause for a stage trigger. Rendering uses the original typed field at every
 reading. A teacher's own names retain their spelling and case. These node forms require
 private document version 11 and public snapshot version 8.
+Finite shared work uses private document version 13 and public snapshot version 10.
 Hourly speed-profile matching uses private document version 12 and public snapshot version 9. The solver checks the declared graph segments and matches four distinct descriptions to the second through fifth hours.
 
 

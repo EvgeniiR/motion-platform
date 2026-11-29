@@ -31,7 +31,8 @@ describe('proof-derived scene inference', () => {
     t.value = '812'
     const initial = absolute(lesson)
     expect(initial.inferred['solo-time']).toBe('10')
-    expect(initial.simulation.stateAt(360).actors.map(a => String(a.rate))).toEqual(['1/10','1/15'])
+    expect(initial.simulation.stateAt(359).actors.map(a => String(a.rate))).toEqual(['1/10','1/15'])
+    expect(initial.simulation.stateAt(360).actors.map(a => String(a.rate))).toEqual(['0','0'])
     expect(initial.simulation.stateAt(360).stock?.toString()).toBe('1')
     lesson.relations![0].right = '7/10'
     lesson.question = {kind:'custom', text:'Предложите свой способ'}
@@ -60,6 +61,12 @@ describe('proof-derived scene inference', () => {
       expect(workTotalAt(result.workTotal,q(180))?.toString()).toBe('91/3')
       expect(workTotalAt(result.workTotal,q(181))).toBeUndefined()
     }
+    lesson.scene.finiteWork = true
+    const finite = resolveScene(lesson)
+    if (finite.kind !== 'underdetermined' || !finite.workTotal) throw new Error('Expected a proved finite order')
+    expect(finite.workTotal.map(segment => [String(segment.end),String(segment.perMinute)])).toEqual([['58','1/6'],['180','0']])
+    expect(workTotalAt(finite.workTotal,q(180))?.toString()).toBe('10')
+    delete lesson.scene.finiteWork
     lesson.scene.independentStocks = true
     expect(resolveScene(lesson)).not.toHaveProperty('workTotal')
     lesson.scene.environment = 'tank'

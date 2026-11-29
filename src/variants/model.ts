@@ -74,7 +74,7 @@ export function variantBasis(
   const basis = {
     question, eventFacts, observations, relations, workComparison,
     scene: {
-      environment, unit, period, extent, current, initialStock, independentStocks:scene.independentStocks, repeatRoute:scene.repeatRoute,
+      environment, unit, period, extent, current, initialStock, finiteWork:scene.finiteWork, independentStocks:scene.independentStocks, repeatRoute:scene.repeatRoute,
       actors: scene.actors.map(({ id, name, glyph, initial, length, stages, current, trialId }) => ({ id, name, glyph, initial, length, stages, current, trialId })),
       landmarks: scene.landmarks.map(({ id, label, at, role }) => ({ id, label, at, role })),
     },

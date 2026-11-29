@@ -174,3 +174,5 @@
   .cp-heading > svg { display:none; }
   .cp-hide { padding-inline:.4rem; }
 }
+
+.wb-proof-classroom :is(.cp-whole,.cp-equations,.wc-proof) li > p, .cp-whole article > p { white-space: pre-line; }

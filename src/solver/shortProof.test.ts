@@ -18,7 +18,7 @@ describe('classroom derivations from identified active stages and stated equatio
     expect(proof.steps.map(s => s.title)).toEqual(['Расход воды для каждой пары труб','Общий расход трёх труб','Время наполнения'])
     expect(proof.steps[1].body).toContain('(18 + 24 + 30) ÷ 2 = 36 л/мин')
     expect(proof.steps[2]).toMatchObject({moment:{minutes:'10'}})
-    expect(proof.equationSteps?.[0].body).toContain('a + b = 18, a + c = 24, b + c = 30')
+    expect(proof.equationSteps?.[0].body).toContain('a + b = 18\na + c = 24\nb + c = 30')
     expect(proof.equationSteps?.[1].body).toContain('2a = 18 + 24 − 30 = 12')
     expect(proof.evidence?.kind).toBe('stock')
     lesson.parameters.find(p => p.id === 'timeAB')!.value = '6'

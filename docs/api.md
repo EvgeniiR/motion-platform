@@ -166,6 +166,11 @@ and pupil prediction steps. Selected authored steps retain their public text and
 The request limit is 1 MiB.
 
 Private version 11 and public version 8 preserve grammatical forms on linked statement nodes.
+Private version 13 and public version 10 preserve the optional `scene.finiteWork: true` flag.
+It applies to shared staged work. The scene extent is the order size, the initial amount is within
+that size, and all commanded production rates are nonnegative. Work stops at the first completion,
+even when the playback duration continues. A work scene without this flag keeps its existing semantics.
+
 Private version 12 and public version 9 preserve the `speedProfile` question and its graph participant ID.
 The reference still points to the same scene field.
 

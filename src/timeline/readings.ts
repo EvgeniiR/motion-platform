@@ -1,4 +1,5 @@
-import { displayQuantityUnit } from '../domain/units'
+import { displayQuantityUnit, displayUnit } from '../domain/units'
+import { tr } from '../i18n/messages'
 import { appLocale } from '../i18n/locale'
 import { q, type Rational } from '../domain/rational'
 import { decimalMagnitude } from './chart'
@@ -51,4 +52,11 @@ export function comparisonReading(value: Rational): string {
 /** Format a measured value together with its unit, including count-unit agreement. */
 export function quantityReading(value: Rational, unit: string, format = pausedReading): string {
   return format(value) + ' ' + displayQuantityUnit(unit, value)
+}
+
+/** Continuous production can assign each contributor a fractional share of an order in items. */
+export function workContributionReading(value: Rational, unit: string, format = pausedReading): string {
+  const amount = quantityReading(value, unit, format)
+  return value.denominator !== 1n && displayUnit(unit, 'en') === 'item'
+    ? tr('экв. {{0}}', 'equiv. {{0}}', amount) : amount
 }

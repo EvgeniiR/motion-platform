@@ -9,7 +9,7 @@ import { decodeClassVariantSet, isSceneVariantBasis, type ClassVariantSet } from
 
 export type { NotebookStep } from '../notebook/model';
 
-const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
 export const LATEST_LESSON_DOCUMENT_VERSION = Math.max(...lessonDocumentVersions);
 
 export interface LessonDocument {
@@ -168,7 +168,8 @@ function isLessonDocumentVersion(value: unknown): value is LessonDocument['versi
 /** The earliest wire version that understands all the teaching data in this document. */
 export function requiredLessonDocumentVersion({
   lesson, statement, notes, classVariants,
-}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 {
+}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 {
+  if (lesson.scene.finiteWork) return 13;
   if (lesson.question.kind === 'speedProfile') return 12;
   if (statement?.nodes.some(node => node.kind === 'reference' && node.form !== undefined)) return 11;
   if (notes.some(note => ('observation' in note && note.observation !== undefined) || isPrivatePrediction(note))) return 10;

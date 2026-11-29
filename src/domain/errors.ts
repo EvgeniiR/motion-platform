@@ -18,6 +18,7 @@ const messages = {
   positive: ['Expected a positive value', 'Требуется положительное значение'],
   nonnegative: ['Expected a nonnegative value', 'Требуется неотрицательное значение'],
   bounds: ['Invalid parameter interval', 'Проверьте границы допустимых значений'],
+  orderStock: ['Initial work exceeds the order size', 'В начале выполнено больше работы, чем в заказе'],
   stock: ['Initial volume exceeds capacity', 'Начальный объём превышает вместимость'],
   train: ['Select a train with a length on a railway', 'Выберите поезд с заданной длиной на железной дороге'],
   passageMarks: ['Select two distinct positions or the same mark for a post', 'Для участка выберите две отметки с разными координатами. Для столба выберите одну отметку дважды'],
