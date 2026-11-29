@@ -6,9 +6,9 @@ import { compileScene } from '../domain/simulation'
 import { describeDomainError } from '../domain/validation'
 import Library, { type LibraryEntry } from '../library/Library'
 import LessonHandout, { type LessonLink } from '../library/LessonHandout'
-import { CallbackAccount, useCloudConnection } from '../cloud/CloudLibrary'
-import { takeAccountLink, takeAccountReturn, takeProviderReturn, type AccountDestination,
-  type AccountLink, type ProviderReturn } from '../cloud/accountLink'
+import { AccountPanel, useCloudConnection } from '../cloud/CloudLibrary'
+import { discardPendingSaveReturn, takeAccountLink, takeAccountReturn, takeProviderReturn,
+  type AccountLink, type AccountReturn, type ProviderReturn } from '../cloud/accountLink'
 import { createTaskbookClient } from '../taskbook/client'
 import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
 import { DraftRecovery } from '../library/DraftRecovery'
@@ -27,7 +27,7 @@ import { readLessonLink, withoutLessonLink } from './lessonLinks'
 import { Brand, Dialog, Icon } from './ui'
 import './workbench.css'
 
-type AccountEntry = { destination: AccountDestination; link?: AccountLink; providerReturn?: boolean; outcome?: ProviderReturn }
+type AccountEntry = AccountReturn & { link?: AccountLink; providerReturn?: boolean; outcome?: ProviderReturn }
 
 type Modal =
   | { kind: 'library'; entry?: LibraryEntry; account?: AccountEntry }
@@ -46,28 +46,13 @@ function handoutFromLink(url: URL): Modal | undefined {
 
 function accountEntry(): AccountEntry | undefined {
   const link = takeAccountLink()
-  if (link) return { link, destination: takeAccountReturn('email') ?? 'account' }
+  if (link) return { ...(takeAccountReturn('email') ?? { destination: 'account' }), link }
   const provider = takeProviderReturn()
   if (provider) return { ...provider, providerReturn: true }
 }
 
-const saveTitleKey = 'mathplatform.motion.pending-save-title'
-
-function rememberSaveTitle(title: string) {
-  try { window.sessionStorage.setItem(saveTitleKey, title) } catch { /* Title remains in memory in this tab. */ }
-}
-
-function takeSaveTitle(): string | undefined {
-  try {
-    const title = window.sessionStorage.getItem(saveTitleKey)
-    window.sessionStorage.removeItem(saveTitleKey)
-    return title ?? undefined
-  } catch { return undefined }
-}
-
 // Read and clear the account fragment before React mounts, including in development StrictMode.
 let initialAccount = accountEntry()
-let restoredSaveTitle = takeSaveTitle()
 
 function initialDocument(): { doc: LessonDocument; saved: boolean; error: string; unreadableDraft?: UnreadableDraftError } {
   const initial: LessonDocument = {version:2, lesson:catalog[0], notes:[]}
@@ -92,13 +77,13 @@ export default function App() {
   const [continuing,setContinuing] = useState(false)
   const [epoch,setEpoch] = useState(0)
   const [modal,setModal] = useState<Modal | undefined>(() => initialAccount
-    ? { kind: 'library', entry: initialAccount.destination === 'save' ? 'save' : 'account', account: initialAccount }
+    ? { kind: 'library', entry: 'account', account: initialAccount }
     : handoutFromLink(new URL(window.location.href)))
   const account = modal?.kind === 'library' ? modal.account : undefined
-  const cloud = useCloudConnection(Boolean(account?.link))
+  const accountPanel = account?.link || account?.destination === 'save' ? account : undefined
+  const cloud = useCloudConnection(Boolean(accountPanel))
   const taskbook = useMemo(() => cloud.connection?.capabilities.taskbook
     ? createTaskbookClient(cloud.connection.client) : undefined, [cloud.connection])
-  const pendingSaveTitle = useRef(initialAccount?.destination === 'save' ? restoredSaveTitle : undefined)
   const saveAttempts = useRef<SaveAttempts>(new WeakMap())
   const accountRevision = useRef(0)
   const lessonHeading = useRef<HTMLHeadingElement>(null)
@@ -108,7 +93,6 @@ export default function App() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => {
     initialAccount = undefined
-    restoredSaveTitle = undefined
     return () => clearTimeout(timer.current)
   }, [])
   useEffect(() => {
@@ -116,7 +100,7 @@ export default function App() {
       const incoming = accountEntry()
       if (!incoming) return false
       accountRevision.current += 1
-      setModal({ kind: 'library', entry: incoming.destination === 'save' ? 'save' : 'account', account: incoming })
+      setModal({ kind: 'library', entry: 'account', account: incoming })
       return true
     }
     function navigate() {
@@ -133,7 +117,7 @@ export default function App() {
   }, [])
   useEffect(() => {
     if (!account?.providerReturn || account.outcome || !cloud.session) return
-    resumeAccountDestination(account.destination)
+    resumeAccountDestination(account)
   }, [account, cloud.session])
   const notify = useCallback((text: string) => {
     clearTimeout(timer.current)
@@ -194,25 +178,17 @@ export default function App() {
     setModal(undefined)
     requestAnimationFrame(() => lessonHeading.current?.focus({ preventScroll: true }))
   }
-  function takePendingSaveTitle() {
-    const title = pendingSaveTitle.current
-    pendingSaveTitle.current = undefined
-    takeSaveTitle()
-    return title
-  }
-  function closeLibrary() {
-    if (modal?.kind === 'library' && modal.entry === 'save') {
-      setModal({ kind: 'save', initial: { name: takePendingSaveTitle() ?? doc.lesson.title, destination: 'device' } })
+  function resumeAccountDestination(returnTo: AccountReturn) {
+    if (returnTo.destination === 'save') {
+      discardPendingSaveReturn()
+      setModal({ kind: 'save', initial: { name: returnTo.title ?? doc.lesson.title, destination: 'account' } })
     } else {
-      setModal(undefined)
+      setModal({ kind: 'library', entry: returnTo.destination })
     }
   }
-  function resumeAccountDestination(destination: AccountDestination) {
-    if (destination === 'save') {
-      setModal({ kind: 'save', initial: { name: takePendingSaveTitle() ?? doc.lesson.title, destination: 'account' } })
-    } else {
-      setModal({ kind: 'library', entry: destination })
-    }
+  function closeAccountPanel() {
+    if (accountPanel?.destination === 'save') resumeAccountDestination(accountPanel)
+    else setModal(undefined)
   }
   function installLesson(next: LessonDocument, source = doc) {
     compileScene(next.lesson)
@@ -300,30 +276,30 @@ export default function App() {
       </footer>
     </main>
     <Library catalog={catalog} document={doc}
-      open={modal?.kind === 'library' && !account?.link}
+      open={modal?.kind === 'library' && !accountPanel}
       entry={modal?.kind === 'library' ? modal.entry : undefined}
-      cloud={cloud} taskbook={taskbook} accountEntry={account?.destination} providerOutcome={account?.outcome}
-      onOpen={installLesson} onSaveCurrent={() => setModal({kind:'save'})}
-      onSaveSignIn={() => resumeAccountDestination('save')} onClose={closeLibrary}/>
+      cloud={cloud} taskbook={taskbook} accountEntry={account?.destination === 'save' ? undefined : account?.destination}
+      providerOutcome={account?.outcome} onOpen={installLesson} onSaveCurrent={() => setModal({kind:'save'})}
+      onClose={() => setModal(undefined)}/>
     {modal?.kind === 'handout' && <LessonHandout key={modal.url} link={modal.link} client={taskbook} checking={cloud.checking}
       hasDraft={saved || !isOriginalBuiltin(doc, catalog)} onOpen={installLesson} onClose={closeHandout}/>}
-    {account?.link && <Dialog title="Аккаунт Math Platform" onClose={closeLibrary}>
-      <CallbackAccount key={accountRevision.current} cloud={cloud} link={account.link} destination={account.destination}
+    {accountPanel && <Dialog title={accountPanel.destination === 'save' ? 'Сохранение урока в аккаунте' : 'Аккаунт Math Platform'}
+      onClose={closeAccountPanel}>
+      <AccountPanel key={accountRevision.current} cloud={cloud} link={accountPanel.link}
+        returnTo={accountPanel.destination === 'save' ? { destination: 'save', title: accountPanel.title ?? doc.lesson.title } : accountPanel}
+        providerOutcome={accountPanel.outcome} waitingForProvider={accountPanel.providerReturn && !accountPanel.outcome}
+        onBackToSave={accountPanel.destination === 'save' ? closeAccountPanel : undefined}
         onDiscardToken={() => setModal(current => {
           if (current?.kind !== 'library' || !current.account?.link?.token) return current
           return { ...current, account: { ...current.account, link: { ...current.account.link, token: null } } }
         })}
-        onAuthenticated={() => resumeAccountDestination(account.destination)}/>
+        onAuthenticated={() => resumeAccountDestination(accountPanel)}/>
     </Dialog>}
     {modal?.kind === 'settings' && <Settings authoredStatement={modal.fresh ? undefined : doc} lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter} initialDestination={modal.destination}
       onApply={applyLesson} onClose={() => setModal(modal.fromVariants ? {kind:'variants'} : undefined)}/>}
     {modal?.kind === 'save' && <SaveDialog doc={doc} cloud={cloud} initial={modal.initial} attempts={saveAttempts.current}
       onClose={() => setModal(undefined)}
-      onSignIn={name => {
-        pendingSaveTitle.current = name
-        rememberSaveTitle(name)
-        setModal({kind:'library', entry:'save'})
-      }}
+      onSignIn={title => setModal({ kind: 'library', entry: 'account', account: { destination: 'save', title } })}
       onSaved={destination => {
         setModal(undefined)
         notify(destination === 'account' ? 'Версия сохранена в аккаунте' : 'Версия добавлена в библиотеку на устройстве')

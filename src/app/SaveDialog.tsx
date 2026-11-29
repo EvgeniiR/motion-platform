@@ -87,7 +87,7 @@ export default function SaveDialog({ doc, cloud, initial, attempts, onClose, onS
     <form className="wb-dialog-form wb-save-form" onSubmit={event => void submit(event)} aria-busy={busy || undefined}>
       <fieldset className="wb-save-fields" disabled={busy}>
         <TextField label="Название версии" value={name} set={setName}/>
-        {connection && <fieldset className="wb-save-destinations">
+        {(connection || destination === 'account') && <fieldset className="wb-save-destinations">
           <legend>Куда сохранить</legend>
           <div className="wb-save-choices">
             <label>
@@ -103,6 +103,7 @@ export default function SaveDialog({ doc, cloud, initial, attempts, onClose, onS
       </fieldset>
       <p className="wb-hint wb-save-destination-note">
         {destination === 'device' ? 'Условие и решение сохранятся в библиотеке этого браузера.'
+          : !connection ? (cloud.checking ? 'Проверяем хранилище аккаунта…' : 'Хранилище аккаунта сейчас недоступно.')
           : paused ? 'Возобновите доступ к аккаунту, чтобы сохранить версию.'
           : session ? <>Приватная версия в аккаунте <strong>{session.email}</strong>.</>
           : 'Войдите в Math Platform, чтобы сохранить приватную версию.'}
@@ -110,9 +111,9 @@ export default function SaveDialog({ doc, cloud, initial, attempts, onClose, onS
       {error && <p role="alert" className="wb-error">{error}</p>}
       <div className="wb-dialog-actions">
         <button type="button" className="wb-secondary" disabled={busy} onClick={onClose}>Отмена</button>
-        <button className="wb-primary" disabled={busy}>
-          {busy ? 'Сохраняем…' : destination === 'account' && !session
-            ? (paused ? 'К аккаунту' : 'Войти в аккаунт') : 'Сохранить версию'}
+        <button className="wb-primary" disabled={busy || (destination === 'account' && !connection)}>
+          {busy ? 'Сохраняем…' : destination === 'account' && paused ? 'К аккаунту'
+            : destination === 'account' && !session ? 'Войти в аккаунт' : 'Сохранить версию'}
         </button>
       </div>
     </form>

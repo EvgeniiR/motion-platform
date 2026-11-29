@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { CloudError, isAccountChange, type Account, type AuthCapabilities, type createCloudClient,
   type SessionIdentity } from './client';
-import { rememberAccountReturn, type AccountDestination, type AccountLink, type ProviderReturn } from './accountLink';
+import { rememberAccountReturn, type AccountReturn, type AccountLink, type ProviderReturn } from './accountLink';
 
 const providerNames = { google: 'Google', yandex: 'Яндекс ID' };
 const legacyProviders = (Object.keys(providerNames) as (keyof typeof providerNames)[]).filter(provider =>
@@ -28,7 +28,7 @@ interface AccountAccessProps {
   capabilities?: AuthCapabilities | null;
   discoveryPending?: boolean;
   retryDiscovery?: () => void;
-  destination: AccountDestination;
+  returnTo: AccountReturn;
   link?: AccountLink;
   providerOutcome?: ProviderReturn;
   account?: Account;
@@ -57,12 +57,15 @@ function failureMessage(failure: unknown, mode: Mode): string {
 }
 
 export default function AccountAccess({
-  client, capabilities, discoveryPending, retryDiscovery, destination, link, providerOutcome,
+  client, capabilities, discoveryPending, retryDiscovery, returnTo, link, providerOutcome,
   account, onDiscardToken, onAuthenticated, onAccountChanged, onWorking, onClose,
 }: AccountAccessProps) {
   const headingId = useId();
   const passwordHintId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
+  const newPasswordInput = useRef<HTMLInputElement>(null);
+  const nextFocus = useRef<'email' | 'password'>(undefined);
   const mounted = useRef(false);
   const running = useRef(false);
   const [mode, setMode] = useState<Mode>(() => {
@@ -84,7 +87,10 @@ export default function AccountAccess({
   }, []);
 
   useLayoutEffect(() => {
-    heading.current?.focus();
+    const field = nextFocus.current === 'email' ? emailInput.current
+      : nextFocus.current === 'password' ? newPasswordInput.current : undefined;
+    nextFocus.current = undefined;
+    (field ?? heading.current)?.focus();
   }, [mode]);
 
   const requireHeader = capabilities?.authAccountResponse === true;
@@ -95,7 +101,8 @@ export default function AccountAccess({
   const formHasEmail = mode === 'sign-in' || mode === 'register' || mode === 'recover';
   const formHasNewPassword = mode === 'register' || mode === 'reset' || mode === 'change';
 
-  function navigate(next: Mode) {
+  function navigate(next: Mode, focus?: 'email' | 'password') {
+    nextFocus.current = focus;
     setError('');
     setMode(next);
   }
@@ -140,6 +147,17 @@ export default function AccountAccess({
     }
   }
 
+  async function sendMail(from: 'register' | 'recover', address: string, password?: string) {
+    if (!mailAvailable) return;
+    if (from === 'register') await client.register(address, password ?? '');
+    else await client.sendRecoveryLink(address);
+    if (!mounted.current) return;
+    rememberAccountReturn('email', returnTo);
+    setEmail(address);
+    setSentFrom(from);
+    navigate('sent');
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -148,6 +166,7 @@ export default function AccountAccess({
     const password = String(values.get('password') ?? values.get('new-password') ?? '');
     const current = values.get('current-password');
     const token = link?.token;
+    if (formHasEmail) setEmail(formEmail);
     void perform(async () => {
       switch (mode) {
         case 'sign-in':
@@ -155,14 +174,7 @@ export default function AccountAccess({
           break;
         case 'register':
         case 'recover':
-          if (!mailAvailable) return;
-          if (mode === 'register') await client.register(formEmail, password);
-          else await client.sendRecoveryLink(formEmail);
-          if (!mounted.current) return;
-          rememberAccountReturn('email', destination);
-          setEmail(formEmail);
-          setSentFrom(mode);
-          navigate('sent');
+          await sendMail(mode, formEmail, password);
           break;
         case 'confirm':
         case 'reset': {
@@ -200,7 +212,8 @@ export default function AccountAccess({
   return (
     <section className="motion-auth" aria-labelledby={headingId}>
       <h3 ref={heading} id={headingId} tabIndex={-1}>{mode === 'change' && account?.hasPassword === false ? 'Задать пароль' : titles[mode]}</h3>
-      {mode === 'sign-in' && <p>Один аккаунт для «Движения и работы» и «Стереометрии». Войдите, чтобы открывать свои уроки на любом устройстве.</p>}
+      {mode === 'sign-in' && returnTo.destination === 'save' && <p>После входа вы вернётесь к сохранению и сможете проверить название версии и аккаунт.</p>}
+      {mode === 'sign-in' && returnTo.destination !== 'save' && <p>Один аккаунт для «Движения и работы» и «Стереометрии». Войдите, чтобы открывать свои уроки на любом устройстве.</p>}
       {mode === 'register' && <p>Создайте аккаунт Math Platform. Мы пришлём на вашу почту ссылку для входа.</p>}
       {mode === 'recover' && <p>Мы пришлём ссылку на почту, чтобы вы могли задать новый пароль.</p>}
       {mode === 'confirm' && <p>Подтвердите адрес из письма, чтобы войти в свой аккаунт.</p>}
@@ -217,7 +230,7 @@ export default function AccountAccess({
       {formMode && !callbackWaiting && !mailWaiting && (
         <form className="motion-auth__form" onSubmit={submit}>
           {formHasEmail && <label>Почта
-            <input name="email" type="email" required autoComplete="username" autoCapitalize="none"
+            <input ref={emailInput} name="email" type="email" required autoComplete="username" autoCapitalize="none"
               spellCheck={false} value={email} readOnly={busy} onChange={event => setEmail(event.target.value)} />
           </label>}
           {mode === 'sign-in' && <label>Пароль
@@ -229,7 +242,7 @@ export default function AccountAccess({
           </label>}
           {formHasNewPassword && <div className="motion-auth__password">
             <label>{mode === 'register' ? 'Пароль' : 'Новый пароль'}
-              <input key={mode} name="new-password" type="password" required readOnly={busy}
+              <input ref={newPasswordInput} key={mode} name="new-password" type="password" required readOnly={busy}
                 autoComplete="new-password" aria-describedby={passwordHintId} />
             </label>
             <p className="motion-auth__hint" id={passwordHintId}>От 6 до 200 символов.</p>
@@ -237,7 +250,10 @@ export default function AccountAccess({
           <button className="motion-auth__primary" type="submit" disabled={busy}>{submitLabel[formMode]}</button>
         </form>
       )}
-      {mode === 'sent' && <p role="status">Откройте ссылку из письма. Если оно не появилось через несколько минут, проверьте папку «Спам» и адрес почты.</p>}
+      {mode === 'sent' && <>
+        <p className="motion-auth__mail">Адрес для письма<strong>{email}</strong></p>
+        <p role="status">Откройте ссылку из письма. Если оно не появилось через несколько минут, проверьте папку «Спам» и адрес почты.</p>
+      </>}
       {mode === 'expired' && <p>Срок действия ссылки мог истечь. Запросите новую ссылку, чтобы войти.</p>}
       {mode === 'unverified' && <p>Попробуйте войти с вашим паролем.</p>}
       {mode === 'verify' && !busy && identity && (
@@ -248,7 +264,14 @@ export default function AccountAccess({
           <button type="button" disabled={busy} onClick={() => navigate('register')}>Создать аккаунт</button>
           <button type="button" disabled={busy} onClick={() => navigate('recover')}>Забыли пароль?</button>
         </>}
-        {mode === 'sent' && <button type="button" disabled={busy} onClick={() => navigate(sentFrom)}>Запросить письмо ещё раз</button>}
+        {mode === 'sent' && <>
+          <button type="button" disabled={busy} onClick={() => navigate(sentFrom, 'email')}>Изменить адрес</button>
+          {sentFrom === 'register' ? (
+            <button type="button" disabled={busy} onClick={() => navigate('register', 'password')}>Ввести пароль и повторить</button>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => void perform(() => sendMail('recover', email))}>Запросить письмо ещё раз</button>
+          )}
+        </>}
         {mode === 'expired' && mailAvailable && <button type="button" onClick={() => navigate('recover')}>Запросить новую ссылку</button>}
         {callbackWaiting && !discoveryPending && <button type="button" onClick={retryDiscovery}>Проверить подключение</button>}
         {mode !== 'sign-in' && mode !== 'change' && !busy && (
@@ -260,7 +283,7 @@ export default function AccountAccess({
         {providers.map(provider => <a key={provider} href={'/api/auth/' + provider + '?next=%2Fmotion%2F'}
           aria-disabled={busy} onClick={event => {
             if (busy) event.preventDefault();
-            else rememberAccountReturn('provider', destination);
+            else rememberAccountReturn('provider', returnTo);
           }}>Войти через {providerNames[provider]}</a>)}
       </div>}
     </section>

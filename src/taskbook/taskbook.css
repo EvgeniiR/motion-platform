@@ -56,3 +56,11 @@
 }
 
 .taskbook-results .taskbook-card { min-height: 58px; height: 100%; }
+
+.taskbook-record > .taskbook-link {
+  margin-block: 6px 2px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}

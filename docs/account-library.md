@@ -10,8 +10,8 @@ build receives `{"privateLibrary":true}` from `GET /motion/api/capabilities`. **
 
 The account panel offers email and password sign-in with the same Math Platform account
 used for stereometry. On a host advertising Motion email returns, it also offers account
-creation and password recovery. Both forms ask the teacher to check their inbox without
-revealing whether the address already has an account. A new registration can be confirmed
+creation and password recovery. Both forms show the address the teacher entered and allow
+correction and retry. Their feedback is the same whether the address has an account. A new registration can be confirmed
 in the browser that submitted it. Opening that letter in another browser asks the mailbox
 owner to set a password before signing in. Expired and used links offer a new email.
 Teachers can change their shared password in the signed-in account panel on a supporting host.
@@ -32,8 +32,9 @@ explicitly replace a reviewed version, or delete a named account lesson. Opening
 device creates a device copy of the work already in the editor before switching the draft.
 Automatic device saves use browser storage. To create a named version, choose **Сохранить**
 and review the destination under **Куда сохранить**. The account destination shows the
-verified email before the teacher confirms the save. If sign-in is needed, Motion returns to
-the save dialog to review the destination before sending the lesson and its authored notes.
+verified email before the teacher confirms the save. The sign-in dialog shows the pending
+version name. Both signing in and going back restore the name and the account destination in
+the save dialog. The teacher can review that destination or choose a device copy or file.
 Retrying a failed save of the same named version in the tab reuses its original request.
 
 Every private data request includes the user ID verified by `GET /api/auth/me`. A write checks
@@ -48,8 +49,8 @@ to pause access in the current tab. The shared Math Platform session stays open,
 resume access in the tab or reload the page.
 
 When a competing write wins, the account library preserves its newer version and keeps the attempted
-document in the tab. The teacher can save this document as a separate account lesson or as a
-named copy on the device. A failed connection similarly keeps the exact attempted operation and
+document in the tab. The conflict panel lets the teacher inspect the latest account version,
+save the attempted document as a separate account lesson or device copy, or dismiss the attempt. A failed connection similarly keeps the exact attempted operation and
 can retry it with its original ID and revision. Pending actions survive leaving the account
 panel for as long as the tab stays loaded, and remain available only while signed in to the
 account that made the attempt.

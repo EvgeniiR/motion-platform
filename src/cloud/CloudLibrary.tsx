@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { LessonFileDownload } from '../library/LessonFiles';
 import StatementPreview from '../library/StatementPreview';
 import { LessonStorageError, saveLesson, type LessonDocument } from '../library/storage';
@@ -6,7 +6,7 @@ import { storageErrorMessage } from '../library/storageMessages';
 import { CloudError, createCloudClient, isAccountChange,
   type Account, type AuthCapabilities, type CloudCapabilities, type CloudMutation, type LessonPage, type RemoteLesson } from './client';
 import AccountAccess from './AccountAccess';
-import type { AccountDestination, AccountLink, ProviderReturn } from './accountLink';
+import type { AccountDestination, AccountLink, AccountReturn, ProviderReturn } from './accountLink';
 import './cloudLibrary.css';
 
 const cloudEnabled = import.meta.env.VITE_MOTION_CLOUD === 'true';
@@ -16,7 +16,8 @@ type Client = ReturnType<typeof createCloudClient>;
 type LessonTarget = { kind: 'draft' } | { kind: 'lesson'; id: string };
 type Selected = LessonTarget & { record: RemoteLesson };
 type Collection = LessonPage & { draft: RemoteLesson | null };
-type Pending = { mutation: CloudMutation; conflict: boolean };
+type Pending = { mutation: CloudMutation; conflict: boolean; title?: string };
+type PreviewAction = 'replace' | 'delete';
 
 interface CloudLibraryProps {
   document: LessonDocument;
@@ -152,17 +153,44 @@ export function useCloudConnection(forceAuthDiscovery = false) {
 
 export type CloudConnection = ReturnType<typeof useCloudConnection>;
 
-export function CallbackAccount({ cloud, link, destination, onDiscardToken, onAuthenticated }:
-  { cloud: CloudConnection; link: AccountLink; destination: AccountDestination; onDiscardToken: () => void;
-    onAuthenticated: (account: Account) => void }) {
-  return <div className="motion-cloud lesson-library__wide">
-    <AccountAccess client={cloud.client} capabilities={cloud.authCapabilities} discoveryPending={cloud.authChecking}
-      retryDiscovery={cloud.retryAuth} link={link} destination={destination} onDiscardToken={onDiscardToken}
-      onAuthenticated={account => {
-        cloud.acceptAccount(account);
-        onAuthenticated(account);
-      }}/>
-  </div>;
+export function AccountPanel({
+  cloud, link, returnTo, providerOutcome, waitingForProvider, onDiscardToken, onAuthenticated, onBackToSave,
+}: {
+  cloud: CloudConnection;
+  link?: AccountLink;
+  returnTo: AccountReturn;
+  providerOutcome?: ProviderReturn;
+  waitingForProvider?: boolean;
+  onDiscardToken: () => void;
+  onAuthenticated: (account: Account) => void;
+  onBackToSave?: () => void;
+}) {
+  const waiting = waitingForProvider && cloud.session === undefined && cloud.checking;
+  return <>
+    <div className="motion-cloud motion-auth-dialog__body">
+      {returnTo.destination === 'save' && <p className="motion-auth__save-context">
+        Приватная версия <strong>{returnTo.title?.trim()}</strong>
+      </p>}
+      {waiting ? <p role="status">Проверяем сеанс аккаунта…</p> : cloud.paused && !link ? (
+        <div className="motion-auth__resume">
+          <p>Доступ к аккаунту приостановлен в этой вкладке.</p>
+          <button type="button" onClick={cloud.resumeAccount}>Возобновить доступ к аккаунту</button>
+        </div>
+      ) : !link && cloud.session ? (
+        <div className="motion-auth__resume">
+          <p role="status">Выполнен вход в аккаунт <strong>{cloud.session.email}</strong>.</p>
+        </div>
+      ) : <AccountAccess client={cloud.client} capabilities={cloud.authCapabilities} discoveryPending={cloud.authChecking}
+        retryDiscovery={cloud.retryAuth} link={link} returnTo={returnTo} providerOutcome={providerOutcome}
+        onDiscardToken={onDiscardToken} onAuthenticated={account => {
+          cloud.acceptAccount(account);
+          onAuthenticated(account);
+        }}/>}
+    </div>
+    {onBackToSave && <div className="motion-cloud motion-auth-dialog__back">
+      <button type="button" onClick={onBackToSave}>К сохранению урока</button>
+    </div>}
+  </>;
 }
 
 export default function CloudLibrary({
@@ -189,7 +217,12 @@ export default function CloudLibrary({
   const [pendingByAccount, setPendingByAccount] = useState(() => new Map<string, Pending>());
   const [newTitle, setNewTitle] = useState('');
   const [busy, setBusy] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmation, setConfirmation] = useState<PreviewAction>();
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  const confirmationHeading = useRef<HTMLHeadingElement>(null);
+  const conflictHeading = useRef<HTMLHeadingElement>(null);
+  const previewId = useId();
+  const confirmationId = useId();
   const [message, setMessage] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
   const [error, setError] = useState('');
@@ -229,7 +262,7 @@ export default function CloudLibrary({
     updateAccount();
     setCollection(undefined);
     select(undefined);
-    setConfirmDelete(false);
+    setConfirmation(undefined);
     setNewTitle('');
     setChangingPassword(false);
   }
@@ -325,36 +358,45 @@ export default function CloudLibrary({
     });
   }
 
-  async function save(user: Account, mutation: CloudMutation) {
-    remember(user, { mutation, conflict: false });
+  async function save(user: Account, mutation: CloudMutation, title?: string) {
+    remember(user, { mutation, conflict: false, title });
     try {
       await client.mutate(user, mutation);
     } catch (failure) {
       if (failure instanceof CloudError && failure.code === 'conflict') {
-        remember(user, { mutation, conflict: true });
+        remember(user, { mutation, conflict: true, title });
         select(undefined);
-        setConfirmDelete(false);
+        setConfirmation(undefined);
+        return;
       }
       throw failure;
     }
     remember(user);
     select(undefined);
-    setConfirmDelete(false);
+    setConfirmation(undefined);
     setMessage(mutation.kind === 'delete' ? 'Урок удалён из аккаунта.' : 'Версия сохранена в аккаунте.');
     await loadCollection(user);
   }
 
-  function preview(user: Account, target: LessonTarget) {
+  function preview(user: Account, target: LessonTarget, refreshCollection = false) {
     void run(async () => {
       await client.verifyAccount(user);
       const record = target.kind === 'draft' ? await client.getDraft(user) : await client.getLesson(user, target.id);
-      setConfirmDelete(false);
+      setConfirmation(undefined);
+      if (refreshCollection || !record) await loadCollection(user);
       select(record ? { ...target, record } : undefined);
-      if (!record) {
-        await loadCollection(user);
-        throw new CloudError('not-found');
-      }
+      if (!record) throw new CloudError('not-found');
     });
+  }
+
+  function applyPreviewAction(user: Account, item: Selected) {
+    const { revision } = item.record;
+    const title = item.record.document.lesson.title;
+    const mutation: CloudMutation = confirmation === 'delete' && item.kind === 'lesson'
+      ? { kind: 'delete', id: item.id, revision }
+      : item.kind === 'draft' ? { kind: 'draft', revision, document }
+        : { kind: 'lesson', id: item.id, revision, document };
+    void run(() => save(user, mutation, title));
   }
 
   function openOnDevice(user: Account, item: Selected) {
@@ -383,13 +425,23 @@ export default function CloudLibrary({
 
   const pending = account ? pendingByAccount.get(account.uid) : undefined;
   const pendingDocument = pending?.mutation.kind !== 'delete' ? pending?.mutation.document : undefined;
+  const pendingTarget = pending?.mutation.kind === 'draft' ? { kind: 'draft' } as const
+    : pending ? { kind: 'lesson', id: pending.mutation.id } as const : undefined;
+
+  useLayoutEffect(() => { previewHeading.current?.focus(); }, [selected]);
+  useLayoutEffect(() => {
+    const heading = confirmationHeading.current;
+    heading?.closest('section')?.scrollIntoView({ block: 'nearest' });
+    heading?.focus({ preventScroll: true });
+  }, [confirmation]);
+  useLayoutEffect(() => { conflictHeading.current?.focus(); }, [pending?.conflict]);
   const draft = collection?.draft;
   const nextCursor = collection?.nextCursor;
   const lessonDate = (record: RemoteLesson) => dateFormat.format(new Date(record.updatedAt));
 
   return (
     <section className="motion-cloud lesson-library__wide" hidden={!open} aria-label="Уроки в аккаунте">
-      <div className="motion-cloud__body" aria-busy={busy}>
+      <div className="motion-cloud__body" data-signed-in={account ? 'true' : undefined} aria-busy={busy}>
         {error && <p role="alert" className="motion-cloud__error">{error}</p>}
         {message && <p role="status">{message}</p>}
         {paused && <section aria-label="Доступ к аккаунту приостановлен">
@@ -406,14 +458,14 @@ export default function CloudLibrary({
           <button type="button" onClick={() => void run(refresh)}>Проверить ещё раз</button>
         )}
         {open && account === null && <AccountAccess client={client} capabilities={sessionControl.authCapabilities}
-          destination={destination} providerOutcome={providerOutcome} onWorking={setAuthWorking} onAuthenticated={user => {
+          returnTo={{ destination }} providerOutcome={providerOutcome} onWorking={setAuthWorking} onAuthenticated={user => {
             sessionControl.acceptAccount(user);
             if (active.current) queueVerification('refresh');
             else void run(() => showAccount(user));
             onSignedIn(user);
           }} />}
         {open && account && changingPassword && <AccountAccess client={client} account={account}
-          capabilities={sessionControl.authCapabilities} destination={destination} onWorking={setAuthWorking}
+          capabilities={sessionControl.authCapabilities} returnTo={{ destination }} onWorking={setAuthWorking}
           onClose={() => {
             setChangingPassword(false);
             queueVerification('refresh');
@@ -453,16 +505,21 @@ export default function CloudLibrary({
                 )}
               </div>
             </div>
-            <p>Уроки и черновик в аккаунте доступны вам на других устройствах.</p>
             {pending && (
-              <section className="motion-cloud__pending" aria-label="Незавершённое действие">
-                <p>{pending.conflict
-                  ? 'В аккаунте есть более новая версия.'
-                  : 'У предыдущего действия нет подтверждения.'}</p>
+              <section className="motion-cloud__pending" aria-label="Незавершённое действие" data-conflict={pending.conflict}>
+                {pending.conflict ? <>
+                  <div role="alert">
+                    <h3 ref={conflictHeading} tabIndex={-1}>Версия в аккаунте изменилась</h3>
+                    <p>{pending.title && <>«{pending.title}» · </>}Более новая версия сохранена в аккаунте.</p>
+                  </div>
+                  {pendingDocument && <p>Вашу версию «{pendingDocument.lesson.title}» можно сохранить отдельно.</p>}
+                </> : <h3>У предыдущего действия нет подтверждения</h3>}
                 <div className="motion-cloud__actions">
-                  {!pending.conflict && <button type="button" disabled={busy}
-                    onClick={() => void run(() => save(account, pending.mutation))}>Повторить действие</button>}
-                  {pending.conflict && pendingDocument && <button type="button" disabled={busy}
+                  {pending.conflict && pendingTarget && <button type="button" disabled={busy}
+                    onClick={() => preview(account, pendingTarget, true)}>Посмотреть версию в аккаунте</button>}
+                  {!pending.conflict && <button type="button" className="motion-cloud__primary" disabled={busy}
+                    onClick={() => void run(() => save(account, pending.mutation, pending.title))}>Повторить действие</button>}
+                  {pending.conflict && pendingDocument && <button type="button" className="motion-cloud__primary" disabled={busy}
                     onClick={() => void run(() => save(account, {
                       kind: 'lesson', id: crypto.randomUUID(), revision: null, document: pendingDocument,
                     }))}>Сохранить отдельным уроком в аккаунте</button>}
@@ -531,42 +588,50 @@ export default function CloudLibrary({
               </>
             )}
             {selected && (
-              <section className="motion-cloud__preview" aria-label="Предпросмотр версии в аккаунте">
+              <section className="motion-cloud__preview" aria-labelledby={previewId}>
                 <div><button type="button" disabled={busy} onClick={() => {
                   select(undefined);
-                  setConfirmDelete(false);
+                  setConfirmation(undefined);
                 }}>К списку уроков</button></div>
-                <h3>{selected.record.document.lesson.title}</h3>
+                <h3 id={previewId} ref={previewHeading} tabIndex={-1}>{selected.record.document.lesson.title}</h3>
                 <time dateTime={selected.record.updatedAt}>{lessonDate(selected.record)}</time>
-                <StatementPreview subject={selected.record.document} />
-                <LessonFileDownload doc={selected.record.document} />
-                <p>При открытии текущий урок останется отдельной копией в библиотеке устройства.</p>
                 <div className="motion-cloud__actions">
-                  <button type="button" disabled={busy} onClick={() => openOnDevice(account, selected)}>
+                  <button type="button" className="motion-cloud__primary" disabled={busy} onClick={() => openOnDevice(account, selected)}>
                     Открыть в редакторе на этом устройстве
                   </button>
-                  <button type="button" disabled={busy || Boolean(pending)} onClick={() => void run(() =>
-                    save(account, selected.kind === 'draft'
-                      ? { kind: 'draft', revision: selected.record.revision, document }
-                      : { kind: 'lesson', id: selected.id, revision: selected.record.revision, document }))}>
-                    Заменить показанную версию текущим уроком
-                  </button>
-                  {selected.kind === 'lesson' && !confirmDelete && (
-                    <button type="button" disabled={busy || Boolean(pending)} onClick={() => setConfirmDelete(true)}>
-                      Удалить урок из аккаунта
-                    </button>
-                  )}
                 </div>
-                {selected.kind === 'lesson' && confirmDelete && (
-                  <div className="motion-cloud__actions">
-                    <p>Удалить «{selected.record.document.lesson.title}» из аккаунта?</p>
-                    <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)}>Отмена</button>
-                    <button type="button" disabled={busy || Boolean(pending)} onClick={() => void run(() =>
-                      save(account, { kind: 'delete', id: selected.id, revision: selected.record.revision }))}>
-                      Удалить
+                <p className="motion-cloud__hint">Черновик с правками сохранится отдельной копией на устройстве.</p>
+                <StatementPreview subject={selected.record.document} />
+                <LessonFileDownload doc={selected.record.document} />
+                <section className="motion-cloud__manage" aria-label="Управление версией в аккаунте">
+                  <h4>Версия в аккаунте</h4>
+                  {confirmation ? (
+                    <section className="motion-cloud__confirmation" aria-labelledby={confirmationId}>
+                      <h4 id={confirmationId} ref={confirmationHeading} tabIndex={-1}>
+                        {confirmation === 'delete' ? 'Удалить урок из аккаунта?' : 'Заменить версию в аккаунте?'}
+                      </h4>
+                      <p>{confirmation === 'delete'
+                        ? <>«{selected.record.document.lesson.title}» исчезнет из библиотеки аккаунта.</>
+                        : <>На место «{selected.record.document.lesson.title}» будет записан текущий урок «{document.lesson.title}» с условием и решением из редактора.</>}
+                      </p>
+                      <div className="motion-cloud__actions">
+                        <button type="button" disabled={busy} onClick={() => setConfirmation(undefined)}>Отмена</button>
+                        <button type="button" className="motion-cloud__destructive" disabled={busy || Boolean(pending)}
+                          onClick={() => applyPreviewAction(account, selected)}>
+                          {confirmation === 'delete' ? 'Удалить' : 'Заменить версию'}
+                        </button>
+                      </div>
+                    </section>
+                  ) : <div className="motion-cloud__actions">
+                    <button type="button" disabled={busy || Boolean(pending)} onClick={() => setConfirmation('replace')}>
+                      Заменить показанную версию текущим уроком
                     </button>
-                  </div>
-                )}
+                    {selected.kind === 'lesson' && <button type="button" className="motion-cloud__destructive"
+                      disabled={busy || Boolean(pending)} onClick={() => setConfirmation('delete')}>
+                      Удалить урок из аккаунта
+                    </button>}
+                  </div>}
+                </section>
               </section>
             )}
           </>
