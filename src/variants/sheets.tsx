@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Lesson } from '../domain/model'
 import { CardFigures } from './sheetsFigures'
@@ -61,6 +61,8 @@ export function VariantSheets({entries,plan,settings,preview}:{
   const [scale,setScale] = useState(1)
   const [pageCount,setPageCount] = useState(0)
   const [zoomMode,setZoomMode] = useState('page')
+  const [scrollsSideways,setScrollsSideways] = useState(false)
+  const scrollHint = useId()
   const {perPage,drawing,nameLine,print:mode,decimals} = settings
   useLayoutEffect(() => {
     const sourceNode = source.current, printNode = print.current
@@ -73,6 +75,7 @@ export function VariantSheets({entries,plan,settings,preview}:{
       screen.current?.replaceChildren(...[...printNode.children].map(page => page.cloneNode(true)))
     }
     layout()
+    viewport.current?.scrollTo(0,0)
     void document.fonts?.ready.then(layout)
     document.fonts?.addEventListener('loadingdone',layout)
     return () => {
@@ -90,10 +93,17 @@ export function VariantSheets({entries,plan,settings,preview}:{
       const rect = node.getBoundingClientRect()
       const viewportBottom = Math.min(window.innerHeight,body?.getBoundingClientRect().bottom ?? window.innerHeight)
       // Account for the dialog footer, controls, borders and both paper margins.
-      const maxHeight = parseFloat(getComputedStyle(node).maxHeight)
-      const height = Math.max(1,Math.min(maxHeight,viewportBottom - rect.top) - 28)
+      const styles = getComputedStyle(node)
+      const maxHeight = parseFloat(styles.maxHeight)
+      // Expanded phone settings scroll with the dialog. Fit the paper to its
+      // own pane instead of shrinking it into the space below the settings.
+      const optionsScroll = styles.getPropertyValue('--cv-print-options-scroll').trim() === '1'
+      const height = Math.max(1,(optionsScroll ? maxHeight : Math.min(maxHeight,viewportBottom - rect.top)) - 28)
       const width = node.clientWidth - 24
-      if (width > 0) setScale(zoomMode === 'actual' ? 1 : Math.min(1,width/paperWidth,zoomMode === 'page' ? height/paperHeight : 1))
+      if (width > 0) {
+        setScale(zoomMode === 'actual' ? 1 : Math.min(1,width/paperWidth,zoomMode === 'page' ? height/paperHeight : 1))
+        setScrollsSideways(zoomMode === 'actual' && node.clientWidth < paperWidth)
+      }
     }
     fit()
     const observer = new ResizeObserver(fit)
@@ -125,7 +135,9 @@ export function VariantSheets({entries,plan,settings,preview}:{
           <option value="page">Лист целиком</option><option value="width">По ширине</option><option value="actual">100 %</option>
         </select>
       </label></div>
-      <div ref={viewport} className="variant-sheet-preview" role="group" aria-label="Прокрутка листов A4" tabIndex={0}>
+      {scrollsSideways && <p className="variant-preview-hint" id={scrollHint}>Прокрутите лист в стороны, чтобы увидеть его края.</p>}
+      <div ref={viewport} className="variant-sheet-preview" role="group" aria-label="Прокрутка листов A4"
+        aria-describedby={scrollsSideways ? scrollHint : undefined} tabIndex={0}>
         <div ref={screen} className="variant-preview-pages" style={{zoom:scale}}/>
       </div>
     </section>}

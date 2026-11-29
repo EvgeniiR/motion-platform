@@ -11,6 +11,7 @@
 .variant-preview-toolbar { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; font-size: .875rem; color: var(--muted); }
 .variant-preview-scale { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; color: var(--muted); font-size: .875rem; }
 .variant-preview-scale select { font: inherit; color: var(--ink); min-height: 44px; background: var(--surface); border: 1px solid var(--control-line); border-radius: 6px; padding: .4em .6em; }
+.variant-preview-hint { margin: 0 0 8px; color: var(--muted); font-size: .875rem; }
 .variant-sheet-preview {
   background: var(--paper, #e9eae7);
   border: 1px solid var(--line, #c6ccc8);

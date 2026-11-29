@@ -262,7 +262,10 @@ text of the original task. The teacher can explicitly prepare cards from the sce
 wording cannot be checked. That choice keeps the original wording in the source lesson and uses
 the generated condition for the cards and any lesson opened from them. The search runs in a
 browser worker with progress, cancellation, and a bounded candidate budget. It may return fewer cards than requested. Teacher-entered numbers
-use the same checks and surface differences in difficulty for the teacher to consider.
+use the same checks and surface differences in difficulty for the teacher to consider. Their
+form keeps checking and adding in the action bar and returns focus to the new row. The list
+follows source order, aligns up to three varying values in columns when space permits, and
+shows quantities shared by all variants once.
 
 The set stores changed numerical choices, print settings, excluded rows, and a fingerprint of the source.
 The dialog rechecks stored rows before offering print or opening a variant. Changes to the source
