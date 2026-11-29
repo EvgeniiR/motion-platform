@@ -1,8 +1,11 @@
+import { useRef } from 'react';
 import { ScrollableTable } from '../app/ScrollableTable';
 import { workRunLabel } from '../content/workComparisonText';
 import type { Lesson, WorkRun } from '../domain/model';
 import GraphPlot from './GraphPlot';
 import type { NotebookStep, NotebookTable } from './model';
+
+export type NotebookReading = { mode: 'whole' } | { mode: 'steps'; stepId?: string };
 
 export function formulaPreview(formula: string): string {
   return formula.replaceAll('<=', '≤').replaceAll('>=', '≥').replaceAll('!=', '≠').replaceAll('*', '·');
@@ -25,29 +28,66 @@ function ReadingTable({ table }: { table: NotebookTable }) {
   </ScrollableTable>;
 }
 
-export function NotebookPresentation({ notes, lesson, onSeek }: {
-  notes: readonly NotebookStep[];
+function ReadingStep({ step, number, lesson, onSeek }: {
+  step: NotebookStep;
+  number: number;
   lesson: Lesson;
   onSeek: (at: string, run?: WorkRun) => void;
 }) {
-  return <ol className="notebook-steps notebook-reading-steps">
-    {notes.map((step, index) => <li key={step.id} className="notebook-reading-step">
-      <h3 className="notebook-visually-hidden">Шаг {index + 1}</h3>
-      <span className="notebook-reading-number" aria-hidden="true">{index + 1}</span>
-      <div className="notebook-reading-content">
-        {step.text && <p>{step.text}</p>}
-        {step.kind === 'formula' && step.formula.trim() && <div className="notebook-formula">{formulaPreview(step.formula)}</div>}
-        {step.kind === 'table' && <ReadingTable table={step.table} />}
-        {step.kind === 'graph' && <figure className="notebook-reading-graph">
-          {step.graph.caption && <figcaption>{step.graph.caption}</figcaption>}
-          <GraphPlot graph={step.graph} />
-        </figure>}
-        {step.at !== undefined && <button type="button" className="notebook-time-link"
-          disabled={Boolean(step.workRun) !== Boolean(lesson.workComparison)}
-          onClick={() => onSeek(step.at!, step.workRun)}>
-          К моменту {step.at} мин{step.workRun && ' · ' + workRunLabel(lesson, step.workRun)}
-        </button>}
-      </div>
-    </li>)}
-  </ol>;
+  return <li className="notebook-reading-step">
+    <h3 className="notebook-visually-hidden">Шаг {number}</h3>
+    <span className="notebook-reading-number" aria-hidden="true">{number}</span>
+    <div className="notebook-reading-content">
+      {step.text && <p>{step.text}</p>}
+      {step.kind === 'formula' && step.formula.trim() && <div className="notebook-formula">{formulaPreview(step.formula)}</div>}
+      {step.kind === 'table' && <ReadingTable table={step.table} />}
+      {step.kind === 'graph' && <figure className="notebook-reading-graph">
+        {step.graph.caption && <figcaption>{step.graph.caption}</figcaption>}
+        <GraphPlot graph={step.graph} />
+      </figure>}
+      {step.at !== undefined && <button type="button" className="notebook-time-link"
+        disabled={Boolean(step.workRun) !== Boolean(lesson.workComparison)}
+        onClick={() => onSeek(step.at!, step.workRun)}>
+        К моменту {step.at} мин{step.workRun && ' · ' + workRunLabel(lesson, step.workRun)}
+      </button>}
+    </div>
+  </li>;
+}
+
+export function NotebookPresentation({ notes, lesson, reading, onStepChange, onSeek }: {
+  notes: readonly NotebookStep[];
+  lesson: Lesson;
+  reading: NotebookReading;
+  onStepChange: (stepId: string) => void;
+  onSeek: (at: string, run?: WorkRun) => void;
+}) {
+  const stepSelect = useRef<HTMLSelectElement>(null);
+  const guided = reading.mode === 'steps';
+  const index = guided ? Math.max(0, notes.findIndex(step => step.id === reading.stepId)) : 0;
+  const visible = guided ? notes.slice(index, index + 1) : notes;
+
+  function move(to: number) {
+    const step = notes[to];
+    if (!step) return;
+    onStepChange(step.id);
+    stepSelect.current?.focus({ preventScroll: true });
+  }
+
+  return <section aria-label="Показ своего решения">
+    {guided && notes.length > 0 && <div className="notebook-actions notebook-reading-nav" role="group" aria-label="Шаги своего решения">
+      <button type="button" disabled={index === 0} onClick={() => move(index - 1)}>
+        <span aria-hidden="true">←</span> Назад
+      </button>
+      <select ref={stepSelect} aria-label="Перейти к шагу своего решения" value={index} onChange={event => move(Number(event.target.value))}>
+        {notes.map((step, i) => <option key={step.id} value={i}>Шаг {i + 1} из {notes.length}</option>)}
+      </select>
+      <button type="button" disabled={index === notes.length - 1} onClick={() => move(index + 1)}>
+        Далее <span aria-hidden="true">→</span>
+      </button>
+    </div>}
+    <ol className="notebook-steps notebook-reading-steps" start={index + 1}
+      aria-label={guided ? 'Текущий шаг' : 'Все шаги'} aria-live={guided ? 'polite' : undefined}>
+      {visible.map((step, offset) => <ReadingStep key={step.id} {...{ step, lesson, onSeek }} number={index + offset + 1} />)}
+    </ol>
+  </section>;
 }
