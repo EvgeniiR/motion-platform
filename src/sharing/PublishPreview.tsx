@@ -1,5 +1,5 @@
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
-import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { IllustrationNotice } from '../app/RelationFields';
 import { ReadingChoice } from '../app/ReadingChoice';
 import { SceneBasis } from '../app/SceneBasis';
@@ -7,12 +7,14 @@ import { offersReadingChoice, statedReadings } from '../scene/statedReadings';
 import { presentScene } from '../app/scenePresentation';
 import { resolveStatement, type ResolvedStatement } from '../content/statementBindings';
 import { describeDomainError, DomainError } from '../domain/errors';
+import { q } from '../domain/rational';
 import { displayUnit } from '../domain/units';
 import type { LessonDocument, NotebookStep } from '../library/storage';
 import GraphPlot from '../notebook/GraphPlot';
 import '../notebook/notebook.css';
 import SceneView from '../scene/SceneView';
 import { resolveScene } from '../solver/sceneInference';
+import { exact } from '../timeline/labels';
 import { createTaskSnapshot, PublicIllustrationError, type TaskSnapshot } from './snapshot';
 import './publishPreview.css';
 
@@ -88,7 +90,7 @@ function PublicScene({ lesson }: { lesson: TaskSnapshot['lesson'] }) {
   return (
     <div className="publish-scene" data-scene-basis={basis}>
       <SceneBasis readingChoice={canChoose && <ReadingChoice measured={measured} change={setMeasured}/>} lesson={lesson} proof={proof} trial={trial} toggle={() => setTrial(value => !value)} publicPreview />
-      {shown && <SceneView lesson={display.lesson} simulation={simulation} frame={frame} givens={givens}
+      {shown && <SceneView lesson={display.lesson} simulation={simulation} frame={frame} givens={givens} alwaysShowWaterSpeeds={trial}
         schematic relative={basis === 'relative'} />}
       {trial && <IllustrationNotice lesson={lesson} simulation={simulation} />}
     </div>
@@ -97,6 +99,7 @@ function PublicScene({ lesson }: { lesson: TaskSnapshot['lesson'] }) {
 
 export default function PublishPreview({ document: doc, mode, onClose, onSubmit, children }: PublishPreviewProps) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const substitutionsHeading = useId();
   const [samples, setSamples] = useState<Record<string, string>>({});
   const [includeNotes, setIncludeNotes] = useState(false);
   const [confirmed, setConfirmed] = useState<TaskSnapshot>();
@@ -105,7 +108,8 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
   const review = useMemo(() => reviewSnapshot(doc, samples, includeNotes), [doc, samples, includeNotes]);
   const hidden = doc.lesson.parameters.filter(({ given }) => !given);
   const snapshot = 'snapshot' in review ? review.snapshot : undefined;
-  const consentRequired = Boolean(snapshot?.notes?.length || hidden.length);
+  const publicValues = snapshot?.lesson.parameters.filter(({ given }) => !given);
+  const consentRequired = Boolean(snapshot?.notes?.length || publicValues?.length);
   const canSubmit = snapshot !== undefined && (!consentRequired || confirmed === snapshot);
   const action = mode === 'share' ? 'Создать ссылку' : 'Опубликовать';
   const title = mode === 'share' ? 'Поделиться копией' : 'Опубликовать в задачнике';
@@ -172,7 +176,7 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
                 <p className="publish-statement">{review.statement.text}</p>
                 {review.snapshot.lesson.scene.actors.length > 0 && <PublicScene lesson={review.snapshot.lesson} />}
                 {review.snapshot.lesson.parameters.some(({ given }) => given) && (
-                  <dl className="publish-givens" aria-label="Известные величины">
+                  <dl className="publish-quantities" aria-label="Известные величины">
                     {review.snapshot.lesson.parameters.filter(({ given }) => given).map(({ id, label, value, unit }) => (
                       <div key={id}><dt>{label}</dt><dd>{value} {displayUnit(unit)}</dd></div>
                     ))}
@@ -198,10 +202,22 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
           )}
           {children}
           {consentRequired && snapshot && (
-            <label className="publish-check publish-consent">
-              <input type="checkbox" checked={confirmed === snapshot} disabled={pending} onChange={(event) => setConfirmed(event.target.checked ? snapshot : undefined)} />
-              Подтверждаю содержание публичной копии
-            </label>
+            <div className="publish-confirmation">
+              {!!publicValues?.length && (
+                <section className="publish-substitutions" aria-labelledby={substitutionsHeading}>
+                  <h4 id={substitutionsHeading}>Публичные значения для иллюстрации</h4>
+                  <dl className="publish-quantities">
+                    {publicValues.map(({ id, label, value, unit }) => (
+                      <div key={id}><dt>{label}</dt><dd>{exact(q(value))}{unit && ' ' + displayUnit(unit)}</dd></div>
+                    ))}
+                  </dl>
+                </section>
+              )}
+              <label className="publish-check publish-consent">
+                <input type="checkbox" checked={confirmed === snapshot} disabled={pending} onChange={(event) => setConfirmed(event.target.checked ? snapshot : undefined)} />
+                Подтверждаю содержание публичной копии
+              </label>
+            </div>
           )}
         </div>
         <div className="publish-preview-footer">

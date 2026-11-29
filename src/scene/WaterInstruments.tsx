@@ -28,12 +28,13 @@ function Velocity({label, shortLabel = label, value, precise, stated}: {stated?:
 
 interface WaterProps {
   actors: Actor[]; frame: Frame; playing?: boolean; unit: string; rateUnit: string
-  givens?: StatedReadings; onSelectActor?: (id: string) => void; children: ReactNode
+  givens?: StatedReadings; onSelectActor?: (id: string) => void; children: ReactNode; alwaysOpen?: boolean
 }
 const columns = ['Относительно воды', 'Течение', 'Относительно берега']
 
-export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onSelectActor, children}: WaterProps) {
-  const [open, setOpen] = useState(false)
+export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onSelectActor, children, alwaysOpen}: WaterProps) {
+  const [expanded, setExpanded] = useState(false)
+  const open = alwaysOpen || expanded
   const [precise, setPrecise] = useState(false)
   const id = useId()
   const current = frame.current!
@@ -42,11 +43,11 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onS
     <div className="mp-water-bar">
       {open ? <span className="mp-water-unit">Скорости, {rateUnit}</span> : children}
       {open && !givens && <label className="mp-water-exact"><input type="checkbox" checked={precise} onChange={e => setPrecise(e.target.checked)}/>Точные значения</label>}
-      <button type="button" className="mp-water-toggle" aria-label="Скорости" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      {!alwaysOpen && <button type="button" className="mp-water-toggle" aria-label="Скорости" aria-expanded={open} aria-controls={id} onClick={() => setExpanded(!expanded)}>
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M2 6h15m-4-4 4 4-4 4M18 14H3m4-4-4 4 4 4"/>
         </svg>{open ? 'Свернуть' : 'Скорости'}
-      </button>
+      </button>}
     </div>
     <div id={id} hidden={!open} role="group" aria-label="Скорости относительно воды и берега">
       {open && <>

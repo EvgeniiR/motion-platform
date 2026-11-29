@@ -11,6 +11,7 @@ const guestTitle = 'Черновик гостя'
 const privateNote = 'Личная заметка преподавателя для следующего урока'
 const publicNote = 'Сравните пути через один час от старта.'
 const privateSample = '413/17'
+const privateMarker = '413/71'
 const teacherLessonId = 'teacher-private-draft'
 const publicSample = '18'
 const byline = 'Математический кружок'
@@ -96,6 +97,9 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     if (!hidden) throw new Error('The chase fixture needs a second cyclist')
     hidden.given = false
     hidden.value = privateSample
+    const marker = privateLesson.parameters.find(parameter => parameter.id === 'marker-m')!
+    marker.given = false
+    marker.value = privateMarker
 
     await signIn(page, site.origin, teacher)
     await seedDraft(page, {
@@ -108,9 +112,27 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     const manage = await owner(page)
     await manage.getByRole('button', { name: 'Создать ссылку на копию', exact: true }).click()
     const share = await enterPublicSample(page, 'copy')
+    const markerSample = share.preview.getByRole('textbox', { name: /Публичное значение · Координата отметки М/ })
+    const substitutions = share.preview.getByRole('region', { name: 'Публичные значения для иллюстрации', exact: true })
+    await expect(markerSample).toHaveValue('')
+    await expect(substitutions).toBeHidden()
+    await expect(share.preview.getByText('Введите публичные значения для всех неизвестных величин', { exact: false })).toBeVisible()
+    await expect(share.submit).toBeDisabled()
+    await markerSample.fill('6')
+    await expect(substitutions).toContainText('Координата отметки М')
+    await expect(substitutions).toContainText('6 км')
+    await expect(substitutions).toContainText('Скорость второго велосипедиста')
+    await expect(substitutions).toContainText('18 км/ч')
+    await expect(substitutions).not.toContainText(/413\/(17|71)/)
     await expect(share.preview.getByRole('checkbox', { name: 'Включить авторские шаги' })).not.toBeChecked()
     await expect(share.preview.getByText(privateNote, { exact: true })).toBeHidden()
     await expect(share.submit).toBeDisabled()
+    await share.consent.check()
+    await markerSample.fill('7')
+    await expect(substitutions).toContainText('7 км')
+    await expect(share.consent).not.toBeChecked()
+    await expect(share.submit).toBeDisabled()
+    await markerSample.fill('6')
     await share.consent.check()
     await screenshot(page, 'teacher-copy-preview')
     const attempts: string[] = []
@@ -130,6 +152,9 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     })
     await share.submit.click()
     await expect(share.preview.getByRole('alert')).toBeVisible()
+    await expect(substitutions).toContainText('6 км')
+    await expect(substitutions).toContainText('18 км/ч')
+    await expect(share.consent).toBeChecked()
     expect(tokenFromLostResponse).toMatch(/^[A-Za-z0-9_-]{32}$/)
     await share.submit.click()
 
@@ -159,9 +184,11 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     const shareSnapshot = snapshotFrom(rawCopy)
     expect(shareSnapshot.lesson.id).toBe('shared-task')
     expect(shareSnapshot.lesson.parameters.find(item => item.id === 'second-speed')).toMatchObject({ value: publicSample, given: false })
+    expect(shareSnapshot.lesson.parameters.find(item => item.id === 'marker-m')).toMatchObject({ value: '6', given: false })
     expect(shareSnapshot.notes).toBeUndefined()
     expect(JSON.stringify(rawCopy)).not.toContain(privateNote)
     expect(JSON.stringify(rawCopy)).not.toContain(privateSample)
+    expect(JSON.stringify(rawCopy)).not.toContain(privateMarker)
     expect(JSON.stringify(rawCopy)).not.toContain(teacherLessonId)
     expect(JSON.stringify(rawCopy)).not.toContain(teacher.email)
     expect(JSON.stringify(rawCopy)).not.toContain(teacher.uid)
@@ -189,6 +216,7 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     const publishOwner = await owner(page)
     await publishOwner.getByRole('button', { name: 'Опубликовать задачу', exact: true }).click()
     const publish = await enterPublicSample(page, 'task')
+    await publish.preview.getByRole('textbox', { name: /Публичное значение · Координата отметки М/ }).fill('6')
     await publish.preview.getByRole('checkbox', { name: 'Включить авторские шаги' }).check()
     await publish.preview.getByRole('textbox', { name: 'Имя автора (необязательно)' }).fill(byline)
     await publish.consent.check()
@@ -402,21 +430,31 @@ test('a river preview opens the same proved scene as the recipient and labels th
     const rate = scene.locator('[data-actor-id="boat"][data-rate]')
     await expect(scene).toHaveAttribute('data-scene-basis', 'absolute')
     await expect(rate).toHaveAttribute('data-rate', '20')
-    await scene.getByRole('button', {name:'Скорости', exact:true}).click()
-    await expect(speeds.getByText('c км/ч', {exact:true})).toBeVisible()
-    await scene.getByRole('checkbox',{name:'Показать вычисленные значения'}).check()
-    await expect(speeds.getByText('+5', {exact:true})).toBeVisible()
-    await screenshot(page, 'river-share-preview-proved-desktop')
+    await expect(speeds).toBeHidden()
+    const substitutions = preview.getByRole('region', {name:'Публичные значения для иллюстрации', exact:true})
+    await expect(substitutions.getByText('c', {exact:true})).toBeVisible()
+    await expect(substitutions).toContainText('8 км/ч')
+    await expect(preview.locator('.publish-statement')).toContainText('Найдите скорость течения c (км/ч).')
     await scene.getByRole('button', {name:'Показать пробную сцену', exact:true}).click()
     await expect(scene).toHaveAttribute('data-scene-basis', 'trial')
     await expect(rate).toHaveAttribute('data-rate', '23')
+    await expect(speeds).toBeVisible()
+    await expect(speeds).toContainText('Относительно воды')
+    await expect(speeds).toContainText('Относительно берега')
+    await expect(speeds.getByText('+15', {exact:true})).toBeVisible()
     await expect(speeds.getByText('+8', {exact:true})).toBeVisible()
+    await expect(speeds.getByText('+23', {exact:true})).toBeVisible()
     await expect(scene.getByText('Пробная сцена с публичными значениями')).toBeVisible()
     await expect(scene.getByTestId('illustration-mismatch')).toBeVisible()
     await screenshot(page, 'river-share-preview-public-trial-desktop')
     await scene.getByRole('button', {name:'Скрыть подстановку', exact:true}).click()
     await expect(rate).toHaveAttribute('data-rate', '20')
+    await expect(speeds).toBeHidden()
+    await scene.getByRole('button', {name:'Скорости', exact:true}).click()
+    await expect(speeds.getByText('c км/ч', {exact:true})).toBeVisible()
+    await scene.getByRole('checkbox',{name:'Показать вычисленные значения'}).check()
     await expect(speeds.getByText('+5', {exact:true})).toBeVisible()
+    await screenshot(page, 'river-share-preview-proved-desktop')
 
     await preview.getByRole('checkbox', {name:'Подтверждаю содержание публичной копии'}).check()
     await preview.getByRole('button', {name:'Создать ссылку', exact:true}).click()
@@ -430,6 +468,8 @@ test('a river preview opens the same proved scene as the recipient and labels th
     await expect(receivedRate).toHaveAttribute('data-rate', '20')
     await recipientScene.getByRole('button', {name:'Показать пробную сцену', exact:true}).click()
     await expect(receivedRate).toHaveAttribute('data-rate', '23')
+    await expect(recipientScene.getByRole('group', {name:'Скорости относительно воды и берега'})).toBeHidden()
+    await expect(recipient.getByRole('region', {name:'Публичные значения для иллюстрации', exact:true})).toBeHidden()
     expect((await readDraft(recipient)).lesson.parameters.find(parameter => parameter.id === 'current')?.value).toBe('8')
   } finally {
     await recipient.close()
