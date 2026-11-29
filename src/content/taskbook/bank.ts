@@ -516,7 +516,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-500253",
-    "title": "Скорость лодки по изменению речного течения между сезонами · № 500253",
+    "title": "Скорость весеннего течения по двум сезонным соотношениям · № 500253",
     "url": "https://math-ege.sdamgia.ru/problem?id=500253",
     "level": "Профильный",
     "family": "Скорости по течению и против течения",
