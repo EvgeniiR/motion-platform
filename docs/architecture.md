@@ -95,6 +95,9 @@ at a target of one normalized job. A landmark coordinate whose hidden parameter 
 the name of the field is displayed as a question mark. The quantity name is still available
 through the parameter's own label reference. Unit inputs show recognized units in Russian and
 preserve the stored spelling until the author edits the input.
+Generated stage narration describes a directly referenced undisclosed rate with a descriptive
+label as an unknown rate. Formulas, short symbols and explicitly inserted references keep the
+authored labels.
 
 `src/solver/solve.ts` derives answers from the known premises and question. Its event arithmetic
 uses exact numbers. `src/observations/equations.ts` and `src/solver/relations.ts` share affine

@@ -220,6 +220,14 @@ function directedTerm(value: Scalar): {operand: Scalar; negative: boolean} {
   return {operand:value, negative}
 }
 
+/** A descriptive name can identify a quantity without supplying a magnitude or an algebraic symbol. */
+export function isUndisclosedDescription(lesson: Lesson, value: Scalar): boolean {
+  const {operand} = directedTerm(value)
+  if (typeof operand === 'string' || !('param' in operand)) return false
+  const entry = lesson.parameters.find(p => p.id === operand.param)
+  return entry !== undefined && !entry.given && /\s/u.test(entry.label.trim())
+}
+
 function boundSign(entry: Parameter, strict: boolean): -1 | 0 | 1 | undefined {
   const domain = parameterDomain(entry)
   const lower = domain?.min === undefined ? undefined : q(domain.min).cmp(0)

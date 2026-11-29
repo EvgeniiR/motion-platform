@@ -4,7 +4,7 @@ import { solve } from '../solver/solve'
 import { catalog, generateStatement } from './catalog'
 import { generatedStatementNodes } from './generatedStatementNodes'
 import { generateStatementQuestion } from './statement'
-import { decodeLinkedStatement, resolveStatement } from './statementBindings'
+import { decodeLinkedStatement, resolveStatement, resolveStatementReference } from './statementBindings'
 
 function lesson(id: string) {
   return structuredClone(catalog.find(entry => entry.id === id)!)
@@ -127,6 +127,37 @@ describe('editing an automatic statement', () => {
     expect(resolveStatement({ lesson: task, statement }).text).toContain('5678 км/ч')
   })
 
+  it.each([['first', 'Первый велосипедист'], ['second', 'Второй велосипедист']])(
+    'describes an undisclosed rate for the %s rider while preserving authored links',
+    (id, actor) => {
+      const task = lesson('cyclist-pursuit')
+      const speed = task.parameters.find(entry => entry.id === id + '-speed')!
+      speed.given = false
+      speed.unit = 'm/s'
+      Object.defineProperty(speed, 'value', { get() { throw Error('Private speed accessed') } })
+      const stage = task.scene.actors.find(entry => entry.id === id)!.stages[0]
+      const authored = { kind: 'stage', actorId: id, stageId: stage.id, field: 'rate' } as const
+      const wording = generateStatement(task)
+      expect(wording).toContain(actor + ' выезжает от отметки «А» с неизвестной скоростью')
+      expect(wording).not.toContain(speed.label)
+      expect(resolveStatement({ lesson: task, statement: linked(task) }).text).toBe(wording)
+      expect(resolveStatementReference(task, authored)).toEqual({ text: '«' + speed.label + '» м/с', status: 'unknown' })
+      const authoredStatement = 'Скорости обозначим сами.\n'
+      expect(resolveStatement({ lesson: task, statementOverride: authoredStatement }).text).toBe(authoredStatement)
+
+      speed.label = 'v₂'
+      expect(generateStatement(task)).toContain('с направленной скоростью v₂ м/с')
+    },
+  )
+
+  it('preserves the symbolic formula built from a hidden speed and an explicit offset', () => {
+    const task = lesson('track-lap')
+    const text = generateStatement(task)
+    expect(text).toContain('v км/ч')
+    expect(text).toContain('(v + 21) км/ч')
+    expect(resolveStatement({ lesson: task, statement: linked(task) }).text).toBe(text)
+  })
+
   it('refreshes equation values and labels without retaining previously given numbers', () => {
     const task = lesson('inverse-shared-order')
     const statement = linked(task)
@@ -213,6 +244,23 @@ describe('editing an automatic statement', () => {
 })
 
 describe('river headings from disclosed speeds and bounds', () => {
+  it('keeps each heading when a descriptive private rate has a known sign', () => {
+    const task = lesson('river-boat-from-raft')
+    const engine = task.parameters.find(p => p.id === 'engine')!
+    engine.label = 'Собственная скорость катера'
+    Object.defineProperty(engine, 'value', { get() { throw Error('Private boat speed accessed') } })
+    const text = generateStatement(task)
+    expect(text).toContain('по течению с неизвестной собственной скоростью')
+    expect(text).toContain('курсом против течения с неизвестной собственной скоростью')
+    expect(text).not.toContain('с собственной скоростью «Собственная скорость катера»')
+    expect(resolveStatement({ lesson: task, statement: linked(task) }).text).toBe(text)
+
+    delete engine.domain
+    const unbounded = generateStatement(task)
+    expect(unbounded).toContain('с неизвестной скоростью относительно воды')
+    expect(unbounded).not.toContain('курсом против течения')
+  })
+
   it('uses a positive unknown boat speed for both headings and retains the exact stage bindings', () => {
     const task = lesson('river-boat-from-raft')
     const engine = task.parameters.find(p => p.id === 'engine')!
