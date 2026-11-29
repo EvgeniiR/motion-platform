@@ -31,8 +31,12 @@ The environment picker starts a new plan with an editable participant, or a conv
 For tanks and work, the initial question asks when a target amount is reached. The plan shows the
 participant, stage changes and question alongside a preview derived from the working lesson.
 An existing authored condition previews its own wording and references and can be compared with
-the generated text. A named quantity opens directly at its source and lists the fields that
-consume it. On compact screens the condition and fields share a switch within the editor.
+the generated text. The quantities section lists settings from the scene with direct access to
+their fields, including literals independent of named parameters. A named quantity opens
+directly at its source and lists the fields that consume it. Stage triggers group the condition
+and its operands. The preparation preview reports a contradiction found by the solver's
+reduction of authored equalities. On compact screens the condition and fields share a switch
+within the editor.
 Scene settings keep one lesson draft across sections. Editing a linked field writes the named
 parameter in its original unit. The field identifies other direct uses and can open the quantity's
 definition. Changing a source is explicit. Turning a field into a literal resolves its current
@@ -86,8 +90,10 @@ prose and references to parameters, actors, landmarks, stages, scene settings, e
 the question. `src/content/statementBindings.ts` resolves these references for the board, library
 and publication views. Typed nodes retain their IDs through edits. Removed targets show a
 repairable placeholder, and hidden quantities render symbolically from their labels. Authors
-can return to the generated statement. UI labels live in presentation modules and documents
-preserve authored words and spacing.
+can return to the generated statement. A selected reference can open its source in the scene
+editor. Source edits stay in the statement draft until the author applies it. Generated text
+is rebuilt from the edited scene, and authored nodes keep their identities and wording.
+UI labels live in presentation modules and documents preserve authored words and spacing.
 
 Editing generated text preserves its semantic references. Existing authored strings retain their wording.
 
@@ -298,7 +304,10 @@ without the terminal boundary continues to describe its single authored stage.
 The active graph, measurement table or student notebook takes the main working area. Large boards keep the scene alongside it. Opening the scene from a tool keeps the same mounted editor and transport, including the current selection and exact cursor. Wide tables scroll inside their labeled region.
 The statement editor and device storage consume document updates.
 `src/notebook/` implements student-authored text, formulas, tables and graphs. Steps can keep a
-fixed time or name a stage with its recorded time. Stage edits preserve the old attachment and
+fixed time or name a stage with its recorded time. The classroom presentation renders the same
+steps as reading material with their formulas, tables, graphs and replay buttons. Editors
+stay mounted during presentation. Returning from the worked solution hides its answer in
+the notebook and preserves the teacher's reading position. Stage edits preserve the old attachment and
 offer to update it to the new event time. The bookmark resolves the current participant name
 and stage number from their IDs, with the recorded label as a fallback for removed stages. Authored table column names wrap in their editable
 fields while the table retains its own horizontal scroll area. Student plots use the shared

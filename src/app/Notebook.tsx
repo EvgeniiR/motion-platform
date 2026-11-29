@@ -31,7 +31,7 @@ export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
   }
   function leaveForNotes() {
     setDisclosure(previous => previous?.lesson === lesson
-      ? {...previous, mode:previous.answerVisible ? 'answer' : 'hidden'} : previous)
+      ? {...previous, mode:'hidden'} : previous)
   }
   return { visible, reveal, hide, read, leaveForNotes }
 }
@@ -48,9 +48,11 @@ export function Notebook({lesson, notes, update, currentTime, seek, events, cust
   automatic: Automatic; openProof: () => void; reading: boolean
 }) {
   const { visible, reveal, hide } = automatic
+  const [presentedLesson, setPresentedLesson] = useState<string>()
+  const presenting = presentedLesson === lesson.id
   return <div className="wb-pane-body wb-notebook">
-    <StudentNotebook lesson={lesson} notes={notes} onChange={update} events={events} currentTime={currentTime} run={run} onSeek={(at, run) => seek(at.toString(), run)}/>
-    {!reading && <section className="wb-analysis" aria-label="Автоматический разбор">
+    <StudentNotebook presenting={presenting} onPresentingChange={value => setPresentedLesson(value ? lesson.id : undefined)} lesson={lesson} notes={notes} onChange={update} events={events} currentTime={currentTime} run={run} onSeek={(at, run) => seek(at.toString(), run)}/>
+    {!reading && !presenting && lesson.question.kind !== 'custom' && <section className="wb-analysis wb-notebook-analysis" aria-label="Автоматический разбор">
       <div className="wb-section-title"><Icon name="bulb"/><h3>Автоматический разбор</h3></div>
       {custom && <AuthoredTextNotice/>}
       {visible && <div className="wb-answer-only">
@@ -58,7 +60,7 @@ export function Notebook({lesson, notes, update, currentTime, seek, events, cust
         <p data-testid="solver-answer">{visible.result.answer}</p>
       </div>}
       <div className="wb-actions">
-        {!visible && <button type="button" className="wb-primary" onClick={() => reveal(false)}>Показать ответ</button>}
+        {!visible && <button type="button" className="wb-text" onClick={() => reveal(false)}>Показать ответ</button>}
         <button type="button" data-notebook-proof className="wb-secondary" onClick={openProof}>Показать разбор</button>
         {visible && <button type="button" className="wb-text" onClick={hide}>Скрыть</button>}
       </div>

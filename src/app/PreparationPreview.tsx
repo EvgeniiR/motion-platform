@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { generateStatementQuestion } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
 import type { Lesson } from '../domain/model'
+import { Contradiction, project } from '../solver/facts'
+import { reduceGivens } from '../solver/relations'
 import { validateLesson } from '../domain/validation'
 import { Icon } from './ui'
 
@@ -15,6 +17,7 @@ export function PreparationPreview({draft, authored}: {draft: Lesson; authored?:
   let question = ''
   let missing = 0
   let incomplete = false
+  let contradiction = ''
   try {
     validateLesson(draft)
     const result = resolveStatement(readingAuthored ? {...authored, lesson:draft} : {lesson:draft})
@@ -22,9 +25,16 @@ export function PreparationPreview({draft, authored}: {draft: Lesson; authored?:
     if (!readingAuthored) question = generateStatementQuestion(draft)
     const text = question && result.text.endsWith(question) ? result.text.slice(0, -question.length) : result.text
     paragraphs = readingAuthored ? [text] : text.trim().split(/\n\n/).filter(Boolean)
+    if (draft.relations?.length) {
+      try { reduceGivens(project(draft)) }
+      catch (error) {
+        if (error instanceof Contradiction) contradiction = error.message
+      }
+    }
   } catch { incomplete = true }
   return <section className="aw-preview" aria-label="Предпросмотр условия">
     <h3><Icon name="statement"/>{readingAuthored ? 'Авторское условие' : 'Условие по сцене'}</h3>
+    {contradiction && <p role="status" className="wb-error">{contradiction}</p>}
     {incomplete ? <p>Заполните значения в плане, чтобы увидеть условие.</p> : <>
       {paragraphs.map((part, index) => <p key={index}>{part}</p>)}
       {question && <p className="aw-preview-question">{question}</p>}

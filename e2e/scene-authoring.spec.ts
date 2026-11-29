@@ -74,6 +74,12 @@ test('a teacher builds a new tank with a stop and a target in litres', async ({p
   await expect(preview).toContainText(/32 л/)
   await expect(dialog.getByRole('combobox', {name:'Значок'})).toBeHidden()
   await expect(dialog.getByRole('button', {name:'Отметки',exact:true})).toBeHidden()
+  await dialog.getByRole('button', {name:'Величины',exact:true}).click()
+  await expect(dialog.getByRole('button', {name:/Вместимость бассейна.*60 л/u})).toBeVisible()
+  await expect(dialog.getByRole('button', {name:/Расход.*8 л.мин/u})).toBeVisible()
+  await dialog.getByRole('button', {name:/Начало.*4 мин/u}).click()
+  await expect(time).toBeFocused()
+  await expect(time).toHaveValue('4')
   await dialog.getByRole('button', {name:'Применить'}).click()
   await expect(dialog).toBeHidden()
   const scene = (await saved(page)).lesson.scene
