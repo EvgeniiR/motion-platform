@@ -1,7 +1,10 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { setAppLocale } from '../i18n/locale';
 import { catalog } from '../content/catalog';
 import type { LessonDocument } from '../library/storage';
 import { createCloudClient, isAccountChange } from './client';
+
+afterEach(() => setAppLocale('ru'));
 
 const alice = { uid: '11111111-0000-4000-8000-000000000000', email: 'alice@example.test' };
 const bob = { uid: '22222222-0000-4000-8000-000000000000', email: 'bob@example.test' };
@@ -138,8 +141,8 @@ it('asks the scoped backend to sign out in one request and rejects a switched ac
   expect(isAccountChange(failure)).toBe(true);
   await expect(client.signOut(bob)).resolves.toBeUndefined();
   expect(send.mock.calls.map(([path, options]) => [path, options?.method, options?.headers])).toEqual([
-    ['/motion/api/logout', 'POST', { Accept: 'application/json', 'X-Expected-Account': alice.uid }],
-    ['/motion/api/logout', 'POST', { Accept: 'application/json', 'X-Expected-Account': bob.uid }],
+    ['/motion/api/logout', 'POST', { Accept: 'application/json', 'Accept-Language': 'ru', 'X-Expected-Account': alice.uid }],
+    ['/motion/api/logout', 'POST', { Accept: 'application/json', 'Accept-Language': 'ru', 'X-Expected-Account': bob.uid }],
   ]);
 });
 
@@ -160,15 +163,21 @@ it('discovers the host email and password contract independently of lesson stora
   expect(send.mock.calls.map(([path]) => path)).toEqual(['/api/auth/capabilities', '/api/auth/capabilities']);
 });
 
-it('requests Motion letters without treating their neutral 204 as a session', async () => {
+it('requests Motion letters in the interface language without treating their neutral 204 as a session', async () => {
   const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 204 }));
   const client = createCloudClient(send);
+  setAppLocale('en');
   await client.register(alice.email, 'fixture-password');
+  await client.sendRecoveryLink(alice.email);
+  setAppLocale('ru');
   await client.sendRecoveryLink(alice.email);
   expect(send.mock.calls.map(([path, request]) => [path, JSON.parse(String(request?.body))])).toEqual([
     ['/api/auth/register', { subject: 'motion', email: alice.email, password: 'fixture-password' }],
     ['/api/auth/send-link', { subject: 'motion', email: alice.email }],
+    ['/api/auth/send-link', { subject: 'motion', email: alice.email }],
   ]);
+  expect(send.mock.calls.map(([, request]) => new Headers(request?.headers).get('Accept-Language')))
+    .toEqual(['en', 'en', 'ru']);
 });
 
 it('does not accept a stale or absent session after a password login succeeds', async () => {

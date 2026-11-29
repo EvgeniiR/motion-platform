@@ -580,3 +580,69 @@ test.describe('provider return', () => {
   })
 
 })
+
+test.describe('English account access', () => {
+  test.use({ fakeGoogle: true })
+
+  test('keeps English through provider cancellation, register, sign-out and recovery', async ({ page, motionHost }) => {
+    const { origin, takeLink } = motionHost
+    const email = 'english-teacher@motion.example.test'
+    const password = makeTestPassword()
+    const access = (name: string) => page.getByRole('region', { name, exact: true })
+    const signInForm = access('Sign in to Math Platform')
+
+    const signIn = page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })
+
+    await page.goto(origin + '/motion/?lang=en')
+    await signIn.click()
+    motionHost.configureConsent({ error: 'access_denied' })
+    await signInForm.getByRole('link', { name: 'Sign in with Google' }).click()
+    await expect(signInForm.getByRole('alert')).toContainText('Sign-in was cancelled.')
+    expect(new URL(page.url()).search).toBe('?lang=en')
+
+    await signInForm.getByLabel('Email', { exact: true }).fill(email)
+    await signInForm.getByLabel('Password', { exact: true }).fill(password)
+    await signInForm.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(signInForm.getByRole('alert')).toHaveText('Check your email address and password.')
+
+    await signInForm.getByRole('button', { name: 'Create an account' }).click()
+    const registration = access('Create an account')
+    await registration.getByLabel('Email', { exact: true }).fill(email)
+    await registration.getByLabel('Password', { exact: true }).fill(password)
+    await registration.getByRole('button', { name: 'Send email' }).click()
+    await expect(access('Check your email').getByText(email, { exact: true })).toBeVisible()
+
+    const confirmation = takeLink(email, '/motion/', 'confirm', /Motion: confirm your email address/)
+    expect(confirmation.search).toBe('?lang=en')
+    await followLetter(page, confirmation)
+    expect(new URL(page.url()).search).toBe('?lang=en')
+    await access('Confirm your email').getByRole('button', { name: 'Confirm email' }).click()
+
+    const account = access('Account lessons')
+    await expect(account.getByText(email, { exact: true })).toBeVisible()
+    const uid = await accountId(page, origin)
+    await account.getByRole('button', { name: 'Sign out', exact: true }).click()
+    const signOut = page.getByRole('dialog', { name: 'Sign out', exact: true })
+    await signOut.getByRole('radio', { name: /Personal device/ }).check()
+    await signOut.getByRole('button', { name: 'Sign out and keep copies' }).click()
+    await expect(signOut).toBeHidden()
+    await expectSignedOut(page, origin)
+
+    await signIn.click()
+    await signInForm.getByRole('button', { name: 'Forgot password?' }).click()
+    const recover = access('Recover your account')
+    await recover.getByLabel('Email', { exact: true }).fill(email)
+    await recover.getByRole('button', { name: 'Send link' }).click()
+    await expect(access('Check your email').getByText(email, { exact: true })).toBeVisible()
+
+    const reset = takeLink(email, '/motion/', 'reset', /Motion: reset your password/)
+    expect(reset.search).toBe('?lang=en')
+    await followLetter(page, reset)
+    expect(new URL(page.url()).search).toBe('?lang=en')
+    const passwordReset = access('Set a new password')
+    await passwordReset.getByLabel('New password').fill(makeTestPassword())
+    await passwordReset.getByRole('button', { name: 'Save password and sign in' }).click()
+    await expect(account.getByText(email, { exact: true })).toBeVisible()
+    expect(await accountId(page, origin)).toBe(uid)
+  })
+})

@@ -1,3 +1,6 @@
+import { displayBuiltinTitle } from '../content/builtinLocale';
+import { appLocale } from '../i18n/locale';
+import { tr } from '../i18n/messages';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { LessonFileDownload } from '../library/LessonFiles';
 import StatementPreview from '../library/StatementPreview';
@@ -10,7 +13,18 @@ import type { AccountDestination, AccountLink, AccountReturn, ProviderReturn } f
 import './cloudLibrary.css';
 
 const cloudEnabled = import.meta.env.VITE_MOTION_CLOUD === 'true';
-const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+const dateFormats = {
+  en: new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }),
+  ru: new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }),
+};
+
+function lessonDate(record: { updatedAt: string }): string {
+  return dateFormats[appLocale()].format(new Date(record.updatedAt));
+}
+
+function lessonTitle({ lesson }: LessonDocument): string {
+  return displayBuiltinTitle(lesson.id, lesson.title);
+}
 
 type Client = ReturnType<typeof createCloudClient>;
 type LessonTarget = { kind: 'draft' } | { kind: 'lesson'; id: string };
@@ -28,17 +42,17 @@ interface CloudLibraryProps {
 
 export function cloudErrorMessage(error: unknown): string {
   if (error instanceof CloudError) {
-    if (error.code === 'account-paused') return 'Доступ к аккаунту приостановлен в этой вкладке.';
-    if (error.code === 'invalid-document') return 'Этот урок нельзя открыть в данной версии приложения.';
-    if (error.code === 'conflict') return 'Версия в аккаунте изменилась. Обновите список, чтобы увидеть её.';
-    if (error.code === 'not-found') return 'Этот урок больше недоступен в аккаунте.';
-    if (error.status === 413) return 'Этот урок слишком большой для сохранения в аккаунте.';
-    if (error.status === 429) return 'Слишком много запросов. Попробуйте чуть позже.';
+    if (error.code === 'account-paused') return tr('Доступ к аккаунту приостановлен в этой вкладке.', 'Account access is paused in this tab.');
+    if (error.code === 'invalid-document') return tr('Этот урок нельзя открыть в данной версии приложения.', 'This lesson cannot be opened in this version of the app.');
+    if (error.code === 'conflict') return tr('Версия в аккаунте изменилась. Обновите список, чтобы увидеть её.', 'The version in your account has changed. Refresh the list to see it.');
+    if (error.code === 'not-found') return tr('Этот урок больше недоступен в аккаунте.', 'This lesson is no longer available in your account.');
+    if (error.status === 413) return tr('Этот урок слишком большой для сохранения в аккаунте.', 'This lesson is too large to save to your account.');
+    if (error.status === 429) return tr('Слишком много запросов. Попробуйте чуть позже.', 'Too many requests. Try again in a moment.');
     if (error.code === 'offline' || (error.status !== undefined && error.status >= 500)) {
-      return 'Связь с аккаунтом прервалась. Попробуйте ещё раз.';
+      return tr('Связь с аккаунтом прервалась. Попробуйте ещё раз.', 'The connection to your account was lost. Try again.');
     }
   }
-  return 'Не удалось завершить действие в аккаунте. Проверьте подключение и попробуйте ещё раз.';
+  return tr('Не удалось завершить действие в аккаунте. Проверьте подключение и попробуйте ещё раз.', 'This account action could not be completed. Check your connection and try again.');
 }
 
 function preserveOnDevice(document: LessonDocument, account: Account): void {
@@ -156,11 +170,12 @@ export function useCloudConnection(forceAuthDiscovery = false) {
 export type CloudConnection = ReturnType<typeof useCloudConnection>;
 
 export function AccountPanel({
-  cloud, link, returnTo, providerOutcome, waitingForProvider, onDiscardToken, onAuthenticated, onBackToSave,
+  cloud, link, returnTo, saveLabel, providerOutcome, waitingForProvider, onDiscardToken, onAuthenticated, onBackToSave,
 }: {
   cloud: CloudConnection;
   link?: AccountLink;
   returnTo: AccountReturn;
+  saveLabel?: string;
   providerOutcome?: ProviderReturn;
   waitingForProvider?: boolean;
   onDiscardToken: () => void;
@@ -171,16 +186,16 @@ export function AccountPanel({
   return <>
     <div className="motion-cloud motion-auth-dialog__body">
       {returnTo.destination === 'save' && <p className="motion-auth__save-context">
-        Приватная версия <strong>{returnTo.title?.trim()}</strong>
+        {tr('Приватная версия', 'Private version')} <strong>{(saveLabel ?? returnTo.title)?.trim()}</strong>
       </p>}
-      {waiting ? <p role="status">Проверяем сеанс аккаунта…</p> : cloud.paused && !link ? (
+      {waiting ? <p role="status">{tr('Проверяем сеанс аккаунта…', 'Checking your account session…')}</p> : cloud.paused && !link ? (
         <div className="motion-auth__resume">
-          <p>Доступ к аккаунту приостановлен в этой вкладке.</p>
-          <button type="button" onClick={cloud.resumeAccount}>Возобновить доступ к аккаунту</button>
+          <p>{tr('Доступ к аккаунту приостановлен в этой вкладке.', 'Account access is paused in this tab.')}</p>
+          <button type="button" onClick={cloud.resumeAccount}>{tr('Возобновить доступ к аккаунту', 'Resume account access')}</button>
         </div>
       ) : !link && cloud.session ? (
         <div className="motion-auth__resume">
-          <p role="status">Выполнен вход в аккаунт <strong>{cloud.session.email}</strong>.</p>
+          <p role="status">{tr('Выполнен вход в аккаунт', 'Signed in as')} <strong>{cloud.session.email}</strong>.</p>
         </div>
       ) : <AccountAccess client={cloud.client} capabilities={cloud.authCapabilities} discoveryPending={cloud.authChecking}
         retryDiscovery={cloud.retryAuth} link={link} returnTo={returnTo} providerOutcome={providerOutcome}
@@ -190,7 +205,7 @@ export function AccountPanel({
         }}/>}
     </div>
     {onBackToSave && <div className="motion-cloud motion-auth-dialog__back">
-      <button type="button" onClick={onBackToSave}>К сохранению урока</button>
+      <button type="button" onClick={onBackToSave}>{tr('К сохранению урока', 'Back to saving the lesson')}</button>
     </div>}
   </>;
 }
@@ -289,7 +304,7 @@ export default function CloudLibrary({
         else updateAccount(user);
         if (changed) {
           setMessage('');
-          setError('Сеанс аккаунта изменился. Проверьте, в какой аккаунт вы вошли.');
+          setError(tr('Сеанс аккаунта изменился. Проверьте, в какой аккаунт вы вошли.', 'Your account session changed. Check which account you’re signed in to.'));
         }
       } catch (failure) {
         forgetView();
@@ -339,7 +354,7 @@ export default function CloudLibrary({
         } catch {
           forgetView();
         }
-        setError('Сеанс аккаунта изменился. Проверьте, в какой аккаунт вы вошли.');
+        setError(tr('Сеанс аккаунта изменился. Проверьте, в какой аккаунт вы вошли.', 'Your account session changed. Check which account you’re signed in to.'));
       } else {
         setError(cloudErrorMessage(failure));
       }
@@ -376,7 +391,7 @@ export default function CloudLibrary({
     remember(user);
     select(undefined);
     setConfirmation(undefined);
-    setMessage(mutation.kind === 'delete' ? 'Урок удалён из аккаунта.' : 'Версия сохранена в аккаунте.');
+    setMessage(mutation.kind === 'delete' ? tr('Урок удалён из аккаунта.', 'The lesson was deleted from your account.') : tr('Версия сохранена в аккаунте.', 'The version was saved to your account.'));
     await loadCollection(user);
   }
 
@@ -437,27 +452,28 @@ export default function CloudLibrary({
     heading?.focus({ preventScroll: true });
   }, [confirmation]);
   useLayoutEffect(() => { conflictHeading.current?.focus(); }, [pending?.conflict]);
+  const currentTitle = lessonTitle(document);
+  const selectedTitle = selected ? lessonTitle(selected.record.document) : '';
   const draft = collection?.draft;
   const nextCursor = collection?.nextCursor;
-  const lessonDate = (record: RemoteLesson) => dateFormat.format(new Date(record.updatedAt));
 
   return (
-    <section className="motion-cloud lesson-library__wide" hidden={!open} aria-label="Уроки в аккаунте">
+    <section className="motion-cloud lesson-library__wide" hidden={!open} aria-label={tr('Уроки в аккаунте', 'Account lessons')}>
       <div className="motion-cloud__body" data-signed-in={account ? 'true' : undefined} aria-busy={busy}>
         {error && <p role="alert" className="motion-cloud__error">{error}</p>}
         {message && <p role="status">{message}</p>}
-        {paused && <section aria-label="Доступ к аккаунту приостановлен">
-          <p>Доступ к урокам в этой вкладке приостановлен. Сеанс Math Platform остаётся открытым.</p>
+        {paused && <section aria-label={tr('Доступ к аккаунту приостановлен', 'Account access paused')}>
+          <p>{tr('Доступ к урокам в этой вкладке приостановлен. Сеанс Math Platform остаётся открытым.', 'Access to lessons is paused in this tab. You’re still signed in to Math Platform.')}</p>
           <button type="button" onClick={() => {
             sessionControl.resumeAccount();
             queueVerification('refresh');
-          }}>Возобновить доступ к аккаунту</button>
+          }}>{tr('Возобновить доступ к аккаунту', 'Resume account access')}</button>
         </section>}
         {!paused && (checking || account === undefined) && (
-          <p>{busy ? 'Проверяем сеанс…' : 'Сеанс аккаунта недоступен.'}</p>
+          <p>{busy ? tr('Проверяем сеанс…', 'Checking your session…') : tr('Сеанс аккаунта недоступен.', 'Your account session is unavailable.')}</p>
         )}
         {!paused && account === undefined && !busy && (
-          <button type="button" onClick={() => void run(refresh)}>Проверить ещё раз</button>
+          <button type="button" onClick={() => void run(refresh)}>{tr('Проверить ещё раз', 'Check again')}</button>
         )}
         {open && account === null && <AccountAccess client={client} capabilities={sessionControl.authCapabilities}
           returnTo={{ destination }} providerOutcome={providerOutcome} onWorking={setAuthWorking} onAuthenticated={user => {
@@ -478,110 +494,110 @@ export default function CloudLibrary({
             sessionControl.acceptAccount(user);
             updateAccount(user);
             setChangingPassword(false);
-            setMessage('Пароль изменён.');
+            setMessage(tr('Пароль изменён.', 'Password changed.'));
           }} />}
         {account && !checking && !changingPassword && (
           <>
             <div className="motion-cloud__account">
               <p><strong>{account.email}</strong></p>
               <div className="motion-cloud__actions">
-                <button type="button" disabled={busy} onClick={() => void run(refresh)}>Обновить</button>
+                <button type="button" disabled={busy} onClick={() => void run(refresh)}>{tr('Обновить', 'Refresh')}</button>
                 {sessionControl.authCapabilities?.passwordAccountScope && account.hasPassword !== undefined && (
                   <button type="button" disabled={busy} onClick={() => {
                     setMessage('');
                     setError('');
                     setChangingPassword(true);
-                  }}>{account.hasPassword ? 'Изменить пароль' : 'Задать пароль'}</button>
+                  }}>{account.hasPassword ? tr('Изменить пароль', 'Change password') : tr('Задать пароль', 'Set password')}</button>
                 )}
                 {capabilities.scopedLogout ? (
-                  <button type="button" disabled={busy} onClick={() => onRequestSignOut(account)}>Выйти из аккаунта</button>
+                  <button type="button" disabled={busy} onClick={() => onRequestSignOut(account)}>{tr('Выйти из аккаунта', 'Sign out')}</button>
                 ) : (
-                  <button type="button" disabled={busy} onClick={pause}>Приостановить доступ в этой вкладке</button>
+                  <button type="button" disabled={busy} onClick={pause}>{tr('Приостановить доступ в этой вкладке', 'Pause access in this tab')}</button>
                 )}
               </div>
             </div>
             {onResumeDeviceDraft && <div className="motion-cloud__actions">
-              <button type="button" disabled={busy} onClick={onResumeDeviceDraft}>Продолжить локальный черновик</button>
+              <button type="button" disabled={busy} onClick={onResumeDeviceDraft}>{tr('Продолжить локальный черновик', 'Continue the draft on this device')}</button>
             </div>}
             {pending && (
-              <section className="motion-cloud__pending" aria-label="Незавершённое действие" data-conflict={pending.conflict}>
+              <section className="motion-cloud__pending" aria-label={tr('Незавершённое действие', 'Pending action')} data-conflict={pending.conflict}>
                 {pending.conflict ? <>
                   <div role="alert">
-                    <h3 ref={conflictHeading} tabIndex={-1}>Версия в аккаунте изменилась</h3>
-                    <p>{pending.title && <>«{pending.title}» · </>}Более новая версия сохранена в аккаунте.</p>
+                    <h3 ref={conflictHeading} tabIndex={-1}>{tr('Версия в аккаунте изменилась', 'The version in your account changed')}</h3>
+                    <p>{pending.title && <>{tr('«{{0}}» · ', '“{{0}}” · ', pending.title)}</>}{tr('Более новая версия сохранена в аккаунте.', 'A newer version is saved to your account.')}</p>
                   </div>
-                  {pendingDocument && <p>Вашу версию «{pendingDocument.lesson.title}» можно сохранить отдельно.</p>}
-                </> : <h3>У предыдущего действия нет подтверждения</h3>}
+                  {pendingDocument && <p>{tr('Вашу версию «{{0}}» можно сохранить отдельно.', 'You can save your version “{{0}}” separately.', lessonTitle(pendingDocument))}</p>}
+                </> : <h3>{tr('У предыдущего действия нет подтверждения', 'The previous action could not be confirmed')}</h3>}
                 <div className="motion-cloud__actions">
                   {pending.conflict && pendingTarget && <button type="button" disabled={busy}
-                    onClick={() => preview(account, pendingTarget, true)}>Посмотреть версию в аккаунте</button>}
+                    onClick={() => preview(account, pendingTarget, true)}>{tr('Посмотреть версию в аккаунте', 'View the version in your account')}</button>}
                   {!pending.conflict && <button type="button" className="motion-cloud__primary" disabled={busy}
-                    onClick={() => void run(() => save(account, pending.mutation, pending.title))}>Повторить действие</button>}
+                    onClick={() => void run(() => save(account, pending.mutation, pending.title))}>{tr('Повторить действие', 'Retry')}</button>}
                   {pending.conflict && pendingDocument && <button type="button" className="motion-cloud__primary" disabled={busy}
                     onClick={() => void run(() => save(account, {
                       kind: 'lesson', id: crypto.randomUUID(), revision: null, document: pendingDocument,
-                    }))}>Сохранить отдельным уроком в аккаунте</button>}
+                    }))}>{tr('Сохранить отдельным уроком в аккаунте', 'Save as a separate lesson in your account')}</button>}
                   {pendingDocument && <button type="button" disabled={busy} onClick={() => {
                     try {
                       preserveOnDevice(pendingDocument, account);
                       setError('');
-                      setMessage('Версия сохранена в библиотеке на устройстве.');
+                      setMessage(tr('Версия сохранена в библиотеке на устройстве.', 'The version was saved to this device’s library.'));
                     } catch (failure) {
                       setError(failure instanceof Error ? failure.message : storageErrorMessage(failure));
                     }
-                  }}>Сохранить эту версию на устройстве</button>}
+                  }}>{tr('Сохранить эту версию на устройстве', 'Save this version on this device')}</button>}
                   <button type="button" disabled={busy} onClick={() => {
                     remember(account);
                     setError('');
-                  }}>Отменить эту попытку</button>
+                  }}>{tr('Отменить эту попытку', 'Discard this attempt')}</button>
                 </div>
               </section>
             )}
             {collection && !selected && (
               <>
-                <section aria-label="Черновик в аккаунте">
-                  <h3>Черновик в аккаунте</h3>
+                <section aria-label={tr('Черновик в аккаунте', 'Account draft')}>
+                  <h3>{tr('Черновик в аккаунте', 'Account draft')}</h3>
                   {draft ? (
                     <div className="motion-cloud__record">
-                      <div><strong>{draft.document.lesson.title}</strong><time dateTime={draft.updatedAt}>{lessonDate(draft)}</time></div>
+                      <div><strong>{lessonTitle(draft.document)}</strong><time dateTime={draft.updatedAt}>{lessonDate(draft)}</time></div>
                       <button type="button" disabled={busy} onClick={() => preview(account, { kind: 'draft' })}>
-                        Просмотреть черновик
+                        {tr('Просмотреть черновик', 'Preview draft')}
                       </button>
                     </div>
                   ) : (
                     <button type="button" disabled={busy || Boolean(pending)}
                       onClick={() => void run(() => save(account, { kind: 'draft', revision: null, document }))}>
-                      Сохранить текущий урок как черновик
+                      {tr('Сохранить текущий урок как черновик', 'Save the current lesson as a draft')}
                     </button>
                   )}
                 </section>
-                <section aria-label="Библиотека в аккаунте">
-                  <h3>Библиотека в аккаунте</h3>
+                <section aria-label={tr('Библиотека в аккаунте', 'Account library')}>
+                  <h3>{tr('Библиотека в аккаунте', 'Account library')}</h3>
                   <form className="motion-cloud__new" onSubmit={event => {
                     event.preventDefault();
                     if (!newTitle.trim()) return;
                     const named = { ...document, lesson: { ...document.lesson, title: newTitle.trim() } };
                     void run(() => save(account, { kind: 'lesson', id: crypto.randomUUID(), revision: null, document: named }));
                   }}>
-                    <label>Название нового урока
+                    <label>{tr('Название нового урока', 'New lesson title')}
                       <input required value={newTitle} onChange={event => setNewTitle(event.target.value)}
-                        placeholder={document.lesson.title} />
+                        placeholder={currentTitle} />
                     </label>
-                    <button type="submit" disabled={busy || Boolean(pending)}>Сохранить текущий урок в аккаунте</button>
+                    <button type="submit" disabled={busy || Boolean(pending)}>{tr('Сохранить текущий урок в аккаунте', 'Save the current lesson to your account')}</button>
                   </form>
-                  {collection.lessons.length === 0 && <p>Сохранённых уроков в аккаунте пока нет.</p>}
+                  {collection.lessons.length === 0 && <p>{tr('Сохранённых уроков в аккаунте пока нет.', 'No lessons have been saved to your account yet.')}</p>}
                   <ul className="motion-cloud__records">
                     {collection.lessons.map(item => (
                       <li className="motion-cloud__record" key={item.id}>
                         <div><strong>{item.title}</strong>
-                          <time dateTime={item.updatedAt}>{dateFormat.format(new Date(item.updatedAt))}</time></div>
-                        <button type="button" aria-label={'Просмотреть урок «' + item.title + '»'}
-                          disabled={busy} onClick={() => preview(account, { kind: 'lesson', id: item.id })}>Просмотреть</button>
+                          <time dateTime={item.updatedAt}>{lessonDate(item)}</time></div>
+                        <button type="button" aria-label={tr('Просмотреть урок «{{0}}»', 'Preview lesson “{{0}}”', item.title)}
+                          disabled={busy} onClick={() => preview(account, { kind: 'lesson', id: item.id })}>{tr('Просмотреть', 'Preview')}</button>
                       </li>
                     ))}
                   </ul>
                   {nextCursor && <button type="button" disabled={busy}
-                    onClick={() => loadMore(account, nextCursor)}>Показать ещё уроки</button>}
+                    onClick={() => loadMore(account, nextCursor)}>{tr('Показать ещё уроки', 'Show more lessons')}</button>}
                 </section>
               </>
             )}
@@ -590,43 +606,43 @@ export default function CloudLibrary({
                 <div><button type="button" disabled={busy} onClick={() => {
                   select(undefined);
                   setConfirmation(undefined);
-                }}>К списку уроков</button></div>
-                <h3 id={previewId} ref={previewHeading} tabIndex={-1}>{selected.record.document.lesson.title}</h3>
+                }}>{tr('К списку уроков', 'Back to lessons')}</button></div>
+                <h3 id={previewId} ref={previewHeading} tabIndex={-1}>{selectedTitle}</h3>
                 <time dateTime={selected.record.updatedAt}>{lessonDate(selected.record)}</time>
                 <div className="motion-cloud__actions">
                   <button type="button" className="motion-cloud__primary" disabled={busy} onClick={() => openOnDevice(account, selected)}>
-                    Открыть в редакторе на этом устройстве
+                    {tr('Открыть в редакторе на этом устройстве', 'Open in the editor on this device')}
                   </button>
                 </div>
-                <p className="motion-cloud__hint">Урок откроется в локальном редакторе этого аккаунта.</p>
+                <p className="motion-cloud__hint">{tr('Урок откроется в локальном редакторе этого аккаунта.', 'The lesson will open in this account’s editor on this device.')}</p>
                 <StatementPreview subject={selected.record.document} />
                 <LessonFileDownload doc={selected.record.document} />
-                <section className="motion-cloud__manage" aria-label="Управление версией в аккаунте">
-                  <h4>Версия в аккаунте</h4>
+                <section className="motion-cloud__manage" aria-label={tr('Управление версией в аккаунте', 'Manage the version in your account')}>
+                  <h4>{tr('Версия в аккаунте', 'Version in your account')}</h4>
                   {confirmation ? (
                     <section className="motion-cloud__confirmation" aria-labelledby={confirmationId}>
                       <h4 id={confirmationId} ref={confirmationHeading} tabIndex={-1}>
-                        {confirmation === 'delete' ? 'Удалить урок из аккаунта?' : 'Заменить версию в аккаунте?'}
+                        {confirmation === 'delete' ? tr('Удалить урок из аккаунта?', 'Delete this lesson from your account?') : tr('Заменить версию в аккаунте?', 'Replace the version in your account?')}
                       </h4>
                       <p>{confirmation === 'delete'
-                        ? <>«{selected.record.document.lesson.title}» исчезнет из библиотеки аккаунта.</>
-                        : <>На место «{selected.record.document.lesson.title}» будет записан текущий урок «{document.lesson.title}» с условием и решением из редактора.</>}
+                        ? tr('«{{0}}» исчезнет из библиотеки аккаунта.', '“{{0}}” will be removed from your account library.', selectedTitle)
+                        : tr('На место «{{0}}» будет записан текущий урок «{{1}}» с условием и решением из редактора.', '“{{0}}” will be replaced by the current lesson “{{1}}”, including its problem statement and solution.', selectedTitle, currentTitle)}
                       </p>
                       <div className="motion-cloud__actions">
-                        <button type="button" disabled={busy} onClick={() => setConfirmation(undefined)}>Отмена</button>
+                        <button type="button" disabled={busy} onClick={() => setConfirmation(undefined)}>{tr('Отмена', 'Cancel')}</button>
                         <button type="button" className="motion-cloud__destructive" disabled={busy || Boolean(pending)}
                           onClick={() => applyPreviewAction(account, selected)}>
-                          {confirmation === 'delete' ? 'Удалить' : 'Заменить версию'}
+                          {confirmation === 'delete' ? tr('Удалить', 'Delete') : tr('Заменить версию', 'Replace version')}
                         </button>
                       </div>
                     </section>
                   ) : <div className="motion-cloud__actions">
                     <button type="button" disabled={busy || Boolean(pending)} onClick={() => setConfirmation('replace')}>
-                      Заменить показанную версию текущим уроком
+                      {tr('Заменить показанную версию текущим уроком', 'Replace this version with the current lesson')}
                     </button>
                     {selected.kind === 'lesson' && <button type="button" className="motion-cloud__destructive"
                       disabled={busy || Boolean(pending)} onClick={() => setConfirmation('delete')}>
-                      Удалить урок из аккаунта
+                      {tr('Удалить урок из аккаунта', 'Delete the lesson from your account')}
                     </button>}
                   </div>}
                 </section>

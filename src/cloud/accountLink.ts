@@ -1,3 +1,6 @@
+import { appLocale } from '../i18n/locale';
+import type { AuthProvider } from './client';
+
 export type AccountLink = { kind: 'confirm' | 'reset'; token: string | null };
 export type AccountDestination = 'account' | 'publications';
 export type AccountReturn = { destination: AccountDestination } | { destination: 'save'; title?: string };
@@ -6,6 +9,11 @@ export type ProviderReturn = 'cancelled' | 'failed';
 type ReturnMethod = 'email' | 'provider';
 const returnKey = 'mathplatform.motion.account-return';
 const expiryMs = 60 * 60 * 1000;
+
+export function providerSignInUrl(provider: AuthProvider): string {
+  const returnPath = appLocale() === 'en' ? '/motion/?lang=en' : '/motion/';
+  return '/api/auth/' + provider + '?next=' + encodeURIComponent(returnPath);
+}
 
 export function readAccountLink(url: URL): AccountLink | undefined {
   if (url.pathname !== '/motion/') return;

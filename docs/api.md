@@ -8,6 +8,12 @@ returns `200 {"privateLibrary":true}`. A host providing scoped logout includes
 `X-Expected-Account` with the `uid` from the shared `GET /api/auth/me` response. All Motion
 responses on these routes use `Cache-Control: private, no-store`.
 
+The browser sends `Accept-Language: ru` or `Accept-Language: en` on both Motion and shared
+account requests. Errors handled by the Motion plugin report the selected language in
+`Content-Language`.
+An omitted or unsupported preference retains the original English Motion messages. Error
+codes, status codes and document fields are independent of request language.
+
 ## Shared account lifecycle
 
 When hosted together, discover the following shared capabilities with
@@ -29,7 +35,9 @@ The shared server owns password rules, one-time link lifetimes, browser binding 
 rotation. Include `current` when `/api/auth/me` reports `hasPassword:true`. A mismatched
 scope rejects a password change with `409 account-mismatch`. Registration and recovery
 requests return neutral `204` responses. The mail lands at `/motion/#confirm=…` or
-`/motion/#reset=…`, optionally with `?lang=en` before the fragment. For
+`/motion/#reset=…`. A shared host that supports English mail places `?lang=en` before the
+fragment. The browser removes the one-time fragment while keeping the language query. In English,
+provider sign-in passes `/motion/?lang=en` as the return path. For
 `409 confirm-elsewhere` use the same token to set a password through `/reset`. For
 `400 reset-token` the teacher needs a new link.
 
