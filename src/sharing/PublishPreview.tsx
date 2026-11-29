@@ -147,7 +147,7 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
           {hidden.length > 0 && (
             <fieldset className="publish-samples" disabled={pending}>
               <legend>{tr('Пробные значения в копии', 'Trial values in the copy')}</legend>
-              <p>{tr('Получатели смогут увидеть эти числа в пробном показе сцены. В условии и при решении величины останутся неизвестными.', 'Recipients can see these numbers in the trial view of the scene. The quantities stay unknown in the problem statement and solution.')}</p>
+              <p>{tr('Получатели смогут увидеть эти числа в пробном показе сцены. В условии эти величины останутся неизвестными.', 'Recipients can see these numbers in the trial view of the scene. The statement still treats those quantities as unknown.')}</p>
               <div className="publish-sample-grid">
                 {hidden.map(({ id, label, unit }) => (
                   <label className="publish-field" key={id}>
