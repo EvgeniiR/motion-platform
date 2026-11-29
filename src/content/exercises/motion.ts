@@ -1075,6 +1075,7 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
       unit: "m",
       extent: "x+v*sec",
       duration: "sec",
+      landmarks: [{id:"pole", name:["Столб", "Pole"], at:"x", appearance:"sign"}],
       runs: [
         {"name": ["Поезд 1", "Train 1"], "glyph": "train", "start": "x", "stages": [["0", "v"]], "length": "x"},
       ],
@@ -1111,6 +1112,10 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
       unit: "m",
       extent: "x+v*sec",
       duration: "sec",
+      landmarks: [
+        {id:"wood-entry", name:["Начало лесополосы", "Start of wooded stretch"], at:"x", appearance:"sign"},
+        {id:"wood-exit", name:["Конец лесополосы", "End of wooded stretch"], at:"x+length", appearance:"sign"},
+      ],
       runs: [
         {"name": ["Поезд 1", "Train 1"], "glyph": "train", "start": "x", "stages": [["0", "v"]], "length": "x"},
       ],
@@ -1184,11 +1189,11 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
       ],
       environment: "rail",
       unit: "m",
-      extent: "x+a*sec",
+      extent: "x+length",
       duration: "sec",
       runs: [
         {"name": ["Поезд 1", "Train 1"], "glyph": "train", "start": "x", "stages": [["0", "a"]], "length": "x"},
-        {"name": ["Поезд 2", "Train 2"], "glyph": "train", "start": "x", "stages": [["0", "-b"]], "length": "length"},
+        {"name": ["Поезд 2", "Train 2"], "glyph": "train", "start": "x+length", "stages": [["0", "-b"]], "length": "length"},
       ],
     },
     entries: [

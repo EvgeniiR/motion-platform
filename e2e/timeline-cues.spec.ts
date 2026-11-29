@@ -54,6 +54,29 @@ test('train entry and clearance come from the current solution and stop playback
   await expect(time.getByRole('slider')).toHaveAttribute('aria-valuetext','1,6 мин')
 })
 
+test('the oncoming trains face each other at entry and align their rears at clearance', async ({page}) => {
+  await selectLesson(page,'exercise-train-crossing')
+  const scene = page.getByTestId('scene-view')
+  const first = scene.locator('[data-actor-id="actor-1"]')
+  const second = scene.locator('[data-actor-id="actor-2"]')
+  await expect(first).toHaveAttribute('data-position','300')
+  await expect(second).toHaveAttribute('data-position','1000')
+  await expect(second).toContainText('Длина 700 м · ← 35 км/ч')
+  const head = scene.locator('[data-scene-actor="actor-2"] [data-train-heading]')
+  await expect(head).toHaveAttribute('transform','scale(-1 1)')
+  await scene.locator('..').getByRole('button',{name:'Схема',exact:true}).click()
+  await expect(head).toHaveAttribute('data-train-heading','-1')
+
+  await page.getByRole('checkbox',{name:'Показать вычисленные значения',exact:true}).check()
+  const menu = await openList(page)
+  await menu.getByRole('checkbox',{name:'События из разбора'}).check()
+  await menu.getByRole('button',{name:/Хвосты поравнялись/}).click()
+  await expect(controls(page).getByRole('slider')).toHaveAttribute('aria-valuetext','0,6 мин')
+  await expect(first).toHaveAttribute('data-position','950')
+  await expect(second).toHaveAttribute('data-position','650')
+  if (process.env.MOTION_QA_DIR) await scene.locator('..').screenshot({path:process.env.MOTION_QA_DIR + '/train-crossing-clearance.png'})
+})
+
 test('the river return extends a shortened presentation to the proved arrival, leaving the authored duration intact', async ({page}) => {
   const lesson = structuredClone(catalog.find(item => item.id === 'river-pier-return')!)
   lesson.scene.duration = '100'
