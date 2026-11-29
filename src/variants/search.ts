@@ -288,6 +288,13 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   if (used.answers.has(solution.answer)) throw new VariantValueError(sameAnswer())
   const changedMethod = verificationWording('ru', 'original', () => methodProfile(solution, lesson)) !== base.method
   const changedForm = !balancedAnswer(base.answerForm, solution.answer)
+  // Editorial prose can state that a later phase happens. A new solution
+  // branch could make that claim false even with every number linked.
+  if (base.catalogWording && changedMethod) {
+    throw new VariantValueError(tr(
+      'При этих данных меняется ход задачи, описанный в условии из каталога.',
+      'These numbers change the events described in the catalogue statement.'))
+  }
   if (stored.source === 'generated' && (changedMethod || changedForm))
     throw new VariantValueError(tr('Способ решения или сложность точного ответа отличается от исходной задачи.', 'The solution method or the complexity of the exact answer differs from the source problem.'))
   const warnings = [...base.warnings]

@@ -367,6 +367,17 @@ describe('editorial catalogue variants', () => {
     }
   })
 
+  it('keeps the later events asserted by the catalogue wording', async () => {
+    const doc = builtinDocument(subject('ege-work-stagger-01').lesson)
+    // At 20 items per hour, the first worker finishes this batch before the
+    // second joins after two hours. The written condition promises both work.
+    const request = {kind:'teacher', values:{'parameter:target':'1'}} as const
+    expect((await runVariants({lesson:doc.lesson}, request)).status).toBe('ok')
+    const result = await runVariants(doc, request)
+    expect(result.status).toBe('rejected')
+    expect(result.added).toHaveLength(0)
+  })
+
   it('holds quantities that are absent from the written condition fixed', async () => {
     const doc = builtinDocument(subject('ege-road-average-time-01').lesson)
     const scene = await runVariants({lesson:doc.lesson}, {kind:'search',count:4})
