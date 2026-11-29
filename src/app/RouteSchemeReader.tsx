@@ -40,7 +40,14 @@ function NamedMarks({marks, x}: {marks: SchemePanel['marks']; x: (at: string) =>
   for (const mark of marks) names.set(mark.at, [...names.get(mark.at) ?? [], mark.label])
   const ordered = [...names.entries()].sort(([a], [b]) => q(a).cmp(b))
   const positions = ordered.map(([at]) => x(at))
-  const boundaries = [0, ...positions.slice(1).map((at, i) => (at + positions[i]) / 2), 100]
+  // Short point names can lend the space between adjacent ticks to a longer
+  // name. End labels need the full word on the inside of the route.
+  const lengths = ordered.map(([,labels], i) => (labels.join(' · ').length || 1) *
+    (i === 0 || i === ordered.length - 1 ? 1 : .5))
+  const boundaries = [0, ...positions.slice(1).map((at, i) => {
+    const share = Math.max(.15, Math.min(.85, lengths[i] / (lengths[i] + lengths[i+1])))
+    return positions[i] + (at - positions[i]) * share
+  }), 100]
   return <div className="rs-marks">
     {ordered.map(([at, labels], i) => {
       const position = positions[i]

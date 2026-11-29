@@ -48,6 +48,9 @@ test('the raft diagram separates the head start from the remaining gap and repla
   await expand.click()
   await expect(method).toHaveAttribute('aria-pressed','true')
   await expect(proof.getByRole('button',{name:'Вернуть обычный вид разбора',exact:true})).toBeVisible()
+  const expanded = await panels.evaluateAll(figures => figures.map(figure => figure.getBoundingClientRect().top))
+  expect(expanded[0]).toBe(expanded[1])
+  if (qaDir) await page.screenshot({path:join(qaDir,'school-diagram-raft-expanded-board.png')})
 })
 
 test('a changed pursuit keeps its two forward arrows, exact result and long English labels on the phone', async ({page}) => {
