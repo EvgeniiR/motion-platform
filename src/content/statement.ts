@@ -407,6 +407,13 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         const selected = scene.actors
           .flatMap(subject => subject.stages.map(stage => ({ stage, subject })))
           .find(({ stage }) => stage.id === question.afterStageId)
+        if (question.answerQuantity === 'position') {
+          const anchor = selected?.stage.start
+          const fromStart = anchor?.kind === 'time' && known(anchor.minutes, units.time)?.cmp(0) === 0
+          const from = fromStart ? 'после старта' : selected
+            ? phrase`после начала этапа, который наступает ${trigger(selected.stage, selected.subject)}` : 'после начала выбранного этапа'
+          return phrase`На какой отметке участники ${name(question.firstId)} и ${name(question.secondId)} впервые встретятся ${from}? Ответ дайте в ${displayUnit(units.quantity)}.`
+        }
         if (hasSameDirectionCyclists && leader === first && follower === second && selected?.subject === follower) {
           const leaderStage = leader?.stages[0]
           const leaderStartsAtZero = leaderStage?.start.kind === 'time' && known(leaderStage.start.minutes, units.time)?.cmp(0) === 0

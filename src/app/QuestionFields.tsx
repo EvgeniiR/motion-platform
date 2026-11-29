@@ -150,6 +150,10 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
         set={secondId => set({...q, secondId, firstId: routePair && secondId === q.firstId ? q.secondId : q.firstId})}/>
       {routePair && actors.length < 2 && <p className="wb-hint">{actors.length === 1 ? 'Добавьте ещё одного участника.' : 'Добавьте двух участников.'}</p>}
     </>}
+    {q.kind === 'catch' && linear && <Choice path="question.answerQuantity" label="Ответ о встрече"
+      value={q.answerQuantity ?? 'timeAndPosition'} options={[['timeAndPosition','Время и координату'],['position','Координату встречи']]}
+      set={v => set(v === 'position' ? {...q,answerQuantity:'position'} :
+        {kind:q.kind,firstId:q.firstId,secondId:q.secondId,afterStageId:q.afterStageId})}/>}
     {q.kind === 'catch' && <Choice path="question.afterStageId" label="После начала этапа" value={q.afterStageId} options={draft.scene.actors.flatMap(a => a.stages.map((s,i): [string,string] => [s.id,a.name+' · этап '+(i+1)]))} set={v => set({...q,afterStageId:v})}/>}
     {(q.kind === 'firstCoincidence' || q.kind === 'arrival') && <>
       {q.kind === 'firstCoincidence' && (linear || cyclic) && <div>

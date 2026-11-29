@@ -227,6 +227,12 @@ after a cutoff inside such a stretch, the matching times have no first successor
 hands. The optional angle instrument measures the smaller angle of the current frame. It shares
 the scene's disclosure requirements and leaves the authored question unchanged.
 
+A linear meeting after a stage can request just the common coordinate. Its proof locates the
+first isolated contact after the selected stage, using the same exact time, coordinate and
+replay cue as the combined time-and-position answer. Compound pursuit lessons bind turn and
+overtake landmarks to editable quantities. Elapsed facts compare actual arrivals at each
+contact and check their order on the compiled route.
+
 On roads, rails, rivers and lakes, `src/solver/route.ts` answers route questions from the
 proved constant-rate intervals. An arrival is a fresh contact with the named landmark, strictly
 after the stated cutoff. An actor starting at the landmark must leave and return. A stop or

@@ -230,7 +230,8 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     if (question.kind === 'catch') {
       const location = at(left, time.sub(interval.start), proof).exact();
       steps.push({ title: 'Место встречи', moment, body: left.actor.name + ' начинает этот участок на отметке ' + label(left.position, problem) + ' ' + unit + '. ' + intervalCalculation(left.position, left.rate, time.sub(interval.start), proof.period, problem) + ' = ' + format(location) + ' ' + unit + '.' });
-      answer += ', на отметке ' + format(location) + ' ' + unit;
+      const coordinate = format(location) + ' ' + unit;
+      answer = question.answerQuantity === 'position' ? coordinate : answer + ', на отметке ' + coordinate;
       const evidence = pursuitEvidence(proof, question, interval, after, time, unit);
       return { status: 'solved', answer, steps, moment, ...(evidence && {evidence}) };
     }
