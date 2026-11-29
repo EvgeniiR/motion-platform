@@ -3,7 +3,7 @@ import { illustrationIssues } from '../domain/illustration'
 import type { Lesson, Parameter, ParameterDomain, Relation } from '../domain/model'
 import type { Simulation } from '../domain/simulation'
 import { displayUnit, sceneUnits } from '../domain/units'
-import { Choice, ScalarField, TextField } from './Fields'
+import { Choice, ScalarField, TextField, UnitField } from './Fields'
 import { newId } from './labels'
 
 export function ParameterDomainFields({parameter, set}: {
@@ -42,7 +42,7 @@ export function RelationFields({lesson, set}: {lesson: Lesson; set: (next: Relat
   }
   return <>
     {relations.map((relation, index) => <fieldset className="wb-group" key={relation.id}><legend>Равенство {index + 1}</legend>
-      <TextField path={relation.id + '.unit'} label="Единица обеих частей"  value={relation.unit} required={false} set={unit => update(relation.id, {unit})}/>
+      <UnitField path={relation.id + '.unit'} label="Единица обеих частей" value={relation.unit} required={false} set={unit => update(relation.id, {unit})}/>
       <div className="wb-fields">
         <ScalarField path={relation.id + '.left'} unit={relation.unit} label="Левая часть"  value={relation.left} parameters={lesson.parameters} set={left => update(relation.id, {left})}/>
         <ScalarField path={relation.id + '.right'} unit={relation.unit} label="Правая часть"  value={relation.right} parameters={lesson.parameters} set={right => update(relation.id, {right})}/>

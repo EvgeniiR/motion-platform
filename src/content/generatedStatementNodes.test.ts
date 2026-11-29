@@ -38,6 +38,46 @@ describe('editing an automatic statement', () => {
     expect(resolveStatement({ lesson: task, statement }).text).toContain('Координата отметки «М» — 11 км.')
   })
 
+  it('leaves an undisclosed coordinate blank when its label just repeats the landmark', () => {
+    const task = lesson('cyclist-pursuit')
+    const coordinate = task.parameters.find(entry => entry.id === 'marker-m')!
+    const previouslyLinked = linked(task)
+    coordinate.given = false
+    Object.defineProperty(coordinate, 'value', { get() { throw Error('Private coordinate accessed') } })
+    const text = generateStatement(task)
+    expect(text).toContain('Координата отметки «М» — ? км.')
+    expect(resolveStatement({ lesson: task, statement: previouslyLinked })).toMatchObject({ text, unknown: 1 })
+    expect(resolveStatement({ lesson: task, statement: linked(task) })).toMatchObject({ text, unknown: 1 })
+
+    coordinate.label = 'xₘ'
+    expect(resolveStatement({ lesson: task, statement: previouslyLinked }).text).toContain('Координата отметки «М» — xₘ км.')
+  })
+
+  it('states the pursuit cutoff once and follows a later change to the selected stage', () => {
+    const task = lesson('cyclist-pursuit')
+    task.scene.actors[0].stages.push({ id: 'stop', start: {kind: 'afterPrevious', minutes: '5'}, rate: '0' })
+    if (task.question.kind !== 'catch') throw new Error('Expected a pursuit')
+    const statement = linked(task)
+    const question = 'Когда и где участники «Первый велосипедист» и «Второй велосипедист» впервые встретятся после начала движения второго участника? Время укажите от начала отсчёта.'
+    expect(generateStatementQuestion(task)).toBe(question)
+    expect(resolveStatement({ lesson: task, statement }).text.endsWith(question)).toBe(true)
+    task.question.afterStageId = 'stop'
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('после начала этапа № 2 первого участника?')
+  })
+
+  it('asks for the whole order while the normalized target is the full job', () => {
+    const task = lesson('inverse-shared-order')
+    task.question = { kind: 'stockTarget', target: { param: 'whole-order' } }
+    const statement = linked(task)
+    const question = 'Сколько времени от начала потребуется, чтобы выполнить весь заказ?'
+    expect(generateStatementQuestion(task)).toBe(question)
+    expect(resolveStatement({ lesson: task, statement }).text.endsWith(question)).toBe(true)
+
+    task.question.target = '1/2'
+    expect(resolveStatement({ lesson: task, statement }).text).toBe(generateStatement(task))
+    expect(generateStatementQuestion(task)).toContain('выполнить 1/2 работы?')
+  })
+
   it('tracks actor and landmark names as well as both authored stage rates', () => {
     const task = lesson('cyclist-pursuit')
     const statement = linked(task)

@@ -90,6 +90,11 @@ can return to the generated statement. UI labels live in presentation modules an
 preserve authored words and spacing.
 
 Editing generated text preserves its semantic references. Existing authored strings retain their wording.
+The generated question keeps its link when it names the pursuit stage or asks for the whole order
+at a target of one normalized job. A landmark coordinate whose hidden parameter label repeats
+the name of the field is displayed as a question mark. The quantity name is still available
+through the parameter's own label reference. Unit inputs show recognized units in Russian and
+preserve the stored spelling until the author edits the input.
 
 `src/solver/solve.ts` derives answers from the known premises and question. Its event arithmetic
 uses exact numbers. `src/observations/equations.ts` and `src/solver/relations.ts` share affine

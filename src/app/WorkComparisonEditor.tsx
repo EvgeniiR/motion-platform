@@ -3,7 +3,7 @@ import type { Lesson, WorkComparisonFact, WorkRun } from '../domain/model'
 import { displayUnit } from '../domain/units'
 import { workRunChoices, workRunLabel } from '../content/workComparisonText'
 import { newId } from './labels'
-import { Choice, TextField } from './Fields'
+import { Choice, TextField, UnitField } from './Fields'
 import { Dialog } from './ui'
 import './workComparison.css'
 
@@ -65,7 +65,7 @@ export function WorkComparisonEditor({lesson, set, initialActor, onClose, onAppl
           <h3>Общие условия трёх опытов</h3>
           <p className="wb-hint">{tank ? 'Каждый опыт начинают с одного и того же уровня воды.' : 'Каждый опыт начинают с одинаковым объёмом готовой работы.'}</p>
           <div className="wb-fields">
-            <TextField label="Единица количества" value={scene.unit} set={unit => changeScene({unit})}/>
+            <UnitField label="Единица количества" value={scene.unit} set={unit => changeScene({unit})}/>
             <TextField label={(tank ? 'Вместимость бассейна, ' : 'Размер заказа, ') + displayUnit(scene.unit)}
               value={String(scene.extent)} set={extent => set({...lesson,scene:{...scene,extent}, question:{kind:'stockTarget',target:target === scene.extent ? extent : target}})}/>
             <TextField label={'Начальное количество, ' + displayUnit(scene.unit)} value={String(scene.initialStock ?? '0')} set={initialStock => changeScene({initialStock})}/>
