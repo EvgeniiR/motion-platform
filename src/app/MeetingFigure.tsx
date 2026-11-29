@@ -3,7 +3,8 @@ import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import { q, type Rational } from '../domain/rational'
 import { tr } from '../i18n/messages'
 import type { PiecewiseEvidence, ProofMoment, ProofSeries } from '../solver/evidence'
-import { chartScale, decimalMagnitude } from '../timeline/chart'
+import { constructionInterval } from './proofGraphLabels'
+import { chartScale } from '../timeline/chart'
 import { compact, exact } from '../timeline/labels'
 import { Icon } from './ui'
 import './meetingFigure.css'
@@ -110,7 +111,7 @@ function Construction({evidence}: {evidence:Meeting}) {
           const knownBend = rows.find(row => q(row.minutes).cmp(leg.start)>0 && q(row.minutes).cmp(leg.end)<0)
           // Select a convenient elapsed time. The point itself follows from the starting position and slope.
           const length = q(leg.end).sub(leg.start)
-          const step = [20,10,5,1].find(minutes => length.cmp(minutes)>0) ?? decimalMagnitude(length).power.div(2)
+          const step = constructionInterval(length)
           const nextTime = knownBend ? q(knownBend.minutes) : q(leg.start).add(step)
           const nextValue = q(leg.value).add(leg.rate.mul(nextTime.sub(leg.start)))
           return <p key={leg.start}>{slope}{' '}{tr('При t = {{0}} мин отметьте x = {{1}} {{2}}. Проведите прямую через эту точку и точку ({{3}}; {{4}}).',

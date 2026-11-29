@@ -38,7 +38,7 @@ function coordinateRows(proof: Premises, ids: string[], time: Rational, extra: K
   return rows
 }
 
-export function positionFigure(proof: Premises, id: string, time: Rational, unit: string, observations: Observation[]): RouteEvidence | undefined {
+export function positionFigure(proof: Premises, id: string, time: Rational, unit: string, observations: Observation[], scene: Scene): RouteEvidence | undefined {
   const readings = observations.filter(o => o.quantity.kind === 'position' && o.quantity.actorId === id && q(o.minutes).cmp(time) <= 0)
   const times = new Set(readings.map(o => q(o.minutes).toString()))
   const rows = coordinateRows(proof, [id], time, [...times].map(minutes => ({time:q(minutes), reason:'stage'})))
@@ -46,8 +46,18 @@ export function positionFigure(proof: Premises, id: string, time: Rational, unit
   const captions = {reading:tr('Координата по условию', 'Given position'), start:tr('Начало отсчёта', 'Start of the timeline'), stage:tr('Смена этапа', 'Stage change'),
     answer:tr('Положение в заданное время', 'Position at the given time')}
   const actor = participant(proof.intervals[0], id).actor
+  const stages:NonNullable<RouteEvidence['positionLaw']>['stages'] = []
+  let lawProved = true
+  for (const interval of proof.intervals) {
+    if (interval.start.cmp(time) >= 0) break
+    const {position,rate} = participant(interval,id)
+    if (position.terms.size || rate.terms.size) { lawProved = false; break }
+    const speed = rate.constant.toString()
+    if (stages.at(-1)?.rate !== speed) stages.push({minutes:interval.start.toString(),initial:position.constant.toString(),rate:speed})
+  }
   return {kind:'route', quantity:'position', name:tr('Координата · {{0}}', 'Position · {{0}}', actor.name), unit,
-    rows:rows.map(row => ({minutes:row.minutes, value:row.values[0],
+    ...(lawProved && stages.length > 0 && {positionLaw:{period:minutesPerPeriod(scene.period),rateUnit:unitName(sceneUnits(scene).rate),stages}}),
+    rows:rows.map(row => ({minutes:row.minutes, value:row.values[0], ...(times.has(row.minutes) && {givenPosition:true as const}),
       caption:row.reason === 'answer' ? captions.answer : times.has(row.minutes) ? captions.reading : row.reason === 'start' ? captions.start : captions.stage}))}
 }
 

@@ -380,7 +380,10 @@ interval and the playback horizon. The answer itself is independent of that hori
 Train evidence carries the landmark levels, the fixed length between the two ends and the
 right endpoint's signed velocity through clearance. A graph-speed proof uses the two
 authored vertices of the selected segment and the scene's rate period.
-`src/app/SolutionMethods.tsx` presents these figures and the proved accumulation curves. The workspace computes the
+`src/app/SolutionMethods.tsx` presents these figures and the proved accumulation curves. For a position at a given time, the reader constructs each constant-velocity segment using the
+proved stage origin and velocity or a pair of stated position observations. A convenient second
+point is computed from the velocity before the class reads the requested ordinate.
+The workspace computes the
 solution on request and clears disclosure when the lesson changes. The statement can open the complete worked solution or start a guided reading at
 its first step. The complete view lays short solutions out in numbered reading order across
 the available width. Guided reading retains its step and answer visibility across method and

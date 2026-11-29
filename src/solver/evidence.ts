@@ -101,8 +101,10 @@ export interface RouteEvidence {
   unit: string
   name: string
   target?: string
+  /** Signed stage velocities used to construct a position graph from the givens. */
+  positionLaw?: {period:1|60; rateUnit:string; stages:{minutes:string; initial:string; rate:string}[]}
   /** Consecutive rows are joined by straight segments in the proved quantity. */
-  rows: {minutes: string; value: string; caption: string}[]
+  rows: {minutes: string; value: string; caption: string; givenPosition?:true}[]
 }
 
 export interface GraphSpeedEvidence {

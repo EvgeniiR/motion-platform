@@ -1,6 +1,7 @@
 import type { ProofRow } from '../solver/evidence'
 import { exact } from '../timeline/labels'
-import { q } from '../domain/rational'
+import { decimalMagnitude } from '../timeline/chart'
+import { q, type Rational } from '../domain/rational'
 
 interface Rect { x: number; y: number; width: number; height: number }
 function separate(a: Rect, b: Rect) {
@@ -39,4 +40,9 @@ export function proofGraphLabels(rows: ProofRow[], x: (time: string) => number, 
     }
   }
   return {times,values}
+}
+
+/** Choose a short interval strictly inside the segment for a second construction point. */
+export function constructionInterval(span:Rational) {
+  return [20,10,5,1].find(minutes => span.cmp(minutes)>0) ?? decimalMagnitude(span).power.div(2)
 }

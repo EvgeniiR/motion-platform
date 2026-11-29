@@ -49,3 +49,19 @@ for (const lang of ['ru','en'] as const) {
     }
   })
 }
+
+test('the lake position graph starts from the given sightings and reads the later position', async ({page}) => {
+  const reader = await openSolution(page,'lake-crossing','en')
+  await reader.getByRole('button',{name:'Graph',exact:true}).click()
+  await expect(reader.getByText(/Plot the two given points/)).toContainText('(10, 3) and (30, 7)')
+  await expect(reader.getByText(/Plot the two given points/)).toContainText('extend it to t = 50 min')
+  await reader.locator('[data-proof-knot="50"]').click()
+  await expect(page.getByTestId('scene-view').locator('[data-actor-id="boat"]').first()).toHaveAttribute('data-position','11')
+})
+
+test('a shared start on the walking graph is excluded when reading the meeting position', async ({page}) => {
+  const reader = await openSolution(page,'practice-encounter-ridge','en')
+  await reader.getByRole('button',{name:'Graph',exact:true}).click()
+  await expect(reader.getByText(/To find where they meet/)).toContainText('8 km')
+  await expect(reader).toContainText(/Exclude the shared start|strictly after/)
+})

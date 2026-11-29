@@ -56,7 +56,7 @@ function position(problem: Problem, proof: Premises, question: Extract<Question,
         'Each full turn covers {{0}} {{1}}. Remove the full turns to get a remainder of {{2}} {{1}}.',
         format(proof.extent), unit, format(answer)) });
   }
-  const evidence = isLinearRoute(problem.scene.environment) && positionFigure(proof, question.actorId, time, unit, problem.observations ?? []);
+  const evidence = isLinearRoute(problem.scene.environment) && positionFigure(proof, question.actorId, time, unit, problem.observations ?? [], problem.scene);
   return { status: 'solved', answerKey:answer.toString(), answer: format(answer) + ' ' + unit, steps, ...(evidence && {evidence}) };
 }
 

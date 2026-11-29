@@ -6,6 +6,7 @@ import { exact } from '../timeline/labels'
 import { EvidencePlot } from './EvidencePlot'
 import { GraphSlopeFigure, TrainPassageGraph } from './SpecialGraphMethods'
 import { EncounterParameterGraph } from './EncounterParameterGraph'
+import { PositionConstruction } from './PositionConstruction'
 import { StockFigure } from './StockFigure'
 import { MeetingFigure } from './MeetingFigure'
 import './solutionMethods.css'
@@ -106,7 +107,7 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
       <tbody>{rows.map((row,i) => <tr key={row.minutes} data-time={row.minutes} className={i === rows.length-1 ? 'ms-final-row' : undefined}>
         <th scope="row">{point(row)}<small>{row.caption}</small></th><td>{n(row.value)}</td></tr>)}</tbody></table></div> :
       <div className="cp-evidence-figure"><div className="ms-axis-names"><span>{name}, {unit}</span><span>{tr('Время, мин', 'Time, min')}</span></div>
-        <EvidencePlot rows={knots} series={[{name}]} unit={unit} target={target} averageSpeed={evidence.quantity === 'averageSpeed'} description={last.caption + ': ' + reading}/>
+        <EvidencePlot rows={knots} series={[{name}]} unit={unit} target={target} readPosition={evidence.quantity === 'position'} averageSpeed={evidence.quantity === 'averageSpeed'} description={last.caption + ': ' + reading}/>
         {target !== undefined && <ul className="ms-lines"><li><i className="ms-goal-line"/>{tr('Уровень {{0}} {{1}}', 'Level {{0}} {{1}}', n(target), unit)}</li></ul>}
         <div className="ms-knots">{rows.map(row => {
           const content = <><strong>{row.caption}</strong><span>{tr('{{0}} мин · {{1}} {{2}}', '{{0}} min · {{1}} {{2}}', n(row.minutes), n(row.value), unit)}</span></>
@@ -117,7 +118,8 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
             <div key={row.minutes}>{content}</div>
         })}</div>
       </div>}
-    <div className="cp-evidence-reading"><p>{routeReading(evidence.quantity)}</p>
+    <div className="cp-evidence-reading">{method === 'graph' && evidence.positionLaw && <PositionConstruction evidence={evidence} law={evidence.positionLaw}/>}
+      <p>{routeReading(evidence.quantity)}</p>
       {method === 'graph' && evidence.quantity !== 'position' && <p>{evidence.quantity === 'landmarkOffset'
         ? tr('Прибытие видно там, где линия подходит к нулю. Горизонтальный участок на нуле означает стоянку у отметки. Считаем каждое прибытие один раз.', 'An arrival occurs where the line reaches zero. A horizontal segment at zero means the participant stops at the landmark. Count each arrival once.')
         : evidence.quantity === 'averageSpeed' ? tr('Пунктир соединяет первую и последнюю точки. Его наклон равен средней скорости за промежуток в {{0}}/мин.',

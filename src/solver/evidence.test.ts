@@ -98,9 +98,9 @@ describe('proofs presented as tables and graphs', () => {
       {minutes:'0',value:'0'}, {minutes:'40',value:'8'}, {minutes:'55',value:'8'}, {minutes:'70',value:'7/2'},
     ]}})
     const observed = solve(example('lake-crossing'))
-    expect(observed.evidence).toMatchObject({quantity:'position',rows:[
-      {minutes:'0',value:'1'}, {minutes:'10',value:'3',caption:'Координата по условию'},
-      {minutes:'30',value:'7',caption:'Координата по условию'}, {minutes:'50',value:'11'},
+    expect(observed.evidence).toMatchObject({quantity:'position',positionLaw:{period:60,stages:[{initial:'1',rate:'12',minutes:'0'}]},rows:[
+      {minutes:'0',value:'1'}, {minutes:'10',value:'3',givenPosition:true,caption:'Координата по условию'},
+      {minutes:'30',value:'7',givenPosition:true,caption:'Координата по условию'}, {minutes:'50',value:'11'},
     ]})
     lesson.question = {kind:'position',actorId:'boat',minutes:'0'}
     expect(solve(lesson)).toMatchObject({answerKey:'0',evidence:{rows:[{minutes:'0',value:'0'}]}})
