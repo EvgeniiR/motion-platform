@@ -582,7 +582,11 @@ device and teacher-published versions use their own preview metadata. Teachers'
 tasks use the public catalogue on an enabled host. Personal
 tasks switch between device saves and the account panel, and the publications section manages
 the signed-in teacher's links and listings. Ready tasks can be narrowed by mathematical topic and environment at the same time, alongside
-text search and difficulty where the catalog supplies it. Search uses the displayed statement.
+text search and difficulty where the catalog supplies it. Search uses the titles, statements and
+metadata displayed in the viewer's language. Filter values keep their original identifiers.
+Built-in previews localize unchanged catalog wording while device opens and downloads retain the
+stored lesson. A new public copy uses the wording shown in its review, including any localized
+catalog fields and the teacher's authored text.
 The result count and filters stay above the scrollable ready list. On wider screens the preview
 opens alongside a compact result column. Its statement and figures scroll independently of the
 open and link actions. On narrow screens the preview takes the result area. In a phone-width

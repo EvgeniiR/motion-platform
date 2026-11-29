@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import { catalog } from '../content/catalog';
+import { displayLesson } from '../content/builtinLocale';
+import { withAppLocale } from '../i18n/locale';
 import { mathTopics } from '../content/catalogTopics';
 import { filterReadyTasks, indexReadyTasks, matchReadyTasks, offeredMathTopics } from './search';
 
@@ -54,3 +56,19 @@ it('combines separate environment and mathematical filters with words from the d
     query: 'рулевой', topic: 'math:opposite', environment: 'road',
   })).toHaveLength(0);
 });
+
+it('indexes English display titles and leaves the original lessons available to open', () => withAppLocale('en', () => {
+  const original = catalog.find(lesson => lesson.id === 'cyclist-pursuit')!;
+  const authored = { ...original, title: 'Догонка в нашем классе' };
+  const title = displayLesson(original).title;
+  expect(title).not.toBe(original.title);
+  const english = indexReadyTasks([original, authored], {
+    documentFor: lesson => ({
+      lesson, version: 2, notes: [],
+      statementOverride: lesson === authored ? 'Авторское условие для класса' : undefined,
+    }),
+  });
+
+  expect(matchReadyTasks(english, { query: title.toUpperCase(), environment: 'road' }).map(item => item.lesson)).toEqual([original]);
+  expect(matchReadyTasks(english, { query: 'АВТОРСКОЕ УСЛОВИЕ' }).map(item => item.title)).toEqual([authored.title]);
+}));

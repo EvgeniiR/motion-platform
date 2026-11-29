@@ -436,7 +436,11 @@ export function replaceDraft(next: LessonDocument, previousToPreserve?: LessonDo
   });
 }
 
-export function listLessons(onUnreadable?: (count: number) => void, scope?: AccountDeviceWorkspace): SavedLesson[] {
+export function listLessons(
+  onUnreadable?: (count: number) => void,
+  scope?: AccountDeviceWorkspace,
+  titleFor: (lesson: Lesson) => string = lesson => lesson.title,
+): SavedLesson[] {
   const { entries, unreadable } = accessStorage((store) => {
     const entries: SavedLesson[] = [];
     let unreadable = 0;
@@ -445,7 +449,7 @@ export function listLessons(onUnreadable?: (count: number) => void, scope?: Acco
     for (const { id, text } of storageRecords(store, scopePrefix(scope) + SAVED_LESSON_PREFIX)) {
       try {
         const { doc, updated } = parseSavedLesson(text);
-        entries.push({ id, title: doc.lesson.title, environment: doc.lesson.scene.environment, updated });
+        entries.push({ id, title: titleFor(doc.lesson), environment: doc.lesson.scene.environment, updated });
       } catch {
         unreadable += 1;
       }

@@ -1,4 +1,7 @@
 import { environmentLabels } from '../app/labels';
+import { displayBuiltinTitle } from '../content/builtinLocale';
+import { difficultyLabel } from '../content/taskbookMetadata';
+import { appLocale } from '../i18n/locale';
 import { mathTopics, mathTopicsFor, type MathTopicId } from '../content/catalogTopics';
 import { resolveStatement } from '../content/statementBindings';
 import type { Environment, Lesson } from '../domain/model';
@@ -28,7 +31,7 @@ interface ReadyFilters {
 }
 
 export function normalizedSearchText(value: string): string {
-  return value.toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
+  return value.toLocaleLowerCase(appLocale()).replaceAll('ё', 'е');
 }
 
 export function searchTerms(value: string): string[] {
@@ -39,13 +42,16 @@ export function indexReadyTasks(catalog: readonly Lesson[], { documentFor, metad
   return catalog.map(lesson => {
     const topics = mathTopicsFor(lesson.id);
     const metadata = metadataFor?.(lesson.id);
+    const title = displayBuiltinTitle(lesson.id, lesson.title);
     const text = [
-      lesson.title, environmentLabels[lesson.scene.environment],
+      title, environmentLabels[lesson.scene.environment],
       resolveStatement(documentFor?.(lesson) ?? { lesson }).text,
       ...topics.map(topic => topic.label),
     ];
-    if (metadata) text.push(metadata.attribution, metadata.family, metadata.difficulty ?? '', metadata.source.label);
-    return { lesson, text: normalizedSearchText(text.join(' ')), topics, metadata };
+    if (metadata) text.push(
+      metadata.attribution, metadata.family, metadata.difficulty ? difficultyLabel(metadata.difficulty) : '', metadata.source.label,
+    );
+    return { lesson, title, text: normalizedSearchText(text.join(' ')), topics, metadata };
   });
 }
 

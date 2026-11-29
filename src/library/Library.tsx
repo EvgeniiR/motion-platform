@@ -1,8 +1,11 @@
+import { appLocale } from '../i18n/locale';
+import { tr } from '../i18n/messages';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lessonLinkUrl } from '../app/lessonLinks';
 import type { Environment, Lesson } from '../domain/model';
 import type { MathTopicId } from '../content/catalogTopics';
-import { bankProblems, builtinDocument, taskbookMetadataFor } from '../content/taskbookMetadata';
+import { displayBuiltinTitle } from '../content/builtinLocale';
+import { bankProblems, builtinDocument, difficultyLabel, taskbookMetadataFor } from '../content/taskbookMetadata';
 import { describeDomainError, DomainError } from '../domain/validation';
 import StatementPreview from './StatementPreview';
 import { environmentLabels } from '../app/labels';
@@ -57,8 +60,7 @@ interface LibraryListing {
   error?: string;
 }
 
-const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
-const plural = new Intl.PluralRules('ru');
+const russianPlural = new Intl.PluralRules('ru');
 const difficultyOrder: readonly PracticeDifficulty[] = ['Базовый', 'Профильный', 'Сложный'];
 const noteLabels: Record<Intl.LDMLPluralRule, string> = {
   zero: 'шагов решения',
@@ -69,13 +71,22 @@ const noteLabels: Record<Intl.LDMLPluralRule, string> = {
   other: 'шагов решения',
 };
 
+function noteCount(count: number): string {
+  return tr('{{0}} {{1}}', count === 1 ? '{{0}} solution step' : '{{0}} solution steps',
+    count.toLocaleString(appLocale()), noteLabels[russianPlural.select(count)]);
+}
+
+const displayTitle = (lesson: Lesson) => displayBuiltinTitle(lesson.id, lesson.title);
+
 function readListing(workspace?: AccountDeviceWorkspace): LibraryListing {
   let unreadable = 0;
   try {
-    const lessons: LibraryListing['lessons'] = listLessons((count) => { unreadable = count; });
+    const reportUnreadable = (count: number) => { unreadable += count; };
+    const lessons: LibraryListing['lessons'] = listLessons(reportUnreadable, undefined, displayTitle);
     const draftBackups = listDraftBackups();
     if (workspace) {
-      lessons.push(...listLessons(count => { unreadable += count; }, workspace).map(record => ({ ...record, workspace })));
+      lessons.push(...listLessons(reportUnreadable, workspace, displayTitle)
+        .map(record => ({ ...record, workspace })));
       draftBackups.push(...listDraftBackups(workspace));
       lessons.sort((left, right) => right.updated.localeCompare(left.updated));
     }
@@ -282,7 +293,8 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       const { id, added } = await installLessonFile(doc);
       setListing(readListing(deviceWorkspace));
       if (request !== fileRequest.current) return;
-      const installed = added ? 'Урок добавлен на это устройство.' : 'Такая версия урока уже есть на этом устройстве.';
+      const installed = added ? tr('Урок добавлен на это устройство.', 'Lesson added to this device.')
+        : tr('Такая версия урока уже есть на этом устройстве.', 'This version of the lesson is already on this device.');
       setPreview({ id, doc, installed });
     } catch (error) {
       if (request === fileRequest.current) setOpenError(storageErrorMessage(error));
@@ -300,7 +312,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
         setPreview({ id, doc, workspace });
       } else {
         setPreview(undefined);
-        setPreviewError('Этот урок больше недоступен на устройстве.');
+        setPreviewError(tr('Этот урок больше недоступен на устройстве.', 'This lesson is no longer available on this device.'));
         setListing(readListing(deviceWorkspace));
       }
     } catch (error) {
@@ -326,15 +338,17 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const previewMetadata = builtIn && indexedPreview ? taskbookMetadataFor(indexedPreview.id) : undefined;
   const comparedSource = indexedPreview?.comparedSourceId
     ? bankProblems.find(problem => problem.id === indexedPreview.comparedSourceId) : undefined;
-  const previewSource = previewMetadata?.origin === 'source-model' ? 'Модель с данными источника'
-    : previewMetadata ? 'Практика к ЕГЭ' : builtIn ? 'Готовая задача' : undefined;
+  const previewSource = previewMetadata?.origin === 'source-model' ? tr('Модель с данными источника', 'Model with the source data')
+    : previewMetadata ? tr('Практика к ЕГЭ', 'Exam practice') : builtIn ? tr('Готовая задача', 'Ready-to-use problem') : undefined;
   const selectedFilters = Boolean(query || topic || environment || difficulty);
+  const dateFormat = new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   const cards = builtIn
-    ? ready.map(({ lesson, topics, metadata }) => ({
-      id: lesson.id, title: lesson.title, lesson,
+    ? ready.map(({ lesson, title, topics, metadata }) => ({
+      id: lesson.id, title, lesson,
       detail: [
-        environmentLabels[lesson.scene.environment], metadata?.difficulty,
-        metadata?.origin === 'source-model' && 'Модель с данными источника',
+        environmentLabels[lesson.scene.environment],
+        metadata?.difficulty && difficultyLabel(metadata.difficulty),
+        metadata?.origin === 'source-model' && tr('Модель с данными источника', 'Model with the source data'),
       ].filter(Boolean).join(' · '),
       topic: metadata?.family ?? topics.find(item => item.id === topic)?.label ?? topics[0]?.label,
     }))
@@ -350,28 +364,28 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   }
 
   const localPreview = preview && (
-    <section className="lesson-library__preview" aria-label="Предпросмотр урока">
+    <section className="lesson-library__preview" aria-label={tr('Предпросмотр урока', 'Lesson preview')}>
       <header className="lesson-library__preview-header">
         <div className="lesson-library__preview-context">
           {!filePreview && (
             <button type="button" className="wb-text lesson-library__back" onClick={closeLocalPreview}>
-              <span aria-hidden="true">←</span> К списку
+              <span aria-hidden="true">←</span> {tr('К списку', 'Back to list')}
             </button>
           )}
           <p className="lesson-library__preview-topic">
             {previewSource && previewSource + ' · '}
-            {environmentLabels[preview.doc.lesson.scene.environment]}{filePreview && ' · Из файла'}
-            {previewMetadata?.difficulty && ' · ' + previewMetadata.difficulty}
+            {environmentLabels[preview.doc.lesson.scene.environment]}{filePreview && tr(' · Из файла', ' · From a file')}
+            {previewMetadata?.difficulty && ' · ' + difficultyLabel(previewMetadata.difficulty)}
           </p>
         </div>
-        <h3 ref={previewHeading} tabIndex={-1}>{preview.doc.lesson.title}</h3>
+        <h3 ref={previewHeading} tabIndex={-1}>{displayTitle(preview.doc.lesson)}</h3>
       </header>
-      <div className="lesson-library__preview-reading" role="group" ref={detailPane} tabIndex={0} aria-label="Условие и материалы урока">
+      <div className="lesson-library__preview-reading" role="group" ref={detailPane} tabIndex={0} aria-label={tr('Условие и материалы урока', 'Problem and lesson materials')}>
         {indexedPreview?.installed && <p className="lesson-file-status" role="status">{indexedPreview.installed}</p>}
         <StatementPreview subject={preview.doc} className="lesson-library__statement" showAuthoredNotice={!previewMetadata} />
         {comparedSource && <p className="lesson-library__attribution">
-          В похожей задаче свои числовые данные.{' '}
-          <a href={comparedSource.url} target="_blank" rel="noreferrer">Условие из банка</a>
+          {tr('В похожей задаче свои числовые данные.', 'The related problem uses different numbers.')}{' '}
+          <a href={comparedSource.url} target="_blank" rel="noreferrer">{tr('Условие из банка', 'Original problem')}</a>
         </p>}
         {previewMetadata && <p className="lesson-library__attribution">
           {previewMetadata.attribution} <span aria-hidden="true">·</span>{' '}
@@ -379,11 +393,14 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
         </p>}
         {preview.doc.notes.length > 0 && (
           <p className="lesson-library__preview-notes">
-            {preview.doc.notes.length} {noteLabels[plural.select(preview.doc.notes.length)]}
+            {noteCount(preview.doc.notes.length)}
           </p>
         )}
         {filePreview && <p className="lesson-file-hint">
-          Записи тетради и пробные значения войдут в копию. Черновик останется открытым.
+          {tr(
+            'Записи тетради и пробные значения войдут в копию. Черновик останется открытым.',
+            'The copy includes notebook entries and trial values. Your draft will stay open.',
+          )}
         </p>}
         {collection === 'saved' && indexedPreview && <LessonFileDownload key={indexedPreview.id} doc={preview.doc} />}
       </div>
@@ -394,19 +411,19 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
             <>
               <button className="lesson-library__open" type="button" disabled={installingFile}
                 onClick={() => addFile(preview.doc)}>
-                {installingFile ? 'Добавляем…' : 'Добавить на устройство'}
+                {installingFile ? tr('Добавляем…', 'Adding…') : tr('Добавить на устройство', 'Add to this device')}
               </button>
-              <button className="wb-secondary" type="button" disabled={installingFile} onClick={closeLocalPreview}>Отмена</button>
+              <button className="wb-secondary" type="button" disabled={installingFile} onClick={closeLocalPreview}>{tr('Отмена', 'Cancel')}</button>
             </>
           ) : (
             <>
               <button className="lesson-library__open" type="button" onClick={() => openPreview(preview.doc, indexedPreview?.workspace)}>
-                Открыть урок <span aria-hidden="true">→</span>
+                {tr('Открыть урок', 'Open lesson')} <span aria-hidden="true">→</span>
               </button>
               {builtIn && indexedPreview && <LinkField compact
                 key={indexedPreview.id}
                 url={lessonLinkUrl('lesson', indexedPreview.id, window.location.origin)}
-                label="Ссылка на готовый урок"
+                label={tr('Ссылка на готовый урок', 'Link to this lesson')}
               />}
             </>
           )}
@@ -423,29 +440,29 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       onCancel={(event) => { event.preventDefault(); onClose(); }}
     >
       <header className="lesson-library__header">
-        <h2 id={titleId}>Библиотека</h2>
-        <div className="lesson-library__collections lesson-library__sections" role="group" aria-label="Раздел библиотеки">
-          <button type="button" aria-pressed={section === 'taskbook'} onClick={() => changeSection('taskbook')}>Задачник</button>
-          <button type="button" aria-pressed={section === 'mine'} onClick={() => changeSection('mine')}>Мои задачи</button>
-          <button type="button" aria-pressed={section === 'publications'} onClick={() => changeSection('publications')}>Мои публикации</button>
+        <h2 id={titleId}>{tr('Библиотека', 'Library')}</h2>
+        <div className="lesson-library__collections lesson-library__sections" role="group" aria-label={tr('Раздел библиотеки', 'Library section')}>
+          <button type="button" aria-pressed={section === 'taskbook'} onClick={() => changeSection('taskbook')}>{tr('Задачник', 'Problem book')}</button>
+          <button type="button" aria-pressed={section === 'mine'} onClick={() => changeSection('mine')}>{tr('Мои задачи', 'My lessons')}</button>
+          <button type="button" aria-pressed={section === 'publications'} onClick={() => changeSection('publications')}>{tr('Мои публикации', 'My publications')}</button>
         </div>
-        <button className="lesson-library__close" type="button" onClick={onClose} aria-label="Закрыть библиотеку">
+        <button className="lesson-library__close" type="button" onClick={onClose} aria-label={tr('Закрыть библиотеку', 'Close library')}>
           <span aria-hidden="true">×</span>
         </button>
       </header>
       {section === 'taskbook' && (
-        <div className="lesson-library__collections lesson-library__sources" role="group" aria-label="Источник задач">
-          <button type="button" aria-pressed={source === 'ready'} onClick={() => changeSource('ready')}>Готовые задачи</button>
+        <div className="lesson-library__collections lesson-library__sources" role="group" aria-label={tr('Источник задач', 'Problem source')}>
+          <button type="button" aria-pressed={source === 'ready'} onClick={() => changeSource('ready')}>{tr('Готовые задачи', 'Ready-to-use problems')}</button>
           {bankProblems.length > 0 && (
-            <button type="button" aria-pressed={source === 'bank'} onClick={() => changeSource('bank')}>Задания из банков</button>
+            <button type="button" aria-pressed={source === 'bank'} onClick={() => changeSource('bank')}>{tr('Задания из банков', 'Exam-bank problems')}</button>
           )}
-          <button type="button" aria-pressed={source === 'teachers'} onClick={() => changeSource('teachers')}>Задачи учителей</button>
+          <button type="button" aria-pressed={source === 'teachers'} onClick={() => changeSource('teachers')}>{tr('Задачи учителей', 'Teacher problems')}</button>
         </div>
       )}
       {section === 'mine' && (
-        <div className="lesson-library__collections lesson-library__sources" role="group" aria-label="Где сохранены задачи">
-          <button type="button" aria-pressed={personal === 'device'} onClick={() => changePersonal('device')}>На устройстве</button>
-          <button type="button" aria-pressed={personal === 'account'} onClick={() => changePersonal('account')}>В аккаунте</button>
+        <div className="lesson-library__collections lesson-library__sources" role="group" aria-label={tr('Где сохранены задачи', 'Where lessons are saved')}>
+          <button type="button" aria-pressed={personal === 'device'} onClick={() => changePersonal('device')}>{tr('На устройстве', 'On this device')}</button>
+          <button type="button" aria-pressed={personal === 'account'} onClick={() => changePersonal('account')}>{tr('В аккаунте', 'In my account')}</button>
         </div>
       )}
       {open && bankProblems.length > 0 && (
@@ -460,38 +477,39 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
               readySearch.current?.focus();
               resetReadyFilters();
             } : undefined}>
-            <label>Поиск
-              <input ref={readySearch} aria-label="Поиск готовых задач" type="search" placeholder="Название или условие"
+            <label>{tr('Поиск', 'Search')}
+              <input ref={readySearch} aria-label={tr('Поиск готовых задач', 'Search ready-to-use problems')}
+                type="search" placeholder={tr('Название или условие', 'Title or problem statement')}
                 value={query} onChange={event => {
                   changeReadyFilter();
                   setQuery(event.target.value);
                 }} />
             </label>
-            <label>Тема
+            <label>{tr('Тема', 'Topic')}
               <select value={topic} onChange={event => {
                 changeReadyFilter();
                 setTopic(event.target.value as MathTopicId | '');
               }}>
-                <option value="">Все темы</option>
+                <option value="">{tr('Все темы', 'All topics')}</option>
                 {mathTopics.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
             </label>
-            <label>Среда
+            <label>{tr('Среда', 'Setting')}
               <select value={environment} onChange={event => {
                 changeReadyFilter();
                 setEnvironment(event.target.value as Environment | '');
               }}>
-                <option value="">Все среды</option>
+                <option value="">{tr('Все среды', 'All settings')}</option>
                 {environments.map(item => <option key={item} value={item}>{environmentLabels[item]}</option>)}
               </select>
             </label>
-            {difficulties.length > 0 && <label>Уровень практики
+            {difficulties.length > 0 && <label>{tr('Уровень практики', 'Practice level')}
               <select value={difficulty} onChange={event => {
                 changeReadyFilter();
                 setDifficulty(event.target.value as PracticeDifficulty | '');
               }}>
-                <option value="">Любой уровень</option>
-                {difficulties.map(level => <option key={level}>{level}</option>)}
+                <option value="">{tr('Любой уровень', 'Any level')}</option>
+                {difficulties.map(level => <option key={level} value={level}>{difficultyLabel(level)}</option>)}
               </select>
             </label>}
           </CatalogToolbar>
@@ -500,19 +518,22 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
           {collection === 'saved' && (
             <>
               <LessonFilePicker button={fileButton} onFile={previewFile}
-                status={readingFile ? 'Читаем файл…' : ''} error={fileError} />
+                status={readingFile ? tr('Читаем файл…', 'Reading the file…') : ''} error={fileError} />
               <DraftBackups backups={listing.draftBackups} />
               {listing.error && <p className="lesson-library__notice" role="alert">{listing.error}</p>}
               {listing.unreadable > 0 && (
                 <p className="lesson-library__notice" role="status">
-                  Некоторые уроки не открываются в этой версии. Их данные сохранены на устройстве.
+                  {tr(
+                    'Некоторые уроки не открываются в этой версии. Их данные сохранены на устройстве.',
+                    'Some lessons require a compatible version of the app. Their data is still saved on this device.',
+                  )}
                 </p>
               )}
             </>
           )}
           {previewError && <p className="lesson-library__notice" role="alert">{previewError}</p>}
           {cards.length > 0 ? (
-            <ul className="lesson-library__cards" aria-label={builtIn ? 'Готовые задачи' : 'Мои задачи на устройстве'}>
+            <ul className="lesson-library__cards" aria-label={builtIn ? tr('Готовые задачи', 'Ready-to-use problems') : tr('Мои задачи на устройстве', 'My lessons on this device')}>
               {cards.map(({ id, title, detail, lesson, topic }) => (
                 <li key={id}>
                   <button
@@ -536,7 +557,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
                       {detail}{topic && <span>{topic}</span>}
                     </span>
                     <span className="lesson-library__card-action">
-                      {builtIn && 'Условие '}<span aria-hidden="true">→</span>
+                      {builtIn && tr('Условие ', 'Problem ')}<span aria-hidden="true">→</span>
                     </span>
                   </button>
                 </li>
@@ -544,8 +565,8 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
             </ul>
           ) : collection === 'saved' && !listing.error && !listing.unreadable && (
             <div className="lesson-library__empty-device">
-              <p className="lesson-library__empty">На этом устройстве пока нет сохранённых уроков.</p>
-              <button className="wb-primary" type="button" onClick={onSaveCurrent}>Сохранить текущий урок</button>
+              <p className="lesson-library__empty">{tr('На этом устройстве пока нет сохранённых уроков.', 'There are no saved lessons on this device yet.')}</p>
+              <button className="wb-primary" type="button" onClick={onSaveCurrent}>{tr('Сохранить текущий урок', 'Save current lesson')}</button>
             </div>
           )}
         </div>
@@ -570,7 +591,9 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
                 target={snapshot} onBack={backToTeachers} onOpen={onOpen}/>}
             </>
           ) : <div className="lesson-library__listing">
-            <ConnectionNotice checking={checking}>Задачи учителей доступны при подключении к платформе.</ConnectionNotice>
+            <ConnectionNotice checking={checking}>
+              {tr('Задачи учителей доступны при подключении к платформе.', 'Connect to Math Platform to browse teacher problems.')}
+            </ConnectionNotice>
           </div>}
         </div>
       )}
@@ -582,14 +605,24 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
         }}/>}
       {showAccount && !connection && (
         <div className="lesson-library__wide">
-          <ConnectionNotice checking={checking}>Хранилище аккаунта сейчас недоступно. Сохранённые на устройстве задачи можно открыть здесь же.</ConnectionNotice>
+          <ConnectionNotice checking={checking}>
+            {tr(
+              'Хранилище аккаунта сейчас недоступно. Сохранённые на устройстве задачи можно открыть здесь же.',
+              'Account storage is currently unavailable. You can still open lessons saved on this device.',
+            )}
+          </ConnectionNotice>
         </div>
       )}
       {open && section === 'publications' && (
         <div className="lesson-library__wide">
           {taskbook
             ? <OwnerTaskbook client={taskbook} document={document} onRequestSignIn={goToSignIn} />
-            : <ConnectionNotice checking={checking}>Для создания ссылок и управления публикациями нужно подключение к платформе.</ConnectionNotice>}
+            : <ConnectionNotice checking={checking}>
+                {tr(
+                  'Для создания ссылок и управления публикациями нужно подключение к платформе.',
+                  'Connect to Math Platform to create links and manage publications.',
+                )}
+              </ConnectionNotice>}
         </div>
       )}
     </dialog>
@@ -597,5 +630,5 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
 }
 
 function ConnectionNotice({ checking, children }: { checking: boolean; children: string }) {
-  return <p role="status" className="lesson-library__empty">{checking ? 'Проверяем подключение…' : children}</p>;
+  return <p role="status" className="lesson-library__empty">{checking ? tr('Проверяем подключение…', 'Checking the connection…') : children}</p>;
 }
