@@ -981,9 +981,24 @@ Its install transaction fetches the plain public files without credentials and
 commits them together to a scope- and release-specific Cache Storage cache.
 An interrupted or mixed deployment leaves the previous installed release available.
 
-Controlled navigations to a known entry use its installed document, preserving the
-lesson, copy or task query in the address for the application to interpret. The
-worker never stores navigation responses, API requests or device documents.
-Browser storage continues to own drafts and device saves. The browser installs a new
-release in the background and activates it after the previous release's tabs close.
-Only retired Motion release caches in the same scope are removed.
+On a controlled navigation the active worker selects a complete release from Cache
+Storage and injects a startup monitor into its entry document. A waiting worker publishes
+its build only after the complete install succeeds, so the active worker can serve it
+before the browser activates it. The monitor gives the window's update check up to
+1.5 seconds before mounting the app. If a newer build becomes available in that interval,
+the monitor replaces the startup navigation with that build. A slower check can finish
+in the background for the next opening.
+
+The app confirms its first React commit. If a startup script fails or no confirmation
+arrives within eight seconds, the monitor makes one recovery navigation to a previous
+complete build, preferring a confirmed startup. The worker defers automatic retries
+of the failed build for five minutes. The original lesson, account, copy or task address
+is restored before app code runs. Browser storage owns drafts and device saves, and
+one-time account returns are consumed after the app mounts.
+
+Open documents keep their running code and obtain any remaining assets by immutable URL.
+The browser activates a waiting worker after the controlled tabs close. Cleanup then
+retains a previous complete build for recovery. The initial upgrade from the original
+cache-only worker takes over without waiting and keeps the old tabs' assets.
+The worker only stores public build
+files and release bookkeeping. Private API requests and unrelated paths go to the network.

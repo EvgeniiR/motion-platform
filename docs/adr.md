@@ -1,5 +1,19 @@
 # Architecture decisions
 
+## Select the offline release when opening Motion
+
+Check for a complete update before mounting the app and give that check a short deadline.
+Use the browser's normal service worker installation and activation lifecycle. An active
+worker can already serve the verified files staged by a waiting worker. Each open document
+uses immutable asset URLs, and the worker keeps a previous complete release for startup
+recovery.
+
+Activating the new worker immediately and reloading every tab could interrupt a lesson.
+Waiting for every tab to close before serving the new build can leave a classroom computer
+on an older release for days. Selecting the build at startup lets an open lesson continue
+and makes updates automatic for new openings. This uses more cache storage while older
+tabs are open and requires concurrent app versions to handle saved lesson formats safely.
+
 ## Shared sign-in and navigation, subject-specific libraries
 
 A teacher will use one Math Platform account and a common, configurable top bar in motion and

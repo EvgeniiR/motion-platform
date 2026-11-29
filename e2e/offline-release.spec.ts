@@ -23,11 +23,13 @@ interface Site {
   origin: string
   directory: string
   corrupt: boolean
+  interceptedAssets: number
+  holdStylesheet?: Promise<void>
 }
 
 const test = baseTest.extend<{ site: Site }>({
   site: async ({}, use) => {
-    const site = { origin: '', directory: dist, corrupt: false }
+    const site: Site = { origin: '', directory: dist, corrupt: false, interceptedAssets: 0 }
     const server = createServer(async (req, res) => {
       const { pathname } = new URL(req.url!, 'http://localhost')
       res.setHeader('Cache-Control', 'no-store')
@@ -50,7 +52,15 @@ const test = baseTest.extend<{ site: Site }>({
         try {
           const bytes = await readFile(join(site.directory, file))
           res.setHeader('Content-Type', types[extname(file)] || 'application/octet-stream')
-          return res.end(site.corrupt && file.endsWith('.css') ? '/* mixed deployment */' : bytes)
+          if (site.holdStylesheet && file.endsWith('.css')) {
+            site.interceptedAssets++
+            await site.holdStylesheet
+          }
+          if (site.corrupt && file.endsWith('.css')) {
+            site.interceptedAssets++
+            return res.end('/* mixed deployment */')
+          }
+          return res.end(bytes)
         } catch { /* The static host returns 404 for unknown files. */ }
       }
       res.writeHead(404, { 'Content-Type': 'text/plain' })
@@ -136,69 +146,123 @@ test('one visit installs the shell, local lessons and variant worker beside the 
   await expect(offline.getByRole('heading', { name: 'Stereometry' })).toBeVisible()
 })
 
-test('an incomplete upgrade leaves the old tab usable and a verified upgrade activates after it closes', async ({ page, context, site }, info) => {
+async function buildRelease(directory: string, title: string, broken = false) {
+  await build({
+    logLevel: 'error', build: { outDir: directory },
+    plugins: [{
+      name: 'mark-next-release',
+      transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'offline-test-release', content: title } }],
+      transform(code, id) {
+        if (!id.endsWith('/src/bootstrap.tsx')) return
+        const startup = broken ? 'throw new Error("Motion startup failed")'
+          : 'document.documentElement.dataset.offlineTestRuntime = ' + JSON.stringify(title)
+        return code + '\n' + startup
+      },
+    }],
+  })
+}
+
+const lesson = (page: Page) => page.getByRole('heading', { name: 'Велосипедисты едут вдогонку', exact: true })
+const marker = (page: Page) => page.locator('meta[name=offline-test-release]')
+
+test('a new tab falls back during a mixed deployment and opens the verified update at the next startup', async ({ page, context, site }, info) => {
   test.setTimeout(60000)
   const app = site.origin + '/motion/'
   await page.goto(app)
   await controlled(page)
+  const openLessonStarted = await page.evaluate(() => performance.timeOrigin)
   const [previous] = await installedFiles(page)
   const next = info.outputPath('next-release')
-  await build({
-    logLevel: 'error', build: { outDir: next },
-    plugins: [{
-      name: 'mark-next-release',
-      transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'offline-test-release', content: 'next' } }],
-    }],
-  })
+  await buildRelease(next, 'next')
   site.directory = next
   site.corrupt = true
 
-  const update = () => page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.ready
-    const finished = new Promise<string>(done => {
-      registration.addEventListener('updatefound', () => {
-        const installing = registration.installing!
-        installing.addEventListener('statechange', () => {
-          if (['installed', 'redundant'].includes(installing.state)) done(installing.state)
-        })
-      }, { once: true })
-    })
-    await registration.update()
-    return finished
-  })
-  expect(await update()).toBe('redundant')
-  await page.reload()
-  await expect(page.getByRole('heading', { name: 'Велосипедисты едут вдогонку', exact: true })).toBeVisible()
+  const failed = await context.newPage()
+  await failed.goto(app)
+  await expect(lesson(failed)).toBeVisible()
+  await expect(marker(failed)).toHaveCount(0)
+  expect(site.interceptedAssets).toBeGreaterThan(0)
   expect(await installedFiles(page)).toContainEqual(previous)
+  await context.setOffline(true)
+  await failed.reload()
+  await expect(lesson(failed)).toBeVisible()
+  await failed.close()
+
+  await context.setOffline(false)
   site.corrupt = false
-  expect(await update()).toBe('installed')
-  await page.reload()
-  await expect(page.locator('meta[name=offline-test-release]')).toHaveCount(0)
-  // An outside-scope page can observe the update without keeping the old Motion worker active.
-  const observer = await context.newPage()
-  await observer.goto(site.origin + '/stereometry/')
-  const activation = await observer.evaluateHandle(async app => {
-    const worker = (await navigator.serviceWorker.getRegistration(app))?.waiting
-    if (!worker) throw new Error('Expected a waiting Motion release')
-    return { finished: new Promise<string>(resolve => {
-      const check = () => {
-        if (worker.state === 'activated' || worker.state === 'redundant') {
-          worker.removeEventListener('statechange', check)
-          resolve(worker.state)
-        }
-      }
-      worker.addEventListener('statechange', check)
-      check()
-    }) }
-  }, app)
+  let resumeDownload!: () => void
+  site.holdStylesheet = new Promise(resolve => { resumeDownload = resolve })
+  const slow = await context.newPage()
+  try {
+    await slow.goto(app)
+    await expect(lesson(slow)).toBeVisible()
+    await expect(marker(slow)).toHaveCount(0)
+  } finally {
+    site.holdStylesheet = undefined
+    resumeDownload()
+  }
+  await expect.poll(() => page.evaluate(async () =>
+    (await navigator.serviceWorker.getRegistration())?.waiting?.state)).toBe('installed')
+
+  // The existing lesson keeps running while a separate tab opens the new release.
+  const updated = await context.newPage()
+  await updated.goto(app)
+  await expect(marker(updated)).toHaveAttribute('content', 'next')
+  await expect(lesson(updated)).toBeVisible()
+  await expect(updated.locator('html')).toHaveAttribute('data-offline-test-runtime', 'next')
+  await expect(marker(page)).toHaveCount(0)
+  await expect(marker(slow)).toHaveCount(0)
+  await expect(lesson(page)).toBeVisible()
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(openLessonStarted)
+
   await context.setOffline(true)
   await page.close()
-  expect(await activation.evaluate(result => result.finished)).toBe('activated')
+  await slow.close()
+  await updated.close()
   const reopened = await context.newPage()
   await reopened.goto(app)
-  await expect(reopened.locator('meta[name=offline-test-release]')).toHaveAttribute('content', 'next')
-  await expect(reopened.getByRole('heading', { name: 'Велосипедисты едут вдогонку', exact: true })).toBeVisible()
-  const current = await installedFiles(reopened)
-  expect(current).toHaveLength(1)
-  expect(current[0].name).not.toBe(previous.name)
+  await expect(marker(reopened)).toHaveAttribute('content', 'next')
+  await expect(lesson(reopened)).toBeVisible()
+  expect(await installedFiles(reopened)).toContainEqual(previous)
+})
+
+test('a release that passes integrity but crashes on startup reopens the original lesson offline', async ({ page, context, site }, info) => {
+  test.setTimeout(60000)
+  const app = site.origin + '/motion/'
+  await page.goto(app)
+  await controlled(page)
+
+  const broken = info.outputPath('broken-release')
+  await buildRelease(broken, 'broken', true)
+  site.directory = broken
+  await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
+  await expect.poll(() => page.evaluate(async () =>
+    (await navigator.serviceWorker.getRegistration())?.waiting?.state)).toBe('installed')
+
+  await context.setOffline(true)
+  await page.close()
+  const reopened = await context.newPage()
+  const errors: string[] = []
+  reopened.on('pageerror', error => errors.push(error.message))
+  const direct = app + '?lesson=tank-valves&lang=ru#class'
+  await reopened.goto(direct, { waitUntil: 'commit' })
+  const handout = reopened.getByRole('dialog', { name: 'Предпросмотр урока' })
+  await expect(handout).toBeVisible()
+  await expect(reopened).toHaveURL(direct)
+  expect(errors).toContain('Motion startup failed')
+  await expect(marker(reopened)).toHaveCount(0)
+
+  const fresh = await context.newPage()
+  fresh.on('pageerror', error => errors.push(error.message))
+  await fresh.goto(app)
+  await expect(lesson(fresh)).toBeVisible()
+  expect(errors).toEqual(['Motion startup failed'])
+
+  const fixed = info.outputPath('fixed-release')
+  await buildRelease(fixed, 'fixed')
+  site.directory = fixed
+  await context.setOffline(false)
+  await fresh.reload()
+  await expect(marker(fresh)).toHaveAttribute('content', 'fixed')
+  await expect(lesson(fresh)).toBeVisible()
 })

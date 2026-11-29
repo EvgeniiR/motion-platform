@@ -49,7 +49,11 @@ Each Motion worker owns the cache named `motion-release:/motion/:<digest>`, wher
 identifies its manifest and worker implementation. Manifest entries carry the path and SHA-256
 integrity of each public file. Inspect the Motion registration and this cache in browser
 developer tools to identify the installed version. A waiting version takes control after the
-old Motion tabs close. Cold starts with a saved release work during an outage or server error.
+old Motion tabs close. A startup can use a complete waiting build before that activation.
+Slow or failed downloads use a saved build, and a startup failure can reopen the previous
+complete release offline. A browser still using the original cache-only Motion worker
+adopts this behavior once the first complete upgrade takes over. Open lessons keep their
+original files during that transition.
 Public copy and task links still need their API responses. Keep both `/motion/api/*` and
 `/api/auth/*` on their original routes, including their error statuses.
 
@@ -115,4 +119,6 @@ configured OAuth provider across success, cancellation and error.
   activate, disconnect and reopen `/motion/` and a built-in lesson link in a new tab.
   Exercise the local library and variants. Confirm a shared copy reports the unavailable
   service and unrelated assets and API paths still use the network. On upgrade, keep one
-  old Motion tab open, close all Motion tabs, then reopen and verify the installed release.
+  lesson open and verify that a new tab on a profile using the startup monitor opens the
+  verified release automatically. Check an incomplete staged build, then stage a valid build
+  that deliberately fails startup and confirm the previous complete release still opens offline.

@@ -57,9 +57,6 @@ function accountEntry(): AccountEntry | undefined {
   if (provider) return { ...provider, providerReturn: true }
 }
 
-// Read and clear the account fragment before React mounts, including in development StrictMode.
-let initialAccount = accountEntry()
-
 function deviceDocument(): { doc: LessonDocument; saved: boolean; error: string; unreadableDraft?: UnreadableDraftError } {
   const initial: LessonDocument = {version:2, lesson:catalog[0], notes:[]}
   try {
@@ -137,9 +134,7 @@ export default function App() {
   const [recoveryError,setRecoveryError] = useState('')
   const [continuing,setContinuing] = useState(false)
   const [epoch,setEpoch] = useState(0)
-  const [modal,setModal] = useState<Modal | undefined>(() => initialAccount
-    ? { kind: 'library', entry: 'account', account: initialAccount }
-    : handoutFromLink(new URL(window.location.href)))
+  const [modal,setModal] = useState<Modal | undefined>(() => handoutFromLink(new URL(window.location.href)))
   const account = modal?.kind === 'library' ? modal.account : undefined
   const accountPanel = account?.link || account?.destination === 'save' ? account : undefined
   const cloud = useCloudConnection(Boolean(accountPanel))
@@ -167,10 +162,12 @@ export default function App() {
   const [message,setMessage] = useState('')
   const [undo,setUndo] = useState<Lesson>()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => {
-    initialAccount = undefined
-    return () => clearTimeout(timer.current)
+  useLayoutEffect(() => {
+    // Consume one-time account returns only after this application has mounted.
+    const incoming = accountEntry()
+    if (incoming) setModal({ kind: 'library', entry: 'account', account: incoming })
   }, [])
+  useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => {
     function readIncomingAccount() {
       const incoming = accountEntry()
