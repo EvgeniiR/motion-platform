@@ -42,9 +42,11 @@ function twoSpeeds(p:Problem,result:Extract<Solution,{status:'solved'}>,id:strin
     const extra = slowTime.mul(speedGap), full = distance.add(extra), answer = full.div(total)
     if (answer.cmp(result.answerKey) !== 0) continue
     const du = unitName(scene.unit), su = unitName(target.unit)
-    return [{title:tr('Время на первом участке','Time on the first leg'),body:tr('Из общего времени вычитаем время второго участка: {{0}} − {{1}} = {{2}} ч.', 'Subtract the second leg’s duration from the total: {{0}} − {{1}} = {{2}} h.',f(total),f(fastTime),f(slowTime))},
+    const durationId = reference(slower)
+    const durationLabel = durationId ? targetOf(p, durationId).label : tr('Время на первом участке','Time on the first leg')
+    return [{title:durationLabel,body:tr('Из общего времени вычитаем время второго участка: {{0}} − {{1}} = {{2}} ч.', 'Subtract the second leg’s duration from the total: {{0}} − {{1}} = {{2}} h.',f(total),f(fastTime),f(slowTime))},
       {title:tr('Если бы на всём пути скорость была выше','Use the faster speed for the entire trip'),body:tr('На первом участке скорость была на {{0}} {{1}} ниже. При скорости второго участка за те же {{2}} ч удалось бы пройти на {{0}} × {{2}} = {{3}} {{4}} больше.', 'The speed on the first leg was {{0}} {{1}} lower. At the second leg’s speed, the same {{2}} h would have covered an extra {{0}} × {{2}} = {{3}} {{4}}.',f(speedGap),su,f(slowTime),f(extra),du)},
-      {title:tr('Скорость второго участка','Speed on the second leg'),body:tr('При этой скорости за {{0}} ч пройденный путь составил бы {{1}} + {{2}} = {{3}} {{4}}. Делим путь на время: {{5}} = {{6}} {{7}}.', 'At that speed, the distance in {{0}} h would be {{1}} + {{2}} = {{3}} {{4}}. Divide by the time: {{5}} = {{6}} {{7}}.',f(total),f(distance),f(extra),f(full),du,divisionText(full,total),f(answer),su)}]
+      {title:target.label,body:tr('При этой скорости за {{0}} ч пройденный путь составил бы {{1}} + {{2}} = {{3}} {{4}}. Делим путь на время: {{5}} = {{6}} {{7}}.', 'At that speed, the distance in {{0}} h would be {{1}} + {{2}} = {{3}} {{4}}. Divide by the time: {{5}} = {{6}} {{7}}.',f(total),f(distance),f(extra),f(full),du,divisionText(full,total),f(answer),su)}]
   }
 }
 

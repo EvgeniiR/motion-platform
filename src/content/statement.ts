@@ -1,5 +1,5 @@
 import { statementWording, usesPreviousStatementWording } from './statementWording'
-import { catalogQuantityLabel, statementSubjectName } from './statementNames'
+import { catalogLandmarkLabel, catalogQuantityLabel, statementSubjectName } from './statementNames'
 import { displayLesson, displayTrialName } from './builtinLocale'
 import { appLocale, tr } from '../i18n/messages'
 import { routeTrialGroups } from '../domain/routeTrials'
@@ -771,10 +771,13 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
             firstStart?.kind === 'time' && beginsAtZero(firstStart.minutes)) {
           const hasStop = subject.stages.slice(0, -1).some(s => s.docked ||
             (scene.environment !== 'river' && known(s.rate, units.rate)?.cmp(0) === 0))
-          return localPhrase('Найдите среднюю скорость{{0}} за весь путь{{1}}. Ответ дайте в {{2}}.',
-            'Find the average speed{{0}} for the whole trip{{1}}. Give your answer in {{2}}.',
+          const finish = stage.start.kind === 'reaches' ? landmark(stage.start.markId) : undefined
+          const namedFinish = finish && !catalogLandmarkLabel(lesson, finish)
+            ? localPhrase(' до отметки {{0}}', ' ending at landmark {{0}}', markName(finish.id)) : ''
+          return localPhrase('Найдите среднюю скорость{{0}} за весь путь{{3}}{{1}}. Ответ дайте в {{2}}.',
+            'Find the average speed{{0}} for the whole trip{{3}}{{1}}. Give your answer in {{2}}.',
             subject.glyph === 'marker' ? '' : frame,
-            hasStop ? tr(' с учётом остановок', ', including time spent at stops') : '', displayUnit(units.rate))
+            hasStop ? tr(' с учётом остановок', ', including time spent at stops') : '', displayUnit(units.rate), namedFinish)
         }
         const end = 'toMinutes' in question ? localPhrase('до момента {{0}}', 'to time {{0}}', amount(question.toMinutes, units.time))
           : finalStop ? (stage.start.kind === 'reaches' ? localPhrase(

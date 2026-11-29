@@ -63,6 +63,10 @@ export function catalogQuantityLabel(lesson: Lesson, id: string, label: string):
   return wording(lesson)?.parameters.has(key(id, label)) ?? false
 }
 
+export function catalogLandmarkLabel(lesson: Lesson, mark: Landmark): boolean {
+  return wording(lesson)?.landmarks.has(key(mark.id, mark.label)) ?? false
+}
+
 export type LandmarkPhrase = 'fromPlace' | 'towardsPlace' | 'atPlace' | 'placeTitle' | 'ofPlace'
 
 const places: Readonly<Record<string, readonly [string, string, string]>> = {
@@ -85,7 +89,7 @@ const englishPlaces = new Set(['Camp','Checkpoint','Pier','Island','Boathouse','
 
 export function landmarkPhrase(lesson: Lesson, mark: Landmark, form: LandmarkPhrase): string {
   const i = form === 'fromPlace' ? 0 : form === 'towardsPlace' ? 1 : 2
-  const known = wording(lesson)?.landmarks.has(key(mark.id, mark.label))
+  const known = catalogLandmarkLabel(lesson, mark)
   const letter = /^[\p{L}\d]$/u.test(mark.label)
   const label = letter ? mark.label : tr('«{{0}}»', '“{{0}}”', mark.label)
   if (form === 'placeTitle' || form === 'ofPlace') {

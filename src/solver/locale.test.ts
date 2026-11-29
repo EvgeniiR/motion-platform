@@ -116,6 +116,6 @@ it.each([false, true])('gives positive closing speeds for the raft under either 
 
 it('keeps each unknown identifiable throughout a multi-step proof', () => {
   const hike = solve(catalog.find(item => item.id === 'road-saddle-descent')!)
-  expect(hike.steps[0].body).toContain('Время подъёма = 3 ч')
-  expect(hike.steps[2].body).toContain('Скорость на спуске = 5 км/ч')
+  expect(hike.steps[0]).toMatchObject({title:'Время подъёма',body:expect.stringContaining('5 − 2 = 3 ч')})
+  expect(hike.steps[2]).toMatchObject({title:'Скорость на спуске',body:expect.stringContaining('= 5 км/ч')})
 })

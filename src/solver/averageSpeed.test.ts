@@ -59,6 +59,16 @@ describe('average speed along the ground', () => {
     expect(snapshot.version).toBe(6)
     expect(openTaskCopy(decodeTaskSnapshot(snapshot)).lesson.question).toEqual(lesson.question)
     expect(() => decodeTaskSnapshot({...snapshot,version:5})).toThrow()
+    const terminal = lesson.scene.landmarks.find(mark => mark.id === 'finish')!
+    terminal.label = 'Граница маршрута'
+    expect(generateStatementQuestion(lesson)).toContain('за весь путь до отметки «Граница маршрута»')
+    const originalQuestion = lesson.question
+    lesson.question = {...originalQuestion, fromMinutes:'30'}
+    expect(generateStatementQuestion(lesson)).toContain('с момента 30 мин до конечной остановки у отметки «Граница маршрута»')
+    lesson.question = {...originalQuestion, toStageId:'c'}
+    expect(generateStatementQuestion(lesson)).toContain('до начала этапа 3')
+    expect(generateStatementQuestion(lesson)).toContain('second')
+    lesson.question = originalQuestion
     lesson.scene.actors[0].stages[1].rate = '-90'
     expect(solve(lesson).status).toBe('unreachable')
   })
