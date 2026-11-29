@@ -1,0 +1,10 @@
+	# A failed upstream request may carry a private Motion copy URL.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "(?i)^/motion([/?].*)?$" "/motion/[redacted]"
+				request>headers>Referer regexp "(?i)^(https?://[^/]+)?/motion([/?].*)?$" "/motion/[redacted]"
+			}
+		}
+	}

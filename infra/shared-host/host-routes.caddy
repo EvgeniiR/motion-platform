@@ -1,0 +1,16 @@
+	# Motion shares account cookies with the existing /api/auth service.
+	handle /motion {
+		route {
+			uri path_regexp ^/motion$ /motion/
+			redir {uri} 308
+		}
+	}
+	@motionAPI path /motion/api /motion/api/*
+	handle @motionAPI {
+		header Referrer-Policy "no-referrer"
+		reverse_proxy motion-api:3000
+	}
+	handle /motion/* {
+		header Referrer-Policy "no-referrer"
+		reverse_proxy motion-web:8080
+	}
