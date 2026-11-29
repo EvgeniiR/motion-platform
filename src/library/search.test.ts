@@ -3,6 +3,7 @@ import { catalog } from '../content/catalog';
 import { displayLesson } from '../content/builtinLocale';
 import { withAppLocale } from '../i18n/locale';
 import { mathTopics } from '../content/catalogTopics';
+import { catalogDifficultyLevels } from '../content/catalogDifficulty';
 import { builtinDocument, taskbookMetadataFor } from '../content/taskbookMetadata';
 import { filterReadyTasks, indexReadyTasks, matchReadyTasks, offeredMathTopics } from './search';
 
@@ -42,7 +43,7 @@ it('searches mathematical names as well as titles and keeps environment IDs unch
 it('combines separate environment and mathematical filters with words from the displayed task', () => {
   const enriched = indexReadyTasks(catalog, {
     metadataFor: id => id === 'river-raft-meeting' ? {
-      family: 'Путь по реке', difficulty: 'Профильный',
+      family: 'Путь по реке',
     } : undefined,
     documentFor: lesson => ({
       lesson, version: 2, notes: [],
@@ -50,7 +51,7 @@ it('combines separate environment and mathematical filters with words from the d
     }),
   });
   expect(matchReadyTasks(enriched, {
-    query: 'ВЕЛ путь', topic: 'math:opposite', environment: 'river', difficulty: 'Профильный',
+    query: 'ВЕЛ путь', topic: 'math:opposite', environment: 'river', difficulty: 'intermediate',
   }).map(entry => entry.lesson.id)).toEqual(['river-raft-meeting']);
   expect(matchReadyTasks(enriched, {
     query: 'рулевой', topic: 'math:opposite', environment: 'road',
@@ -70,7 +71,28 @@ it('indexes English display titles and leaves the original lessons available to 
   });
 
   expect(matchReadyTasks(english, { query: title.toUpperCase(), environment: 'road' }).map(item => item.lesson)).toEqual([original]);
-  expect(matchReadyTasks(english, { query: 'АВТОРСКОЕ УСЛОВИЕ' }).map(item => item.title)).toEqual([authored.title]);
+  expect(matchReadyTasks(english, { query: 'АВТОРСКОЕ УСЛОВИЕ' })).toMatchObject([{
+    title: authored.title, condition: 'Авторское условие для класса', question: '',
+  }]);
+}));
+
+it.each(['ru', 'en'] as const)('uses the same wording and level across cards and search in %s', locale => withAppLocale(locale, () => {
+  const ready = indexReadyTasks(catalog, { documentFor: builtinDocument, metadataFor: taskbookMetadataFor });
+  const results = catalogDifficultyLevels.flatMap(({ id, label }) => matchReadyTasks(ready, { query: label, difficulty: id }));
+  expect(results).toHaveLength(catalog.length);
+  expect(results.every(({ condition, question }) => condition.length > 0 && question.length > 0)).toBe(true);
+  const chart = ready.find(({ lesson }) => lesson.id === 'exercise-speed-chart')!;
+  expect(chart.question).toBe(locale === 'ru'
+    ? 'Для второго, третьего, четвёртого и пятого часа поездки подберите по графику описание.'
+    : 'Match hours two, three, four and five to the speed graph descriptions.');
+  const search = locale === 'ru' ? 'используя каждую один раз' : 'using each once';
+  expect(matchReadyTasks(ready, { query: search })).toContain(chart);
+}));
+
+it('keeps the question when the English goal begins with long context', () => withAppLocale('en', () => {
+  const ready = indexReadyTasks(catalog, { documentFor: builtinDocument });
+  expect(ready.find(({ lesson }) => lesson.id === 'road-second-checkpoint')?.question)
+    .toBe('How many minutes after leaving the camp will the rider pass that point a second time?');
 }));
 
 it.each([

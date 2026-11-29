@@ -797,23 +797,32 @@ the measurement attachment even when the author includes the step's text.
 `src/library/Library.tsx` owns the single library dialog and its primary navigation. The
 taskbook includes ready lessons and teacher publications.
 Ready tasks are indexed in the browser by title, statement, environment and curated mathematical
-topics. A lesson can appear under several topics. Ready tasks open a local preview and editable lesson. Saved
-device and teacher-published versions use their own preview metadata. Teachers'
-tasks use the public catalogue on an enabled host. Personal
-tasks switch between device saves and the account panel, and the publications section manages
-the signed-in teacher's links and listings. Ready tasks can be narrowed by mathematical topic and environment at the same time, alongside
-text search and difficulty where the catalog supplies it. Search uses the titles, statements and
-metadata displayed in the viewer's language. Filter values keep their original identifiers.
+topics. A lesson can appear under several topics. `src/library/search.ts` uses the full localized
+statement for search and supplies the cards with excerpts from that same statement. It highlights
+the question when the displayed wording ends with the configured question. The card uses the
+statement as its excerpt when there is no matching question. Selecting a card shows the full
+condition and any figures before installing an editable lesson.
+`src/content/catalogDifficulty.ts` assigns each ready task one level based on the reasoning
+needed for its stated question. The level name appears on the card and in the preview and filter.
+The guide describes the three levels. Text search, mathematical topic, setting and difficulty
+can be combined. Search uses localized display text and filter values use stable identifiers.
+Saved device and teacher-published versions use their own preview metadata. Teachers' tasks
+use the public catalogue on an enabled host. Personal tasks switch between device saves and
+the account panel, and the publications section manages the signed-in teacher's links and listings.
 Built-in previews project Russian and English wording from the catalog. The catalog projects a
 saved field when its identity and text match the canonical field. Linked catalog sentences can
 reorder their references, so the match covers the whole authored template. Device opens and
 downloads retain the stored lesson. A new public copy uses the wording shown in its review,
 including any localized catalog fields and the teacher's authored text.
-The result count and filters stay above the scrollable ready list. On wider screens the preview
-opens alongside a compact result column. Its statement and figures scroll independently of the
-open and link actions. On narrow screens the preview takes the result area. In a phone-width
-view with enlarged text, the source tabs are available on the results screen to leave space for the
-condition and actions. Returning restores focus to the selected card with its filters intact.
+The result count and filters stay above the scrollable ready list. On short, narrow screens
+they scroll with the results so the cards have room to display. On wider screens the preview
+opens alongside a compact result column showing the title, topic and difficulty.
+The preview statement and figures scroll independently of the open and link actions. On narrow
+screens the preview takes the result area. In a phone-width view with enlarged text, the source
+tabs are available on the results screen to leave space for the condition and actions. The shortest
+phone views also move the section tabs to the results screen while previewing a ready task.
+Returning from a preview restores focus to the selected card. The ready list keeps its filters
+when reopened in the same workspace session.
 Opening a lesson from the library moves focus to its heading after the draft is installed. The account action in
 the workbench opens the account panel inside the same library. `src/library/LessonHandout.tsx`
 renders a focused, read-only preview for direct built-in, publication and copy URLs.

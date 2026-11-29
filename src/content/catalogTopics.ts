@@ -8,18 +8,30 @@ export const mathTopics = [
   { id: 'math:opposite', get label() { return tr('Встречное движение', 'Towards each other') } },
   { id: 'math:pursuit', get label() { return tr('Движение вдогонку', 'Catching up and overtaking') } },
   { id: 'math:average', get label() { return tr('Средняя скорость', 'Average speed') } },
-  { id: 'math:route', get label() { return tr('Расстояние и время в пути', 'Distance and travel time') } },
-  { id: 'math:gap', get label() { return tr('Расстояние между участниками', 'Distance between travellers') } },
-  { id: 'math:stages', get label() { return tr('Движение и работа по этапам', 'Motion and work in stages') } },
+  { id: 'math:route', get label() { return tr('Расстояние и время в пути', 'Distance and travel time') },
+    get shortLabel() { return tr('Путь и время', 'Distance and time') } },
+  { id: 'math:gap', get label() { return tr('Расстояние между участниками', 'Distance between travellers') },
+    get shortLabel() { return tr('Расстояние между ними', 'Distance apart') } },
+  { id: 'math:stages', get label() { return tr('Движение и работа по этапам', 'Motion and work in stages') },
+    get shortLabel() { return tr('По этапам', 'In stages') } },
   { id: 'math:cycle', get label() { return tr('Движение по окружности', 'Circular motion') } },
-  { id: 'math:current', get label() { return tr('По течению и против течения', 'Downstream and upstream') } },
-  { id: 'math:comparison', get label() { return tr('Работа по отдельности и вместе', 'Working alone and together') } },
-  { id: 'math:rates', get label() { return tr('Производительность и расход воды', 'Work and flow rates') } },
-  { id: 'math:inference', get label() { return tr('Измерения и обратные задачи', 'Measurements and inverse problems') } },
-  { id: 'math:passage', get label() { return tr('Проезд и обгон с учётом длины', 'Passing and overtaking with lengths') } },
+  { id: 'math:current', get label() { return tr('По течению и против течения', 'Downstream and upstream') },
+    get shortLabel() { return tr('Речное течение', 'River current') } },
+  { id: 'math:comparison', get label() { return tr('Работа по отдельности и вместе', 'Working alone and together') },
+    get shortLabel() { return tr('По отдельности и вместе', 'Alone and together') } },
+  { id: 'math:rates', get label() { return tr('Производительность и расход воды', 'Work and flow rates') },
+    get shortLabel() { return tr('Темп и расход', 'Work and flow rates') } },
+  { id: 'math:inference', get label() { return tr('Измерения и обратные задачи', 'Measurements and inverse problems') },
+    get shortLabel() { return tr('Обратные задачи', 'Inverse problems') } },
+  { id: 'math:passage', get label() { return tr('Проезд и обгон с учётом длины', 'Passing and overtaking with lengths') },
+    get shortLabel() { return tr('Проезд и обгон', 'Passing and overtaking') } },
 ] as const;
 
 export type MathTopicId = (typeof mathTopics)[number]['id'];
+
+export function shortMathTopicLabel(topic: (typeof mathTopics)[number]): string {
+  return 'shortLabel' in topic ? topic.shortLabel : topic.label;
+}
 
 // Each assignment names an instructional concept in the authored lesson.
 const topicsByLesson: Readonly<Partial<Record<string, readonly MathTopicId[]>>> = {

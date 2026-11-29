@@ -13,28 +13,20 @@ import { additionalCaseById } from './taskbook/additionalCases'
 
 const families = new Map(familyRecords.map(family => [family.id, family]))
 
-export function difficultyLabel(level: string): string {
-  if (level === 'Базовый') return tr(level, 'Basic')
-  if (level === 'Профильный') return tr(level, 'Advanced')
-  if (level === 'Сложный') return tr(level, 'Challenging')
-  return level
-}
-
 export type BankSetting = Environment | 'sea' | 'sea-air'
 
 export function taskbookMetadataFor(lessonId: string) {
   const exercise = exerciseById.get(lessonId)
-  if (exercise) return {family:tr(exercise.family,exercise.englishFamily), setting:exercise.setting, difficulty:exercise.level}
+  if (exercise) return {family:tr(exercise.family,exercise.englishFamily), setting:exercise.setting}
   const legacy = legacyExercises.get(lessonId)
-  if (legacy) return {family:tr(...legacy.family), setting:legacy.setting, difficulty:legacy.level,
+  if (legacy) return {family:tr(...legacy.family), setting:legacy.setting,
     alternativeTitle:tr(...legacy.title)}
   const extra = additionalCaseById.get(lessonId)
   const problem = problemById.get(lessonId) ?? extra
   if (!problem) return
   const family = families.get(problem.family)
   const setting: BankSetting | undefined = lessonId === 'sea-cargo-overtaking' ? 'sea' : undefined
-  return {setting, family:extra ? tr(classroomCopyRussian[extra.id]?.family ?? extra.family, classroomCopyEnglish[extra.id]?.family ?? additionalEnglish[extra.id].family) : tr(family!.title, familyEnglish[family!.id]),
-    difficulty:problem.level === 'basic' ? 'Базовый' : 'Профильный'} as const
+  return {setting, family:extra ? tr(classroomCopyRussian[extra.id]?.family ?? extra.family, classroomCopyEnglish[extra.id]?.family ?? additionalEnglish[extra.id].family) : tr(family!.title, familyEnglish[family!.id])}
 }
 
 export function builtinDocument(lesson: Lesson): LessonDocument {
