@@ -9,6 +9,7 @@ import { StockPlate } from '../scene/StockPlate'
 import { LinearPlate } from '../scene/LinearPlate'
 import { statedReadings } from '../scene/statedReadings'
 import { solve } from '../solver/solve'
+import { varyLesson } from '../variants/sources'
 import { extendCalculatedWindow, presentScene } from './scenePresentation'
 import { statedReadingReferences } from '../scene/calculatedReadings'
 import { SceneBasis } from './SceneBasis'
@@ -113,6 +114,36 @@ describe('classroom playback from proved facts', () => {
   it('keeps both bridge boundaries when a crossing gives a bridge length', () => {
     const crossing = lesson('train-bridge')
     expect(presentScene(crossing, resolveScene(crossing), false).lesson.scene.landmarks.map(mark => mark.id)).toEqual(['entry','exit'])
+  })
+
+  it.each([false,true])('labels the given train rear exactly at its observed time in schematic=%s', schematic => {
+    const source = lesson('train-length-observation')
+    const proof = resolveScene(source)
+    const display = presentScene(source, proof, false)
+    const trial = presentScene(source, proof, true)
+    const render = (view: typeof display, time: string, stated = true, authored = source) => {
+      const givens = stated ? statedReadings(authored, view.simulation) : undefined
+      return renderToStaticMarkup(<LinearPlate lesson={view.lesson} simulation={view.simulation}
+        frame={view.simulation.stateAt(time)} width={500} unit="м" schematic={schematic} givens={givens}/>)
+    }
+    const marker = 'data-train-rear-reading="left-end-at-exit"'
+    expect(render(display,'0')).not.toContain(marker)
+    expect(render(display,'1')).not.toContain(marker)
+    const observed = render(display,'3/4')
+    expect(observed).toContain(marker)
+    expect(observed).toContain('>Хвост · 450 м</text>')
+    expect(observed).toContain('data-train-length-hidden')
+    expect(observed).not.toContain('225 м')
+    expect(observed).not.toContain('675 м')
+    expect(render(trial,'3/4',false)).not.toContain(marker)
+
+    const variant = varyLesson(source, {
+      'observation:left-end-at-exit:value':'502',
+      'observation:left-end-at-exit:minutes':'4/5',
+    })
+    const variedDisplay = presentScene(variant, resolveScene(variant), false)
+    expect(render(variedDisplay,'3/4',true,variant)).not.toContain(marker)
+    expect(render(variedDisplay,'4/5',true,variant)).toContain('>Хвост · 502 м</text>')
   })
 
   it('uses regular volume ticks when the tank capacity is inferred', () => {

@@ -16,6 +16,7 @@ import { LandmarkHandle, type LandmarkControls } from './LandmarkHandle';
 import { landmarkSource } from './landmarkEditing';
 import { Figure, LandmarkFigure, TrainBody } from './Figures';
 import { LandmarkArt, RailStructure, RouteSetting, TreePlate } from './RouteArtwork';
+import { trainRearReadings, TrainRearReading } from './TrainRearReading';
 import { actorArtworkAt, actorStageAt } from './actorArtworkAt';
 import { participantCaption } from './participantCaption';
 import type { ActorArtwork, LandmarkArtwork, SettingArtwork } from '../domain/sceneArtwork';
@@ -335,7 +336,9 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     })?.actor
     : undefined;
   const stopDescription = stopped && tr('{{0}} · остановка', '{{0}} · stopped', participantCaption(stopped));
-  const caption = [lesson.title, stopDescription, symbolicCaption, gapLabel && tr('расстояние между участниками {{0}}', 'distance between participants {{0}}', gapLabel)].filter(Boolean).join(' · ');
+  const rearReadings = editing || relative ? [] : trainRearReadings(lesson, frame, unit);
+  const caption = [lesson.title, stopDescription, symbolicCaption, ...rearReadings.map(({label}) => label),
+    gapLabel && tr('расстояние между участниками {{0}}', 'distance between participants {{0}}', gapLabel)].filter(Boolean).join(' · ');
   return <svg className="mp-scene-plate" data-testid="scene-plate" role={editing ? 'group' : 'img'} aria-label={caption} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <Ground artwork={lesson.scene.artwork} environment={lesson.scene.environment} width={width} horizon={horizon} floor={floor} schematic={schematic} lanes={lanes} bridge={layout.bridge}/>
     {railArtwork.map(({id,art,entry,exit}) => entry && exit && exit.x > entry.x &&
@@ -390,6 +393,8 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       <text x={gapLabelX} y={bracketY+20*labelScale} textAnchor="middle"
         style={{fill:'var(--plate-proof-ink, #803a22)'}} fontSize={17*labelScale} fontWeight="700">{gapLabel}</text>
     </g>}
+    {rearReadings.map(({id,lane,coordinate,label}) =>
+      <TrainRearReading key={id} id={id} label={label} x={x(coordinate)} track={lanes[lane]} width={width} labelScale={labelScale}/>)}
     {controls && displayed.map(mark => <LandmarkHandle key={mark.id} id={mark.id} label={mark.label}
       left={mark.left} y={layout.markTop + mark.row*layout.rowHeight} width={mark.width} svgWidth={width} labelScale={labelScale}
       origin={mark.origin} scale={layout.scale} min={layout.left} max={layout.right} editable={mark.editable} controls={controls}/>)}

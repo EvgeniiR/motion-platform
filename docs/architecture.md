@@ -669,9 +669,11 @@ copies. The artwork fields leave rates, coordinates and statement verification i
 rendered setting. An explicit icon or landmark appearance change replaces the corresponding
 catalog artwork. Renaming keeps it. The illustrated participant can change at a compiled stage
 transition, as on a yacht trip with a flight back. Measured hulls and trains retain their exact ends.
-A rail bridge entrance can locate a timed observation. When both boundaries are given, their roles
-define the drawn span and the far end must have a greater coordinate. Other rail structures use the
-same projected entry and exit guides and have a separate illustration when either coordinate is hidden.
+A rail bridge entrance can locate a timed observation. The linear view marks a stated train-rear
+coordinate at its observation time when the displayed trajectory agrees. When both bridge boundaries
+are given, their roles define the drawn span and the far end must have a greater coordinate. Other
+rail structures use the same projected entry and exit guides and have a separate illustration
+when either coordinate is hidden.
 The schematic switch keeps the quantities and removes decorative layers.
 Work scenes can show equipment or task-specific objects in place of a workshop bench. A fill scene
 shows vertical level, and a filtration scene shows the amount cleaned on a horizontal scale.
