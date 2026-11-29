@@ -16,9 +16,9 @@ test('largest tablet view keeps the starting riders, plaque and readings visible
   for (const [label, mode] of [['Иллюстрация','illustrated'], ['Схема','schematic']]) {
     await page.getByRole('button', {name:label, exact:true}).click()
     await expect(scene).toHaveAttribute('data-mode', mode)
-    const table = scene.getByRole('table', {name:'Показания участников'})
+    const table = scene.getByRole('table', {name:'Координаты и скорости участников'})
     for (const actor of lesson.scene.actors) {
-      await expect(table.getByRole('rowheader', {name:'Выбрать: ' + actor.name})).toBeVisible()
+      await expect(table.getByRole('rowheader', {name:'Настройки · ' + actor.name})).toBeVisible()
       await expect(scene.locator('[data-scene-actor="' + actor.id + '"]')).toBeInViewport()
     }
     await expect.poll(async () => scene.evaluate(el => {

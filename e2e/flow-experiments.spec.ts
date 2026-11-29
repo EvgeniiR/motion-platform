@@ -8,7 +8,7 @@ test('two measured vessels retain different amounts on the same clock', async ({
   const doc = {lesson, notes:[],version:requiredLessonDocumentVersion({lesson,notes:[]})}
   await page.addInitScript(({key,doc}) => localStorage.setItem(key,JSON.stringify(doc)), {key:DRAFT_STORAGE_KEY,doc})
   await page.goto('/motion/')
-  const experiments = page.getByRole('group',{name:'Независимые наполнения'})
+  const experiments = page.getByRole('group',{name:'Наполнение отдельных ёмкостей'})
   await expect(experiments.getByRole('heading')).toHaveText(['Первая труба','Вторая труба'])
   const ruler = page.getByRole('region',{name:'Управление временем'})
   const field = ruler.getByRole('textbox',{name:'Точное время, мин'})
@@ -69,7 +69,7 @@ for (const {width,height,size} of [{width:1024,height:768,size:'large'}, {width:
     const proof = page.getByRole('region',{name:'Автоматический разбор'})
     const source = proof.locator('details.cp-source')
     await source.locator('summary').click()
-    await expect(source).toContainText('Авторский текст хранится отдельно')
+    await expect(source).toContainText('Сверьте их с авторским условием')
     await expect(source.locator('p')).toBeVisible()
     await source.locator('summary').click()
     await proof.getByRole('button',{name:'Следующий шаг'}).click()
@@ -82,6 +82,6 @@ for (const {width,height,size} of [{width:1024,height:768,size:'large'}, {width:
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     if (process.env.MOTION_QA_DIR) await page.screenshot({path:process.env.MOTION_QA_DIR+'/pump-step-'+width+'.png'})
     await proof.getByRole('combobox',{name:'Перейти к шагу'}).selectOption('0')
-    await expect(proof.getByRole('heading',{name:'Темпы трёх пар'})).toBeVisible()
+    await expect(proof.getByRole('heading',{name:'Расход воды для каждой пары труб'})).toBeVisible()
   })
 }

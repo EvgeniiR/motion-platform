@@ -123,7 +123,7 @@ test('the clock and its four ordered arguments share the board, including steps 
   const timeline = page.getByRole('slider',{name:'Шкала времени'})
   await expect(timeline).toHaveAttribute('aria-valuetext','180/11 мин')
   await select.selectOption('1')
-  await expect(proof.getByRole('article')).toContainText('Этот шаг не привязан ко времени.')
+  await expect(proof.getByRole('article')).toContainText('Для этого шага нет момента на шкале времени.')
   await expect(page.locator('[data-proof-time]')).toHaveCount(0)
 })
 
@@ -138,7 +138,7 @@ test('the compact desktop keeps ring playback with the question and all tools cl
     await page.getByRole('button',{name:tool,exact:true}).click()
     const quantities = page.getByRole('region',{name:'Величины задачи'})
     await quantities.scrollIntoViewIfNeeded()
-    const stage = await page.getByRole('region',{name:'Модель и шкала времени'}).boundingBox()
+    const stage = await page.getByRole('region',{name:'Сцена и шкала времени'}).boundingBox()
     const givens = await quantities.boundingBox()
     expect(givens!.x + givens!.width).toBeLessThan(stage!.x)
   }

@@ -64,7 +64,7 @@ test('changing language preserves a pending landmark edit and its original lesso
   await page.getByRole('button', {name:'View', exact:true}).click()
   const preferences = page.getByRole('dialog')
   await preferences.getByText('Русский', {exact:true}).click()
-  await expect(preferences.getByRole('alert')).toContainText('Finish editing')
+  await expect(preferences.getByRole('alert')).toContainText('Apply or discard the current edits')
   await preferences.press('Escape')
   await expect(entry).toHaveValue('7.5')
   await scene.getByRole('button', {name:'Apply', exact:true}).click()

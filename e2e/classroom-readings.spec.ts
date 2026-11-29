@@ -78,7 +78,7 @@ test('graph vertices remain givens while other segment slopes stay available on 
 
 test('a measured return supplies a table row and timeline event while the untimed pier supplies only a reference coordinate', async ({page}) => {
   await open(page,'river-current-from-return')
-  await page.getByRole('region',{name:'Величины задачи'}).getByRole('button',{name:/Время рейса со стоянкой/}).click()
+  await page.getByRole('region',{name:'Величины задачи'}).getByRole('button',{name:/Время в пути с учётом стоянки/}).click()
   const editor = page.getByRole('dialog',{name:'Настроить сцену'})
   await editor.getByTestId('parameter-voyage').getByRole('textbox',{name:'Значение',exact:true}).fill('364')
   await editor.getByRole('button',{name:'Применить',exact:true}).click()

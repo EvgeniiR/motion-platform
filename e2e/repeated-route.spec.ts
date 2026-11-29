@@ -12,7 +12,7 @@ test('the repeated route replays its first contact and a changed target ends in 
   await expect(page.getByTestId('statement')).toContainText('В каком по счёту цикле')
   await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
   const proof = page.getByRole('region',{name:'Автоматический разбор'})
-  await expect(proof).toContainText('На ходе № 4')
+  await expect(proof).toContainText('вперёд в 4-й раз')
   await proof.getByRole('button',{name:/Показать на сцене .*Первое касание метки/}).last().click()
   await expect(page.getByTestId('scene-view').locator('[data-proof-landmark]')).toHaveCount(1)
   await expect(page.getByRole('slider',{name:'Шкала времени'})).toHaveAttribute('aria-valuetext',/65\/3/)

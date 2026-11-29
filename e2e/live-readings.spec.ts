@@ -10,7 +10,7 @@ test('playing keeps one selected live reading and a recorded observation uses th
   const ruler = page.getByRole('region', { name: 'Управление временем' })
   const scene = page.getByTestId('scene-view')
   await expect(current).toHaveCount(2)
-  const exactTime = ruler.getByRole('button', { name: 'Открыть точное время' })
+  const exactTime = ruler.getByRole('button', { name: 'Ввести точное время' })
   await exactTime.click()
   const timeField = ruler.getByRole('textbox', { name: 'Точное время, мин' })
   await expect(timeField).toBeFocused()
@@ -20,7 +20,7 @@ test('playing keeps one selected live reading and a recorded observation uses th
 
   const second = graph.locator('.mv-reading[data-series="second"]')
   await second.click()
-  await ruler.getByRole('combobox', { name: 'Темп показа, минут за секунду' }).selectOption('5')
+  await ruler.getByRole('combobox', { name: 'Минут сцены за секунду показа' }).selectOption('5')
   await ruler.getByRole('button', { name: 'Воспроизвести', exact: true }).click()
   await expect(scene).toHaveAttribute('data-playing', 'true')
   await expect(current).toHaveCount(1)
@@ -42,7 +42,7 @@ test('playing keeps one selected live reading and a recorded observation uses th
 test('the initial transport follows the selected lesson and keeps stage changes reachable at their exact time', async ({page}) => {
   const controls = page.getByRole('region', {name:'Управление временем'})
   const ruler = controls.getByRole('slider', {name:'Шкала времени'})
-  const pace = controls.getByRole('combobox', {name:'Темп показа, минут за секунду'})
+  const pace = controls.getByRole('combobox', {name:'Минут сцены за секунду показа'})
   for (const lesson of [
     {id:'train-pole-slowdown', pace:'0,05 мин', step:'0,05 мин', event:'0,5 мин'},
     {id:'river-current-from-return', pace:'10 мин', step:'10 мин', event:'0 мин'},
@@ -73,7 +73,7 @@ test('explicit pace and exact step survive a duration edit and the teacher can r
   await page.goto('/motion/?lesson=train-pole-slowdown')
   await page.getByRole('button', {name:'Открыть урок', exact:true}).click()
   const controls = page.getByRole('region', {name:'Управление временем'})
-  const pace = controls.getByRole('combobox', {name:'Темп показа, минут за секунду'})
+  const pace = controls.getByRole('combobox', {name:'Минут сцены за секунду показа'})
   await pace.selectOption({label:'0,025 мин'})
   await controls.getByRole('button', {name:'Настройки времени'}).click()
   const step = controls.getByRole('textbox', {name:'Шаг, мин', exact:true})
@@ -81,7 +81,7 @@ test('explicit pace and exact step survive a duration edit and the teacher can r
   await controls.getByRole('button', {name:'Задать шаг'}).click()
   await page.getByRole('button', {name:'Настроить сцену', exact:true}).click()
   const dialog = page.getByRole('dialog', {name:'Настроить сцену'})
-  await dialog.getByText('Окружение, единицы и время показа', {exact:true}).click()
+  await dialog.getByText('Место действия, единицы и время показа', {exact:true}).click()
   await dialog.getByRole('textbox', {name:'Длительность показа, мин'}).fill('380')
   await dialog.getByRole('button', {name:'Применить', exact:true}).click()
   await expect(dialog).toBeHidden()
@@ -90,7 +90,7 @@ test('explicit pace and exact step survive a duration edit and the teacher can r
   await expect(controls.getByRole('slider')).toHaveAttribute('aria-valuetext', '1/3 мин')
   await pace.selectOption('')
   await expect(pace.locator('option:checked')).toHaveText('10 мин')
-  await controls.getByRole('button', {name:'Автошаг'}).click()
+  await controls.getByRole('button', {name:'Шаг автоматически'}).click()
   await expect(step).toHaveValue('10')
 })
 
@@ -111,7 +111,7 @@ test('the clock ruler distinguishes the 45–90-minute repeat from the frame, in
   await settings.click()
   await expect(ruler).toHaveAttribute('aria-valuetext', '60 мин')
   await expect(ruler).toHaveAccessibleDescription('Повтор от 45 до 90 мин')
-  await expect(controls.getByText('Время кадра')).toBeVisible()
+  await expect(controls.getByText('Время')).toBeVisible()
 
   for (const width of [1440, 390]) {
     await page.setViewportSize({width, height:900})

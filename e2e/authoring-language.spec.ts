@@ -13,7 +13,7 @@ test('an English scene editor keeps the canonical built-in wording when a number
 
   await page.getByRole('button', {name:'Edit scene', exact:true}).click()
   const editor = page.getByRole('dialog', {name:'Scene settings'})
-  await expect(editor.getByRole('textbox', {name:'Lesson title'})).toHaveValue('Meeting on a circular track')
+  await expect(editor.getByRole('textbox', {name:'Lesson title'})).toHaveValue('Racers on a circular track')
   await editor.getByRole('textbox', {name:'Lap length, km', exact:true}).fill('18')
   await editor.getByRole('button', {name:'Apply', exact:true}).click()
   await expect(editor).toBeHidden()
@@ -33,7 +33,7 @@ test('changing a linked source from the English statement editor keeps the origi
   await page.getByRole('button', {name:'Edit statement', exact:true}).click()
   const editor = page.getByRole('dialog', {name:'Edit statement'})
   const text = editor.getByRole('textbox', {name:'Statement text'})
-  await expect(text).toContainText('A mobile library drives')
+  await expect(text).toContainText('A mobile library covers')
   await text.locator('[data-reference-id]').nth(1).click()
   await editor.getByRole('button', {name:'Edit value', exact:true}).click()
   const settings = page.getByRole('dialog', {name:'Scene settings'})
@@ -53,13 +53,13 @@ test('an English trial caption stays distinct from a teacher-entered name and jo
   await page.getByRole('button', {name:'Open lesson', exact:true}).click()
   await expect.poll(async () => (await draft(page)).lesson.id).toBe(lessonId)
   const editor = page.getByRole('dialog', {name:'Scene settings'})
-  const trial = editor.getByRole('textbox', {name:'Participant trial', exact:true})
+  const trial = editor.getByRole('textbox', {name:'Run or trial name', exact:true})
   const existing = editor.getByRole('combobox', {name:'Existing trial', exact:true})
   async function editTrial(actor: string) {
     await page.getByRole('button', {name:'Edit scene', exact:true}).click()
     await editor.getByRole('button', {name:'Participants', exact:true}).click()
-    await editor.getByRole('combobox', {name:'Selected participant', exact:true}).selectOption(actor)
-    await editor.getByText('Appearance and removal', {exact:true}).click()
+    await editor.getByRole('combobox', {name:'Participant', exact:true}).selectOption(actor)
+    await editor.getByText('More settings', {exact:true}).click()
   }
   async function apply() {
     await editor.getByRole('button', {name:'Apply', exact:true}).click()

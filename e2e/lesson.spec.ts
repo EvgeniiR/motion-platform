@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises'
 
 const qaDir = process.env.MOTION_QA_DIR
 const play = 'Воспроизвести'
-const reverse = 'Воспроизвести назад'
+const reverse = 'Показать в обратном порядке'
 const draftNote = 'Сначала находим отрыв, потом делим его на скорость сближения.'
 
 function region(page: Page) {
@@ -75,7 +75,7 @@ test('edited chase follows the same scene, graph, statement and reasoning', asyn
   await graph.press('ArrowRight')
   await expect(actor(page, 0)).toHaveAttribute('data-position', '61/5')
   await page.getByRole('button', { name: 'Таблица', exact: true }).click()
-  await page.getByRole('button', { name: 'Добавить текущий момент в таблицу', exact: true }).click()
+  await page.getByRole('button', { name: 'Добавить строку для этого момента', exact: true }).click()
   const observation = page.getByRole('row').filter({ has: page.getByRole('button', { name: 'Перейти к моменту 61 мин', exact: true }) })
   await expect(observation.getByRole('cell').nth(0)).toHaveAttribute('title', '61/5')
   await expect(observation.getByRole('cell').nth(1)).toHaveAttribute('title', '93/10')
@@ -83,7 +83,7 @@ test('edited chase follows the same scene, graph, statement and reasoning', asyn
   await observation.getByRole('button').click()
   await expect(actor(page, 1)).toHaveAttribute('data-position', '93/10')
   await seek(page, '0')
-  const nextEvent = region(page).getByRole('button', { name: 'Следующее', exact: true })
+  const nextEvent = region(page).getByRole('button', { name: 'Следующее событие', exact: true })
   await nextEvent.click()
   await expect(actor(page, 0)).toHaveAttribute('data-position', '6')
   await expect(actor(page, 1)).toHaveAttribute('data-position', '0')
@@ -170,12 +170,12 @@ test('edited chase follows the same scene, graph, statement and reasoning', asyn
 
   await page.getByRole('button', { name: 'Библиотека', exact: true }).click()
   const library = page.getByRole('dialog', { name: 'Библиотека' })
-  await library.getByRole('button', { name: 'Наполнение бака', exact: true }).click()
+  await library.getByRole('button', { name: 'Наполнение бака с открытым сливом', exact: true }).click()
   await expect(library.getByRole('region', { name: 'Предпросмотр урока' })).toBeVisible()
   await library.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
   await expect(step).toHaveValue(draftNote)
 
-  await openBuiltIn(page, 'Наполнение бака')
+  await openBuiltIn(page, 'Наполнение бака с открытым сливом')
   await expect(scene(page)).toHaveAttribute('data-environment', 'tank')
   await page.getByRole('button', { name: 'Библиотека', exact: true }).click()
   await library.getByRole('button', { name: 'Мои задачи', exact: true }).click()
@@ -211,27 +211,27 @@ test('exact seek and reverse playback query the same route', async ({ page }) =>
 
 test('stock, clock and water lessons use their own scales and illustration', async ({ page }) => {
   await page.goto('/motion/')
-  await openBuiltIn(page, 'Наполнение бака')
+  await openBuiltIn(page, 'Наполнение бака с открытым сливом')
   await expect(scene(page)).toHaveAttribute('data-environment', 'tank')
   await seek(page, '4')
   await expect(scene(page)).toHaveAttribute('data-stock', '32')
   await capture(page, 'tank-at-4-desktop')
   await seek(page, '15/2')
   await expect(scene(page)).toHaveAttribute('data-stock', '60')
-  await openBuiltIn(page, 'Совпадение стрелок')
+  await openBuiltIn(page, 'Когда совпадут стрелки часов?')
   await expect(scene(page)).toHaveAttribute('data-environment', 'clock')
   await seek(page, '25')
   await expect(actor(page, 0)).toHaveAttribute('data-position', '205/2')
   await expect(actor(page, 1)).toHaveAttribute('data-position', '150')
   await capture(page, 'clock-desktop')
-  await openBuiltIn(page, 'Катер на реке')
+  await openBuiltIn(page, 'Катер идёт до причала и обратно')
   await expect(scene(page)).toHaveAttribute('data-environment', 'river')
   await seek(page, '30')
   await expect(actor(page, 0)).toHaveAttribute('data-position', '9')
   await capture(page, 'river-30-desktop')
   await seek(page, '55')
   await expect(actor(page, 0)).toHaveAttribute('data-position', '4')
-  await openBuiltIn(page, 'Поезд на мосту')
+  await openBuiltIn(page, 'Поезд проезжает мост')
   await expect(scene(page)).toHaveAttribute('data-environment', 'rail')
   await seek(page, '1')
   await expect(actor(page, 0)).toHaveAttribute('data-position', '600')
@@ -318,9 +318,9 @@ test('a teacher can author a landmark-triggered chase in a new scene', async ({ 
   await addActor.click()
   await actorName.fill('Второй велосипедист')
   await rate.fill('18')
-  await settings.getByText('С начала отсчёта · изменить', {exact:true}).click()
-  await settings.getByRole('combobox', { name: 'Начало этапа', exact: true }).selectOption('reaches')
-  await settings.getByRole('combobox', { name: 'Чьё движение отслеживать', exact: true })
+  await settings.getByText('Настройки этапа · начало при t = 0', {exact:true}).click()
+  await settings.getByRole('combobox', { name: 'Когда начинается этап', exact: true }).selectOption('reaches')
+  await settings.getByRole('combobox', { name: 'Чьё движение задаёт начало этапа', exact: true })
     .selectOption({ label: 'Первый велосипедист' })
   await settings.getByRole('combobox', { name: 'Отметка', exact: true }).selectOption({ label: 'М' })
   await settings.getByRole('button', { name: 'Вопрос', exact: true }).click()
@@ -365,7 +365,7 @@ test('exploring sample values leaves the solver dependent on the givens', async 
 
 test('graph and table givens update a proved scene and preserve the authored notebook', async ({ page }) => {
   await page.goto('/motion/')
-  await openBuiltIn(page, 'Лодка на озере')
+  await openBuiltIn(page, 'Где окажется лодка на озере?')
   await expect(page.locator('[data-scene-basis="absolute"]')).toBeVisible()
   await expect(actor(page, 0)).toHaveAttribute('data-position', '1')
   const showAnswer = page.getByRole('button', { name: 'Показать ответ', exact: true })
@@ -397,7 +397,7 @@ test('graph and table givens update a proved scene and preserve the authored not
   await expect(answer).toContainText(/13\s*км/)
 
   await page.getByRole('button', { name: 'Таблица', exact: true }).click()
-  await givens.getByRole('button', { name: 'Задать ячейку как дано', exact: true }).click()
+  await givens.getByRole('button', { name: 'Добавить значение из таблицы в условие', exact: true }).click()
   await givens.getByRole('textbox', { name: 'Время, мин', exact: true }).fill('50')
   await value.fill('13')
   await givens.getByRole('button', { name: 'Добавить в условие', exact: true }).click()
@@ -431,7 +431,7 @@ test('the exact timeline step and zoom work during a reverse A–B loop', async 
   await time.getByRole('textbox', { name: 'Конец, мин', exact: true }).fill('31')
   await time.getByRole('button', { name: 'Повторять интервал', exact: true }).click()
   await expect(time.getByText('Повтор от 30 до 31 мин · Длительность 1 мин')).toBeVisible()
-  await time.getByRole('combobox', { name: 'Темп показа, минут за секунду' }).selectOption('0.25')
+  await time.getByRole('combobox', { name: 'Минут сцены за секунду показа' }).selectOption('0.25')
   await time.getByRole('button', { name: reverse, exact: true }).click()
   await expect(time.getByRole('button', { name: reverse, exact: true })).toHaveAttribute('aria-pressed', 'true')
   const position = async () => fraction(await actor(page, 0).getAttribute('data-position'))

@@ -98,7 +98,7 @@ test('downloads an editable saved lesson and imports it on a second device with 
   const library = await libraryOnDevice(page);
   await library.getByRole('button', { name: source.lesson.title, exact: true }).click();
   const downloadControl = library.getByRole('button', { name: 'Скачать файл урока' });
-  await expect(downloadControl).toHaveAccessibleDescription(/пробными значениями и все записи/);
+  await expect(downloadControl).toHaveAccessibleDescription(/пробными значениями, записи в тетради/);
   const evidence = process.env.MOTION_QA_DIR;
   if (evidence) await library.screenshot({ path: join(evidence, 'lesson-file-device-download.png') });
   const downloadEvent = page.waitForEvent('download');

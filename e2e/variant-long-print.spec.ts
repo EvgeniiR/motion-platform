@@ -18,7 +18,7 @@ test('a long generated condition keeps its text, variant number and paper order 
   const previewButton = dialog.getByRole('button',{name:'Настроить печать'})
   await expect(previewButton).toBeEnabled({timeout:20_000})
   await previewButton.click()
-  const preview = dialog.getByRole('region',{name:'Предварительный просмотр листов A4'})
+  const preview = dialog.getByRole('region',{name:'Предпросмотр печати на A4'})
   const print = page.locator('body > .variant-print-root')
   const source = page.locator('body > .variant-sheet-source')
   const full = await source.locator('.variant-statement').allTextContents()

@@ -7,7 +7,7 @@ type ClassroomWording = Readonly<Partial<Record<string, {
 }>>>
 
 export const classroomCopyRussian: ClassroomWording = {
-  "cyclist-pursuit": {title:"Когда второй велосипедист догонит первого?"},
+  "cyclist-pursuit": {title:"Велосипедисты едут вдогонку"},
   "tank-valves": {title:"Наполнение бака с открытым сливом"},
   "shared-order": {title:"Алексей и Нина выполняют один заказ"},
   "river-turn": {title:"Катер идёт до причала и обратно"},

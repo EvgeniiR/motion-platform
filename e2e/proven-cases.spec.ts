@@ -38,7 +38,7 @@ const button = (page:Page, name:string) => page.getByRole('button',{name,exact:t
 const caseArticle = (page:Page, number:number) => page.getByRole('article').filter({
   has:page.getByRole('heading',{name:'Допустимый вариант ' + number}),
 })
-const picker = (page:Page) => page.getByRole('combobox',{name:'Вариант на сцене'})
+const picker = (page:Page) => page.getByRole('combobox',{name:'Какой вариант показать'})
 const draft = (page:Page) => page.evaluate(key => localStorage.getItem(key),DRAFT_STORAGE_KEY)
 
 async function capture(page:Page, file:string) {
@@ -95,7 +95,7 @@ test('a genuine root can establish solo times while leaving the scale of the sce
   await open(page, lesson)
   await button(page,'Разобрать задачу').click()
   await expect(caseArticle(page,2)).toContainText('Лена3 ч')
-  await expect(caseArticle(page,1)).toContainText('Этой подстановки недостаточно')
+  await expect(caseArticle(page,1)).toContainText('По этим значениям нельзя показать всю сцену')
   await expect(button(page,'Проверить на сцене')).toHaveCount(0)
   await capture(page,'partial')
 })
@@ -205,12 +205,12 @@ for (const scenario of [
     await button(page,scenario.worker + ' · ' + scenario.duration + ' ч').click()
     const worker = page.locator('[data-scene-basis="case"] [data-actor-id="' + scenario.actor + '"]').first()
     await expect(worker).toHaveAttribute('data-position',scenario.batch)
-    await expect(page.getByText('Шкала продлена до ' + scenario.finish + ' мин для разбора.')).toBeVisible()
+    await expect(page.getByText('Для разбора шкала продлена до ' + scenario.finish + ' мин.')).toBeVisible()
     await button(page,'Скрыть').click()
     await expect(worker).toHaveAttribute('data-position',scenario.batch)
     await capture(page,'completion-' + scenario.finish)
     await button(page,'К условию').click()
-    await expect(page.getByText(/Шкала продлена/)).toHaveCount(0)
+    await expect(page.getByText(/шкала продлена/)).toHaveCount(0)
     await expect(page.locator('[data-scene-basis="underdetermined"]')).toBeVisible()
     await expect(page.getByRole('slider',{name:'Шкала времени'})).toHaveAttribute('aria-valuetext','180 мин')
     expect(await draft(page)).toBe(original)

@@ -78,7 +78,7 @@ test('keeps both tabs’ authored steps across reload, portable export, and a re
   expect(data.active).toBe(original);
   expect(data.saved).toMatchObject([{ lesson: { title: 'Запись со второй вкладки' }, notes: [{ text: finalText }] }]);
 
-  await panel.getByRole('button', { name: 'Открыть черновик устройства' }).press('Enter');
+  await panel.getByRole('button', { name: 'Открыть черновик на устройстве' }).press('Enter');
   await expect(panel).toHaveCount(0);
   await notebook(second);
   await expect(step(second)).toHaveValue(sharedText);
@@ -124,7 +124,7 @@ test('warns before reload when tab storage is full and lets the teacher download
   const file = JSON.parse(await readFile(await (await download).path(), 'utf8'));
   expect(file.document.notes).toMatchObject([{ text: tabText }]);
   await save.getByRole('button', { name: 'Отмена' }).click();
-  await panel.getByRole('button', { name: 'Открыть черновик устройства' }).click();
+  await panel.getByRole('button', { name: 'Открыть черновик на устройстве' }).click();
   await expect(panel).toHaveCount(0);
   await notebook(second);
   await expect(step(second)).toHaveValue(sharedText);
@@ -203,11 +203,11 @@ test('a competing account draft stays active while the older tab is recovered pr
     sessionStorage.setItem('mathplatform.motion.active-account-workspace', uid);
   }, { guestKey: DRAFT_STORAGE_KEY, accountKey: draftKey, uid: account.uid });
   await page.reload();
-  await expect(page.getByText('Локальный черновик аккаунта', { exact: true })).toBeVisible();
+  await expect(page.getByText('Черновик аккаунта на этом устройстве', { exact: true })).toBeVisible();
 
   await button(page, 'Вид').click();
   await page.getByRole('radio', { name: 'English', exact: true }).click();
-  await expect(page.getByText('Local account draft', { exact: true })).toBeVisible();
+  await expect(page.getByText('Account draft on this device', { exact: true })).toBeVisible();
   const versions = () => page.evaluate(prefix => Object.keys(localStorage)
     .filter(key => key.startsWith(prefix))
     .map(key => JSON.parse(localStorage.getItem(key)!)), versionPrefix);

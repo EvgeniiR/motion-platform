@@ -134,7 +134,7 @@ test.describe('direct handout at classroom and phone sizes', () => {
 test('the English handout prints translated givens and exact graph coordinates', async ({ page }) => {
   await page.goto('/motion/?lesson=road-graph-cyclist&lang=en')
   const preview = page.getByRole('dialog')
-  await beginPrint(page, preview.getByRole('button', {name:'Print problem', exact:true}))
+  await beginPrint(page, preview.getByRole('button', {name:'Print problem statement', exact:true}))
   const sheet = printSheet(page)
   await expect(sheet).not.toContainText(/[А-Яа-яЁё]/u)
   await expect(sheet.locator('.gm-vertices')).toContainText('30 min')

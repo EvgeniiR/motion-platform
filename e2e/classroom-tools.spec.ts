@@ -234,7 +234,7 @@ test.describe('whiteboard landmark drag', () => {
 
 test('the clock shows the live smaller angle and solves the second strict event', async ({ page }) => {
   await page.goto('/motion/')
-  await showLesson(page, 'Прямой угол между стрелками')
+  await showLesson(page, 'Прямой угол между стрелками часов')
   await expect(actor(page, 'hour-hand')).toHaveAttribute('data-position', '90')
   await expect(actor(page, 'minute-hand')).toHaveAttribute('data-position', '0')
   const ruler = transport(page)
@@ -289,7 +289,7 @@ test('the clock shows the live smaller angle and solves the second strict event'
 
 test('the third meeting follows known relative speed while individual speeds remain unknown', async ({ page }) => {
   await page.goto('/motion/')
-  await showLesson(page, 'Встреча на круге')
+  await showLesson(page, 'Гонщики на кольцевой трассе')
   await expect(page.locator('[data-scene-basis="relative"]')).toBeVisible()
   await expect(scene(page)).toBeVisible()
   await expect(scene(page).locator('[data-landmark-id]')).toHaveCount(0)
@@ -314,14 +314,14 @@ test('the third meeting follows known relative speed while individual speeds rem
 
 test('train evidence measures the rear boundary and the same mark represents a pole', async ({ page }) => {
   await page.goto('/motion/')
-  await showLesson(page, 'Поезд на мосту')
+  await showLesson(page, 'Поезд проезжает мост')
   const analysis = page.getByRole('group', { name: 'Способ решения', exact: true })
   const table = page.getByRole('table', { name: 'Прохождение поезда' })
   await expect(table).toBeHidden()
   await startSolver(page, /72\s*с.*1,2\s*мин/)
   await analysis.getByRole('button', { name: 'Таблица', exact: true }).click()
   await expect(table.locator('[data-time="6/5"]')).toBeVisible()
-  await page.getByRole('button', { name: 'Показать выход на шкале', exact: true }).click()
+  await page.getByRole('button', { name: 'Показать конец прохода', exact: true }).click()
   await expect(actor(page, 'train')).toHaveAttribute('data-position', '720')
   await shot(page, 'train-bridge-exit-evidence')
 
@@ -345,7 +345,7 @@ test('train evidence measures the rear boundary and the same mark represents a p
   await startSolver(page, /18\s*с.*0,3\s*мин/)
   await analysis.getByRole('button', { name: 'Таблица', exact: true }).click()
   await expect(table.locator('[data-time="3/10"]')).toBeVisible()
-  await page.getByRole('button', { name: 'Показать выход на шкале', exact: true }).click()
+  await page.getByRole('button', { name: 'Показать конец прохода', exact: true }).click()
   await expect(actor(page, 'train')).toHaveAttribute('data-position', '180')
   await expect(page.getByRole('heading', { name: 'Поезд мимо столба', exact: true })).toBeVisible()
   await expect(scene(page).getByTestId('rail-bridge')).toBeHidden()
@@ -355,7 +355,7 @@ test('train evidence measures the rear boundary and the same mark represents a p
 
 test('a left-end observation determines the length independently of the trial train', async ({ page }) => {
   await page.goto('/motion/')
-  await showLesson(page, 'Длина поезда по последнему вагону')
+  await showLesson(page, 'Длина поезда по положению последнего вагона')
   await expect(page.locator('[data-scene-basis="absolute"]')).toBeVisible()
   await expect(scene(page)).toBeVisible()
   await startSolver(page, /225\s*м/)
@@ -401,7 +401,7 @@ test('a built-in link previews the lesson and keeps the current work until the g
   await page.goto('/motion/?lesson=clock-right-angle')
   const library = page.getByRole('dialog', { name: 'Библиотека', exact: true })
   const handout = page.getByRole('dialog', { name: 'Предпросмотр урока', exact: true })
-  await expect(handout.getByRole('heading', { name: 'Прямой угол между стрелками', exact: true })).toBeVisible()
+  await expect(handout.getByRole('heading', { name: 'Прямой угол между стрелками часов', exact: true })).toBeVisible()
   expect((await draft(page)).lesson.title).toBe('Мой черновик перед просмотром')
   await shot(page, 'built-in-link-guest-preview')
   if (qaDir) {
@@ -416,10 +416,10 @@ test('a built-in link previews the lesson and keeps the current work until the g
   await page.goto('/motion/?lesson=clock-right-angle')
   await expect(handout).toBeVisible()
   await handout.getByRole('button', { name: 'Открыть урок', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Прямой угол между стрелками', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Прямой угол между стрелками часов', exact: true })).toBeVisible()
   await page.reload()
   await expect(handout).toBeHidden()
-  await expect(page.getByRole('heading', { name: 'Прямой угол между стрелками', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Прямой угол между стрелками часов', exact: true })).toBeVisible()
   await button(page, 'Библиотека').click()
   await library.getByRole('button', { name: 'Мои задачи', exact: true }).click()
   await library.getByRole('button', { name: 'На устройстве', exact: true }).click()

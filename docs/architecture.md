@@ -161,7 +161,7 @@ equality captions use private document version 9 and public snapshot version 7.
 
 ## Statement, solver and measurement
 
-`src/content/catalog.ts` supplies built-in lessons. `src/content/statement.ts` generates Russian
+`src/content/catalog.ts` supplies built-in lessons. `src/content/statement.ts` generates Russian and English
 statements from current facts, stages and questions. An authored statement can keep literal
 prose and references to parameters, actors, landmarks, stages, scene settings, equalities and
 the question. `src/content/statementBindings.ts` resolves these references for the board, library
@@ -429,11 +429,12 @@ for the current check and stay in memory. Private draft, file, device and accoun
 The public snapshot projection omits it so neither a share link nor the taskbook distributes the
 teacher's set or answer key.
 
-The workbench sends the reader's language to each variant worker before the worker loads its search
-and rendering modules. The fingerprint uses the stored lesson fields. Candidate selection, duplicate
-detection, and proof comparisons use the historical Russian rendering so older sets keep their numbers
-and acceptance criteria in either language. Linked statements can match the generated condition in
-either authoring language. Accepted cards get a fresh statement and solution for the current reader.
+The workbench sends the reader's language to each variant worker before it loads its search and
+rendering modules. The fingerprint uses the stored lesson fields. The worker checks candidates
+consistently in either display language. For a linked statement, it requires exact agreement with
+the generated condition in the authoring language before and after each substitution. If needed,
+the same composer and reference resolver use the previous wording to check a saved condition.
+An accepted card resolves its statement and proof for the current reader.
 
 Opening a variant uses the usual workspace replacement and recovery operation. The new lesson has
 its own identity and starts with its solution hidden and an empty notebook. The preceding lesson
@@ -580,19 +581,22 @@ the measurement attachment even when the author includes the step's text.
 taskbook includes ready lessons, links to external preparation banks and teacher publications.
 Ready tasks are indexed in the browser by title, statement, environment and curated mathematical
 topics. A lesson can appear under several topics. Practice previews identify the platform's
-authored tasks and link to related source material. The external bank section indexes titles,
-topics, environments and publisher data. Its links open the source in a separate tab. A bank
-record can preview a verified model using the publisher's original givens or a related practice
-lesson using its own givens. The source label appears on the canonical model preview. Saved
+authored tasks and link to related source material. The **ФИПИ и «Решу ЕГЭ»** section indexes titles,
+topics, environments and publisher data. Each result offers one action to open that exercise.
+An exact model uses the published givens and question and opens a built-in preview with its
+source link. Other results open the publisher’s exercise in a separate tab. A related practice
+problem has its own givens and question and is available through the ready tasks. Saved
 device and teacher-published versions use their own preview metadata. Teachers'
 tasks use the public catalogue on an enabled host. Personal
 tasks switch between device saves and the account panel, and the publications section manages
 the signed-in teacher's links and listings. Ready tasks can be narrowed by mathematical topic and environment at the same time, alongside
 text search and difficulty where the catalog supplies it. Search uses the titles, statements and
 metadata displayed in the viewer's language. Filter values keep their original identifiers.
-Built-in previews localize unchanged catalog wording while device opens and downloads retain the
-stored lesson. A new public copy uses the wording shown in its review, including any localized
-catalog fields and the teacher's authored text.
+Built-in previews project Russian and English wording from the catalog. The catalog projects a
+saved field when its identity and text match the canonical field. Linked catalog sentences can
+reorder their references, so the match covers the whole authored template. Device opens and
+downloads retain the stored lesson. A new public copy uses the wording shown in its review,
+including any localized catalog fields and the teacher's authored text.
 The result count and filters stay above the scrollable ready list. On wider screens the preview
 opens alongside a compact result column. Its statement and figures scroll independently of the
 open and link actions. On narrow screens the preview takes the result area. In a phone-width

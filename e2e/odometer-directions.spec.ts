@@ -25,7 +25,7 @@ test('the lesson reader distinguishes two eligible currents and a coordinate tha
   await page.getByRole('button',{name:'Скрыть',exact:true}).click()
   await page.getByRole('button',{name:'Таблица',exact:true}).click()
   const givens = page.getByRole('region',{name:'Измерения в условии'})
-  await givens.getByRole('button',{name:'Задать ячейку как дано'}).click()
+  await givens.getByRole('button',{name:'Добавить значение из таблицы в условие'}).click()
   await givens.getByRole('combobox',{name:'Величина'}).selectOption({label:'Координата · Лодка'})
   await givens.getByRole('textbox',{name:'Время, мин'}).fill('60')
   await givens.getByRole('textbox',{name:'Значение, км'}).fill('6')

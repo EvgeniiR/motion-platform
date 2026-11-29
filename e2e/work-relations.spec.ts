@@ -18,7 +18,7 @@ test('an editable integer premise rules out a second positive rate', async ({pag
     {id:'whole',kind:'reference',reference:{kind:'parameter',paramId:'slow',field:'integer'}},
     {id:'question',kind:'reference',reference:{kind:'question'}},
   ]})
-  await expect(page.getByText(/Часовая выработка Лады принимает целые/).first()).toBeVisible()
+  await expect(page.getByText(/Производительность Лады.*целое число/).first()).toBeVisible()
   await button(page,'Разобрать задачу').click()
   await expect(page.getByTestId('solver-answer')).toHaveText('2,5 ч от начала')
   await expect(page.getByText(/должно быть целым/)).toBeVisible()
@@ -31,7 +31,7 @@ test('an editable integer premise rules out a second positive rate', async ({pag
   await button(page,'Применить').click()
   await expect(dialog).toHaveCount(0)
   await page.reload()
-  await expect(page.getByText(/Часовая выработка Лады принимает целые/)).toHaveCount(0)
+  await expect(page.getByText(/Производительность Лады.*целое число/)).toHaveCount(0)
   await button(page,'Разобрать задачу').click()
   await expect(page.getByTestId('solver-answer')).toContainText('неоднозначен')
 })

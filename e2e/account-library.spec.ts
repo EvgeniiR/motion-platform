@@ -7,7 +7,7 @@ import type { LessonDocument } from '../src/library/storage'
 
 const teacher = { uid: '11111111-0000-4000-8000-000000000000', email: 'teacher@example.test' }
 const colleague = { uid: '22222222-0000-4000-8000-000000000000', email: 'colleague@example.test' }
-const original = 'Погоня велосипедистов'
+const original = 'Велосипедисты едут вдогонку'
 const saved = 'Урок в аккаунте'
 const concurrent = 'Версия с другого устройства'
 const statement = 'Сравните координаты двух велосипедистов.'
@@ -109,7 +109,7 @@ test('the account library stores authored lessons and protects conflicting and s
       payload: { document: { ...record.document, lesson: { ...record.document.lesson, title: concurrent } } },
     })
     expect(otherDevice.statusCode).toBe(200)
-    const replace = library.getByRole('button', { name: 'Заменить показанную версию текущим уроком' })
+    const replace = library.getByRole('button', { name: 'Заменить эту версию текущим уроком' })
     const confirmation = library.getByRole('region', { name: 'Заменить версию в аккаунте?', exact: true })
     const replaceConfirmed = confirmation.getByRole('button', { name: 'Заменить версию', exact: true })
     await replace.click()

@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import { catalog } from '../../src/content/catalog'
 import { makeTestPassword, oauthTeacher, test } from '../support/shared-account-host'
 
-const initialLesson = 'Погоня велосипедистов'
+const initialLesson = 'Велосипедисты едут вдогонку'
 const savedLesson = 'Урок о движении к встрече'
 const draftNote = 'Сравним пути велосипедистов за одинаковое время.'
 const namedNote = 'Отметим общую координату в момент встречи.'
@@ -14,8 +14,8 @@ const resetHeading = { name: 'Задайте новый пароль', exact: tr
 const saveAccessTitle = { name: 'Сохранение урока в аккаунте', exact: true }
 const saveTitle = { name: 'Сохранить урок', exact: true }
 const signOutTitle = { name: 'Выход из аккаунта', exact: true }
-const discardLocal = { name: 'Подтверждаю удаление локальных копий с правками', exact: true }
-const editorButton = { name: 'Открыть в редакторе на этом устройстве', exact: true }
+const discardLocal = { name: 'Подтверждаю удаление копий и правок из этого браузера', exact: true }
+const editorButton = { name: 'Открыть на этом устройстве', exact: true }
 
 function library(page: Page) {
   return page.getByRole('dialog', libraryName)
@@ -41,7 +41,7 @@ async function register(page: Page, email: string, password: string) {
   await accessDialog(page).getByRole('button', { name: 'Создать аккаунт', exact: true }).click()
   await accessDialog(page).getByLabel('Почта', { exact: true }).fill(email)
   await accessDialog(page).getByLabel('Пароль', { exact: true }).fill(password)
-  await accessDialog(page).getByRole('button', { name: 'Отправить письмо', exact: true }).click()
+  await accessDialog(page).getByRole('button', { name: 'Отправить ссылку для подтверждения', exact: true }).click()
   await expect(accessDialog(page).getByRole('heading', sentHeading)).toBeVisible()
   await expect(accessDialog(page).getByText(email, { exact: true })).toBeVisible()
   return accessDialog(page).getByRole('status').filter({ hasText: 'Откройте ссылку из письма.' }).innerText()
@@ -140,7 +140,7 @@ test('confirms a registration in its original browser and recovers the saved dra
   await accessDialog(page).getByRole('button', { name: 'Подтвердить почту', exact: true }).click()
   await expect(library(page).getByText(email, { exact: true })).toBeVisible()
   const uid = await accountId(page, origin)
-  await library(page).getByRole('button', { name: 'Сохранить текущий урок как черновик', exact: true }).click()
+  await library(page).getByRole('button', { name: 'Сохранить текущий урок как черновик в аккаунте', exact: true }).click()
   await expect(library(page).getByRole('button', { name: 'Просмотреть черновик', exact: true })).toBeVisible()
 
   await library(page).getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
@@ -315,7 +315,7 @@ test('shared exit removes only account-derived copies and personal exit keeps th
 
     await openAccount(page)
     await library(page).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
-    await exit.getByRole('radio', { name: /^Личный компьютер/ }).check()
+    await exit.getByRole('radio', { name: /^Личное устройство/ }).check()
     await button('Выйти и оставить копии').click()
     await expect(exit.getByRole('alert')).toContainText('Не удалось оставить последние правки')
     await expect(button('Скачать файл урока')).toBeVisible()
@@ -335,13 +335,13 @@ test('shared exit removes only account-derived copies and personal exit keeps th
       await expect(library(nextTeacher).getByText(colleague, { exact: true })).toBeVisible()
       await openAccount(other)
       await expect(library(other).getByText(colleague, { exact: true })).toBeVisible()
-      await expect(library(other).getByRole('button', { name: 'Продолжить локальный черновик' })).toHaveCount(0)
+      await expect(library(other).getByRole('button', { name: 'Открыть черновик аккаунта на этом устройстве' })).toHaveCount(0)
       await library(other).getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
       await expect(await openNotebook(other)).toHaveValue(guestNote)
 
       await library(nextTeacher).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
       const nextExit = nextTeacher.getByRole('dialog', signOutTitle)
-      await nextExit.getByRole('radio', { name: /^Личный компьютер/ }).check()
+      await nextExit.getByRole('radio', { name: /^Личное устройство/ }).check()
       await nextExit.getByRole('button', { name: 'Выйти и оставить копии' }).click()
       await expect(nextExit).toBeHidden()
     } finally { await nextTeacher.close() }
@@ -367,7 +367,7 @@ test('shared exit removes only account-derived copies and personal exit keeps th
     await signIn(page, email, password)
     await openAccount(other)
     await expect(library(other).getByText(email, { exact: true })).toBeVisible()
-    await expect(library(other).getByRole('button', { name: 'Продолжить локальный черновик' })).toHaveCount(0)
+    await expect(library(other).getByRole('button', { name: 'Открыть черновик аккаунта на этом устройстве' })).toHaveCount(0)
     await library(other).getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
     await expect(await openNotebook(other)).toHaveValue(guestNote)
   } finally { await other.close() }
@@ -389,7 +389,7 @@ test('keeps an interrupted save through registration, email correction and confi
   await expect(email).toHaveValue(wrongEmail)
   await email.fill(correctedEmail)
   await access.getByLabel('Пароль', { exact: true }).fill(password)
-  await access.getByRole('button', { name: 'Отправить письмо', exact: true }).click()
+  await access.getByRole('button', { name: 'Отправить ссылку для подтверждения', exact: true }).click()
   await expect(access.getByText(correctedEmail, { exact: true })).toBeVisible()
   await expect(access.getByText(wrongEmail, { exact: true })).toBeHidden()
   await expectSignedOut(page, origin)
@@ -470,7 +470,7 @@ test('preserves the legacy subject while a verified teacher changes the shared p
   await current.fill(makeTestPassword())
   await next.fill(nextPassword)
   await save.click()
-  await expect(library(page).getByRole('alert')).toHaveText('Текущий пароль не совпал.')
+  await expect(library(page).getByRole('alert')).toHaveText('Текущий пароль введён неверно.')
   await current.fill(legacyPassword)
   await next.fill(nextPassword)
   await save.click()
@@ -531,7 +531,7 @@ test.describe('provider return', () => {
     const outcomes = [
       { query: { code: 'approved' }, alert: undefined },
       { query: { error: 'access_denied' }, alert: 'Вход отменён. Вы можете выбрать другой способ входа.' },
-      { query: { code: 'refused' }, alert: 'Не удалось войти через сервис. Попробуйте ещё раз.' },
+      { query: { code: 'refused' }, alert: 'Не удалось завершить вход. Попробуйте ещё раз или войдите по почте и паролю.' },
     ] as const
     for (const { query, alert } of outcomes) {
       const context = await browser.newContext()
@@ -609,7 +609,7 @@ test.describe('English account access', () => {
     const registration = access('Create an account')
     await registration.getByLabel('Email', { exact: true }).fill(email)
     await registration.getByLabel('Password', { exact: true }).fill(password)
-    await registration.getByRole('button', { name: 'Send email' }).click()
+    await registration.getByRole('button', { name: 'Send confirmation link' }).click()
     await expect(access('Check your email').getByText(email, { exact: true })).toBeVisible()
 
     const confirmation = takeLink(email, '/motion/', 'confirm', /Motion: confirm your email address/)

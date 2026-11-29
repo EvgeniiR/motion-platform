@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { displayBuiltinTitle } from '../src/content/builtinLocale'
 import { catalog } from '../src/content/catalog'
 import { generatedStatementNodes } from '../src/content/statement'
 import { q } from '../src/domain/rational'
@@ -23,7 +24,7 @@ async function seed(page: Page, document: LessonDocument, path = '/motion/') {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(document))
   }, { key: DRAFT_STORAGE_KEY, document })
   await page.goto(path)
-  await expect(page.getByRole('heading', { name: document.lesson.title, exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: displayBuiltinTitle(document.lesson.id, document.lesson.title), exact: true })).toBeVisible()
 }
 
 function draft(page: Page): Promise<LessonDocument> {
@@ -121,7 +122,7 @@ test('a linked condition yields an exact fresh answer and the previous lesson ca
 
   await addTeacherNumbers(dialog, /Координата отметки М/, '25/7')
   await expect(button(dialog, 'Добавить в набор')).toBeEnabled()
-  await expect(dialog.getByText(/Запись точного ответа отличается по сложности/)).toBeVisible()
+  await expect(dialog.getByText(/Точный ответ отличается от исходного по форме записи или сложности/)).toBeVisible()
   await capture(page, 'teacher-numbers-exact-1440')
   await button(dialog, 'Добавить в набор').click()
   await expect(rows(dialog)).toHaveCount(5)
@@ -181,7 +182,7 @@ test('a linked condition yields an exact fresh answer and the previous lesson ca
   const restored = await variants(page, 5)
   await expect(restored).not.toContainText(/375\s*\/\s*7/)
 
-  await button(restored, 'Изменить исходные данные').click()
+  await button(restored, 'Изменить данные исходной задачи').click()
   const settings = page.getByRole('dialog', { name: 'Настроить сцену' })
   await button(settings, 'Величины').click()
   await settings.getByRole('combobox', { name: 'Выбранная величина' }).selectOption('marker-m')
@@ -278,10 +279,10 @@ test('replacement remembers excluded values and a private set round-trips throug
   await button(dialog, 'Отменить изменение набора').click()
   await expect(rows(dialog)).toHaveCount(4)
   expect((await draft(page)).classVariants).toEqual(replacement)
-  await dialog.getByText('Исключено из автоподбора (1)', { exact: true }).click()
+  await dialog.getByText('Убранные варианты (1)', { exact: true }).click()
   await button(dialog, 'Вернуть в подбор').click()
   await expect.poll(async () => (await draft(page)).classVariants!.excluded).toEqual([])
-  await expect(dialog.getByText('Эти числа снова участвуют в автоподборе.')).toBeVisible()
+  await expect(dialog.getByText('Эти числа снова можно использовать при подборе вариантов.')).toBeVisible()
   await button(dialog, 'Отменить изменение набора').click()
   expect((await draft(page)).classVariants).toEqual(replacement)
   await closeVariants(dialog)
@@ -334,7 +335,7 @@ test('student and teacher print modes share checked graph material and keep answ
   await button(dialog, 'Добавить в набор').click()
   await expect(rows(dialog)).toHaveCount(5)
   await button(dialog, 'Настроить печать').click()
-  const preview = dialog.getByRole('region', { name: 'Предварительный просмотр листов A4' })
+  const preview = dialog.getByRole('region', { name: 'Предпросмотр печати на A4' })
   await expect(preview).toBeVisible()
   const ink = await preview.locator('.variant-page').first().evaluate(page => getComputedStyle(page).color)
   const cards = preview.locator('.variant-card')
@@ -388,8 +389,8 @@ test('student and teacher print modes share checked graph material and keep answ
   await capture(page, 'print-expanded-settings-390')
   await controls.click()
   await preview.getByLabel('Масштаб просмотра').selectOption('actual')
-  const paperViewport = preview.getByRole('group', { name: 'Прокрутка листов A4' })
-  await expect(paperViewport).toHaveAccessibleDescription('Прокрутите лист в стороны, чтобы увидеть его края.')
+  const paperViewport = preview.getByRole('group', { name: 'Листы A4' })
+  await expect(paperViewport).toHaveAccessibleDescription('Прокрутите влево или вправо, чтобы увидеть лист целиком.')
   await capture(page, 'print-actual-size-390')
   await paperViewport.focus()
   await paperViewport.press('ArrowRight')
@@ -402,7 +403,7 @@ test('student and teacher print modes share checked graph material and keep answ
   await expect(preview.locator('.variant-page')).toHaveCount(1)
   await expect(preview.locator('.variant-answer-key')).toContainText(answer)
   await expect(preview.locator('.variant-answer-key')).not.toContainText('≈')
-  await dialog.getByLabel('Приближения в ключе ответов').check()
+  await dialog.getByLabel('Приближённые значения в ответах').check()
   await expect(preview.locator('.variant-answer-key')).toContainText(answer)
   await expect(preview.locator('.variant-answer-key')).toContainText(/≈\s*9,429\s*км/)
   await controls.click()
@@ -438,9 +439,9 @@ test('a bounded set reports a shortfall and repeats only its checked cards when 
   expect(set.variants.map(row => row.values['parameter:marker-m']).sort()).toEqual(['5', '7'])
   expect(set.repeat).toBe(false)
   await button(dialog, 'Настроить печать').click()
-  const preview = dialog.getByRole('region', { name: 'Предварительный просмотр листов A4' })
+  const preview = dialog.getByRole('region', { name: 'Предпросмотр печати на A4' })
   await expect(preview.locator('.variant-card')).toHaveCount(2)
-  await dialog.getByLabel(/повторными карточками/).check()
+  await dialog.getByLabel(/Добавить копии карточек/).check()
   await expect(preview.locator('.variant-card')).toHaveCount(4)
   expect(await preview.locator('.variant-card').evaluateAll(cards => cards.map(card => card.getAttribute('data-variant'))))
     .toEqual(['1', '2', '1', '2'])
@@ -462,7 +463,7 @@ test('an authored lesson with disconnected wording explains why it cannot genera
     statementOverride: 'Катер проходит 9 км до пристани, разворачивается и плывёт обратно. Где катер через 55 минут?',
   })
   const dialog = await variants(page)
-  await expect(dialog.getByRole('status').filter({ hasText: /Числа в текстовом условии не связаны/ })).toBeVisible({ timeout: 20_000 })
+  await expect(dialog.getByRole('status').filter({ hasText: /Числа в вашем условии не связаны/ })).toBeVisible({ timeout: 20_000 })
   await expect(button(dialog, 'Печать')).toBeDisabled()
   expect((await draft(page)).classVariants).toBeUndefined()
   await capture(page, 'unsupported-authored-condition-1440')
@@ -485,7 +486,7 @@ test('contradictory linked wording requires an explicit switch to scene cards an
   await expect(statement).toContainText(/Первый велосипедист[^.]+18\s*км\/ч/)
   await expect(statement).toContainText(/Второй велосипедист[^.]+12\s*км\/ч/)
   const dialog = await variants(page)
-  await expect(dialog.getByText('Подбор недоступен', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(dialog.getByText('Не удалось подобрать варианты', { exact: true })).toBeVisible({ timeout: 20_000 })
   await expect(button(dialog, 'Печать')).toBeDisabled()
   await expect(rows(dialog)).toHaveCount(0)
   expect((await draft(page)).classVariants).toBeUndefined()
@@ -524,7 +525,7 @@ test('zero eligible cards stay unavailable for print and invalid teacher numbers
   }
   await seed(page, { version: 2, lesson, notes: [] })
   const dialog = await variants(page)
-  await expect(dialog.getByRole('status').filter({ hasText: /не найдено новых карточек/i })).toBeVisible({ timeout: 20_000 })
+  await expect(dialog.getByRole('status').filter({ hasText: /не нашёл новых карточек/i })).toBeVisible({ timeout: 20_000 })
   await expect(button(dialog, 'Печать')).toBeDisabled()
   await expect(rows(dialog)).toHaveCount(0)
   await addTeacherNumbers(dialog, /Координата отметки М/, '-1')
@@ -568,7 +569,7 @@ test('a production account keeps the private set while both kinds of public copy
 
     const library = await accountLibrary(page)
     const saveDraft = responseFor(page, 'PUT', /\/motion\/api\/draft$/)
-    await button(library, 'Сохранить текущий урок как черновик').click()
+    await button(library, 'Сохранить текущий урок как черновик в аккаунте').click()
     expect((await saveDraft).ok()).toBe(true)
     await expect(button(library, 'Просмотреть черновик')).toBeVisible()
     const title = 'Подготовка к уроку на круге'
@@ -588,7 +589,7 @@ test('a production account keeps the private set while both kinds of public copy
     const savedResponse = responseFor(reader, 'GET', /\/motion\/api\/lessons\/[^/]+$/)
     await button(remote, 'Просмотреть урок «' + title + '»').click()
     expect((await (await savedResponse).json()).document.classVariants).toEqual(set)
-    await button(remote, 'Открыть в редакторе на этом устройстве').click()
+    await button(remote, 'Открыть на этом устройстве').click()
     await expect(reader.getByRole('heading', { name: title, exact: true })).toBeVisible()
     const accountCopies = await reader.evaluate(({uid, key}) => {
       const prefix = 'mathplatform.motion.account-device.' + uid + '.'
@@ -607,8 +608,8 @@ test('a production account keeps the private set while both kinds of public copy
       await button(library, mode.action).click()
       const publish = library.getByRole('region', { name: mode.region })
       // The source deliberately leaves absolute rider speed unknown. Sharing still requires a public illustration value.
-      await publish.getByRole('textbox', { name: /Публичное значение/ }).fill('42')
-      await publish.getByRole('checkbox', { name: 'Подтверждаю содержание публичной копии' }).check()
+      await publish.getByRole('textbox', { name: /Пробное значение для/ }).fill('42')
+      await publish.getByRole('checkbox', { name: 'Подтверждаю, что эти материалы можно включить в копию' }).check()
       const post = responseFor(page, 'POST', new RegExp('/motion/api/' + mode.collection + '$'))
       await button(publish, mode.submit).click()
       const posted = await post
@@ -659,7 +660,7 @@ test('a Russian set opens in English with a separate teacher key and the origina
   await expect(rows(en)).toHaveCount(5)
   await button(en, 'Set up printing').click()
   await en.getByRole('combobox', {name:'Print', exact:true}).selectOption('both')
-  await en.getByLabel('Show approximations in the answer key').check()
+  await en.getByLabel('Include approximate answers').check()
   const paper = printRoot(page)
   const cards = paper.locator('.variant-page-cards')
   await expect(cards.first()).toContainText(lesson.title)

@@ -7,7 +7,7 @@ test('save feedback leaves the lesson title and the workspace in place', async (
   const title = header.getByRole('heading', { level: 1 })
   const feedback = page.locator('.wb-message')
   const scene = page.locator('.wb-stage')
-  await expect(title).toHaveText('Погоня велосипедистов')
+  await expect(title).toHaveText('Велосипедисты едут вдогонку')
   await expect(header.getByText('Математическая модель')).toHaveCount(0)
   await expect(feedback).toHaveRole('status')
   await expect(feedback).toBeEmpty()
@@ -18,8 +18,8 @@ test('save feedback leaves the lesson title and the workspace in place', async (
   const save = page.getByRole('dialog', { name: 'Сохранить урок' })
   await save.getByRole('button', { name: 'Сохранить версию', exact: true }).click()
   await expect(save).toBeHidden()
-  await expect(feedback).toHaveText('Версия добавлена в библиотеку на устройстве')
-  await expect(title).toHaveText('Погоня велосипедистов')
+  await expect(feedback).toHaveText('Версия сохранена на устройстве')
+  await expect(title).toHaveText('Велосипедисты едут вдогонку')
   expect((await title.boundingBox())?.y).toBe(titleTop)
   expect((await scene.boundingBox())?.y).toBe(sceneTop)
 })
@@ -32,7 +32,7 @@ test('the default English version name preserves built-in wording in storage', a
   const confirm = save.getByRole('button', { name: 'Save version' })
 
   await openSave.click()
-  await expect(name).toHaveValue('Cyclist pursuit')
+  await expect(name).toHaveValue('When does the second cyclist catch up?')
   await confirm.click()
   await expect(save).toBeHidden()
 

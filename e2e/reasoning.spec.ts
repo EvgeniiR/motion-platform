@@ -21,7 +21,7 @@ async function capture(page: Page, subject: Locator, name: string) {
 test.use({ viewport: { width: 1440, height: 900 } })
 
 test('an edited work equality changes the positive solution independently of the illustration', async ({ page }) => {
-  await openBuiltIn(page, 'Время самостоятельной работы')
+  await openBuiltIn(page, 'За сколько времени Алексей выполнит заказ один?')
   const scene = page.getByTestId('scene-view')
   const answer = page.getByTestId('solver-answer')
   const namedDuration = page.getByRole('region', { name: 'Величины задачи' })
@@ -47,8 +47,8 @@ test('an edited work equality changes the positive solution independently of the
   const editor = page.getByRole('dialog')
   await editor.getByRole('button', { name: 'Равенства', exact: true }).click()
   const right = editor.getByRole('group', { name: 'Правая часть', exact: true })
-  await right.getByRole('button', { name: 'Источник · Правая часть', exact: true }).click()
-  await right.getByRole('combobox', { name: 'Источник · Правая часть', exact: true }).selectOption('formula')
+  await right.getByRole('button', { name: 'Как задано поле «Правая часть»', exact: true }).click()
+  await right.getByRole('combobox', { name: 'Как задано поле «Правая часть»', exact: true }).selectOption('formula')
   await right.getByRole('combobox', { name: 'Действие', exact: true }).selectOption('mul')
   await right.getByRole('textbox', { name: 'Второе значение', exact: true }).fill('7/10')
   await capture(page, right, 'inverse-edited-equality')
@@ -67,14 +67,14 @@ test('an edited work equality changes the positive solution independently of the
   await page.getByRole('button', { name: 'Настроить сцену', exact: true }).click()
   await editor.getByRole('button', { name: 'Величины', exact: true }).click()
   await editor.getByRole('combobox', { name: 'Выбранная величина' }).selectOption('solo-time')
-  await expect(editor.getByTestId('parameter-solo-time').getByRole('textbox', { name: 'Пробное значение для сцены' })).toHaveValue('10')
+  await expect(editor.getByTestId('parameter-solo-time').getByRole('textbox', { name: 'Пробное значение' })).toHaveValue('10')
 })
 
 test.describe('touch proof controls', () => {
   test.use({ hasTouch: true })
 
   test('the tank derivation exposes table and graph only on request', async ({ page }) => {
-    await openBuiltIn(page, 'Наполнение бака')
+    await openBuiltIn(page, 'Наполнение бака с открытым сливом')
     await page.getByRole('button', { name: 'Решение', exact: true }).click()
     const analysis = page.locator('section.wb-analysis')
     const table = page.getByRole('table', { name: 'Табличное решение' })

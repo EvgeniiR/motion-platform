@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { displayBuiltinTitle } from '../src/content/builtinLocale';
 import { catalog } from '../src/content/catalog';
 import { DRAFT_BACKUP_PREFIX, DRAFT_STORAGE_KEY } from '../src/library/storage';
 
@@ -37,7 +38,7 @@ test('downloads a future draft from the board and its library backup after conti
 
   await recovery.getByRole('button', { name: continueName }).press('Enter');
   await expect(recovery).toHaveCount(0);
-  const heading = page.getByRole('heading', { name: catalog[0].title, exact: true });
+  const heading = page.getByRole('heading', { name: displayBuiltinTitle(catalog[0].id, catalog[0].title), exact: true });
   await expect(heading).toBeFocused();
   await expect(page.getByText('Черновик сохранён на устройстве', { exact: true })).toBeVisible();
   expect(JSON.parse((await readActiveDraft(page))!).lesson.id).toBe(catalog[0].id);
@@ -48,7 +49,7 @@ test('downloads a future draft from the board and its library backup after conti
   await page.getByRole('button', { name: 'Библиотека', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
   await library.getByRole('button', { name: 'Мои задачи', exact: true }).click();
-  const backups = library.getByRole('region', { name: 'Копии непрочитанных черновиков' });
+  const backups = library.getByRole('region', { name: 'Копии черновиков, которые не удалось открыть' });
   await expect(backups).toBeVisible();
   const pendingBackup = page.waitForEvent('download');
   await backups.getByRole('button', { name: downloadName }).click();

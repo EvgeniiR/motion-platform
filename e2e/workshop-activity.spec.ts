@@ -19,7 +19,7 @@ test('the workbench follows the first start, a pause and negative production at 
   await ruler.getByRole('button',{name:'Настройки времени'}).click()
   for (const [time,phase,caption] of [
     ['119,99','waiting','Ждёт начала'], ['120','adding','Работает'],
-    ['130','paused','Не работает'], ['140','removing','Уменьшает объём'],
+    ['130','paused','Не работает'], ['140','removing','Объём работы уменьшается'],
   ]) {
     await ruler.getByRole('textbox',{name:'Точное время, мин'}).fill(time)
     await ruler.getByRole('button',{name:'Перейти',exact:true}).click()
