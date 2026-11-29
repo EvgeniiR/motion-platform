@@ -50,6 +50,11 @@ export function DisplayPreferencesButton({className}: {className?: string}) {
   }, [open])
 
   function selectLanguage(locale: AppLocale) {
+    if (locale === appLocale()) {
+      changeLocale(locale)
+      setIssue('')
+      return
+    }
     const reason = pendingEdits ? tr(
       'Примените или отмените текущие правки, затем смените язык.',
       'Apply or discard the current edits before switching languages.',
@@ -67,7 +72,9 @@ export function DisplayPreferencesButton({className}: {className?: string}) {
           <legend>{tr('Язык', 'Language')}</legend>
           <div className="display-choices">
             {languages.map(([value,label]) => <label lang={value} key={value}>
-              <input type="radio" name={id + '-language'} checked={appLocale() === value} onChange={() => selectLanguage(value)}/>
+              <input type="radio" name={id + '-language'} checked={appLocale() === value}
+                onChange={() => selectLanguage(value)}
+                onClick={() => { if (appLocale() === value) selectLanguage(value) }}/>
               {label}
             </label>)}
           </div>
