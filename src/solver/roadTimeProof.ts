@@ -97,6 +97,13 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
             }
             legs.push(whole,first)
             meaning = tr('Для каждой поездки делим расстояние {{0}} {{1}} на скорость. Разница между временем в пути при двух скоростях равна {{2}} {{3}}.', 'Divide the {{0}} {{1}} route by each speed. The two driving times differ by {{2}} {{3}}.',f(whole.d),lengthUnit,f(delay),timeUnit)
+            const includesStop = scene.actors.some(actor => actor.stages.some((s,i) => {
+              if (i === 0 || s.start.kind !== 'afterPrevious') return false
+              const previous = read(actor.stages[i-1].rate,target.unit)
+              return !previous.terms.size && previous.constant.cmp(0) === 0 && read(s.start.minutes,'min').exact().cmp(delay.mul(unitConversion(time,'min')!)) === 0
+            }))
+            if (includesStop) meaning = tr('Делим длину дороги {{0}} {{1}} на скорость в каждом направлении. Обе поездки заняли одинаковое время, поэтому выигрыш во времени движения равен длительности остановки во время более быстрой поездки: {{2}} {{3}}.',
+              'Divide the {{0}} {{1}} route by each speed. The total journey times are equal, so the moving time saved on the faster trip equals the {{2}} {{3}} stop.',f(whole.d),lengthUnit,f(delay),timeUnit)
             equation = whole.text+' = '+first.text+' + '+f(delay)
           } else {
             const second = leg(other)

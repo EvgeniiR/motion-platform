@@ -41,6 +41,7 @@ function append(rows: RouteEvidence['rows'], time: Rational, value: Rational, ca
 
 function evidence(problem: Problem, quantity: RouteEvidence['quantity'], name: string, target?: Rational, pair?: ParticipantPair): RouteEvidence {
   return {kind:'route', quantity, name, unit:unitName(problem.scene.unit), rows:[],
+    ...(problem.scene.environment === 'road' && {construction:[]}),
     ...(pair && {participants:{firstId:pair.firstId, secondId:pair.secondId}}),
     ...(target === undefined ? {} : {target:target.toString()})}
 }
@@ -81,6 +82,15 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
     const event = next && proof.starts.get(next.id)
     const timedByTravel = average && event?.reason && event.time.cmp(end) === 0 && (next.start.kind === 'reaches' || next.start.kind === 'distance')
     if (timedByTravel) steps.push(event.reason!)
+    if (figure.construction) {
+      const perMinute = speed.abs().div(proof.period)
+      const conversion = proof.period.cmp(1) === 0 ? '' : tr(' Скорость {{0}} {{1}} соответствует {{2}} {{3}}/мин.', ' A speed of {{0}} {{1}} gives {{2}} {{3}}/min.',format(speed.abs()),unitName(sceneUnits(problem.scene).rate),format(perMinute),unit)
+      const segment = speed.cmp(0) === 0
+        ? tr('От {{0}} до {{1}} мин остановка: путь остаётся {{2}} {{3}}.', 'From {{0}} to {{1}} min the traveller is stationary. The distance stays at {{2}} {{3}}.',format(start),format(end),format(total),unit)
+        : tr('На участке {{0}}–{{1}} мин начинаем с {{2}} {{3}}.{{4}} За {{5}} мин получаем {{2}} + {{6}} × {{5}} = {{7}} {{3}}.',
+          'The {{0}}–{{1}} min leg starts at {{2}} {{3}} of distance travelled.{{4}} Over {{5}} min the distance rises to {{2}} + {{6}} × {{5}} = {{7}} {{3}}.',format(start),format(end),format(previous),unit,conversion,format(elapsed),format(perMinute),format(total))
+      figure.construction.push((timedByTravel ? event.reason!.body+' ' : '')+segment)
+    }
     // The preceding arrival calculation already gives this entire leg's distance and time.
     // A partial observation window or a different actor's trigger still needs a distance calculation.
     const fullLeg = timedByTravel && 'actorId' in next.start && next.start.actorId === motion.actor.id && start.cmp(interval.start) === 0
@@ -114,6 +124,8 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
       body:tr('Время поездки с учётом остановок равно {{0}}. Весь путь равен {{1}} {{2}}. Средняя скорость v = S / t = {{3}} = {{4}}.',
         'The journey takes {{0}}, including stops. The total distance is {{1}} {{2}}. The average speed is v = S / t = {{3}} = {{4}}.',
         duration, format(total), unit, divisionText(total, elapsed), answer)})
+    figure.construction?.push(tr('Между первой и последней точками пройдено {{0}} {{1}} за {{2}}. Средняя скорость равна {{3}} = {{4}}.',
+      'Between the first and last points the traveller covered {{0}} {{1}} in {{2}}. The average speed is {{3}} = {{4}}.',format(total),unit,duration,divisionText(total,elapsed),answer))
     return {status:'solved', answerKey:speed.toString(), answer, steps, moment, evidence:figure}
   }
   return {status:'solved', answerKey:total.toString(), answer:format(total) + ' ' + unit, steps, moment, evidence:figure}
@@ -171,6 +183,19 @@ function appendLeg(figure: RouteEvidence, start: Rational, end: Rational, offset
   append(figure.rows, end, figure.quantity === 'separation' ? final.abs() : final, caption)
 }
 
+function relativeSegment(problem:Problem, figure:RouteEvidence, start:Rational, signed:Rational, rate:Rational, expression:string, period:Rational) {
+  if (!figure.construction) return
+  const slope = rate.div(period), f = (v:Rational) => format(v).replace(/^-/, '−')
+  const scale = period.cmp(1) === 0 ? '' : tr(' Это {{0}} {{1}}/мин.', ' This is {{0}} {{1}}/min.',f(slope),figure.unit)
+  const base = start.cmp(0) === 0 ? 't' : '(t − '+f(start)+')'
+  const variable = (slope.abs().cmp(1) === 0 ? '' : f(slope.abs())+' × ')+base
+  const line = slope.cmp(0) === 0 ? f(signed) : signed.cmp(0) === 0 ? (slope.cmp(0) < 0 ? '−' : '')+variable : f(signed)+(slope.cmp(0) < 0 ? ' − ' : ' + ')+variable
+  const ordinate = figure.quantity === 'separation' ? '|'+line+'|' : line
+  const displayed = expression === f(rate) ? expression : expression+' = '+f(rate)
+  figure.construction.push(tr('В {{0}} мин разность координат равна {{1}} {{2}}. Её изменение задаёт скорость {{3}} {{4}}.{{5}} На этом участке при t в минутах имеем y = {{6}}.',
+    'At {{0}} min the signed position difference is {{1}} {{2}}. Its rate of change is {{3}} {{4}}.{{5}} On this leg, with t in minutes, y = {{6}}.',f(start),f(signed),figure.unit,displayed,unitName(sceneUnits(problem.scene).rate),scale,ordinate))
+}
+
 function separationAt(problem: Problem, proof: Premises, question: Separation): Solution {
   const time = timeGiven(problem, question.minutes)
   const route = relativeRoute(problem, question)
@@ -185,6 +210,7 @@ function separationAt(problem: Problem, proof: Premises, question: Separation): 
     const elapsed = end.sub(interval.start)
     const signed = initial.plus(rate.times(elapsed.div(proof.period)))
     if (!initial.terms.size && (!rate.terms.size || elapsed.cmp(0) === 0)) {
+      if (!rate.terms.size) relativeSegment(problem,figure,interval.start,initial.constant,rate.constant,rateExpression,proof.period)
       append(figure.rows, interval.start, initial.constant.abs(), tr('Начало этапа', 'Start of stage'))
       appendLeg(figure, interval.start, end, initial.constant, rate.constant.div(proof.period), end.cmp(time) === 0 ? caption : tr('Смена этапа', 'Stage change'))
     } else completeFigure = false
@@ -198,6 +224,7 @@ function separationAt(problem: Problem, proof: Premises, question: Separation): 
     steps.push(step)
     if (end.cmp(time) !== 0) continue
     const value = signed.exact()
+    figure.construction?.push(tr('Подставляем время {{0}} мин в формулу этого участка. Расстояние равно {{1}} {{2}}.', 'Substitute {{0}} min into the formula for this leg. The separation is {{1}} {{2}}.',format(time),format(value.abs()),unit))
     step.body += tr(' Расстояние равно |{{0}}| = {{1}} {{2}}.',
       ' The distance is |{{0}}| = {{1}} {{2}}.',
       format(value), format(value.abs()), unit)
@@ -220,6 +247,18 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
   const event = arrival ? tr('Прибытие', 'Arrival') : tr('Расстояние {{0}}', 'Separation of {{0}}', measure)
   const destination = arrival ? problem.scene.landmarks.find(mark => mark.id === question.markId)?.label : undefined
   const figure = evidence(problem, route.quantity, route.name, target, arrival ? undefined : question)
+  if (figure.construction) {
+    if (arrival && after.cmp(0) === 0) {
+      const mark = problem.scene.landmarks.find(m => m.id === question.markId)!
+      const actor = problem.scene.actors.find(a => a.id === question.actorId)!
+      const read = reader(problem), origin = read(actor.initial,problem.scene.unit), coordinate = read(mark.at,problem.scene.unit)
+      if (!origin.terms.size && !coordinate.terms.size) figure.construction.push(tr('В начале положение относительно отметки равно {{0}} − ({{1}}) = {{2}} {{3}}. Прибытию соответствует уровень y = 0.',
+        'Initially the position relative to the landmark is {{0}} − ({{1}}) = {{2}} {{3}}. An arrival occurs when the line reaches y = 0 after being away from that level.',format(origin.constant),format(coordinate.constant),format(origin.constant.sub(coordinate.constant)),figure.unit))
+    } else if (!arrival && typeof question.separation === 'object' && 'param' in question.separation) {
+      const id = question.separation.param, stated = problem.parameters.find(p => p.id === id)
+      if (stated?.value && unitConversion(stated.unit,problem.scene.unit)?.cmp(1) !== 0) figure.construction.push(tr('Переводим заданное расстояние в единицу измерения графика и таблицы: {{0}} {{1}} = {{2}} {{3}}.', 'Convert the required separation into the unit used here: {{0}} {{1}} = {{2}} {{3}}.',format(stated.value),unitName(stated.unit),format(target),figure.unit))
+    }
+  }
   const steps: Step[] = []
   const levels = target.cmp(0) === 0 ? [q(0)] : [target.mul(-1), target]
   let count = 0
@@ -230,7 +269,17 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
     const offset = initial.plus(rate.times(start.sub(interval.start).div(proof.period))).exact()
     const speed = rate.exact()
     const perMinute = speed.div(proof.period)
-    const definition = !steps.length ? route.definition + ' ' : ''
+    let conversion = ''
+    if (arrival && problem.scene.environment === 'road') {
+      const motion = participant(interval,question.actorId), command = motion.actor.stages[motion.next-1]?.rate
+      if (command && typeof command === 'object' && 'param' in command) {
+        const given = problem.parameters.find(p => p.id === command.param), unit = sceneUnits(problem.scene).rate
+        if (given?.value && unitConversion(given.unit,unit)?.cmp(1) !== 0) conversion = format(given.value)+' '+unitName(given.unit)+' = '+format(speed)+' '+unitName(unit)+'. '
+      }
+    }
+    if (conversion) figure.construction?.push(conversion.trim())
+    relativeSegment(problem,figure,start,offset,speed,rateExpression,proof.period)
+    const definition = (!steps.length ? route.definition + ' ' : '') + conversion
     const equation = tr('В {{0}} мин разность координат равна {{1}} {{2}}. {{3}} равна {{4}}{{5}} {{6}}.',
       'At {{0}} min, the difference in position is {{1}} {{2}}. {{3}} is {{4}}{{5}} {{6}}.',
       format(start), format(offset), figure.unit, (arrival ? tr('Скорость по оси координат', 'The velocity along the axis') : tr('Разность скоростей по оси координат', 'The difference in velocity along the axis')), rateExpression, (arrival ? '' : ' = ' + signedValue(rate, problem)), unitName(sceneUnits(problem.scene).rate))
@@ -257,6 +306,12 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
         const moment = arrival ? momentAt(time, caption, question.markId) : separationMoment(time, caption, question, level)
         appendLeg(figure, previous, time, previousOffset, perMinute, caption)
         const wait = time.sub(start)
+        if (figure.construction) {
+          const toLevel = level.sub(offset).abs(), division = divisionText(toLevel,perMinute.abs())
+          const clock = start.cmp(0) === 0 ? '' : tr(' По часам {{0}} + {{1}} = {{2}} мин.', ' On the time axis this is {{0}} + {{1}} = {{2}} min.',format(start),format(wait),format(time))
+          figure.construction.push(tr('До уровня {{0}} {{1}} остаётся изменение на {{2}} {{1}}. Момент № {{3}} наступает через {{4}} = {{5}} мин от начала участка.',
+            'To reach level {{0}} {{1}}, the signed difference must change by {{2}} {{1}}. Event {{3}} occurs {{4}} = {{5}} min after this leg starts.',format(target),figure.unit,format(toLevel),count,division,format(wait))+clock)
+        }
         step.body += tr(' {{0}} через {{1}}{{2}} = {{3}} мин.{{4}}',
           ' {{0}} occurs after {{1}}{{2}} = {{3}} min.{{4}}',
           caption, timeToLevelText(level, offset, speed), (proof.period.cmp(1) === 0 ? '' : ' × 60'), format(wait), (start.cmp(0) === 0 ? '' : tr(' От начала отсчёта {{0}} + {{1}} = {{2}} мин.',

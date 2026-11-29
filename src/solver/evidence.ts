@@ -94,6 +94,8 @@ export interface TrainEvidence {
 }
 
 export interface RouteEvidence {
+  /** Numerical construction of the rows and segments from the stage premises, with the final reading. */
+  construction?: string[]
   kind: 'route'
   quantity: 'position' | 'landmarkOffset' | 'path' | 'separation' | 'averageSpeed'
   participants?: ParticipantPair

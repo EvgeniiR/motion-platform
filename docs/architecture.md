@@ -243,6 +243,9 @@ For two constant-speed trips the classroom proof interprets the distance-over-sp
 the original equality. Stops and late departures reduce the available moving time. Multi-contact
 proofs match the observed simultaneous events before comparing the legs or the head starts.
 The requested parameter, its physical domain and its exact answer stay attached to the lesson.
+For road distance, average-speed and landmark questions, verified route evidence also carries
+the stage-rate calculations used to construct the plotted segments and table rows. The reader
+shows the level crossing or the endpoint secant calculation in the units requested.
 
 ### Full-lap overtakes before the race finishes
 

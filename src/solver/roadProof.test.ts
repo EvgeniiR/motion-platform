@@ -59,4 +59,16 @@ describe('road proofs from the disclosed journey',() => {
       expect(solution.steps[2].body).toContain('36 ÷ (2/3) = 54 km/h')
     } finally { setAppLocale('ru') }
   })
+
+  it('constructs the target crossing and average secant from the stage rates',() => {
+    const separation = solve(copy('road-walking-gap')).evidence
+    expect(separation?.kind).toBe('route')
+    if (separation?.kind !== 'route') throw new Error('Expected the route graph')
+    expect(separation.construction?.join(' ')).toContain('(v + 2,25) − v = 2,25 км/ч')
+    expect(separation.construction?.join(' ')).toContain('0,45 ÷ (3/80) = 12 мин')
+    const average = solve(copy('ege-road-average-time-03')).evidence
+    if (average?.kind !== 'route') throw new Error('Expected the route graph')
+    expect(average.construction?.join(' ')).toContain('0 + 0,6 × 20 = 12 км')
+    expect(average.construction?.at(-1)).toContain('93 ÷ (5/3) = 55,8 км/ч')
+  })
 })

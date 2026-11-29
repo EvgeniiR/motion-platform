@@ -127,6 +127,7 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
         : target !== undefined ? tr('Ищем точки на уровне {{0}} {{1}} после указанного в вопросе момента и считаем их по порядку.',
           'Find the points at {{0}} {{1}} after the time stated in the question and count them in order.', n(target), unit)
         : tr('На каждом отрезке величина меняется равномерно. От заданного времени поднимаемся до графика и читаем значение по вертикальной оси.', 'The quantity changes at a constant rate along each segment. At the given time, trace up to the line and read the value from the vertical axis.')}</p>}
+      {evidence.construction && <ol>{evidence.construction.map((line,i) => <li key={i}>{line}</li>)}</ol>}
       <p>{last.caption} · {reading}.</p></div>
   </div>
 }
