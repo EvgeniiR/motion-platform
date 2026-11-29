@@ -274,7 +274,7 @@ function singleRoute(lesson: Lesson, result: Solution, evidence: RouteEvidence, 
   const units = schemeUnits(lesson)
   const end = reader(project(lesson))(question.minutes,'min').exact()
   if (end.cmp(0)<=0) return
-  const coords = evidence.quantity === 'position' ? evidence : positionFigure(proof,actor.id,end,units.length,[])
+  const coords = evidence.quantity === 'position' ? evidence : positionFigure(proof,actor.id,end,units.length,[],lesson.scene)
   if (!coords || coords.rows.length < 2 || coords.rows.length > 5) return
   const panels: SchemePanel[] = [], steps: Step[] = []
   const paths: Rational[] = []

@@ -85,3 +85,16 @@ test('a tank proof offers its own methods and omits the route diagram', async ({
   await expect(methods.getByRole('button',{name:'Таблица',exact:true})).toBeVisible()
   await expect(methods.getByRole('button',{name:'По схеме',exact:true})).toHaveCount(0)
 })
+
+
+test('the paddling distance solution opens and shows its route diagram through the stop and return', async ({page}) => {
+  await page.goto('/motion/?lesson=lake-paddling-distance')
+  await page.getByRole('button',{name:'Открыть урок',exact:true}).click()
+  await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
+  const proof = page.getByRole('region',{name:'Автоматический разбор'})
+  await expect(proof.getByTestId('solver-answer')).toHaveText('13 км')
+  await proof.getByRole('button',{name:'По схеме',exact:true}).click()
+  const diagram = proof.getByRole('region',{name:'Решение по схеме'})
+  await expect(diagram.getByRole('figure')).toHaveCount(3)
+  await expect(proof.getByTestId('solver-answer')).toHaveText('13 км')
+})
