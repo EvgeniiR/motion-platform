@@ -13,6 +13,9 @@
 .mf-line-0 { stroke:var(--teal); }
 .mf-line-1 { stroke:var(--terra); stroke-dasharray:9 5; }
 .mf-knot { fill:var(--surface); stroke:var(--ink); stroke-width:1.3; }
+.mf-support circle { fill:var(--surface); stroke:var(--teal); stroke-width:2.3; }
+.mf-support-1 circle { stroke:var(--terra); }
+.mf-support text { fill:var(--ink); stroke:var(--surface); stroke-width:4px; paint-order:stroke; font-weight:650; }
 .mf-reading circle:first-child { fill:var(--surface); stroke:var(--ink); stroke-width:2.5; }
 .mf-reading circle:nth-child(2),.mf-reading text { fill:var(--ink); }
 .mf-reading text { font-weight:700; }
