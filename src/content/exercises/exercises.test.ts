@@ -1,11 +1,14 @@
 import {describe,expect,it} from 'vitest'
-import {exercises} from './index'
+import {exerciseById,exercises} from './index'
 import {createTaskSnapshot,openTaskCopy} from '../../sharing/snapshot'
 import {illustrationIssues} from '../../domain/illustration'
 import {compileScene} from '../../domain/simulation'
 import {solve} from '../../solver/solve'
 import {q} from '../../domain/rational'
 import {builtinDocument} from '../taskbookMetadata'
+import {displayDocument,documentForIndependentCopy} from '../builtinLocale'
+import {withAppLocale} from '../../i18n/locale'
+import {varyLesson} from '../../variants/sources'
 import {resolveStatement} from '../statementBindings'
 import {decodeLessonDocument} from '../../library/storage'
 
@@ -39,11 +42,48 @@ describe('local exercise collection', () => {
       expect(doc.lesson.scene.actors[0].stages.filter(s => s.graph)).toHaveLength(11)
     }
     const publicIllustrations = Object.fromEntries(doc.lesson.parameters.filter(p => !p.given).map(p => [p.id,p.value]))
-    const copy = openTaskCopy(createTaskSnapshot(doc,{publicIllustrations}))
+    const copy = openTaskCopy(createTaskSnapshot(documentForIndependentCopy(doc),{publicIllustrations}))
     expect(resolveStatement(copy).text).toBe(resolveStatement(doc).text)
     for (const p of copy.lesson.parameters) if (!p.given) p.value = '413'
     const result = solve(copy.lesson)
     expect(result.status,result.answer).toBe('solved')
     expect(q(result.answer.match(/-?\d+(?:[.,/]\d+)?/u)![0]).cmp(exercise.answer),result.answer).toBe(0)
   })
+  it.each(exercises.filter(exercise => exercise.derivation))('$id explains its givens in both languages and independent copies', exercise => {
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      const visible = documentForIndependentCopy(builtinDocument(exercise.lesson))
+      const publicIllustrations = Object.fromEntries(visible.lesson.parameters.filter(p => !p.given).map(p => [p.id,p.value]))
+      const copy = openTaskCopy(createTaskSnapshot(visible,{publicIllustrations}))
+      for (const p of copy.lesson.parameters) if (!p.given) p.value = '413'
+      const result = solve(copy.lesson)
+      expect(result).toMatchObject({status:'solved',answerKey:q(exercise.answer).toString()})
+      expect(result.steps.map(step => step.title)).toEqual(exercise.derivation!.steps.map(([titles]) =>
+        titles[locale === 'ru' ? 0 : 1]))
+      expect(result.steps.some(step => /\{\w+!?\}/u.test(step.body))).toBe(false)
+    })
+  })
+
+  it('explains a numeric apprentice variant from its current shares and times', () => {
+    const original = builtinDocument(exerciseById.get('exercise-apprentice')!.lesson)
+    withAppLocale('en', () => {
+      const visible = displayDocument(original)
+      expect(resolveStatement(visible).text).toContain('complete an order of that same size together')
+      const lesson = varyLesson(visible.lesson, {'parameter:ratio':'3'})
+      lesson.id = 'a-teachers-own-variant'
+      const result = solve(lesson)
+      expect(result).toMatchObject({status:'solved',answerKey:'21/2'})
+      expect(result.steps[0].body).toContain('3 ÷ 4 = 0.75')
+      expect(result.steps[1].body).toContain('13.5 h')
+      expect(result.steps[2].body).toContain('13.5 − 3 = 10.5 h')
+    })
+  })
+
+  it('keeps the ordinary proof after an equation edit even if the number stays the same', () => {
+    const lesson = structuredClone(exerciseById.get('exercise-cars-after-passing')!.lesson)
+    lesson.relations![0].right = '7.5'
+    const result = solve(lesson)
+    expect(result).toMatchObject({status:'solved',answerKey:'15/2'})
+    expect(result.steps.every(step => !step.methodKey?.startsWith('exercise-derivation'))).toBe(true)
+  })
+
 })

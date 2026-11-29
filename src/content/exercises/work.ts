@@ -465,6 +465,7 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
           time: ["delay+together", "h"],
         },
         answer: "time",
+        positive: ["soloRemainder"],
         steps: [
           [["Находим время на оставшуюся работу", "Find how long the remaining work would take alone"], [
             "К приходу второго первый рабочий уже отработал {delay}. Если бы он продолжил один, ему понадобилось бы ещё {solo!} − {delay!} = {soloRemainder}.",
@@ -1262,8 +1263,8 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         answer: "delay",
         steps: [
           [["Делим общий заказ по условию", "Split the order in the stated ratio"], [
-            "Если объём работы токаря принять за одну долю, то на весь заказ приходится {ratio!} + 1 = {parts!}. Ученик выполняет {ratio!} ÷ {parts!} = {apprenticeShare!} всего заказа, токарь — 1 ÷ {parts!} = {turnerShare!}.",
-            "Count the turner’s contribution as one share. The whole order then contains {ratio!} + 1 = {parts!} shares. The apprentice does {ratio!} ÷ {parts!} = {apprenticeShare!} of the order, and the turner does 1 ÷ {parts!} = {turnerShare!}.",
+            "Они вместе выполняют {job}. Если объём работы токаря принять за одну долю, то на весь заказ приходится {ratio!} + 1 = {parts!}. Ученик выполняет {ratio!} ÷ {parts!} = {apprenticeShare!} всего заказа, токарь — 1 ÷ {parts!} = {turnerShare!}.",
+            "Together they complete {job}. Count the turner’s contribution as one share. The whole order then contains {ratio!} + 1 = {parts!} shares. The apprentice does {ratio!} ÷ {parts!} = {apprenticeShare!} of the order, and the turner does 1 ÷ {parts!} = {turnerShare!}.",
           ]],
           [["Находим время работы каждого", "Find how long each person works"], [
             "Время пропорционально доле заказа. Ученик работает {one!} × {apprenticeShare!} = {apprenticeTime}, токарь — {two!} × {turnerShare!} = {turnerTime}.",
@@ -1506,6 +1507,7 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         calculations: {
           distance: ["v*v/(2*acc)", "km"],
           elapsed: ["v/acc", "min"],
+          elapsedHours: ["elapsed", "h"],
           average: ["v/2", "km/h"],
         },
         answer: "distance",
@@ -1515,12 +1517,12 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
             "The speed v is nonnegative. Square both sides of v = √(2as) to get v² = 2as. Divide by 2a to obtain s = v² ÷ (2a).",
           ]],
           [["Путь за время разгона", "Distance under acceleration"], [
-            "Подставляем скорость {v} и ускорение {acc}: s = {v!}² ÷ (2 × {acc!}) = {distance}. При делении (км/ч)² на км/ч² остаются километры.",
-            "Substitute the speed {v} and acceleration {acc}: s = {v!}² ÷ (2 × {acc!}) = {distance}. Dividing (km/h)² by km/h² leaves kilometres.",
+            "Подставляем v = {v} и a = {acc!} км/ч². Получаем s = {v!}² ÷ (2 × {acc!}) = {distance}. При делении (км/ч)² на км/ч² остаются километры.",
+            "Substitute v = {v} and a = {acc!} km/h². This gives s = {v!}² ÷ (2 × {acc!}) = {distance}. Dividing (km/h)² by km/h² leaves kilometres.",
           ]],
           [["Проверка по скорости и времени", "Check using speed and time"], [
-            "При постоянном ускорении скорость растёт равномерно от нуля до {v}. Средняя скорость равна половине конечной, {average}, а длительность разгона v ÷ a равна {elapsed}. Умножение этой скорости на время в часах даёт тот же путь {distance}.",
-            "With constant acceleration, the speed rises steadily from zero to {v}. The average speed is half the final speed, {average}, and the acceleration takes v ÷ a = {elapsed}. Multiplying that speed by the elapsed time in hours gives the same distance, {distance}.",
+            "При постоянном ускорении скорость растёт равномерно от нуля до {v}. Средняя скорость равна половине конечной, {average}, а длительность разгона v ÷ a равна {elapsed}, или {elapsedHours}. Умножаем среднюю скорость на время в часах и получаем тот же путь {average!} × ({elapsedHours!}) = {distance}.",
+            "With constant acceleration, the speed rises steadily from zero to {v}. The average speed is half the final speed, {average}, and the acceleration takes v ÷ a = {elapsed}, or {elapsedHours}. Multiplying the average speed by the elapsed time in hours gives the same distance, {average!} × ({elapsedHours!}) = {distance}.",
           ]],
         ],
       },
