@@ -1,0 +1,115 @@
+.road-comparison {
+  font-variant-numeric: tabular-nums;
+}
+
+.road-comparison__ends,
+.road-comparison__label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .2em .7em;
+}
+
+.road-comparison__ends > :last-child,
+.road-comparison__label > span {
+  text-align: right;
+}
+
+.road-comparison__ends {
+  font-weight: 600;
+  border-bottom: .2mm solid #b0b0b0;
+  padding-bottom: .16em;
+}
+
+.road-comparison__label > strong {
+  flex: 0 0 auto;
+}
+
+.road-comparison__lane {
+  margin-block-start: .26em;
+}
+
+.road-comparison__track {
+  position: relative;
+  block-size: .56em;
+  margin-inline: .15em;
+}
+
+.road-comparison__track::before,
+.road-comparison__track::after {
+  position: absolute;
+  content: '';
+}
+
+.road-comparison__track::before {
+  inset: 43% .12em auto 0;
+  border-top: .22mm solid currentColor;
+}
+
+.road-comparison__track[data-track="forward"]::after,
+.road-comparison__track[data-track="facing"]::after,
+.road-comparison__track[data-track="facing"] > i::before {
+  inset: 0 .10em auto auto;
+  inline-size: .35em;
+  block-size: .35em;
+  border-top: .22mm solid currentColor;
+  border-right: .22mm solid currentColor;
+  transform: rotate(45deg);
+}
+
+.road-comparison__track[data-track="facing"]::before {
+  inset-inline-end: 81%;
+}
+
+.road-comparison__track[data-track="facing"]::after {
+  inset-inline-end: 81%;
+}
+
+.road-comparison__track[data-track="facing"] > i::before {
+  content: '';
+  position: absolute;
+  inset-inline: 81% auto;
+  transform: rotate(-135deg);
+}
+
+.road-comparison__track[data-track="facing"] > i::after {
+  content: '';
+  position: absolute;
+  inset: 43% 0 auto 81%;
+  border-top: .22mm solid currentColor;
+}
+
+.road-comparison__track[data-track="time"]::before {
+  inset-inline-end: 0;
+}
+
+.road-comparison__track[data-track="time"]::after {
+  inset: 0;
+  border-inline: .22mm solid currentColor;
+}
+
+.road-comparison__split {
+  position: absolute;
+  inset-block: 0;
+  border-left: .25mm solid currentColor;
+}
+
+.road-comparison__legs {
+  display: grid;
+  grid-template-columns: var(--road-leg) minmax(0,1fr);
+  padding-block-end: .1em;
+  margin-inline: .15em;
+}
+
+.road-comparison__leg {
+  padding-inline: .25em;
+  text-align: center;
+}
+
+.road-comparison__leg > strong {
+  display: block;
+}
+
+.road-comparison__quantity {
+  white-space: nowrap;
+}
