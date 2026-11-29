@@ -5,6 +5,7 @@ for (const lang of ['ru','en']) {
   for (const [lesson, end, title] of [
     ['ege-road-delayed-catch-01','30',ru ? 'Читаем промежуток на оси времени' : 'Read the interval on the time axis'],
     ['ege-road-opposite-delay-02','45',ru ? 'Читаем скорость по наклону' : 'Read the speed from the slope'],
+    ['fipi-mr2026-basic-20.3','120',ru ? 'Читаем скорость по наклону' : 'Read the speed from the slope'],
     ['fipi-mr2026-basic-20.4','300',ru ? 'Читаем координату встречи' : 'Read the meeting position'],
   ]) {
     test(lesson + ' reads the requested graph quantity in ' + lang, async ({page}) => {
@@ -19,6 +20,14 @@ for (const lang of ['ru','en']) {
       await expect(plot).toBeVisible()
       await expect(plot.locator('[data-knot-time="' + end + '"] circle')).toHaveCount(1)
       await expect(proof.locator('.cp-evidence-reading')).toContainText(title)
+      if (lesson === 'fipi-mr2026-basic-20.3') {
+        await expect(proof.locator('.cp-evidence-reading')).toContainText('320 − 170 = 150')
+        await expect(proof.locator('.cp-evidence-reading')).toContainText('150 ÷ 2 = 75')
+      }
+      if (lesson === 'fipi-mr2026-basic-20.4') {
+        await expect(proof.locator('.cp-evidence-reading')).toContainText('610 − 50 = 560')
+        await expect(proof.locator('.cp-evidence-reading')).toContainText('560 ÷ (7/3) = 240')
+      }
       const lines = await plot.locator('polyline').evaluateAll(series => series.map(line => {
         const points = (line as SVGPolylineElement).points
         const last = points.getItem(points.length - 1)

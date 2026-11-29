@@ -7,11 +7,13 @@ import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import type { ProofMoment, ProofRow } from './evidence'
 import { format, type Linear, number, type Problem, reader, type Solution, type Step, unitName } from './facts'
-import { divisionText, intervalCalculation } from './notation'
+import { differenceText, divisionText, intervalCalculation } from './notation'
 
 type Index = 0 | 1
 export interface EncounterParameterEvidence {
   kind: 'encounterParameter'
+  /** Meeting coordinate explicitly specified by the difference of two disclosed lengths. */
+  givenMeetingPosition?:string
   unit: string
   series: [EncounterSeries, EncounterSeries]
   /** Departure from which the stated travel time to the meeting is measured. */
@@ -107,6 +109,7 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
   const latest = legs[0].start.cmp(legs[1].start) > 0 ? legs[0].start : legs[1].start
   const steps: Step[] = []
   let end: Rational, value: Rational, rawUnit: string, index: Index, kind: EncounterParameterEvidence['reading']['kind']
+  let givenMeetingPosition:string|undefined
   const slopes: [Rational,Rational] = [q(0),q(0)]
   if (event.timed && !event.timed.elapsed.terms.size) {
     const asked = indices.find(i => measures(legs[i].rate, units.rate, true))
@@ -127,14 +130,29 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
     if (slopes[index].mul(legs[index].rate.terms.get(target.id)!).cmp(0) < 0) return
     value = slopes[index].abs().mul(period)
     rawUnit = units.rate
+    const at = problem.scene.landmarks.find(mark => mark.id === event.markId)?.at
+    if (at && typeof at === 'object' && 'op' in at && at.op === 'sub' &&
+        [at.left,at.right].every(term => typeof term === 'string' || 'param' in term)) {
+      const read = reader(problem)
+      const whole = read(at.left,units.quantity), part = read(at.right,units.quantity)
+      if (!whole.terms.size && !part.terms.size && whole.constant.sub(part.constant).cmp(ordinate) === 0) {
+        givenMeetingPosition = differenceText(whole,part,problem)+' = '+format(ordinate)+' '+unit
+      }
+    }
+    const departure = legs[event.timed.from].start, delay = event.timed.elapsed.constant
+    const clock = (departure.cmp(0) === 0 ? '' : format(departure)+' + '+format(delay)+' = ')+format(end)
+    const hours = period.cmp(1) === 0 ? '' : tr('{{0}} мин = {{1}} ч. ', '{{0}} min = {{1}} h. ',format(delay),format(delay.div(period)))
     steps.push({
       title:tr('Отмечаем время встречи', 'Mark the meeting time'),
-      body:tr('От старта в {{0}} мин отсчитываем заданные {{1}} мин. Встреча лежит на вертикали t = {{2}} мин.',
-        'Count {{1}} min from the departure at {{0}} min. The meeting lies on the vertical line t = {{2}} min.',
-        format(legs[event.timed.from].start), format(event.timed.elapsed.constant), format(end)),
+      body:hours+tr('От старта в {{0}} мин до встречи проходит {{1}} мин. Отметим на горизонтальной оси t = {{2}} мин и проведём через эту отметку вертикаль.',
+        'The meeting is {{1}} min after the departure at {{0}} min. Mark t = {{2}} min on the time axis and draw a vertical line there.',
+        format(departure),format(delay),clock),
     },{
       title:tr('Находим общую точку', 'Locate the shared point'),
-      body:tr('{{0}} отправляется в {{1}} мин с отметки {{2}} {{3}} со скоростью {{4}} {{5}}. Найдём координату в момент встречи: {{6}} {{3}}. Соединяем эту точку с точкой старта. Вторая линия движения проходит через ту же точку встречи.',
+      body:givenMeetingPosition
+        ? tr('По двум расстояниям из условия находим координату встречи: {{0}}. На вертикали встречи отмечаем эту точку. Соединяем её с точками старта обоих участников.',
+          'The two distances in the problem give the meeting position: {{0}}. Mark that point on the meeting-time line and join it to both departures.',givenMeetingPosition)
+        : tr('{{0}} отправляется в {{1}} мин с отметки {{2}} {{3}} со скоростью {{4}} {{5}}. Найдём координату в момент встречи: {{6}} {{3}}. Соединяем эту точку с точкой старта. Вторая линия движения проходит через ту же точку встречи.',
         '{{0}} leaves at {{1}} min from {{2}} {{3}}, travelling at {{4}} {{5}}. Calculate the position at the meeting time: {{6}} {{3}}. Join this point to the starting point. The second line must pass through that same meeting point.',
         actorProseName(source.actor,'start'),format(source.start),format(source.initial),unit,format(source.rate.exact().abs()),unitName(units.rate),intervalCalculation(number(source.initial),source.rate,end.sub(source.start),period,problem)+' = '+format(ordinate)),
     },{
@@ -155,6 +173,9 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
     const difference = slopes[0].sub(slopes[1])
     if (difference.cmp(0) === 0) return
     const gap = positions[1].sub(positions[0])
+    const [ahead,behind] = [...positions].sort((a,b) => b.cmp(a))
+    const [fast,slow] = slopes.map(s => s.abs()).sort((a,b) => b.cmp(a))
+    const closing = format(fast)+(slopes[0].cmp(0) === slopes[1].cmp(0) ? ' − ' : ' + ')+format(slow)+' = '+format(difference.abs())
     const remaining = gap.div(difference)
     if (remaining.cmp(0) <= 0) return
     end = latest.add(remaining)
@@ -172,11 +193,11 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
       }).join(' '),
     },{
       title:tr('Находим пересечение', 'Locate the intersection'),
-      body:indices.filter(i => legs[i].start.cmp(latest)<0).map(i => tr('Найдём координату к моменту второго старта. {{0}} {{1}}. ', 'At the later departure the first traveller has reached {{0}} {{1}}. ',
+      body:indices.filter(i => legs[i].start.cmp(latest)<0).map(i => tr('Найдём координату к моменту второго старта. {{0}} {{1}}. ', 'Find the earlier traveller’s position when the second one sets off. {{0}} {{1}}. ',
         intervalCalculation(number(legs[i].initial),legs[i].rate,latest.sub(legs[i].start),period,problem)+' = '+format(positions[i]),unit)).join('')
         + tr('В {{0}} мин между ними {{1}} {{2}}. За минуту расстояние уменьшается на {{3}} {{2}}. Линии пересекутся ещё через {{4}} = {{5}} мин. От начала отсчёта это {{0}} + {{5}} = {{6}} мин.',
           'At {{0}} min they are {{1}} {{2}} apart. Their separation decreases by {{3}} {{2}} each minute. The lines intersect after another {{4}} = {{5}} min, at {{0}} + {{5}} = {{6}} min from the start.',
-          format(latest),format(gap.abs()),unit,format(difference.abs()),divisionText(gap.abs(),difference.abs()),format(remaining),format(end)),
+          format(latest),differenceText(number(ahead),number(behind),problem)+' = '+format(gap.abs()),unit,closing,divisionText(gap.abs(),difference.abs()),format(remaining),format(end)),
     },kind === 'interval' ? {
       title:tr('Читаем промежуток на оси времени', 'Read the interval on the time axis'),
       body:tr('От старта участника «{{0}}» до встречи прошло {{1}} − {{2}} = {{3}} мин.',
@@ -206,6 +227,7 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
   const mark = problem.scene.landmarks.find(item => item.id === event.markId)!
   const moment = {minutes:end.toString(), markId:mark.id, caption:tr('Встреча · {{0}}', 'Meeting · {{0}}', mark.label)}
   return {kind:'encounterParameter', unit, rows, series:[series(0),series(1)], moment,
+    ...(givenMeetingPosition && {givenMeetingPosition}),
     ...(kind === 'slope' && event.timed && {timedDeparture:event.timed.from}),
     reading:{kind, seriesIndex:index, fromMinutes:legs[index].start.toString(), toMinutes:end.toString()}, steps}
 }
