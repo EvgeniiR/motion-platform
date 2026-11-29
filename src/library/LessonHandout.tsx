@@ -4,6 +4,7 @@ import { resolveStatement } from '../content/statementBindings';
 import { Brand, Icon } from '../app/ui';
 import { environmentLabels } from '../app/labels';
 import { DomainError, describeDomainError } from '../domain/validation';
+import { PrintLessonButton } from '../printing/PrintLessonButton';
 import { openTaskCopy, type TaskSnapshot } from '../sharing/snapshot';
 import type { TaskbookClient } from '../taskbook/client';
 import type { TaskLink } from '../taskbook/links';
@@ -81,6 +82,7 @@ function Handout({ onOpen, onClose, hasDraft, subject, byline, source, loading, 
         {openError && <p role="alert" className="wb-error">{openError}</p>}
         <div className="lesson-handout__actions">
           <button className="wb-secondary" type="button" onClick={onClose}>{hasDraft ? 'К моему уроку' : 'К редактору'}</button>
+          {subject && <PrintLessonButton subject={subject}/>}
           {onRetry && <button className="wb-primary" type="button" onClick={onRetry}>Повторить загрузку</button>}
           {makeDocument && <button className="wb-primary" type="button" onClick={accept}>
             {copy ? 'Открыть копию' : 'Открыть урок'} <Icon name="arrowRight"/>

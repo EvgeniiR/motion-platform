@@ -1,0 +1,63 @@
+.wb-statement-heading { flex-wrap: wrap; }
+.wb-statement-heading-actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+
+.source-lesson-print {
+  position: fixed;
+  inset: 0 auto auto -12000px;
+  width: 180mm;
+  visibility: hidden;
+  pointer-events: none;
+  color-scheme: light;
+  color: #1b211e;
+  background: white;
+  font: 12pt/1.45 Georgia, 'Times New Roman', serif;
+  overflow-wrap: anywhere;
+  --teal: #124839;
+  --line: #7c8b84;
+  --paper: white;
+  --muted: #31443c;
+  --chart-grid: #acb9b2;
+  --chart-axis: #576c62;
+  --display-label-scale: 1;
+}
+.source-lesson-print h1 {
+  margin: 0 0 6mm;
+  font: 700 19pt/1.2 Arial, sans-serif;
+  break-after: avoid-page;
+}
+.source-lesson-print__statement { white-space: pre-wrap; }
+.source-lesson-print__statement p {
+  margin: 0;
+  orphans: 3;
+  widows: 3;
+}
+.source-lesson-print .gm-given {
+  margin: 6mm 0 0;
+  padding: 3mm;
+  border-radius: 0;
+  font: 10pt/1.35 Arial, sans-serif;
+  break-inside: avoid-page;
+}
+.source-lesson-print .gm-given figcaption { font: inherit; break-after: avoid-page; }
+.source-lesson-print .gm-plot { break-inside: avoid; }
+.source-lesson-print .gm-vertices { margin: 2mm 0 0; }
+
+@page motionSourceLesson { size: A4 portrait; margin: 15mm; }
+@media print {
+  html:has(body > .source-lesson-print), body:has(> .source-lesson-print) {
+    margin: 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+  body:has(> .source-lesson-print) > :not(.source-lesson-print),
+  body:has(> .source-lesson-print) dialog::backdrop { display: none !important; }
+  .source-lesson-print {
+    position: static;
+    visibility: visible;
+    page: motionSourceLesson;
+  }
+}

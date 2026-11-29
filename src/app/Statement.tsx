@@ -2,6 +2,7 @@ import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { Fragment, type MouseEventHandler } from 'react'
 import { resolveStatement, resolveStatementReference } from '../content/statementBindings'
 import type { LessonDocument } from '../library/storage'
+import { PrintLessonButton } from '../printing/PrintLessonButton'
 import { Icon } from './ui'
 import './statementAuthoring.css'
 
@@ -23,7 +24,13 @@ export function Statement({doc, edit, variants}: {
     }
   }
   return <div className="wb-pane-body">
-    <div className="wb-pane-title"><h2>Условие задачи</h2><button className="wb-icon" aria-label="Редактировать условие" onClick={edit}><Icon name="edit"/></button></div>
+    <div className="wb-pane-title wb-statement-heading">
+      <h2>Условие задачи</h2>
+      <div className="wb-statement-heading-actions">
+        <PrintLessonButton subject={doc}/>
+        <button type="button" className="wb-icon" aria-label="Редактировать условие" onClick={edit}><Icon name="edit"/></button>
+      </div>
+    </div>
     {authored && <div className="sa-origin" data-testid="statement-origin"><strong>Авторское условие</strong>
       <p>{result.mode === 'linked' ? 'Вставки обновляются из настроек. Остальной текст написан автором и может отличаться от данных сцены.' :
         'Текст не связан с настройками. Проверьте, что он соответствует данным и вопросу сцены.'}</p>

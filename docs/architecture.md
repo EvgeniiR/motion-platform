@@ -236,6 +236,12 @@ and native A4 print layout. A student card shows the condition, optional given-o
 any graph required by the condition. The answer key is a separate selection with exact values and
 optional marked approximations.
 
+The workbench condition and direct-link handout can also print one source lesson.
+`src/printing/PrintLessonButton.tsx` sends the current title, resolved condition and declared
+figures to a native A4 print layout. The browser paginates long text. Exact graph vertices
+available on screen by hovering over points also appear on paper. This action uses the source
+lesson independently of any solver result or variant set.
+
 ## Scene, transport and views
 
 `src/scene/SceneView.tsx` is the boundary between scene data and the projected artwork. Materials

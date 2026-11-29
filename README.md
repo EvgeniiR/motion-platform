@@ -17,6 +17,9 @@ to its exact time. Compare the table and graph where both methods are supported.
 to choose a theme and reading size for the current device.
 The notebook stays editable throughout, including for questions beyond the solver's coverage.
 
+Use **Печать условия** in the workbench or a direct lesson link to print the current
+condition and its given graphs on A4.
+
 Under **Условие → Варианты задачи**, prepare cards with new numbers for the same problem.
 Inspect the checked givens, add your own numbers, and open a card as an independent lesson.
 With at least two checked variants, print two or four cards to an A4 page, with an optional
