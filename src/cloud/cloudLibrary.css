@@ -235,7 +235,9 @@
 
 .motion-auth-dialog__body .motion-auth {
   width: 100%;
-  background: var(--surface);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .motion-auth__mail,
@@ -314,6 +316,7 @@
 
 .motion-cloud__confirmation {
   padding: 12px;
+  scroll-margin-block: 20px;
 }
 
 .motion-cloud__hint {
