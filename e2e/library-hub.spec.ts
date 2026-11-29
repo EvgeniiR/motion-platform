@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { DRAFT_STORAGE_KEY } from '../src/library/storage';
 
 test('the library filters ready tasks and keeps device tasks in their own section', async ({ page }) => {
   await page.goto('/motion/');
@@ -141,4 +142,89 @@ test('a narrow library keeps filters above results and returns from a preview to
   await library.getByRole('button', { name: 'Сбросить фильтры' }).click();
   await expect(topic).toHaveValue('');
   await expect(search).toBeFocused();
+});
+
+
+test('opening a library lesson moves focus after the draft is installed', async ({ page }) => {
+  await page.goto('/motion/');
+  const libraryButton = page.getByRole('button', { name: 'Библиотека', exact: true });
+  const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
+  const initialTitle = page.getByRole('heading', { level: 1, name: 'Погоня велосипедистов' });
+  const card = library.getByRole('list', { name: 'Готовые задачи', exact: true })
+    .getByRole('button', { name: 'Наполнение бака', exact: true });
+  await libraryButton.press('Enter');
+  await card.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(library).toBeHidden();
+  await expect(libraryButton).toBeFocused();
+  await expect(initialTitle).toBeVisible();
+
+  await page.keyboard.press('Enter');
+  await card.press('Enter');
+  const open = library.getByRole('button', { name: 'Открыть урок', exact: true });
+  await page.evaluate(draftKey => {
+    const originalWrite = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === draftKey) {
+        Storage.prototype.setItem = originalWrite;
+        throw new DOMException('Storage is full', 'QuotaExceededError');
+      }
+      originalWrite.call(this, key, value);
+    };
+  }, DRAFT_STORAGE_KEY);
+  await open.press('Enter');
+  await expect(library.getByRole('alert')).toContainText('место');
+  await expect(open).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(library).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'Наполнение бака' })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).press('Enter');
+  const save = page.getByRole('dialog', { name: 'Сохранить урок', exact: true });
+  const savedTitle = 'Бак для следующего урока';
+  await save.getByRole('textbox', { name: 'Название версии' }).fill(savedTitle);
+  await save.getByRole('button', { name: 'Сохранить версию' }).press('Enter');
+  await libraryButton.press('Enter');
+  await library.getByRole('button', { name: 'Мои задачи', exact: true }).press('Enter');
+  await library.getByRole('button', { name: savedTitle, exact: true }).press('Enter');
+  await open.press('Enter');
+  await expect(library).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: savedTitle })).toBeFocused();
+});
+
+test('the narrow large-text preview keeps all lesson and link actions reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/motion/');
+  await page.getByRole('button', { name: 'Вид', exact: true }).press('Enter');
+  const display = page.getByRole('dialog', { name: 'Вид', exact: true });
+  await display.getByRole('radio', { name: 'Тёмная', exact: true }).check();
+  await display.getByRole('radio', { name: 'Крупный', exact: true }).check();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Библиотека', exact: true }).press('Enter');
+  const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
+  await library.getByRole('button', { name: 'Наполнение бака', exact: true }).press('Enter');
+  const preview = library.getByRole('region', { name: 'Предпросмотр урока', exact: true });
+  const open = preview.getByRole('button', { name: 'Открыть урок', exact: true });
+  const copy = preview.getByRole('button', { name: 'Скопировать ссылку', exact: true });
+  const link = preview.getByRole('link', { name: 'Открыть ссылку', exact: true });
+
+  for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 780 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    for (const action of [open, copy, link]) {
+      await expect(action).toBeInViewport({ ratio: 1 });
+      expect(await action.evaluate(element => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        const target = document.elementFromPoint(x + width / 2, y + height / 2);
+        return width >= 44 && height >= 56 && element.contains(target);
+      })).toBe(true);
+    }
+  }
+
+  await open.focus();
+  await page.keyboard.press('Tab');
+  await expect(copy).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
 });

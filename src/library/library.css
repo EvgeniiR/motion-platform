@@ -428,6 +428,7 @@
 .lesson-library__preview-actions .taskbook-link[data-compact='true'] {
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .lesson-library__preview-actions .taskbook-actions {
@@ -435,13 +436,16 @@
 }
 
 .lesson-library__preview-actions .taskbook-actions > button {
+  min-width: 0;
   padding-inline: 4px;
+  overflow-wrap: anywhere;
 }
 
 .lesson-library__preview-actions .taskbook-actions > a {
   justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
+  flex: none;
+  min-width: var(--display-control-size);
+  min-height: var(--display-control-size);
   font-size: 1.15em;
 }
 
@@ -613,11 +617,6 @@
 }
 
 @media (max-width: 430px) {
-  .lesson-library__preview-actions:has(.taskbook-link) {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-  }
-
   .lesson-library__preview-actions .taskbook-actions {
     flex-wrap: nowrap;
   }
@@ -625,6 +624,13 @@
   .lesson-library__preview-footer button.lesson-library__open {
     gap: 6px;
     padding-inline: 10px;
+  }
+}
+
+@media (max-width: 430px) and (max-height: 640px) {
+  :root:is([data-display-size='larger'], [data-display-size='large'])
+  .lesson-library:has(> .lesson-library__body[data-preview='true']:not([hidden])) > .lesson-library__sources {
+    display: none;
   }
 }
 

@@ -210,6 +210,7 @@ export default function App() {
     if (modal?.kind === 'handout') closeHandout()
     else {
       setModal(undefined)
+      if (modal?.kind === 'library') requestAnimationFrame(() => lessonHeading.current?.focus({ preventScroll: true }))
       if (modal?.kind === 'variants') requestAnimationFrame(() => lessonHeading.current?.focus())
     }
   }

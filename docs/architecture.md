@@ -496,8 +496,10 @@ the signed-in teacher's links and listings. Ready tasks can be narrowed by mathe
 text search and difficulty where the catalog supplies it. Search uses the displayed statement.
 The result count and filters stay above the scrollable ready list. On wider screens the preview
 opens alongside a compact result column. Its statement and figures scroll independently of the
-open and link actions. On narrow screens the preview takes the result area. Returning restores
-focus to the selected card with its filters intact. The account action in
+open and link actions. On narrow screens the preview takes the result area. In a short viewport
+with enlarged text, the source tabs are available on the results screen to leave space for the
+condition and actions. Returning restores focus to the selected card with its filters intact.
+Opening a lesson from the library moves focus to its heading after the draft is installed. The account action in
 the workbench opens the account panel inside the same library. `src/library/LessonHandout.tsx`
 renders a focused, read-only preview for direct built-in, publication and copy URLs.
 
