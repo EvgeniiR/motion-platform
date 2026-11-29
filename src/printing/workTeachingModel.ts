@@ -17,6 +17,7 @@ interface Trials extends CommonDiagram {
   actors: string[]
   runs: Trial[]
   unitsLabel: string
+  rateLabel?: string
   activeLabel: string
   idleLabel: string
 }
@@ -76,6 +77,17 @@ function actors({lesson}: TeachingDiagramProps) {
 function trials(title: string, names: string[], runs: Trial[], notes?: string[]): Trials {
   return {kind:'trials', title, actors:names, runs, notes, unitsLabel:tr('Время','Time'),
     activeLabel:tr('работает','working'),idleLabel:tr('не участвует','not taking part')}
+}
+
+function gardenTrials(names: string[], solo?: string, together?: string): Trials | undefined {
+  if (names.length !== 2 || !solo || !together) return
+  return {
+    ...trials(tr('Одна и та же грядка','Same garden bed'),names,[
+      {active:[0]}, {active:[1],time:solo}, {active:[0,1],time:together},
+    ]),
+    unitsLabel:tr('Время на всю грядку','Time for the whole bed'),
+    rateLabel:tr('Доля грядки за 1\u00a0мин','Share of the bed in 1\u00a0min'),
+  }
 }
 
 function soloAndJoint(props: TeachingDiagramProps, times: string[], names: string[]) {
@@ -145,6 +157,10 @@ function compareRuns(props: TeachingDiagramProps): WorkTeachingModel | undefined
     {label:names[1],time:times.get('second')},
   ], quantityLabel(difference.value,difference.unit),q(difference.value).cmp(0) === 0 ? undefined : difference.longer === 'first' ? 0 : 1,
   notes,timeTogether ? jointWork(contributionLabel(timeTogether),targetLabel) : undefined)
+  if (premises.catalogId === 'fipi-mr2025-profile-10.1') {
+    const garden = gardenTrials(names.slice(0,2),times.get('second'),timeTogether)
+    if (garden) return garden
+  }
   return trials(sameTarget,names.slice(0,2),[
     {active:[0],time:times.get('first')},
     {active:[1],time:times.get('second')},
@@ -328,13 +344,7 @@ export function workTeachingModel(props: TeachingDiagramProps): WorkTeachingMode
     case 'exercise-gosha-problems': return soloAgainstJoint(props,{joint:tr('Вова и Гоша','Vova and Gosha'),
       alone:tr('Вова один','Vova alone'),next:tr('Отдельный набор Гоши','Gosha’s own set')},['count','target','adv','gap'])
     case 'exercise-printer-paper': return matchingSizes(props)
-    case 'exercise-garden-bed': {
-      const joint = given(props,'joint')
-      const solo = given(props,'solo')
-      if (joint && solo) return trials(tr('Одна и та же грядка','Same garden bed'),names,
-        [{active:[0]}, {active:[1],time:solo}, {active:[0,1],time:joint}])
-      return
-    }
+    case 'exercise-garden-bed': return gardenTrials(names,given(props,'solo'),given(props,'joint'))
     case 'exercise-tiling': {
       const area = given(props,'area')
       const gain = given(props,'gain')

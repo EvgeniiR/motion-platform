@@ -10,11 +10,12 @@ type Durations = Extract<WorkTeachingModel, {kind:'durations'}>
 type Phases = Extract<WorkTeachingModel, {kind:'phases'}>
 type EqualOutput = Extract<WorkTeachingModel, {kind:'equal-output'}>
 
-function TrialRoster({actors,runs,unitsLabel,activeLabel,idleLabel}: Trials) {
-  return <table className="work-teaching__trials">
+function TrialRoster({actors,runs,unitsLabel,rateLabel,activeLabel,idleLabel}: Trials) {
+  return <table className={'work-teaching__trials' + (rateLabel ? ' work-teaching__trials--rates' : '')}>
     <thead><tr>
       {actors.map((name,i) => <th key={i} scope="col">{name}</th>)}
       <th scope="col">{unitsLabel}</th>
+      {rateLabel && <th scope="col">{rateLabel}</th>}
     </tr></thead>
     <tbody>{runs.map(({active,time},i) => <tr key={i} className={active.length === actors.length ? 'work-teaching__joint' : undefined}>
       {actors.map((_,actor) => {
@@ -24,6 +25,7 @@ function TrialRoster({actors,runs,unitsLabel,activeLabel,idleLabel}: Trials) {
         </td>
       })}
       <td>{time ?? '?'}</td>
+      {rateLabel && <td><span className="work-teaching__trials-rate"/></td>}
     </tr>)}</tbody>
   </table>
 }

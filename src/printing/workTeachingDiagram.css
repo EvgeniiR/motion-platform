@@ -29,6 +29,15 @@
 }
 .work-teaching__trials th:last-child { width: 22%; }
 .work-teaching__trials td:last-child { font-variant-numeric: tabular-nums; }
+.work-teaching__trials--rates th:nth-last-child(2) { width: 31%; }
+.work-teaching__trials--rates th:last-child { width: 39%; }
+.work-teaching__trials--rates td:nth-last-child(2) { font-variant-numeric: tabular-nums; }
+.work-teaching__trials-rate {
+  display: inline-block;
+  width: 18mm;
+  max-width: 100%;
+  border-bottom: .25mm solid var(--work-ink);
+}
 .work-teaching__trials .work-teaching__joint td {
   border-top: .4mm solid var(--work-line);
   font-weight: 700;

@@ -43,6 +43,24 @@ describe('print teaching diagrams for work', () => {
     }
   })
 
+  it.each(['fipi-mr2025-profile-10.1','exercise-garden-bed'])(
+    'leaves one per-minute garden share blank beside each whole-bed time in %s', async id => {
+      const result = await runVariants(source(id),{kind:'search',count:4})
+      expect(result.added,result.message).toHaveLength(4)
+      for (const entry of result.added) {
+        for (const language of ['ru','en'] as const) {
+          const html = render({lesson:entry.lesson,statement:entry.verifiedStatement},language,entry.verifiedCatalogId)
+          expect(html).toContain(language === 'ru' ? 'Время на всю грядку' : 'Time for the whole bed')
+          expect(html).toContain(language === 'ru' ? 'Доля грядки за 1\u00a0мин' : 'Share of the bed in 1\u00a0min')
+          expect(html.match(/<td><span class="work-teaching__trials-rate"><\/span><\/td>/gu)).toHaveLength(3)
+          expect(html).toContain('<td>?</td>')
+          const timeUnit = language === 'ru' ? 'мин' : 'min'
+          expect(html.match(new RegExp('<td>\\d+ ' + timeUnit + '</td>', 'gu'))).toHaveLength(2)
+        }
+      }
+    },
+  )
+
   it('keeps a hypothetical full solo order separate from the actual work phases and updates it for a checked variant', async () => {
     const original = source('exercise-staggered-workers')
     const result = await runVariants(original,{kind:'teacher',values:{'parameter:delay':'6','parameter:solo':'30'}})
