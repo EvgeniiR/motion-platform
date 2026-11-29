@@ -240,3 +240,12 @@
   padding-inline-end: 0;
   text-align: right;
 }
+
+.teaching-diagram > svg {
+  max-inline-size: 145mm;
+  break-inside: avoid;
+}
+
+.teaching-diagram :is(.problem-schematic__rows > div, tr) {
+  break-inside: avoid;
+}
