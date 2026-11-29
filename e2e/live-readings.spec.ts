@@ -115,6 +115,8 @@ test('the clock ruler distinguishes the 45–90-minute repeat from the frame, in
 
   for (const width of [1440, 390]) {
     await page.setViewportSize({width, height:900})
+    await expect(ruler).toHaveAttribute('aria-valuetext', '60 мин')
+    await expect(ruler).toHaveAccessibleDescription('Повтор от 45 до 90 мин')
     const bandBox = (await band.boundingBox())!
     const rulerBox = (await ruler.boundingBox())!
     expect(Math.abs(bandBox.x - (rulerBox.x + rulerBox.width / 2))).toBeLessThan(2)
@@ -122,6 +124,14 @@ test('the clock ruler distinguishes the 45–90-minute repeat from the frame, in
     expect(bandBox.y + bandBox.height).toBeLessThan(rulerBox.y + rulerBox.height / 2 - 8)
     if (process.env.MOTION_QA_DIR) await controls.screenshot({path:process.env.MOTION_QA_DIR + '/clock-repeat-' + width + '.png'})
   }
+  await controls.getByRole('button',{name:'Воспроизвести',exact:true}).click()
+  await page.setViewportSize({width:1440,height:900})
+  await expect(controls.getByRole('button',{name:'Пауза',exact:true})).toBeVisible()
+  const frameAfterResize = await ruler.getAttribute('aria-valuetext')
+  await expect.poll(() => ruler.getAttribute('aria-valuetext')).not.toBe(frameAfterResize)
+  await controls.getByRole('button',{name:'Пауза',exact:true}).click()
+  await page.setViewportSize({width:390,height:900})
+  await expect(ruler).toHaveAccessibleDescription('Повтор от 45 до 90 мин')
   // The band occupies the range input's touch area. Its marks must pass the press through.
   const box = (await ruler.boundingBox())!
   await ruler.click({position:{x:box.width * .75, y:7}})
