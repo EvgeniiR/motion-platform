@@ -10,6 +10,8 @@ import { appLocale } from '../i18n/locale'
 import { tr } from '../i18n/messages'
 import { CircularTeachingDiagram } from './CircularTeachingDiagram'
 import { RailTeachingDiagram } from './RailTeachingDiagram'
+import { TankTeachingDiagram } from './TankTeachingDiagram'
+import { WaterTeachingDiagram } from './WaterTeachingDiagram'
 import { BoundGivens, RecordedMeasurements } from './TeachingDiagramFallback'
 import type { TeachingDiagramProps } from './teachingDiagramTypes'
 import { readPrintPremises, type PrintPremises } from './printPremises'
@@ -424,16 +426,16 @@ export function ProblemSchematic({lesson: source, statement, verifiedStatement, 
   if (lesson.scene.environment === 'rail') return RailTeachingDiagram(props) ?? teachingFallback(props)
   if (lesson.scene.environment === 'ring' || lesson.scene.environment === 'clock')
     return CircularTeachingDiagram(props) ?? teachingFallback(props)
+  if (lesson.scene.environment === 'river' || lesson.scene.environment === 'lake')
+    return WaterTeachingDiagram(props) ?? teachingFallback(props)
+  if (lesson.scene.environment === 'tank') return TankTeachingDiagram(props) ?? teachingFallback(props)
   if (lesson.workComparison) return <WorkComparison {...props}/>
   const measured = RecordedMeasurements(props)
   if (measured) return measured
   switch (lesson.scene.environment) {
     case 'road':
-    case 'river':
-    case 'lake':
       return <Route {...props}/>
     case 'work':
-    case 'tank':
       return <Accumulation {...props}/>
   }
 }

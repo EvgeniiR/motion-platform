@@ -106,7 +106,10 @@ describe('printable problem schematics', () => {
   it('mirrors both train positions for a bridge passage in the reverse direction', () => withAppLocale('en', () => {
     const {lesson} = entry('train-bridge')
     lesson.parameters.find(parameter => parameter.id === 'train-speed')!.value = '-36'
-    lesson.parameters.find(parameter => parameter.id === 'bridge-end')!.value = '-540'
+    lesson.scene.actors[0].initial = '720'
+    if (lesson.question.kind !== 'trainPassage') throw new Error('Expected a bridge passage')
+    lesson.question.entryMarkId = 'exit'
+    lesson.question.exitMarkId = 'entry'
     const markup = renderToStaticMarkup(<ProblemSchematic lesson={lesson} statement={resolveStatement({lesson}).text}/>)
     expect(markup.match(/scale\(-1 1\)/gu)).toHaveLength(2)
     expect(markup).toContain('Bridge length</dt><dd>540 m')
