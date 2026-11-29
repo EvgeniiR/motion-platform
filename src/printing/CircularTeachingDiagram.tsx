@@ -86,7 +86,7 @@ function Clock({lesson, premises, ...rest}: TeachingDiagramProps) {
   </Figure>
 }
 
-type Mark = {label?: string; angle: number; hollow?: boolean}
+type Mark = {label?: string; angle: number; hollow?: boolean; candidate?: boolean}
 function Track({marks, children, label}: {marks: Mark[]; children?: ReactNode; label?: string}) {
   const separation = marks.length === 2 ? Math.abs(marks[0].angle - marks[1].angle) : 180
   const close = Math.min(separation, 360 - separation) < 42
@@ -95,12 +95,12 @@ function Track({marks, children, label}: {marks: Mark[]; children?: ReactNode; l
     aria-label={label} aria-hidden={!label || undefined}>
     <circle r="30" className="ctd-circuit"/>
     {children}
-    {marks.map(({label,angle,hollow}, index) => {
+    {marks.map(({label,angle,hollow,candidate}, index) => {
       const mark = point(angle,30)
       const caption = close ? {x:secondOnRight === (index === 1) ? 13 : -13,y:-13} : point(angle,20)
-      return <g key={angle} data-point={label}>
+      return <g key={angle} data-point={label} data-candidate={candidate || undefined}>
         {label && close && <line x1={mark.x} y1={mark.y} x2={caption.x} y2={caption.y - 5} className="ctd-leader"/>}
-        <circle cx={mark.x} cy={mark.y} r="2.9" className={hollow ? 'ctd-open' : 'ctd-solid'}/>
+        <circle cx={mark.x} cy={mark.y} r="2.9" className={candidate ? 'ctd-candidate' : hollow ? 'ctd-open' : 'ctd-solid'}/>
         {label && <text {...caption} className="ctd-point-name" dominantBaseline="central">{label}</text>}
       </g>
     })}
@@ -131,18 +131,24 @@ function FuelDistances(props: TeachingDiagramProps) {
   const pairs = ['AB','AC','CD','DA']
   const distances = pairs.map(pair => bound(props,pair))
   if (distances.some(distance => !distance)) return null
+  const choices = [
+    {label:'A',angle:0}, {label:'C',angle:120},
+    {label:'D?',angle:56,candidate:true}, {label:'D?',angle:240,candidate:true},
+  ]
   return <Figure title={tr('Кратчайшие расстояния по кольцу','Shortest distances around the ring')}>
     <div className="ctd-pair">
       <div className="ctd-short-road">
-        <Track marks={[{angle:0},{angle:112,hollow:true}]} label={tr('Пример двух дуг между точками','Example of two arcs between points')}>
-          <Arc from={0} to={112} radius={30} className="ctd-highlight"/>
+        <Track marks={choices} label={tr('Два положения точки D для проверки','Two possible positions for D to test')}>
+          <Arc from={0} to={120} radius={30} className="ctd-highlight"/>
         </Track>
-        <span>{tr('Пример меньшей дуги','Example of a shorter arc')}</span>
+        <span>{tr('Без масштаба','Not to scale')}</span>
       </div>
       <dl className="ctd-key">
         {pairs.map((pair,index) => <div key={pair}><dt>{pair}</dt><dd>{distances[index]}</dd></div>)}
       </dl>
     </div>
+    <p className="ctd-fuel-question">{tr('Где может быть D — на выделенной кратчайшей дуге AC или на другой? Проверьте по CD и DA.',
+      'Could D lie on the highlighted shorter arc AC or on the other arc? Check using CD and DA.')}</p>
   </Figure>
 }
 

@@ -32,6 +32,7 @@
 .ctd .ctd-highlight { stroke-width: 2.9; }
 .ctd .ctd-solid { fill: currentColor; }
 .ctd .ctd-open { fill: var(--ctd-paper); }
+.ctd .ctd-candidate { fill: var(--ctd-paper); stroke-dasharray: 1.9 1.1; }
 .ctd .ctd-hour { stroke-width: 2.65; }
 .ctd .ctd-minute { stroke-width: 1.4; }
 .ctd .ctd-hand-edge { stroke: var(--ctd-paper); stroke-width: 4.4; }
@@ -118,3 +119,5 @@
 .ctd .ctd-timed-detail p { margin: .2em 0; line-height: 1.2; }
 
 .ctd .ctd-cutoff { margin: 0 0 .25em; font-weight: 600; }
+
+.ctd .ctd-fuel-question { margin: .15em 0 .25em; line-height: 1.2; }

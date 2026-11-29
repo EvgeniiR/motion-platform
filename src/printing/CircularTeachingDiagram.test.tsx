@@ -85,11 +85,12 @@ describe('printed diagrams for rings and clocks', () => {
     expect(variant).toContain('От отметки 3 на 0,5°')
   })
 
-  it('illustrates the generic notion of a shorter arc without revealing station order or circumference', () => {
+  it('offers D position hypotheses without revealing station order or circumference', () => {
     const markup = figure('exercise-petrol-stations','en',{AB:'25',AC:'20',CD:'12.5',DA:'17.5'},true)
-    expect(markup).toContain('Example of a shorter arc')
+    expect(markup).toContain('Could D lie on the highlighted shorter arc AC or on the other arc?')
+    expect(markup.match(/data-point="D\?" data-candidate="true"/gu)).toHaveLength(2)
     for (const pair of ['AB','AC','CD','DA']) expect(markup).toContain('<dt>' + pair + '</dt>')
     expect(markup).toContain('25/2 km')
-    expect(markup).not.toMatch(/data-point=|Lap length|50 km|>BC<|>5 km<\/dd>/u)
+    expect(markup).not.toMatch(/data-point="B"|Lap length|50 km|>BC<|>5 km<\/dd>/u)
   })
 })
