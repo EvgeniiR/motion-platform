@@ -61,11 +61,14 @@ export function WorkComparisonFigure({lesson, analysis, method, replay}: {
   const amountUnit = displayUnit(scene.unit, appLocale())
   const timeUnit = displayUnit(scene.period === 'hour' ? 'h' : 'min', appLocale())
   const visibleLesson = displayLesson(lesson)
+  const asked = lesson.workComparison!.questionRun
   const rows = workRuns.flatMap(run => {
     const minutes = analysis.durations[run], rate = analysis.rates[run]
     return minutes && rate ? [{run, minutes, rate, name:workRunLabel(visibleLesson,run), elapsed:minutes.div(minutesPerPeriod(scene.period))}] : []
   })
   if (!rows.length) return null
+  const selected = rows.find(row => row.run === asked)
+  const moreThanOne = rows.length > 1
   function runTime(row: RunRow) {
     const elapsed = exact(row.elapsed) + ' ' + timeUnit
     const caption = tr('Конец опыта «{{0}}»', 'End of the “{{0}}” trial', row.name)
@@ -84,6 +87,13 @@ export function WorkComparisonFigure({lesson, analysis, method, replay}: {
     <div className="cp-evidence-reading"><p>{tr('В начале каждого опыта есть {{0}} {{1}}. До цели остаётся {{2}} {{1}}.', 'Each trial starts with {{0}} {{1}}. The remaining amount is {{2}} {{1}}.', exact(initial), amountUnit, exact(target.sub(initial)))}</p>
       {method === 'graph' ? <p>{tr('На всех отрезках отсчёт времени начинается с нуля. Правый конец показывает, когда количество достигает {{0}} {{1}}.', 'Time starts at zero for each trial. The right endpoint shows when the amount reaches {{0}} {{1}}.', exact(target), amountUnit)}</p>
         : <p>{tr('Делим оставшееся количество на скорость, с которой оно прибавляется в этом опыте. Получаем время до цели.', 'Divide the remaining amount by the rate in that trial to find its duration.')}</p>}
+      {selected && <p>{method === 'table'
+        ? tr('Для опыта «{{0}}» делим {{1}} на {{2}}. Получаем {{3}} {{4}}.', 'For “{{0}}”, divide {{1}} by {{2}} to get {{3}} {{4}}.',
+          selected.name,exact(target.sub(initial)),exact(selected.rate),exact(selected.elapsed),timeUnit)
+        : tr('Выбираем линию «{{0}}». На уровне {{1}} {{2}} её конец соответствует времени {{3}} {{4}}.',
+          'Follow the line for “{{0}}”. Its endpoint at {{1}} {{2}} corresponds to {{3}} {{4}}.', selected.name,exact(target),amountUnit,exact(selected.elapsed),timeUnit)}</p>}
+      {moreThanOne && <details><summary>{tr('Как вычислены темпы и время опытов', 'How to find the rates and trial times')}</summary>
+        <ol>{analysis.steps.map((step,i) => <li key={i}><strong>{step.title}</strong><p>{step.body}</p></li>)}</ol></details>}
       {rows.length < workRuns.length && <p>{analysis.limitation?.message ?? tr('Для остальных опытов данных недостаточно.', 'There isn’t enough information for the other trials.')}</p>}
     </div>
   </div>

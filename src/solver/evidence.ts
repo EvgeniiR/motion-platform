@@ -70,7 +70,7 @@ interface MeetingProof {
 export type PiecewiseEvidence = PiecewiseProof & (
   | (MeetingProof & {kind: 'catch'; answerQuantity?: 'position'})
   | (MeetingProof & {kind: 'meeting'; ordinal: number})
-  | {kind: 'stock'; target: string; series: [ProofSeries]}
+  | {kind: 'stock'; timeUnit?: 'h' | 'min'; target: string; series: [ProofSeries]}
 )
 
 export interface TrainEvidence {

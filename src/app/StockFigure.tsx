@@ -1,0 +1,76 @@
+import { q } from '../domain/rational'
+import { displayUnit } from '../domain/units'
+import { tr } from '../i18n/messages'
+import type { PiecewiseEvidence, ProofMoment, ProofRow } from '../solver/evidence'
+import type { Step } from '../solver/solve'
+import { divisionText } from '../solver/notation'
+import { exact } from '../timeline/labels'
+import { EvidencePlot } from './EvidencePlot'
+
+interface Props {
+  evidence: Extract<PiecewiseEvidence, {kind:'stock'}>
+  steps: Step[]
+  method: 'table' | 'graph'
+  duration: string
+  onReplayProof?: (moment: ProofMoment) => void
+  onSeek?: (minutes: string) => void
+}
+
+export function StockFigure({evidence, steps, method, duration, onReplayProof, onSeek}: Props) {
+  const {rows, series:[line], target, unit} = evidence
+  const period = evidence.timeUnit === 'h' ? 60 : 1
+  const timeUnit = displayUnit(evidence.timeUnit ?? 'min')
+  const elapsed = (minutes: string) => exact(q(minutes).div(period))
+  const distance = (value: string) => q(target).sub(value).abs()
+  const last = rows[rows.length-1]
+  const plotRows = rows.map(row => ({...row, minutes:q(row.minutes).div(period).toString()}))
+  const start = q(evidence.segmentStart).div(period)
+  const gap = distance(line.intercept)
+  const rate = q(line.perMinute).mul(period).abs()
+  const wait = q(last.minutes).div(period).sub(start)
+  const phase = (row: ProofRow) => {
+    if (row.reason === 'answer') return tr('Цель достигнута', 'Target reached')
+    if (row.reason === 'bound') return q(row.values[0]).cmp(0) === 0 ? tr('Ёмкость пуста', 'Container empty') : tr('Ёмкость полна', 'Container full')
+    return row.reason === 'start' ? tr('Начало', 'Start') : tr('Смена этапа', 'Stage change')
+  }
+  function point(row: ProofRow, graph: boolean) {
+    const caption = phase(row)
+    const reading = elapsed(row.minutes) + ' ' + timeUnit + ' · ' + exact(q(row.values[0])) + ' ' + unit
+    const text = graph ? <><strong>{caption}</strong><span>{reading}</span></> : elapsed(row.minutes)
+    if (!onReplayProof && (!onSeek || q(row.minutes).cmp(duration) > 0)) return <span>{text}</span>
+    return <button type="button" data-proof-knot={graph ? row.minutes : undefined}
+      aria-label={graph && row.reason === 'answer' ? tr('Перейти к ответу на шкале', 'Go to the answer on the timeline') :
+        tr('Показать на шкале {{0}} · {{1}}', 'Show on the timeline · {{0}} · {{1}}', reading, caption)}
+      onClick={() => onReplayProof ? onReplayProof({minutes:row.minutes,caption}) : onSeek?.(row.minutes)}>{text}</button>
+  }
+  const targetText = exact(q(target)) + ' ' + unit
+  const answerTime = elapsed(last.minutes) + ' ' + timeUnit
+  const description = tr('Уровень {{0}} впервые достигнут через {{1}}.', 'The amount first reaches {{0}} at {{1}}.', targetText, answerTime)
+  // Include rate derivations when they precede the final division, including inferred and pair rates.
+  const finish = steps.findIndex(s => s.moment?.minutes === last.minutes)
+  const setup = finish > 0 ? steps.slice(0,finish) : []
+  return <div className={'cp-evidence-grid ' + (method === 'graph' ? 'ms-graph-method' : 'ms-table-method')}>
+    {method === 'table' ? <div className="ms-table-scroll"><table aria-label={tr('Табличное решение', 'Solution table')}>
+      <thead><tr><th scope="col">{tr('Время', 'Time')}, {timeUnit}</th><th scope="col">{line.name}, {unit}</th>
+        <th scope="col">{tr('На сколько нужно изменить количество', 'Change still needed')}, {unit}</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.minutes} data-time={row.minutes} className={row.reason === 'answer' ? 'ms-final-row' : undefined}>
+        <th scope="row">{point(row,false)}<small>{phase(row)}</small></th>
+        <td>{exact(q(row.values[0]))}</td><td>{exact(distance(row.values[0]))}</td></tr>)}</tbody>
+    </table></div> : <div className="cp-evidence-figure">
+      <div className="ms-axis-names"><span>{line.name}, {unit}</span><span>{tr('Время', 'Time')}, {timeUnit}</span></div>
+      <EvidencePlot rows={plotRows} series={[line]} unit={unit} timeUnit={timeUnit} target={target} description={description}/>
+      <ul className="ms-lines"><li><i className="ms-goal-line"/>{tr('Цель {{0}}', 'Target {{0}}',targetText)}</li></ul>
+      <div className="ms-knots">{rows.slice(1).map(row => <span key={row.minutes}>{point(row,true)}</span>)}</div>
+    </div>}
+    <div className="cp-evidence-reading">
+      {method === 'table' ? <p>{tr('Сравниваем количество в каждой строке с целью {{0}}. В последнем столбце записываем, сколько нужно добавить или убрать.', 'Compare each amount with the target of {{0}}. The last column shows how much still has to be added or removed.', targetText)}</p> :
+        <p>{tr('Наносим начальное количество и точки, в которых меняется темп. Между этими точками темп постоянен, поэтому график состоит из отрезков. Находим первое пересечение с горизонталью {{0}} и читаем время по нижней оси.', 'Plot the initial amount and the points where the rate changes. The rate is constant between those points, so join them with straight segments. Find the first crossing of the target line at {{0}} and read the time on the horizontal axis.',targetText)}</p>}
+      <p>{tr('К началу последнего этапа нужно {{0}} ещё {{1}} {{2}}. При темпе {{3}} {{2}}/{{4}} это займёт {{5}} = {{6}} {{4}}.',
+        'At the start of the final stage, {{1}} {{2}} still has to be {{0}}. At {{3}} {{2}}/{{4}}, this takes {{5}} = {{6}} {{4}}.',
+        q(target).cmp(line.intercept) >= 0 ? tr('добавить','added') : tr('убрать','removed'),exact(gap),unit,exact(rate),timeUnit,divisionText(gap,rate),exact(wait))}
+        {start.cmp(0) > 0 && ' ' + tr('От начала прошло {{0}} + {{1}} = {{2}}.', 'The elapsed time from the start is {{0}} + {{1}} = {{2}}.',exact(start),exact(wait),answerTime)}</p>
+      {setup.length > 0 && <details><summary>{tr('Откуда взяты значения на этапах', 'How to calculate the values for each stage')}</summary>
+        <ol>{setup.map((s,i) => <li key={i}><strong>{s.title}</strong><p>{s.body}</p></li>)}</ol></details>}
+    </div>
+  </div>
+}

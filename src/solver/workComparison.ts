@@ -54,6 +54,7 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
   const names = {first: participants.first.name, second: participants.second.name, together: tr('Вместе', 'Together')}
   const period = q(minutesPerPeriod(scene.period))
   const timeUnit = displayUnit(scene.period === 'hour' ? 'h' : 'min')
+  const perPeriod = scene.period === 'hour' ? tr('за час', 'per hour') : tr('за минуту', 'per minute')
   const rateUnit = sceneUnits(scene).rate
   const durations: RunValues = {}
   const rates: RunValues = {}
@@ -77,12 +78,12 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
       const conversion = fact.unit === (scene.period === 'hour' ? 'h' : 'min') ? '' :
         format(q(fact.value)) + ' ' + displayUnit(fact.unit) + ' = ' + format(elapsed) + ' ' + timeUnit + '. '
       const quantity = format(amount) + ' ' + displayQuantityUnit(scene.unit, amount)
-      const measurement = tank ? tr('За {{0}} {{1}} в ёмкость поступило {{2}}', 'In {{0}} {{1}}, the tank received {{2}}', format(elapsed), timeUnit, quantity)
+      const measurement = tank ? tr('За {{0}} {{1}} поступило {{2}} воды', 'In {{0}} {{1}}, the pipes supplied {{2}} of water', format(elapsed), timeUnit, quantity)
         : wholeJob ? tr('За {{0}} {{1}} выполнена вся работа. Примем её объём за 1', 'The whole job takes {{0}} {{1}}. Count the job as one unit of work', format(elapsed), timeUnit)
           : tr('За {{0}} {{1}} выполнено {{2}}', 'Work completed in {{0}} {{1}} totals {{2}}', format(elapsed), timeUnit, quantity)
       const calculation = divisionText(amount, elapsed) + ' = ' + format(rates[fact.run]!) + ' ' + rateUnitInProse(rateUnit, rates[fact.run]!)
       steps.push({title: tank ? tr('Расход воды · {{0}}', 'Flow rate · {{0}}', names[fact.run]) : tr('Производительность · {{0}}', 'Work rate · {{0}}', names[fact.run]),
-        body: conversion + sentence(measurement) + ' ' + sentence(tank ? tr('Расход воды равен {{0}}', 'The flow rate is {{0}}', calculation)
+        body: conversion + (start.cmp(0) === 0 ? '' : sentence(tr('До цели остаётся {{0}} − {{1}} = {{2}}', 'The amount still needed is {{0}} − {{1}} = {{2}}', format(target), format(start), quantity)) + ' ') + sentence(measurement) + ' ' + sentence(tank ? tr('Расход воды равен {{0}}', 'The flow rate is {{0}}', calculation)
           : tr('Производительность равна {{0}}', 'The work rate is {{0}}', calculation)),
         moment: {minutes: time.toString(), workRun: fact.run, caption: tank ? tr('Набран заданный объём · {{0}}', 'Required volume reached · {{0}}', names[fact.run])
           : tr('Работа выполнена · {{0}}', 'Work completed · {{0}}', names[fact.run])}})
@@ -104,31 +105,38 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
       const unknown = shortTime ? longer : shorter
       const inferred = shortTime ? known.add(gap) : known.sub(gap)
       setTime(unknown, inferred)
-      steps.push({title: tr('Сравниваем время отдельных опытов', 'Compare the individual completion times'), body: names[unknown] + ': ' + format(known) +
-        (shortTime ? ' + ' : ' − ') + format(gap) + ' = ' + format(inferred) + ' ' + displayUnit('min') + '.'})
+      steps.push({title: tr('Сравниваем время отдельных опытов', 'Compare the individual completion times'), body: names[unknown] + ': ' + format(known.div(period)) +
+        (shortTime ? ' + ' : ' − ') + format(gap.div(period)) + ' = ' + format(inferred.div(period)) + ' ' + timeUnit + '.'})
     } else if (durations.together) {
-      const joint = durations.together
+      const joint = durations.together.div(period)
+      const extra = gap.div(period)
       const t = {param: 't'}
-      const slow = {op: 'add' as const, left: t, right: gap.toString()}
+      const slow = {op: 'add' as const, left: t, right: extra.toString()}
       const equation = {op: 'add' as const,
         left: {op: 'div' as const, left: '1', right: t},
         right: {op: 'div' as const, left: '1', right: slow}}
-      const fraction = tank ? tr('Вместе трубы за минуту подают 1/{{0}} нужного объёма воды.', 'Together the pipes supply 1/{{0}} of the required volume each minute.', format(joint))
-        : tr('Вместе за минуту выполняют 1/{{0}} всей работы.', 'Together they complete 1/{{0}} of the work each minute.', format(joint))
-      steps.push({title: tank ? tr('Доля объёма, поступающая за минуту', 'Fraction of the volume supplied per minute') : tr('Доля работы за минуту', 'Fraction of the work completed per minute'),
-        body: tr('Обозначим через t время опыта «{{0}}» в минутах. Тогда опыт «{{2}}» длится t + {{1}} мин. Оба времени положительны. ', 'Let t be the time in minutes for “{{0}}” alone. Then “{{2}}” alone takes t + {{1}} min. Both times are positive. ', names[shorter], format(gap), names[longer])
-          + fraction + tr(' Поэтому 1/t + 1/(t + {{0}}) = 1/{{1}}.', ' Thus 1/t + 1/(t + {{0}}) = 1/{{1}}.', format(gap), format(joint))})
+      const share = divisionText(q(1),joint)
+      steps.push({title: tank ? tr('Сравниваем расходы труб', 'Compare the two flow rates') : tr('Сравниваем производительность', 'Compare the two work rates'),
+        body: tr('Пусть t — время для «{{0}}» ({{1}}). Тогда для «{{2}}» нужно t + {{3}} ({{1}}), причём t > 0. ',
+          'Let t be the time for “{{0}}” alone in {{1}}. Then “{{2}}” alone takes t + {{3}} in the same units, with t > 0. ',
+          names[shorter], timeUnit, names[longer], format(extra)) +
+          (tank ? tr('За единицу примем объём, который нужно добавить.', 'Count the volume still to be added as one unit.')
+            : wholeJob ? tr('Всю работу примем за 1.', 'Count the whole job as one unit.')
+              : tr('За единицу примем оставшуюся работу ({{0}} {{1}}).', 'Count the remaining work ({{0}} {{1}}) as one unit.', format(amount), displayQuantityUnit(scene.unit, amount))) +
+          tr(' По отдельности доли {{0}} равны 1/t и 1/(t + {{1}}), а вместе — {{2}}. Поэтому 1/t + 1/(t + {{1}}) = {{2}}.',
+            ' The fractions completed {{0}} are 1/t and 1/(t + {{1}}) separately and {{2}} together. Adding the individual rates gives 1/t + 1/(t + {{1}}) = {{2}}.',
+            perPeriod, format(extra), share)})
       try {
-        const problem = {...project(lesson), parameters: [{id: 't', label: 't', unit: 'min'}]}
+        const problem = {...project(lesson), parameters: [{id: 't', label: 't', unit: timeUnit}]}
         const roots = polynomialRoots(problem, equation, q(1).div(joint).toString())!
         steps.push({title: tr('Решаем уравнение', 'Solve the equation'), body: roots.explanation})
-        for (const root of roots.roots) {
+        for (const root of [...roots.roots].sort((a, b) => a.cmp(b))) {
           if (root.cmp(0) <= 0) {
-            steps.push({title: tr('Проверяем допустимость корня', 'Check whether the root is admissible'), body: tr('{{0}} мин не подходит, так как время должно быть положительным.', 'Reject {{0}} min because the time must be positive.', format(root))})
+            steps.push({title: tr('Проверяем допустимость корня', 'Check whether the root is admissible'), body: tr('{{0}} {{1}} не подходит, так как время должно быть положительным.', 'Reject {{0}} {{1}} because the time must be positive.', format(root), timeUnit)})
           } else {
-            setTime(shorter, root)
-            setTime(longer, root.add(gap))
-            steps.push({title: tr('Время работы по отдельности', 'Individual completion times'), body: tr('{{0}} — {{1}} мин, {{2}} — {{3}} мин.', '{{0}} takes {{1}} min and {{2}} takes {{3}} min.', actorProseName(participants[shorter], 'start'), format(root), actorProseName(participants[longer]), format(root.add(gap)))})
+            setTime(shorter, root.mul(period))
+            setTime(longer, root.add(extra).mul(period))
+            steps.push({title: tr('Время работы по отдельности', 'Individual completion times'), body: tr('{{0}} — {{1}} {{4}}, {{2}} — {{1}} + {{3}} = {{5}} {{4}}.', '{{0}} takes {{1}} {{4}} and {{2}} takes {{1}} + {{3}} = {{5}} {{4}}.', actorProseName(participants[shorter], 'start'), format(root), actorProseName(participants[longer]), format(extra), timeUnit, format(root.add(extra)))})
           }
         }
       } catch (error) {
@@ -142,7 +150,7 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
   if (rates.first && rates.second) {
     const joint = rates.first.add(rates.second)
     setTime('together', amount.div(joint).mul(period))
-    steps.push({title: tank ? tr('Складываем расходы воды', 'Add the flow rates') : tr('Складываем производительности', 'Add the individual work rates'), body: format(rates.first) + ' + ' + format(rates.second) +
+    if (!facts.some(f => f.kind === 'completion' && f.run === 'together')) steps.push({title: tank ? tr('Складываем расходы воды', 'Add the flow rates') : tr('Складываем производительности', 'Add the individual work rates'), body: format(rates.first) + ' + ' + format(rates.second) +
       ' = ' + format(joint) + ' ' + rateUnitInProse(rateUnit, joint) + '.'})
   } else if (rates.together && (rates.first || rates.second)) {
     const known = rates.first ? 'first' : 'second'
@@ -150,7 +158,8 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
     const single = rates.together.sub(rates[known]!)
     if (single.cmp(0) <= 0) throw new Contradiction((tank ? tr('Когда вода поступает из обеих труб, нужный объём набирается быстрее, чем при работе одной трубы.', 'With both pipes supplying water, the required volume must be reached sooner than with either pipe alone.')
       : tr('Если производительность каждого положительна, вместе они справятся быстрее, чем по отдельности.', 'With two positive work rates, the pair must finish sooner than either person working alone.')))
-    steps.push({title: tank ? tr('Расход воды через одну трубу', 'Flow rate through one pipe') : tr('Производительность одного участника', 'Individual work rate'), body: names[missing] + ': ' + format(rates.together) + ' − ' +
+    steps.push({title: tank ? tr('Расход воды через одну трубу', 'Flow rate through one pipe') : tr('Производительность одного участника', 'Individual work rate'), body: (tank ? tr('Из общего расхода вычитаем расход трубы «{{0}}». Через «{{1}}» поступает ', 'Subtract the flow of “{{0}}” from the combined flow. The flow through “{{1}}” is ', names[known], names[missing])
+      : tr('Из совместной производительности вычитаем производительность «{{0}}». Для «{{1}}» остаётся ', 'Subtract the rate of “{{0}}” from the combined rate. That leaves “{{1}}” with ', names[known], names[missing])) + format(rates.together) + ' − ' +
       format(rates[known]!) + ' = ' + format(single) + ' ' + rateUnitInProse(rateUnit, single) + '.'})
     setTime(missing, amount.div(single).mul(period))
   }
@@ -173,10 +182,17 @@ export function solveWorkComparison(lesson: Lesson): Solution {
   const inSceneUnits = format(time.div(period)) + ' ' + displayUnit(period === 60 ? 'h' : 'min')
   const answerUnit = stockAnswerUnit(lesson)
   const answer = format(answerUnit === 'h' ? time.div(60) : time) + ' ' + displayUnit(answerUnit)
-  const moment = {minutes: time.toString(), workRun: run, caption: tank ? tr('Набран заданный объём', 'The tank reaches the given volume') : tr('Работа выполнена в заданном объёме', 'The given amount of work is complete')}
+  const who = run === 'together' ? tr('Вместе', 'Together') : actors(lesson)[run].name
+  const moment = {minutes: time.toString(), workRun: run, caption: tr('Цель достигнута · {{0}}', 'Target reached · {{0}}', who)}
   const amount = rates[run]!.mul(time.div(period))
+  if (lesson.workComparison!.facts.some(f => f.kind === 'difference') && run !== 'together' && !lesson.workComparison!.facts.some(f => f.kind === 'completion' && f.run !== 'together')) {
+    const last = steps.at(-1)!
+    return {status:'solved', answerKey:time.toString(), answer, moment, steps:[...steps.slice(0,-1), {...last, moment, body:last.body + (answer === inSceneUnits ? '' : ' ' + inSceneUnits + ' = ' + answer + '.')} ]}
+  }
   return {status: 'solved', answerKey:time.toString(), answer, moment, steps: [...steps, {
-    title: tank ? tr('Время наполнения', 'Filling time') : tr('Время выполнения работы', 'Time to complete the work'), body: divisionText(amount, rates[run]!) + ' = ' + inSceneUnits + (answer === inSceneUnits ? '' : ' = ' + answer) + '.', moment,
+    title: tank ? tr('Время наполнения', 'Filling time') : tr('Время выполнения работы', 'Time to complete the work'), body: (tank
+      ? tr('Делим нужный объём на расход воды в опыте «{{0}}». ', 'Divide the volume still needed by the flow rate for “{{0}}”. ', who)
+      : tr('Делим объём оставшейся работы на производительность в опыте «{{0}}». ', 'Divide the remaining work by the work rate for “{{0}}”. ', who)) + divisionText(amount, rates[run]!) + ' = ' + inSceneUnits + (answer === inSceneUnits ? '' : ' = ' + answer) + '.', moment,
   }]}
 }
 

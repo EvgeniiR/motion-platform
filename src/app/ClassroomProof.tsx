@@ -81,7 +81,7 @@ export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, 
   const comparison = useMemo(() => {
     if (!reading.lesson.workComparison || result.status === 'inconsistent') return undefined
     try {
-      const analysis = analyzeWorkComparison(reading.lesson)
+      const analysis = analyzeWorkComparison(displayLesson(reading.lesson))
       return Object.keys(analysis.durations).length ? analysis : undefined
     } catch { return undefined }
   }, [reading.lesson,result.status])
