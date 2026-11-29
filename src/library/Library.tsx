@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lessonLinkUrl } from '../app/lessonLinks';
-import type { Lesson } from '../domain/model';
+import type { Environment, Lesson } from '../domain/model';
+import type { MathTopicId } from '../content/catalogTopics';
 import { describeDomainError, DomainError } from '../domain/validation';
 import StatementPreview from './StatementPreview';
 import { environmentLabels } from '../app/labels';
@@ -12,7 +13,7 @@ import { BrowseTasks, PreviewTask } from '../taskbook/PublicTaskbook';
 import OwnerTaskbook from '../taskbook/OwnerTaskbook';
 import type { TaskbookClient } from '../taskbook/client';
 import type { TaskLink } from '../taskbook/links';
-import { filterReadyTasks, indexReadyTasks, offeredMathTopics, type ReadyTopic } from './search';
+import { indexReadyTasks, matchReadyTasks, offeredMathTopics, type PracticeDifficulty, type ReadyContent } from './search';
 import '../taskbook/taskbook.css';
 import { storageErrorMessage } from './storageMessages';
 import './library.css';
@@ -24,6 +25,7 @@ type Section = 'taskbook' | 'mine' | 'publications';
 
 interface LibraryProps {
   catalog: readonly Lesson[];
+  readyContent?: ReadyContent;
   document: LessonDocument;
   open: boolean;
   entry?: LibraryEntry;
@@ -46,12 +48,12 @@ interface LibraryListing {
   error?: string;
 }
 
-function previewBuiltin(lesson: Lesson): { id: string; doc: LessonDocument } {
-  return { id: lesson.id, doc: { version: 2, lesson, notes: [] } };
-}
-
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const plural = new Intl.PluralRules('ru');
+const resultLabels: Record<Intl.LDMLPluralRule, string> = {
+  zero: 'задач', one: 'задача', two: 'задачи', few: 'задачи', many: 'задач', other: 'задач',
+};
+const difficultyOrder: readonly PracticeDifficulty[] = ['Базовый', 'Профильный', 'Сложный'];
 const noteLabels: Record<Intl.LDMLPluralRule, string> = {
   zero: 'шагов решения',
   one: 'шаг решения',
@@ -71,11 +73,12 @@ function readListing(): LibraryListing {
   }
 }
 
-export default function Library({ catalog, document, open, entry, cloud, taskbook, onOpen, accountEntry, providerOutcome, onSaveSignIn, onClose }: LibraryProps) {
+export default function Library({ catalog, readyContent, document, open, entry, cloud, taskbook, onOpen, accountEntry, providerOutcome, onSaveSignIn, onClose }: LibraryProps) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const fileButton = useRef<HTMLButtonElement>(null);
+  const readySearch = useRef<HTMLInputElement>(null);
   const fileRequest = useRef(0);
   const detailPane = useRef<HTMLElement>(null);
   const listingPane = useRef<HTMLDivElement>(null);
@@ -88,7 +91,9 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const [snapshot, setSnapshot] = useState<TaskLink>();
   const [query, setQuery] = useState('');
   const [teacherQuery, setTeacherQuery] = useState('');
-  const [topic, setTopic] = useState<ReadyTopic>('');
+  const [topic, setTopic] = useState<MathTopicId | ''>('');
+  const [environment, setEnvironment] = useState<Environment | ''>('');
+  const [difficulty, setDifficulty] = useState<PracticeDifficulty | ''>('');
   const [listing, setListing] = useState<LibraryListing>({ lessons: [], unreadable: 0 });
   const [preview, setPreview] = useState<LibraryPreview>();
   const [readingFile, setReadingFile] = useState(false);
@@ -97,8 +102,11 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const [previewError, setPreviewError] = useState<string>();
   const [openError, setOpenError] = useState<string>();
   const { connection, checking } = cloud;
-  const readyIndex = useMemo(() => indexReadyTasks(catalog), [catalog]);
-  const ready = useMemo(() => filterReadyTasks(readyIndex, query, topic), [readyIndex, query, topic]);
+  const readyIndex = useMemo(() => indexReadyTasks(catalog, readyContent), [catalog, readyContent]);
+  const ready = useMemo(() => matchReadyTasks(readyIndex, { query, topic, environment, difficulty }),
+    [readyIndex, query, topic, environment, difficulty]);
+  const difficulties = useMemo(() => difficultyOrder.filter(level =>
+    readyIndex.some(({ metadata }) => metadata?.difficulty === level)), [readyIndex]);
   const mathTopics = useMemo(() => offeredMathTopics(readyIndex), [readyIndex]);
   const environments = useMemo(() => [...new Set(catalog.map(lesson => lesson.scene.environment))], [catalog]);
   const collection = section === 'mine' ? 'saved' : 'built-in';
@@ -127,6 +135,8 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     setQuery('');
     setTeacherQuery('');
     setTopic('');
+    setEnvironment('');
+    setDifficulty('');
     goToPublicationsAfterSignIn.current = false;
   }, [open, entry]);
 
@@ -136,8 +146,9 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       if (detailPane.current) detailPane.current.scrollTop = 0;
       if (listingPane.current?.clientHeight) lastCard.current?.scrollIntoView({ block: 'nearest' });
       previewHeading.current?.focus({ preventScroll: true });
-    } else {
-      lastCard.current?.focus();
+    } else if (lastCard.current) {
+      lastCard.current.focus({ preventScroll: true });
+      lastCard.current.scrollIntoView({ block: 'nearest' });
     }
   }, [open, preview]);
 
@@ -166,6 +177,11 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     setSnapshot(undefined);
     setPreviewError(undefined);
     setOpenError(undefined);
+  }
+
+  function changeReadyFilter() {
+    resetPreview();
+    if (listingPane.current) listingPane.current.scrollTop = 0;
   }
 
   function changeSection(next: Section) {
@@ -265,9 +281,18 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const filePreview = preview && 'fromFile' in preview ? preview : undefined;
   const indexedPreview = preview && 'id' in preview ? preview : undefined;
 
-  const cards = collection === 'built-in'
-    ? ready.map((lesson) => ({ id: lesson.id, title: lesson.title, detail: environmentLabels[lesson.scene.environment], lesson }))
-    : listing.lessons.map(({ id, title, updated }) => ({ id, title, detail: dateFormat.format(new Date(updated)), lesson: undefined }));
+  const builtIn = collection === 'built-in';
+  const previewMetadata = builtIn && indexedPreview ? readyContent?.metadataFor?.(indexedPreview.id) : undefined;
+  const selectedFilters = Boolean(query || topic || environment || difficulty);
+  const cards = builtIn
+    ? ready.map(({ lesson, topics, metadata }) => ({
+      id: lesson.id, title: lesson.title, lesson,
+      detail: [environmentLabels[lesson.scene.environment], metadata?.difficulty].filter(Boolean).join(' · '),
+      topic: metadata?.family ?? topics.find(item => item.id === topic)?.label ?? topics[0]?.label,
+    }))
+    : listing.lessons.map(({ id, title, updated }) => ({
+      id, title, detail: dateFormat.format(new Date(updated)), lesson: undefined, topic: undefined,
+    }));
 
   return (
     <dialog
@@ -278,15 +303,15 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     >
       <header className="lesson-library__header">
         <h2 id={titleId}>Библиотека</h2>
+        <div className="lesson-library__collections lesson-library__sections" role="group" aria-label="Раздел библиотеки">
+          <button type="button" aria-pressed={section === 'taskbook'} onClick={() => changeSection('taskbook')}>Задачник</button>
+          <button type="button" aria-pressed={section === 'mine'} onClick={() => changeSection('mine')}>Мои задачи</button>
+          <button type="button" aria-pressed={section === 'publications'} onClick={() => changeSection('publications')}>Мои публикации</button>
+        </div>
         <button className="lesson-library__close" type="button" onClick={onClose} aria-label="Закрыть библиотеку">
           <span aria-hidden="true">×</span>
         </button>
       </header>
-      <div className="lesson-library__collections" role="group" aria-label="Раздел библиотеки">
-        <button type="button" aria-pressed={section === 'taskbook'} onClick={() => changeSection('taskbook')}>Задачник</button>
-        <button type="button" aria-pressed={section === 'mine'} onClick={() => changeSection('mine')}>Мои задачи</button>
-        <button type="button" aria-pressed={section === 'publications'} onClick={() => changeSection('publications')}>Мои публикации</button>
-      </div>
       {section === 'taskbook' && (
         <div className="lesson-library__collections lesson-library__sources" role="group" aria-label="Источник задач">
           <button type="button" aria-pressed={source === 'ready'} onClick={() => changeSource('ready')}>Готовые задачи</button>
@@ -300,32 +325,61 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
         </div>
       )}
       {open && showLocal && (
-      <div className="lesson-library__body" data-preview={Boolean(preview)}>
-        <div className="lesson-library__listing" ref={listingPane}>
-          {collection === 'built-in' && (
-            <div className="lesson-library__filters">
+      <div className={builtIn ? 'lesson-library__body lesson-library__body--ready' : 'lesson-library__body'} data-preview={Boolean(preview)}>
+        {builtIn && (
+          <div className="lesson-library__browse">
+            <div className="lesson-library__filters" data-difficulty={difficulties.length > 0}>
               <label>Поиск
-                <input aria-label="Поиск готовых задач" type="search" value={query} onChange={event => {
-                  resetPreview();
-                  setQuery(event.target.value);
-                }} />
+                <input ref={readySearch} aria-label="Поиск готовых задач" type="search" placeholder="Название или слова из условия"
+                  value={query} onChange={event => {
+                    changeReadyFilter();
+                    setQuery(event.target.value);
+                  }} />
               </label>
               <label>Тема
                 <select value={topic} onChange={event => {
-                  resetPreview();
-                  setTopic(event.target.value as ReadyTopic);
+                  changeReadyFilter();
+                  setTopic(event.target.value as MathTopicId | '');
                 }}>
                   <option value="">Все темы</option>
-                  <optgroup label="Математический сюжет">
-                    {mathTopics.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-                  </optgroup>
-                  <optgroup label="Среда">
-                    {environments.map(item => <option key={item} value={item}>{environmentLabels[item]}</option>)}
-                  </optgroup>
+                  {mathTopics.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
                 </select>
               </label>
+              <label>Среда
+                <select value={environment} onChange={event => {
+                  changeReadyFilter();
+                  setEnvironment(event.target.value as Environment | '');
+                }}>
+                  <option value="">Все среды</option>
+                  {environments.map(item => <option key={item} value={item}>{environmentLabels[item]}</option>)}
+                </select>
+              </label>
+              {difficulties.length > 0 && <label>Сложность
+                <select value={difficulty} onChange={event => {
+                  changeReadyFilter();
+                  setDifficulty(event.target.value as PracticeDifficulty | '');
+                }}>
+                  <option value="">Любая сложность</option>
+                  {difficulties.map(level => <option key={level}>{level}</option>)}
+                </select>
+              </label>}
             </div>
-          )}
+            <div className="lesson-library__result-bar">
+              <p role="status">
+                {ready.length > 0 ? ready.length + ' ' + resultLabels[plural.select(ready.length)] : 'По выбранным фильтрам задач нет.'}
+              </p>
+              {selectedFilters && <button type="button" className="wb-text" onClick={() => {
+                readySearch.current?.focus();
+                changeReadyFilter();
+                setQuery('');
+                setTopic('');
+                setEnvironment('');
+                setDifficulty('');
+              }}>Сбросить фильтры</button>}
+            </div>
+          </div>
+        )}
+        <div className="lesson-library__listing" ref={listingPane}>
           {collection === 'saved' && (
             <>
               <LessonFilePicker button={fileButton} onFile={previewFile}
@@ -340,12 +394,13 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
           )}
           {previewError && <p className="lesson-library__notice" role="alert">{previewError}</p>}
           {cards.length > 0 ? (
-            <ul className="lesson-library__cards" aria-label={collection === 'built-in' ? 'Готовые задачи' : 'Мои задачи на устройстве'}>
-              {cards.map(({ id, title, detail, lesson }) => (
+            <ul className="lesson-library__cards" aria-label={builtIn ? 'Готовые задачи' : 'Мои задачи на устройстве'}>
+              {cards.map(({ id, title, detail, lesson, topic }) => (
                 <li key={id}>
                   <button
                     type="button"
                     aria-label={title}
+                    aria-describedby={builtIn ? titleId + '-' + id : undefined}
                     aria-pressed={indexedPreview?.id === id}
                     onClick={(event) => {
                       clearFileRead();
@@ -353,28 +408,32 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
                       setOpenError(undefined);
                       if (lesson) {
                         setPreviewError(undefined);
-                        setPreview(previewBuiltin(lesson));
+                        setPreview({ id, doc: readyContent?.documentFor?.(lesson) ?? { version: 2, lesson, notes: [] } });
                       } else {
                         previewSaved(id);
                       }
                     }}
                   >
                     <span className="lesson-library__card-title">{title}</span>
-                    <span className="lesson-library__card-detail">{detail}</span>
-                    <span className="lesson-library__card-arrow" aria-hidden="true">→</span>
+                    <span className="lesson-library__card-detail" id={builtIn ? titleId + '-' + id : undefined}>
+                      {detail}{topic && <span>{topic}</span>}
+                    </span>
+                    <span className="lesson-library__card-action">
+                      {builtIn && 'Условие '}<span aria-hidden="true">→</span>
+                    </span>
                   </button>
                 </li>
               ))}
             </ul>
-          ) : collection === 'saved' && !listing.error && !listing.unreadable ? (
+          ) : collection === 'saved' && !listing.error && !listing.unreadable && (
             <p className="lesson-library__empty">Именованные уроки, сохранённые на этом устройстве, появятся здесь.</p>
-          ) : collection === 'built-in' && (
-            <p className="lesson-library__empty" role="status">По выбранной теме и запросу задач нет.</p>
           )}
         </div>
         {preview && <section className="lesson-library__preview" ref={detailPane} aria-label="Предпросмотр урока">
             <p className="lesson-library__preview-topic">
+              {previewMetadata ? 'Практика к ЕГЭ · ' : builtIn ? 'Готовая задача · ' : ''}
               {environmentLabels[preview.doc.lesson.scene.environment]}{filePreview && ' · Из файла'}
+              {previewMetadata?.difficulty && ' · ' + previewMetadata.difficulty}
             </p>
             <h3 ref={previewHeading} tabIndex={-1}>{preview.doc.lesson.title}</h3>
             {filePreview ? (
@@ -406,6 +465,10 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
             {openError && <p className="lesson-library__notice" role="alert">{openError}</p>}
             {indexedPreview?.installed && <p className="lesson-file-status" role="status">{indexedPreview.installed}</p>}
             <StatementPreview subject={preview.doc} className="lesson-library__statement" />
+            {previewMetadata && <p className="lesson-library__attribution">
+              {previewMetadata.attribution}{' '}
+              <a href={previewMetadata.source.url} target="_blank" rel="noreferrer">{previewMetadata.source.label}</a>
+            </p>}
             {preview.doc.notes.length > 0 && (
               <p className="lesson-library__preview-notes">
                 {preview.doc.notes.length} {noteLabels[plural.select(preview.doc.notes.length)]}
@@ -432,10 +495,13 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
         <div className="lesson-library__body" data-preview={Boolean(snapshot)}>
           {taskbook ? (
             <>
-              <div className="lesson-library__listing">
-                <BrowseTasks client={taskbook} initialQuery={teacherQuery} onQuery={setTeacherQuery} onInspect={target => {
-                  const focused = window.document.activeElement;
-                  teacherCard.current = focused instanceof HTMLElement ? focused : null;
+              <div className="lesson-library__listing lesson-library__listing--teachers">
+                <BrowseTasks client={taskbook} initialQuery={teacherQuery} selected={snapshot} onQuery={text => {
+                  setTeacherQuery(text);
+                  setSnapshot(undefined);
+                  teacherCard.current = null;
+                }} onInspect={(target, card) => {
+                  teacherCard.current = card;
                   setSnapshot(target);
                 }} />
               </div>

@@ -42,7 +42,7 @@ test('the single library keeps platform tasks, teacher tasks and local copies in
   const library = page.getByRole('dialog', { name: 'Библиотека', exact: true })
   await library.getByRole('button', { name: 'Задачник', exact: true }).click()
   await library.getByRole('button', { name: 'Готовые задачи', exact: true }).click()
-  const topic = library.getByRole('combobox', { name: 'Тема', exact: true })
+  const topic = library.getByRole('combobox', { name: 'Среда', exact: true })
   const ready = library.getByRole('list', { name: 'Готовые задачи', exact: true })
   for (const environment of ['road', 'river', 'lake', 'ring', 'clock', 'work', 'tank', 'rail']) {
     await topic.selectOption(environment)

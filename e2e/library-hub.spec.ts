@@ -5,12 +5,17 @@ test('the library filters ready tasks and keeps device tasks in their own sectio
   await page.getByRole('button', { name: 'Библиотека', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
   const topics = library.getByRole('combobox', { name: 'Тема', exact: true });
+  const environments = library.getByRole('combobox', { name: 'Среда', exact: true });
   const ready = library.getByRole('list', { name: 'Готовые задачи', exact: true });
   const search = library.getByRole('searchbox', { name: 'Поиск готовых задач', exact: true });
   await topics.selectOption('math:opposite');
   await expect(ready.getByRole('button', { name: 'Встреча после остановки', exact: true })).toBeVisible();
   await expect(ready.getByRole('button', { name: 'Встреча катера с плотом', exact: true })).toBeVisible();
   await expect(ready.getByRole('button', { name: 'Погоня велосипедистов', exact: true })).toHaveCount(0);
+  await environments.selectOption('river');
+  await expect(ready.getByRole('button', { name: 'Встреча катера с плотом', exact: true })).toBeVisible();
+  await expect(ready.getByRole('button', { name: 'Встреча после остановки', exact: true })).toHaveCount(0);
+  await environments.selectOption('');
   await topics.selectOption('math:current');
   await expect(ready.getByRole('button', { name: 'Встреча катера с плотом', exact: true })).toBeVisible();
   await topics.selectOption('');
@@ -18,7 +23,7 @@ test('the library filters ready tasks and keeps device tasks in their own sectio
   await expect(ready.getByRole('button', { name: 'Встреча на круге', exact: true })).toBeVisible();
   await expect(ready.getByRole('button', { name: 'Погоня велосипедистов', exact: true })).toBeVisible();
   await search.clear();
-  await topics.selectOption('tank');
+  await environments.selectOption('tank');
   await expect(ready.getByRole('button', { name: 'Наполнение бака', exact: true })).toBeVisible();
   await expect(ready.getByRole('button', { name: 'Погоня велосипедистов', exact: true })).toHaveCount(0);
   await search.fill('НЕСУЩЕСТВУЮЩАЯ ЗАДАЧА');
@@ -70,12 +75,18 @@ test('wide browse uses the library width and preserves the filtered selection wh
     }).length;
   });
   expect(visibleCards).toBeGreaterThanOrEqual(10);
+  const search = library.getByRole('searchbox', { name: 'Поиск готовых задач' });
+  const listing = library.locator('.lesson-library__listing');
+  await listing.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect.poll(() => listing.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect(search).toBeInViewport({ ratio: 1 });
   const theme = library.getByRole('combobox', { name: 'Тема', exact: true });
   await theme.selectOption('math:opposite');
   const card = ready.getByRole('button', { name: 'Встреча после остановки', exact: true });
   await card.focus();
   await page.keyboard.press('Enter');
   await expect(library.getByRole('heading', { name: 'Встреча после остановки', exact: true })).toBeFocused();
+  await expect(search).toBeInViewport({ ratio: 1 });
   await expect(library.getByRole('button', { name: 'Открыть урок', exact: true })).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('Tab');
   const back = library.getByRole('button', { name: 'К списку', exact: false });
@@ -83,4 +94,32 @@ test('wide browse uses the library width and preserves the filtered selection wh
   await page.keyboard.press('Enter');
   await expect(theme).toHaveValue('math:opposite');
   await expect(card).toBeFocused();
+});
+
+
+test('a narrow library keeps filters above results and returns from a preview to the task', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/motion/');
+  await page.getByRole('button', { name: 'Библиотека', exact: true }).click();
+  const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
+  const topic = library.getByRole('combobox', { name: 'Тема', exact: true });
+  const search = library.getByRole('searchbox', { name: 'Поиск готовых задач' });
+  await topic.selectOption('math:stages');
+  const ready = library.getByRole('list', { name: 'Готовые задачи', exact: true });
+  const card = ready.getByRole('button', { name: 'Поезд у столба', exact: true });
+  await expect(card).toContainText('Условие');
+  await card.scrollIntoViewIfNeeded();
+  await expect(search).toBeInViewport({ ratio: 1 });
+  await card.click();
+  const preview = library.getByRole('region', { name: 'Предпросмотр урока' });
+  await expect(preview.getByRole('heading', { name: 'Поезд у столба' })).toBeFocused();
+  await expect(search).toBeHidden();
+  await expect(preview.getByRole('button', { name: 'Открыть урок', exact: true })).toBeInViewport({ ratio: 1 });
+  await preview.getByRole('button', { name: 'К списку' }).click();
+  await expect(topic).toHaveValue('math:stages');
+  await expect(card).toBeInViewport({ ratio: 1 });
+  await expect(card).toBeFocused();
+  await library.getByRole('button', { name: 'Сбросить фильтры' }).click();
+  await expect(topic).toHaveValue('');
+  await expect(search).toBeFocused();
 });

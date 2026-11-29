@@ -312,9 +312,11 @@ taskbook includes two sources. Ready tasks are indexed in the browser by title, 
 environment and curated mathematical topics. Topic selection and text search can overlap.
 Assignments belong to the ready catalogue and can place a lesson in several topics. Teachers' tasks use the public catalogue on an enabled host. Personal
 tasks switch between device saves and the account panel, and the publications section manages
-the signed-in teacher's links and listings. The task list uses the available width until a
-teacher selects a task. When space permits, its statement opens alongside the list. On a
-narrow screen, returning from the statement restores the selected result. The account action in
+the signed-in teacher's links and listings. Ready tasks can be narrowed by mathematical topic and environment at the same time, alongside
+text search and difficulty where the catalog supplies it. Search uses the displayed statement.
+The result count and filters stay above the scrollable ready list. On wider screens the preview
+opens beside the results. On narrow screens it takes the result area and returning restores
+focus to the selected card with its filters intact. The account action in
 the workbench opens the account panel inside the same library. `src/library/LessonHandout.tsx`
 renders a focused, read-only preview for direct built-in, publication and copy URLs.
 
