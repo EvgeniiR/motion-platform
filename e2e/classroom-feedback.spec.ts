@@ -42,10 +42,10 @@ test('the single library keeps platform tasks, teacher tasks and local copies in
   const library = page.getByRole('dialog', { name: 'Библиотека', exact: true })
   await library.getByRole('button', { name: 'Задачник', exact: true }).click()
   await library.getByRole('button', { name: 'Готовые задачи', exact: true }).click()
-  const topic = library.getByRole('combobox', { name: 'Среда', exact: true })
+  const environmentFilter = library.getByRole('combobox', { name: 'Среда', exact: true })
   const ready = library.getByRole('list', { name: 'Готовые задачи', exact: true })
   for (const environment of ['road', 'river', 'lake', 'ring', 'clock', 'work', 'tank', 'rail']) {
-    await topic.selectOption(environment)
+    await environmentFilter.selectOption(environment)
     await expect.poll(() => ready.getByRole('button').count(), { message: environment }).toBeGreaterThanOrEqual(2)
   }
   await ready.getByRole('button', { name: 'Поезд у столба', exact: true }).click()
@@ -53,7 +53,9 @@ test('the single library keeps platform tasks, teacher tasks and local copies in
   await library.getByRole('button', { name: 'Открыть урок', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Поезд у столба', exact: true })).toBeVisible()
 
-  await header.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await header.getByRole('button', { name: 'Библиотека', exact: true }).click()
+  await library.getByRole('button', { name: 'Мои задачи', exact: true }).click()
+  await library.getByRole('button', { name: 'Сохранить текущий урок', exact: true }).click()
   const save = page.getByRole('dialog', { name: 'Сохранить урок', exact: true })
   await save.getByRole('textbox', { name: 'Название версии', exact: true }).fill('Личная версия о столбе')
   await save.getByRole('button', { name: 'Сохранить версию', exact: true }).click()
@@ -61,7 +63,7 @@ test('the single library keeps platform tasks, teacher tasks and local copies in
   await library.getByRole('button', { name: 'Мои задачи', exact: true }).click()
   await library.getByRole('button', { name: 'На устройстве', exact: true }).click()
   const devices = library.getByRole('list', { name: 'Мои задачи на устройстве' })
-  await expect(devices.getByRole('button', { name: 'Личная версия о столбе', exact: true })).toBeVisible()
+  await expect(devices.getByRole('button', { name: 'Личная версия о столбе', exact: true })).toContainText('Железная дорога')
   await library.getByRole('button', { name: 'Задачник', exact: true }).click()
   await library.getByRole('button', { name: 'Задачи учителей', exact: true }).click()
   await expect(library.getByRole('button', { name: 'Личная версия о столбе', exact: true })).toBeHidden()

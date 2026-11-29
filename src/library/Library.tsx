@@ -34,6 +34,7 @@ interface LibraryProps {
   onOpen: (doc: LessonDocument) => void;
   accountEntry?: AccountDestination;
   providerOutcome?: ProviderReturn;
+  onSaveCurrent: () => void;
   onSaveSignIn: () => void;
   onClose: () => void;
 }
@@ -73,7 +74,7 @@ function readListing(): LibraryListing {
   }
 }
 
-export default function Library({ catalog, readyContent, document, open, entry, cloud, taskbook, onOpen, accountEntry, providerOutcome, onSaveSignIn, onClose }: LibraryProps) {
+export default function Library({ catalog, readyContent, document, open, entry, cloud, taskbook, onOpen, accountEntry, providerOutcome, onSaveCurrent, onSaveSignIn, onClose }: LibraryProps) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
@@ -290,8 +291,9 @@ export default function Library({ catalog, readyContent, document, open, entry, 
       detail: [environmentLabels[lesson.scene.environment], metadata?.difficulty].filter(Boolean).join(' · '),
       topic: metadata?.family ?? topics.find(item => item.id === topic)?.label ?? topics[0]?.label,
     }))
-    : listing.lessons.map(({ id, title, updated }) => ({
-      id, title, detail: dateFormat.format(new Date(updated)), lesson: undefined, topic: undefined,
+    : listing.lessons.map(({ id, title, updated, environment }) => ({
+      id, title, detail: environmentLabels[environment] + ' · ' + dateFormat.format(new Date(updated)),
+      lesson: undefined, topic: undefined,
     }));
 
   return (
@@ -426,7 +428,10 @@ export default function Library({ catalog, readyContent, document, open, entry, 
               ))}
             </ul>
           ) : collection === 'saved' && !listing.error && !listing.unreadable && (
-            <p className="lesson-library__empty">Именованные уроки, сохранённые на этом устройстве, появятся здесь.</p>
+            <div className="lesson-library__empty-device">
+              <p className="lesson-library__empty">На этом устройстве пока нет сохранённых уроков.</p>
+              <button className="wb-primary" type="button" onClick={onSaveCurrent}>Сохранить текущий урок</button>
+            </div>
           )}
         </div>
         {preview && <section className="lesson-library__preview" ref={detailPane} aria-label="Предпросмотр урока">
