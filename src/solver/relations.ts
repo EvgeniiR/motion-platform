@@ -1,8 +1,12 @@
 import { actorProseName } from '../content/actorProseName'
+import { travelEquationSetup, type TravelSetup } from './travelEquationSetup'
+import { workEquationSetup } from './workEquationSetup'
+import { riverEquationSetup } from './riverEquationSetup'
+import { DomainError } from '../domain/errors'
 import { tr } from '../i18n/messages';
 import { containsParameterValue, integralBounds, type Parameter, type Scalar } from '../domain/model';
 import { workerForOrderRate } from '../domain/workRate';
-import { normalizeScalar } from '../domain/units';
+import { normalizeScalar, unitConversion } from '../domain/units';
 import { q } from '../domain/rational';
 import { impose, reduceObservations } from '../observations/equations';
 import { label } from './answers';
@@ -13,6 +17,22 @@ import { expressionText, introduce, signedValue, symbolFor } from './notation';
 import { polynomialRoots, type RootSet } from './polynomial';
 
 type Relation = NonNullable<Problem['relations']>[number];
+
+function equalitySetup(problem: Problem, relation: Relation | undefined, target: string): TravelSetup | undefined {
+  if (!relation) return;
+  try {
+    const premise = relation.label ? {...relation,label:undefined} : relation;
+    const context = workEquationSetup(problem,premise,target) ?? riverEquationSetup(problem,premise,target) ?? travelEquationSetup(problem,premise,target);
+    return context && relation.label ? {...context,title:relation.label} : context;
+  } catch (error) {
+    if (!(error instanceof DomainError || error instanceof Unproved || error instanceof Contradiction || error instanceof RangeError)) throw error;
+  }
+}
+
+function setupStep(context: TravelSetup, definition: string, equation: string): Step {
+  return {title:context.title, ...(context.methodKey && {methodKey:context.methodKey}),
+    body:definition + sentence(context.body) + ' ' + sentence(context.equation ?? equation)};
+}
 
 function intervalText(symbol: string, domain: NonNullable<Parameter['domain']>, suffix = '') {
   const {min, max, minExclusive, maxExclusive} = domain;
@@ -231,8 +251,16 @@ export function reduceGivens(problem: Problem): Reduction {
         const direct = pivot && relation.authored && typeof relation.left === 'object' && 'param' in relation.left &&
           relation.left.param === pivot && !right.terms.size ? problem.parameters.find(p => p.id === pivot) : undefined;
         const calculation = direct && expressionText(relation.right, projected);
+        const parameter = pivot && problem.parameters.find(p => p.id === pivot);
+        const context = pivot && equalitySetup(projected, relation.authored, pivot);
+        const oneSymbol = pivot && [...left.terms.keys(), ...right.terms.keys()].every(id => id === pivot);
+        if (context && parameter) {
+          const target = oneSymbol ? pivot : undefined;
+          const equation = expressionText(relation.left,projected,target) + ' = ' + expressionText(relation.right,projected,target);
+          algebra.push(setupStep(context, target ? introduce(parameter) : '', equation));
+        }
         impose(row, bindings, tr('Равенство ', 'Equation ') + description);
-        if (pivot && relation.authored?.label) algebra.push({
+        if (pivot && relation.authored?.label && !context) algebra.push({
           title:relation.authored.label,
           body:expressionText(relation.left,problem) + ' = ' + expressionText(relation.right,problem) + '.',
         });
@@ -241,24 +269,22 @@ export function reduceGivens(problem: Problem): Reduction {
           const result = format(right.constant);
           algebra.push({title:direct.label, body:sentence(direct.label + ' = ' + calculation +
             (calculation === result ? '' : ' = ' + result) + (unit ? ' ' + unit : ''))});
-        } else if (pivot) {
-          const parameter = problem.parameters.find(p => p.id === pivot)!;
+        } else if (pivot && parameter) {
           const binding = bindings.get(pivot)!;
           // Keep distinct unknowns identifiable throughout a multi-equation solution.
-          const single = [...left.terms.keys(), ...right.terms.keys()].every(id => id === pivot)
-            && !problem.parameters.some(p => p.id !== pivot && p.value === undefined && symbolFor(p) === symbolFor(parameter));
+          const single = oneSymbol && (Boolean(context) || !problem.parameters.some(p => p.id !== pivot && p.value === undefined && symbolFor(p) === symbolFor(parameter)));
           const variable = single ? symbolFor(parameter) : parameter.label;
           const equality = single ? signedValue(left, projected, pivot) + ' = ' + signedValue(right, projected, pivot) : description;
           const setup = single && variable !== parameter.label ? introduce(parameter) : '';
           const unit = !binding.terms.size && parameter.unit && parameter.unit !== '1' ? ' ' + unitName(parameter.unit, binding.constant) : '';
           const isolated = variable + ' = ' + label(binding, projected) + unit;
           if (equality === isolated && !relation.method) {
-            if (!relation.authored?.label) algebra.push({title:tr('Связь величин по условию', 'The given relationship'),body:setup + sentence(isolated)});
+            if (!relation.authored?.label && !context) algebra.push({title:tr('Связь величин по условию', 'The given relationship'),body:setup + sentence(isolated)});
             continue;
           }
           if (relation.method) algebra.push({...relation.method, body:setup + relation.method.body});
           algebra.push({title:tr('Выражаем неизвестную', 'Isolate the unknown'),
-            body:(relation.method ? '' : setup) + equality + tr('. Собираем слагаемые с неизвестной в одной части уравнения. ', '. Collect the terms containing the unknown on one side. ')
+            body:(relation.method || context ? '' : setup) + equality + tr('. Собираем слагаемые с неизвестной в одной части уравнения. ', '. Collect the terms containing the unknown on one side. ')
               + sentence(isolated)});
         }
       } catch (error) {
@@ -285,29 +311,42 @@ export function reduceGivens(problem: Problem): Reduction {
       const roots = polynomialRoots(projected, left, right);
       if (roots) {
         const param = problem.parameters.find(p => p.id === roots.id)!;
-        const work = relation.authored && workEquation(projected, relation.authored, roots.id);
+        const context = equalitySetup(projected, relation.authored, roots.id);
+        const work = !context && relation.authored ? workEquation(projected, relation.authored, roots.id) : undefined;
         if (work) projected.observationSteps.push(work.method);
         const denominators = new Set<string>();
         const equation = expressionText(left, projected, roots.id, denominators) + ' = ' + expressionText(right, projected, roots.id, denominators);
         const water = relation.method && riverUnknown(projected, param.id);
         const definition = water ?? (work?.meaning && symbolFor(param) === param.label.trim() ? '' : introduce(param));
         const meaning = relation.method ? relation.method.body + ' ' : work?.meaning ?? '';
-        projected.observationSteps.push({ title: relation.method?.title ?? relation.authored?.label ?? tr('Составляем уравнение', 'Set up the equation'), body: definition + meaning + equation + '.' });
+        projected.observationSteps.push(context ? setupStep(context, definition, equation)
+          : { title: relation.method?.title ?? relation.authored?.label ?? tr('Составляем уравнение', 'Set up the equation'), body: definition + meaning + equation + '.' });
         const hasDenominators = denominators.size > 0;
-        const rates = relation.towardMark ?? [];
+        const rates = context?.positiveRates ?? relation.towardMark ?? [];
         const domain = passageDomain(projected, param.id, rates);
         let feasibility = '';
         if (domain) {
           projected.parameters = projected.parameters.map(p => p.id === param.id ? {...p, domain} : p);
           // Positivity of a directed shore speed already rules out its zero.
           for (const rate of rates) denominators.delete(expressionText(rate, projected, roots.id) + ' ≠ 0');
-          const waterPassages = water ? rates.map(rate => expressionText(rate,projected,roots.id)) : [];
-          feasibility = (waterPassages.length ? tr('Для каждого перехода нужна положительная скорость относительно берега: {{0}}. ',
-            'The vessel needs positive speed towards its destination on each leg: {{0}}. ',
-            [...new Set(waterPassages)].map(rate => rate+' > 0').join(tr(' и ', ' and '))) :
-            tr('Чтобы дойти до каждой отметки, скорость в её сторону должна быть положительной. ',
-              'To reach each landmark, the velocity towards it must be positive. ')) + tr('С учётом условия {{0}}. ',
-              'The admissible range is {{0}}. ',intervalText(roots.symbol, domain));
+          const physicalTerms = [...new Set(rates.filter(rate => passageDomain(projected, param.id, [rate]))
+            .map(rate => expressionText(rate,projected,roots.id)+' > 0'))].join(tr(' и ', ' and '));
+          const range = intervalText(roots.symbol, domain);
+          const environment = problem.scene.environment;
+          if (water || (context && environment==='river')) {
+            feasibility = tr('Для каждого перехода нужна положительная скорость относительно берега. {{0}}. ',
+              'The vessel needs positive speed towards its destination on each leg. {{0}}. ', physicalTerms);
+          } else if (context) {
+            feasibility = unitConversion(param.unit,'h')
+              ? tr('Длительности должны быть положительными. {{0}}. ', 'The durations must be positive. {{0}}. ',physicalTerms)
+              : environment==='work' || environment==='tank'
+                ? tr('Производительности должны быть положительными. {{0}}. ', 'The rates must be positive. {{0}}. ',physicalTerms)
+                : tr('Скорости в этих формулах должны быть положительными. {{0}}. ', 'The speeds in these formulas must be positive. {{0}}. ',physicalTerms);
+          } else {
+            feasibility = tr('Чтобы дойти до каждой отметки, скорость в её сторону должна быть положительной. ',
+              'To reach each landmark, the velocity towards it must be positive. ');
+          }
+          if (range!==physicalTerms) feasibility += tr('С учётом условия {{0}}. ', 'The admissible range is {{0}}. ',range);
         }
         const remaining = denominators.size ? tr('Знаменатели должны быть отличны от нуля. ', 'Each denominator must be nonzero. ') + [...denominators].join(', ') + '. ' : '';
         const preparation = hasDenominators ? tr('Умножаем обе части на общий знаменатель и приводим подобные слагаемые. ', 'Multiply both sides by the common denominator and collect like terms. ')

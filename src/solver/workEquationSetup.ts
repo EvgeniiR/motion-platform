@@ -189,7 +189,7 @@ function soloRateDifference(disclosed: Problem, solo: Scalar, lost: Scalar, unit
   const timeUnit = unitName(time)
   const positiveRates = normalizedDenominators(disclosed, [solo.right], time)
   return {title: tr('Совместная и отдельная производительность', 'Combined and solo rates'), positiveRates, body: tr(
-    'Примем весь объём за 1. Вдвоём выполняют 1/{{0}} всего объёма {{3}}, потому что вся работа занимает {{0}} {{4}}. {{1}} самостоятельно выполняет 1/{{2}} всего объёма {{3}}, потому что нужно {{2}} {{4}} для всей работы. Вклады складываются, поэтому для участника «{{5}}» вычитаем известную производительность из общей.',
+    'Примем весь объём за 1. При совместной работе выполняется 1/{{0}} всего объёма {{3}}, потому что весь объём выполняется за {{0}} {{4}}. {{1}} самостоятельно выполняет 1/{{2}} всего объёма {{3}} и справляется со всем объёмом за {{2}} {{4}}. Вклады складываются, поэтому вычитаем известную производительность из общей, чтобы получить искомую.',
     'Count the whole job as 1. Together they complete 1/{{0}} of the job {{3}}, since the whole job takes {{0}} {{4}}. {{1}} completes 1/{{2}} of the job {{3}}, since the whole job takes {{2}} {{4}} when working alone. Their contributions add, so subtract the known rate from the combined rate to find the rate for {{5}} alone.',
     format(joint), actorProseName(helper, 'start'), format(other), perPeriod(time), timeUnit, actorProseName(asked),
   )}
