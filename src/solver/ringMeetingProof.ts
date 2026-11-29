@@ -42,36 +42,47 @@ export function ringMeetingProof(problem: Problem, result: Extract<Solution, {st
   if (answer.toString() !== result.answerKey) return
 
   const lengthUnit = unitName(units.quantity), rateUnit = unitName(units.rate)
+  const periodWord = period.cmp(60) === 0 ? tr('час','hour') : tr('минуту','minute')
+  const fixed = !symbolic && other.rate.constant.cmp(0) === 0
   const rateBody = opposing
-    ? tr('Участники движутся навстречу друг другу. Скорость сближения равна {{0}} + {{1}} = {{2}} {{3}}.',
-      'They travel in opposite directions, so their closing speed is {{0}} + {{1}} = {{2}} {{3}}.',
-      format(first.rate.constant.abs()), format(second.rate.constant.abs()), format(relative), rateUnit)
+    ? tr('Участники движутся в противоположные стороны. За {{0}} они в сумме проходят {{1}} + {{2}} = {{3}} {{4}}.',
+      'They travel in opposite directions. In one {{0}} their distances add up to {{1}} + {{2}} = {{3}} {{4}}.',
+      periodWord, format(first.rate.constant.abs()), format(second.rate.constant.abs()), format(relative), lengthUnit)
     : symbolic
-      ? tr('Разность скоростей равна {{0}} = {{1}} {{2}}. {{3}} за {{4}} смещается относительно соперника на {{1}} {{5}} по направлению отсчёта.',
-        'The velocity difference is {{0}} = {{1}} {{2}}. This is how much ground {{3}} gains in the positive direction each {{4}}.',
-        differenceText(advancing.rate,other.rate,problem),format(relative),rateUnit,actorProseName(advancing.actor),
-        period.cmp(60) === 0 ? tr('час','hour') : tr('минуту','minute'),lengthUnit)
-      : tr('Вычтем меньшую скорость из большей. Получим {{0}} = {{1}} {{2}}.',
-        'The faster participant gains on the slower one at {{0}} = {{1}} {{2}}.',
-        differenceText(advancing.rate.times(q(direction)), other.rate.times(q(direction)), problem), format(relative), rateUnit)
-  const steps:Step[] = [{title:opposing ? tr('Скорость сближения', 'Closing speed') : tr('Разность скоростей', 'Speed difference'), body:rateBody}]
-  const duration = (arc:Rational, time:Rational) => divisionText(arc, relative) + (period.cmp(60) === 0 ? ' × 60' : '') + ' = ' + format(time) + ' ' + unitName('min')
+      ? tr('{{0}} движется относительно соперника в выбранном направлении. Вычтем их направленные скорости и получим {{1}} = {{2}} {{3}}.',
+        '{{0}} moves in the chosen direction relative to the other participant. Subtracting their signed velocities gives {{1}} = {{2}} {{3}}.',
+        actorProseName(advancing.actor,'start'),differenceText(advancing.rate,other.rate,problem),format(relative),rateUnit)
+      : fixed
+        ? tr('Один участник стоит на месте, поэтому расстояние по дорожке до него меняется со скоростью {{0}} {{1}}.',
+          'One participant is stationary, so the other covers the gap along the track at {{0}} {{1}}.',format(relative),rateUnit)
+        : tr('Оба движутся в одну сторону. {{0}} за {{1}} проходит на {{2}} = {{3}} {{4}} больше соперника.',
+          'Both travel in the same direction. Each {{1}}, {{5}} covers {{2}} = {{3}} {{4}} more than the other participant.',
+          actorProseName(advancing.actor,'start'),periodWord,differenceText(advancing.rate.times(q(direction)),other.rate.times(q(direction)),problem),
+          format(relative),lengthUnit,actorProseName(advancing.actor))
+  const steps:Step[] = [{title:opposing ? tr('Сумма скоростей','Combined speed') : symbolic ? tr('Относительная скорость','Relative velocity') : tr('Разность скоростей','Speed difference'), body:rateBody}]
+  const duration = (arc:Rational, time:Rational) => {
+    const calculation = divisionText(arc, relative) + ' = '
+    return calculation + (period.cmp(60) === 0 ? format(time.div(60)) + ' ' + unitName('h') + ' = ' : '') + format(time) + ' ' + unitName('min')
+  }
   if (sameStart) {
     const body = opposing
-      ? tr('После общего старта они впервые встретятся, когда вместе пройдут один круг. Столько же они проходят до каждой следующей встречи.',
-        'After starting together, they first meet when their distances add up to one lap. Together they cover another lap between successive meetings.')
-      : tr('После общего старта первая встреча произойдёт, когда один участник опередит другого на целый круг. Каждый следующий обгон требует ещё одного круга отрыва.',
-        'After starting together, they first meet when one gains a full lap on the other. Each further meeting requires another full lap gained.')
+      ? tr('От общей точки старта участники проходят две дуги, которые к первой встрече составят целый круг. Поэтому время до встречи равно',
+        'From their common starting point they cover two arcs that make up one lap when they first meet. The time to that meeting is')
+      : tr('На старте участники в одной точке. Первый раз после старта они окажутся вместе, когда один выиграет у другого целый круг. На это уйдёт',
+        'They start at the same point. They first meet again when one gains a full lap on the other. This takes')
     steps.push({title:tr('Время между встречами', 'Time between meetings'),body:body + ' ' + duration(lap, repeat) + '.',
       moment:{minutes:firstTime.toString(),caption:tr('Первая встреча после старта', 'First meeting after the start')}})
     if (index.cmp(1) > 0) {
-      const skipped = excluded ? tr('Встреча № {{0}} приходится на {{1}} мин. Отсчёт после {{2}} мин начнётся со следующей встречи. ',
-        'Meeting {{0}} occurs at {{1}} min. The count after {{2}} min begins with the following meeting. ',
-        String(excluded), format(repeat.mul(new Rational(excluded))), format(cutoff)) : ''
-      const multiplier = excluded ? '(' + excluded + ' + ' + format(count) + ')' : format(count)
-      steps.push({title:tr('Время нужной встречи', 'Time of the requested meeting'),body:skipped +
-        tr('От старта до нужной встречи пройдёт {{0}} × {{1}} = {{2}} мин.',
-          'The time from the start to the requested meeting is {{0}} × {{1}} = {{2}} min.', multiplier, format(repeat), format(answer)), moment:result.moment})
+      const last = repeat.mul(new Rational(excluded))
+      const when = excluded
+        ? tr('Встречи повторяются через {{3}} мин. Счёт начинается строго после {{1}} мин, поэтому встречу в {{0}} мин пропускаем. Прибавим к {{0}} мин время до нужной встречи. Получим {{0}} + {{2}} × {{3}} = {{4}} мин от старта.',
+          'They meet every {{3}} min. The meeting at {{0}} min falls outside the count, which starts after {{1}} min. Counting {{2}} more intervals gives {{0}} + {{2}} × {{3}} = {{4}} min from the start.',
+          format(last),format(cutoff),format(count),format(repeat),format(answer))
+        : tr('Между каждыми двумя встречами участники {{3}}. Значит, встреча № {{0}} после старта произойдёт через {{0}} × {{1}} = {{2}} мин.',
+          'Between successive meetings {{3}}. Meeting {{0}} after the start is therefore at {{0}} × {{1}} = {{2}} min.',
+          format(count),format(repeat),format(answer),opposing ? tr('вновь проходят в сумме один круг','their distances again add up to one lap') :
+            tr('вновь расходятся на полный круг по пройденному пути','one participant gains another full lap'))
+      steps.push({title:tr('Время нужной встречи', 'Time of the requested meeting'),body:when,moment:result.moment})
     }
     return steps
   }
@@ -83,10 +94,10 @@ export function ringMeetingProof(problem: Problem, result: Extract<Solution, {st
   const headStart = opposing
     ? tr('До первой встречи участникам предстоит вместе пройти дугу {{0}}{{1}} {{2}}.', 'Before the first meeting their distances must add up to the arc of {{0}}{{1}} {{2}}.', gapCalculation, format(gap), lengthUnit)
     : symbolic
-      ? tr('По направлению отсчёта до точки старта соперника остаётся дуга {{0}}{{1}} {{2}}. Таким должно стать относительное смещение к первой встрече.',
-        'The arc ahead to the other starting point is {{0}}{{1}} {{2}}. This is how much ground must be gained before the first meeting.', gapCalculation,format(gap),lengthUnit)
-      : tr('До первого обгона нужно отыграть начальный отрыв по трассе — {{0}}{{1}} {{2}}.',
-      'The gap to close along the track before the first pass is {{0}}{{1}} {{2}}.', gapCalculation, format(gap), lengthUnit)
+      ? tr('Если смотреть с места соперника, он остаётся неподвижен. До встречи нужно пройти по кругу в выбранном направлении ещё {{0}}{{1}} {{2}}.',
+        'From the other participant’s point of view, the arc still to cover in the chosen direction is {{0}}{{1}} {{2}}.', gapCalculation,format(gap),lengthUnit)
+      : tr('Чтобы в первый раз догнать соперника, нужно отыграть расстояние до него по ходу движения — {{0}}{{1}} {{2}}.',
+      'For the first catch, the gap to close is the distance ahead along the track, {{0}}{{1}} {{2}}.', gapCalculation, format(gap), lengthUnit)
   if (excluded) {
     const last = firstTime.add(repeat.mul(new Rational(excluded - 1n)))
     const body = tr('До первой встречи пройдёт {{0}}. Затем встречи повторяются через {{1}}. К моменту {{2}} мин последней была встреча № {{3}} в {{4}} мин. Следующая приходится на {{5}} мин. Значит, от старта нужна встреча № {{3}} + {{6}} = {{7}}.',
@@ -100,9 +111,16 @@ export function ringMeetingProof(problem: Problem, result: Extract<Solution, {st
         format(last),format(count),format(repeat),format(wait),format(answer))})
     return steps
   }
-  const more = additional.cmp(0) === 0 ? '' : tr(' Между соседними встречами {{0}}. До встречи № {{1}} это {{2}} + {{3}}{{4}} = {{5}} {{6}}.',
-    ' {{0}} between successive meetings. For meeting {{1}}, the total is {{2}} + {{3}}{{4}} = {{5}} {{6}}.',
-    opposing ? tr('они вместе проходят ещё один круг', 'Together they cover one more lap') : tr('обгоняющий выигрывает ещё один круг', 'The overtaking participant gains one more lap'),
+  const extraLap = opposing
+    ? tr('От каждой встречи до следующей участники снова проходят в сумме один круг.',
+      'Between each meeting and the next, their distances again add up to one lap.')
+    : symbolic
+      ? tr('После каждой встречи следующая произойдёт через полный круг относительного движения.',
+        'After each meeting, another full lap of relative motion brings them together again.')
+      : tr('После обгона быстрый участник оказывается впереди. Чтобы догнать соперника снова, ему нужно пройти на целый круг больше.',
+        'After passing, the faster participant is ahead. To catch the other again, the faster one must cover a whole lap more.')
+  const more = additional.cmp(0) === 0 ? '' : ' ' + extraLap + tr(' До встречи № {{0}} требуется {{1}} + {{2}}{{3}} = {{4}} {{5}}.',
+    ' This gives {{1}} + {{2}}{{3}} = {{4}} {{5}} by meeting {{0}}.',
     format(index), format(gap), additional.cmp(1) === 0 ? '' : format(additional) + ' × ', format(lap), format(distance), lengthUnit)
   steps.push({title:tr('До встречи', 'Distance to the meeting'),body:headStart + more})
   steps.push({title:tr('Время от начала', 'Time from the start'),body:duration(distance,answer) + '.',moment:result.moment})

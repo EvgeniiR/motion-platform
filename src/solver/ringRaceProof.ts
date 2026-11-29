@@ -54,16 +54,16 @@ function observedPasses(problem:Problem, result:Solved, late:Actor, early:Actor)
       const slower = lead.div(delay), faster = slower.add(gain)
       if (faster.toString() !== result.answerKey) continue
       return [{title:tr('Разность скоростей', 'Speed difference'),
-        body:tr('Между двумя соседними обгонами второй участник выигрывает у первого ровно один круг. Разность скоростей равна {{0}} = {{1}} {{2}}.',
-          'Between consecutive overtakes the second participant gains exactly one lap on the first. The speed difference is {{0}} = {{1}} {{2}}.',
+        body:tr('При первом обгоне участники поравнялись. До следующего обгона второй прошёл ровно на круг больше первого. Разность их скоростей равна {{0}} = {{1}} {{2}}.',
+          'At the first pass the two were side by side. By the next pass the late starter had covered exactly one lap more. Their speed difference was {{0}} = {{1}} {{2}}.',
           divisionText(lap,interval), format(gain), rateUnit)},
         {title:tr('Фора к старту второго участника', 'Lead at the second start'),
-          body:tr('К старту второго участника первый ещё не прошёл целый круг. Поэтому весь пройденный им путь равен отрыву, который второй отыграл за {{0}} мин до первого обгона. Этот путь равен {{1}} × {{0}} = {{2}} {{3}}.',
-            'When the second participant started, the first had yet to complete a lap. The entire distance the first had covered was therefore the lead that the second closed in {{0}} min before the first pass. That distance was {{1}} × {{0}} = {{2}} {{3}}.',
+          body:tr('К старту второго участника первый ещё не прошёл целый круг. Весь его путь за это время и был начальным отрывом. Второй отыграл этот отрыв за {{0}} мин, значит, он равен {{1}} × {{0}} = {{2}} {{3}}.',
+            'When the late starter set off, the early starter had yet to complete a lap. The distance already covered was therefore the head start. The late starter made it up in {{0}} min, so it was {{1}} × {{0}} = {{2}} {{3}}.',
             format(first),format(gain),format(lead),unitName(scene.unit)),moment:{minutes:delay.add(first).toString(),caption:tr('Первый обгон','First overtake')}},
         {title:tr('Скорости участников', 'The two speeds'),
-          body:tr('Первый участник прошёл это расстояние за {{0}} мин. Его скорость равна {{1}} = {{2}} {{3}}. Скорость второго равна {{2}} + {{4}} = {{5}} {{3}}.',
-            'The first participant covered this distance in {{0}} min, at {{1}} = {{2}} {{3}}. The second participant’s speed is {{2}} + {{4}} = {{5}} {{3}}.',
+          body:tr('Первый прошёл это расстояние за {{0}} мин до старта второго. Его скорость равна {{1}} = {{2}} {{3}}. Второй двигался быстрее на {{4}} {{3}}, значит, его скорость равна {{2}} + {{4}} = {{5}} {{3}}.',
+            'The early starter covered that distance in {{0}} min, at {{1}} = {{2}} {{3}}. The late starter was {{4}} {{3}} faster, so their speed was {{2}} + {{4}} = {{5}} {{3}}.',
             format(delay), divisionText(lead,delay), format(slower), rateUnit, format(gain), format(faster))}]
     }
   }
@@ -102,19 +102,22 @@ function finishGap(problem:Problem, result:Solved, slow:Actor, fast:Actor):Step[
   const fastCaption = tr('Финиш первого участника','First finisher'), slowCaption = tr('Финиш второго участника','Second finisher')
   const slowDuration = slowTime.div(period)
   const passFactor = format(passTime).includes('/') ? '(' + format(passTime) + ')' : format(passTime)
+  const passCheck = fastTime.cmp(passTime) === 0
+    ? tr('Обгон на круг произошёл как раз на финише победителя.', 'The winner gained the lap just as they finished.')
+    : tr('Обгон на {{0}} мин произошёл до этого финиша.', 'The pass at {{0}} min came before this finish.',format(passTime))
   const converted = hour ? tr(' Это {{0}} ч.', ' This is {{0}} h.',format(slowDuration)) : ''
   return [{title:tr('Скорости в кругах за минуту', 'Speeds in laps per minute'),
-    body:tr('Пусть T — время победителя в минутах. Тогда время второго участника составляет T + {{0}} мин. Число кругов у обоих участников одинаково и равно {{1}}. Их скорости в кругах за минуту равны {{1}}/T и {{1}}/(T + {{0}}).',
-      'Let T be the winner’s time in minutes. {{2}} takes T + {{0}} min. Each covered {{1}} laps, so their speeds in laps per minute are {{1}}/T and {{1}}/(T + {{0}}).',
+    body:tr('Пусть T — время от старта до первого финиша в минутах. {{2}} финиширует позже и тратит T + {{0}} мин. Число кругов ({{1}}) делим на время каждого участника. Скорости в кругах за минуту равны {{1}}/T и {{1}}/(T + {{0}}).',
+      'Let T be the winner’s time in minutes. {{2}} finishes later and takes T + {{0}} min. Dividing the {{1}} laps by each time gives their speeds in laps per minute, {{1}}/T and {{1}}/(T + {{0}}).',
       format(gap),format(laps),actorProseName(slow, 'start'))},
     {title:tr('Обгон на круг', 'A one-lap gain'),
-      body:tr('За {{0}} мин победитель выиграл ровно один круг. Поэтому {{1}}/T − {{1}}/(T + {{2}}) = 1/{{4}}. Умножив обе части на {{0}}·T·(T + {{2}}), получим T(T + {{2}}) = {{1}} × {{0}} × {{2}} = {{3}}.',
-        'The winner gained exactly one lap in {{0}} min. Thus {{1}}/T − {{1}}/(T + {{2}}) = 1/{{4}}. Multiplying both sides by {{0}}·T·(T + {{2}}) gives T(T + {{2}}) = {{1}} × {{0}} × {{2}} = {{3}}.',
+      body:tr('Победитель выигрывает один круг за {{0}} мин. Разность скоростей в кругах за минуту равна {{1}}/T − {{1}}/(T + {{2}}) = 1/{{4}}. У дробей слева общий знаменатель T(T + {{2}}), а числитель равен {{1}} × {{2}}. Поэтому T(T + {{2}}) = {{1}} × {{0}} × {{2}} = {{3}}.',
+        'The winner gains a full lap in {{0}} min. The speed difference in laps per minute is {{1}}/T − {{1}}/(T + {{2}}) = 1/{{4}}. The fractions on the left have common denominator T(T + {{2}}), and their combined numerator is {{1}} × {{2}}. Hence T(T + {{2}}) = {{1}} × {{0}} × {{2}} = {{3}}.',
         format(passTime),format(laps),format(gap),format(product),passFactor),moment:{minutes:passTime.toString(),caption:tr('Обгон на круг', 'One-lap gain')}},
     {title:tr('Время победителя', 'Winner’s time'),
       body:tr('Дополним левую часть до квадрата. Получим (T + {{0}})² = {{1}} + {{2}} = {{3}}. Время положительно, поэтому T + {{0}} = {{4}} и T = {{4}} − {{0}} = {{5}} мин.',
         'Completing the square gives (T + {{0}})² = {{1}} + {{2}} = {{3}}. Since T is positive, T + {{0}} = {{4}}, giving T = {{4}} − {{0}} = {{5}} min.',
-        format(half),format(product),format(half.mul(half)),format(square),format(center),format(fastTime)),moment:{minutes:fastTime.toString(),caption:fastCaption}},
+        format(half),format(product),format(half.mul(half)),format(square),format(center),format(fastTime)) + ' ' + passCheck,moment:{minutes:fastTime.toString(),caption:fastCaption}},
     {title:tr('Скорость второго участника', 'Speed of the second finisher'),
       body:tr('{{11}} проходит дистанцию за {{0}} + {{1}} = {{2}} мин.{{3}} Длина дистанции равна {{4}} × {{5}} = {{6}} {{7}}. Скорость равна {{8}} = {{9}} {{10}}.',
         '{{11}} takes {{0}} + {{1}} = {{2}} min.{{3}} The course length is {{4}} × {{5}} = {{6}} {{7}}. Dividing distance by time gives {{8}} = {{9}} {{10}}.',
