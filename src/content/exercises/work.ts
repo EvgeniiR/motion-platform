@@ -1138,6 +1138,32 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Four petrol stations lie on a ring road. The shortest distances along it are AB = {AB}, AC = {AC}, CD = {CD} and DA = {DA}. {question}",
       ],
       topics: ["math:cycle", "math:route"],
+      derivation: {
+        calculations: {
+          circuit: ["AC+CD+DA", "km"],
+          minCircuit: ["2*AB", "km"],
+          gapA: ["AC+DA-CD", "km"],
+          gapC: ["AC+CD-DA", "km"],
+          gapD: ["CD+DA-AC", "km"],
+          distance: ["AB-AC", "km"],
+        },
+        answer: "distance",
+        positive: ["gapA", "gapC", "gapD"],
+        steps: [
+          [["Нижняя граница длины кольца", "Minimum possible lap length"], [
+            "Между А и B кратчайшая дуга имеет длину {AB}. Она занимает не больше половины кольца, поэтому длина кольца не меньше 2 × {AB!} = {minCircuit}.",
+            "The shortest arc from A to B is {AB}. It can take up at most half the ring, so the ring is at least 2 × {AB!} = {minCircuit} long.",
+          ]],
+          [["Оборот по кратчайшим дугам", "One loop along the shortest arcs"], [
+            "Пройдём по кратчайшим дугам А → C → D → А. Их длины {AC}, {CD} и {DA}. Каждая меньше суммы двух других. Поэтому при любом выборе направлений знаковая сумма длин не равна нулю. Мы вернулись в А, значит, эта сумма соответствует целому числу оборотов. Её модуль не больше {AC!} + {CD!} + {DA!} = {circuit}. Вместе с нижней границей получаем длину кольца {circuit}.",
+            "Follow shortest arcs A → C → D → A, of lengths {AC}, {CD} and {DA}. Each arc is shorter than the other two combined, so the signed sum of lengths cannot be zero. The route returns to A, so this sum represents a whole number of laps. Its magnitude is at most {AC!} + {CD!} + {DA!} = {circuit}. With the lower bound, this gives a lap length of {circuit}.",
+          ]],
+          [["Кратчайший путь от B до C", "Shortest distance from B to C"], [
+            "Точка B находится на противоположной от А стороне кольца, в {AB} в любом направлении. В направлении от А к C дуга до B на {AB!} − {AC!} = {distance} длиннее дуги до C. Это и есть кратчайший путь от B до C.",
+            "B is opposite A, {AB} away in either direction. In the direction from A to C, the arc to B is longer than the arc to C by {AB!} − {AC!} = {distance}. This is the shortest distance from B to C.",
+          ]],
+        ],
+      },
       equations: [
         ["2*AB", "AC+CD+DA", "km"],
         ["x", "AB-AC", "km"],
@@ -1238,6 +1264,28 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "A car accelerates from rest at {acc}. Speed and distance satisfy v = √(2as). Its final speed is {v}. {question}",
       ],
       topics: ["math:inference"],
+      derivation: {
+        calculations: {
+          distance: ["v*v/(2*acc)", "km"],
+          elapsed: ["v/acc", "min"],
+          average: ["v/2", "km/h"],
+        },
+        answer: "distance",
+        steps: [
+          [["Выражаем путь из формулы", "Rearrange for distance"], [
+            "Скорость v неотрицательна. Возводим обе части v = √(2as) в квадрат и получаем v² = 2as. Делим на 2a: s = v² ÷ (2a).",
+            "The speed v is nonnegative. Square both sides of v = √(2as) to get v² = 2as. Divide by 2a to obtain s = v² ÷ (2a).",
+          ]],
+          [["Путь за время разгона", "Distance under acceleration"], [
+            "Подставляем скорость {v} и ускорение {acc}: s = {v!}² ÷ (2 × {acc!}) = {distance}. При делении (км/ч)² на км/ч² остаются километры.",
+            "Substitute the speed {v} and acceleration {acc}: s = {v!}² ÷ (2 × {acc!}) = {distance}. Dividing (km/h)² by km/h² leaves kilometres.",
+          ]],
+          [["Проверка по скорости и времени", "Check using speed and time"], [
+            "При постоянном ускорении скорость растёт равномерно от нуля до {v}. Средняя скорость равна половине конечной, {average}, а длительность разгона v ÷ a равна {elapsed}. Умножение этой скорости на время в часах даёт тот же путь {distance}.",
+            "With constant acceleration, the speed rises steadily from zero to {v}. The average speed is half the final speed, {average}, and the acceleration takes v ÷ a = {elapsed}. Multiplying that speed by the elapsed time in hours gives the same distance, {distance}.",
+          ]],
+        ],
+      },
       equations: [
         ["x", "v*v/(2*acc)", "km"],
       ],
