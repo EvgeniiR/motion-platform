@@ -75,6 +75,9 @@ describe('printable problem schematics', () => {
     expect(markup).toContain('540 м')
     expect(markup).toContain('Въезд головы')
     expect(markup).toContain('Выход хвоста')
+    expect(markup.match(/>Мост<\/text>/gu)).toHaveLength(2)
+    expect(markup.match(/problem-schematic__passage-direction/gu)).toHaveLength(2)
+    expect(markup).not.toContain('problem-schematic__vehicle')
     expect(markup).not.toContain('720 м')
   }))
 
@@ -85,6 +88,15 @@ describe('printable problem schematics', () => {
     expect(markup.match(/km\/h/gu)).toHaveLength(2)
     expect(markup).not.toContain('m/min')
     expect(markup).not.toContain('200 m')
+  }))
+
+  it('mirrors both train positions for a bridge passage in the reverse direction', () => withAppLocale('en', () => {
+    const {lesson} = entry('train-bridge')
+    lesson.parameters.find(parameter => parameter.id === 'train-speed')!.value = '-36'
+    lesson.parameters.find(parameter => parameter.id === 'bridge-end')!.value = '-540'
+    const markup = renderToStaticMarkup(<ProblemSchematic lesson={lesson} statement={resolveStatement({lesson}).text}/>)
+    expect(markup.match(/scale\(-1 1\)/gu)).toHaveLength(2)
+    expect(markup).toContain('Bridge length</dt><dd>540 m')
   }))
 
   it('identifies the chosen arc separately from the still-unknown runner directions', () => withAppLocale('ru', () => {
@@ -141,6 +153,39 @@ describe('printable problem schematics', () => {
   it('distinguishes stage changes from pair trials', () => withAppLocale('ru', () => {
     expect(render('shared-order')).toContain('Нина · присоединяется')
     expect(render('ege-work-pairs-01')).toContain('Данные о работе')
+  }))
+
+  it('prints a drain at the bottom with separate flow and closure givens', () => withAppLocale('ru', () => {
+    const {lesson} = entry('tank-valves')
+    for (const volume of ['6','0','60']) {
+      lesson.parameters.find(parameter => parameter.id === 'initial-water')!.value = volume
+      const markup = renderToStaticMarkup(<ProblemSchematic lesson={lesson} statement={resolveStatement({lesson}).text}/>)
+      expect(markup).toContain('M112 47v7h69m-63-7v4h63')
+      expect(markup).toContain('Слив · расход')
+      expect(markup).toContain('Слив · закрытие')
+      expect(markup.includes('M177 48l5 4.5-5 4.5')).toBe(volume !== '0')
+    }
+  }))
+
+  it('does not repeat an unchanged cyclist command at an incidental event', () => withAppLocale('ru', () => {
+    const markup = render('ege-road-delayed-catch-01')
+    expect(markup.match(/>Велосипедист<\/dt>/gu)).toHaveLength(1)
+    expect(markup).toContain('Электросамокат · старт')
+  }))
+
+  it('keeps the stated stop and numbers the driving legs on either side', () => withAppLocale('ru', () => {
+    const markup = render('ege-road-average-time-02')
+    expect(markup).toContain('Микроавтобус · участок 1')
+    expect(markup).toContain('Микроавтобус · участок 2')
+    expect(markup).toMatch(/Микроавтобус · остановка<\/dt><dd>через \d+ мин от начала/u)
+    expect(markup).not.toContain('участок 3')
+  }))
+
+  it('places the pier distance between the marks and prints the given machine rates by name', () => withAppLocale('ru', () => {
+    expect(render('river-raft-gap')).toContain('class="problem-schematic__span">12 км')
+    const markup = render('work-unknown-print-run')
+    expect(markup).toContain('Скорость печати первой машины')
+    expect(markup).toContain('Скорость печати второй машины')
   }))
 
   it('allows no figure for unmatched prose or stale catalog structure', () => withAppLocale('en', () => {

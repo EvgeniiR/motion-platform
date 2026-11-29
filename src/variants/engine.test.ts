@@ -6,6 +6,7 @@ import { openVariantDocument } from '../library/storage'
 import { isDetachedCatalogVariantCondition } from './catalogVariantStatement'
 import { generatedStatementNodes } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
+import { withClassroomStatementWording } from '../content/statementWording'
 import { q } from '../domain/rational'
 import { variantInputs } from './sources'
 import { format } from '../solver/facts'
@@ -23,6 +24,23 @@ function teacher(id:string, values:VariantValues) {
 }
 
 describe('individual checked problems', () => {
+  it.each([['47','330'],['49','342']])('keeps the shared item premise for an order of %s', async (size,minutes) => {
+    const result = await teacher('shared-order', {'parameter:order-size':size})
+    expect(result.added[0]?.statement, result.message).toContain('При совместной работе их производительности складываются.')
+    expect(result.added[0].solution.answerKey).toBe(minutes)
+  })
+
+  it('rechecks older linked workshop wording without replacing the authored statement', async () => {
+    const doc = subject('shared-order')
+    doc.lesson.id = 'saved-workshop'
+    doc.lesson.parameters.find(parameter => parameter.id === 'order-size')!.value = '32'
+    doc.statement = {version:1,nodes:withClassroomStatementWording(() => generatedStatementNodes(doc.lesson))}
+    const result = await runVariants(doc, {kind:'teacher',values:{'parameter:order-size':'47'}})
+    expect(result.added[0]?.solution.answerKey, result.message).toBe('330')
+    expect(result.added[0].authoredStatement).toBe(true)
+    expect(result.added[0].statement).not.toContain('работать вдвоём над одним изделием')
+  })
+
   it('reconstructs every printed pursuit from its release landmark and speeds', async () => {
     const doc = subject('cyclist-pursuit')
     const original = structuredClone(doc)

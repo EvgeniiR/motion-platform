@@ -5,6 +5,7 @@ import { generatedStatementNodes } from '../content/statement'
 import { resolveStatement } from '../content/statementBindings'
 import { resolveStatementAtom, resolveStatementQuantity, type LinkedStatement, type StatementAtom, type StatementNode } from '../content/statementNodes'
 import type { Lesson, Scalar } from '../domain/model'
+import { q } from '../domain/rational'
 
 const catalogLessons = new Map(catalog.map(lesson => [lesson.id, lesson]))
 
@@ -78,3 +79,25 @@ export function readPrintPremises(lesson: Lesson, condition: string, verifiedSta
 }
 
 export type PrintPremises = NonNullable<ReturnType<typeof readPrintPremises>>
+
+export function printRiverCoordinateOrigin(source: Lesson, condition: string) {
+  const lesson = displayLesson(source)
+  if (lesson.scene.environment !== 'river' || lesson.question.kind !== 'position') return
+  const origin = lesson.scene.landmarks.find(mark => typeof mark.at === 'string' && q(mark.at).cmp(0) === 0)
+  if (origin && readPrintPremises(lesson,condition)?.has({kind:'landmark',markId:origin.id,field:'name'})) return origin.label
+}
+
+/** A standalone generated graph paragraph can use the plot on paper. Keep
+ * authored wording and any graph text that also states a direction of travel. */
+export function graphReadingPrintStatement(lesson: Lesson, condition: string) {
+  if (lesson.question.kind !== 'graphSpeed' || lesson.scene.landmarks.length || resolveStatement({lesson}).text !== condition) return condition
+  const graphParagraphs = new Set(generatedStatementNodes(lesson).flatMap(node => {
+    if (node.kind !== 'reference' || node.reference.kind !== 'stage' || node.reference.field !== 'graph') return []
+    const ref = node.reference
+    const actor = lesson.scene.actors.find(entry => entry.id === ref.actorId)
+    if (!actor || actor.stages.some(stage => stage.graph?.direction !== undefined)) return []
+    const resolved = resolveStatementAtom(lesson,ref,node.form)
+    return resolved.status === 'resolved' ? [resolved.text] : []
+  }))
+  return condition.split('\n\n').filter(paragraph => !graphParagraphs.has(paragraph)).join('\n\n')
+}

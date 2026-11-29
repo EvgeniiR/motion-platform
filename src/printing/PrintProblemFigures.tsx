@@ -54,7 +54,6 @@ function PaperMotionGraph({ lesson, actor, quantity }: { lesson: Lesson; actor: 
     { minutes, value: graph.from }, { minutes: graph.endMinutes, value: graph.to },
   ])
   const points = [...new Map(endpoints.map(point => [point.minutes + ':' + point.value, point])).values()]
-  const axis = graphAxes(points, 350, 1, 155)
   const question = lesson.question
   const selected = question.kind === 'graphSpeed' && question.actorId === actor.id
     ? segments.find(segment => segment.stageId === question.stageId) : undefined
@@ -62,6 +61,8 @@ function PaperMotionGraph({ lesson, actor, quantity }: { lesson: Lesson; actor: 
     { minutes: selected.minutes, value: selected.graph.from },
     { minutes: selected.graph.endMinutes, value: selected.graph.to },
   ] : []
+  // Give the slope-reading exercise enough height for nearby exact ordinates.
+  const axis = graphAxes(points, 350, 1, selected && !lesson.scene.landmarks.length ? 205 : 155)
   const ticksFrom = [...priority, ...points]
   const times = paperTicks(axis.time.ticks, ticksFrom.map(point => q(point.minutes)), axis.x, true, axis.time.min.cmp(0) <= 0)
   const straddlesZero = axis.value.min.cmp(0) < 0 && axis.value.max.cmp(0) > 0
@@ -75,11 +76,15 @@ function PaperMotionGraph({ lesson, actor, quantity }: { lesson: Lesson; actor: 
   const timeLabel = tr('Время t, мин', 'Time t, min')
   const caption = actor.name + ' · ' + label + ', ' + unit
   const needsVertices = points.some(({ minutes, value }) => !hasExactTick(times, q(minutes)) || !hasExactTick(values, q(value)))
+  const vertices = tr('Вершины (t, {{0}} / {{1}}, {{2}})', 'Vertices (t, {{0}} / {{1}}, {{2}})',
+    displayQuantityUnit('min'), quantity === 'position' ? 'x' : 's', unit) + ' ' +
+    points.map(({ minutes, value }) => '(' + exact(q(minutes)) + '; ' + exact(q(value)) + ')').join(', ')
 
   return <figure className="paper-graph">
     <figcaption>{caption}</figcaption>
     <svg className="paper-graph-plot" viewBox={`${-leftOverhang} 0 ${width} ${axis.height}`}
-      width={width} height={axis.height} role="img" aria-label={caption + ' / ' + timeLabel}>
+      width={width} height={axis.height} role="img" aria-label={caption + ' / ' + timeLabel}
+      aria-description={needsVertices ? undefined : vertices}>
       {values.map(({ value, label }) => <g key={value.toString()}>
         <line className={value.cmp(0) === 0 ? 'paper-graph-zero' : undefined}
           x1={axis.left} x2={axis.right} y1={axis.y(value)} y2={axis.y(value)}/>
@@ -98,11 +103,7 @@ function PaperMotionGraph({ lesson, actor, quantity }: { lesson: Lesson; actor: 
         cx={axis.x(q(minutes))} cy={axis.y(q(value))} r="3.1"/>)}
     </svg>
     <p className="paper-graph-axis">{timeLabel}</p>
-    {needsVertices && <p className="paper-graph-vertices">
-      {tr('Вершины (t, {{0}} / {{1}}, {{2}})', 'Vertices (t, {{0}} / {{1}}, {{2}})',
-        displayQuantityUnit('min'), quantity === 'position' ? 'x' : 's', unit)}{' '}
-      {points.map(({ minutes, value }) => '(' + exact(q(minutes)) + '; ' + exact(q(value)) + ')').join(', ')}
-    </p>}
+    {needsVertices && <p className="paper-graph-vertices">{vertices}</p>}
   </figure>
 }
 

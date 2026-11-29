@@ -2,15 +2,20 @@ import { tr } from '../i18n/messages'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Lesson } from '../domain/model'
+import { displayQuantityUnit } from '../domain/units'
 import { displayLesson } from '../content/builtinLocale'
+import type { Solution } from '../solver/solve'
 import { PrintProblemFigures } from '../printing/PrintProblemFigures'
+import { graphReadingPrintStatement, printRiverCoordinateOrigin } from '../printing/printPremises'
 import { paginateVariants } from './sheetsLayout'
 import './sheets.css'
 
 export interface SheetEntry {
   lesson: Lesson
   statement: string
+  authoredStatement?: boolean
   answer: string
+  solution?: Solution
   approximation?: string
 }
 
@@ -32,25 +37,34 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
   entry:SheetEntry; number:number; drawing:boolean; nameLine?:boolean
 }) {
   const lesson = displayLesson(entry.lesson)
+  const statement = entry.authoredStatement ? entry.statement : graphReadingPrintStatement(lesson,entry.statement)
+  const meetingPair = lesson.question.kind === 'catch' && !lesson.question.answerQuantity &&
+    entry.solution?.answerKey?.includes(',')
   return <article className="variant-card paper-problem" data-variant={number}>
     <header>
       <h3>{tr('Вариант', 'Variant')} {number}</h3>
       {nameLine && <p className="variant-name">{tr('Фамилия, имя', 'Name')} <span/></p>}
       <p className="variant-card-title">{cardTitle(lesson.title)}</p>
     </header>
-    <p className="variant-statement">{entry.statement.split(/(?<![\p{L}\p{N}])([\p{L}°%]{1,12}\/[\p{L}]{1,8})(?!\p{L})/u)
+    <p className="variant-statement">{statement.split(/(?<![\p{L}\p{N}])([\p{L}°%]{1,12}\.?\/[\p{L}]{1,8})(?!\p{L})/u)
       .map((part,index) => index % 2 ? <span className="variant-unit" key={index}>{part}</span> : part)}</p>
     <PrintProblemFigures lesson={lesson} statement={entry.statement} drawing={drawing}/>
-    <p className="paper-answer-line">{tr('Ответ', 'Answer')} <span/></p>
+    {meetingPair ? <div className="paper-answer-line paper-answer-line--compound">
+      <div>{tr('Время встречи','Meeting time')} <span/> {displayQuantityUnit('min')}</div>
+      <div>{tr('Координата встречи','Meeting coordinate')} <span/> {displayQuantityUnit(lesson.scene.unit)}</div>
+    </div> : <p className="paper-answer-line">{tr('Ответ', 'Answer')} <span/></p>}
   </article>
 }
 
 function AnswerKey({entries,decimals}:{entries:readonly SheetEntry[]; decimals:boolean}) {
   const title = displayLesson(entries[0].lesson).title
+  const origin = printRiverCoordinateOrigin(entries[0].lesson,entries[0].statement)
+  const heading = origin && entries.slice(1).every(entry => printRiverCoordinateOrigin(entry.lesson,entry.statement) === origin)
+    ? tr('Координата от {{0}}','Coordinate from {{0}}',origin) : tr('Точный ответ', 'Exact answer')
   return <section className="variant-answer-key" data-short-title={cardTitle(title)}>
     <h2>{tr('Ответы для учителя', 'Teacher answer key')}</h2>
     <p>{title}</p>
-    <table><thead><tr><th scope="col">{tr('Вариант', 'Variant')}</th><th scope="col">{tr('Точный ответ', 'Exact answer')}</th></tr></thead>
+    <table><thead><tr><th scope="col">{tr('Вариант', 'Variant')}</th><th scope="col">{heading}</th></tr></thead>
       <tbody>{entries.map((entry,i) => <tr key={i}><th scope="row">{i+1}</th><td>{entry.answer}
         {decimals && entry.approximation && <span className="variant-approximation">≈ {entry.approximation}</span>}
       </td></tr>)}</tbody>

@@ -3,7 +3,7 @@ import { displayLesson, withCanonicalCatalogWording } from '../content/builtinLo
 import { tr } from '../i18n/messages'
 import { generateStatement, generateStatementQuestion } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
-import { withPreviousStatementWording, withReleasedStatementWording, type StatementEdition } from '../content/statementWording'
+import { withClassroomStatementWording, withPreviousStatementWording, withReleasedStatementWording, type StatementEdition } from '../content/statementWording'
 import { isAccumulation, type Lesson } from '../domain/model'
 import { describeDomainError, DomainError } from '../domain/errors'
 import { q, Rational } from '../domain/rational'
@@ -178,12 +178,13 @@ function verificationWording<T>(locale:AppLocale, edition:StatementEdition, rend
   return withAppLocale(locale, () => {
     if (edition === 'original') return withCanonicalCatalogWording(() => withPreviousStatementWording(render))
     if (edition === 'released') return withReleasedStatementWording(render)
+    if (edition === 'classroom') return withClassroomStatementWording(render)
     return render()
   })
 }
 
 type StatementRendering = {edition:StatementEdition; locale:AppLocale}
-const statementRenderings = (['current', 'released', 'original'] as const).flatMap(edition =>
+const statementRenderings = (['current', 'classroom', 'released', 'original'] as const).flatMap(edition =>
   (['ru', 'en'] as const).map(locale => ({edition, locale})))
 
 function unverifiedStatement() {
@@ -308,7 +309,8 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   used.numbers.add(variantValuesKey(values))
   used.statements.add(statement)
   used.answers.add(solution.answer)
-  return {values, source:stored.source, lesson, statement:text, answer:proof.answer, solution:proof, warnings}
+  return {values, source:stored.source, lesson, statement:text, ...(doc.statement && {authoredStatement:true}),
+    answer:proof.answer, solution:proof, warnings}
 }
 
 function errorReason(error:unknown):string {

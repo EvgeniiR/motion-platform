@@ -28,6 +28,10 @@
 
 .problem-schematic .problem-schematic__water {
   fill: #e7e7e7;
+  stroke: none;
+}
+
+.problem-schematic .problem-schematic__waterline {
   stroke-width: .8;
 }
 
@@ -37,7 +41,7 @@
 }
 
 .problem-schematic > .problem-schematic__tank {
-  width: 8.6em;
+  width: min(100%, 16em);
 }
 
 .problem-schematic > .problem-schematic__separate-tanks {
@@ -45,12 +49,24 @@
 }
 
 .problem-schematic > .problem-schematic__passage {
-  width: min(100%, 25em);
+  width: min(100%, 29em);
 }
 
-.problem-schematic .problem-schematic__passage text {
+.problem-schematic :is(.problem-schematic__passage, .problem-schematic__tank, .problem-schematic__ring) text {
+  font-size: 11px;
+}
+
+.problem-schematic .problem-schematic__passage text.problem-schematic__passage-event {
   text-anchor: start;
   font-size: 12px;
+}
+
+.problem-schematic .problem-schematic__train-body {
+  fill: #e2e2e2;
+}
+
+.problem-schematic .problem-schematic__bridge-deck {
+  stroke-width: 2;
 }
 
 .problem-schematic__marks {
@@ -150,6 +166,14 @@
 }
 
 .problem-schematic__mark-value {
+  font-weight: 600;
+}
+
+.problem-schematic__span {
+  width: 50%;
+  margin: .2em auto .4em;
+  border-top: 1px solid #888;
+  text-align: center;
   font-weight: 600;
 }
 

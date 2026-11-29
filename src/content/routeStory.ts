@@ -1,4 +1,4 @@
-import { usesCurrentStatementWording } from './statementWording'
+import { usesCurrentStatementWording, usesRevisedStatementWording } from './statementWording'
 import { conventionalClockStart } from '../domain/clock'
 import { minutesPerPeriod, parameterDomain, type Actor, type Landmark, type Stage } from '../domain/model'
 import { q } from '../domain/rational'
@@ -344,7 +344,11 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
   const outwardRate = ctx.known(outward.rate,ctx.units.rate)
   const passedBeforeRest = secondPass && restAt && outwardRate &&
     outwardRate.abs().mul(restAt).div(minutesPerPeriod(scene.period)).cmp(to.sub(from).abs()) > 0
-  const ask = passedBeforeRest && usesCurrentStatementWording() ? say(
+  const ask = originIsFixedZero && question.kind === 'position' && !raft && usesRevisedStatementWording()
+    ? say('Какова координата судна через {{0}} после отправления {{1}}?',
+      'What is the boat’s coordinate {{0}} after leaving {{2}}?',
+      ctx.amount(question.minutes,ctx.units.time),fromHome,ctx.bind({kind:'landmark',markId:home.id,field:'name'},undefined,'ofPlace'))
+    : passedBeforeRest && usesCurrentStatementWording() ? say(
     'До привала {{0}} проезжает мимо {{1}} и едет дальше. Сколько минут пройдёт от выезда {{2}} до второго проезда мимо {{1}}?',
     'On the outward ride, {{0}} passes {{1}} and continues along the road before stopping for a rest. How many minutes after leaving {{3}} will the rider pass that point a second time?',
     ctx.bind({kind:'actor',actorId:subject.id},undefined,'subject'),ctx.bind({kind:'landmark',markId:away.id,field:'name'},undefined,'ofPlace'),

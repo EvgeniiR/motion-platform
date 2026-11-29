@@ -6,6 +6,7 @@ import { Icon } from '../app/ui'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
 import { isDetachedCatalogVariantCondition } from '../variants/catalogVariantStatement'
 import { PrintProblemFigures } from './PrintProblemFigures'
+import { graphReadingPrintStatement } from './printPremises'
 import './sourceLessonPrint.css'
 
 export function PrintLessonButton({ subject, compact = false }: { subject: StatementSource; compact?: boolean }) {
@@ -27,8 +28,10 @@ export function PrintLessonButton({ subject, compact = false }: { subject: State
 
   function print() {
     // Preserve every line break while giving the browser paragraph boundaries.
-    const statement = resolveStatement(subject).text
-    const paragraphs = statement.split(/(?<=\n)(?=\r?\n[^\r\n])/u)
+    const resolved = resolveStatement(subject)
+    const statement = resolved.text
+    const paragraphs = (resolved.mode === 'automatic' ? graphReadingPrintStatement(displayLesson(subject.lesson),statement) : statement)
+      .split(/(?<=\n)(?=\r?\n[^\r\n])/u)
     const verifiedStatement = isDetachedCatalogVariantCondition(subject) ? subject.statement : undefined
     // The browser captures the printable document as soon as print() is called.
     flushSync(() => setSheet({ lesson: displayLesson(subject.lesson), paragraphs, statement, verifiedStatement }))
