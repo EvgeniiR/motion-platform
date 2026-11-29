@@ -33,7 +33,7 @@ test('the bridge graph times the leading and trailing ends; reversing changes wh
   await expect(reader).toContainText('Правый конец доходит до отметки «Начало моста»')
   await expect(reader).toContainText('1,3 − 0,1 = 1,2 мин = 72 с')
   if (process.env.MOTION_QA_DIR) await reader.screenshot({path:process.env.MOTION_QA_DIR+'/bridge-graph.png'})
-  await reader.getByRole('button',{name:/Показать на сцене.*B · 1,3 мин/}).click()
+  await reader.getByRole('button',{name:/Перейти к моменту.*B · 1,3 мин/}).click()
   await expect(page.getByRole('slider',{name:'Шкала времени'})).toHaveAttribute('aria-valuetext','1,3 мин')
   await reader.getByRole('button',{name:'Таблица',exact:true}).click()
   await expect(reader.getByRole('table',{name:'Прохождение поезда'})).toBeVisible()

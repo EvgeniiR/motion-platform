@@ -81,7 +81,7 @@ function Reading({point, letter, unit, moment, duration, onReplayProof, onSeek}:
   const content = <><strong>{moment.caption}</strong><span>{label}</span></>
   if (onReplayProof || (onSeek && q(point.minutes).cmp(duration) <= 0))
     return <button type="button" data-proof-knot={point.minutes}
-      aria-label={tr('Показать на сцене · {{0}} · {{1}}', 'Show in the scene · {{0}} · {{1}}', moment.caption, label)}
+      aria-label={tr('Перейти к моменту · {{0}} · {{1}}', 'Go to this time · {{0}} · {{1}}', moment.caption, label)}
       onClick={() => onReplayProof ? onReplayProof(moment) : onSeek?.(point.minutes)}>{content}</button>
   return <div>{content}</div>
 }
