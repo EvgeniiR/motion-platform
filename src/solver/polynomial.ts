@@ -84,7 +84,9 @@ function polynomialText(p: Poly, symbol: string, ascending = false): string {
     const c = p[i];
     if (c.cmp(0) === 0) continue;
     const sign = c.cmp(0) < 0 ? (terms.length ? ' − ' : '−') : terms.length ? ' + ' : '';
-    const magnitude = c.abs().cmp(1) === 0 && i > 0 ? '' : format(c.abs());
+    const coefficient = format(c.abs());
+    const magnitude = i === 0 ? coefficient : c.abs().cmp(1) === 0 ? ''
+      : coefficient.includes('/') ? '(' + coefficient + ')·' : coefficient;
     terms.push(sign + magnitude + (i === 2 ? symbol + '²' : i === 1 ? symbol : ''));
   }
   return terms.join('') || '0';

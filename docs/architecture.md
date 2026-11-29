@@ -279,6 +279,15 @@ one remaining unknown to a polynomial of degree at most two and verify exact rat
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
 
+The equation setup can explain the unsimplified equality from matching route, river and work
+premises before the algebra step. It interprets travel-time differences, stops, equal-length
+sections, relative speeds, seasonal speed ratios and shares of a common job using the current
+givens and units. Recognition checks the authored expressions and the applicable stage commands
+without using illustration values or lesson identity. Recognized positive durations or rates
+narrow the admissible interval for an inverse equation before testing its roots. Authored
+equality captions remain the step title, and equations without a recognized setup keep the
+ordinary derivation. Reopening a checked variant uses the same logic on its current lesson.
+
 For a verified lesson with three steady contributors, the classroom proof can use the
 three measured pair rates to find the total by double counting. For two simultaneous
 head-on runs with the same endpoints, it can compare their closing speeds and isolate
