@@ -47,10 +47,11 @@ function meeting(b: SceneBuilder): Lesson {
   const d = b.given('distance', 'Расстояние АБ', 'km')
   const speedAsked = b.row.question === 'firstSpeed'
   let first: Scalar, second: Scalar, where: Scalar, elapsed: Scalar
+  let fromB: Scalar | undefined
   let delay: Scalar = '0'
   if (speedAsked) {
     elapsed = b.given('elapsed', 'Время до встречи', 'h')
-    const fromB = b.given('fromB', 'От города Б до встречи', 'km')
+    fromB = b.given('fromB', 'От города Б до встречи', 'km')
     where = sub(d, fromB)
     first = answerTrial(b, 'Скорость автомобиля из города А', speed)
     second = div(fromB, elapsed)
@@ -65,9 +66,10 @@ function meeting(b: SceneBuilder): Lesson {
   const cars = [actor('a-car','Автомобиль из А','car','0',[stage('a-start',time(),first), arrived('a-car','meet')]),
     actor('b-car','Автомобиль из Б','car',d,[stage('b-start',time(delay),neg(second)), arrived('b-car','meet')])]
   const lesson = b.lesson(route(b, d, elapsed, cars, marks), asked(b))
-  lesson.eventFacts = [speedAsked
-    ? {id:'at-meeting-time', kind:'elapsed', fromStageId:'a-start', toStageId:'a-car-arrives', minutes:elapsed}
-    : {id:'same-meeting-time', kind:'elapsed', fromStageId:'a-car-arrives', toStageId:'b-car-arrives', minutes:'0'}]
+  lesson.eventFacts = fromB ? [
+    {id:'at-meeting-time', kind:'elapsed', fromStageId:'a-start', toStageId:'a-car-arrives', minutes:elapsed},
+    {id:'path-to-meeting', kind:'distanceAtStage', stageId:'a-car-arrives', actorId:'b-car', distance:fromB},
+  ] : [{id:'same-meeting-time', kind:'elapsed', fromStageId:'a-car-arrives', toStageId:'b-car-arrives', minutes:'0'}]
   return lesson
 }
 

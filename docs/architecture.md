@@ -58,12 +58,12 @@ of all feasible branches. The time axis keeps the whole lesson window. Beyond th
 the cursor and table have no calculated stock, and the graph ends at its last proved knot.
 Independent experiments and tanks retain their own stock semantics. A trial scene remains visibly labeled.
 
-In an absolute scene with inferred parameters, graph-defined rates or independent work
-experiments, the class initially reads the authored quantities and observations. The
+In an absolute scene with inferred parameters, calculated route marks, graph-defined rates or
+independent work experiments, the class initially reads the authored quantities and observations. The
 animation and its axes still use the proved trajectory. `src/scene/statedReadings.ts`
 selects labels from the original commands, parameters, measured points and graph vertices.
 The graph and table show the stated samples until the teacher enables calculated values.
-This switches readings for all three views at their current time. A worked answer or an
+This switches readings for all three views and keeps the current time within the selected window. A worked answer or an
 explicit proof cue opens the calculated readings for checking that result. Reading choices
 also apply to a moving frame when its relative readings require solving the givens.
 The frame stays in motion. Differences already present in the authored commands, such
@@ -77,7 +77,7 @@ values, the notebook or the solver's premises.
 `src/scene/statedEvents.ts` anchors stage times to the stated clock. It propagates known
 elapsed measurements and delays from those anchors in either direction, converting units
 before adding or subtracting. The timeline, scene readings and linked graph/table use the
-same anchored events. At a known contact the reached landmark gives the observed actor's
+same anchored events. At a known contact a stated landmark gives the observed actor's
 coordinate. A stated path at that event remains a path of its named actor. Measurements
 without a clock anchor keep their event wording. Named route marks set the coordinate
 graph's scale without asserting an arrival time or drawing a trajectory. In the stated
@@ -85,6 +85,18 @@ view a linear scene keeps the full solved geometry in its viewport, including bo
 ends, while coordinate ticks use regular grid multiples. A tank with inferred capacity
 also labels regular volume levels. Actor extrema and inferred capacities do not supply
 extra numerical tick labels.
+
+`src/scene/calculatedReadings.ts` identifies route coordinates computed from motion or concealed
+answers. The opening scene and coordinate graph omit those marks while keeping linked coordinates,
+route lengths and independently measured points. Teachers can still edit all landmark definitions.
+A measurement graph with a participant selector shows that participant's stated points when the
+calculated trajectories are hidden. Zero-only readings use ordinary scale limits.
+
+If an authored playback window ends exactly at an unstated solution event or work target, the opening
+view uses the next regular time increment when the extended trajectory can be proved. Its forecast
+uses the same time axis. Calculated playback restores the authored window and can show exact proof
+moments. The projection leaves the saved lesson and solver premises intact. When a parameter answer
+is determined but the scene varies, the scene notice names the inputs that vary across checked examples.
 
 A river participant can represent a separate experiment with its own signed current.
 The boat's stage commands remain speeds through the water. The simulator, proof intervals,

@@ -18,7 +18,7 @@ interface Display {lesson: Lesson; simulation: Simulation}
 export type SceneResolution =
   | (Display & {kind:'absolute'; inferred:Inferred})
   | (Display & {kind:'relative'; inferred:Inferred; referenceActorId:string})
-  | {kind:'underdetermined'; reason:string; workTotal?:WorkTotal}
+  | {kind:'underdetermined'; reason:string; workTotal?:WorkTotal; determinedAnswer?:{varyingParameters:string[]}}
   | {kind:'unsupported'|'inconsistent'; reason:string}
 
 interface Projection extends Display {signature:string}
@@ -84,7 +84,7 @@ interface SceneResolutionOptions {
  */
 export function resolveScene(lesson: Lesson, run?: WorkRun, {comparisonWindow = 'completion', bindings = []}: SceneResolutionOptions = {}): SceneResolution {
   const families: Family[] = []
-  const witnessSignatures = new Set<string>()
+  const witnesses = new Map<string, Problem['parameters']>()
   let uncertainBranch = false
 
   function examine(problem: Problem) {
@@ -101,11 +101,11 @@ export function resolveScene(lesson: Lesson, run?: WorkRun, {comparisonWindow = 
       try {
         checkedInstance(instance)
         feasible = true
-        if (witnessSignatures.size < 2) {
+        if (witnesses.size < 2) {
           const candidate = absolute ?? projection(lesson, absoluteScene(instance), true)
-          witnessSignatures.add(candidate.signature)
+          if (!witnesses.has(candidate.signature)) witnesses.set(candidate.signature, instance.parameters)
         }
-        if (absolute || witnessSignatures.size >= 2) break
+        if (absolute || witnesses.size >= 2) break
       } catch (error) {
         if (fixed || (!rangeFailure(error) && !(error instanceof Unproved))) throw error
       }
@@ -165,7 +165,17 @@ export function resolveScene(lesson: Lesson, run?: WorkRun, {comparisonWindow = 
       const workTotal = commonWorkTotal(families.map(family => provedWorkTotal(family.problem)))
       if (workTotal) return {kind:'underdetermined', workTotal, reason:tr('Вклады участников могут различаться при одном и том же общем результате.', 'Different individual contributions can produce the same total.')}
     }
-    if (witnessSignatures.size >= 2) return {kind:'underdetermined', reason:tr('Условия допускают разные положения или скорости участников.', 'The givens allow different positions or velocities for the participants.')}
+    if (witnesses.size >= 2) {
+      const question = lesson.question
+      if (question.kind === 'parameter' && !uncertainBranch && families.length &&
+        Object.hasOwn(commonInferences(families), question.paramId)) {
+        const [first, second] = witnesses.values()
+        const varyingParameters = first.filter((p, i) => p.value!.cmp(second[i].value!) !== 0).map(p => p.id)
+        return {kind:'underdetermined', determinedAnswer:{varyingParameters},
+          reason:tr('Условие определяет ответ задачи. Для построения сцены остаётся выбрать значения.', 'The givens determine the answer. The scene still needs values for some quantities.')}
+      }
+      return {kind:'underdetermined', reason:tr('Условие допускает разные варианты движения или работы.', 'The givens allow different versions of the motion or work.')}
+    }
     return !families.length && !uncertainBranch ? inconsistent() : unresolved()
   } catch (error) {
     return rangeFailure(error) ? inconsistent() : unresolved()

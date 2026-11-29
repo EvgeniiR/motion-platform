@@ -202,7 +202,8 @@ const ChartPaper = memo(function ChartPaper({plot, series, points, lines, unit, 
       <circle r={point.vertex ? 18 : 11 * plot.labelScale} fill="transparent" />
       {point.vertex ? <circle r={5 * plot.labelScale} fill="var(--surface)" stroke="var(--teal)" strokeWidth="2.5"/> :
         <path transform={`scale(${plot.labelScale})`} d="M0 -8 8 0 0 8 -8 0Z" fill="var(--surface)" stroke="var(--notice-ink)" strokeWidth="2"/>}
-      <title>{(point.vertex ? tr('Вершина · ', 'Vertex · ') : tr('Дано · ', 'Given · ')) + exact(point.time) + tr(' мин · ', ' min · ') + exact(point.value)}</title>
+      <title>{(point.vertex ? tr('Вершина · ', 'Vertex · ') : tr('Дано · ', 'Given · ')) +
+        series.find(item => item.id === point.seriesId)!.label + ' · ' + exact(point.time) + tr(' мин · ', ' min · ') + exact(point.value)}</title>
     </g>)}
   </>
 })
@@ -225,7 +226,9 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
   const knotFrames = useMemo(() => showMeasurements ? simulation.knots.map(time => simulation.stateAt(time)) : [], [simulation, showMeasurements])
   const plot = useMemo<PlotData>(() => {
     const values = knotFrames.length ? series.map(item => knotFrames.map(sample => seriesValue(sample, metric, item))) : []
-    const scale = chartScale([...values.flat(), ...points.map(point => point.value), ...lines.flatMap(l => [l.from,l.to]), ...marks.map(mark => mark.value), ...distances])
+    const ordinates = [...values.flat(), ...points.map(point => point.value), ...lines.flatMap(l => [l.from,l.to]), ...marks.map(mark => mark.value), ...distances]
+    if (!showMeasurements && ordinates.every(value => value.cmp(0) === 0)) ordinates.push(q(metric === 'stock' ? 1 : 10))
+    const scale = chartScale(ordinates)
     const levels = reference && ringLevels(simulation.extent, scale.min, scale.max, Math.floor((bottom-top)/(22*labelScale)))
     const ticks = levels ? [...scale.ticks, ...levels.values] : scale.ticks
     const left = Math.min(width / 3, Math.max(40, ...ticks.map(t => (compact(t).length * 9 + 13) * labelScale)))
@@ -242,7 +245,7 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
     const divisions = Math.max(2, Math.min(5, Math.floor((right - left) / (57 * labelScale))))
     const xTicks = rulerTicks({start: q(0), end: simulation.duration}, divisions)
     return {strokePaths, x, y, left, right, top, bottom, labelScale, yTicks: scale.ticks, xTicks, levels}
-  }, [width, series, metric, knotFrames, simulation, points, lines, marks, distances, reference, labelScale, top, bottom])
+  }, [width, series, metric, knotFrames, simulation, points, lines, marks, distances, reference, labelScale, top, bottom, showMeasurements])
   function scrub(event: PointerEvent<SVGSVGElement>) {
     const bounds = event.currentTarget.getBoundingClientRect()
     const local = (event.clientX - bounds.left) / bounds.width * width
@@ -504,6 +507,9 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   const sourceUnit = metricSourceUnit(metric, lesson)
   const unit = displayQuantityUnit(sourceUnit)
   const canPredict = mode === 'graph' && onPredict && selected && metric !== 'rate'
+  const chartPoints = useMemo(() => canPredict && !showMeasurements && series.length > 1 && !facts.lines.length
+    ? points.filter(point => point.seriesId === selected.id) : points,
+  [canPredict, showMeasurements, series.length, facts.lines.length, points, selected])
   function predict() {
     if (!onPredict || !selected || metric === 'rate') return
     onPredict({
@@ -540,12 +546,12 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
       </label>}
       <button type="button" className="mv-action" onClick={predict}>{tr('Нарисовать прогноз', 'Draw a prediction')}</button>
     </div>}</div>
-    {!showMeasurements && !points.length && <p className="mv-empty">{tr('В условии нет значений этой величины, привязанных ко времени.', 'The problem gives no time and value pairs for this quantity.')}</p>}
-    {mode === 'graph' ? <Chart reference={reference} distances={metric === 'distance' ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
+    {!showMeasurements && !chartPoints.length && <p className="mv-empty">{tr('В условии нет значений этой величины, привязанных ко времени.', 'The problem gives no time and value pairs for this quantity.')}</p>}
+    {mode === 'graph' ? <Chart reference={reference} distances={metric === 'distance' ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={chartPoints} />
       : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />
       : <ReadingsTable totalThrough={totalThrough} circumference={reference ? simulation.extent : undefined} playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
     {mode === 'graph' && showMeasurements && !!simulation.graphBreaks?.size && <p className="mv-empty">{tr('На графике показаны отдельные циклы. Для любого выбранного момента значение рассчитывается точно.', 'The graph shows selected cycles. Readings are calculated exactly at any selected time.')}</p>}
-    {points.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>{tr('━ Модель', '━ Model')}</span>}{facts.lines.length > 0 && <span>{tr('○ Ломаная из условия', '○ Graph from the problem')}</span>}{isolated.length > 0 && <span>{tr('◇ Дано', '◇ Given')}</span>}</div>}
+    {chartPoints.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>{tr('━ Модель', '━ Model')}</span>}{facts.lines.length > 0 && <span>{tr('○ Ломаная из условия', '○ Graph from the problem')}</span>}{chartPoints.some(point => !point.vertex) && <span>{tr('◇ Дано', '◇ Given')}</span>}</div>}
     {(marks.length > 0 || !!stated?.eventNotes.length) && <aside className="mv-source-facts" aria-label={tr('Отметки и события из условия', 'Landmarks and events in the problem')}>
       {marks.length > 0 && <p><strong>{tr('Отметки маршрута', 'Route landmarks')}</strong> {marks.map(mark => <span key={mark.id}>{mark.label} · {quantityReading(mark.value, unit, exact)}</span>)}</p>}
       {stated?.eventNotes.map((note,i) => <p key={i}>{note}</p>)}

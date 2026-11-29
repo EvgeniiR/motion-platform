@@ -11,18 +11,21 @@ import { statedQuantity, statedStageEvents } from './statedEvents'
 import { isMeasuredTrain } from '../domain/train'
 import type { RelativeSource } from './relativeReadings'
 import type { SceneResolution } from '../solver/sceneInference'
+import { calculatedPlaybackEnd, calculatedRouteMarks } from './calculatedReadings'
 
-export function offersReadingChoice(lesson: Lesson, proof: SceneResolution, relative?:RelativeSource) {
+export function offersReadingChoice(lesson: Lesson, proof: SceneResolution, relative?:RelativeSource, statedCoordinates?:ReadonlySet<string>) {
   if (proof.kind === 'relative') return !!relative?.needsDisclosure || Object.keys(proof.inferred).length > 0
   return proof.kind === 'absolute' && (
     Object.keys(proof.inferred).length > 0 || !!lesson.workComparison ||
-    lesson.scene.actors.some(actor => actor.stages.some(stage => stage.graph))
+    lesson.scene.actors.some(actor => actor.stages.some(stage => stage.graph)) ||
+    calculatedRouteMarks(lesson, statedCoordinates).size > 0 ||
+    calculatedPlaybackEnd(lesson, proof.simulation, proof.inferred, statedCoordinates)
   )
 }
 
 // Keep authored expressions and observations separate from the numeric display lesson.
 // Simulation events select the active command; their computed times and values are not givens.
-export function statedReadings(lesson: Lesson, simulation: Simulation, run: WorkRun | undefined = lesson.workComparison?.questionRun, hasTrajectory = true, relative?:RelativeSource) {
+export function statedReadings(lesson: Lesson, simulation: Simulation, run: WorkRun | undefined = lesson.workComparison?.questionRun, hasTrajectory = true, relative?:RelativeSource, statedCoordinates?:ReadonlySet<string>) {
   const {scene} = lesson
   const units = sceneUnits(scene)
   const quantity = (value: Scalar, unit: string) => resolveStatementQuantity(lesson, value, unit).text
@@ -69,7 +72,9 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
   const events = statedStageEvents(lesson,simulation,hasTrajectory && !relative)
   const byStage = new Map(events.map(event => [event.stageId,event]))
   const eventLabels = new Map<string,string>()
+  const calculatedMarks = calculatedRouteMarks(lesson, statedCoordinates)
   const marks = scene.landmarks.flatMap(mark => {
+    if (calculatedMarks.has(mark.id)) return []
     const value = statedQuantity(lesson,mark.at,units.quantity)
     return value && isLinearRoute(scene.environment) ? [{id:mark.id,label:mark.label,value}] : []
   })
@@ -82,10 +87,11 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
       // A pending first departure keeps the participant at its authored initial position.
       if (index === 0 && isLinearRoute(scene.environment)) add({kind:'position',actorId:actor.id},known(actor.initial,units.quantity),time)
       if (start.kind === 'reaches') {
-        const mark = marks.find(mark => mark.id === start.markId)
+        const mark = scene.landmarks.find(mark => mark.id === start.markId)
         const observer = scene.actors.find(actor => actor.id === start.actorId)
         if (!mark || !observer) continue
-        add({kind:'position',actorId:observer.id},mark.value.toString(),time)
+        const coordinate = marks.find(candidate => candidate.id === mark.id)?.value
+        add({kind:'position',actorId:observer.id},coordinate?.toString(),time)
         const label = isMeasuredTrain(scene.environment, observer) ? tr('Правый конец поезда «{{0}}»', 'Right end of train “{{0}}”', observer.name) : observer.name
         eventLabels.set(event.id,tr('{{0}} у отметки «{{1}}»', '{{0}} at landmark “{{1}}”', label, mark.label))
       } else if (start.kind === 'distance') {
@@ -108,7 +114,8 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
       const end = byStage.get(fact.toStageId)
       if (end) eventLabels.set(end.id,tr('Конец измерения · {{0}}', 'End of measurement · {{0}}', scene.actors.find(actor => actor.id === end.actorId)!.name))
     }
-    eventNotes.push(resolveStatementAtom(lesson,{kind:'eventFact',factId:fact.id}).text)
+    const note = resolveStatementAtom(lesson,{kind:'eventFact',factId:fact.id})
+    if (note.status === 'resolved') eventNotes.push(note.text)
   }
   const sourceQuantities = relative ? lesson.parameters.filter(p => p.given).map(p => p.label + ' · ' + quantity({param:p.id},p.unit)) : []
   const current = quantity(scene.current ?? '0', units.rate)
@@ -139,7 +146,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     }
   })
   return {
-    events, points:relative?.points ?? points, marks:relative ? [] : marks, statedDistances:relative ? [] : statedDistances,
+    events, points:relative?.points ?? points, marks:relative ? [] : marks, calculatedMarks, statedDistances:relative ? [] : statedDistances,
     eventNotes:sourceQuantities.length ? [...sourceQuantities, ...eventNotes] : eventNotes, sourceQuantities,
     openingClearance:relative?.openingClearance, eventLabels, current, hasCurrent,
     actor: (id: string, time: Rational) => {

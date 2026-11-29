@@ -43,6 +43,15 @@ it('keeps an event-relative path as a stated distance until the corresponding cl
   ]))
 })
 
+it('keeps the measured path to an encounter without plotting its complementary coordinate', () => {
+  const lesson = source('fipi-mr2026-basic-20.3')
+  const given = readings(lesson)
+  expect(given.calculatedMarks.has('meet')).toBe(true)
+  expect(given.marks.map(mark => mark.value.toString())).toEqual(['0','320'])
+  expect(given.points).toContainEqual(expect.objectContaining({minutes:'120',quantity:{kind:'distance',actorId:'b-car'},value:'170'}))
+  expect(given.points.some(point => point.quantity.kind === 'position' && point.minutes === '120')).toBe(false)
+})
+
 it('records the reached train coordinate for the observed actor, not for the participant changing stage', () => {
   const lesson = source('train-bridge')
   const train = lesson.scene.actors[0]

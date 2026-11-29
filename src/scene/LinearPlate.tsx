@@ -176,7 +176,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const {left, right} = routeBounds(lesson, simulation);
     const margin = width < 460 ? 35 : 48;
     const x = (v: Rational) => coordinate(v,left,right,margin,width-margin-12);
-    const marks = spreadLabels(lesson.scene.landmarks.map(mark => {
+    const marks = spreadLabels(lesson.scene.landmarks.filter(mark => editing || !givens?.calculatedMarks.has(mark.id)).map(mark => {
       const at = resolveQuantity(mark.at, lesson.parameters, lesson.scene.unit);
       const original = editing && authoredLesson.scene.landmarks.find(item => item.id === mark.id);
       const source = original ? landmarkSource(authoredLesson, original) : undefined;
