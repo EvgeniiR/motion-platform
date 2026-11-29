@@ -66,7 +66,13 @@ A river participant can represent a separate experiment with its own signed curr
 The boat's stage commands remain speeds through the water. The simulator, proof intervals,
 event and graph equations read that experiment's current, falling back to the shared river
 current for ordinary voyages. The scene switches between named experiments on the same time
-axis. Its current and velocity instruments follow the selected experiment.
+axis. Its current and velocity instruments follow the selected experiment. Participants without
+local currents share one run. Meeting and separation questions, their starting stage, and
+movement-triggered commands require participants in the same run. An elapsed observation
+can compare measured times across runs. Two explicit equal current values still represent
+distinct experiments. Named route trials can contain several participants. Their motion
+triggers and spatial questions use the same trial identity, and the scene shows the selected
+trial's participants together.
 
 For finite ships in still water with no fixed landmarks, a free common velocity can cancel
 from the relative trajectory. The scene uses the first vessel's right endpoint as its origin.

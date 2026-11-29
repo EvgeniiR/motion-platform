@@ -1,3 +1,4 @@
+import { validateExperimentInteractions } from './experimentInteractions'
 import { DomainError, type DomainErrorCode } from './errors'
 import { environments, glyphs, landmarkAppearances, vesselStyles, workRuns, isAccumulation, isLinearRoute, type Lesson, type Parameter, type Scalar } from './model'
 import { meetingOrdinal, checkMeetingSeparation } from './meeting'
@@ -363,6 +364,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       if (!isAccumulation(env) || scene.independentStocks) fail('medium', 'question.stockTarget')
   }
 
+  validateExperimentInteractions(typedLesson)
   if (lesson.workComparison !== undefined) {
     const mode = record(lesson.workComparison, 'workComparison')
     if (!isAccumulation(env) || question.kind !== 'stockTarget') fail('medium', 'workComparison')

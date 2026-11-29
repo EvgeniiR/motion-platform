@@ -1,3 +1,4 @@
+import { differentRouteTrials } from '../domain/routeTrials'
 import type { GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { useState } from 'react'
 import type { Actor, Environment, Glyph, Lesson, Scalar, Stage, Trigger } from '../domain/model'
@@ -126,7 +127,7 @@ function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimed
   const env = scene.environment
   const water = env === 'river' || env === 'lake'
   const units = sceneUnits(scene)
-  const choices = scene.actors.map(a => [a.id, a.name] as const)
+  const choices = scene.actors.filter(other => !differentRouteTrials(scene, actor.id, other.id)).map(a => [a.id, a.name] as const)
   function scalar(path: string, label: string, value: Scalar, unit: string, set: (v: Scalar) => void) {
     return <ScalarField {...{path, label, value, unit, set}} parameters={draft.parameters}/>
   }
