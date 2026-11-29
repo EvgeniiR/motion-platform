@@ -144,12 +144,23 @@ local time. A proof cue selects that run before seeking its clock. The classroom
 compares the proved rates and elapsed times in a table and plots their finite stock
 trajectories from a shared origin. Unknown rates contribute no line or reading.
 
+Staged stock proofs express durations in the scene rate's period and keep replay cues in
+minutes. A table shows the magnitude of the change still needed to reach the target, including
+when a tank must empty. A comparison trial normalizes only the amount remaining above the
+common starting stock. The table and graph can reveal the calculations behind their rates.
+
 For independent workshop assignments each actor tracks the completed amount of one order.
 Each change of team or operator changes that order’s rate on the same clock. The workshop
 shows progress separately for each order. When the absolute duration is unknown, a private
 trial clock animates the two assignments while the solver can still prove relative durations
 and shares. A team comparison can use person-hours when the common output per person-hour
 cancels from equal orders.
+
+After the solver verifies a result, workshop arithmetic can explain equal contributions,
+identical print runs, team transfers and swapped assignments from their matching equalities
+and schedules. The pair-rate method also offers a system of three equations that recovers
+each participant's rate. Both presentations use the stated quantities, independently of the
+sample values used for animation.
 
 A quantity can require whole values in its own authored unit. A change of display or scene
 unit keeps the restriction attached to the original quantity. The solver checks candidate roots

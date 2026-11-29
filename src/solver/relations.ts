@@ -114,11 +114,29 @@ function narrowBounds(problem: Problem, bindings: Map<string, Linear>, steps: St
   problem.parameters = parameters;
 }
 
-function isOperation(value: Scalar, kind: 'add' | 'mul' | 'div'): value is Extract<Scalar, {op: string}> {
+function isOperation(value: Scalar, kind: 'add' | 'sub' | 'mul' | 'div'): value is Extract<Scalar, {op: string}> {
   return typeof value !== 'string' && 'op' in value && value.op === kind;
 }
 
 function workEquation(problem: Problem, relation: Relation, target: string) {
+  if (problem.scene.environment === 'work' || problem.scene.environment === 'tank') {
+    for (const side of [relation.left,relation.right]) {
+      if (!isOperation(side,'sub') || !isOperation(side.left,'div') || !isOperation(side.right,'div')) continue;
+      const unit = problem.scene.unit;
+      try {
+        for (const quotient of [side.left,side.right]) {
+          normalizeScalar(quotient.left,problem.parameters,unit);
+          normalizeScalar(quotient.right,problem.parameters,unit + '/' + relation.unit);
+        }
+      } catch { continue; }
+      const liquid = problem.scene.environment === 'tank';
+      return {method:{title:tr('Сравниваем два времени', 'Compare the two durations'),
+        body:liquid ? tr('Для каждого наполнения делим объём воды на расход своей трубы. Вычитаем меньшее время из большего и приравниваем разность к указанному в условии промежутку.',
+          'For each fill, divide the volume by the flow rate of its pipe. Subtract the shorter time from the longer and set the difference equal to the given extra time.')
+          : tr('Чтобы найти длительность работы, делим объём соответствующего заказа на производительность. Вычитаем одно время из другого в том порядке, который задан условием.',
+            'Find each duration by dividing that order’s size by the corresponding work rate. Subtract the two durations in the order stated in the problem.')}};
+    }
+  }
   if (problem.scene.environment !== 'work') return;
   const parameter = problem.parameters.find(p => p.id === target)!;
   const method = { title: tr('Совместная производительность', 'Combined work rate'), body: tr('Делим объём работы каждого участника на его время. Складываем производительности, затем умножаем сумму на длительность совместной работы.', 'For each participant, divide the amount of work by the time taken. Add the two rates, then multiply by the time spent working together.') };
@@ -214,10 +232,15 @@ export function reduceGivens(problem: Problem): Reduction {
           const equality = single ? signedValue(left, projected, pivot) + ' = ' + signedValue(right, projected, pivot) : description;
           const setup = single && variable !== parameter.label ? introduce(parameter) : '';
           const unit = !binding.terms.size && parameter.unit && parameter.unit !== '1' ? ' ' + unitName(parameter.unit, binding.constant) : '';
+          const isolated = variable + ' = ' + label(binding, projected) + unit;
+          if (equality === isolated && !relation.method) {
+            if (!relation.authored?.label) algebra.push({title:tr('Связь величин по условию', 'The given relationship'),body:setup + sentence(isolated)});
+            continue;
+          }
           if (relation.method) algebra.push({...relation.method, body:setup + relation.method.body});
           algebra.push({title:tr('Выражаем неизвестную', 'Isolate the unknown'),
             body:(relation.method ? '' : setup) + equality + tr('. Собираем слагаемые с неизвестной в одной части уравнения. ', '. Collect the terms containing the unknown on one side. ')
-              + sentence(variable + ' = ' + label(binding, projected) + unit)});
+              + sentence(isolated)});
         }
       } catch (error) {
         if (!(error instanceof Unproved)) throw error;

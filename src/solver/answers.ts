@@ -103,7 +103,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     const elapsed = answerUnit === 'h' ? minutes.div(60) : minutes;
     const time = format(elapsed) + ' ' + unitName(answerUnit);
     if (periodUnit !== answerUnit) steps.push({title: tr('Переводим время в единицы ответа', 'Convert the time to the requested unit'),
-      body: clock(minutes) + ' ' + clockUnit + ' = ' + clock(minutes) + (answerUnit === 'h' ? ' ÷ 60' : ' × 60') + ' = ' + time + '.',
+      body: clock(minutes) + ' ' + clockUnit + ' = ' + time + '.',
       moment:{minutes:minutes.toString(), caption:targetCaption}});
     return tr('{{0}} от начала', '{{0}} from the start', time);
   }
@@ -131,8 +131,10 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
       title: tank ? tr('Как меняется объём воды с {{0}} {{1}}', 'Net flow from {{0}} {{1}}', clock(interval.start), clockUnit)
         : tr('Производительность с {{0}} {{1}}', 'Work rate from {{0}} {{1}}', clock(interval.start), clockUnit),
       moment:{minutes:interval.start.toString(), caption:tank ? tr('Приток и слив', 'Inflow and outflow') : tr('Общая производительность', 'Combined work rate')},
-      body: tank ? tr('Учитываем приток со знаком плюс, а отток — со знаком минус. Общий расход равен {{0}}', 'Count inflow as positive and outflow as negative. The net flow is {{0}}', calculation)
-        : (active.length === 1 ? tr('На этом этапе работает только {{0}}. ', 'Only {{0}} is working during this stage. ', actorProseName(active[0].actor)) : '') +
+      body: tank ? (active.some(m => m.rate.terms.size || m.rate.constant.cmp(0) < 0) ?
+        tr('Приток учитываем со знаком плюс, отток — со знаком минус. Изменение за единицу времени равно {{0}}', 'Count inflow as positive and outflow as negative. The net flow is {{0}}', calculation)
+        : tr('Суммарный приток воды равен {{0}}', 'The total inflow is {{0}}', calculation))
+        : (active.length === 1 ? tr('На этом этапе работает один участник ({{0}}). ', 'One participant is working during this stage ({{0}}). ', active[0].actor.name) : '') +
           tr('Общая производительность равна {{0}}', 'The combined work rate is {{0}}', calculation),
     });
     if (wait && wait.cmp(0) >= 0 && (!duration || wait.cmp(duration) <= 0)) {
@@ -167,9 +169,9 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
       const contribution = format(rate.abs()) + ' × ' + clock(duration);
       const initial = amount.cmp(0) === 0 && rate.cmp(0) >= 0 ? '' : format(amount) + (rate.cmp(0) >= 0 ? ' + ' : ' − ');
       const quantity = end.cmp(unconstrained) !== 0
-        ? tr('При таком расходе за {{0}} {{1}} через трубы {{2}} {{3}} {{4}}.',
-          'At this rate the pipes would {{2}} {{3}} {{4}} in {{0}} {{1}}.', clock(duration), clockUnit,
-          rate.cmp(0) >= 0 ? tr('поступит', 'supply') : tr('могло бы уйти', 'remove'), format(added), unitName(scene.unit, added)) + bounds
+        ? tr('В начале этапа в ёмкости {{5}} {{4}}. При таком расходе за {{0}} {{1}} через трубы {{2}} {{3}} {{4}}.',
+          'The container starts this stage with {{5}} {{4}}. At this rate the pipes would {{2}} {{3}} {{4}} in {{0}} {{1}}.', clock(duration), clockUnit,
+          rate.cmp(0) >= 0 ? tr('поступит', 'supply') : tr('могло бы уйти', 'remove'), format(added), unitName(scene.unit, added), format(amount)) + bounds
         : tr('Умножаем темп на длительность этапа. ', 'Multiply the rate by the duration of the stage. ') +
           sentence(initial + contribution + ' = ' + format(end) + ' ' + unitName(scene.unit, end));
       steps.push({ title: tank ? tr('Объём воды через {{0}} {{1}}', 'Volume of water at {{0}} {{1}}', clock(interval.end!), clockUnit)

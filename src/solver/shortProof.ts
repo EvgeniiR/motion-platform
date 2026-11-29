@@ -8,6 +8,7 @@ import { equalRailTrips } from './equalRailTrips'
 import { railPassageProof } from './railPassageProof'
 import { ringMeetingProof } from './ringMeetingProof'
 import { ringRaceProof } from './ringRaceProof'
+import { workshopArithmetic } from './workshopArithmetic'
 import { pairedContributions } from './pairedContributions'
 
 /** Select a classroom derivation only after the full solver has verified the original
@@ -25,7 +26,11 @@ export function shortProof(problem:Problem, result:Solution): Solution {
       const steps = ringMeetingProof(problem,result) ?? ringRaceProof(problem,result)
       return steps ? {...result,steps} : result
     }
-    const steps = pairedContributions(problem,result) ?? compareMeetingPlans(problem)
+    const workshop = workshopArithmetic(problem,result)
+    if (workshop) return {...result,steps:workshop}
+    const pairs = pairedContributions(problem,result)
+    if (pairs) return {...result,...pairs}
+    const steps = compareMeetingPlans(problem)
     return steps ? {...result,steps,equationSteps:result.steps} : result
   } catch (error) {
     if (error instanceof Unproved || error instanceof Contradiction || error instanceof DomainError || error instanceof RangeError) return result

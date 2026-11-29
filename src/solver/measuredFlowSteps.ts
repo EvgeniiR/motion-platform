@@ -36,7 +36,7 @@ export function measuredFlowSteps(problem: Problem): Step[] {
     if ((tank && actor.glyph !== 'inlet') || stage.start.kind !== 'time' || stage.start.minutes !== '0') return []
     const measurement = measure(stage.rate)
     if (measurement) steps.push({title:tank ? tr('Расход · {{0}}', 'Flow rate · {{0}}', actor.name) : tr('Производительность · {{0}}', 'Work rate · {{0}}', actor.name),
-      body:(measurement.whole ? tr('Примем всю работу за 1. Делим 1 на время самостоятельной работы. ', 'Count the whole job as one unit. Divide 1 by the time needed to finish it alone. ')
+      body:(steps.length > 0 ? '' : measurement.whole ? tr('Примем всю работу за 1. Делим 1 на время самостоятельной работы. ', 'Count the whole job as one unit. Divide 1 by the time needed to finish it alone. ')
         : tank ? tr('Чтобы найти расход, делим объём пробы на время наполнения. ', 'Divide the measured volume by the filling time to find the flow rate. ')
           : tr('Делим выполненную работу на затраченное время. ', 'Divide the completed work by the time taken. ')) + measurement.description + '.'})
   }

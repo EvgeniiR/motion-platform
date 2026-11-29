@@ -97,6 +97,23 @@ describe('independent constant-rate experiments with a common quantity', () => {
     expect(solve(example([completion('together','20'),difference('0')])).answer).toBe('40 мин')
   })
 
+  it('compares only the remaining items and solves in the unit used for the rates', () => {
+    const lesson = example([completion('together','20'),difference('42')], 'second', false)
+    lesson.scene.period = 'minute'
+    lesson.scene.initialStock = '12'
+    lesson.scene.extent = '96'
+    lesson.question = {kind:'stockTarget',target:'96'}
+    const partial = solve(lesson)
+    expect(partial.steps.map(s=>s.body).join(' ')).toContain('96 − 12 = 84 шт.')
+    expect(partial.steps.map(s=>s.body).join(' ')).toContain('оставшуюся работу (84 шт.)')
+    expect(partial.steps.at(-1)?.moment).toMatchObject({minutes:'70',workRun:'second'})
+    lesson.scene.period = 'hour'
+    lesson.workComparison!.facts = [completion('together','2','h'),{...difference('180'),unit:'min'}]
+    const hourly = solve(lesson)
+    expect(hourly.steps.map(s=>s.body).join(' ')).toContain('t² − t − 6 = 0')
+    expect(hourly).toMatchObject({answer:'6 ч',moment:{minutes:'360',workRun:'second'}})
+  })
+
   it('derives one duration from the other and a directed difference', () => {
     expect(solve(example([completion('first','28'),difference('42')])).answer).toBe('70 мин')
     expect(solve(example([completion('first','70'),difference('42','first')])).answer).toBe('28 мин')

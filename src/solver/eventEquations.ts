@@ -71,10 +71,17 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       const rate = normalizeScalar(actor.stages[0].rate, problem.parameters, units.rate)
       return arithmetic('mul', arithmetic('div', volume, rate), String(minutesPerPeriod(scene.period)))
     }
-    return {left:arithmetic('sub',elapsed(fact.toStageId),elapsed(fact.fromStageId)),
+    const endpoint = (id:string) => {
+      const actor = scene.actors.find(a => a.stages.some(s => s.id === id))!
+      return actor.stages[0].id === id ? tr('начало опыта «{{0}}»', 'the start of the “{{0}}” trial', actor.name) :
+        tr('конец опыта «{{0}}»', 'the end of the “{{0}}” trial', actor.name)
+    }
+    const from = elapsed(fact.fromStageId), to = elapsed(fact.toStageId)
+    return {left:arithmetic('sub',to,from),
       right:normalizeScalar(fact.minutes,problem.parameters,'min'),towardMark:[],
       method:{title:tr('Сравниваем время двух наполнений', 'Compare the two filling times'),
-        body:tr('Для каждой трубы делим объём ёмкости на расход воды. Вычитаем время первого события из времени второго.', 'Each pipe closes when its tank is full. Divide the tank capacity by the flow rate to find the filling time. Subtract the time of the first event from the time of the second.')}}
+        body:tr('Для каждой трубы делим объём её ёмкости на расход. Границы измеренного промежутка — {{0}} и {{1}}. Из более позднего времени вычитаем более раннее.',
+          'Find each filling time by dividing that container’s volume by its own pipe’s flow rate. The measured interval runs from {{0}} to {{1}}. Subtract the earlier time from the later time.',endpoint(fact.fromStageId),endpoint(fact.toStageId))}}
   }
   if (!isLinearRoute(scene.environment)) throw new Unproved(tr('Вывод неизвестных по этапам поддерживается для прямого маршрута.', 'This method uses stage times to find unknowns on a straight route.'))
   const units = sceneUnits(scene)

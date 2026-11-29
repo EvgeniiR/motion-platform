@@ -100,6 +100,14 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
       body = tr('Первое событие происходит при t = {{0}} мин, второе — при t = {{1}} мин. Между ними проходит {{1}} − {{0}} = {{2}} мин.',
         'The first event occurs at t = {{0}} min and the second at t = {{1}} min. The time between them is {{1}} − {{0}} = {{2}} min.',
         format(from.time), format(at.time), format(actual))
+      if (lesson.scene.environment === 'tank' && lesson.scene.independentStocks) {
+        const first = lesson.scene.actors.find(a => a.stages.some(s => s.id === fact.fromStageId))!
+        const firstStage = first.stages.find(s => s.id === fact.fromStageId)!
+        if (firstStage === first.stages.at(-1) && end === actor.stages.length-1)
+          body = tr('В опыте «{{0}}» ёмкость наполнилась за {{1}} мин, в опыте «{{2}}» — за {{3}} мин. Разность равна {{3}} − {{1}} = {{4}} мин.',
+            'The filling time for “{{0}}” is {{1}} min and for “{{2}}” it is {{3}} min. The difference is {{3}} − {{1}} = {{4}} min.',
+            first.name,format(from.time),actor.name,format(at.time),format(actual))
+      }
     } else {
       const observed = lesson.scene.actors.find(a => a.id === fact.actorId)!
       body = tr('Событие происходит при t = {{0}} мин. Путь к этому моменту ({{1}}) равен {{2}} {{3}}.',

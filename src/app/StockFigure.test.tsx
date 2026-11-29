@@ -1,0 +1,27 @@
+import {renderToStaticMarkup} from 'react-dom/server'
+import {expect,it} from 'vitest'
+import {catalog} from '../content/catalog'
+import {solve} from '../solver/solve'
+import {StockFigure} from './StockFigure'
+
+function figure(id:string, method:'table'|'graph') {
+  const lesson = catalog.find(entry => entry.id === id)!
+  const result = solve(lesson)
+  if (result.evidence?.kind !== 'stock') throw new Error('Expected a staged stock proof')
+  return renderToStaticMarkup(<StockFigure evidence={result.evidence} steps={result.steps} method={method} duration={lesson.scene.duration}/>)
+}
+
+it('shows the amount to remove when the target is an empty tank',() => {
+  const table = figure('tank-fill-and-drain','table')
+  expect(table).toContain('<td>40</td><td>40</td>')
+  expect(table).toContain('убрать ещё 40 л')
+  expect(table).not.toContain('<td>-40</td>')
+})
+
+it('reads the workshop chart in hours while keeping timeline row IDs in minutes',() => {
+  const id = 'ege-work-stagger-04'
+  expect(figure(id,'table')).toContain('data-time="150"')
+  const graph = figure(id,'graph')
+  expect(graph).toContain('Время, ч')
+  expect(graph).toContain('0,5 + 2 = 2,5 ч')
+})

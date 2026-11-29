@@ -43,6 +43,20 @@ describe('editable work relations', () => {
     set(lesson,'fast','10')
     expect(solve(lesson).status).toBe('inconsistent')
   })
+  it('uses the workshop arithmetic only for the corresponding schedules and equations', () => {
+    const examples = [[equal,'Как делится общая выработка'],[volume,'Время на одно изделие'],
+      [team,'Опережение второй бригады'],[swap,'Сравним время до и после обмена']] as const
+    for (const [source,title] of examples) {
+      const lesson = source.build()
+      lesson.id = 'teachers-copy'
+      lesson.scene.actors.reverse()
+      for (const p of lesson.parameters.filter(p => !p.given)) p.value = '111'
+      expect(solve(lesson).steps[0].title).toBe(title)
+      lesson.scene.actors[0].stages[0].start = {kind:'time',minutes:'1'}
+      expect(solve(lesson).steps[0].title).not.toBe(title)
+    }
+  })
+
   it('rejects a positive noninteger root and keeps both possibilities if the premise is removed', () => {
     const lesson = joint.build()
     set(lesson,'slow','400')

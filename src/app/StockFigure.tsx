@@ -37,8 +37,8 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
     const caption = phase(row)
     const reading = elapsed(row.minutes) + ' ' + timeUnit + ' · ' + exact(q(row.values[0])) + ' ' + unit
     const text = graph ? <><strong>{caption}</strong><span>{reading}</span></> : elapsed(row.minutes)
-    if (!onReplayProof && (!onSeek || q(row.minutes).cmp(duration) > 0)) return <span>{text}</span>
-    return <button type="button" data-proof-knot={graph ? row.minutes : undefined}
+    if (!onReplayProof && (!onSeek || q(row.minutes).cmp(duration) > 0)) return <span key={row.minutes}>{text}</span>
+    return <button type="button" key={row.minutes} data-proof-knot={graph ? row.minutes : undefined}
       aria-label={graph && row.reason === 'answer' ? tr('Перейти к ответу на шкале', 'Go to the answer on the timeline') :
         tr('Показать на шкале {{0}} · {{1}}', 'Show on the timeline · {{0}} · {{1}}', reading, caption)}
       onClick={() => onReplayProof ? onReplayProof({minutes:row.minutes,caption}) : onSeek?.(row.minutes)}>{text}</button>
@@ -60,7 +60,7 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
       <div className="ms-axis-names"><span>{line.name}, {unit}</span><span>{tr('Время', 'Time')}, {timeUnit}</span></div>
       <EvidencePlot rows={plotRows} series={[line]} unit={unit} timeUnit={timeUnit} target={target} description={description}/>
       <ul className="ms-lines"><li><i className="ms-goal-line"/>{tr('Цель {{0}}', 'Target {{0}}',targetText)}</li></ul>
-      <div className="ms-knots">{rows.slice(1).map(row => <span key={row.minutes}>{point(row,true)}</span>)}</div>
+      <div className="ms-knots">{rows.slice(1).map(row => point(row,true))}</div>
     </div>}
     <div className="cp-evidence-reading">
       {method === 'table' ? <p>{tr('Сравниваем количество в каждой строке с целью {{0}}. В последнем столбце записываем, сколько нужно добавить или убрать.', 'Compare each amount with the target of {{0}}. The last column shows how much still has to be added or removed.', targetText)}</p> :
