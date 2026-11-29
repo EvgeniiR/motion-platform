@@ -1,5 +1,7 @@
 import { actorProseName } from '../content/actorProseName'
-import type { Observation, Question } from '../domain/model'
+import { minutesPerPeriod, type Observation, type Question, type Scene } from '../domain/model'
+import { sceneUnits } from '../domain/units'
+import { unitName } from './facts'
 import { q, type Rational } from '../domain/rational'
 import { tr } from '../i18n/messages'
 import { proofRow, type PiecewiseEvidence, type ProofRow, type ProofSeries, type RouteEvidence } from './evidence'
@@ -50,7 +52,7 @@ export function positionFigure(proof: Premises, id: string, time: Rational, unit
 }
 
 export function meetingFigure(proof: Premises, question: Meeting, final: Interval, after: Rational, time: Rational,
-  earlierMeetings: Rational[], unit: string, duration: string): PiecewiseEvidence | undefined {
+  earlierMeetings: Rational[], unit: string, scene: Scene): PiecewiseEvidence | undefined {
   const ids = [question.firstId, question.secondId]
   const first = participant(final, question.firstId), second = participant(final, question.secondId)
   if ([first,second].some(actor => actor.rate.terms.size || actor.position.terms.size)) return
@@ -59,19 +61,24 @@ export function meetingFigure(proof: Premises, question: Meeting, final: Interva
   for (const time of earlierMeetings) knots.push({time, reason:'meeting'})
   const rows = coordinateRows(proof, ids, time, knots)
   if (!rows) return
-  const line = (motion: Motion) => ({name:motion.actor.name, subject:actorProseName(motion.actor,'start'), intercept:motion.position.constant.toString(),
-    perMinute:motion.rate.constant.div(proof.period).toString()})
+  const line = (motion: Motion): ProofSeries => {
+    const through = motion.throughWater
+    const water = through && !through.terms.size
+      ? {stillRate:through.constant.toString(), current:motion.rate.constant.sub(through.constant).toString()} : undefined
+    return {name:motion.actor.name, subject:actorProseName(motion.actor,'start'), intercept:motion.position.constant.toString(),
+      perMinute:motion.rate.constant.div(proof.period).toString(), ...(water && {water})}
+  }
 
   // Keep a crossing visible without extending either line past a stage change.
   // Playback limits only this optional illustration beyond the proved answer.
   let end = time.add(time.sub(final.start).div(2))
   if (final.end && end.cmp(final.end) > 0) end = final.end
-  if (end.cmp(duration) > 0) end = q(duration)
+  if (end.cmp(scene.duration) > 0) end = q(scene.duration)
   const next = (motion: Motion) => at(motion, end.sub(final.start), proof).exact().toString()
   const continuation = end.cmp(time) > 0
     ? {minutes:end.toString(), values:[next(first),next(second)] as [string,string]} : undefined
   const series: [ProofSeries, ProofSeries] = [line(first), line(second)]
-  const common = {unit, rows, segmentStart:final.start.toString(), after:after.toString(), series, ...(continuation && {continuation})}
+  const common = {unit, rows, rateUnit:unitName(sceneUnits(scene).rate), period:minutesPerPeriod(scene.period), segmentStart:final.start.toString(), after:after.toString(), series, ...(continuation && {continuation})}
   return question.kind === 'catch'
     ? {...common, kind:'catch', ...(question.answerQuantity === 'position' && {answerQuantity:'position'})}
     : {...common, kind:'meeting', ordinal:earlierMeetings.length+1}

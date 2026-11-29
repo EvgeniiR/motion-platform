@@ -28,7 +28,9 @@ describe('proofs presented as tables and graphs', () => {
     const result = solve(lesson)
     expect(result).toMatchObject({answerKey:'75', evidence:{kind:'meeting', ordinal:1, after:'0', segmentStart:'20',
       rows:[{minutes:'0', values:['0','12']}, {minutes:'20', values:['1','12']}, {minutes:'75', values:['15/4','15/4']}],
-      series:[{intercept:'1',perMinute:'1/20'}, {intercept:'12',perMinute:'-3/20'}],
+      period:60, rateUnit:'км/ч', series:[
+        {intercept:'1',perMinute:'1/20',water:{stillRate:'0',current:'3'}},
+        {intercept:'12',perMinute:'-3/20',water:{stillRate:'-12',current:'3'}}],
       continuation:{minutes:'90',values:['9/2','3/2']}}})
     lesson.scene.duration = '60'
     lesson.parameters.find(p => p.id === 'flow')!.value = '0'

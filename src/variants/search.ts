@@ -143,6 +143,8 @@ function methodProfile(solution:Solution, lesson:Lesson): string {
   const ev = solution.evidence
   const evidence = ev?.kind === 'route' ? [ev.kind, ev.quantity, ev.rows.map(r => numberPattern(r.caption))]
     : ev?.kind === 'trainPassage' ? [ev.kind, ev.direction, ev.origin, ev.rows.map(r => r.reason)]
+    : ev?.kind === 'graphSpeed' ? [ev.kind, ev.quantity]
+    : ev?.kind === 'encounterParameter' ? [ev.kind, ev.reading.kind, ev.reading.seriesIndex, ev.rows.map(r => r.reason)]
     : ev && [ev.kind, ev.rows.map(r => r.reason)]
   const steps = solution.steps.map(s => [
     numberPattern(s.title), s.established?.parameterId, s.moment?.workRun, s.moment?.markId,

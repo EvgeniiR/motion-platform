@@ -14,6 +14,8 @@ import { scaledRouteAverage } from './scaledRouteAverage';
 import { symbolFor } from './notation';
 import { q } from '../domain/rational';
 import { provenCase } from './provenCase';
+import { encounterParameterEvidence } from './encounterParameter';
+import { commonEvidence } from './evidence';
 import { premises } from './intervals';
 import { bindCandidate, reduceGivens } from './relations';
 
@@ -140,8 +142,8 @@ function branch(problem: Problem, path: CaseBinding[] = []): Solution {
     if (!viable.length) return { status: 'inconsistent', answer: tr('Ни один корень не удовлетворяет исходным данным.', 'None of the roots satisfies the original givens.'), steps };
     // Equal answers can come from different trajectories. Intermediate cue
     // times describe the scene only when the branches share the proved figure.
-    const {evidence, moment, ...answer} = viable[0].result;
-    const commonFigure = evidence && viable.every(w => JSON.stringify(w.result.evidence) === JSON.stringify(evidence));
+    const {evidence: firstFigure, moment, ...answer} = viable[0].result;
+    const evidence = viable.length === 1 ? firstFigure : commonEvidence(viable.map(w => w.result.evidence));
     const commonMoment = moment && viable.every(w => JSON.stringify(w.result.moment) === JSON.stringify(moment));
     for (const witness of viable) {
       if (viable.length > 1) steps.push({title:tr('Проверяем допустимый корень', 'Check an admissible root'), body:witness.conditions + '.',
@@ -152,11 +154,11 @@ function branch(problem: Problem, path: CaseBinding[] = []): Solution {
         const {moment:cue, ...text} = step;
         const shared = viable.length === 1 || !cue ||
           (commonMoment && cue.minutes === moment.minutes && cue.markId === moment.markId && cue.caption === moment.caption) ||
-          (commonFigure && viable.every(w => w.result.steps.some(s => JSON.stringify(s.moment) === JSON.stringify(cue))));
+          (evidence && viable.every(w => w.result.steps.some(s => JSON.stringify(s.moment) === JSON.stringify(cue))));
         steps.push(shared ? step : text);
       }
     }
-    return {...answer, steps, ...(commonFigure && {evidence}), ...(commonMoment && {moment})};
+    return {...answer, steps, ...(evidence && {evidence}), ...(commonMoment && {moment})};
   } catch (error) {
     return diagnose(error);
   }
@@ -173,7 +175,9 @@ export function solve(lesson: Lesson): Solution {
     // A local graph answer can be independent of which prior inverse root is
     // admissible. Show its direct derivation after existence has been checked.
     const direct = result.status === 'solved' ? localGraphAnswer(problem) : undefined;
-    return direct && direct.answerKey === result.answerKey ? {...result, ...direct} : shortProof(problem, result);
+    const worked = direct && direct.answerKey === result.answerKey ? {...result, ...direct} : shortProof(problem, result);
+    const evidence = worked.status === 'solved' && !worked.evidence && encounterParameterEvidence(problem, worked);
+    return evidence ? {...worked, evidence} : worked;
   } catch (error) {
     return diagnose(error);
   }

@@ -6,7 +6,7 @@ import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import { Contradiction, format, Linear, number, type Problem, reader, type Step, unitName, Unproved } from './facts';
 
-export interface Motion { actor: Actor; position: Linear; rate: Linear; distance?: Rational; next: number }
+export interface Motion { actor: Actor; position: Linear; rate: Linear; throughWater?: Linear; distance?: Rational; next: number }
 export interface Interval { start: Rational; end?: Rational; actors: Map<string, Motion> }
 interface Candidate { id: string; stage: Stage; delay: Rational; reason?: Step }
 export interface Premises {
@@ -150,7 +150,7 @@ export function premises(problem: Problem): Premises {
       const rate = water && !stage.docked ? authored.plus(read(riverCurrent(scene, motion.actor), units.rate)) : authored;
       if (stage.start.kind !== 'afterPrevious' && switchedAt.get(id)?.cmp(now) === 0 && rate.minus(motion.rate).exact().cmp(0) !== 0)
         throw new Contradiction(tr('В один момент участнику назначены две разные скорости.', 'The participant has two different speeds assigned at the same instant.'));
-      actors.set(id, { ...motion, next: motion.next + 1, rate });
+      actors.set(id, { ...motion, next: motion.next + 1, rate, throughWater:water && !stage.docked ? authored : undefined });
       switchedAt.set(id, now);
       if (reason) {
         const startsMoving = !isAccumulation(scene.environment) && !motion.rate.terms.size && motion.rate.constant.cmp(0) === 0

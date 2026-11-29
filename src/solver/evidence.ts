@@ -1,6 +1,7 @@
 import { q, type Rational } from '../domain/rational'
 
 import type { Solution } from './facts'
+import type { EncounterParameterEvidence } from './encounterParameter'
 import type { WorkRun } from '../domain/model'
 
 export interface ParticipantPair {firstId: string; secondId: string}
@@ -43,6 +44,8 @@ export interface ProofRow {
 export interface ProofSeries {
   name: string
   subject?: string
+  /** Signed through-water and current components of the final shore velocity, per scene period. */
+  water?: {stillRate: string; current: string}
   /** Coordinate or stock at the beginning of the final linear segment. */
   intercept: string
   perMinute: string
@@ -56,6 +59,8 @@ interface PiecewiseProof {
 }
 
 interface MeetingProof {
+  rateUnit: string
+  period: 1 | 60
   after: string
   series: [ProofSeries, ProofSeries]
   /** Optional next point on the proved lines, used only to draw past an intersection. */
@@ -112,8 +117,27 @@ export interface GraphSpeedEvidence {
   period: 1 | 60
 }
 
-export type MethodEvidence = PiecewiseEvidence | TrainEvidence | RouteEvidence | GraphSpeedEvidence
+export type MethodEvidence = PiecewiseEvidence | TrainEvidence | RouteEvidence | GraphSpeedEvidence | EncounterParameterEvidence
 
 export function proofRow(minutes: Rational, values: Rational[], reason: ProofRow['reason']): ProofRow {
   return {minutes: minutes.toString(), values: values.map(value => value.toString()), reason}
+}
+
+/** A display-only continuation may end at different future stage changes even
+ * when every branch has proved the same trajectories through the answer. */
+export function commonEvidence(figures: (MethodEvidence | undefined)[]): MethodEvidence | undefined {
+  const first = figures[0]
+  if (!first) return
+  const matches = (values: (MethodEvidence | undefined)[]) => {
+    const signature = JSON.stringify(values[0])
+    return values.every(value => JSON.stringify(value) === signature)
+  }
+  if (matches(figures)) return first
+  if (first.kind !== 'catch' && first.kind !== 'meeting') return
+  const toAnswer = figures.map(figure => {
+    if (figure?.kind !== first.kind) return
+    const {continuation, ...throughAnswer} = figure
+    return throughAnswer
+  })
+  if (matches(toAnswer)) return toAnswer[0]
 }

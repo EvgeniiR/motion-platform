@@ -109,6 +109,24 @@ describe('inverse algebra from stated equations', () => {
     expect(result.steps.filter(step => step.title === 'От 0 до 1 мин')).toHaveLength(2);
   });
 
+  it('keeps a common meeting graph when the first differing stage begins after the meeting', () => {
+    const later = variable('later');
+    const problem = inverse([parameter('later','min')], 'later');
+    given(problem, operation('mul', operation('sub', later, '5/2'), operation('sub', later, '4')), '0', 'min*min');
+    problem.scene = {environment:'road', unit:'m', period:'minute', extent:'10', duration:'10', landmarks:[], actors:[
+      {id:'a', name:'A', glyph:'runner', color:'#228866', initial:'0', stages:[
+        {id:'start', start:{kind:'time',minutes:'0'}, rate:'1'}, {id:'stop', start:{kind:'time',minutes:later}, rate:'0'},
+      ]},
+      {id:'b', name:'B', glyph:'runner', color:'#224466', initial:'2', stages:[]},
+    ]};
+    problem.question = {kind:'firstCoincidence', firstId:'a', secondId:'b', afterMinutes:'0'};
+    const result = solve(problem);
+    expect(result, JSON.stringify(result.steps)).toMatchObject({status:'solved', answerKey:'2', evidence:{kind:'meeting', rows:[
+      {minutes:'0', values:['0','2']}, {minutes:'2', values:['2','2']},
+    ]}});
+    expect(result.evidence).not.toHaveProperty('continuation');
+  });
+
   it('intersects duration and authored bounds when building a feasible witness', () => {
     const duration = parameter('elapsed', 'min');
     duration.role = 'duration';
