@@ -139,6 +139,8 @@ const exercisePremises: Readonly<Record<string, Readonly<Record<string, Bilingua
     low:['Нижняя граница скорости первой машины', 'Lower bound on the first car’s speed'],
   },
   'exercise-acceleration-distance': {v:['Скорость к концу разгона','Speed at the end of acceleration']},
+  'exercise-braking-time': {metres:['Путь к искомому моменту','Distance travelled up to the requested time']},
+  'exercise-team-transfer': {job:['Объём каждого заказа','Amount of work in each order']},
   'exercise-bear-cookies': {
     total:['Всего печений','Total cookies'],
     ratio:['Отношение скоростей Медведя и Маши','Ratio of Bear’s eating rate to Masha’s'],

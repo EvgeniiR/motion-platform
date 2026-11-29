@@ -259,6 +259,17 @@ describe('printable problem schematics', () => {
     expect(render('exercise-split-speed-threshold')).toContain('Скорость второй машины на второй половине пути')
   }))
 
+  it.each([
+    ['ru', 'Путь к искомому моменту', 'м', 'Объём каждого заказа', 'Время до перехода'],
+    ['en', 'Distance travelled up to the requested time', 'm', 'Amount of work in each order', 'Time before transfer'],
+  ] as const)('labels the partial braking distance and the separate orders in %s',
+    (locale, distance, unit, order, transfer) => withAppLocale(locale, () => {
+      expect(render('exercise-braking-time')).toContain(distance + '</dt><dd>90 ' + unit)
+      const crews = render('exercise-team-transfer')
+      expect(crews).toContain(order + '</dt><dd>1 ')
+      expect(crews).toContain(transfer + '</dt><dd>7 ')
+    }))
+
   it('names the measured rear of a train whose motion defines that end', () => withAppLocale('en', () => {
     const markup = render('train-length-observation')
     expect(markup).toContain('Train · Rear')

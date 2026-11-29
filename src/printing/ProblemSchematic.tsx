@@ -68,7 +68,10 @@ function stageRows({lesson, premises}: Props, actor: Actor): Row[] {
     const stageRef = {kind:'stage', actorId:actor.id, stageId:stage.id, field:'start'} as const
     const resolvedStart = premises.valueOf(stageRef)
     const start = stage.start
-    const elapsed = start.kind === 'time' || start.kind === 'afterPrevious'
+    // When a work transition has no printed rate or closure, keep its given
+    // time available for the parameter rows.
+    const describesStage = !accumulation || index === 0 || rate || zeroLiteral(stage.rate)
+    const elapsed = describesStage && (start.kind === 'time' || start.kind === 'afterPrevious')
       ? premises.quantity(start.minutes, units.time) : undefined
     const followsPause = start.kind === 'afterPrevious' && previous && !previous.graph &&
       (previous.docked || (!water && zeroLiteral(previous.rate)))
