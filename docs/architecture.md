@@ -649,8 +649,14 @@ Standalone and offline sessions skip the request.
 `src/i18n/messages.ts` selects each interface message and interpolates its numbered arguments.
 **View → Language** stores the explicit choice separately from automatic detection, then reopens
 the same URL to rebuild the catalog and generated explanations. A blocked preference store uses
-the URL. The workbench checks the current draft and pending edits before reloading. Device language
-applies to the HTML language and page title. Authored lesson text, participant names, notebook
+the URL. The workbench checks pending edits and compares the visible draft with device storage
+without accepting writes from another tab as its editing baseline. A tab-local guest handoff also
+covers a write between this check and the reload. If the shared draft changed, the guest workbench
+restores the visible draft through conflict recovery. An account draft that already differs requires
+a separate save before switching. A pending handoff for an unchanged account draft lives under the
+verified account generation. After reload it becomes a device copy only if the shared draft changed.
+Shared sign-out removes the staged account copy along with the other local account lessons. Device
+language applies to the HTML language and page title. Authored lesson text, participant names, notebook
 entries and document formats retain their stored values.
 A catalog trial can have a translated caption in the scene and editor. Selecting an existing
 trial uses its stored group identifier. Typing a trial name stores the entered name directly.
