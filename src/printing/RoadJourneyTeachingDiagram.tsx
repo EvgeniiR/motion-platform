@@ -45,7 +45,7 @@ function DataTable({columns, rows}: {columns?: string[]; rows: string[][]}) {
     {columns && <thead><tr>{columns.map(column => <th scope="col" key={column}>{column}</th>)}</tr></thead>}
     <tbody>{rows.map(([label,...values]) => <tr key={label}>
       <th scope="row">{label}</th>
-      {values.map((value,i) => <td key={i} colSpan={columns && values.length === 1 ? columns.length-1 : undefined}>{value}</td>)}
+      {values.map((value,i) => <td key={i}>{value}</td>)}
     </tr>)}</tbody>
   </table>
 }
@@ -104,11 +104,10 @@ function linkedAverage(props: Props): ReactElement | null {
       const pause = next?.kind === 'afterPrevious' && parameter(next.minutes) === 'stopMinutes' &&
         positive(props,'stopMinutes','min')
       if (!pause) return null
-      // The last column measures the moving legs. The pause owns its duration
-      // even when the moving rows use distances.
-      rows.push(mode === 'time'
+      // Only an absolute-duration column can hold the pause duration.
+      rows.push(mode === 'time' && !share
         ? [text(language,stageNames.pause),'—',pause]
-        : [text(language,stageNames.pause),pause])
+        : [text(language,[`Остановка на ${pause}`,`Stop for ${pause}`]),'',''])
       continue
     }
     const prefix = share ? 'fractions' : mode === 'time' ? 'minutes' : 'distances'

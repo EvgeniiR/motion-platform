@@ -51,11 +51,24 @@ describe('printed road journey diagrams', () => {
     }
   })
 
-  it('pairs each measured leg with its speed and puts a stop in its own row', () => {
-    const doc = source('ege-road-average-distance-03')
+  it.each([['ege-road-average-distance-03',20],['ege-road-average-distance-04',15]])(
+    'keeps the stop duration outside the speed and distance cells in %s', (id,minutes) => {
+      for (const language of ['ru','en'] as const) {
+        setAppLocale(language)
+        const doc = source(id)
+        const html = figure(doc.lesson,language,resolveStatement(doc).text)
+        const [speed,distance] = language === 'ru' ? ['Скорость','Длина'] : ['Speed','Distance']
+        const stop = language === 'ru' ? `Остановка на ${minutes} мин` : `Stop for ${minutes} min`
+        expect(html).toContain(`<th scope="col">${speed}</th><th scope="col">${distance}</th>`)
+        expect(html).toContain(`<tr><th scope="row">${stop}</th><td></td><td></td></tr>`)
+      }
+    })
+
+  it('keeps a stop in the duration column when the other rows specify absolute times', () => {
+    const doc = source('ege-road-average-time-02')
     const html = figure(doc.lesson,'ru',resolveStatement(doc).text)
-    expect(html).toContain('<th scope="col">Скорость</th><th scope="col">Длина</th>')
-    expect(html).toMatch(/Участок 1<\/th><td>[^<]+км\/ч<\/td><td>[^<]+км<\/td>.*Остановка<\/th><td colSpan="2">[^<]+мин<\/td>.*Участок 2/u)
+    expect(html).toContain('<th scope="col">Скорость</th><th scope="col">Длительность</th>')
+    expect(html).toContain('<tr><th scope="row">Остановка</th><td>—</td><td>10 мин</td></tr>')
   })
 
   it('keeps the scheduled and actual lanes on one arrival and localizes a checked detached variant', async () => {
