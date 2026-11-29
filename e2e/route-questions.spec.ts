@@ -33,7 +33,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 test('a teacher can change a bound arrival into a return or cumulative path', async ({page}) => {
   await openReadyTask(page, 'road-second-checkpoint', 'Мимо контрольного пункта на обратном пути')
   const statement = page.getByTestId('statement')
-  await expect(statement).toContainText('во второй раз окажется у контрольного пункта')
+  await expect(statement).toContainText('от выезда из лагеря до второго проезда мимо контрольного пункта')
   await showAnswer(page, '48 мин от начала')
   await page.getByRole('button', {name: 'Условие', exact: true}).click()
   await page.getByRole('button', {name: 'Редактировать условие', exact: true}).click()

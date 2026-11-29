@@ -70,4 +70,10 @@ it('checks the whole catalogue condition and scene independently of notebook edi
   expect(isOriginalBuiltinCondition(rewritten, catalog)).toBe(false)
   expect(isOriginalBuiltinCondition({...original, statementOverride:''}, catalog)).toBe(false)
   expect(isOriginalBuiltinCondition({...original, lesson:{...lesson,id:'copy-1-2-3-4'}}, catalog)).toBe(false)
+  const automatic = builtinDocument(builtIn)
+  expect(automatic.version).toBe(2)
+  const linked = {...automatic, statement:{version:1 as const, nodes:[
+    {id:'teacher-question',kind:'reference' as const,reference:{kind:'question' as const}},
+  ]}}
+  expect(isOriginalBuiltinCondition(linked, catalog)).toBe(false)
 })

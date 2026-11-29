@@ -1,7 +1,7 @@
 import { builtinDocument } from '../content/taskbookMetadata'
 import { readLessonLink } from '../app/lessonLinks'
 import type { Lesson } from '../domain/model'
-import { sameLessonDocument, type LessonDocument } from './storage'
+import { requiredLessonDocumentVersion, sameLessonDocument, type LessonDocument } from './storage'
 
 export type BuiltinLink = { kind: 'found'; lesson: Lesson } | { kind: 'invalid' }
 
@@ -24,5 +24,7 @@ export function isOriginalBuiltinCondition(doc: Pick<LessonDocument,'lesson'|'st
   const lesson = catalog.find(item => item.id === doc.lesson.id)
   if (!lesson || doc.statementOverride !== undefined) return false
   const original = builtinDocument(lesson)
-  return sameLessonDocument({...original, lesson:doc.lesson, statement:doc.statement}, original)
+  const candidate = {...original, lesson:doc.lesson, statement:doc.statement}
+  candidate.version = requiredLessonDocumentVersion(candidate)
+  return sameLessonDocument(candidate, original)
 }

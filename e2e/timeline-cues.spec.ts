@@ -61,7 +61,7 @@ test('the river return extends a shortened presentation to the proved arrival, l
   await page.goto('/motion/')
   const menu = await openList(page)
   await menu.getByRole('checkbox', {name:'События из разбора'}).check()
-  const arrival = menu.getByRole('button',{name:/^195 мин · Прибытие.*Причал/})
+  const arrival = menu.getByRole('button',{name:'195 мин · Первое возвращение · Причал', exact:true})
   await expect(arrival).toHaveAccessibleDescription(/По разбору/)
   await expect(menu.getByText(/событие за пределами шкалы/)).toBeVisible()
   await capture(page,'river-return-cues')

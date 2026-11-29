@@ -67,7 +67,7 @@ for (const {width,height,size} of [{width:1024,height:768,size:'large'}, {width:
     await page.getByRole('button',{name:'Открыть урок',exact:true}).click()
     await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
     const proof = page.getByRole('region',{name:'Автоматический разбор'})
-    await expect(proof.locator('.wb-proof-notice')).toBeVisible()
+    await expect(proof.locator('.wb-proof-notice')).toHaveCount(0)
     const body = proof.getByRole('article',{name:'Шаг 2',exact:true})
     await body.scrollIntoViewIfNeeded()
     await expect(body.getByText(/каждая труба учтена дважды/)).toBeInViewport({ratio:1})
