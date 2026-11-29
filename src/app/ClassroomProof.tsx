@@ -59,8 +59,8 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
   const {result,method,wide} = reading
   const methodNames: Record<ProofMethod,string> = {
     whole:tr('Решение', 'Solution'),
-    table:tr('Таблица', 'Table'), graph:tr('График', 'Graph'),
     scheme:tr('По схеме', 'Diagram'),
+    table:tr('Таблица', 'Table'), graph:tr('График', 'Graph'),
   }
   const scheme = useMemo(() => routeScheme(displayLesson(reading.lesson), result), [reading.lesson, result])
   const {steps} = result
@@ -75,7 +75,7 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
   }, [reading.lesson,result.status])
   const check = result.status !== 'solved' && result.status !== 'unreachable' && !steps.some(entry => entry.provenCase)
   const methods = (Object.keys(methodNames) as ProofMethod[]).filter(id =>
-    id === 'whole' || (id === 'table' && (available.table || comparison)) || (id === 'graph' && (available.graph || comparison)))
+    id === 'whole' || (id === 'scheme' && scheme) || (id === 'table' && (available.table || comparison)) || (id === 'graph' && (available.graph || comparison)))
   const answerMoment = result.moment
   const separateAnswerCue = answerMoment && !steps.some(({moment}) => moment && moment.workRun === answerMoment.workRun &&
     q(moment.minutes).cmp(answerMoment.minutes) === 0 && moment.caption === answerMoment.caption &&
