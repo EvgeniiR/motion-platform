@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { createContext, useContext, useId, useState, type ReactNode } from 'react'
 import { describeDomainError } from '../domain/errors'
 import { displayUnit, normalizeScalar, resolveQuantity } from '../domain/units'
@@ -36,16 +37,17 @@ export function TextField({ label, value, set, required = true, path, onBlur }: 
 }
 
 function unitInputText(unit: string): string {
-  return displayUnit(unit, 'en') === 'job' ? 'работа' : displayUnit(unit)
+  return displayUnit(unit, 'en') === 'job' ? tr('работа', 'job') : displayUnit(unit)
 }
 
 export function UnitField({ value, set, onBlur, ...props }: Parameters<typeof TextField>[0]) {
-  const [edit, setEdit] = useState<{ original: string; text: string }>()
+  const [edit, setEdit] = useState<{ original: string; originalText: string; text: string }>()
   return <TextField {...props} value={edit?.text ?? unitInputText(value)} onBlur={() => { setEdit(undefined); onBlur?.() }}
     set={text => {
       const original = edit?.original ?? value
-      setEdit({ original, text })
-      set(text === unitInputText(original) ? original : text)
+      const originalText = edit?.originalText ?? unitInputText(original)
+      setEdit({ original, originalText, text })
+      set(text === originalText ? original : text)
     }}/>
 }
 
@@ -63,9 +65,10 @@ export function Choice({ label, value, set, options, path }: {
 }) {
   const current = options.find(([id]) => id === value)
   const issue = useFieldIssue(path)
-  return <Field label={label} path={path}><SelectFace text={current?.[1] ?? 'Выберите из списка'}>
+  const prompt = tr('Выберите из списка', 'Choose from the list')
+  return <Field label={label} path={path}><SelectFace text={current?.[1] ?? prompt}>
     <select aria-label={label} aria-invalid={issue ? true : undefined} aria-describedby={issue?.id} value={value} onChange={e => set(e.target.value)}>
-      {!current && <option value={value}>Выберите из списка</option>}
+      {!current && <option value={value}>{prompt}</option>}
       {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
     </select>
   </SelectFace></Field>
@@ -82,7 +85,7 @@ const operations = [['add', '+'], ['sub', '−'], ['mul', '×'], ['div', '÷']] 
 
 export function formulaText(value: Scalar, parameters: Parameter[]): string {
   if (typeof value === 'string') return value
-  if ('param' in value) return parameters.find(p => p.id === value.param)?.label ?? 'Величина удалена'
+  if ('param' in value) return parameters.find(p => p.id === value.param)?.label ?? tr('Величина удалена', 'Quantity removed')
   const sign = operations.find(([op]) => op === value.op)![1]
   return '(' + formulaText(value.left, parameters) + ' ' + sign + ' ' + formulaText(value.right, parameters) + ')'
 }
@@ -103,7 +106,7 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
   const sourceUnit = bound && displayUnit(bound.unit || unit || '')
   const unitSuffix = ', ' + fieldUnit
   const caption = linked && fieldUnit && label.endsWith(unitSuffix) ? label.slice(0, -unitSuffix.length) : label
-  const sourceLabel = 'Источник · ' + label
+  const sourceLabel = tr('Источник · {{0}}', 'Source · {{0}}', label)
   let unitIssue = ''
   if (unit !== undefined && typeof value === 'object') {
     try { normalizeScalar(value, parameters, unit) } catch (err) { unitIssue = describeDomainError(err) }
@@ -128,11 +131,11 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
     aria-label={caption === label ? undefined : label} aria-describedby={issue?.id}><legend>{caption}</legend>
     {typeof value === 'string' && <div className="aw-literal">
       <input aria-label={label} aria-invalid={issue ? true : undefined} aria-describedby={issue?.id} value={value} required onChange={e => set(e.target.value)}/>
-      <button type="button" aria-label={sourceLabel} title="Выбрать величину или формулу"
-        aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>Число <span aria-hidden="true">⌄</span></button>
+      <button type="button" aria-label={sourceLabel} title={tr('Выбрать величину или формулу', 'Choose a quantity or formula')}
+        aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>{tr('Число', 'Number')} <span aria-hidden="true">⌄</span></button>
     </div>}
     {bound && editor && <div className="aw-linked">
-      {!bound.given && <small>Пробное значение для сцены</small>}
+      {!bound.given && <small>{tr('Пробное значение для сцены', 'Trial value for the scene')}</small>}
       <div className="aw-linked-row">
         <div className="aw-linked-amount">
           <input aria-label={bound.label + (sourceUnit ? ', ' + sourceUnit : '')}
@@ -142,44 +145,44 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
         </div>
         <button type="button" className="aw-source-toggle aw-linked-source" aria-label={sourceLabel}
           aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>
-          Источник <Icon name="chevron" size={14}/>
+          {tr('Источник', 'Source')} <Icon name="chevron" size={14}/>
         </button>
       </div>
     </div>}
     {unitIssue && <small role="status" className="wb-error">{unitIssue}</small>}
-    {source.startsWith('p:') && !bound && <span className="wb-error">Величина удалена. Выберите другой источник.</span>}
+    {source.startsWith('p:') && !bound && <span className="wb-error">{tr('Величина удалена. Выберите другой источник.', 'This quantity was removed. Choose another source.')}</span>}
     {expression && <div className="aw-expression">
       <span>{formulaText(expression, parameters).slice(1,-1)}</span>
       <button type="button" className="wb-text" aria-controls={formulaId} aria-expanded={editFormula}
-        onClick={() => setEditFormula(!editFormula)}>{editFormula ? 'Свернуть формулу' : 'Изменить формулу'}</button>
+        onClick={() => setEditFormula(!editFormula)}>{editFormula ? tr('Свернуть формулу', 'Collapse formula') : tr('Изменить формулу', 'Edit formula')}</button>
     </div>}
     {typeof value !== 'string' && !linked && <button type="button" className="aw-source-toggle" aria-label={sourceLabel}
       aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>
-      {expression ? 'Задано формулой' : 'Связано с величиной'} <span aria-hidden="true">⌄</span>
+      {expression ? tr('Задано формулой', 'Defined by a formula') : tr('Связано с величиной', 'Linked to a quantity')} <span aria-hidden="true">⌄</span>
     </button>}
     {changeSource && <div id={sourceId} className="aw-source-panel">
       {bound && editor && <div className="aw-source-owner">
         <strong>{bound.label}</strong>
-        <button type="button" className="aw-link" onClick={() => editor.navigate({section:'Величины', parameter:bound.id, path:bound.id + '.value'})}>Настройки величины</button>
+        <button type="button" className="aw-link" onClick={() => editor.navigate({section:'Величины', parameter:bound.id, path:bound.id + '.value'})}>{tr('Настройки величины', 'Quantity settings')}</button>
       </div>}
-      <SelectFace text="Сменить привязку"><select aria-label={sourceLabel} value="" onChange={e => choose(e.target.value)}>
-        <option value="" disabled>Сменить привязку</option>
-        {source !== 'number' && <option value="number">Отдельное число</option>}
-        {candidates.some(p => p !== bound) && <optgroup label="Величины задачи">
+      <SelectFace text={tr('Сменить привязку', 'Change binding')}><select aria-label={sourceLabel} value="" onChange={e => choose(e.target.value)}>
+        <option value="" disabled>{tr('Сменить привязку', 'Change binding')}</option>
+        {source !== 'number' && <option value="number">{tr('Отдельное число', 'Independent number')}</option>}
+        {candidates.some(p => p !== bound) && <optgroup label={tr('Величины задачи', 'Problem quantities')}>
           {candidates.filter(p => p !== bound).map(p => <option key={p.id} value={'p:' + p.id}>{p.label}</option>)}
         </optgroup>}
-        {depth < 4 && !expression && <option value="formula">Формула</option>}
+        {depth < 4 && !expression && <option value="formula">{tr('Формула', 'Formula')}</option>}
       </select></SelectFace>
-      {editor && linkedUses.length > 0 && <div className="aw-uses"><small>Также изменится</small>
+      {editor && linkedUses.length > 0 && <div className="aw-uses"><small>{tr('Также изменится', 'Also affected')}</small>
         {linkedUses.map(use => <button type="button" className="aw-link" key={use.path}
           onClick={() => editor.navigate(use)}>{use.label}</button>)}
       </div>}
     </div>}
     <FieldIssueMessage issue={issue}/>
     {expression && editFormula && <div className="wb-formula" id={formulaId}>
-      <ScalarField label="Первое значение" value={expression.left} set={v => set({ ...expression, left: v })} parameters={parameters} depth={depth + 1} path={path}/>
-      <Choice label="Действие" value={expression.op} set={op => set({ ...expression, op: op as typeof expression.op })} options={operations}/>
-      <ScalarField label="Второе значение" value={expression.right} set={v => set({ ...expression, right: v })} parameters={parameters} depth={depth + 1} path={path}/>
+      <ScalarField label={tr('Первое значение', 'First value')} value={expression.left} set={v => set({ ...expression, left: v })} parameters={parameters} depth={depth + 1} path={path}/>
+      <Choice label={tr('Действие', 'Operation')} value={expression.op} set={op => set({ ...expression, op: op as typeof expression.op })} options={operations}/>
+      <ScalarField label={tr('Второе значение', 'Second value')} value={expression.right} set={v => set({ ...expression, right: v })} parameters={parameters} depth={depth + 1} path={path}/>
     </div>}
   </fieldset>
 }

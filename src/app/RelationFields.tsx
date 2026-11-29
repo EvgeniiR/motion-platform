@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { useMemo } from 'react'
 import { illustrationIssues } from '../domain/illustration'
 import type { Lesson, Parameter, ParameterDomain, Relation } from '../domain/model'
@@ -21,15 +22,15 @@ export function ParameterDomainFields({parameter, set}: {
     }
     set(next.min !== undefined || next.max !== undefined || next.integer ? next : undefined)
   }
-  return <fieldset className="wb-group"><legend>Допустимые значения{unit && ' (' + unit + ')'}</legend>
+  return <fieldset className="wb-group"><legend>{tr('Допустимые значения', 'Allowed values')}{unit && ' (' + unit + ')'}</legend>
     <div className="wb-fields">{(['min', 'max'] as const).map(side => {
       const lower = side === 'min'
       const flag = lower ? 'minExclusive' : 'maxExclusive'
       return <div key={side}>
-        <TextField path={parameter.id + '.' + side} label={lower ? 'Нижняя граница' : 'Верхняя граница'} value={domain[side] ?? ''} required={false} set={v => bound(side, v)}/>
+        <TextField path={parameter.id + '.' + side} label={lower ? tr('Нижняя граница', 'Lower bound') : tr('Верхняя граница', 'Upper bound')} value={domain[side] ?? ''} required={false} set={v => bound(side, v)}/>
         <label className="wb-check"><input type="checkbox" disabled={domain[side] === undefined}
           checked={domain[flag] ?? false} onChange={e => set({...domain, [flag]: e.target.checked})}/>
-          {lower ? 'Строго больше' : 'Строго меньше'}</label>
+          {lower ? tr('Строго больше', 'Strictly greater') : tr('Строго меньше', 'Strictly less')}</label>
       </div>
     })}</div>
     <label className="wb-check" data-field={parameter.id + '.integer'}><input type="checkbox" checked={!!domain.integer} onChange={e => {
@@ -37,7 +38,7 @@ export function ParameterDomainFields({parameter, set}: {
       if (e.target.checked) next.integer = true
       else delete next.integer
       set(Object.keys(next).length ? next : undefined)
-    }}/>Только целые значения</label>
+    }}/>{tr('Только целые значения', 'Integers only')}</label>
   </fieldset>
 }
 
@@ -47,14 +48,14 @@ export function RelationFields({lesson, set}: {lesson: Lesson; set: (next: Relat
     set(relations.map(relation => relation.id === id ? {...relation, ...change} : relation))
   }
   return <>
-    {relations.map((relation, index) => <fieldset className="wb-group" key={relation.id}><legend>Равенство {index + 1}</legend>
-      <TextField path={relation.id + '.label'} label="Что связывает равенство" value={relation.label ?? ''} required={false} set={label => update(relation.id, {label:label || undefined})}/>
-      <UnitField path={relation.id + '.unit'} label="Единица обеих частей" value={relation.unit} required={false} set={unit => update(relation.id, {unit})}/>
+    {relations.map((relation, index) => <fieldset className="wb-group" key={relation.id}><legend>{tr('Равенство {{0}}', 'Equation {{0}}', index + 1)}</legend>
+      <TextField path={relation.id + '.label'} label={tr('Что связывает равенство', 'What the equation relates')} value={relation.label ?? ''} required={false} set={label => update(relation.id, {label:label || undefined})}/>
+      <UnitField path={relation.id + '.unit'} label={tr('Единица обеих частей', 'Unit on both sides')} value={relation.unit} required={false} set={unit => update(relation.id, {unit})}/>
       <div className="wb-fields">
-        <ScalarField path={relation.id + '.left'} unit={relation.unit} label="Левая часть"  value={relation.left} parameters={lesson.parameters} set={left => update(relation.id, {left})}/>
-        <ScalarField path={relation.id + '.right'} unit={relation.unit} label="Правая часть"  value={relation.right} parameters={lesson.parameters} set={right => update(relation.id, {right})}/>
+        <ScalarField path={relation.id + '.left'} unit={relation.unit} label={tr('Левая часть', 'Left side')}  value={relation.left} parameters={lesson.parameters} set={left => update(relation.id, {left})}/>
+        <ScalarField path={relation.id + '.right'} unit={relation.unit} label={tr('Правая часть', 'Right side')}  value={relation.right} parameters={lesson.parameters} set={right => update(relation.id, {right})}/>
       </div>
-      <button type="button" className="wb-text" onClick={() => set(relations.filter(r => r.id !== relation.id))}>Удалить равенство</button>
+      <button type="button" className="wb-text" onClick={() => set(relations.filter(r => r.id !== relation.id))}>{tr('Удалить равенство', 'Remove equation')}</button>
     </fieldset>)}
     <button type="button" className="wb-secondary" onClick={() => {
       const first = lesson.parameters[0]
@@ -62,12 +63,12 @@ export function RelationFields({lesson, set}: {lesson: Lesson; set: (next: Relat
         id: newId('relation'), left: first ? {param: first.id} : '0', right: '0',
         unit: first?.unit ?? sceneUnits(lesson.scene).quantity,
       }])
-    }}>Добавить равенство</button>
+    }}>{tr('Добавить равенство', 'Add equation')}</button>
   </>
 }
 
 export function ParameterTargetField({lesson, value, set}: {lesson: Lesson; value: string; set: (id: string) => void}) {
-  return <Choice path="question.paramId" label="Искомая величина" value={value} set={set}
+  return <Choice path="question.paramId" label={tr('Искомая величина', 'Quantity to find')} value={value} set={set}
     options={lesson.parameters.map(p => [p.id, p.label])}/>
 }
 
@@ -75,26 +76,29 @@ export function IllustrationNotice({lesson, simulation}: {lesson: Lesson; simula
   const issues = useMemo(() => illustrationIssues(lesson, simulation), [lesson, simulation])
   if (!issues.length) return null
   return <details className="wb-unreached" data-testid="illustration-mismatch">
-    <summary>Значения на сцене расходятся с условиями задачи</summary>
+    <summary>{tr('Значения на сцене расходятся с условиями задачи', 'Scene values differ from the problem givens')}</summary>
     <ul>{issues.map(issue => {
       let label: string
       if (issue.kind === 'domain') {
         const parameter = lesson.parameters.find(p => p.id === issue.id)!
-        label = parameter.label + ' вне допустимых границ.'
+        label = tr('{{0}} вне допустимых границ.', '{{0}} is outside its allowed range.', parameter.label)
       } else if (issue.kind === 'graph') {
         const actor = lesson.scene.actors.find(a => a.stages.some(s => s.id === issue.id))
-        label = 'Пробное движение участника «' + (actor?.name ?? '') + '» расходится с вершиной заданного графика.'
+        label = tr('Пробное движение участника «{{0}}» расходится с вершиной заданного графика.',
+          'Trial motion for “{{0}}” differs from a vertex of the given graph.', actor?.name ?? '')
       } else if (issue.kind === 'eventFact') {
         const index = lesson.eventFacts!.findIndex(fact => fact.id === issue.id) + 1
-        label = 'Измерение по этапам ' + index + ' расходится с движением на сцене.'
+        label = tr('Измерение по этапам {{0}} расходится с движением на сцене.',
+          'Event measurement {{0}} differs from the motion in the scene.', index)
       } else if (issue.kind === 'observation') {
         const observation = lesson.observations!.find(o => o.id === issue.id)!
-        label = 'Данное измерение на ' + observation.minutes + ' мин расходится со сценой.'
+        label = tr('Данное измерение на {{0}} мин расходится со сценой.',
+          'The given measurement at {{0}} min differs from the scene.', observation.minutes)
       } else {
         const index = lesson.relations!.findIndex(relation => relation.id === issue.id) + 1
-        label = 'Равенство ' + index + (issue.kind === 'undefinedRelation'
-          ? ' содержит деление на ноль при этой подстановке.'
-          : ' не выполняется при этой подстановке.')
+        label = issue.kind === 'undefinedRelation'
+          ? tr('Равенство {{0}} содержит деление на ноль при этой подстановке.', 'Equation {{0}} divides by zero with the trial values.', index)
+          : tr('Равенство {{0}} не выполняется при этой подстановке.', 'Equation {{0}} fails with the trial values.', index)
       }
       return <li key={issue.kind + ':' + issue.id}>{label}</li>
     })}</ul>

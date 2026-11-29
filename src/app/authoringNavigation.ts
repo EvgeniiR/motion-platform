@@ -1,10 +1,20 @@
+import { tr } from '../i18n/messages'
 import { isCyclic, parameterIds, type Lesson, type Parameter, type Scalar } from '../domain/model'
 import { workerForOrderRate } from '../domain/workRate'
 import { isSimpleQuantitySymbol, type StatementReference } from '../content/statementNodes'
-import { describeDomainError, DomainError } from '../domain/errors'
+import { domainErrorSummary, DomainError } from '../domain/errors'
 
 export const sections = ['Сцена', 'Участники', 'Отметки', 'Величины', 'Равенства', 'Вопрос'] as const
 export type Section = typeof sections[number]
+
+const sectionLabels: Record<Section, string> = {
+  Сцена: 'Scene', Участники: 'Participants', Отметки: 'Landmarks',
+  Величины: 'Quantities', Равенства: 'Equations', Вопрос: 'Question',
+}
+
+export function sectionLabel(section: Section) {
+  return tr(section, sectionLabels[section])
+}
 export interface Destination {
   section: Section
   path?: string
@@ -15,21 +25,27 @@ interface Use extends Destination { label: string; direct?: boolean }
 
 export function extentName(scene: Lesson['scene']) {
   switch (scene.environment) {
-    case 'ring': return 'Длина полного круга'
-    case 'clock': return 'Полный оборот'
-    case 'work': return 'Объём заказа'
-    case 'tank': return 'Вместимость бассейна'
-    default: return 'Длина маршрута'
+    case 'ring': return tr('Длина полного круга', 'Lap length')
+    case 'clock': return tr('Полный оборот', 'Full turn')
+    case 'work': return tr('Объём заказа', 'Job size')
+    case 'tank': return tr('Вместимость бассейна', 'Tank capacity')
+    default: return tr('Длина маршрута', 'Route length')
   }
 }
 
 export const rateLabel: Record<Lesson['scene']['environment'], string> = {
-  road:'скорость', rail:'скорость', river:'скорость относительно воды', lake:'скорость относительно воды',
-  ring:'скорость на трассе', clock:'скорость вращения', work:'темп работы', tank:'расход',
+  get road() { return tr('скорость', 'speed') },
+  get rail() { return this.road },
+  get river() { return tr('скорость относительно воды', 'speed through water') },
+  get lake() { return this.river },
+  get ring() { return tr('скорость на трассе', 'track speed') },
+  get clock() { return tr('скорость вращения', 'rotation rate') },
+  get work() { return tr('темп работы', 'work rate') },
+  get tank() { return tr('расход', 'flow rate') },
 }
 
 export function initialStockName(scene: Lesson['scene']) {
-  return scene.environment === 'tank' ? 'Воды в начале' : 'Выполнено в начале'
+  return scene.environment === 'tank' ? tr('Воды в начале', 'Initial water volume') : tr('Выполнено в начале', 'Work already completed')
 }
 
 export function statementSourceDestination(lesson: Lesson, ref: StatementReference): Destination | undefined {
@@ -87,47 +103,47 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
     uses.push({section, path, label, actor, direct})
   }
   add(scene.extent, 'Сцена', 'extent', extentName(scene))
-  add(scene.repeatRoute?.returnMinutes, 'Сцена', 'repeatRoute.returnMinutes', 'Длительность обратного хода')
-  add(scene.current, 'Сцена', 'current', 'Скорость течения')
-  if (!scene.independentStocks) add(scene.initialStock, 'Сцена', 'initialStock', 'Исходное количество')
-  for (const mark of scene.landmarks) add(mark.at, 'Отметки', mark.id + '.at', 'Отметка «' + mark.label + '» · координата')
+  add(scene.repeatRoute?.returnMinutes, 'Сцена', 'repeatRoute.returnMinutes', tr('Длительность обратного хода', 'Return duration'))
+  add(scene.current, 'Сцена', 'current', tr('Скорость течения', 'Current speed'))
+  if (!scene.independentStocks) add(scene.initialStock, 'Сцена', 'initialStock', tr('Исходное количество', 'Starting amount'))
+  for (const mark of scene.landmarks) add(mark.at, 'Отметки', mark.id + '.at', tr('Отметка «{{0}}» · координата', 'Landmark “{{0}}” · coordinate', mark.label))
   for (const actor of scene.actors) {
     function field(value: Scalar | undefined, path: string, label: string) {
       add(value, 'Участники', path, actor.name + ' · ' + label, actor.id)
     }
-    field(actor.initial, actor.id + '.initial', 'начальное положение')
-    field(actor.current, actor.id + '.current', 'течение опыта')
-    field(actor.length, actor.id + '.length', 'длина')
+    field(actor.initial, actor.id + '.initial', tr('начальное положение', 'starting position'))
+    field(actor.current, actor.id + '.current', tr('течение опыта', 'trial current'))
+    field(actor.length, actor.id + '.length', tr('длина', 'length'))
     actor.stages.forEach(({id, rate, start}, i) => {
-      const stage = actor.stages.length > 1 ? 'этап ' + (i + 1) + ' · ' : ''
+      const stage = actor.stages.length > 1 ? tr('этап {{0}} · ', 'stage {{0}} · ', i + 1) : ''
       field(rate, id + '.rate', stage + rateLabel[scene.environment])
-      if (start.kind === 'time') field(start.minutes, id + '.minutes', stage + 'время начала')
-      if (start.kind === 'afterPrevious') field(start.minutes, id + '.minutes', stage + 'длительность предыдущего этапа')
-      if (start.kind === 'distance') field(start.distance, id + '.distance', stage + 'путь')
+      if (start.kind === 'time') field(start.minutes, id + '.minutes', stage + tr('время начала', 'start time'))
+      if (start.kind === 'afterPrevious') field(start.minutes, id + '.minutes', stage + tr('длительность предыдущего этапа', 'previous stage duration'))
+      if (start.kind === 'distance') field(start.distance, id + '.distance', stage + tr('путь', 'distance traveled'))
     })
   }
   lesson.relations?.forEach((relation, i) => {
-    const label = 'Равенство ' + (i + 1) + ' · '
-    add(relation.left, 'Равенства', relation.id + '.left', label + 'левая часть')
-    add(relation.right, 'Равенства', relation.id + '.right', label + 'правая часть')
+    const label = tr('Равенство {{0}} · ', 'Equation {{0}} · ', i + 1)
+    add(relation.left, 'Равенства', relation.id + '.left', label + tr('левая часть', 'left side'))
+    add(relation.right, 'Равенства', relation.id + '.right', label + tr('правая часть', 'right side'))
   })
   lesson.eventFacts?.forEach((fact, index) => {
-    const label = 'Данное о событии ' + (index + 1) + ' · '
-    if (fact.kind === 'elapsed') add(fact.minutes, 'Равенства', fact.id + '.minutes', label + 'время')
-    else add(fact.distance, 'Равенства', fact.id + '.distance', label + 'путь')
+    const label = tr('Данное о событии {{0}} · ', 'Event fact {{0}} · ', index + 1)
+    if (fact.kind === 'elapsed') add(fact.minutes, 'Равенства', fact.id + '.minutes', label + tr('время', 'time'))
+    else add(fact.distance, 'Равенства', fact.id + '.distance', label + tr('путь', 'distance traveled'))
   })
   if (question.kind === 'parameter' && question.paramId === id)
-    uses.push({section: 'Вопрос', path: 'question.paramId', label: 'Искомая величина'})
+    uses.push({section: 'Вопрос', path: 'question.paramId', label: tr('Искомая величина', 'Quantity to find')})
   if (question.kind === 'averageSpeed') {
-    add(question.fromMinutes, 'Вопрос', 'question.fromMinutes', 'Вопрос · начало промежутка')
-    if ('toMinutes' in question) add(question.toMinutes, 'Вопрос', 'question.toMinutes', 'Вопрос · конец промежутка')
+    add(question.fromMinutes, 'Вопрос', 'question.fromMinutes', tr('Вопрос · начало промежутка', 'Question · interval start'))
+    if ('toMinutes' in question) add(question.toMinutes, 'Вопрос', 'question.toMinutes', tr('Вопрос · конец промежутка', 'Question · interval end'))
   }
-  if ('minutes' in question) add(question.minutes, 'Вопрос', 'question.minutes', 'Вопрос · момент времени')
-  if (question.kind === 'stockTarget') add(question.target, 'Вопрос', 'question.target', 'Вопрос · целевое количество')
+  if ('minutes' in question) add(question.minutes, 'Вопрос', 'question.minutes', tr('Вопрос · момент времени', 'Question · time'))
+  if (question.kind === 'stockTarget') add(question.target, 'Вопрос', 'question.target', tr('Вопрос · целевое количество', 'Question · target amount'))
   if ('afterMinutes' in question)
-    add(question.afterMinutes, 'Вопрос', 'question.afterMinutes', 'Вопрос · начало отсчёта')
+    add(question.afterMinutes, 'Вопрос', 'question.afterMinutes', tr('Вопрос · начало отсчёта', 'Question · start of measurement'))
   if (question.kind === 'firstCoincidence')
-    add(question.separation, 'Вопрос', 'question.separation', isCyclic(scene.environment) ? 'Вопрос · расстояние по дуге' : 'Вопрос · расстояние между участниками')
+    add(question.separation, 'Вопрос', 'question.separation', isCyclic(scene.environment) ? tr('Вопрос · расстояние по дуге', 'Question · distance along the arc') : tr('Вопрос · расстояние между участниками', 'Question · distance between participants'))
   return uses
 }
 
@@ -137,17 +153,15 @@ export function quantityCardLabel(lesson: Lesson, parameter: Parameter): string 
   if (parameter.role === 'duration' && lesson.scene.environment === 'work') {
     const order = lesson.scene.extent
     const worker = workerForOrderRate(lesson.scene, order, {op:'div', left:order, right:{param:parameter.id}})
-    if (worker) return label + ' — ' + worker.name + ' · время на весь заказ'
+    if (worker) return label + ' — ' + worker.name + tr(' · время на весь заказ', ' · time to complete the job')
   }
   const use = parameterUses(lesson, parameter.id).find(entry =>
     entry.direct && (entry.section === 'Сцена' || entry.section === 'Участники' || entry.section === 'Отметки'))
-  const meaning = use?.label ?? (parameter.role === 'duration' ? 'длительность' : undefined)
+  const meaning = use?.label ?? (parameter.role === 'duration' ? tr('длительность', 'duration') : undefined)
   return meaning ? label + ' — ' + meaning : label
 }
 
-export function fieldErrorSummary(error: DomainError) {
-  return describeDomainError(error).slice(0, -error.detail.length - 2)
-}
+export { domainErrorSummary as fieldErrorSummary }
 
 export function errorDestination(error: unknown, draft: Lesson): Destination | undefined {
   if (!(error instanceof DomainError)) return
