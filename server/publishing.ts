@@ -24,7 +24,7 @@ function isToken(value: unknown): value is string {
 }
 
 function snapshotNotFound(): MotionApiError {
-  return new MotionApiError(404, 'not-found', 'The snapshot was not found.', 'Публичная копия не найдена.')
+  return new MotionApiError(404, 'not-found', 'This link is unavailable.', 'Эта ссылка недоступна.')
 }
 
 function readToken(value: unknown): string {
@@ -47,7 +47,7 @@ function readSearch(value: unknown): string {
 }
 
 function invalidSnapshot(): MotionApiError {
-  return new MotionApiError(400, 'invalid-snapshot', 'The public snapshot could not be read.', 'Не удалось прочитать публичную копию.')
+  return new MotionApiError(400, 'invalid-snapshot', 'Couldn’t read the data for this lesson copy.', 'Не удалось прочитать данные копии урока.')
 }
 
 function readCreation(body: unknown, kind: SnapshotKind) {
@@ -74,7 +74,7 @@ function readCreation(body: unknown, kind: SnapshotKind) {
     throw invalidSnapshot()
   }
   if (Array.from(snapshot.lesson.title).length > 160) {
-    throw new MotionApiError(400, 'invalid-title', 'Use a task title of up to 160 characters.', 'Введите название задачи длиной не более 160 знаков.')
+    throw new MotionApiError(400, 'invalid-title', 'Enter a problem title of up to 160 characters.', 'Введите название задачи длиной не более 160 знаков.')
   }
   return { requestId: fields.requestId, snapshot, byline }
 }

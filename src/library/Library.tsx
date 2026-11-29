@@ -338,8 +338,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const previewMetadata = builtIn && indexedPreview ? taskbookMetadataFor(indexedPreview.id) : undefined;
   const comparedSource = indexedPreview?.comparedSourceId
     ? bankProblems.find(problem => problem.id === indexedPreview.comparedSourceId) : undefined;
-  const previewSource = previewMetadata?.origin === 'source-model' ? tr('Модель с данными источника', 'Model with the source data')
-    : previewMetadata ? tr('Практика к ЕГЭ', 'Exam practice') : builtIn ? tr('Готовая задача', 'Ready-to-use problem') : undefined;
+  const previewSource = builtIn && !previewMetadata ? tr('Готовая задача', 'Ready-to-use problem') : undefined;
   const selectedFilters = Boolean(query || topic || environment || difficulty);
   const dateFormat = new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   const cards = builtIn
@@ -348,7 +347,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       detail: [
         environmentLabels[lesson.scene.environment],
         metadata?.difficulty && difficultyLabel(metadata.difficulty),
-        metadata?.origin === 'source-model' && tr('Модель с данными источника', 'Model with the source data'),
+        metadata?.origin === 'source-model' && tr('Модель по данным источника', 'Model using source data'),
       ].filter(Boolean).join(' · '),
       topic: metadata?.family ?? topics.find(item => item.id === topic)?.label ?? topics[0]?.label,
     }))
@@ -384,12 +383,14 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
         {indexedPreview?.installed && <p className="lesson-file-status" role="status">{indexedPreview.installed}</p>}
         <StatementPreview subject={preview.doc} className="lesson-library__statement" showAuthoredNotice={!previewMetadata} />
         {comparedSource && <p className="lesson-library__attribution">
-          {tr('В похожей задаче свои числовые данные.', 'The related problem uses different numbers.')}{' '}
-          <a href={comparedSource.url} target="_blank" rel="noreferrer">{tr('Условие из банка', 'Original problem')}</a>
+          {tr('Это отдельная задача для тренировки. У неё свои данные и вопрос.', 'This is a separate practice problem with its own givens and question.')}{' '}
+          <a href={comparedSource.url} target="_blank" rel="noreferrer">{tr('Открыть исходную задачу', 'Open original problem')}</a>
         </p>}
         {previewMetadata && <p className="lesson-library__attribution">
-          {previewMetadata.attribution} <span aria-hidden="true">·</span>{' '}
-          <a href={previewMetadata.source.url} target="_blank" rel="noreferrer">{previewMetadata.source.label}</a>
+          {previewMetadata.attribution}
+          {!comparedSource && <> <span aria-hidden="true">·</span>{' '}
+            <a href={previewMetadata.source.url} target="_blank" rel="noreferrer">{previewMetadata.source.label}</a>
+          </>}
         </p>}
         {preview.doc.notes.length > 0 && (
           <p className="lesson-library__preview-notes">
@@ -398,7 +399,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
         )}
         {filePreview && <p className="lesson-file-hint">
           {tr(
-            'Записи тетради и пробные значения войдут в копию. Черновик останется открытым.',
+            'В копии будут записи из тетради и пробные значения. Ваш черновик останется открытым.',
             'The copy includes notebook entries and trial values. Your draft will stay open.',
           )}
         </p>}
@@ -454,9 +455,9 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
         <div className="lesson-library__collections lesson-library__sources" role="group" aria-label={tr('Источник задач', 'Problem source')}>
           <button type="button" aria-pressed={source === 'ready'} onClick={() => changeSource('ready')}>{tr('Готовые задачи', 'Ready-to-use problems')}</button>
           {bankProblems.length > 0 && (
-            <button type="button" aria-pressed={source === 'bank'} onClick={() => changeSource('bank')}>{tr('Задания из банков', 'Exam-bank problems')}</button>
+            <button type="button" aria-pressed={source === 'bank'} onClick={() => changeSource('bank')}>{tr('ФИПИ и «Решу ЕГЭ»', 'FIPI and Reshu EGE')}</button>
           )}
-          <button type="button" aria-pressed={source === 'teachers'} onClick={() => changeSource('teachers')}>{tr('Задачи учителей', 'Teacher problems')}</button>
+          <button type="button" aria-pressed={source === 'teachers'} onClick={() => changeSource('teachers')}>{tr('Задачи учителей', 'Problems from teachers')}</button>
         </div>
       )}
       {section === 'mine' && (
@@ -503,7 +504,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
                 {environments.map(item => <option key={item} value={item}>{environmentLabels[item]}</option>)}
               </select>
             </label>
-            {difficulties.length > 0 && <label>{tr('Уровень практики', 'Practice level')}
+            {difficulties.length > 0 && <label>{tr('Уровень', 'Level')}
               <select value={difficulty} onChange={event => {
                 changeReadyFilter();
                 setDifficulty(event.target.value as PracticeDifficulty | '');
@@ -592,7 +593,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
             </>
           ) : <div className="lesson-library__listing">
             <ConnectionNotice checking={checking}>
-              {tr('Задачи учителей доступны при подключении к платформе.', 'Connect to Math Platform to browse teacher problems.')}
+              {tr('Задачи учителей доступны при подключении к платформе.', 'Connect to Math Platform to browse problems from teachers.')}
             </ConnectionNotice>
           </div>}
         </div>
@@ -607,8 +608,8 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
         <div className="lesson-library__wide">
           <ConnectionNotice checking={checking}>
             {tr(
-              'Хранилище аккаунта сейчас недоступно. Сохранённые на устройстве задачи можно открыть здесь же.',
-              'Account storage is currently unavailable. You can still open lessons saved on this device.',
+              'Уроки в аккаунте сейчас недоступны. Чтобы открыть сохранённые на устройстве уроки, выберите «На устройстве».',
+              'Lessons in your account are unavailable right now. Select “On this device” to open lessons saved here.',
             )}
           </ConnectionNotice>
         </div>

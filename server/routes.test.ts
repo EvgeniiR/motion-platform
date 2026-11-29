@@ -209,9 +209,9 @@ test('selects Motion error language independently for guest and account requests
     expect(response.json().error.code).toBe('not-found')
   }
   expect(guestEn.headers['content-language']).toBe('en')
-  expect(guestEn.json().error.message).toBe('The snapshot was not found.')
+  expect(guestEn.json().error.message).toBe('This link is unavailable.')
   expect(guestRu.headers['content-language']).toBe('ru')
-  expect(guestRu.json().error.message).toBe('Публичная копия не найдена.')
+  expect(guestRu.json().error.message).toBe('Эта ссылка недоступна.')
   expect(accountRu.json().error.message).toBe('Урок не найден.')
   expect(legacy.json().error.message).toBe('The lesson was not found.')
 })

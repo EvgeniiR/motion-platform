@@ -13,13 +13,13 @@ type Mode = 'sign-in' | 'register' | 'recover' | 'sent' | 'confirm' | 'reset'
 const titles = {
   'sign-in': ['Вход в Math Platform', 'Sign in to Math Platform'],
   register: ['Создать аккаунт', 'Create an account'],
-  recover: ['Восстановить доступ', 'Recover your account'],
+  recover: ['Восстановить доступ', 'Reset your password'],
   sent: ['Проверьте почту', 'Check your email'],
   confirm: ['Подтвердите почту', 'Confirm your email'],
   reset: ['Задайте новый пароль', 'Set a new password'],
   expired: ['Ссылка недействительна', 'This link is invalid'],
   verify: ['Проверка сеанса', 'Checking your session'],
-  unverified: ['Сеанс не подтверждён', 'Session could not be verified'],
+  unverified: ['Не удалось подтвердить вход', 'Couldn’t confirm sign-in'],
   change: ['Изменить пароль', 'Change password'],
 } as const satisfies Record<Mode, readonly [string, string]>;
 
@@ -41,14 +41,14 @@ interface AccountAccessProps {
 
 function failureMessage(failure: unknown, mode: Mode): string {
   if (failure instanceof CloudError) {
-    if (failure.code === 'bad-email') return tr('Проверьте адрес почты.', 'Check your email address.');
+    if (failure.code === 'bad-email') return tr('Проверьте адрес электронной почты.', 'Check your email address.');
     if (failure.code === 'bad-credentials') return mode === 'change'
-      ? tr('Текущий пароль не совпал.', 'Your current password is incorrect.')
+      ? tr('Текущий пароль введён неверно.', 'Your current password is incorrect.')
       : tr('Проверьте адрес почты и пароль.', 'Check your email address and password.');
     if (failure.code === 'weak-password' || failure.code === 'bad-password') {
-      return tr('Введите пароль из 6–200 символов.', 'Use a password of 6 to 200 characters.');
+      return tr('Введите пароль длиной от 6 до 200 символов.', 'Use a password of 6 to 200 characters.');
     }
-    if (failure.code === 'session-check-failed') return tr('Не удалось проверить сеанс. Попробуйте проверить ещё раз.', 'Your session could not be verified. Try checking again.');
+    if (failure.code === 'session-check-failed') return tr('Не удалось подтвердить вход. Попробуйте ещё раз.', 'Couldn’t confirm sign-in. Try again.');
     if (failure.code === 'email-unavailable') return tr('Отправка писем сейчас недоступна. Попробуйте позже.', 'Email delivery is unavailable. Try again later.');
     if (failure.code === 'offline') return tr('Связь с платформой прервалась. Попробуйте ещё раз.', 'The connection to Math Platform was lost. Try again.');
     if (failure.status === 429) return tr('Слишком много попыток. Попробуйте чуть позже.', 'Too many attempts. Try again in a moment.');
@@ -79,7 +79,7 @@ export default function AccountAccess({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(() => providerOutcome === 'cancelled'
     ? tr('Вход отменён. Вы можете выбрать другой способ входа.', 'Sign-in was cancelled. You can choose another way to sign in.')
-    : providerOutcome === 'failed' ? tr('Не удалось войти через сервис. Попробуйте ещё раз.', 'Sign-in through this provider failed. Try again.') : '');
+    : providerOutcome === 'failed' ? tr('Не удалось завершить вход. Попробуйте ещё раз или войдите по почте и паролю.', 'Couldn’t complete sign-in. Try again or sign in with your email and password.') : '');
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -201,7 +201,7 @@ export default function AccountAccess({
 
   const submitLabel = {
     'sign-in': tr('Войти', 'Sign in'),
-    register: tr('Отправить письмо', 'Send email'),
+    register: tr('Отправить ссылку для подтверждения', 'Send confirmation link'),
     recover: tr('Отправить ссылку', 'Send link'),
     confirm: tr('Подтвердить почту', 'Confirm email'),
     reset: tr('Сохранить пароль и войти', 'Save password and sign in'),
@@ -214,8 +214,8 @@ export default function AccountAccess({
     <section className="motion-auth" aria-labelledby={headingId}>
       <h3 ref={heading} id={headingId} tabIndex={-1}>{mode === 'change' && account?.hasPassword === false ? tr('Задать пароль', 'Set password') : tr(titleRu, titleEn)}</h3>
       {mode === 'sign-in' && returnTo.destination === 'save' && <p>{tr('После входа вы вернётесь к сохранению и сможете проверить название версии и аккаунт.', 'After signing in, you can review the version name and account before saving.')}</p>}
-      {mode === 'sign-in' && returnTo.destination !== 'save' && <p>{tr('Один аккаунт для «Движения и работы» и «Стереометрии». Войдите, чтобы открывать свои уроки на любом устройстве.', 'Motion and Work uses the same Math Platform account as Stereometry. Sign in to open your lessons on any device.')}</p>}
-      {mode === 'register' && <p>{tr('Создайте аккаунт Math Platform. Мы пришлём на вашу почту ссылку для входа.', 'Create a Math Platform account. We’ll email you a link to sign in.')}</p>}
+      {mode === 'sign-in' && returnTo.destination !== 'save' && <p>{tr('Один аккаунт для «Движения и работы» и «Стереометрии». Войдите, чтобы сохранять уроки в аккаунте и открывать их на других устройствах.', 'Motion and Work uses the same Math Platform account as Stereometry. Sign in to save lessons to your account and open them on other devices.')}</p>}
+      {mode === 'register' && <p>{tr('Чтобы создать аккаунт Math Platform, подтвердите адрес почты по ссылке из письма.', 'We’ll email you a link to confirm your address and finish setting up your Math Platform account.')}</p>}
       {mode === 'recover' && <p>{tr('Мы пришлём ссылку на почту, чтобы вы могли задать новый пароль.', 'We’ll email you a link to set a new password.')}</p>}
       {mode === 'confirm' && <p>{tr('Подтвердите адрес из письма, чтобы войти в свой аккаунт.', 'Confirm the email address from the message to sign in.')}</p>}
       {mode === 'reset' && <p>{elsewhere
@@ -224,10 +224,10 @@ export default function AccountAccess({
       {mode === 'change' && <p>{tr('Пароль для аккаунта', 'The password for')} <strong>{account?.email}</strong>{' '}
         {tr('действует во всех разделах Math Platform. После смены пароля потребуется заново войти на других устройствах.', 'applies across Math Platform. After changing it, you’ll need to sign in again on other devices.')}</p>}
       {error && <p className="motion-cloud__error" role="alert">{error}</p>}
-      {busy && <p className="motion-auth__status" role="status">{mode === 'verify' ? tr('Проверяем сеанс…', 'Checking your session…') : tr('Выполняем запрос…', 'Working…')}</p>}
+      {busy && <p className="motion-auth__status" role="status">{mode === 'verify' ? tr('Проверяем сеанс…', 'Checking your session…') : tr('Подождите…', 'Working…')}</p>}
       {callbackWaiting && <p role="status">{discoveryPending
         ? tr('Проверяем доступ к аккаунту…', 'Checking account access…')
-        : tr('Сейчас не удаётся открыть ссылку. Попробуйте проверить подключение или откройте письмо позже.', 'This link cannot be opened right now. Check your connection or open the email again later.')}</p>}
+        : tr('Сейчас не удаётся открыть ссылку. Проверьте подключение или откройте письмо снова чуть позже.', 'This link cannot be opened right now. Check your connection or open the email again later.')}</p>}
       {mailWaiting && <p role="status">{tr('Отправка писем сейчас недоступна. Попробуйте позже.', 'Email delivery is unavailable. Try again later.')}</p>}
       {formMode && !callbackWaiting && !mailWaiting && (
         <form className="motion-auth__form" onSubmit={submit}>
@@ -253,10 +253,10 @@ export default function AccountAccess({
         </form>
       )}
       {mode === 'sent' && <>
-        <p className="motion-auth__mail">{tr('Адрес для письма', 'Email address')}<strong>{email}</strong></p>
+        <p className="motion-auth__mail">{tr('Адрес электронной почты', 'Email address')}<strong>{email}</strong></p>
         <p role="status">{tr('Откройте ссылку из письма. Если оно не появилось через несколько минут, проверьте папку «Спам» и адрес почты.', 'Open the link in the email. If it hasn’t arrived after a few minutes, check your spam folder and email address.')}</p>
       </>}
-      {mode === 'expired' && <p>{tr('Срок действия ссылки мог истечь. Запросите новую ссылку, чтобы войти.', 'This link may have expired. Request a new link to sign in.')}</p>}
+      {mode === 'expired' && <p>{tr('Ссылка могла устареть или уже быть использована. Можно запросить новую ссылку для смены пароля.', 'The link may have expired or already been used. You can request a new link to reset your password.')}</p>}
       {mode === 'unverified' && <p>{tr('Попробуйте войти с вашим паролем.', 'Try signing in with your password.')}</p>}
       {mode === 'verify' && !busy && identity && (
         <button type="button" onClick={() => void perform(() => verify(identity))}>{tr('Проверить ещё раз', 'Check again')}</button>
@@ -269,7 +269,7 @@ export default function AccountAccess({
         {mode === 'sent' && <>
           <button type="button" disabled={busy} onClick={() => navigate(sentFrom, 'email')}>{tr('Изменить адрес', 'Change email address')}</button>
           {sentFrom === 'register' ? (
-            <button type="button" disabled={busy} onClick={() => navigate('register', 'password')}>{tr('Ввести пароль и повторить', 'Enter your password and try again')}</button>
+            <button type="button" disabled={busy} onClick={() => navigate('register', 'password')}>{tr('Отправить письмо ещё раз', 'Send another confirmation email')}</button>
           ) : (
             <button type="button" disabled={busy} onClick={() => void perform(() => sendMail('recover', email))}>{tr('Запросить письмо ещё раз', 'Send another email')}</button>
           )}

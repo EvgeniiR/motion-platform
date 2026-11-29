@@ -9,7 +9,7 @@ import './sourceLessonPrint.css'
 
 export function PrintLessonButton({ subject, compact = false }: { subject: StatementSource; compact?: boolean }) {
   const [sheet, setSheet] = useState<{ lesson: StatementSource['lesson']; paragraphs: string[] }>()
-  const label = tr('Печать условия', 'Print problem')
+  const label = tr('Печать условия', 'Print problem statement')
   const printing = sheet !== undefined
 
   useLayoutEffect(() => {

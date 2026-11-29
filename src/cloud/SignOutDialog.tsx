@@ -38,8 +38,8 @@ export function SignOutDialog({ account, current, currentSaved, legacy, onClose,
       await onConfirm({ removeCopies, removeGuest: removeCopies && removeGuest });
     } catch (failure) {
       setError(failure instanceof LessonStorageError
-        ? tr('Не удалось оставить последние правки. {{0}}', 'Your latest edits could not be kept. {{0}}', storageErrorMessage(failure))
-        : tr('Выход не подтверждён. {{0}}', 'Sign-out could not be confirmed. {{0}}', cloudErrorMessage(failure)));
+        ? tr('Не удалось сохранить последние правки на устройстве. {{0}}', 'Couldn’t save your latest edits on this device. {{0}}', storageErrorMessage(failure))
+        : tr('Не удалось подтвердить выход. {{0}}', 'Sign-out could not be confirmed. {{0}}', cloudErrorMessage(failure)));
       setBusy(false);
     }
   }
@@ -52,26 +52,26 @@ export function SignOutDialog({ account, current, currentSaved, legacy, onClose,
         <label><input type="radio" name="account-device" checked={removeCopies} onChange={() => {
           setRemoveCopies(true);
           setConfirmed(false);
-        }}/><span><strong>{tr('Общее устройство', 'Shared device')}</strong><small>{tr('Удалить локальные копии этого аккаунта. Уроки в аккаунте и другие уроки на устройстве сохранятся.', 'Remove this account’s local copies. Lessons saved to your account and other lessons on this device will stay available.')}</small></span></label>
+        }}/><span><strong>{tr('Общее устройство', 'Shared device')}</strong><small>{tr('Удалить копии этого аккаунта из браузера. Уроки в аккаунте и остальные уроки на устройстве сохранятся.', 'Remove this account’s copies from this browser. Lessons saved to your account and other lessons on this device will stay available.')}</small></span></label>
         <label><input type="radio" name="account-device" checked={!removeCopies} onChange={() => {
           setRemoveCopies(false);
           setConfirmed(false);
-        }}/><span><strong>{tr('Личный компьютер', 'Personal device')}</strong><small>{tr('Оставить копии на устройстве до следующего входа в этот аккаунт.', 'Keep the copies on this device for the next time you sign in.')}</small></span></label>
+        }}/><span><strong>{tr('Личное устройство', 'Personal device')}</strong><small>{tr('Оставить копии на устройстве до следующего входа в этот аккаунт.', 'Keep the copies on this device for the next time you sign in.')}</small></span></label>
       </fieldset>
       {removeCopies && legacy && <label><input type="checkbox" checked={removeGuest} disabled={busy} onChange={event => {
         setRemoveGuest(event.target.checked);
         setConfirmed(false);
-      }}/>{tr('Убрать также открытый локальный черновик «{{0}}»', 'Also remove the open device draft “{{0}}”', draftTitle)}</label>}
-      {current && (needsConfirmation || !currentSaved) && <div role="group" aria-label={tr('Локальный черновик аккаунта «{{0}}»', 'Account draft on this device “{{0}}”', displayBuiltinTitle(current.lesson.id, current.lesson.title))}>
+      }}/>{tr('Удалить и открытый черновик на устройстве «{{0}}»', 'Also remove the open device draft “{{0}}”', draftTitle)}</label>}
+      {current && (needsConfirmation || !currentSaved) && <div role="group" aria-label={tr('Черновик аккаунта на этом устройстве «{{0}}»', 'Account draft on this device “{{0}}”', displayBuiltinTitle(current.lesson.id, current.lesson.title))}>
         <LessonFileDownload doc={current}/>
       </div>}
       {needsConfirmation && <>
-        <p>{tr('Перед выходом сохраните нужные правки в аккаунте или скачайте урок на личный носитель. Проверьте открытые вкладки.', 'Before signing out, save any edits you need to your account or download the lesson to a personal device. Check any other open tabs.')}</p>
-        {removeGuest && legacy && <div role="group" aria-label={tr('Локальный черновик «{{0}}»', 'Draft on this device “{{0}}”', draftTitle)}>
+        <p>{tr('Перед выходом проверьте правки в открытых вкладках. Сохраните нужные уроки в аккаунте или скачайте их файлы.', 'Before signing out, check for edits in open tabs. Save any lessons you need to your account or download their files.')}</p>
+        {removeGuest && legacy && <div role="group" aria-label={tr('Черновик на устройстве «{{0}}»', 'Draft on this device “{{0}}”', draftTitle)}>
           <LessonFileDownload doc={legacy}/>
         </div>}
         <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)}/>
-          {tr('Подтверждаю удаление локальных копий с правками', 'I confirm that local copies and their edits can be removed')}</label>
+          {tr('Подтверждаю удаление копий и правок из этого браузера', 'I confirm that the copies and edits can be removed from this browser')}</label>
       </>}
       {error && <p className="wb-error" role="alert">{error}</p>}
       <div className="wb-dialog-actions">

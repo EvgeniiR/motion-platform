@@ -129,7 +129,7 @@ function RingTrack({points,extent}:{points:Rational[];extent:Rational|undefined}
 function StockDiagram({initial,capacity,tank}:{initial?:Rational;capacity?:Rational;tank:boolean}) {
   if (!initial || !capacity || capacity.cmp(0)<=0 || initial.cmp(0)<0 || initial.cmp(capacity)>0) return null
   const height = initial.div(capacity).toNumber()*36
-  return <svg className="variant-start-stock" viewBox="0 0 49 45" role="img" aria-label={tank ? tr('Начальное заполнение ёмкости', 'Initial tank level') : tr('Выполненная в начале доля работы', 'Fraction of work completed at the start')}>
+  return <svg className="variant-start-stock" viewBox="0 0 49 45" role="img" aria-label={tank ? tr('Вода в ёмкости в начале', 'Water in the tank at the start') : tr('Доля работы, выполненная к началу отсчёта', 'Fraction of work completed at the start')}>
     <rect x="5" y={40-height} width="39" height={height} fill="#c6cec8"/>
     <path d={tank ? 'M5 4v36h39V4' : 'M5 4h39v36H5Z'} fill="none" stroke="currentColor" strokeWidth="1.4"/>
   </svg>
@@ -155,7 +155,7 @@ function InitialData({lesson}: {lesson:Lesson}) {
   }
   if (isAccumulation(scene.environment)) {
     rows.push([scene.environment === 'tank' ? tr('Начальный объём', 'Initial volume') : tr('Выполнено в начале', 'Completed at the start'), amount(scene.initialStock ?? '0')])
-    if (question.kind === 'stockTarget') rows.push([tr('Цель', 'Target'),amount(question.target)])
+    if (question.kind === 'stockTarget') rows.push([tr('Сколько должно получиться', 'Target amount'),amount(question.target)])
     if (scene.environment === 'tank' && (question.kind !== 'stockTarget' || amount(question.target) !== amount(scene.extent)))
       rows.push([tr('Вместимость', 'Capacity'),amount(scene.extent)])
     for (const actor of scene.actors) {

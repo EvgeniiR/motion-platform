@@ -22,8 +22,8 @@ function equalLiterals(a: Scalar | undefined, b: Scalar | undefined) {
 
 export class VariantValueError extends RangeError {}
 
-function invalid(id: string): never {
-  throw new VariantValueError(tr('Недопустимое значение величины «{{0}}».', 'Invalid value for “{{0}}”.', id))
+function invalid(label: string): never {
+  throw new VariantValueError(tr('Недопустимое значение величины «{{0}}».', 'Invalid value for “{{0}}”.', label))
 }
 
 /** A vertex owns the next stage's start. Its ordinate continues across a
@@ -97,7 +97,7 @@ function bindings(lesson: Lesson): Binding[] {
     for (const fact of lesson.workComparison.facts) {
       const run = fact.kind === 'completion' ? fact.run : fact.longer
       const label = fact.kind === 'completion' ? tr('Время опыта «{{0}}»', 'Time for trial “{{0}}”', workRunLabel(lesson, run))
-        : tr('Разница во времени, дольше «{{0}}»', 'Time difference, longer trial “{{0}}”', workRunLabel(lesson, run))
+        : tr('На сколько дольше опыт «{{0}}»', 'Extra time for trial “{{0}}”', workRunLabel(lesson, run))
       scalar('work:' + fact.id + ':value', label, fact.unit, fact.value, v => { fact.value = v })
     }
     return rows
@@ -109,7 +109,7 @@ function bindings(lesson: Lesson): Binding[] {
   }
   if (scene.repeatRoute) {
     const repeat = scene.repeatRoute
-    scalar('repeatRoute:returnMinutes',tr('Длительность обратного хода', 'Return trip duration'),'min',repeat.returnMinutes, value => { repeat.returnMinutes = value })
+    scalar('repeatRoute:returnMinutes',tr('Длительность обратного пути', 'Return trip duration'),'min',repeat.returnMinutes, value => { repeat.returnMinutes = value })
   }
   const clock = scene.environment === 'clock'
   const field = clock ? clockStartField(lesson) : undefined
@@ -144,7 +144,7 @@ function bindings(lesson: Lesson): Binding[] {
     const oneJob = displayUnit(units.quantity, 'en') === 'job' && knownQuantity(scene.extent)?.cmp(1) === 0
     if (oneJob || coincident) refs(scene.extent, fixed)
     else if (whole || scene.environment === 'tank') {
-      scalar('scene:extent', scene.environment === 'tank' ? tr('Вместимость бака', 'Tank capacity') : tr('Размер заказа', 'Order size'),
+      scalar('scene:extent', scene.environment === 'tank' ? tr('Вместимость ёмкости', 'Tank capacity') : tr('Объём заказа', 'Job size'),
         units.quantity, scene.extent, v => {
           scene.extent = v
           if (whole) question.target = v
@@ -166,7 +166,7 @@ function bindings(lesson: Lesson): Binding[] {
         scalar('actor:' + actor.id + ':initial', tr('Начальная координата «{{0}}»', 'Starting position of “{{0}}”', actor.name), units.quantity, actor.initial, v => { actor.initial = v })
       }
     }
-    scalar('actor:' + actor.id + ':current', tr('Течение опыта «{{0}}»', 'Current for trial “{{0}}”', actor.name), units.rate, actor.current, v => { actor.current = v })
+    scalar('actor:' + actor.id + ':current', tr('Скорость течения в опыте «{{0}}»', 'Current speed in trial “{{0}}”', actor.name), units.rate, actor.current, v => { actor.current = v })
     scalar('actor:' + actor.id + ':length', tr('Длина «{{0}}»', 'Length of “{{0}}”', actor.name), units.quantity, actor.length, v => { actor.length = v })
     for (const [i, stage] of actor.stages.entries()) {
       const start = stage.start
@@ -196,8 +196,8 @@ function bindings(lesson: Lesson): Binding[] {
     if ('toMinutes' in question)
       scalar('question:toMinutes', tr('Конец промежутка', 'End of interval'), 'min', question.toMinutes, v => { question.toMinutes = v })
   }
-  if ('minutes' in question) scalar('question:minutes', tr('Время в вопросе', 'Time in the question'), 'min', question.minutes, v => { question.minutes = v })
-  if ('afterMinutes' in question) scalar('question:afterMinutes', tr('Начало поиска события', 'Start of event search'), 'min', question.afterMinutes, v => { question.afterMinutes = v })
+  if ('minutes' in question) scalar('question:minutes', tr('Момент времени в вопросе', 'Time asked about'), 'min', question.minutes, v => { question.minutes = v })
+  if ('afterMinutes' in question) scalar('question:afterMinutes', tr('Начало отсчёта событий', 'Start counting events at'), 'min', question.afterMinutes, v => { question.afterMinutes = v })
   if (question.kind === 'firstCoincidence') {
     if (clock) refs(question.separation, fixed)
     else scalar('question:separation', tr('Заданное расстояние', 'Given distance'), units.quantity, question.separation, v => { question.separation = v })
@@ -246,7 +246,8 @@ export function varyLesson(lesson: Lesson, values: Record<string, string>): Less
   const available = new Map(bindings(copy).map(binding => [binding.id, binding]))
   for (const [id, raw] of Object.entries(values)) {
     const binding = available.get(id)
-    if (!binding || typeof raw !== 'string') invalid(id)
+    if (!binding) throw new VariantValueError(tr('Одну из величин в этом варианте нельзя менять.', 'One quantity in this variant can’t be changed.'))
+    if (typeof raw !== 'string') invalid(binding.label)
     const value = q(raw).toString()
     if (binding.value === value) continue
     try {

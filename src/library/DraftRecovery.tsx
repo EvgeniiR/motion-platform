@@ -36,8 +36,8 @@ export function DraftRecovery({ raw, error, continuing, onContinue }: {
     <div className="draft-recovery__summary">
       <h2 id={title}>{tr('Не удалось открыть черновик', 'Couldn’t open the draft')}</h2>
       <p role="alert">{tr(
-        'Эта версия приложения не может прочитать черновик. Продолжите с открытым уроком, чтобы сохранить исходные данные в разделе «Мои задачи».',
-        'This version of the app can’t read the draft. Continue with the open lesson to save the original draft in My lessons.',
+        'Эта версия приложения не может открыть черновик. Можно сохранить его копию в разделе «Мои задачи» и продолжить с открытым уроком.',
+        'This version of the app can’t open the draft. You can back it up in My lessons and continue with the lesson that is open.',
       )}</p>
     </div>
     <div className="draft-recovery__actions">
@@ -65,7 +65,7 @@ export function DraftConflictRecovery({ conflict, onSave, onDownload, onOpenDraf
   const copyMessage = {
     device: tr('Копия сохранена в разделе «Мои задачи».', 'Copy saved in My lessons.'),
     account: tr('Копия сохранена в аккаунте.', 'Copy saved to your account.'),
-    file: tr('Файл передан браузеру. Дождитесь скачивания, прежде чем открыть черновик устройства.', 'The file was sent to your browser. Wait for the download before opening the draft on this device.'),
+    file: tr('Дождитесь скачивания файла и затем откройте черновик на устройстве.', 'Wait for the download to finish, then open the draft on this device.'),
   };
   return <section className="draft-recovery draft-conflict" aria-labelledby={title}>
     <div className="draft-recovery__summary">
@@ -78,7 +78,7 @@ export function DraftConflictRecovery({ conflict, onSave, onDownload, onOpenDraf
     <div className="draft-recovery__actions">
       <button className="wb-primary" type="button" onClick={onSave}>{tr('Сохранить копию', 'Save a copy')}</button>
       <button className="wb-secondary" type="button" onClick={onDownload}><Icon name="file" />{tr('Скачать файл урока', 'Download lesson file')}</button>
-      {conflict.copy && <button className="wb-secondary" type="button" onClick={onOpenDraft}>{tr('Открыть черновик устройства', 'Open the draft on this device')}</button>}
+      {conflict.copy && <button className="wb-secondary" type="button" onClick={onOpenDraft}>{tr('Открыть черновик на устройстве', 'Open the draft on this device')}</button>}
       {conflict.error && <p className="draft-recovery-error" role="alert">{conflict.error}</p>}
     </div>
   </section>;
@@ -88,7 +88,7 @@ export function DraftBackups({ backups }: { backups: ReturnType<typeof listDraft
   const title = useId();
   if (!backups.length) return null;
   return <section className="draft-backups" aria-labelledby={title}>
-    <h3 id={title}>{tr('Копии непрочитанных черновиков', 'Backups of unreadable drafts')}</h3>
+    <h3 id={title}>{tr('Копии черновиков, которые не удалось открыть', 'Backups of drafts that couldn’t be opened')}</h3>
     <ul>
       {backups.map(backup => <DraftBackup key={backup.id} backup={backup} />)}
     </ul>

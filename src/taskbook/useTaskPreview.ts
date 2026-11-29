@@ -29,7 +29,7 @@ export function useTaskPreview(client: TaskbookClient | undefined, target: TaskL
   let preview = result;
   if (target === 'invalid') preview = { kind: 'error', message: tr('Эта ссылка больше недоступна.', 'This link is no longer available.') };
   else if (!client && !checking) preview = {
-    kind: 'error', message: tr('Не удалось подключиться к задачнику. Обновите страницу после подключения.', 'Couldn’t reach the problem book. Reload the page after reconnecting.'),
+    kind: 'error', message: tr('Не удалось загрузить задачу. Проверьте подключение и обновите страницу.', 'Couldn’t load the problem. Check your connection and reload the page.'),
   };
 
   return { preview, reload: () => retry(n => n + 1) };

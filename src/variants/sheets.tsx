@@ -132,15 +132,15 @@ export function VariantSheets({entries,plan,settings,preview}:{
       </div>
       <div ref={print} className="variant-print-root"/>
     </>,document.body)}
-    {preview && <section role="region" aria-label={tr('Предварительный просмотр листов A4', 'A4 print preview')}>
-      <div className="variant-preview-toolbar"><span>{tr('Листов A4 —', 'A4 sheets —')} {pageCount}</span>
+    {preview && <section role="region" aria-label={tr('Предпросмотр печати на A4', 'A4 print preview')}>
+      <div className="variant-preview-toolbar"><span>{tr('Листов A4 — {{0}}', 'A4 sheets — {{0}}', pageCount)}</span>
       <label className="variant-preview-scale">{tr('Масштаб просмотра', 'Preview zoom')}
         <select value={zoomMode} onChange={event => setZoomMode(event.target.value)}>
           <option value="page">{tr('Лист целиком', 'Whole page')}</option><option value="width">{tr('По ширине', 'Fit width')}</option><option value="actual">100 %</option>
         </select>
       </label></div>
-      {scrollsSideways && <p className="variant-preview-hint" id={scrollHint}>{tr('Прокрутите лист в стороны, чтобы увидеть его края.', 'Scroll sideways to see the edges of the page.')}</p>}
-      <div ref={viewport} className="variant-sheet-preview" role="group" aria-label={tr('Прокрутка листов A4', 'Scroll A4 sheets')}
+      {scrollsSideways && <p className="variant-preview-hint" id={scrollHint}>{tr('Прокрутите влево или вправо, чтобы увидеть лист целиком.', 'Scroll left or right to see the rest of the page.')}</p>}
+      <div ref={viewport} className="variant-sheet-preview" role="group" aria-label={tr('Листы A4', 'A4 sheets')}
         aria-describedby={scrollsSideways ? scrollHint : undefined} tabIndex={0}>
         <div ref={screen} className="variant-preview-pages" style={{zoom:scale}}/>
       </div>

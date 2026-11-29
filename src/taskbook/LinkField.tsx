@@ -26,7 +26,7 @@ export default function LinkField({ url, label = tr('Ссылка на зада�
       } else {
         setManualCopy(true);
       }
-      setStatus(tr('Ссылка выделена. Скопируйте её в меню устройства или нажмите Ctrl+C.', 'The link is selected. Use your device’s copy command or keyboard shortcut.'));
+      setStatus(tr('Ссылка выделена. Выберите «Копировать» в меню или воспользуйтесь сочетанием клавиш.', 'The link is selected. Choose Copy from the menu or use your keyboard shortcut.'));
     }
   }
 

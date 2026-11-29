@@ -52,10 +52,10 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
     if (listing.current) listing.current.scrollTop = 0;
   }
 
-  return <section className="lesson-library__body lesson-library__body--ready" aria-label={tr('Задания из банков', 'Exam-bank problems')}
+  return <section className="lesson-library__body lesson-library__body--ready" aria-label={tr('ФИПИ и «Решу ЕГЭ»', 'FIPI and Reshu EGE')}
     data-preview={Boolean(preview)} hidden={hidden}>
     <CatalogToolbar count={results.length} extraControl={publishers.length > 1}
-      description={tr('Условия открываются на сайтах источников.', 'The problem statements are on the publishers’ websites.')}
+      description={tr('По ссылке открывается оригинал. Если к задаче есть модель, в ней сохранены исходные данные и вопрос. Похожие задачи предназначены для тренировки.', 'Follow the link to read the original problem. Where available, its model uses the original givens and question. Related problems are for extra practice.')}
       onReset={filtered ? () => {
         search.current?.focus();
         setQuery('');
@@ -65,7 +65,7 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
         filterChanged();
       } : undefined}>
       <label>{tr('Поиск', 'Search')}
-        <input ref={search} aria-label={tr('Поиск заданий из банков', 'Search exam-bank problems')}
+        <input ref={search} aria-label={tr('Поиск задач ФИПИ и «Решу ЕГЭ»', 'Search FIPI and Reshu EGE problems')}
           type="search" placeholder={tr('Название или номер', 'Title or number')}
           value={query} onChange={event => {
             setQuery(event.target.value);
@@ -101,7 +101,7 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
       </label>}
     </CatalogToolbar>
     <div ref={listing} className="lesson-library__listing">
-      {results.length > 0 && <ul className="lesson-library__bank-cards" aria-label={tr('Ссылки на задания из банков', 'Links to exam-bank problems')}>
+      {results.length > 0 && <ul className="lesson-library__bank-cards" aria-label={tr('Задачи ФИПИ и «Решу ЕГЭ»', 'FIPI and Reshu EGE problems')}>
         {results.map(({ problem }) => {
           const exact = problem.exactLessonId ? byId.get(problem.exactLessonId) : undefined;
           const represented = exact ?? (problem.relatedLessonId ? byId.get(problem.relatedLessonId) : undefined);
@@ -111,12 +111,12 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
               <span className="lesson-library__card-detail">
                 {problem.publisher} · {problem.level}<span>{environmentLabels[problem.environment]} · {problem.family}</span>
               </span>
-              <span className="lesson-library__bank-action">{tr('На сайт источника', 'Open publisher’s website')} <span aria-hidden="true">↗</span></span>
+              <span className="lesson-library__bank-action">{tr('Открыть оригинал', 'Open original problem')} <span aria-hidden="true">↗</span></span>
             </a>
             {represented && <div className="lesson-library__bank-related">
               <button type="button" className="wb-secondary"
                 onClick={event => onPreview(represented, event.currentTarget, exact ? undefined : problem.id)}>
-                {exact ? tr('Разобрать в песочнице', 'Explore in the sandbox') : tr('Похожая задача', 'Related problem')}
+                {exact ? tr('Разобрать эту задачу', 'Explore this problem') : tr('Открыть похожую задачу', 'Open related practice problem')}
               </button>
             </div>}
           </li>;

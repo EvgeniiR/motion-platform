@@ -16,6 +16,6 @@ self.onmessage = async ({data}:{data:VariantWorkerRequest}) => {
     })
     send({result})
   } catch {
-    send({failure:tr('Не удалось проверить варианты. Повторите попытку.', 'Could not check the variants. Please try again.')})
+    send({failure:tr('Не удалось проверить варианты. Попробуйте ещё раз.', 'Couldn’t check the variants. Try again.')})
   }
 }

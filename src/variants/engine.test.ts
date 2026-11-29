@@ -237,7 +237,7 @@ describe('variant languages', () => {
     doc.statement.nodes.push({id:'mine',kind:'text',text:' Это моё уточнение.'})
     const changed = await runVariants(doc, request)
     expect(changed.status).toBe('unavailable')
-    expect(changed.message).toContain('authored statement')
+    expect(changed.message).toContain('matches the scene data')
     expect(doc.statement.nodes.at(-1)).toMatchObject({text:' Это моё уточнение.'})
   })
 })
