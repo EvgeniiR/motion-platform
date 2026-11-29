@@ -389,6 +389,7 @@
 .notebook-reading-table small { display: block; color: var(--muted); font-weight: 500; font-size: .85em; }
 .notebook-reading-graph { margin: 0; }
 .notebook .notebook-time-link { justify-self: start; color: var(--teal); }
+.notebook-reading-frame-status { color: var(--muted); font-size: .9rem; }
 .wb-notebook-analysis { margin-top: 1.2rem; padding-top: .85rem; }
 .wb-notebook-analysis > .wb-section-title { color: var(--muted); margin-bottom: .15rem; }
 .wb-notebook-analysis > .wb-section-title h3 { font-size: .95rem; }
