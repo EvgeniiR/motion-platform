@@ -91,6 +91,7 @@ test('wide browse uses the library width and preserves the filtered selection wh
   await page.keyboard.press('Enter');
   await expect(library.getByRole('heading', { name: 'Встреча после остановки', exact: true })).toBeFocused();
   await expect(search).toBeInViewport({ ratio: 1 });
+  await expect(library.getByRole('group', { name: 'Источник задач', exact: true })).toBeVisible();
   await expect(library.getByRole('button', { name: 'Открыть урок', exact: true })).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('Shift+Tab');
   const back = library.getByRole('button', { name: 'К списку', exact: false });
@@ -204,7 +205,13 @@ test('the narrow large-text preview keeps all lesson and link actions reachable'
 
   await page.getByRole('button', { name: 'Библиотека', exact: true }).press('Enter');
   const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
-  await library.getByRole('button', { name: 'Наполнение бака', exact: true }).press('Enter');
+  const sources = library.getByRole('group', { name: 'Источник задач', exact: true });
+  const search = library.getByRole('searchbox', { name: 'Поиск готовых задач', exact: true });
+  const environment = library.getByRole('combobox', { name: 'Среда', exact: true });
+  await search.fill('наполнение');
+  await environment.selectOption('tank');
+  const card = library.getByRole('button', { name: 'Наполнение бака', exact: true });
+  await card.press('Enter');
   const preview = library.getByRole('region', { name: 'Предпросмотр урока', exact: true });
   const open = preview.getByRole('button', { name: 'Открыть урок', exact: true });
   const copy = preview.getByRole('button', { name: 'Скопировать ссылку', exact: true });
@@ -212,6 +219,7 @@ test('the narrow large-text preview keeps all lesson and link actions reachable'
 
   for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 780 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
+    await expect(sources).toBeHidden();
     for (const action of [open, copy, link]) {
       await expect(action).toBeInViewport({ ratio: 1 });
       expect(await action.evaluate(element => {
@@ -227,4 +235,10 @@ test('the narrow large-text preview keeps all lesson and link actions reachable'
   await expect(copy).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(link).toBeFocused();
+  await preview.getByRole('button', { name: 'К списку', exact: true }).press('Enter');
+  await expect(sources.getByRole('button', { name: 'Готовые задачи', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(search).toBeVisible();
+  await expect(search).toHaveValue('наполнение');
+  await expect(environment).toHaveValue('tank');
+  await expect(card).toBeFocused();
 });
