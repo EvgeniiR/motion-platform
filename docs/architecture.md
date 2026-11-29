@@ -758,7 +758,8 @@ adjusts the rendered color range while retaining the authored actor color.
 
 The browser entry point resolves the interface language before importing the workbench, including
 its built-in catalog and static labels. A valid `lang=ru` or `lang=en` query takes precedence,
-followed by an explicit Motion preference in local or session storage. Any Russian browser
+followed by an explicit Motion preference in local or session storage. The HTML head uses the
+same explicit choice to set the page title and `lang` before the entry point loads. Any Russian browser
 language selects Russian. For other browsers the last successful country lookup supplies an
 immediate choice. A shared-host build then refreshes that result after page load for the next
 visit. On a first visit the browser waits up to 1.5 seconds for `/api/locale`. A country code
@@ -767,9 +768,10 @@ An unavailable country result falls back to English and leaves the detection cac
 Standalone and offline sessions skip the request.
 
 `src/i18n/messages.ts` selects each interface message and interpolates its numbered arguments.
-**View → Language** stores the explicit choice separately from automatic detection, then reopens
-the same URL to rebuild the catalog and generated explanations. A blocked preference store uses
-the URL. The workbench checks pending edits and compares the visible draft with device storage
+**View → Language** stores the explicit choice separately from automatic detection, including when
+the selected language is already displayed. A language change reopens the page to rebuild the
+catalog and generated explanations. A blocked preference store uses the URL. Before reloading,
+the workbench checks pending edits and compares the visible draft with device storage
 without accepting writes from another tab as its editing baseline. A tab-local guest handoff also
 covers a write between this check and the reload. If the shared draft changed, the guest workbench
 restores the visible draft through conflict recovery. An account draft that already differs requires

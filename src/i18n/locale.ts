@@ -4,6 +4,11 @@ export type AppLocale = 'ru' | 'en'
 const preferenceKey = 'mathplatform.motion.locale'
 const detectionKey = 'mathplatform.motion.locale.detected'
 const stores = ['localStorage', 'sessionStorage'] as const
+const pageTitles = {
+  ru: 'Движение и работа — Математическая платформа',
+  en: 'Motion and Work — Math Platform',
+}
+export const LOCALE_BOOT_PLACEHOLDER = '<!-- motion-locale-boot -->'
 const russianDefaultCountries = new Set([
   'AM', 'AZ', 'BY', 'EE', 'GE', 'KZ', 'KG', 'LV', 'LT', 'MD', 'RU', 'TJ', 'TM', 'UA', 'UZ',
 ])
@@ -25,20 +30,36 @@ export function withAppLocale<T>(locale: AppLocale, run: () => T): T {
   try { return run() } finally { current = previous }
 }
 
-function validLocale(value: string | null): AppLocale | null {
-  return value === 'ru' || value === 'en' ? value : null
-}
-
-function readPreference(key: string, store: typeof stores[number]): AppLocale | null {
-  try { return validLocale(window[store].getItem(key)) } catch { return null }
-}
-
-function manualPreference() {
-  return readPreference(preferenceKey, 'localStorage') ?? readPreference(preferenceKey, 'sessionStorage')
+// The HTML boot script also uses these functions before the workbench modules load.
+function readPreference(key: string, sources: readonly (typeof stores)[number][], url?: URL): AppLocale | null {
+  function validLocale(value: string | null | undefined): value is AppLocale {
+    return value === 'ru' || value === 'en'
+  }
+  const requested = url?.searchParams.get('lang')
+  if (validLocale(requested)) return requested
+  for (const store of sources) {
+    try {
+      const value = window[store].getItem(key)
+      if (validLocale(value)) return value
+    } catch { /* Try the next store. */ }
+  }
+  return null
 }
 
 function writePreference(key: string, store: typeof stores[number], locale: AppLocale) {
   try { window[store].setItem(key, locale) } catch { /* The URL can carry the manual choice. */ }
+}
+
+function applyLocaleMetadata(locale: AppLocale, titles: typeof pageTitles) {
+  document.documentElement.lang = locale
+  document.title = titles[locale]
+}
+
+export function renderLocaleBoot(): string {
+  return `<script>(function(){
+    const locale = (${readPreference.toString()})(${JSON.stringify(preferenceKey)}, ${JSON.stringify(stores)}, new URL(window.location.href));
+    if (locale) (${applyLocaleMetadata.toString()})(locale, ${JSON.stringify(pageTitles)});
+  })()</script>`
 }
 
 /** A previous country result opens immediately. Refresh it for the next visit only. */
@@ -73,9 +94,9 @@ export async function resolveLocale(options: {
 
 export async function initializeLocale(cloudEnabled: boolean): Promise<void> {
   const locale = await resolveLocale({
-    preference: validLocale(new URL(window.location.href).searchParams.get('lang')) ?? manualPreference(),
+    preference: readPreference(preferenceKey, stores, new URL(window.location.href)),
     languages: navigator.languages?.length ? navigator.languages : [navigator.language],
-    detected: readPreference(detectionKey, 'localStorage'),
+    detected: readPreference(detectionKey, ['localStorage']),
     afterStart: () => document.readyState === 'complete' ? Promise.resolve() :
       new Promise(resolve => window.addEventListener('load', () => resolve(), { once: true })),
     onDetected: value => writePreference(detectionKey, 'localStorage', value),
@@ -91,16 +112,19 @@ export async function initializeLocale(cloudEnabled: boolean): Promise<void> {
     },
   })
   setAppLocale(locale)
-  document.documentElement.lang = locale
-  document.title = locale === 'ru' ? 'Движение и работа — Математическая платформа' : 'Motion and Work — Math Platform'
+  applyLocaleMetadata(locale, pageTitles)
 }
 
-/** All static UI and catalog modules load afresh after the workspace confirms that its work is safe. */
+/** A different language reloads the static UI and catalog after the workspace checks its draft. */
 export function changeLocale(locale: AppLocale): void {
-  if (locale === current) return
   for (const store of stores) writePreference(preferenceKey, store, locale)
   const url = new URL(window.location.href)
-  if (url.searchParams.has('lang') || manualPreference() !== locale) url.searchParams.set('lang', locale)
-  if (url.href === window.location.href) window.location.reload()
+  const requested = url.searchParams.get('lang')
+  if (requested !== locale && (requested !== null || readPreference(preferenceKey, stores) !== locale)) {
+    url.searchParams.set('lang', locale)
+  }
+  if (locale === current) {
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.href)
+  } else if (url.href === window.location.href) window.location.reload()
   else window.location.replace(url.href)
 }
