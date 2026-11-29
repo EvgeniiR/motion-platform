@@ -46,7 +46,7 @@ export function taskbookMetadataFor(lessonId: string) {
   if (sourceExamples.has(lessonId)) {
     const item = bankById.get(lessonId)!
     const source = {url:item.url, label:item.publisher + ' · ' + (item.title.split(' · ').at(-1) ?? item.title)}
-    return {origin:'source-model', family:item.family, source, sources:[source],
+    return {origin:'source-model', family:item.family, setting:item.environment, source, sources:[source],
       attribution:tr('Модель задачи ФИПИ с исходными данными', 'FIPI problem model with the published givens'),
       difficulty:publisherProblems.find(row => row.id === lessonId)!.level === 'Базовый' ? 'Базовый' : 'Профильный'} as const
   }
@@ -62,8 +62,9 @@ export function taskbookMetadataFor(lessonId: string) {
     .replace('Задача на близкую тему', 'Related problem')
     .replace('Решу ЕГЭ', 'Reshu EGE')
     .replace('ФИПИ пример', 'FIPI example'))}))
+  const setting: BankSetting | undefined = lessonId === 'sea-cargo-overtaking' ? 'sea' : undefined
   return {
-    origin:'authored', family:extra ? tr(classroomCopyRussian[extra.id]?.family ?? extra.family, classroomCopyEnglish[extra.id]?.family ?? additionalEnglish[extra.id].family) : tr(family!.title, familyEnglish[family!.id]), source:sources[0], sources,
+    origin:'authored', setting, family:extra ? tr(classroomCopyRussian[extra.id]?.family ?? extra.family, classroomCopyEnglish[extra.id]?.family ?? additionalEnglish[extra.id].family) : tr(family!.title, familyEnglish[family!.id]), source:sources[0], sources,
     attribution:tr('Авторская задача для подготовки к ЕГЭ', 'Original EGE exam practice problem'),
     difficulty:problem.level === 'basic' ? 'Базовый' : 'Профильный',
   } as const

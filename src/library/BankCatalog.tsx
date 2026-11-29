@@ -1,7 +1,7 @@
 import { appLocale } from '../i18n/locale';
 import { tr } from '../i18n/messages';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { environmentLabels } from '../app/labels';
+import { catalogSettingLabel } from './catalogSetting';
 import type { BankSetting, CatalogBankProblem } from '../content/taskbookMetadata';
 import type { Lesson } from '../domain/model';
 import CatalogToolbar from './CatalogToolbar';
@@ -14,12 +14,6 @@ function filterOptions(problems: readonly CatalogBankProblem[], field: 'family' 
   return [...labels].sort((left, right) => collator.compare(left[1], right[1]));
 }
 
-function settingLabel(setting: BankSetting): string {
-  if (setting === 'sea') return tr('Море', 'Sea');
-  if (setting === 'sea-air') return tr('Море и воздух', 'Sea and air');
-  return environmentLabels[setting];
-}
-
 function BankCard({ problem, exact, onPreview }: {
   problem: CatalogBankProblem;
   exact?: Lesson;
@@ -30,7 +24,7 @@ function BankCard({ problem, exact, onPreview }: {
   const body = <>
     <span className="lesson-library__card-title" id={`${id}-title`}>{problem.title}</span>
     <span className="lesson-library__card-detail">
-      {problem.publisher} · {problem.level}<span>{problem.environment ? settingLabel(problem.environment) + ' · ' : ''}{problem.family}</span>
+      {problem.publisher} · {problem.level}<span>{problem.environment ? catalogSettingLabel(problem.environment) + ' · ' : ''}{problem.family}</span>
     </span>
     <span className="lesson-library__bank-action">
       <span id={`${id}-open`}>{tr('Открыть задачу', 'Open problem')}</span> <span aria-hidden="true">{exact ? '→' : '↗'}</span>
@@ -67,7 +61,7 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
     problem,
     text: normalizedSearchText([
       tr('ЕГЭ', 'EGE exam'), problem.title, problem.family, problem.level, problem.publisher,
-      problem.environment ? settingLabel(problem.environment) : '',
+      problem.environment ? catalogSettingLabel(problem.environment) : '',
     ].join(' ')),
   })), [problems]);
   const families = useMemo(() => filterOptions(problems, 'family'), [problems]);
@@ -123,7 +117,7 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
           filterChanged();
         }}>
           <option value="">{tr('Все среды', 'All settings')}</option>
-          {environments.map(value => <option key={value} value={value}>{settingLabel(value)}</option>)}
+          {environments.map(value => <option key={value} value={value}>{catalogSettingLabel(value)}</option>)}
         </select>
       </label>
       {publishers.length > 1 && <label>{tr('Источник', 'Source')}

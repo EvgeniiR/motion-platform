@@ -1,11 +1,12 @@
 import { tr } from '../i18n/messages';
-import { builtinDocument, taskbookMetadataFor } from '../content/taskbookMetadata';
+import { builtinDocument, taskbookMetadataFor, type BankSetting } from '../content/taskbookMetadata';
 import { displayLesson } from '../content/builtinLocale';
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { useLayoutEffect, useRef, useState } from 'react';
 import { resolveStatement } from '../content/statementBindings';
 import { Brand, Icon } from '../app/ui';
 import { environmentLabels } from '../app/labels';
+import { catalogSettingLabel } from './catalogSetting';
 import { DomainError, describeDomainError } from '../domain/validation';
 import { PrintLessonButton } from '../printing/PrintLessonButton';
 import { openTaskCopy, type TaskSnapshot } from '../sharing/snapshot';
@@ -27,10 +28,11 @@ interface HandoutProps {
 
 type Preview = LessonDocument | TaskSnapshot;
 
-function Handout({ onOpen, onClose, hasDraft, subject, byline, source, reference, loading, message, onRetry, makeDocument, copy }: HandoutProps & {
+function Handout({ onOpen, onClose, hasDraft, subject, byline, source, setting, reference, loading, message, onRetry, makeDocument, copy }: HandoutProps & {
   subject?: Preview;
   byline?: string | null;
   source: string;
+  setting?: BankSetting;
   reference?: {label:string; url:string};
   loading?: boolean;
   message?: string;
@@ -75,7 +77,7 @@ function Handout({ onOpen, onClose, hasDraft, subject, byline, source, reference
     </header>
     <section className="lesson-handout__content" aria-label={previewLabel}>
       <div className="lesson-handout__reading" aria-busy={loading || undefined}>
-        <p className="lesson-handout__source">{source}{subject && <> <span aria-hidden="true">·</span> {environmentLabels[subject.lesson.scene.environment]}</>}</p>
+        <p className="lesson-handout__source">{source}{subject && <> <span aria-hidden="true">·</span> {setting ? catalogSettingLabel(setting) : environmentLabels[subject.lesson.scene.environment]}</>}</p>
         <h1 tabIndex={-1} ref={heading}>{lesson?.title ?? (loading ? tr('Загружаем задачу…', 'Loading problem…') : tr('Урок недоступен', 'Lesson unavailable'))}</h1>
         {reference && <p className="lesson-handout__byline"><a href={reference.url} target="_blank" rel="noreferrer">{reference.label}</a></p>}
         {byline && <p className="lesson-handout__byline">{byline}</p>}
@@ -123,5 +125,5 @@ export default function LessonHandout({ link, client, checking, ...props }: Hand
   }
   const doc = builtinDocument(link.builtin.lesson);
   const metadata = taskbookMetadataFor(doc.lesson.id);
-  return <Handout {...props} source={metadata?.attribution ?? tr('Готовый урок', 'Ready-to-use lesson')} reference={metadata?.source} subject={doc} makeDocument={() => structuredClone(doc)}/>;
+  return <Handout {...props} source={metadata?.attribution ?? tr('Готовый урок', 'Ready-to-use lesson')} setting={metadata?.setting ?? doc.lesson.scene.environment} reference={metadata?.source} subject={doc} makeDocument={() => structuredClone(doc)}/>;
 }

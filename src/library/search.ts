@@ -1,17 +1,18 @@
-import { environmentLabels } from '../app/labels';
 import { displayBuiltinTitle } from '../content/builtinLocale';
-import { difficultyLabel } from '../content/taskbookMetadata';
+import { difficultyLabel, type BankSetting } from '../content/taskbookMetadata';
 import { appLocale } from '../i18n/locale';
 import { mathTopics, mathTopicsFor, type MathTopicId } from '../content/catalogTopics';
 import { resolveStatement } from '../content/statementBindings';
-import type { Environment, Lesson } from '../domain/model';
+import type { Lesson } from '../domain/model';
 import type { LessonDocument } from './storage';
+import { catalogSettingLabel } from './catalogSetting';
 
-export type ReadyTopic = Environment | MathTopicId | '';
+export type ReadyTopic = BankSetting | MathTopicId | '';
 export type PracticeDifficulty = 'Базовый' | 'Профильный' | 'Сложный';
 
 export interface PracticeMetadata {
   family: string;
+  setting?: BankSetting;
   source: { url: string; label: string };
   attribution: string;
   origin: 'authored' | 'source-model';
@@ -26,7 +27,7 @@ export interface ReadyContent {
 interface ReadyFilters {
   query: string;
   topic?: MathTopicId | '';
-  environment?: Environment | '';
+  environment?: BankSetting | '';
   difficulty?: PracticeDifficulty | '';
 }
 
@@ -43,15 +44,16 @@ export function indexReadyTasks(catalog: readonly Lesson[], { documentFor, metad
     const topics = mathTopicsFor(lesson.id);
     const metadata = metadataFor?.(lesson.id);
     const title = displayBuiltinTitle(lesson.id, lesson.title);
+    const setting = metadata?.setting ?? lesson.scene.environment;
     const text = [
-      title, environmentLabels[lesson.scene.environment],
+      title, catalogSettingLabel(setting),
       resolveStatement(documentFor?.(lesson) ?? { lesson }).text,
       ...topics.map(topic => topic.label),
     ];
     if (metadata) text.push(
       metadata.attribution, metadata.family, metadata.difficulty ? difficultyLabel(metadata.difficulty) : '', metadata.source.label,
     );
-    return { lesson, title, text: normalizedSearchText(text.join(' ')), topics, metadata };
+    return { lesson, title, setting, text: normalizedSearchText(text.join(' ')), topics, metadata };
   });
 }
 
@@ -67,8 +69,8 @@ export function offeredMathTopics(index: ReadyIndex) {
 
 export function matchReadyTasks(index: ReadyIndex, { query, topic, environment, difficulty }: ReadyFilters): ReadyIndex {
   const terms = searchTerms(query);
-  return index.filter(({ lesson, text, topics, metadata }) =>
-    (!environment || lesson.scene.environment === environment)
+  return index.filter(({ setting, text, topics, metadata }) =>
+    (!environment || setting === environment)
     && (!topic || topics.some(item => item.id === topic))
     && (!difficulty || metadata?.difficulty === difficulty)
     && terms.every(term => text.includes(term)),
@@ -76,6 +78,6 @@ export function matchReadyTasks(index: ReadyIndex, { query, topic, environment, 
 }
 
 export function filterReadyTasks(index: ReadyIndex, query: string, topic: ReadyTopic): Lesson[] {
-  const filters = topic.startsWith('math:') ? { topic: topic as MathTopicId } : { environment: topic as Environment | '' };
+  const filters = topic.startsWith('math:') ? { topic: topic as MathTopicId } : { environment: topic as BankSetting | '' };
   return matchReadyTasks(index, { query, ...filters }).map(({ lesson }) => lesson);
 }

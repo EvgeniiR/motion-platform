@@ -89,6 +89,29 @@ for (const lang of ['ru', 'en'] as const) {
     await expect(listing.getByRole('button', { name: /20\.1/u })).toContainText(seaAir);
   });
 
+  test(`the sea and air problem keeps its source setting across ${lang} previews`, async ({ page }) => {
+    const words = copy[lang];
+    const label = lang === 'ru' ? 'Море и воздух' : 'Sea and air';
+    const { library, bank, listing } = await openBank(page, lang);
+    await bank.getByRole('combobox', { name: lang === 'ru' ? 'Среда' : 'Setting' }).selectOption('sea-air');
+    await listing.getByRole('button', { name: /20\.1/u }).click();
+    await expect(bank.locator('.lesson-library__preview-topic')).toContainText(label);
+
+    await library.getByRole('button', { name: words.ready, exact: true }).click();
+    const settings = library.getByRole('combobox', { name: lang === 'ru' ? 'Среда' : 'Setting', exact: true });
+    await settings.selectOption('sea-air');
+    const ready = library.getByRole('list', { name: words.ready, exact: true });
+    await expect(ready.getByRole('listitem')).toHaveCount(1);
+    await expect(ready.getByRole('listitem').first()).toContainText(label);
+    await ready.getByRole('button').click();
+    await expect(library.locator('.lesson-library__preview-topic:visible')).toContainText(label);
+
+    await page.goto(`/motion/?lesson=fipi-mr2026-basic-20.1&lang=${lang}`);
+    const handout = page.getByRole('dialog', { name: words.preview });
+    await expect(handout.locator('.lesson-handout__source')).toContainText(label);
+    await expect(handout.locator('.lesson-handout__statement')).toContainText(lang === 'ru' ? 'пересёк море' : 'crossed the sea');
+  });
+
   for (const width of [390, 1280]) {
     test(`${lang} bank cards open the exact task with one action at ${width}px`, async ({ page, context }) => {
       const words = copy[lang];

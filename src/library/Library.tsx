@@ -2,10 +2,10 @@ import { appLocale } from '../i18n/locale';
 import { tr } from '../i18n/messages';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lessonLinkUrl } from '../app/lessonLinks';
-import type { Environment, Lesson } from '../domain/model';
+import type { Lesson } from '../domain/model';
 import type { MathTopicId } from '../content/catalogTopics';
 import { displayBuiltinTitle } from '../content/builtinLocale';
-import { bankProblems, builtinDocument, difficultyLabel, taskbookMetadataFor } from '../content/taskbookMetadata';
+import { bankProblems, builtinDocument, difficultyLabel, taskbookMetadataFor, type BankSetting } from '../content/taskbookMetadata';
 import { describeDomainError, DomainError } from '../domain/validation';
 import StatementPreview from './StatementPreview';
 import { environmentLabels } from '../app/labels';
@@ -28,6 +28,7 @@ import { LessonFileDownload, LessonFilePicker } from './LessonFiles';
 import { lessonFileErrorMessage, readLessonFile } from './lessonFile';
 import CatalogToolbar from './CatalogToolbar';
 import BankCatalog from './BankCatalog';
+import { catalogSettingLabel } from './catalogSetting';
 
 export type LibraryEntry = 'browse' | 'account' | 'publications';
 type Section = 'taskbook' | 'mine' | 'publications';
@@ -115,7 +116,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const [query, setQuery] = useState('');
   const [teacherQuery, setTeacherQuery] = useState('');
   const [topic, setTopic] = useState<MathTopicId | ''>('');
-  const [environment, setEnvironment] = useState<Environment | ''>('');
+  const [environment, setEnvironment] = useState<BankSetting | ''>('');
   const [difficulty, setDifficulty] = useState<PracticeDifficulty | ''>('');
   const [listing, setListing] = useState<LibraryListing>({ lessons: [], draftBackups: [], unreadable: 0 });
   const [preview, setPreview] = useState<LibraryPreview>();
@@ -133,7 +134,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const difficulties = useMemo(() => difficultyOrder.filter(level =>
     readyIndex.some(({ metadata }) => metadata?.difficulty === level)), [readyIndex]);
   const mathTopics = useMemo(() => offeredMathTopics(readyIndex), [readyIndex]);
-  const environments = useMemo(() => [...new Set(catalog.map(lesson => lesson.scene.environment))], [catalog]);
+  const environments = useMemo(() => [...new Set(readyIndex.map(({ setting }) => setting))], [readyIndex]);
   const collection = section === 'mine' ? 'saved' : 'built-in';
   const showLocal = (section === 'taskbook' && source === 'ready') || (section === 'mine' && personal === 'device');
   const signInDestination = goToPublicationsAfterSignIn.current ? 'publications' : accountEntry ?? 'account';
@@ -336,14 +337,17 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
 
   const builtIn = collection === 'built-in';
   const previewMetadata = builtIn && indexedPreview ? taskbookMetadataFor(indexedPreview.id) : undefined;
+  const previewEnvironment = preview?.doc.lesson.scene.environment;
+  const previewSetting = previewEnvironment && (builtIn
+    ? catalogSettingLabel(previewMetadata?.setting ?? previewEnvironment) : environmentLabels[previewEnvironment]);
   const previewSource = builtIn && !previewMetadata ? tr('Готовая задача', 'Ready-to-use problem') : undefined;
   const selectedFilters = Boolean(query || topic || environment || difficulty);
   const dateFormat = new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   const cards = builtIn
-    ? ready.map(({ lesson, title, topics, metadata }) => ({
+    ? ready.map(({ lesson, title, topics, metadata, setting }) => ({
       id: lesson.id, title, lesson,
       detail: [
-        environmentLabels[lesson.scene.environment],
+        catalogSettingLabel(setting),
         metadata?.difficulty && difficultyLabel(metadata.difficulty),
         metadata?.origin === 'source-model' && tr('Модель по данным источника', 'Model using source data'),
       ].filter(Boolean).join(' · '),
@@ -371,7 +375,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
           )}
           <p className="lesson-library__preview-topic">
             {previewSource && previewSource + ' · '}
-            {environmentLabels[preview.doc.lesson.scene.environment]}{filePreview && tr(' · Из файла', ' · From a file')}
+            {previewSetting}{filePreview && tr(' · Из файла', ' · From a file')}
             {previewMetadata?.difficulty && ' · ' + difficultyLabel(previewMetadata.difficulty)}
           </p>
         </div>
@@ -490,10 +494,10 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
             <label>{tr('Среда', 'Setting')}
               <select value={environment} onChange={event => {
                 changeReadyFilter();
-                setEnvironment(event.target.value as Environment | '');
+                setEnvironment(event.target.value as BankSetting | '');
               }}>
                 <option value="">{tr('Все среды', 'All settings')}</option>
-                {environments.map(item => <option key={item} value={item}>{environmentLabels[item]}</option>)}
+                {environments.map(item => <option key={item} value={item}>{catalogSettingLabel(item)}</option>)}
               </select>
             </label>
             {difficulties.length > 0 && <label>{tr('Уровень', 'Level')}

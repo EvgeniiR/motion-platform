@@ -3,6 +3,7 @@ import { catalog } from '../content/catalog';
 import { displayLesson } from '../content/builtinLocale';
 import { withAppLocale } from '../i18n/locale';
 import { mathTopics } from '../content/catalogTopics';
+import { builtinDocument, taskbookMetadataFor } from '../content/taskbookMetadata';
 import { filterReadyTasks, indexReadyTasks, matchReadyTasks, offeredMathTopics } from './search';
 
 const index = indexReadyTasks(catalog);
@@ -71,4 +72,19 @@ it('indexes English display titles and leaves the original lessons available to 
 
   expect(matchReadyTasks(english, { query: title.toUpperCase(), environment: 'road' }).map(item => item.lesson)).toEqual([original]);
   expect(matchReadyTasks(english, { query: 'АВТОРСКОЕ УСЛОВИЕ' }).map(item => item.title)).toEqual([authored.title]);
+}));
+
+it.each([
+  ['ru', 'море и воздух', 'озеро'],
+  ['en', 'sea and air', 'lake'],
+] as const)('uses the published setting to find a source model in %s', (locale, seaAir, lake) => withAppLocale(locale, () => {
+  const indexed = indexReadyTasks(catalog, { documentFor:builtinDocument, metadataFor:taskbookMetadataFor });
+  const id = 'fipi-mr2026-basic-20.1';
+  const entry = indexed.find(row => row.lesson.id === id)!;
+  expect(entry.setting).toBe('sea-air');
+  expect(entry.lesson.scene.environment).toBe('lake');
+  expect(entry.text).not.toContain(lake);
+  expect(filterReadyTasks(indexed, seaAir, 'sea-air').map(lesson => lesson.id)).toEqual([id]);
+  expect(filterReadyTasks(indexed, '', 'lake').map(lesson => lesson.id)).not.toContain(id);
+  expect(filterReadyTasks(indexed, '', 'sea').map(lesson => lesson.id)).toContain('sea-cargo-overtaking');
 }));

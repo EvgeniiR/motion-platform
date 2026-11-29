@@ -218,6 +218,10 @@ editable model using the published givens and an independently worded condition.
 external record and the direct handout name the source. Other bank records can point to a
 related original exercise, or open the publisher's page when no classroom model is available.
 
+A ready task uses its authored or published setting for catalogue display, search and filtering
+when that setting differs from the model environment. For example, the yacht and plane problem
+is classified under sea and air, while its model still uses the straight route geometry.
+
 Editing generated text preserves its semantic references. Existing authored strings retain their wording.
 The generated question keeps its link when it names the pursuit stage or asks for the whole order
 at a target of one normalized job. A landmark coordinate whose hidden parameter label repeats
