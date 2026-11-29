@@ -4,12 +4,12 @@ import type { Environment, Lesson } from '../domain/model';
 import { compileScene } from '../domain/simulation';
 import { validateLesson } from '../domain/validation';
 
-import { decodeNotebook, type NotebookStep } from '../notebook/model';
+import { decodeNotebook, isPrivatePrediction, type NotebookStep } from '../notebook/model';
 import { decodeClassVariantSet, isSceneVariantBasis, type ClassVariantSet } from '../variants/model';
 
 export type { NotebookStep } from '../notebook/model';
 
-const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 export const LATEST_LESSON_DOCUMENT_VERSION = Math.max(...lessonDocumentVersions);
 
 export interface LessonDocument {
@@ -85,7 +85,8 @@ function isLessonDocumentVersion(value: unknown): value is LessonDocument['versi
 /** The earliest wire version that understands all the teaching data in this document. */
 export function requiredLessonDocumentVersion({
   lesson, statement, notes, classVariants,
-}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 {
+}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 {
+  if (notes.some(note => ('observation' in note && note.observation !== undefined) || isPrivatePrediction(note))) return 10;
   if (usesExtendedLessonModel(lesson) || statement?.nodes.some(node => node.kind === 'reference' &&
     node.reference.kind === 'parameter' && node.reference.field === 'integer')) return 9;
   if (lesson.scene.actors.some(actor => actor.glyph === 'marker') || lesson.question.kind === 'averageSpeed' ||

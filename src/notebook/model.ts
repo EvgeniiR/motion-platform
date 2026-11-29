@@ -43,12 +43,28 @@ export interface GraphPoint {
   y: string;
 }
 
+export type PredictionQuantity =
+  | { kind: 'position' | 'distance' | 'leftEnd'; actorId: string }
+  | { kind: 'stock' };
+
+export interface PredictionBounds {
+  xMax: string;
+  yMin: string;
+  yMax: string;
+}
+
+export interface GraphPrediction {
+  quantity: PredictionQuantity;
+  bounds: PredictionBounds;
+}
+
 export interface NotebookGraph {
   caption: string;
   xAxis: Axis;
   yAxis: Axis;
   points: GraphPoint[];
   connect: boolean;
+  prediction?: GraphPrediction;
 }
 
 export type NotebookStep = StepBase & (
@@ -98,6 +114,15 @@ export function parseCoordinate(text: string): Rational | undefined {
   } catch {
     return undefined;
   }
+}
+
+export function validPredictionBounds(bounds: PredictionBounds): boolean {
+  const time = parseCoordinate(bounds.xMax), low = parseCoordinate(bounds.yMin), high = parseCoordinate(bounds.yMax);
+  return !!time && !!low && !!high && time.cmp(0) > 0 && low.cmp(high) < 0;
+}
+
+export function isPrivatePrediction(note: NotebookStep) {
+  return note.kind === 'graph' && note.graph.prediction !== undefined;
 }
 
 export function parseBookmarkTime(text: string): Rational | undefined {
@@ -150,6 +175,17 @@ function decodeTable(input: unknown): NotebookTable {
   return { caption: text(table.caption), columns, rows };
 }
 
+function decodePrediction(input: unknown): GraphPrediction {
+  const value = record(input);
+  const source = record(value.quantity);
+  const kind = source.kind;
+  if (kind !== 'stock' && kind !== 'position' && kind !== 'distance' && kind !== 'leftEnd') throw new Error('Invalid prediction quantity');
+  const area = record(value.bounds);
+  const bounds = {xMax:text(area.xMax), yMin:text(area.yMin), yMax:text(area.yMax)};
+  if (!validPredictionBounds(bounds)) throw new Error('Invalid prediction bounds');
+  return {quantity:kind === 'stock' ? {kind} : {kind, actorId:key(source.actorId)}, bounds};
+}
+
 function decodeGraph(input: unknown): NotebookGraph {
   const graph = record(input);
   if (typeof graph.connect !== 'boolean') throw new Error('Invalid graph line setting');
@@ -159,6 +195,7 @@ function decodeGraph(input: unknown): NotebookGraph {
     yAxis: axis(record(graph.yAxis)),
     points: itemList(graph.points, (point) => ({ id: key(point.id), x: text(point.x), y: text(point.y) })),
     connect: graph.connect,
+    ...(graph.prediction !== undefined && {prediction:decodePrediction(graph.prediction)}),
   };
 }
 

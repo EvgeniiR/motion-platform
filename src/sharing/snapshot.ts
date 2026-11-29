@@ -4,6 +4,7 @@ import {
 } from '../domain/model';
 import type { LinkedStatement } from '../content/statementNodes';
 import { q } from '../domain/rational';
+import { isPrivatePrediction } from '../notebook/model';
 import { compileScene } from '../domain/simulation';
 import { decodeLessonContent, decodeLessonDocument, requiredLessonDocumentVersion, serializeLessonDocument, type LessonDocument, type NotebookStep } from '../library/storage';
 
@@ -174,7 +175,7 @@ function publicNote({ at: _at, stage: _stage, workRun: _workRun, ...content }: N
 
 function projectDocument(doc: LessonDocument): TaskSnapshot {
   const { lesson, statement, statementOverride } = doc;
-  const notes = doc.notes.map(publicNote);
+  const notes = doc.notes.filter(note => !isPrivatePrediction(note)).map(publicNote);
   const required = requiredLessonDocumentVersion({ lesson, statement, notes });
   const routeArtwork = lesson.scene.landmarks.some(mark => mark.appearance !== undefined)
     || lesson.scene.actors.some(vesselStyle);
@@ -239,7 +240,7 @@ export function createTaskSnapshot(doc: LessonDocument, options: TaskSnapshotOpt
     statement: doc.statement,
     statementOverride: doc.statementOverride,
     lesson: { ...doc.lesson, parameters },
-    notes: options.includeNotes === true ? doc.notes : [],
+    notes: options.includeNotes === true ? doc.notes.filter(note => !isPrivatePrediction(note)) : [],
   });
   return validateProjection(projectDocument(clean));
 }
