@@ -4,6 +4,7 @@ import { displayLesson } from '../content/builtinLocale';
 import { appLocale } from '../i18n/locale';
 import { isMeasuredTrain } from '../domain/train';
 import { q } from '../domain/rational';
+import { velocitySceneUnits } from '../domain/velocityScene';
 import { displayUnit } from '../domain/units';
 import type { SceneResolution } from '../solver/sceneInference';
 import { chartScale } from '../timeline/chart';
@@ -35,6 +36,7 @@ export function newPrediction(seed: PredictionSeed): Extract<NotebookStep, {kind
 
 function predictionMetric(source: PredictionQuantity, {scene}: Lesson): [ru: string, en: string] {
   const actor = 'actorId' in source ? scene.actors.find(entry => entry.id === source.actorId) : undefined;
+  if (source.kind === 'position' && velocitySceneUnits(scene)) return ['скорости', 'Velocity'];
   if (source.kind === 'distance') return ['пути', 'Distance traveled'];
   if (source.kind === 'leftEnd') return ['координаты левого конца поезда', 'Position of the left end of the train'];
   if (source.kind === 'stock' || scene.independentStocks) return scene.environment === 'work'
@@ -92,6 +94,7 @@ export function comparePrediction(graph: NotebookGraph, lesson: Lesson, proof: S
   const { simulation } = proof;
   if (simulation.graphBreaks?.size) return;
   const { quantity } = prediction;
+  if (quantity.kind === 'distance' && velocitySceneUnits(lesson.scene)) return;
   const end = q(lesson.scene.duration);
   const duration = end.cmp(simulation.duration) < 0 ? end : simulation.duration;
   const times = [...simulation.knots.filter(time => time.cmp(duration) < 0), duration];

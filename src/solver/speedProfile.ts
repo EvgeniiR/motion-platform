@@ -1,14 +1,14 @@
-import { unitConversion } from '../domain/units'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { q, type Rational } from '../domain/rational'
 import { tr } from '../i18n/messages'
 import { type Problem, type Solution, Unproved } from './facts'
 
 export const speedProfileQuestion = () => tr(
   'Для второго, третьего, четвёртого и пятого часа поездки подберите по графику описание. 1 — машина не разгонялась и некоторое время ехала с постоянной скоростью. 2 — скорость всё время снижалась. 3 — машина некоторое время стояла. 4 — достигнута наибольшая скорость за поездку. Запишите четыре цифры по порядку, используя каждую один раз.',
-  'Match hours two, three, four and five to the speed graph descriptions. 1 — no acceleration and some time at constant speed. 2 — speed decreased throughout. 3 — the car spent time at rest. 4 — speed reached its maximum for the trip. Write the four digits in order, using each once.')
+  'Match hours two, three, four and five to the speed graph descriptions. 1 — the car never sped up and spent some time at a constant speed. 2 — speed decreased throughout. 3 — the car spent time at rest. 4 — speed reached its maximum for the trip. Write the four digits in order, using each once.')
 
 export function speedProfileAnswer(problem: Problem, actorId: string): Solution {
-  if (!unitConversion(problem.scene.unit,'km/h')) throw new Unproved(tr('По вертикали должна быть отложена скорость.', 'The vertical axis must measure speed.'))
+  if (!velocitySceneUnits(problem.scene)) throw new Unproved(tr('По вертикали должна быть отложена скорость.', 'The vertical axis must measure speed.'))
   const actor = problem.scene.actors.find(a => a.id === actorId)
   let previousTime = q(0)
   let previousValue: Rational | undefined
@@ -41,7 +41,7 @@ export function speedProfileAnswer(problem: Problem, actorId: string): Solution 
   if (codes.length !== 1) throw new Unproved(tr('По графику нельзя однозначно выбрать четыре разные характеристики.', 'The graph does not determine a unique assignment of four different descriptions.'))
   const answer = codes[0]
   const reasons = [
-    tr('Есть горизонтальный участок, остальные участки идут вниз или горизонтально.', 'There is a horizontal stretch and no rising stretch.'),
+    tr('На горизонтальном участке выше нуля машина едет с постоянной скоростью. Остальные участки идут вниз или горизонтально.', 'On the horizontal stretch above zero, the car travels at constant speed. The other stretches slope down or stay horizontal.'),
     tr('На всех участках линия идёт вниз.', 'Every segment slopes downwards.'),
     tr('На части промежутка скорость равна нулю.', 'Speed stays at zero for part of the interval.'),
     tr('На этом промежутке находится самая высокая точка графика.', 'This interval contains the highest point on the graph.'),

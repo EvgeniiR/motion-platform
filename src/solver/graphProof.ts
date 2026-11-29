@@ -131,7 +131,7 @@ export function localGraphAnswer(problem: Problem): SolvedSolution | undefined {
 export function explainGraphRates(problem: Problem, result: Solution): Solution {
   if (result.status !== 'solved') return result
   const question = problem.question
-  if (question.kind === 'graphSpeed' || question.kind === 'parameter') return result
+  if (question.kind === 'graphSpeed' || question.kind === 'parameter' || question.kind === 'speedProfile') return result
   const direct = localGraphAnswer(problem)
   if (direct && direct.answerKey === result.answerKey) return {...result, ...direct}
   const ids = 'actorId' in question ? [question.actorId] : 'firstId' in question ? [question.firstId,question.secondId] : []

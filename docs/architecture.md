@@ -634,6 +634,16 @@ minute as the timeline. In a proved co-moving ring frame, the position chart rep
 participant's level at integer multiples of the circumference. Tapping a visible crossing seeks
 the exact linear-segment intersection. Dense ranges show a labeled stride between guides.
 The table and paused cursor also show the corresponding wrapped coordinate when it differs.
+
+`src/domain/velocityScene.ts` identifies a velocity ordinate by its units in a linear scene.
+Its measurements retain the declared speed vertices and use the interval slope for acceleration.
+Distance integrates the magnitude of the velocity in the length unit of the speed numerator,
+converting elapsed minutes through the unit registry. The renderer draws the resulting
+quadratic pieces, splitting at each sign change. The table and recorded observations query
+the same readings. The speed scale replaces route geometry, and the raw graph stages and
+observations retain their original document representation. The question editor offers speed
+profile matching, parameter equations and custom questions for these scenes.
+
 Teachers can enter, edit and remove stated coordinates, train left endpoints,
 distances or stock values through `src/observations/ObservationEditor.tsx`.
 For an odometer reading or a cumulative-path graph vertex, one uniform leg with an

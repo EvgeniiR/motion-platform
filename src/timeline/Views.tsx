@@ -22,6 +22,7 @@ import { readingScale, pausedReading, quantityReading } from './readings'
 import { chartScale } from './chart'
 import { ringLevels, ringCrossing } from './ringLevels'
 import { displayQuantityUnit, displayUnit, sceneUnits } from '../domain/units'
+import { velocityReadings, velocitySceneUnits } from '../domain/velocityScene'
 import { classroomIncrement, clampTime, fractionSteps, fromSlider, rulerTicks } from './transport'
 import type { Direction, TimeInput } from './transport'
 import './views.css'
@@ -33,6 +34,7 @@ export interface Observation {
   actorId?: string
   value: string
   unit: string
+  sourceUnit: string
 }
 type Metric = Observation['quantity']
 export interface ObservationComparison {
@@ -64,14 +66,20 @@ interface Props {
 }
 interface Series { id: string; label: string; color: string; index: number; dash?: string }
 const dashStyles = [undefined, '8 4', '2 4', '12 4 2 4']
-function availableMetrics(lesson:Lesson, measured:boolean):Metric[] {
+type VelocityUnits = ReturnType<typeof velocitySceneUnits>
+type VelocityReadings = ReturnType<typeof velocityReadings>
+type SeriesValue = (frame:Frame, metric:Metric, series:Series) => Rational
+function availableMetrics(lesson:Lesson, measured:boolean, velocity:VelocityUnits):Metric[] {
+  if (velocity) return measured ? ['position','distance','rate'] : ['position']
   const scene = lesson.scene
   const choices:Metric[] = scene.independentStocks ? ['position'] : isAccumulation(scene.environment) ? ['stock'] : ['position','distance']
   if (scene.actors.some(actor => isMeasuredTrain(scene.environment, actor))) choices.push('leftEnd')
   if (measured) choices.push('rate')
   return choices
 }
-function metricLabel(metric: Metric, lesson: Lesson, relative: boolean): string {
+function metricLabel(metric: Metric, lesson: Lesson, relative: boolean, velocity?:VelocityUnits): string {
+  if (velocity && metric === 'position') return tr('Скорость', 'Velocity')
+  if (velocity && metric === 'rate') return tr('Ускорение', 'Acceleration')
   if (relative) {
     if (metric === 'rate') return tr('Относительная скорость со знаком', 'Signed relative velocity')
     if (metric === 'distance') return tr('Путь в подвижной системе отсчёта', 'Distance traveled in the moving frame')
@@ -91,7 +99,8 @@ function seriesValue(frame: Frame, metric: Metric, series: Series): Rational {
   // leftEnd series contain only compiled, measured trains.
   return frame.actors[series.index][metric]!
 }
-function metricSourceUnit(metric: Metric, lesson: Lesson): string {
+function metricSourceUnit(metric: Metric, lesson: Lesson, velocity:VelocityUnits): string {
+  if (velocity && metric === 'distance') return velocity.distance
   const units = sceneUnits(lesson.scene)
   return metric === 'rate' ? units.rate : units.quantity
 }
@@ -113,10 +122,10 @@ function useViewWidth() {
 interface PointGiven { id: string; seriesId: string; time: Rational; value: Rational; vertex?: boolean }
 interface GivenLine {id:string; series:Series; start:Rational; end:Rational; from:Rational; to:Rational}
 
-function graphFacts(lesson:Lesson, metric:Metric, series:Series[], duration:Rational) {
+function graphFacts(lesson:Lesson, metric:Metric, series:Series[], duration:Rational, velocity:VelocityUnits) {
   const vertices = new Map<string,PointGiven>()
   const lines:GivenLine[] = []
-  if (metric === 'position' || metric === 'distance') {
+  if (metric === 'position' || metric === 'distance' && !velocity) {
     for (const item of series) for (const {stageId, minutes, graph} of declaredGraphSegments(lesson,item.id,metric)) {
       const start = q(minutes), end = q(graph.endMinutes), from = q(graph.from), to = q(graph.to)
       for (const [time,value] of [[start,from],[end,to]]) {
@@ -215,16 +224,19 @@ interface DataProps {
   onSeek: Props['onSeek']
   points: PointGiven[]
   onSelect: (id: string) => void
+  valueAt: SeriesValue
 }
-function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSelect, showMeasurements, playing, lines, unit, marks, distances, reference}: DataProps & {reference?:Series; distances:Rational[]; marks:ReferenceMarks; unit:string; onStep:Props['onStep']; showMeasurements: boolean; playing:boolean; lines:GivenLine[]}) {
+function Chart({simulation, valueAt, velocity, metric, series, frame, onSeek, onStep, points, onSelect, showMeasurements, playing, lines, unit, marks, distances, reference}: DataProps & {reference?:Series; distances:Rational[]; marks:ReferenceMarks; unit:string; onStep:Props['onStep']; showMeasurements: boolean; playing:boolean; lines:GivenLine[]; velocity?:VelocityReadings}) {
   const timeScale = useMemo(() => readingScale(simulation.duration), [simulation.duration])
   const {wrapper, width} = useViewWidth()
   const ringKeyId = useId()
   const labelScale = useDisplayLabelScale()
   const top = 50 * labelScale, bottom = top + 126*(reference ? labelScale : 1), height = bottom + 49 * labelScale
-  const knotFrames = useMemo(() => showMeasurements ? simulation.knots.map(time => simulation.stateAt(time)) : [], [simulation, showMeasurements])
+  const distanceCurve = metric === 'distance' && velocity
+  const knots = distanceCurve ? distanceCurve.distanceKnots : simulation.knots
+  const knotFrames = useMemo(() => showMeasurements ? knots.map(time => simulation.stateAt(time)) : [], [simulation, knots, showMeasurements])
   const plot = useMemo<PlotData>(() => {
-    const values = knotFrames.length ? series.map(item => knotFrames.map(sample => seriesValue(sample, metric, item))) : []
+    const values = knotFrames.length ? series.map(item => knotFrames.map(sample => valueAt(sample, metric, item))) : []
     const scale = chartScale([...values.flat(), ...points.map(point => point.value), ...lines.flatMap(l => [l.from,l.to]), ...marks.map(mark => mark.value), ...distances])
     const levels = reference && ringLevels(simulation.extent, scale.min, scale.max, Math.floor((bottom-top)/(22*labelScale)))
     const ticks = levels ? [...scale.ticks, ...levels.values] : scale.ticks
@@ -233,16 +245,22 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
     const x = (time: Rational) => left + time.div(simulation.duration).toNumber() * (right - left)
     const span = scale.max.sub(scale.min)
     const y = (value: Rational) => bottom - value.sub(scale.min).div(span).toNumber() * (bottom - top)
-    const xs = simulation.knots.map(x)
-    const strokePaths = values.map(line => line.map((v,i) => {
-      if (i === 0 || simulation.graphBreaks?.has(simulation.knots[i].toString())) return 'M ' + xs[i] + ' ' + y(v)
+    const xs = knots.map(x)
+    const midpoints = distanceCurve ? knots.slice(1).map((time,i) => simulation.stateAt(knots[i].add(time).div(2))) : []
+    const strokePaths = values.map((line,j) => line.map((v,i) => {
+      if (i === 0 || simulation.graphBreaks?.has(knots[i].toString())) return 'M ' + xs[i] + ' ' + y(v)
       if (metric === 'rate') return 'H ' + xs[i] + ' V ' + y(v)
+      if (distanceCurve) {
+        const midpoint = midpoints[i-1]
+        const control = valueAt(midpoint,metric,series[j]).mul(2).sub(line[i-1].add(v).div(2))
+        return 'Q ' + x(midpoint.time) + ' ' + y(control) + ' ' + xs[i] + ' ' + y(v)
+      }
       return 'L ' + xs[i] + ' ' + y(v)
     }).join(' '))
     const divisions = Math.max(2, Math.min(5, Math.floor((right - left) / (57 * labelScale))))
     const xTicks = rulerTicks({start: q(0), end: simulation.duration}, divisions)
     return {strokePaths, x, y, left, right, top, bottom, labelScale, yTicks: scale.ticks, xTicks, levels}
-  }, [width, series, metric, knotFrames, simulation, points, lines, marks, distances, reference, labelScale, top, bottom])
+  }, [width, series, metric, knotFrames, simulation, knots, valueAt, distanceCurve, points, lines, marks, distances, reference, labelScale, top, bottom])
   function scrub(event: PointerEvent<SVGSVGElement>) {
     const bounds = event.currentTarget.getBoundingClientRect()
     const local = (event.clientX - bounds.left) / bounds.width * width
@@ -314,7 +332,7 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
         <text x={tagX+tagWidth/2} y={tagBottom-9.5*labelScale} textAnchor="middle" dominantBaseline="central">{cursorLabel}</text>
       </g>
       <line x1={cursor} x2={cursor} y1={top} y2={bottom + 2} className="mv-cursor" pointerEvents="none" />
-      {showMeasurements && (metric !== 'stock' || frame.stock) && series.map(item => <circle key={item.id} cx={cursor} cy={plot.y(seriesValue(frame,metric,item))}
+      {showMeasurements && (metric !== 'stock' || frame.stock) && series.map(item => <circle key={item.id} cx={cursor} cy={plot.y(valueAt(frame,metric,item))}
         r={4 * labelScale} fill={item.color} stroke="var(--surface)" strokeWidth="1.5" pointerEvents="none" />)}
     </svg>
     {reference && plot.levels && <p className="mv-ring-key" id={ringKeyId}><i aria-hidden="true" style={{borderColor:reference.color}}/>
@@ -331,13 +349,13 @@ function WrappedReading({value, extent, unit}: {value:Rational; extent:Rational;
   return <small className="mv-ring-reading">{tr('На круге', 'On the circuit')} {unit ? quantityReading(wrapped, unit, exact) : exact(wrapped)}</small>
 }
 
-const TimeRow = memo(function TimeRow({sample, series, metric, onSeek, onSelect, points, current, circumference}:
+const TimeRow = memo(function TimeRow({sample, valueAt, series, metric, onSeek, onSelect, points, current, circumference}:
   Omit<DataProps,'frame'|'simulation'> & {sample: Frame; current: boolean; circumference?:Rational}) {
   const minute = exact(sample.time)
   return <tr data-time={sample.time.toString()} aria-current={current ? 'time' : undefined} onClick={() => onSeek(sample.time)}>
     <th scope="row"><button type="button" aria-label={tr('Перейти к моменту ', 'Go to ') + minute + tr(' мин', ' min')}>{minute}</button></th>
     {series.map(item => {
-      const reading = metric === 'stock' ? sample.stock : seriesValue(sample,metric,item)
+      const reading = metric === 'stock' ? sample.stock : valueAt(sample,metric,item)
       const givens = points.filter(point => point.seriesId === item.id && point.time.cmp(sample.time) === 0)
       return <td key={item.id} data-series={item.id} data-quantity={metric} title={reading?.toString()} onClick={() => onSelect(item.id)}>
         {reading ? exact(reading) : givens.length ? undefined : tr('Недостаточно данных', 'Insufficient data')}
@@ -348,7 +366,7 @@ const TimeRow = memo(function TimeRow({sample, series, metric, onSeek, onSelect,
   </tr>
 })
 
-function ReadingsTable({simulation, frame, series, metric, unit, onSeek, onSelect, points, playing, circumference, totalThrough}: DataProps & {totalThrough?:Rational; circumference?:Rational; unit: string; playing: boolean}) {
+function ReadingsTable({simulation, valueAt, frame, series, metric, unit, onSeek, onSelect, points, playing, circumference, totalThrough}: DataProps & {totalThrough?:Rational; circumference?:Rational; unit: string; playing: boolean}) {
   const [pinned, setPinned] = useState<string[]>([])
   const samples = useMemo(() => {
     const times = Array.from({length: 5}, (_, i) => simulation.duration.mul(i).div(4))
@@ -362,7 +380,7 @@ function ReadingsTable({simulation, frame, series, metric, unit, onSeek, onSelec
     <ScrollableTable className="mv-table-scroll" label={tr('Измерения по времени', 'Measurements over time')}><table className="mv-table"><caption className="mv-sr">{tr('Таблица наблюдений', 'Observation table')}</caption>
       <thead><tr><th scope="col">{tr('Время, мин', 'Time, min')}</th>{series.map(item => <th key={item.id} scope="col"><i style={{background:item.color}} />{item.label}, {unit}</th>)}</tr></thead>
       <tbody>{rows.map(sample => <TimeRow key={sample === frame ? 'current' : sample.time.toString()} sample={sample}
-        series={series} metric={metric} onSeek={onSeek} onSelect={onSelect} points={points}
+        series={series} metric={metric} valueAt={valueAt} onSeek={onSeek} onSelect={onSelect} points={points}
         circumference={circumference} current={sample.time.cmp(frame.time) === 0} />)}</tbody>
     </table></ScrollableTable>
     <button className="mv-action" type="button" disabled={tableHasTime} onClick={() => setPinned(list => [...list, frame.time.toString()])}>{tr('Добавить строку для этого момента', 'Add a row for this time')}</button>
@@ -384,7 +402,7 @@ function GivenTable({points, series, frame, unit, onSeek, onSelect}:
   </table></ScrollableTable>
 }
 
-function compareObservation({snapshot, basis, run}:ObservationComparison, {lesson, simulation, referenceActorId, stated, totalThrough, showMeasurements}:Props) {
+function compareObservation({snapshot, basis, run}:ObservationComparison, {lesson, simulation, referenceActorId, stated, totalThrough, showMeasurements}:Props, velocity:VelocityUnits) {
   const at = q(snapshot.time)
   const actor = lesson.scene.actors.find(actor => actor.id === snapshot.actorId)
   if (snapshot.actorId && !actor) return {reason:tr('Участника больше нет в сцене.', 'This participant is no longer in the scene.')}
@@ -396,7 +414,7 @@ function compareObservation({snapshot, basis, run}:ObservationComparison, {lesso
   if (at.cmp(simulation.duration) > 0) return {reason:tr('Этот момент за пределами текущего опыта.', 'This time is outside the current experiment.')}
   const metric = snapshot.metric
   if (basis === 'inconsistent') return {reason:tr('В текущем условии есть противоречие.', 'The current givens contradict each other.')}
-  if (!availableMetrics(lesson,true).includes(metric) || metric === 'leftEnd' && !isMeasuredTrain(lesson.scene.environment, actor)) {
+  if (!availableMetrics(lesson,true,velocity).includes(metric) || metric === 'leftEnd' && !isMeasuredTrain(lesson.scene.environment, actor)) {
     return {reason:tr('Для этого участника такая величина больше недоступна.', 'This quantity is no longer available for the selected participant.')}
   }
   if (basis === 'relative' && snapshot.basis === basis && showMeasurements === false)
@@ -404,12 +422,15 @@ function compareObservation({snapshot, basis, run}:ObservationComparison, {lesso
   const provenTotal = metric === 'stock' && snapshot.basis === 'absolute' && totalThrough && at.cmp(totalThrough) <= 0
   if (basis === snapshot.basis || provenTotal) {
     const frame = simulation.stateAt(at)
-    const value = metric === 'stock' ? frame.stock : frame.actors.find(item => item.id === snapshot.actorId)?.[metric]
+    const index = frame.actors.findIndex(item => item.id === snapshot.actorId)
+    const value = velocity && index >= 0 && (metric === 'distance' || metric === 'rate')
+      ? velocityReadings(velocity,simulation).read(frame,index,metric)
+      : metric === 'stock' ? frame.stock : frame.actors[index]?.[metric]
     if (value) return {value, measured:true}
     return {reason:tr('Для этого участника такая величина больше недоступна.', 'This quantity is no longer available for the selected participant.')}
   }
   // An unresolved scene may still give this one reading explicitly.
-  if (snapshot.basis === 'absolute' && metric !== 'rate') {
+  if (snapshot.basis === 'absolute' && metric !== 'rate' && !(velocity && metric === 'distance')) {
     const given = [...(lesson.observations ?? []), ...(stated?.points ?? [])].find(point => point.quantity.kind === metric &&
       (point.quantity.kind === 'stock' || point.quantity.actorId === snapshot.actorId) && q(point.minutes).cmp(at) === 0)
     if (given) return {value:q(given.value), measured:false}
@@ -435,9 +456,10 @@ export default function Views(props: Props) {
 function ComparisonView(props:Props & {comparison:ObservationComparison}) {
   const {comparison, lesson, frame, simulation, referenceActorId, stated, mode, totalThrough} = props
   const {snapshot, stepNumber, back} = comparison
-  const outcome = useMemo(() => compareObservation(comparison,props),
-    [comparison,lesson,simulation,referenceActorId,stated,totalThrough,props.showMeasurements])
-  const unit = displayUnit(metricSourceUnit(snapshot.metric,lesson))
+  const velocity = useMemo(() => velocitySceneUnits(lesson.scene),[lesson.scene])
+  const outcome = useMemo(() => compareObservation(comparison,props,velocity),
+    [comparison,lesson,simulation,referenceActorId,stated,totalThrough,velocity,props.showMeasurements])
+  const unit = displayUnit(metricSourceUnit(snapshot.metric,lesson,velocity))
   const actor = lesson.scene.actors.find(actor => actor.id === snapshot.actorId)
   const target = actor?.name ?? snapshot.actorName
   const at = exact(q(snapshot.time)) + tr(' мин', ' min')
@@ -445,7 +467,7 @@ function ComparisonView(props:Props & {comparison:ObservationComparison}) {
     ? outcome.value.cmp(snapshot.value) !== 0 : undefined
   return <section className="mv-review" aria-label={tr('Сверка наблюдения', 'Compare observation')}>
     <header><div><h3 tabIndex={-1}>{tr('Наблюдение из шага', 'Observation from step')} {stepNumber}</h3>
-      <p>{[target,metricLabel(snapshot.metric,lesson,snapshot.basis === 'relative'),at].filter(Boolean).join(' · ')}</p></div>
+      <p>{[target,metricLabel(snapshot.metric,lesson,snapshot.basis === 'relative',velocity),at].filter(Boolean).join(' · ')}</p></div>
       <button type="button" className="mv-action" onClick={back}>{tr('К шагу', 'Back to step')} {stepNumber}</button></header>
     <div className="mv-comparison-amounts">
       <div><span>{tr('Записанное значение', 'Recorded value')}</span><strong>{quantityReading(q(snapshot.value), snapshot.unit, exact)}</strong></div>
@@ -469,21 +491,30 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   const initialMetric: Metric = lesson.scene.independentStocks ? 'position' : hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
   const [selectedMetric, setMetric] = useState<Metric>(initialMetric)
   const [selectedId, setSelectedId] = useState<string>()
-  const metrics = availableMetrics(lesson,showMeasurements && !totalThrough)
+  const velocityUnits = useMemo(() => velocitySceneUnits(lesson.scene), [lesson.scene])
+  const velocity = useMemo(() => velocityUnits && velocityReadings(velocityUnits,simulation), [velocityUnits,simulation])
+  const valueAt = useMemo<SeriesValue>(() => velocity ? (sample,quantity,item) => quantity === 'distance' || quantity === 'rate'
+    ? velocity.read(sample,item.index,quantity)
+    : seriesValue(sample,quantity,item) : seriesValue, [velocity])
+  const metrics = availableMetrics(lesson,showMeasurements && !totalThrough,velocityUnits)
   const focus = comparison?.snapshot
   const metric = focus?.metric ?? (metrics.includes(selectedMetric) ? selectedMetric : initialMetric)
   const series = useMemo<Series[]>(() => metric === 'stock' ? [{
     id: 'stock', label: lesson.scene.environment === 'tank' ? tr('В баке', 'In the tank') : tr('Выполнено вместе', 'Work completed together'), index: -1, color: 'var(--teal)',
   }] : lesson.scene.actors.flatMap((actor, index) => {
     if (focus && actor.id !== focus.actorId || metric === 'leftEnd' && !isMeasuredTrain(lesson.scene.environment, actor)) return []
-    return [{id: actor.id, label: actor.name, color: seriesColor(actor.color), index, dash: dashStyles[index % dashStyles.length]}]
-  }), [lesson.scene.actors, lesson.scene.environment, metric, focus])
+    const label = velocityUnits && metric !== 'position'
+      ? [lesson.scene.actors.length > 1 ? actor.name : '', metricLabel(metric,lesson,false,velocityUnits)].filter(Boolean).join(' · ')
+      : actor.name
+    return [{id: actor.id, label, color: seriesColor(actor.color), index, dash: dashStyles[index % dashStyles.length]}]
+  }), [lesson.scene.actors, lesson.scene.environment, lesson, velocityUnits, metric, focus])
   const reference = metric === 'position' && showMeasurements && lesson.scene.environment === 'ring'
     ? series.find(item => item.id === referenceActorId) : undefined
   const marks = metric === 'position' || metric === 'leftEnd' ? stated?.marks ?? noMarks : noMarks
-  const facts = useMemo(() => graphFacts(lesson,metric,series,simulation.duration),[lesson,metric,series,simulation.duration])
-  const isolated = useMemo(() => pointsForMetric([...(lesson.observations ?? []), ...(stated?.points ?? [])], metric, series, simulation.duration),
-    [lesson.observations, stated, metric, series, simulation.duration])
+  const facts = useMemo(() => graphFacts(lesson,metric,series,simulation.duration,velocityUnits),
+    [lesson,metric,series,simulation.duration,velocityUnits])
+  const isolated = useMemo(() => pointsForMetric(velocityUnits && metric === 'distance' ? [] : [...(lesson.observations ?? []), ...(stated?.points ?? [])],
+    metric,series,simulation.duration), [lesson.observations,stated,metric,series,simulation.duration,velocityUnits])
   const points = useMemo(() => [...facts.vertices,...isolated],[facts,isolated])
   const selected = series.find(s => s.id === selectedId) ?? series[0]
   const actorEvents = useMemo(() => simulation.events.filter(event => event.actorId === selected?.id).reverse(), [simulation,selected])
@@ -495,39 +526,40 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   const liveScale = useMemo(() => {
     if (!selected || !showMeasurements) return readingScale(q(1))
     const span = simulation.knots.reduce((largest, time) => {
-      const value = seriesValue(simulation.stateAt(time), metric, selected).abs()
+      const value = valueAt(simulation.stateAt(time), metric, selected).abs()
       return largest.cmp(value) > 0 ? largest : value
     }, q(0))
     return readingScale(span)
-  }, [simulation, metric, selected, showMeasurements])
+  }, [simulation, metric, selected, showMeasurements, valueAt])
   const currentMeasured = showMeasurements && (metric !== 'stock' || frame.stock !== undefined)
-  const sourceUnit = metricSourceUnit(metric, lesson)
+  const sourceUnit = metricSourceUnit(metric, lesson, velocityUnits)
   const unit = displayQuantityUnit(sourceUnit)
-  const canPredict = mode === 'graph' && onPredict && selected && metric !== 'rate'
+  const isStoredQuantity = metric !== 'rate' && !(velocityUnits && metric === 'distance')
+  const canPredict = mode === 'graph' && onPredict && selected && isStoredQuantity
   function predict() {
-    if (!onPredict || !selected || metric === 'rate') return
+    if (!onPredict || !selected || !isStoredQuantity) return
     onPredict({
       quantity: metric === 'stock' ? {kind:'stock'} : {kind:metric,actorId:selected.id},
-      yAxis:{label:withAppLocale('ru', () => metricLabel(metric, lesson, false)), unit:displayUnit(sourceUnit,'ru')},
+      yAxis:{label:withAppLocale('ru', () => metricLabel(metric, lesson, false, velocityUnits)), unit:displayUnit(sourceUnit,'ru')},
       duration:lesson.scene.duration,
       statedValues:points.filter(point => point.seriesId === selected.id).map(point => point.value.toString()),
     })
   }
   const inLesson = frame.time.cmp(lesson.scene.duration) <= 0
-  const seed: Omit<GivenObservation,'id'> | undefined = selected && metric !== 'rate' && inLesson ? {
+  const seed: Omit<GivenObservation,'id'> | undefined = selected && isStoredQuantity && inLesson ? {
     quantity: metric === 'stock' ? {kind: 'stock'} : {kind: metric, actorId: selected.id},
-    minutes: frame.time.toString(), value: currentMeasured && seedMeasurements ? seriesValue(frame, metric, selected).toString() : '',
+    minutes: frame.time.toString(), value: currentMeasured && seedMeasurements ? valueAt(frame, metric, selected).toString() : '',
   } : undefined
   function record() {
     if (!currentMeasured || !selected || !onRecord) return
-    const value = seriesValue(frame, metric, selected)
+    const value = valueAt(frame, metric, selected)
     onRecord({view:mode, time: frame.time.toString(), quantity: metric, actorId: metric === 'stock' ? undefined : selected.id,
-      value:value.toString(), unit:displayQuantityUnit(sourceUnit, value)})
+      value:value.toString(), sourceUnit, unit:displayQuantityUnit(sourceUnit, value)})
   }
   return <section className="mv-view" aria-label={mode === 'graph' ? tr('График', 'Graph') : tr('Таблица', 'Table')}>
     <div className="mv-heading" ref={heading.wrapper}><label className="mv-metric"><select aria-label={tr('Измеряемая величина', 'Measured quantity')} disabled={!!focus} value={metric} onChange={e => setMetric(e.target.value as Metric)}>
       {(focus ? [metric] : metrics).map(value => {
-        const name = metricLabel(value, lesson, !!referenceActorId)
+        const name = metricLabel(value, lesson, !!referenceActorId, velocityUnits)
         // The heading directly above already names the co-moving reference.
         const short = compactFrame && value === 'position'
         return <option key={value} value={value} aria-label={short ? name : undefined}>{short ? tr('Развёрнутая координата', 'Unwrapped position') : name}</option>
@@ -541,9 +573,9 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
       <button type="button" className="mv-action" onClick={predict}>{tr('Нарисовать прогноз', 'Draw a prediction')}</button>
     </div>}</div>
     {!showMeasurements && !points.length && <p className="mv-empty">{tr('В условии нет значений этой величины, привязанных ко времени.', 'The problem gives no time and value pairs for this quantity.')}</p>}
-    {mode === 'graph' ? <Chart reference={reference} distances={metric === 'distance' ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
+    {mode === 'graph' ? <Chart valueAt={valueAt} velocity={velocity} reference={reference} distances={metric === 'distance' && !velocityUnits ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
       : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />
-      : <ReadingsTable totalThrough={totalThrough} circumference={reference ? simulation.extent : undefined} playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
+      : <ReadingsTable valueAt={valueAt} totalThrough={totalThrough} circumference={reference ? simulation.extent : undefined} playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
     {mode === 'graph' && showMeasurements && !!simulation.graphBreaks?.size && <p className="mv-empty">{tr('На графике показаны отдельные циклы. Для любого выбранного момента значение рассчитывается точно.', 'The graph shows selected cycles. Readings are calculated exactly at any selected time.')}</p>}
     {points.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>{tr('━ Модель', '━ Model')}</span>}{facts.lines.length > 0 && <span>{tr('○ Ломаная из условия', '○ Graph from the problem')}</span>}{isolated.length > 0 && <span>{tr('◇ Дано', '◇ Given')}</span>}</div>}
     {(marks.length > 0 || !!stated?.eventNotes.length) && <aside className="mv-source-facts" aria-label={tr('Отметки и события из условия', 'Landmarks and events in the problem')}>
@@ -553,7 +585,7 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
     {showMeasurements && !currentMeasured && <p className="mv-empty">{tr('Для этого момента нет расчёта общей работы.', 'Total work cannot be calculated at this time.')}</p>}
     {currentMeasured && <div className="mv-legend" aria-label={tr('Измерения в выбранный момент', 'Readings at the selected time')}>
       {series.map(item => {
-        const value = seriesValue(frame, metric, item)
+        const value = valueAt(frame, metric, item)
         return <button type="button" key={item.id} className="mv-reading" aria-pressed={item.id === selected?.id}
           onClick={() => setSelectedId(item.id)} data-series={item.id} data-quantity={metric}
           title={playing ? item.label : item.label + ' · ' + quantityReading(value, sourceUnit, exact)}>
@@ -567,10 +599,10 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
       })}
       {onRecord && selected && <button type="button" className="mv-action mv-record" onClick={record}>{tr('Записать наблюдение', 'Record observation')}</button>}
     </div>}
-    {onEditGraph && !lesson.scene.repeatRoute && selected && (metric === 'position' || metric === 'distance') && <div className="mv-author-graph">
+    {onEditGraph && !lesson.scene.repeatRoute && selected && (metric === 'position' || metric === 'distance' && !velocityUnits) && <div className="mv-author-graph">
       {stageOrdinal !== undefined && stageOrdinal >= 0 && <span>{selected.label} {tr('· этап', '· stage')} {stageOrdinal+1}</span>}
       <button type="button" className="mv-action" onClick={() => onEditGraph({actorId:selected.id,quantity:metric,stageId:active?.stageId})}>{tr('Задать ломаной', 'Define motion by graph')}</button>
     </div>}
-    {onObservationsChange && metric !== 'rate' && <ObservationEditor lesson={lesson} mode={mode} seed={seed} onChange={onObservationsChange} />}
+    {onObservationsChange && isStoredQuantity && <ObservationEditor lesson={lesson} mode={mode} seed={seed} onChange={onObservationsChange} />}
   </section>
 }

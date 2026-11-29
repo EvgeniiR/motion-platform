@@ -25,6 +25,12 @@ export function graphAxes(vertices: readonly GraphVertex[], width: number, scale
 }
 export type Axes = ReturnType<typeof graphAxes>
 
+export function speedProfileTicks(axis:Axes,labelScale:number) {
+  const hours = [0,60,120,180,240,300].map(q).filter(t => t.cmp(axis.time.max) <= 0)
+  if (axis.x(q(60)) - axis.x(q(0)) < 30 * labelScale) return hours.filter((_,i) => i % 2 === 0 || i === hours.length-1)
+  return [...hours,...axis.time.ticks.filter(t => t.cmp(300) > 0 && axis.x(t) - axis.x(q(300)) >= 30 * labelScale)]
+}
+
 export function usePlotSize(measureHeight = false) {
   const wrapper = useRef<HTMLDivElement>(null)
   const [size,setSize] = useState({width:550,height:0})

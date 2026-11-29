@@ -9,6 +9,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isAccumulation, isCyclic, type Environment, type Lesson } from '../domain/model';
 import type { Frame, Simulation } from '../domain/simulation';
 import { displayUnit, sceneUnits } from '../domain/units';
+import { velocitySceneUnits } from '../domain/velocityScene';
+import { q } from '../domain/rational';
 import { RoundReadings } from './RoundReadings';
 import type { RingDeparture } from './projection';
 import { CyclicPlate } from './CyclicPlate';
@@ -45,9 +47,42 @@ interface SceneViewProps {
 
 export default function SceneView(props: SceneViewProps) {
   const {scene} = props.lesson
+  const velocity = useMemo(() => velocitySceneUnits(scene), [scene])
+  if (velocity) return <VelocityScale {...props} unit={velocity.speed}/>
   if (scene.actors.some(actor => actor.current !== undefined || actor.trialId !== undefined) && !props.landmarkEdit)
     return <RouteExperiments key={props.trialActorId} {...props}/>
   return <SceneDisplay {...props}/>
+}
+
+function VelocityScale({lesson, frame, simulation, givens, playing, unit, onSelectActor}: SceneViewProps & {unit:string}) {
+  const caption = tr('Скорость', 'Velocity') + ', ' + displayUnit(unit)
+  const measured = !givens
+  const scale = useMemo(() => {
+    let min = q(0), max = simulation.extent
+    if (measured) for (const time of simulation.knots) {
+      for (const {position} of simulation.stateAt(time).actors) {
+        if (position.cmp(min) < 0) min = position
+        if (position.cmp(max) > 0) max = position
+      }
+    }
+    return {min,max}
+  }, [simulation,measured])
+  return <div className="mp-velocity-scene" data-testid="scene-view" aria-label={caption}>
+    <h3>{caption}</h3>
+    <ul>{lesson.scene.actors.map((actor,i) => {
+      const speed = frame.actors[i].position
+      const given = givens?.actor(actor.id,frame.time)
+      const value = givens ? given?.position ?? '—' : quantityReading(speed,unit,playing ? undefined : exact)
+      return <li key={actor.id}>
+        {onSelectActor ? <button type="button" className="wb-text" onClick={() => onSelectActor(actor.id)}>{actor.name}</button> : <span>{actor.name}</span>}
+        <strong>{value}</strong>
+        {measured && <div className="mp-velocity-meter">
+          <span>{exact(scale.min)}</span><meter min={0} max={1} value={speed.sub(scale.min).div(scale.max.sub(scale.min)).toNumber()}
+            aria-label={actor.name} aria-valuetext={value} style={{color:seriesColor(actor.color)}}/><span>{exact(scale.max)}</span>
+        </div>}
+      </li>
+    })}</ul>
+  </div>
 }
 
 function RouteExperiments(props: SceneViewProps) {

@@ -8,6 +8,7 @@ import { conventionalClockStart } from '../domain/clock'
 import { isAccumulation, parameterDomain, parameterIds, type Actor, type GraphSegment, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { sameGivenQuantity, displayQuantityUnit, displayUnit, normalizeScalar, resolveQuantity, sceneUnits, unitConversion } from '../domain/units'
+import { velocitySceneUnits } from '../domain/velocityScene'
 
 export type StatementReference =
   | { kind: 'parameter'; paramId: string; field: 'value'; absolute?: true }
@@ -400,7 +401,10 @@ function graphRunText(lesson:Lesson, actor:Actor, first:number, untilStageId:str
   const point = (minutes:string,value:string) => '(' + renderNumber(q(minutes)) + ' ' + displayUnit('min') + ', ' +
     renderNumber(q(value)) + ' ' + displayUnit(lesson.scene.unit) + ')'
   const points = [point(start.start.minutes,start.graph.from), ...stages.map(s => point(s.graph.endMinutes,s.graph.to))]
-  const axis = start.graph.quantity === 'position' ? tr('координаты x(t)', 'position x(t)') : tr('пути s(t)', 'distance travelled s(t)')
+  const velocity = velocitySceneUnits(lesson.scene)
+  const axis = start.graph.quantity === 'position'
+    ? velocity ? tr('скорости v(t)', 'velocity v(t)') : tr('координаты x(t)', 'position x(t)')
+    : velocity ? tr('суммарного изменения скорости', 'total variation in velocity') : tr('пути s(t)', 'distance travelled s(t)')
   const frame = ['river','lake'].includes(lesson.scene.environment) ? tr(' относительно берега', ' relative to the bank') : ''
   const who = appLocale() === 'ru' && actor.glyph === 'cyclist' && actor.name === 'Велосипедист'
     ? 'велосипедиста' : eventActorName(actor, lesson)
@@ -408,8 +412,8 @@ function graphRunText(lesson:Lesson, actor:Actor, first:number, untilStageId:str
     'The graph of {{0}} for {{1}}{{2}} passes through {{3}} and {{4}}. Consecutive points are joined by straight lines.',
     axis, who, frame, points.slice(0,-1).join(', '), points.at(-1)!)
   const directions = stages.flatMap(({start,graph}) => graph.direction === undefined ? [] : [
-    tr('С {{0}} до {{1}} мин координата {{2}}.', 'From {{0}} to {{1}} min, the coordinate {{2}}.',
-      renderNumber(q(start.minutes)), renderNumber(q(graph.endMinutes)),
+    tr('С {{0}} до {{1}} мин {{2}} {{3}}.', 'From {{0}} to {{1}} min, {{2}} {{3}}.',
+      renderNumber(q(start.minutes)), renderNumber(q(graph.endMinutes)), velocity ? tr('скорость', 'velocity') : tr('координата', 'the coordinate'),
       graph.direction > 0 ? tr('возрастает', 'increases') : tr('убывает', 'decreases')),
   ])
   return resolved([text,...directions].join(' '))
@@ -567,13 +571,16 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: 
         if (!stage.graph || stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string') return missing()
         const g = stage.graph
         const unit = displayUnit(lesson.scene.unit)
-        const symbol = g.quantity === 'position' ? 'x(t)' : 's(t)'
-        const axis = g.quantity === 'position' ? tr('координата', 'position') : tr('накопленный путь', 'total distance travelled')
+        const velocity = velocitySceneUnits(lesson.scene)
+        const symbol = g.quantity === 'position' ? velocity ? 'v(t)' : 'x(t)' : 's(t)'
+        const axis = g.quantity === 'position'
+          ? velocity ? tr('скорость', 'velocity') : tr('координата', 'position')
+          : velocity ? tr('суммарное изменение скорости', 'total variation in velocity') : tr('накопленный путь', 'total distance travelled')
         const frame = lesson.scene.environment === 'river' || lesson.scene.environment === 'lake' ? tr(' относительно берега', ' relative to the bank') : ''
         const point = (minutes: string, value: string) => '(' + renderNumber(q(minutes)) + ' ' + displayUnit('min') + ', ' + renderNumber(q(value)) + ' ' + unit + ')'
         const direction = g.direction === undefined ? '' : g.direction > 0
-          ? tr(' Направление движения — в сторону роста координаты.', ' The coordinate increases.')
-          : tr(' Направление движения — в сторону уменьшения координаты.', ' The coordinate decreases.')
+          ? velocity ? tr(' Скорость возрастает.', ' Velocity increases.') : tr(' Направление движения — в сторону роста координаты.', ' The coordinate increases.')
+          : velocity ? tr(' Скорость убывает.', ' Velocity decreases.') : tr(' Направление движения — в сторону уменьшения координаты.', ' The coordinate decreases.')
         return resolved(tr('График {{0}} участника «{{1}}» ({{2}}{{3}}) — отрезок с вершинами {{4}} и {{5}}.{{6}}',
           'The graph of {{0}} for {{1}} ({{2}}{{3}}) is a straight line segment from {{4}} to {{5}}.{{6}}',
           symbol, actor.name, axis, frame, point(stage.start.minutes, g.from), point(g.endMinutes, g.to), direction))

@@ -13,6 +13,7 @@ import { Contradiction, format, type CaseBinding, type Problem, project, type So
 import { scaledRouteAverage } from './scaledRouteAverage';
 import { symbolFor } from './notation';
 import { q } from '../domain/rational';
+import { velocitySceneUnits } from '../domain/velocityScene';
 import { provenCase } from './provenCase';
 import { encounterParameterEvidence } from './encounterParameter';
 import { commonEvidence } from './evidence';
@@ -169,6 +170,9 @@ export function solve(lesson: Lesson): Solution {
     validateExperimentInteractions(lesson);
     if (lesson.scene.repeatRoute) return solveRepeatRoute(lesson);
     if (lesson.workComparison) return solveWorkComparison(lesson);
+    if (velocitySceneUnits(lesson.scene) && !['speedProfile','parameter','custom'].includes(lesson.question.kind))
+      throw new Unproved(tr('Для этой сцены задайте вопрос о графике скорости или авторский вопрос.',
+        'Choose a speed graph question or write a custom question for this scene.'));
     const problem = project(lesson);
     if (problem.parameters.every(p => p.value !== undefined)) {
       const result = evaluate(problem);

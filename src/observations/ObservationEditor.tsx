@@ -7,6 +7,7 @@ import { isMeasuredTrain } from '../domain/train'
 import { isAccumulation, isCyclic, type Lesson, type Observation } from '../domain/model'
 import { q } from '../domain/rational'
 import { exact } from '../timeline/labels'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { displayUnit } from '../domain/units'
 import './observations.css'
 
@@ -29,7 +30,10 @@ function describeQuantity(quantity: Quantity, lesson: Lesson) {
     return lesson.scene.environment === 'tank' ? tr('Объём воды', 'Water volume') : tr('Выполненная работа', 'Work completed')
   }
   const actor = lesson.scene.actors.find(item => item.id === quantity.actorId)
-  const metric = lesson.scene.independentStocks && quantity.kind === 'position' ? (lesson.scene.environment === 'tank' ? tr('Объём воды в ёмкости', 'Volume in the tank') : tr('Выполненная часть заказа', 'Work completed on this job'))
+  const velocity = velocitySceneUnits(lesson.scene)
+  const metric = velocity && quantity.kind === 'position' ? tr('Скорость', 'Velocity')
+    : velocity && quantity.kind === 'distance' ? tr('Суммарное изменение скорости', 'Total variation in velocity')
+    : lesson.scene.independentStocks && quantity.kind === 'position' ? (lesson.scene.environment === 'tank' ? tr('Объём воды в ёмкости', 'Volume in the tank') : tr('Выполненная часть заказа', 'Work completed on this job'))
     : quantity.kind === 'leftEnd' ? tr('Левый конец поезда', 'Left end of the train')
     : quantity.kind === 'position' && isMeasuredTrain(lesson.scene.environment, actor) ? tr('Правый конец поезда', 'Right end of the train')
     : quantity.kind === 'distance' ? tr('Путь', 'Distance traveled')
@@ -38,6 +42,7 @@ function describeQuantity(quantity: Quantity, lesson: Lesson) {
 }
 
 function quantityOptions(lesson: Lesson): Quantity[] {
+  if (velocitySceneUnits(lesson.scene)) return lesson.scene.actors.map(actor => ({kind:'position',actorId:actor.id}))
   if (lesson.scene.independentStocks) return lesson.scene.actors.map(actor => ({kind:'position' as const,actorId:actor.id}))
   if (isAccumulation(lesson.scene.environment)) return [{ kind: 'stock' }]
   return lesson.scene.actors.flatMap(actor => {
