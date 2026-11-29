@@ -5,7 +5,7 @@ import { q, type Rational } from '../domain/rational'
 import { isMeasuredTrain } from '../domain/train'
 import { sceneUnits } from '../domain/units'
 import { continuousMatch } from './cyclic'
-import type { ProofMoment, RouteEvidence } from './evidence'
+import { separationMoment, type ParticipantPair, type ProofMoment, type RouteEvidence } from './evidence'
 import { Contradiction, format, label, type Linear, type Problem, reader, type Solution, type Step, unitName } from './facts'
 import { participant, type Interval, type Premises } from './intervals'
 
@@ -36,8 +36,9 @@ function append(rows: RouteEvidence['rows'], time: Rational, value: Rational, ca
   if (rows.at(-1)?.minutes !== minutes) rows.push({minutes, value:value.toString(), caption})
 }
 
-function evidence(problem: Problem, quantity: RouteEvidence['quantity'], name: string, target?: Rational): RouteEvidence {
+function evidence(problem: Problem, quantity: RouteEvidence['quantity'], name: string, target?: Rational, pair?: ParticipantPair): RouteEvidence {
   return {kind:'route', quantity, name, unit:unitName(problem.scene.unit), rows:[],
+    ...(pair && {participants:{firstId:pair.firstId, secondId:pair.secondId}}),
     ...(target === undefined ? {} : {target:target.toString()})}
 }
 
@@ -151,10 +152,10 @@ function separationAt(problem: Problem, proof: Premises, question: Separation): 
   const time = timeGiven(problem, question.minutes)
   const route = relativeRoute(problem, question)
   const unit = unitName(problem.scene.unit)
-  const figure = evidence(problem, route.quantity, route.name)
+  const figure = evidence(problem, route.quantity, route.name, undefined, question)
   const steps: Step[] = []
   let completeFigure = true
-  const moment = momentAt(time, 'Расстояние между участниками')
+  const caption = 'Расстояние между участниками'
   for (const interval of proof.intervals) {
     const {initial, rate, rateExpression} = route.line(interval)
     const end = interval.end && interval.end.cmp(time) < 0 ? interval.end : time
@@ -162,7 +163,7 @@ function separationAt(problem: Problem, proof: Premises, question: Separation): 
     const signed = initial.plus(rate.times(elapsed.div(proof.period)))
     if (!initial.terms.size && (!rate.terms.size || elapsed.cmp(0) === 0)) {
       append(figure.rows, interval.start, initial.constant.abs(), 'Начало этапа')
-      appendLeg(figure, interval.start, end, initial.constant, rate.constant.div(proof.period), end.cmp(time) === 0 ? moment.caption : 'Смена этапа')
+      appendLeg(figure, interval.start, end, initial.constant, rate.constant.div(proof.period), end.cmp(time) === 0 ? caption : 'Смена этапа')
     } else completeFigure = false
     const description = elapsed.cmp(0) === 0 ? 'В начале разность координат равна ' + label(initial, problem) + ' ' + unit + '.'
       : 'Разность скоростей равна ' + rateExpression + ' = ' + signedValue(rate, problem) + ' ' + unitName(sceneUnits(problem.scene).rate)
@@ -172,6 +173,7 @@ function separationAt(problem: Problem, proof: Premises, question: Separation): 
     if (end.cmp(time) !== 0) continue
     const value = signed.exact()
     step.body += ' Расстояние равно |' + format(value) + '| = ' + format(value.abs()) + ' ' + unit + '.'
+    const moment = separationMoment(time, caption, question, value)
     step.moment = moment
     return {status:'solved', answer:format(value.abs()) + ' ' + unit, steps, moment, ...(completeFigure && {evidence:figure})}
   }
@@ -187,7 +189,7 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
   const arrival = question.kind === 'arrival'
   const measure = format(target) + ' ' + unitName(problem.scene.unit)
   const event = arrival ? 'Прибытие' : 'Расстояние ' + measure
-  const figure = evidence(problem, route.quantity, route.name, target)
+  const figure = evidence(problem, route.quantity, route.name, target, arrival ? undefined : question)
   const steps: Step[] = []
   const levels = target.cmp(0) === 0 ? [q(0)] : [target.mul(-1), target]
   let count = 0
@@ -219,7 +221,7 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
       for (const {time, level} of contacts) {
         count++
         const caption = event + ' № ' + count
-        const moment = momentAt(time, caption, arrival ? question.markId : undefined)
+        const moment = arrival ? momentAt(time, caption, question.markId) : separationMoment(time, caption, question, level)
         appendLeg(figure, previous, time, previousOffset, perMinute, caption)
         const wait = time.sub(start)
         step.body += ' ' + caption + ' через ' + timeToLevelText(level, offset, speed)

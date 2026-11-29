@@ -1,6 +1,6 @@
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import type { Solution } from '../solver/solve'
-import type { PiecewiseEvidence, ProofMoment, ProofRow, ProofSeries, RouteEvidence, TrainEvidence } from '../solver/evidence'
+import { separationMoment, type PiecewiseEvidence, type ProofMoment, type ProofRow, type ProofSeries, type RouteEvidence, type TrainEvidence } from '../solver/evidence'
 import { q } from '../domain/rational'
 import { chartScale } from '../timeline/chart'
 import { compact, exact } from '../timeline/labels'
@@ -190,10 +190,14 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
   const last = rows[rows.length-1]
   const reading = n(last.minutes) + ' мин · ' + n(last.value) + ' ' + unit
   const knots: ProofRow[] = rows.map((row,i) => ({minutes:row.minutes,values:[row.value], reason:i === rows.length-1 ? 'answer' : i === 0 ? 'start' : 'stage'}))
+  function rowMoment(row: RouteEvidence['rows'][number]) {
+    return evidence.participants ? separationMoment(q(row.minutes), row.caption, evidence.participants, q(row.value))
+      : {minutes:row.minutes, caption:row.caption}
+  }
   function point(row:RouteEvidence['rows'][number]) {
     return onReplayProof || (onSeek && q(row.minutes).cmp(duration) <= 0)
       ? <button type="button" aria-label={'Показать на сцене · ' + n(row.minutes) + ' мин · ' + row.caption}
-        onClick={() => onReplayProof ? onReplayProof({minutes:row.minutes,caption:row.caption}) : onSeek?.(row.minutes)}>{n(row.minutes)}</button>
+        onClick={() => onReplayProof ? onReplayProof(rowMoment(row)) : onSeek?.(row.minutes)}>{n(row.minutes)}</button>
       : n(row.minutes)
   }
   return <div className={'cp-evidence-grid ' + (method === 'graph' ? 'ms-graph-method' : 'ms-table-method')}>
@@ -209,7 +213,7 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
           return onReplayProof || (onSeek && q(row.minutes).cmp(duration) <= 0) ?
             <button type="button" key={row.minutes} data-proof-knot={row.minutes}
               aria-label={'Показать на сцене · ' + n(row.minutes) + ' мин · ' + row.caption}
-              onClick={() => onReplayProof ? onReplayProof({minutes:row.minutes,caption:row.caption}) : onSeek?.(row.minutes)}>{content}</button> :
+              onClick={() => onReplayProof ? onReplayProof(rowMoment(row)) : onSeek?.(row.minutes)}>{content}</button> :
             <div key={row.minutes}>{content}</div>
         })}</div>
       </div>}

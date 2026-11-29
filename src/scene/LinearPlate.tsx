@@ -3,6 +3,7 @@ import { ActorMark } from './ActorMark';
 import { seriesColor } from './seriesColor';
 import type { ProofMoment } from '../solver/evidence';
 import { resolveQuantity } from '../domain/units';
+import { pausedReading } from '../timeline/readings';
 import { memo, useId, useMemo } from 'react';
 import { vesselStyle, type Actor, type Environment, type Lesson } from '../domain/model';
 import type { Rational } from '../domain/rational';
@@ -15,7 +16,7 @@ import foothills from './art/foothills.svg';
 
 import type { StatedReadings } from './statedReadings';
 
-export type LinearPlateProps = { givens?: StatedReadings; lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; proofMoment?: ProofMoment; onSelectActor?: (id: string) => void };
+export type LinearPlateProps = { playing?: boolean; givens?: StatedReadings; lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; proofMoment?: ProofMoment; onSelectActor?: (id: string) => void };
 type GroundProps = { environment: Environment; width: number; horizon: number; floor: number; schematic: boolean; lanes: number[]; bridge?: readonly [number,number] };
 
 const Ground = memo(function Ground({ environment, width, horizon, floor, schematic, lanes, bridge }: GroundProps) {
@@ -133,7 +134,18 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
   </g>;
 }
 
-export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, givens, onSelectActor, controls, proofMoment, authoredLesson = lesson }: LinearPlateProps & {controls?: LandmarkControls; authoredLesson?: Lesson}) {
+function proofGap(frame: Frame, cue?: ProofMoment) {
+  const pair = cue?.separation;
+  if (!pair || frame.time.cmp(cue.minutes) !== 0) return;
+  const a = frame.actors.find(actor => actor.id === pair.firstId)?.position;
+  const b = frame.actors.find(actor => actor.id === pair.secondId)?.position;
+  if (!a || !b) return;
+  const distance = a.sub(b).abs();
+  if (distance.cmp(0) === 0 || distance.cmp(pair.distance) !== 0) return;
+  return {a,b,distance};
+}
+
+export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, givens, playing, onSelectActor, controls, proofMoment, authoredLesson = lesson }: LinearPlateProps & {controls?: LandmarkControls; authoredLesson?: Lesson}) {
   const editing = !!controls;
   const labelScale = useDisplayLabelScale();
   const markHeight = 21*labelScale;
@@ -174,7 +186,12 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     return {x,marks,horizon,lanes,floor,axis,actors,bridge,left,right,rowHeight,markTop,scale:span.div(width-margin*2-12),ticks:scaleTicks(left,right,(width-margin*2-12)/labelScale)};
   }, [lesson,authoredLesson,givens,simulation,width,schematic,unit,editing,labelScale,glyphWidth,markHeight]);
   const {x,marks,horizon,lanes,floor,axis,actors,ticks} = layout;
-  const height = axis+34*labelScale;
+  const gap = !givens && !playing && !editing ? proofGap(frame,proofMoment) : undefined;
+  const bracketY = axis + 33*labelScale;
+  const height = axis + (gap ? 61 : 34)*labelScale;
+  const gapLabel = gap && pausedReading(gap.distance)+' '+unit;
+  const labelInset = Math.min(width/2, (gapLabel?.length ?? 0)*5.8*labelScale + 6);
+  const gapLabelX = gap && Math.max(labelInset,Math.min(width-labelInset,(x(gap.a)+x(gap.b))/2));
   const current = frame.current;
   // Keep the projection fixed during a drag. The selected guide and its illustration follow the preview together.
   const displayed = controls?.preview ? marks.map(m => {
@@ -196,7 +213,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       <LandmarkFigure key={id} appearance={appearance} x={x} bank={horizon} direction={direction} width={width}/>);
   }, [displayed, simulation.extent, horizon, width, schematic]);
   const guides = useMemo(() => displayed.map(mark => mark.x), [displayed]);
-  return <svg className="mp-scene-plate" data-testid="scene-plate" role={editing ? 'group' : 'img'} aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
+  return <svg className="mp-scene-plate" data-testid="scene-plate" role={editing ? 'group' : 'img'} aria-label={gapLabel ? lesson.title+' · расстояние между участниками '+gapLabel : lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <Ground environment={lesson.scene.environment} width={width} horizon={horizon} floor={floor} schematic={schematic} lanes={lanes} bridge={layout.bridge}/>
     {landmarkArt}
     <Ordinate ticks={ticks} x={x} y={axis} width={width} unit={unit} labelScale={labelScale}/>
@@ -225,6 +242,12 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const state = frame.actors[i];
       return <Traveller key={actor.id} actor={actor} at={x(state.position)} state={state} current={current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale} guides={guides}/>;
     })}
+    {gap && <g className="mp-route-gap" data-proof-distance={gap.distance.toString()}>
+      <path d={`M${x(gap.a)} ${bracketY-5*labelScale}V${bracketY}H${x(gap.b)}V${bracketY-5*labelScale}`}
+        fill="none" stroke="var(--plate-proof, #a9502f)" strokeWidth={2.2*labelScale}/>
+      <text x={gapLabelX} y={bracketY+20*labelScale} textAnchor="middle"
+        style={{fill:'var(--plate-proof-ink, #803a22)'}} fontSize={17*labelScale} fontWeight="700">{gapLabel}</text>
+    </g>}
     {controls && displayed.map(mark => <LandmarkHandle key={mark.id} id={mark.id} label={mark.label}
       left={mark.left} y={layout.markTop + mark.row*layout.rowHeight} width={mark.width} svgWidth={width} labelScale={labelScale}
       origin={mark.origin} scale={layout.scale} min={layout.left} max={layout.right} editable={mark.editable} controls={controls}/>)}

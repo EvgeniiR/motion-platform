@@ -21,3 +21,65 @@ test('the return to the checkpoint is the same proved event in the table, graph 
   await expect(scene.locator('[data-proof-time]')).toContainText('Прибытие № 2')
   await expect(scene.locator('[data-proof-landmark]')).toHaveCount(1)
 })
+
+for (const viewport of [{width:1366,height:768},{width:390,height:844}]) {
+  test('a proved head start measures the two actor coordinates at '+viewport.width+'px', async ({page}) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/motion/')
+    const button = (name: string) => page.getByRole('button',{name,exact:true})
+    await button('По шагам').click()
+    const proof = page.getByRole('region',{name:'Автоматический разбор'})
+    const select = proof.getByRole('combobox',{name:'Перейти к шагу'})
+    const bracket = page.locator('[data-proof-distance]')
+    await expect(bracket).toHaveCount(0)
+    await select.selectOption('1')
+    const plate = page.getByTestId('scene-plate')
+    for (const view of ['Иллюстрация','Схема']) {
+      await button(view).click()
+      await expect(bracket).toHaveText('6 км')
+      await expect(plate).toHaveAccessibleName(/расстояние между участниками 6 км/)
+      await expect(plate.locator('[data-landmark-id]')).toHaveCount(2)
+      const aligned = await plate.evaluate(svg => {
+        const path = svg.querySelector<SVGPathElement>('[data-proof-distance] path')!
+        const markers = Array.from(svg.querySelectorAll<SVGGElement>('[data-scene-actor] > g:first-of-type'))
+          .map(group => group.transform.baseVal.consolidate()!.matrix.e).sort((a,b) => a-b)
+        const ends = [path.getPointAtLength(0).x,path.getPointAtLength(path.getTotalLength()).x].sort((a,b) => a-b)
+        return ends.every((x,i) => Math.abs(x-markers[i]) < .01)
+      })
+      expect(aligned).toBe(true)
+      if (process.env.MOTION_QA_DIR) {
+        await plate.scrollIntoViewIfNeeded()
+        await page.screenshot({path:process.env.MOTION_QA_DIR+'/proof-gap-'+viewport.width+'-'+view+'.png'})
+      }
+    }
+    await button('Шаг вперёд').click()
+    await expect(bracket).toHaveCount(0)
+    await proof.getByRole('button',{name:/Показать на сцене · 30 мин/}).click()
+    await expect(bracket).toHaveText('6 км')
+    await button('Воспроизвести').click()
+    await expect(bracket).toHaveCount(0)
+    await button('Пауза').click()
+    await select.selectOption('2')
+    await expect(page.getByRole('slider',{name:'Шкала времени'})).toHaveAttribute('aria-valuetext','90 мин')
+    await expect(bracket).toHaveCount(0)
+  })
+}
+
+test('a separation table locates the proved interval, while a bridge passage keeps its own geometry', async ({page}) => {
+  await page.goto('/motion/?lesson=river-raft-gap')
+  const button = (name: string) => page.getByRole('button',{name,exact:true})
+  await button('Открыть урок').click()
+  await button('Разобрать задачу').click()
+  const proof = page.getByRole('region',{name:'Автоматический разбор'})
+  await proof.getByRole('button',{name:'Таблица',exact:true}).click()
+  const row = proof.getByRole('row').last()
+  const value = await row.getByRole('cell').innerText()
+  await row.getByRole('button').click()
+  const bracket = page.locator('[data-proof-distance]')
+  await expect(bracket).toHaveText(value+' км')
+  await page.goto('/motion/?lesson=train-bridge')
+  await button('Открыть урок').click()
+  await button('По шагам').click()
+  await expect(page.getByTestId('rail-bridge')).toBeVisible()
+  await expect(bracket).toHaveCount(0)
+})

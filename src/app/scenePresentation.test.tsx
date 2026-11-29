@@ -4,6 +4,9 @@ import { catalog } from '../content/catalog'
 import type { Lesson } from '../domain/model'
 import { resolveScene } from '../solver/sceneInference'
 import Views from '../timeline/Views'
+import { LinearPlate } from '../scene/LinearPlate'
+import { statedReadings } from '../scene/statedReadings'
+import { solve } from '../solver/solve'
 import { presentScene } from './scenePresentation'
 import { SceneBasis } from './SceneBasis'
 
@@ -26,6 +29,23 @@ describe('classroom playback from proved facts', () => {
     expect(html).toContain('Сцена рассчитана по условию')
     expect(html).not.toContain('225')
     expect(source).toEqual(original)
+  })
+
+  it('draws a proved distance only when the selected pair matches the disclosed scene', () => {
+    const source = lesson('lake-crossing')
+    const stationary = {name:'У берега', glyph:'boat' as const, color:'#123456', stages:[]}
+    source.scene.actors.unshift({...stationary,id:'third',initial:'8'})
+    source.scene.actors.push({...stationary,id:'anchor',initial:'-2'})
+    source.question = {kind:'separation',firstId:'anchor',secondId:'boat',minutes:'30'}
+    const moment = solve(source).moment!
+    expect(moment.separation).toEqual({firstId:'anchor',secondId:'boat',distance:'9'})
+    const {lesson: display, simulation} = presentScene(source,resolveScene(source),false)
+    const props = {lesson:display, simulation, frame:simulation.stateAt(30), schematic:true, width:500, unit:'км', proofMoment:moment}
+    const dimension = 'data-proof-distance="9"'
+    expect(renderToStaticMarkup(<LinearPlate {...props}/>)).toContain(dimension)
+    expect(renderToStaticMarkup(<LinearPlate {...props} givens={statedReadings(source,simulation)}/>)).not.toContain(dimension)
+    const wrongPair = {...moment,separation:{...moment.separation!,firstId:'third'}}
+    expect(renderToStaticMarkup(<LinearPlate {...props} proofMoment={wrongPair}/>)).not.toContain('data-proof-distance')
   })
 
   it('uses the reference participant and describes the measured ring coordinate in their frame', () => {

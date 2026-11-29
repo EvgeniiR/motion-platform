@@ -233,7 +233,11 @@ solution on request and clears disclosure when the lesson changes. The statement
 its first step. The complete view lays short solutions out in numbered reading order across
 the available width. Guided reading retains its step and answer visibility across method and
 notebook changes. Selecting a step leaves the time cursor in place. Each seekable step
-carries its exact `ProofMoment` from the solver. An evidence control explicitly moves the
+carries its exact `ProofMoment` from the solver. A linear separation cue carries the two
+participant IDs and their proved distance. At the matching paused frame the route draws a
+dimension under the coordinate axis only if the positions agree with that distance. The
+endpoints are the same actor coordinates used in the proof, including the right coordinate
+of a measured train. A coincidence has no separation bracket. An evidence control explicitly moves the
 scene to that time. A route table and its graph share the same exact rows of cumulative path,
 signed offset from a landmark, or absolute separation. Evidence from distinct admissible
 roots is available for replay only when they agree. The editable notebook and answer-only view

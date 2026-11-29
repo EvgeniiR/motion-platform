@@ -357,7 +357,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       <GivenMotionFigures lesson={lesson} cursor={axis => <ProjectedGraphCursor axis={axis} store={store} proofMoment={playback.moment}/>}/>
     </div> : shown && <>
       {trial && <IllustrationNotice lesson={lesson} simulation={simulation}/>}
-      <SceneFrame projected={expanded} departures={display.departures} givens={givens} relative={relative} proofMoment={canSeekProof ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={stageView === 'schematic'} onSelectActor={editActor}
+      <SceneFrame projected={expanded} departures={display.departures} givens={givens} relative={relative} proofMoment={canSeekProof && reading ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={stageView === 'schematic'} onSelectActor={editActor}
         landmarkEdit={editing ? {authoredLesson: lesson, apply: changeLesson, close: closeLandmarks} : undefined}/>
       {!relative && simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
         <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?
