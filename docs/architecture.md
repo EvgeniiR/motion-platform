@@ -421,6 +421,11 @@ unknown length when the right end is known at that time. `src/solver/trainPassag
 the leading and trailing endpoints from the direction of a complete traversal. Its proof
 includes stops and measures elapsed minutes from entry contact to exit clearance. The endpoint
 table can seek to a proved time when the current scene represents it on its visible scale.
+For timed passes, `src/solver/railPassageProof.ts` matches distance equalities to the actual
+train lengths, signed rates and route geometry. It eliminates the shared train length when
+comparing two sections and adds both train lengths for full clearance. Equal-distance rail
+trips use their departure times and recorded arrivals to distinguish a delayed start from
+a difference in journey duration. These derivations run after the general solver checks the givens.
 
 ## Problem variants
 

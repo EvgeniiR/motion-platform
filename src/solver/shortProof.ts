@@ -4,6 +4,8 @@ import { compareMeetingPlans } from './meetingPlans'
 import { roadContactProof } from './roadContactProof'
 import { roadEncounterProof } from './roadEncounterProof'
 import { roadTimeProof } from './roadTimeProof'
+import { equalRailTrips } from './equalRailTrips'
+import { railPassageProof } from './railPassageProof'
 import { pairedContributions } from './pairedContributions'
 
 /** Select a classroom derivation only after the full solver has verified the original
@@ -13,6 +15,10 @@ export function shortProof(problem:Problem, result:Solution): Solution {
   try {
     const travel = roadEncounterProof(problem,result) ?? roadContactProof(problem,result) ?? roadTimeProof(problem,result)
     if (travel) return {...result,steps:travel}
+    const rail = railPassageProof(problem,result)
+    if (rail) return {...result,...rail}
+    const trips = equalRailTrips(problem,result)
+    if (trips) return {...result,steps:trips}
     const steps = pairedContributions(problem,result) ?? compareMeetingPlans(problem)
     return steps ? {...result,steps,equationSteps:result.steps} : result
   } catch (error) {
