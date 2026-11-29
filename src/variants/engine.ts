@@ -16,6 +16,7 @@ export interface CheckedVariant extends StoredVariant {
   statement: string
   authoredStatement?: boolean
   verifiedStatement?: LinkedStatement
+  verifiedCatalogId?: string
   answer: string
   solution: Solution
   warnings: string[]

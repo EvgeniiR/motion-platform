@@ -16,6 +16,7 @@ export interface SheetEntry {
   statement: string
   authoredStatement?: boolean
   verifiedStatement?: LinkedStatement
+  verifiedCatalogId?: string
   answer: string
   solution?: Solution
   approximation?: string
@@ -50,7 +51,8 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
     </header>
     <p className="variant-statement">{statement.split(/(?<![\p{L}\p{N}])([\p{L}°%]{1,12}\.?\/[\p{L}]{1,8})(?!\p{L})/u)
       .map((part,index) => index % 2 ? <span className="variant-unit" key={index}>{part}</span> : part)}</p>
-    <PrintProblemFigures lesson={lesson} statement={entry.statement} verifiedStatement={entry.verifiedStatement} drawing={drawing}/>
+    <PrintProblemFigures lesson={lesson} statement={entry.statement} verifiedStatement={entry.verifiedStatement}
+      verifiedCatalogId={entry.verifiedCatalogId} drawing={drawing}/>
     {meetingPair ? <div className="paper-answer-line paper-answer-line--compound">
       <div>{tr('Время встречи','Meeting time')} <span/> {displayQuantityUnit('min')}</div>
       <div>{tr('Координата встречи','Meeting coordinate')} <span/> {displayQuantityUnit(lesson.scene.unit)}</div>

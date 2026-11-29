@@ -1,3 +1,4 @@
+import { canonicalJson } from '../domain/canonicalJson';
 import { usesExtendedLessonModel } from '../domain/lessonFeatures'
 import { decodeLinkedStatement, type LinkedStatement } from '../content/statementNodes';
 import type { Environment, Lesson } from '../domain/model';
@@ -260,15 +261,8 @@ function encodeDocument(doc: LessonDocument): string {
   }
 }
 
-function canonicalDocument(text: string): string {
-  return JSON.stringify(JSON.parse(text), (_key, value: unknown) => {
-    if (!isRecord(value)) return value;
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
-  });
-}
-
 export function sameLessonDocument(left: LessonDocument, right: LessonDocument): boolean {
-  return canonicalDocument(encodeDocument(left)) === canonicalDocument(encodeDocument(right));
+  return canonicalJson(JSON.parse(encodeDocument(left))) === canonicalJson(JSON.parse(encodeDocument(right)));
 }
 
 function parseDraft(text: string | null): LessonDocument | undefined {

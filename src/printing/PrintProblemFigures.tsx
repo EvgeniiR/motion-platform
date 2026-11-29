@@ -112,8 +112,8 @@ function PaperMotionGraph({ lesson, actor, quantity }: { lesson: Lesson; actor: 
   </figure>
 }
 
-export function PrintProblemFigures({ lesson, statement, drawing, lead, verifiedStatement }: {
-  lesson: Lesson; statement: string; drawing: boolean; lead?: ReactNode; verifiedStatement?: LinkedStatement
+export function PrintProblemFigures({ lesson, statement, drawing, lead, verifiedStatement, verifiedCatalogId }: {
+  lesson: Lesson; statement: string; drawing: boolean; lead?: ReactNode; verifiedStatement?: LinkedStatement; verifiedCatalogId?: string
 }) {
   const graphs = lesson.scene.actors.flatMap(actor =>
     [...new Set(actor.stages.flatMap(stage => stage.graph ? [stage.graph.quantity] : []))]
@@ -123,6 +123,6 @@ export function PrintProblemFigures({ lesson, statement, drawing, lead, verified
   return <>
     {first && lead ? <div className="paper-graph-with-lead">{lead}{first}</div> : <>{lead}{first}</>}
     {rest}
-    {drawing && <ProblemSchematic {...{ lesson, statement, verifiedStatement }}/>}
+    {drawing && <ProblemSchematic {...{ lesson, statement, verifiedStatement, verifiedCatalogId }}/>}
   </>
 }

@@ -352,7 +352,8 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   used.answers.add(solution.answer)
   const verifiedStatement = base.catalogWording ? doc.statement : undefined
   return {values, source:stored.source, lesson:withVariantTitle(lesson), statement:text, ...(doc.statement && {authoredStatement:true}),
-    ...(verifiedStatement && {verifiedStatement}), answer:proof.answer, solution:proof, warnings}
+    ...(verifiedStatement && {verifiedStatement}), ...(base.sourceId && {verifiedCatalogId:base.sourceId}),
+    answer:proof.answer, solution:proof, warnings}
 }
 
 function errorReason(error:unknown):string {

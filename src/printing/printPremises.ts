@@ -4,6 +4,8 @@ import { catalog } from '../content/catalog'
 import { generatedStatementNodes } from '../content/statement'
 import { resolveStatement } from '../content/statementBindings'
 import { resolveStatementAtom, resolveStatementQuantity, type LinkedStatement, type StatementAtom, type StatementNode } from '../content/statementNodes'
+import { canonicalJson } from '../domain/canonicalJson'
+import { withoutSceneArtwork } from '../domain/sceneArtwork'
 import type { Lesson, Scalar } from '../domain/model'
 import { q } from '../domain/rational'
 
@@ -15,7 +17,7 @@ function sameCatalogStructure(lesson: Lesson) {
   const original = catalogLessons.get(lesson.id)
   if (!original) return false
   const shape = (lesson: Lesson) => ({
-    scene: lesson.scene,
+    scene: withoutSceneArtwork(lesson).scene,
     question: lesson.question,
     parameters: lesson.parameters.map(({id,label,unit,given,role,domain}) => ({id,label,unit,given,role,domain})),
     observations: lesson.observations,
@@ -26,18 +28,30 @@ function sameCatalogStructure(lesson: Lesson) {
       facts: lesson.workComparison.facts.map(({value: _value, ...fact}) => fact),
     },
   })
-  return JSON.stringify(shape(lesson)) === JSON.stringify(shape(displayLesson(original)))
+  return canonicalJson(shape(lesson)) === canonicalJson(shape(displayLesson(original)))
 }
 
-function verifiedNodes(lesson: Lesson, condition: string, verifiedStatement?: LinkedStatement) {
+function verifiedNodes(lesson: Lesson, condition: string, verifiedStatement?: LinkedStatement, verifiedCatalogId?: string) {
   const template = builtinTemplate(lesson.id)
-  const statement = verifiedStatement ?? (template && sameCatalogStructure(lesson) ? boundStatement(template) : undefined)
+  const checkedSource = verifiedCatalogId && catalogLessons.has(verifiedCatalogId) ? verifiedCatalogId : undefined
+  const canonical = sameCatalogStructure(lesson)
+  const canonicalStatement = template && canonical ? boundStatement(template) : undefined
+  const statement = verifiedStatement ?? canonicalStatement
   if (statement) {
     const doc = {lesson, statement}
     const rendered = resolveStatement(doc)
-    if (!rendered.missing && rendered.text === condition) return {nodes:displayDocument(doc).statement.nodes, automatic:false}
+    if (!rendered.missing && rendered.text === condition) {
+      const matchedCatalog = canonicalStatement && (statement === canonicalStatement ||
+        resolveStatement({lesson, statement:canonicalStatement}).text === condition)
+      const catalogId = verifiedStatement && checkedSource ? checkedSource : matchedCatalog ? lesson.id : undefined
+      return {nodes:displayDocument(doc).statement.nodes, automatic:false, catalogId}
+    }
   }
-  if (resolveStatement({lesson}).text === condition) return {nodes:generatedStatementNodes(lesson), automatic:true}
+  if (resolveStatement({lesson}).text === condition) {
+    const catalogId = checkedSource && !builtinTemplate(checkedSource)
+      ? checkedSource : canonical && !template ? lesson.id : undefined
+    return {nodes:generatedStatementNodes(lesson), automatic:true, catalogId}
+  }
 }
 
 function parameterId(value: Scalar, absolute: boolean): string | undefined {
@@ -53,10 +67,10 @@ function matchesReference(node: StatementNode, atom: StatementAtom) {
   return ref.kind === atom.kind && Object.keys(atom).every(key => Reflect.get(ref, key) === Reflect.get(atom, key))
 }
 
-export function readPrintPremises(lesson: Lesson, condition: string, verifiedStatement?: LinkedStatement) {
-  const proof = verifiedNodes(lesson, condition, verifiedStatement)
+export function readPrintPremises(lesson: Lesson, condition: string, verifiedStatement?: LinkedStatement, verifiedCatalogId?: string) {
+  const proof = verifiedNodes(lesson, condition, verifiedStatement, verifiedCatalogId)
   if (!proof) return
-  const {nodes, automatic} = proof
+  const {nodes, automatic, catalogId} = proof
   const usedParameters = new Set<string>()
   const has = (atom: StatementAtom) => nodes.some(node => matchesReference(node, atom))
   const valueOf = (atom: StatementAtom) => {
@@ -76,7 +90,7 @@ export function readPrintPremises(lesson: Lesson, condition: string, verifiedSta
       return value.text
     }
   }
-  return {has, valueOf, quantity, condition, usedParameters, automatic}
+  return {has, valueOf, quantity, condition, usedParameters, automatic, catalogId}
 }
 
 export type PrintPremises = NonNullable<ReturnType<typeof readPrintPremises>>

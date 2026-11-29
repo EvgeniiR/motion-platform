@@ -604,11 +604,11 @@ function Observations(props: Props) {
   </figure>
 }
 
-export function ProblemSchematic({lesson: source, statement, verifiedStatement}: {
-  lesson: Lesson; statement: string; verifiedStatement?: LinkedStatement;
+export function ProblemSchematic({lesson: source, statement, verifiedStatement, verifiedCatalogId}: {
+  lesson: Lesson; statement: string; verifiedStatement?: LinkedStatement; verifiedCatalogId?: string;
 }) {
   const lesson = displayLesson(source)
-  const premises = readPrintPremises(lesson,statement,verifiedStatement)
+  const premises = readPrintPremises(lesson,statement,verifiedStatement,verifiedCatalogId)
   if (!premises) return null
   const props = {lesson,premises}
   if (lesson.workComparison) return <WorkComparison {...props}/>
