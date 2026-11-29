@@ -65,17 +65,20 @@ export function BoundGivens({lesson,premises}: TeachingDiagramProps) {
   const {scene} = lesson
   const units = sceneUnits(scene)
   const schedule = scene.actors.flatMap(actor => {
-    const rows = actor.stages.flatMap(stage => {
+    const rows = actor.stages.flatMap((stage,index) => {
       const trigger = premises.valueOf({kind:'stage',actorId:actor.id,stageId:stage.id,field:'start'})
       const command = {kind:'stage',actorId:actor.id,stageId:stage.id,field:'rate'} as const
       const rate = !stage.graph && !stage.docked && (premises.has(command) || premises.has({...command,absolute:true}))
         ? premises.quantity(stage.rate,units.rate,command) ?? premises.quantity(stage.rate,units.rate,{...command,absolute:true},true)
         : undefined
       const value = [trigger,rate].filter(Boolean).join(' · ')
-      return value ? [{key:actor.id + ':' + stage.id,value}] : []
+      const stop = scene.environment === 'road' && index > 0 && trigger && !stage.graph &&
+        (stage.docked || typeof stage.rate === 'string' && q(stage.rate).cmp(0) === 0)
+      return value ? [{key:actor.id + ':' + stage.id,value,stop}] : []
     })
-    return rows.map(({key,value},index) => ({key,value,label:rows.length > 1
-      ? tr('{{0}} · этап {{1}}','{{0}} · stage {{1}}',actor.name,index + 1) : actor.name}))
+    return rows.map(({key,value,stop},index) => ({key,value,label:stop
+      ? tr('{{0}} · остановка','{{0}} · stop',actor.name) : rows.length > 1
+        ? tr('{{0}} · этап {{1}}','{{0}} · stage {{1}}',actor.name,index + 1) : actor.name}))
   })
   const landmarks = scene.landmarks.flatMap(mark => {
     const coordinate = premises.valueOf({kind:'landmark',markId:mark.id,field:'coordinate'})

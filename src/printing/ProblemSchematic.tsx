@@ -2,7 +2,7 @@ import { type ReactNode } from 'react'
 import { displayLesson } from '../content/builtinLocale'
 import { statementDirection, type LinkedStatement } from '../content/statementNodes'
 import { workRunLabel } from '../content/workComparisonText'
-import { sameGivenQuantity, sceneUnits, displayQuantityUnit, resolveQuantity, unitConversion } from '../domain/units'
+import { sceneUnits, displayQuantityUnit, resolveQuantity } from '../domain/units'
 import { riverCurrent, sameScalar, type Actor, type Landmark, type Lesson, type Scalar, type Stage } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { exact } from '../timeline/labels'
@@ -10,6 +10,7 @@ import { appLocale } from '../i18n/locale'
 import { tr } from '../i18n/messages'
 import { CircularTeachingDiagram } from './CircularTeachingDiagram'
 import { RailTeachingDiagram } from './RailTeachingDiagram'
+import { RoadTeachingDiagram } from './RoadTeachingDiagram'
 import { TankTeachingDiagram } from './TankTeachingDiagram'
 import { WaterTeachingDiagram } from './WaterTeachingDiagram'
 import { BoundGivens, RecordedMeasurements } from './TeachingDiagramFallback'
@@ -186,139 +187,6 @@ function remainingParameters({lesson, premises}: Props): Row[] {
   })
 }
 
-type RouteMark = {id?: string; label: string; value?: string}
-
-function VisibleMarks({marks, continues, span}: {marks: RouteMark[]; continues?: 1 | -1; span?: string}) {
-  return <><div className="problem-schematic__marks">
-    {marks.map(({label, value}, index) => <div key={index}>
-      <span className="problem-schematic__mark" aria-hidden="true">
-        {continues === -1 && index === 0 && <span className="problem-schematic__extension" data-side="left"/>}
-        {continues === 1 && index === marks.length - 1 && <span className="problem-schematic__extension" data-side="right"/>}
-      </span>
-      <span>{label}</span>
-      {value && <span className="problem-schematic__mark-value">{value}</span>}
-    </div>)}
-  </div>
-    {span && <div className="problem-schematic__span">{span}</div>}
-  </>
-}
-
-function routeContinuation({lesson,premises}: Props, marks: RouteMark[]) {
-  const {question,scene} = lesson
-  if (question.kind !== 'catch' || marks.length < 2 || scene.environment !== 'road') return
-  const follower = scene.actors.find(actor => actor.id === question.secondId)
-  const trigger = follower?.stages.find(stage => stage.id === question.afterStageId)
-  if (!follower || trigger?.start.kind !== 'reaches' || trigger.start.actorId !== question.firstId ||
-    !premises.has({kind:'stage',actorId:follower.id,stageId:trigger.id,field:'start'})) return
-  const leader = scene.actors.find(actor => actor.id === question.firstId)
-  if (!leader || leader.stages.length !== 1 || !stageRate(lesson,premises,leader,leader.stages[0])) return
-  const direction = statementDirection(lesson,leader.stages[0].rate,sceneUnits(scene).rate)
-  const edge = direction === 1 ? marks.at(-1) : direction === -1 ? marks[0] : undefined
-  if (edge?.id === trigger.start.markId) return direction || undefined
-}
-
-function Route(props: Props) {
-  const {lesson, premises} = props
-  const {scene} = lesson
-  const units = sceneUnits(scene)
-  const separateTrials = scene.actors.some(actor => actor.trialId !== undefined || actor.current !== undefined)
-  let marks: RouteMark[] = separateTrials ? [] : scene.landmarks.filter(mark => markName(premises,mark)).flatMap(mark => {
-    const value = premises.quantity(mark.at, units.quantity, {kind:'landmark', markId:mark.id, field:'coordinate'})
-    const origin = zeroLiteral(mark.at)
-    return value || origin ? [{id:mark.id, label:mark.label, value, at: resolveQuantity(mark.at,lesson.parameters,units.quantity)}] : []
-  }).sort((a,b) => a.at.cmp(b.at)).map(({id,label,value}) => ({id,label,value}))
-  const starts = scene.actors.map(actor => actor.initial)
-  const same = starts.length === 2 && sameGivenQuantity(starts[0], starts[1], lesson.parameters, units.quantity)
-  const road = scene.environment === 'road'
-  const river = scene.environment === 'river'
-  const parallelVessels = scene.actors.length > 1 && scene.actors.every(actor => actor.glyph === 'boat' && actor.length !== undefined) &&
-    /параллельн[а-я]+ курс|parallel course/iu.test(premises.condition)
-  if (parallelVessels) {
-    const sameDirection = /одном направлении|same direction/iu.test(premises.condition)
-    const rows = scene.actors.flatMap(actor => {
-      const length = actor.length && premises.quantity(actor.length,units.quantity)
-      return length ? [{key:actor.id,label:actor.name,value:length, graphic:<TrackGlyph kind={actor.artwork === 'cargoShip' ? 'cargoShip' : 'ship'} direction={sameDirection ? 1 : undefined}/>}] : []
-    })
-    const [lead, fast] = ['lead','fast'].map(id => scene.actors.find(actor => actor.id === id))
-    const measurements = remainingParameters(props)
-    if (lead && fast) {
-      const before = measurements.find(row => row.key === 'before')
-      const after = measurements.find(row => row.key === 'after')
-      if (before && /нос .+ позади корм|bow .+ behind .+ stern/iu.test(premises.condition)) {
-        before.label = tr('До обгона · «{{0}}» (нос) — «{{1}}» (корма)', 'Before passing · {{0}} bow to {{1}} stern',fast.name,lead.name)
-      }
-      if (after && /корма .+ впереди нос|stern .+ ahead of .+ bow/iu.test(premises.condition)) {
-        after.label = tr('После обгона · «{{0}}» (корма) — «{{1}}» (нос)', 'After passing · {{0}} stern to {{1}} bow',fast.name,lead.name)
-      }
-    }
-    return <Panel title={tr('Параллельные курсы','Parallel courses')} type="ship" unscaled
-      rows={[...rows,...measurements]}/>
-  }
-  let span: string | undefined
-  if (!separateTrials && !marks.length && river && scene.landmarks.filter(mark => mark.appearance === 'pier').length === 2 &&
-    /причал|пристан|piers?|docks?/iu.test(premises.condition) && riverDirection(lesson,premises)) {
-    const [starting,ending] = scene.landmarks.filter(mark => mark.appearance === 'pier')
-    const value = premises.quantity(ending.at,units.quantity)
-    if (zeroLiteral(starting.at)) span = value
-    marks = [
-      {label:tr('Верхний причал','Upstream pier'), value:undefined},
-      {label:tr('Нижний причал','Downstream pier'), value:span ? undefined : value},
-    ]
-  } else if (river && marks.length === 2 && marks[0].id && !marks[0].value &&
-    /Расстояние между ними —|The two points are |ниже верхней пристани по течению|lies .* downstream from/iu.test(premises.condition)) {
-    span = marks[1].value
-    marks[1] = {...marks[1],value:undefined}
-  }
-  if (!marks.length && road && same && /из одной точки|from the same (point|place)/iu.test(premises.condition)) {
-    marks = [{label:tr('Общий старт','Shared starting point'), value:undefined}]
-  }
-  // A road model can use its coordinate to illustrate a different quantity,
-  // such as the evolving speed of a car. Its rate is not a route speed.
-  let rows = unitConversion(units.quantity, 'm') ? scene.actors.flatMap(actor => stageRows(props,actor)) : []
-  if (scene.actors.length === 1 && /яхт[еы]|yacht/iu.test(premises.condition) && /самолёт|самолет|plane/iu.test(premises.condition) && rows.length === 2) {
-    rows = [{...rows[0],label:tr('Туда · яхта','Outward · yacht')}, {...rows[1],label:tr('Обратно · самолёт','Return · plane')}]
-  }
-  const direction = river ? riverDirection(lesson,premises) : undefined
-  const carriesCurrent = /течени|вниз по реке|current|downstream|upstream/iu.test(premises.condition)
-  if (!separateTrials && river && carriesCurrent && scene.current !== undefined && (direction || marks.length === 2)) {
-    const current = premises.quantity(scene.current,units.rate,{kind:'scene',field:'current',absolute:true},true)
-    rows.unshift({key:'current', label:tr('Течение','Current'), value:current ?? '', graphic:direction ? <Arrow direction={direction}/> : undefined})
-  }
-  // Roles and descriptive labels provide a compact table for inverse problems
-  // whose numeric inputs are not tied to individual motion stages.
-  const shown = [...rows, ...remainingParameters(props)]
-  if (!marks.length && !shown.length) return null
-  const title = river ? tr('Речной маршрут · схема','River journey schematic') : tr('Схема маршрута','Route schematic')
-  const shownMarks = marks.slice(0,6)
-  return <Panel title={title} type={scene.environment} rows={shown} unscaled
-    graphic={shownMarks.length > 0 && <VisibleMarks marks={shownMarks} span={span} continues={routeContinuation(props,shownMarks)}/>}/>
-}
-
-type TrackDrawing = 'train' | 'ship' | 'cargoShip' | 'bridge' | 'pole' | 'signal' | 'viaduct' | 'tunnel' | 'gallery' | 'platform' | 'measurementZone' | 'woods'
-
-function TrackGlyph({kind,direction}: {kind:TrackDrawing; direction?:1|-1}) {
-  return <svg className="problem-schematic__vehicle" data-track-drawing={kind} aria-hidden="true" viewBox="0 0 56 18">
-    <g transform={direction === -1 ? 'translate(56 0) scale(-1 1)' : undefined}>
-      {kind === 'train' && <>
-        <path d={direction ? 'M4 13V6h28l7 5v2Z' : 'M4 13V6h35v7Z'}/>
-        <circle cx="10" cy="14" r="2"/><circle cx="32" cy="14" r="2"/>
-      </>}
-      {kind === 'ship' && <path d="M4 10h35l-5 5H10Zm8 0V5h13v5m-9-5V2h5v3"/>}
-      {kind === 'cargoShip' && <path d="M4 10h35l-5 5H10Zm3 0V3h7v7m3 0V6h7v4m3 0V6h8v4"/>}
-      {kind === 'viaduct' && <path d="M4 16V6h35v10M4 16q6-14 12 0m0 0q6-14 12 0m0 0q6-14 11 0"/>}
-      {kind === 'tunnel' && <path d="M4 15V9q3-8 13-8h9q10 0 13 8v6M10 15V9q3-5 11-5t12 5v6M4 15h35"/>}
-      {kind === 'gallery' && <path d="M4 16V4h35v12M4 2h35M13 5v11m9-11v11m9-11v11M4 16h35"/>}
-      {kind === 'platform' && <path d="M4 15h35M4 12V7h35v5M8 9h3m4 0h3m4 0h3m4 0h3"/>}
-      {kind === 'measurementZone' && <path d="M4 14h35M10 13V3m24 10V3M11 5h3m3 0h3m3 0h3m3 0h3"/>}
-      {kind === 'woods' && <path d="M4 15h35m-31 0V9m-4 0 4-7 4 7Zm17 6V8m-5 0 5-7 5 7Zm13 7V9m-4 0 4-7 4 7Z"/>}
-      {kind === 'signal' && <><path d="M4 14h35M21 14V9m-3 0V2h6v7Z"/><circle cx="21" cy="4.5" r=".68"/><circle cx="21" cy="7" r=".68"/></>}
-      {kind === 'bridge' && <path d="M4 16V9h35v7M4 5h35M4 2v5m35-5v5"/>}
-      {kind === 'pole' && <path d="M4 14h35m-17 0V4m-3 3h6"/>}
-      {direction && <path d="M42 10h12m-4-3 4 3-4 3"/>}
-    </g>
-  </svg>
-}
-
 function WorkComparison({lesson, premises}: Props) {
   const rows = (lesson.workComparison?.facts ?? []).flatMap(fact => {
     if (!premises.has({kind:'workComparisonFact',factId:fact.id})) return []
@@ -412,7 +280,10 @@ function Accumulation(props: Props) {
 
 function teachingFallback(props: TeachingDiagramProps) {
   props.premises.usedParameters.clear()
-  return RecordedMeasurements(props) ?? BoundGivens(props)
+  const measurements = RecordedMeasurements(props)
+  if (measurements) return measurements
+  if (props.premises.catalogId && props.lesson.scene.actors.some(actor => actor.stages.some(stage => stage.graph))) return null
+  return BoundGivens(props)
 }
 
 export function ProblemSchematic({lesson: source, statement, verifiedStatement, verifiedCatalogId}: {
@@ -423,6 +294,7 @@ export function ProblemSchematic({lesson: source, statement, verifiedStatement, 
   if (!premises) return null
   const props = {lesson,premises,language:appLocale()}
   if (!premises.automatic && !premises.catalogId) return teachingFallback(props)
+  if (lesson.scene.environment === 'road') return RoadTeachingDiagram(props) ?? teachingFallback(props)
   if (lesson.scene.environment === 'rail') return RailTeachingDiagram(props) ?? teachingFallback(props)
   if (lesson.scene.environment === 'ring' || lesson.scene.environment === 'clock')
     return CircularTeachingDiagram(props) ?? teachingFallback(props)
@@ -433,8 +305,6 @@ export function ProblemSchematic({lesson: source, statement, verifiedStatement, 
   const measured = RecordedMeasurements(props)
   if (measured) return measured
   switch (lesson.scene.environment) {
-    case 'road':
-      return <Route {...props}/>
     case 'work':
       return <Accumulation {...props}/>
   }
