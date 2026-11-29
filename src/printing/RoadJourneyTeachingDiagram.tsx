@@ -34,7 +34,7 @@ function rate(props: Props, stage: Stage) {
 function Panel({language, title, kind, unscaled, children}: {
   language: Props['language']; title: Labels; kind: string; unscaled?: boolean; children: ReactNode
 }) {
-  return <figure className="road-journey-print" data-schematic={kind}>
+  return <figure className="problem-schematic teaching-diagram road-journey-print" data-schematic={kind}>
     <figcaption>{text(language,title)}{unscaled && text(language,[' · без масштаба',' · not to scale'])}</figcaption>
     {children}
   </figure>

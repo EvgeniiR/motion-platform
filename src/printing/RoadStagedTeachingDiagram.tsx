@@ -84,7 +84,7 @@ function Route({type,anchors,spans,lanes,note}: {
   const {columns,column,x} = routeLayout(anchors)
   const endOfLanes = 11 + 23 * lanes.length
   const bottom = endOfLanes + (spans.length > 0 ? 22 : 0)
-  return <figure className="problem-schematic road-stage" data-schematic={type}>
+  return <figure className="problem-schematic teaching-diagram road-stage" data-schematic={type}>
     <figcaption>{tr('Схема маршрута · без масштаба','Route diagram · not to scale')}</figcaption>
     <div className="road-stage__anchors" style={{gridTemplateColumns:`repeat(${columns}, minmax(0, 1fr))`}}>
       {anchors.map(({label,detail},index) => <div key={index} style={{gridColumn:column(index)}}>
@@ -289,7 +289,7 @@ function overtakes(props:TeachingDiagramProps) {
     [tr('Обгон 1-го','Passes cyclist 1')],
   ]
   const gaps = [delayB,delayC,undefined,overtakeGap]
-  return <figure className="problem-schematic road-stage" data-schematic="road-overtake-events">
+  return <figure className="problem-schematic teaching-diagram road-stage" data-schematic="road-overtake-events">
     <figcaption>{tr('Порядок событий · без масштаба','Order of events · not to scale')}</figcaption>
     <div className="road-stage__event-labels">
       {events.map(([label,detail]) => <div key={label}><strong>{label}</strong>{detail && <span>{detail}</span>}</div>)}

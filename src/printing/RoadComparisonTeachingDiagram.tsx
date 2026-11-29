@@ -47,7 +47,7 @@ function comparison(props:TeachingDiagramProps, id:string, magnitude:string, dir
 function Tracks({title, ends, lanes, type, mode = 'forward'}: {
   title:string; ends:Ends; lanes:Lane[]; type:string; mode?:'forward'|'facing'|'time'
 }) {
-  return <figure className="problem-schematic road-comparison" data-schematic="road-comparison" data-comparison={type}>
+  return <figure className="problem-schematic teaching-diagram road-comparison" data-schematic="road-comparison" data-comparison={type}>
     <figcaption>{labelText(title)}</figcaption>
     <div className="road-comparison__ends"><span>{ends[0]}</span><span>{ends[1]}</span></div>
     {lanes.map(({name,detail,split}) => <div className="road-comparison__lane" key={name}>

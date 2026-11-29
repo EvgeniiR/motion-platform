@@ -636,18 +636,24 @@ The browser paginates long text and keeps the final paragraph with the first dec
 they fit on one page. Printing an individual lesson is independent of the solver and variant set.
 
 `src/printing/PrintProblemFigures.tsx` supplies the same figures to single lessons and student
-cards. Declared motion graphs always print, with labeled axes and exact vertex values. A
-schematic can organize stated route, current, passage, starting position, work or flow facts, or
-show the recorded observations as a table. It uses only facts disclosed by the verified condition.
-The renderer distinguishes directly stated scene properties from linked numbers used to drive
-animation. A vessel's docked stage does not supply a speed row. River motion arrows describe
-movement relative to the shore, and displayed stage speeds retain their water-relative frame.
-A stock goal shown as the scene extent does not establish vessel capacity, so a linked catalog
-condition retains the given's own label.
-When a schematic's data cannot be established from the condition, the reader gets the condition
-and its declared graphs.
-Checked catalog cards carry their verified statement links to the figure renderer so cards
-prepared from an independently opened variant can still show the stated givens.
+cards. Declared motion graphs always print, with labeled axes and exact vertex values.
+`src/printing/ProblemSchematic.tsx` routes optional teaching diagrams by simulation environment.
+The road, water, rail, circular, work and tank renderers use the translated lesson and verified
+condition to show the relationships the class needs. A diagram can organize movements around a
+stated departure or contact, align independent trials, show a given timed schedule, or display
+several disclosed measurements together. It leaves the inferred result and playback-only
+quantities out of the figure. A vessel's docked stage does not supply a speed row. A water
+diagram distinguishes through-water speed, current and movement relative to the shore.
+A stock goal in an authored condition does not establish a physical vessel capacity.
+
+`src/printing/printPremises.ts` checks exact resolved wording and provides the disclosed
+references to each renderer. Catalog-specific semantics require a matching catalog condition
+and model, or verified provenance from checked variants. This information stays in the
+print workflow. It is independent of JSON object key order, decorative artwork and the
+playback horizon. An independently edited linked statement can still list its resolved
+givens. When a specialist cannot establish a figure, the shared print path can display
+verified recorded measurements or a table of bound givens. An unclear condition can print
+by itself with its declared graphs. The same result feeds the source print and the A4 cards.
 
 For automatically generated graph-speed questions, a standalone coordinate paragraph can be
 represented by the plot itself. The graph prioritizes exact axis labels at the selected endpoints,
