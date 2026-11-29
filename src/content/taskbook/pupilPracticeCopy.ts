@@ -105,6 +105,7 @@ export const pupilPracticeCopyRussian: Readonly<Record<string, PracticeWording>>
   'ege-road-average-time-03': problem(ruTimedDrive('Электрофургон вёз почту из сортировочного центра в отделение связи.')),
   'ege-road-average-time-04': problem(ruTimedDrive('Служебный автомобиль ехал от ангара до учебного полигона.')),
   'ege-road-average-time-05': problem(ruTimedDrive('Велосипедист ехал от базы до летней сцены.')),
+  'ege-road-average-distance-01': problem('Автобус между музеями проехал первые {distances0} со скоростью {speeds0}, а оставшиеся {distances1} — со скоростью {speeds1}. Автобус не останавливался. {question}'),
   'ege-road-average-distance-02': problem('Экскурсионный автобус ехал к карьеру без остановок. ' + ruDistanceShares),
   'ege-road-average-distance-03': problem(ruMeasuredDrive('Внедорожник проехал по испытательному полигону.')),
   'ege-road-average-distance-04': problem(ruMeasuredDrive('Ремонтный фургон ехал к насосной станции.')),
@@ -284,6 +285,7 @@ function enPairTimes(start: string, job: string, role: string) {
 export const pupilPracticeCopyEnglish: Readonly<Record<string, PracticeWording>> = {
   'ege-road-average-time-03': problem(enTimedDrive('An electric van delivers mail from the sorting centre to the post office.')),
   'ege-road-average-time-04': problem(enTimedDrive('A service vehicle drives from the hangar to the training ground.')),
+  'ege-road-average-distance-01': problem('A shuttle bus covers the first {distances0} between two museums at {speeds0} and the remaining {distances1} at {speeds1}. The bus does not stop. {question}'),
   'ege-road-average-distance-03': problem(enMeasuredDrive('An off-road vehicle follows a route through a test site.')),
   'ege-road-average-distance-04': problem(enMeasuredDrive('A maintenance van drives to the pumping station.')),
   'ege-road-delayed-catch-02': problem(enCatchUp('Two couriers', 'the sorting centre')),

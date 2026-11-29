@@ -44,6 +44,17 @@ describe.each(editions)('Pupil practice wording in $locale', ({locale, current, 
     }
   }))
 
+  it('ends the museum route at its second linked distance', () => withAppLocale(locale, () => {
+    const id = 'ege-road-average-distance-01'
+    const doc = story(id, current[id].statementTemplate!)
+    const remains = locale === 'ru' ? 'оставшиеся' : 'the remaining'
+    expect(resolveStatement(doc).text).toContain(`${remains} 16 ${locale === 'ru' ? 'км' : 'km'}`)
+    expect(q(solve(doc.lesson).answer.split(' ')[0]).toString()).toBe('32')
+    doc.lesson.parameters.find(p => p.id === 'distances1')!.value = '20'
+    expect(resolveStatement(doc).text).toContain(`${remains} 20 ${locale === 'ru' ? 'км' : 'km'}`)
+    expect(q(solve(doc.lesson).answer.split(' ')[0]).toString()).toBe('432/13')
+  }))
+
   it('identifies the whole second leg and the two consecutive passes by the later starter', () => withAppLocale(locale, () => {
     for (const row of practice) {
       if (row.family !== 'road-equal-arrival' && row.family !== 'ring-observed-overtakes') continue
