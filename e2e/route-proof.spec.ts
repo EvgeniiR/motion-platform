@@ -15,10 +15,10 @@ test('the return to the checkpoint is the same proved event in the table, graph 
   const plot = reader.getByRole('img',{name:'Графическое решение'})
   await expect(plot.locator('[data-knot-time="15"]')).toHaveCount(1)
   await expect(plot.locator('[data-knot-time="48"]')).toHaveCount(1)
-  await reader.getByRole('button',{name:/Показать на сцене · 48 мин · Прибытие № 2/}).click()
+  await reader.getByRole('button',{name:/Показать на сцене · 48 мин · Второе прибытие/}).click()
   await expect(timeline).toHaveAttribute('aria-valuetext','48 мин')
   const scene = page.getByTestId('scene-view')
-  await expect(scene.locator('[data-proof-time]')).toContainText('Прибытие № 2')
+  await expect(scene.locator('[data-proof-time]')).toContainText('Второе прибытие')
   await expect(scene.locator('[data-proof-landmark]')).toHaveCount(1)
 })
 

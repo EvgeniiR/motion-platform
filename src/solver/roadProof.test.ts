@@ -106,6 +106,28 @@ describe('road proofs from the disclosed journey',() => {
     }
   })
 
+  it('labels each observed arrival and distinguishes a later cutoff from a departure',() => {
+    const lesson = copy('road-second-checkpoint')
+    const rows = () => {
+      const result = solve(lesson)
+      if (result.evidence?.kind !== 'route') throw new Error('Expected the route table')
+      return result.evidence.rows
+    }
+    expect(rows().map(r => r.caption)).toEqual(['Отправление · Лагерь','Первое прибытие · Контрольный пункт','Начало остановки','Начало обратного пути','Второе прибытие · Контрольный пункт'])
+    if (lesson.question.kind !== 'arrival') throw new Error('Expected an arrival')
+    Object.assign(lesson.question,{afterMinutes:'15',ordinal:1})
+    expect(rows()[0]).toMatchObject({minutes:'15',caption:'Ищем только после 15 мин'})
+    expect(rows().at(-1)).toMatchObject({minutes:'48',caption:'Первое прибытие · Контрольный пункт'})
+    const pier = solve(copy('river-pier-return'))
+    expect(pier.moment?.caption).toContain('Первое возвращение')
+    setAppLocale('en')
+    try {
+      const walk = solve(copy('road-walking-gap'))
+      if (walk.evidence?.kind !== 'route') throw new Error('Expected the gap table')
+      expect(walk.evidence.rows.map(r => r.caption)).toEqual(['Common start','The gap first reaches 0.45 km'])
+    } finally { setAppLocale('ru') }
+  })
+
   it('constructs the target crossing and average secant from the stage rates',() => {
     const separation = solve(copy('road-walking-gap')).evidence
     expect(separation?.kind).toBe('route')

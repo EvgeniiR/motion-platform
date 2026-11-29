@@ -2,7 +2,7 @@ import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { divisionText, differenceText, intervalCalculation, signedValue, timeToLevelText, travelText } from './notation'
 import { meetingOrdinal } from '../domain/meeting'
-import { isLinearRoute, type Question, type Scalar } from '../domain/model'
+import { isLinearRoute, sameScalar, type Question, type Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { isMeasuredTrain } from '../domain/train'
 import { sceneUnits, unitConversion } from '../domain/units'
@@ -206,6 +206,66 @@ function relativeSegment(problem:Problem, figure:RouteEvidence, start:Rational, 
     'At {{0}} min the signed position difference is {{1}} {{2}}. Its rate of change is {{3}} {{4}}.{{5}} On this leg, with t in minutes, y = {{6}}.',f(start),f(signed),figure.unit,displayed,unitName(sceneUnits(problem.scene).rate),scale,ordinate))
 }
 
+/** Captions describe the participants in this question at an actual boundary of their route. */
+function routeBoundary(problem:Problem, proof:Premises, index:number, ids:string[]):string {
+  const interval = proof.intervals[index], previous = proof.intervals[index-1]
+  if (!interval) return tr('Конец участка','End of leg')
+  if (!previous) {
+    const starts = ids.map(id => participant(interval,id))
+    const settingOut = starts.every(m => m.next > 0 && (m.rate.terms.size || m.rate.constant.cmp(0) !== 0))
+    if (!settingOut) return tr('Начало отсчёта времени','Time zero')
+    const first = starts[0]
+    if (starts.length > 1) {
+      const difference = first.position.minus(starts[1].position)
+      return !difference.terms.size && difference.constant.cmp(0) === 0
+        ? tr('Общий старт','Common start') : tr('Одновременный старт','Both set off')
+    }
+    const locations = problem.scene.landmarks.filter(m => sameScalar(m.at,first.actor.initial))
+    return tr('Отправление','Departure')+(locations.length === 1 ? ' · '+locations[0].label : '')
+  }
+  const changes = ids.flatMap(id => {
+    const current = participant(interval,id), prior = participant(previous,id)
+    if (current.next === prior.next || current.rate.terms.size || prior.rate.terms.size) return []
+    const now = current.rate.constant, before = prior.rate.constant
+    if (now.cmp(before) === 0) return []
+    const lastStage = current.actor.stages[current.next-1]?.start
+    const priorStage = prior.actor.stages[prior.next-1]?.start
+    const marked = (lastStage?.kind === 'reaches' && lastStage.actorId === id) ? lastStage :
+      (before.cmp(0) === 0 && priorStage?.kind === 'reaches' && priorStage.actorId === id) ? priorStage : undefined
+    const place = marked && problem.scene.landmarks.find(m => m.id === marked.markId)?.label
+    let action:string
+    if (now.cmp(0) === 0) action = tr('Начало остановки','Stop begins')
+    else {
+      // A moored or resting interval can separate two opposite directions.
+      let was = prior.rate
+      for (let i = index-2; i >= 0 && !was.terms.size && was.constant.cmp(0) === 0; i--)
+        was = participant(proof.intervals[i],id).rate
+      if (!was.terms.size && was.constant.cmp(0)*now.cmp(0) < 0) action = tr('Начало обратного пути','Return journey begins')
+      else if (before.cmp(0) === 0) action = prior.next ? tr('Конец остановки','Stop ends') : tr('Отправление','Departure')
+      else action = tr('Изменение скорости','Speed changes')
+    }
+    return [(ids.length > 1 ? actorProseName(current.actor,'start')+' · ' : '')+action+(place ? ' · '+place : '')]
+  })
+  return changes.length ? changes.join(' / ') : tr('Конец участка','End of leg')
+}
+
+function contactCaption(count:number, arrival:boolean, destination:string|undefined, target:Rational, measure:string, returning:boolean) {
+  if (arrival) {
+    if (returning) {
+      const order = count === 1 ? tr('Первое возвращение','First return') : count === 2 ? tr('Второе возвращение','Second return') : tr('{{0}}-е возвращение','Return {{0}}',count)
+      return order+(destination ? ' · '+destination : '')
+    }
+    const order = count === 1 ? tr('Первое прибытие','First arrival') : count === 2
+      ? tr('Второе прибытие','Second arrival') : tr('{{0}}-е прибытие','Arrival {{0}}',count)
+    return order+(destination ? ' · '+destination : '')
+  }
+  if (target.cmp(0) === 0) return count === 1 ? tr('Первая встреча','First meeting') : count === 2
+    ? tr('Вторая встреча','Second meeting') : tr('{{0}}-я встреча','Meeting {{0}}',count)
+  if (count === 1) return tr('Расстояние впервые равно {{0}}','The gap first reaches {{0}}',measure)
+  if (count === 2) return tr('Расстояние во второй раз равно {{0}}','The gap reaches {{0}} for the second time',measure)
+  return tr('Расстояние равно {{0}} в {{1}}-й раз','The gap reaches {{0}} for time {{1}}',measure,count)
+}
+
 function separationAt(problem: Problem, proof: Premises, question: Separation): Solution {
   const time = timeGiven(problem, question.minutes)
   const route = relativeRoute(problem, question)
@@ -214,15 +274,16 @@ function separationAt(problem: Problem, proof: Premises, question: Separation): 
   const steps: Step[] = []
   let completeFigure = true
   const caption = tr('Расстояние между участниками', 'Distance between the participants')
-  for (const interval of proof.intervals) {
+  const ids = [question.firstId,question.secondId]
+  for (const [index,interval] of proof.intervals.entries()) {
     const {initial, rate, rateExpression} = route.line(interval)
     const end = interval.end && interval.end.cmp(time) < 0 ? interval.end : time
     const elapsed = end.sub(interval.start)
     const signed = initial.plus(rate.times(elapsed.div(proof.period)))
     if (!initial.terms.size && (!rate.terms.size || elapsed.cmp(0) === 0)) {
       if (!rate.terms.size) relativeSegment(problem,figure,interval.start,initial.constant,rate.constant,rateExpression,proof.period)
-      append(figure.rows, interval.start, initial.constant.abs(), tr('Начало этапа', 'Start of stage'))
-      appendLeg(figure, interval.start, end, initial.constant, rate.constant.div(proof.period), end.cmp(time) === 0 ? caption : tr('Смена этапа', 'Stage change'))
+      append(figure.rows, interval.start, initial.constant.abs(), routeBoundary(problem,proof,index,ids))
+      appendLeg(figure, interval.start, end, initial.constant, rate.constant.div(proof.period), end.cmp(time) === 0 ? caption : routeBoundary(problem,proof,index+1,ids))
     } else completeFigure = false
     const description = elapsed.cmp(0) === 0 ? tr('В начале разность координат равна {{0}} {{1}}.',
       'At the start, the difference in position is {{0}} {{1}}.',
@@ -255,7 +316,9 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
   const arrival = question.kind === 'arrival'
   const measure = format(target) + ' ' + unitName(problem.scene.unit)
   const event = arrival ? tr('Прибытие', 'Arrival') : tr('Расстояние {{0}}', 'Separation of {{0}}', measure)
-  const destination = arrival ? problem.scene.landmarks.find(mark => mark.id === question.markId)?.label : undefined
+  const destination = arrival ? problem.scene.landmarks.find(mark => mark.id === question.markId) : undefined
+  const home = arrival && problem.scene.actors.find(actor => actor.id === question.actorId)?.initial
+  const returning = !!destination && !!home && sameScalar(destination.at,home)
   const figure = evidence(problem, route.quantity, route.name, target, arrival ? undefined : question)
   if (figure.construction) {
     if (arrival && after.cmp(0) === 0) {
@@ -271,8 +334,9 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
   }
   const steps: Step[] = []
   const levels = target.cmp(0) === 0 ? [q(0)] : [target.mul(-1), target]
+  const ids = arrival ? [question.actorId] : [question.firstId,question.secondId]
   let count = 0
-  for (const interval of proof.intervals) {
+  for (const [index,interval] of proof.intervals.entries()) {
     if (interval.end && interval.end.cmp(after) <= 0) continue
     const start = interval.start.cmp(after) < 0 ? after : interval.start
     const {initial, rate, rateExpression} = route.line(interval)
@@ -294,7 +358,8 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
       'At {{0}} min, the difference in position is {{1}} {{2}}. {{3}} is {{4}}{{5}} {{6}}.',
       format(start), format(offset), figure.unit, (arrival ? tr('Скорость по оси координат', 'The velocity along the axis') : tr('Разность скоростей по оси координат', 'The difference in velocity along the axis')), rateExpression, (arrival ? '' : ' = ' + signedValue(rate, problem)), unitName(sceneUnits(problem.scene).rate))
     const step: Step = {title:stageTitle(start, interval.end), body:definition + equation}
-    append(figure.rows, start, shown(route.quantity, offset), start.cmp(after) === 0 ? tr('Начало отсчёта событий', 'Start counting events') : tr('Смена этапа', 'Stage change'))
+    append(figure.rows, start, shown(route.quantity, offset), after.cmp(0) > 0 && start.cmp(after) === 0
+      ? tr('Ищем только после {{0}} мин','Only times after {{0}} min count',format(after)) : routeBoundary(problem,proof,index,ids))
     steps.push(step)
     if (speed.cmp(0) === 0) {
       if (!arrival && offset.abs().cmp(target) === 0) return continuousMatch(start, steps)
@@ -312,18 +377,18 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
       let previousOffset = offset
       for (const {time, level} of contacts) {
         count++
-        const caption = tr('{{0}} № {{1}}', '{{0}} #{{1}}', event, count) + (destination ? tr(' к отметке «{{0}}»', ' at landmark {{0}}', destination) : '')
+        const caption = contactCaption(count,arrival,destination?.label,target,measure,returning)
         const moment = arrival ? momentAt(time, caption, question.markId) : separationMoment(time, caption, question, level)
         appendLeg(figure, previous, time, previousOffset, perMinute, caption)
         const wait = time.sub(start)
         if (figure.construction) {
           const toLevel = level.sub(offset).abs(), division = divisionText(toLevel,perMinute.abs())
           const clock = start.cmp(0) === 0 ? '' : tr(' По часам {{0}} + {{1}} = {{2}} мин.', ' On the time axis this is {{0}} + {{1}} = {{2}} min.',format(start),format(wait),format(time))
-          figure.construction.push(tr('До уровня {{0}} {{1}} остаётся изменение на {{2}} {{1}}. Момент № {{3}} наступает через {{4}} = {{5}} мин от начала участка.',
-            'To reach level {{0}} {{1}}, the signed difference must change by {{2}} {{1}}. Event {{3}} occurs {{4}} = {{5}} min after this leg starts.',format(target),figure.unit,format(toLevel),count,division,format(wait))+clock)
+          figure.construction.push(tr('До уровня {{0}} {{1}} остаётся изменение на {{2}} {{1}}. От начала участка до этого значения пройдёт {{3}} = {{4}} мин.',
+            'To reach level {{0}} {{1}}, the signed difference must change by {{2}} {{1}}. Reaching it takes {{3}} = {{4}} min from the start of this leg.',format(target),figure.unit,format(toLevel),division,format(wait))+clock)
         }
-        step.body += tr(' {{0}} через {{1}}{{2}} = {{3}} мин.{{4}}',
-          ' {{0}} occurs after {{1}}{{2}} = {{3}} min.{{4}}',
+        step.body += tr(' {{0}}. От начала участка до этого момента пройдёт {{1}}{{2}} = {{3}} мин.{{4}}',
+          ' {{0}}. This is {{1}}{{2}} = {{3}} min after the start of the leg.{{4}}',
           caption, timeToLevelText(level, offset, speed), (proof.period.cmp(1) === 0 ? '' : ' × 60'), format(wait), (start.cmp(0) === 0 ? '' : tr(' От начала отсчёта {{0}} + {{1}} = {{2}} мин.',
             ' The time from the start is {{0}} + {{1}} = {{2}} min.',
             format(start), format(wait), format(time))))
@@ -349,9 +414,9 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
         const endOffset = offset.add(perMinute.mul(interval.end.sub(start)))
         step.body += tr(' Положение относительно отметки к концу этапа вычисляем по скорости. {{0}} = {{1}} {{2}}.', 'Use the velocity to find the position relative to the landmark at the end of the stage. {{0}} = {{1}} {{2}}.',intervalCalculation(number(offset),rate,interval.end.sub(start),proof.period,problem),format(endOffset),figure.unit)
       }
-      if (interval.end) appendLeg(figure, previous, interval.end, previousOffset, perMinute, tr('Смена этапа', 'Stage change'))
+      if (interval.end) appendLeg(figure, previous, interval.end, previousOffset, perMinute, routeBoundary(problem,proof,index+1,ids))
     }
-    if (interval.end && speed.cmp(0) === 0) append(figure.rows, interval.end, shown(route.quantity, offset), tr('Смена этапа', 'Stage change'))
+    if (interval.end && speed.cmp(0) === 0) append(figure.rows, interval.end, shown(route.quantity, offset), routeBoundary(problem,proof,index+1,ids))
   }
   return {status:'unreachable', answer:tr('{{0}} № {{1}} после {{2}} мин не наступит.',
     '{{0}} #{{1}} never occurs after {{2}} min.',
