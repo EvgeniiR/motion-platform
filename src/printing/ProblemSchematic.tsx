@@ -3,7 +3,7 @@ import { displayLesson } from '../content/builtinLocale'
 import { statementDirection, type LinkedStatement } from '../content/statementNodes'
 import { workRunLabel } from '../content/workComparisonText'
 import { sameGivenQuantity, sceneUnits, displayQuantityUnit, resolveQuantity, unitConversion } from '../domain/units'
-import { riverCurrent, sameScalar, type Actor, type Landmark, type Lesson, type Observation, type Scalar, type Stage } from '../domain/model'
+import { parameterIds, riverCurrent, sameScalar, type Actor, type Landmark, type Lesson, type Observation, type Scalar, type Stage } from '../domain/model'
 import { conventionalClockStart } from '../domain/clock'
 import { q, type Rational } from '../domain/rational'
 import { exact } from '../timeline/labels'
@@ -231,7 +231,7 @@ function Route(props: Props) {
     const sameDirection = /одном направлении|same direction/iu.test(premises.condition)
     const rows = scene.actors.flatMap(actor => {
       const length = actor.length && premises.quantity(actor.length,units.quantity)
-      return length ? [{key:actor.id,label:actor.name,value:length, graphic:<TrackGlyph kind="ship" direction={sameDirection ? 1 : undefined}/>}] : []
+      return length ? [{key:actor.id,label:actor.name,value:length, graphic:<TrackGlyph kind={actor.artwork === 'cargoShip' ? 'cargoShip' : 'ship'} direction={sameDirection ? 1 : undefined}/>}] : []
     })
     const [lead, fast] = ['lead','fast'].map(id => scene.actors.find(actor => actor.id === id))
     const measurements = remainingParameters(props)
@@ -288,14 +288,24 @@ function Route(props: Props) {
     graphic={shownMarks.length > 0 && <VisibleMarks marks={shownMarks} span={span} continues={routeContinuation(props,shownMarks)}/>}/>
 }
 
-function TrackGlyph({kind,direction}: {kind:'train' | 'ship' | 'bridge' | 'pole'; direction?:1|-1}) {
-  return <svg className="problem-schematic__vehicle" aria-hidden="true" viewBox="0 0 56 18">
+type TrackDrawing = 'train' | 'ship' | 'cargoShip' | 'bridge' | 'pole' | 'signal' | 'viaduct' | 'tunnel' | 'gallery' | 'platform' | 'measurementZone' | 'woods'
+
+function TrackGlyph({kind,direction}: {kind:TrackDrawing; direction?:1|-1}) {
+  return <svg className="problem-schematic__vehicle" data-track-drawing={kind} aria-hidden="true" viewBox="0 0 56 18">
     <g transform={direction === -1 ? 'translate(56 0) scale(-1 1)' : undefined}>
       {kind === 'train' && <>
         <path d={direction ? 'M4 13V6h28l7 5v2Z' : 'M4 13V6h35v7Z'}/>
         <circle cx="10" cy="14" r="2"/><circle cx="32" cy="14" r="2"/>
       </>}
       {kind === 'ship' && <path d="M4 10h35l-5 5H10Zm8 0V5h13v5m-9-5V2h5v3"/>}
+      {kind === 'cargoShip' && <path d="M4 10h35l-5 5H10Zm3 0V3h7v7m3 0V6h7v4m3 0V6h8v4"/>}
+      {kind === 'viaduct' && <path d="M4 16V6h35v10M4 16q6-14 12 0m0 0q6-14 12 0m0 0q6-14 11 0"/>}
+      {kind === 'tunnel' && <path d="M4 15V9q3-8 13-8h9q10 0 13 8v6M10 15V9q3-5 11-5t12 5v6M4 15h35"/>}
+      {kind === 'gallery' && <path d="M4 16V4h35v12M4 2h35M13 5v11m9-11v11m9-11v11M4 16h35"/>}
+      {kind === 'platform' && <path d="M4 15h35M4 12V7h35v5M8 9h3m4 0h3m4 0h3m4 0h3"/>}
+      {kind === 'measurementZone' && <path d="M4 14h35M10 13V3m24 10V3M11 5h3m3 0h3m3 0h3m3 0h3"/>}
+      {kind === 'woods' && <path d="M4 15h35m-31 0V9m-4 0 4-7 4 7Zm17 6V8m-5 0 5-7 5 7Zm13 7V9m-4 0 4-7 4 7Z"/>}
+      {kind === 'signal' && <><path d="M4 14h35M21 14V9m-3 0V2h6v7Z"/><circle cx="21" cy="4.5" r=".68"/><circle cx="21" cy="7" r=".68"/></>}
       {kind === 'bridge' && <path d="M4 16V9h35v7M4 5h35M4 2v5m35-5v5"/>}
       {kind === 'pole' && <path d="M4 14h35m-17 0V4m-3 3h6"/>}
       {direction && <path d="M42 10h12m-4-3 4 3-4 3"/>}
@@ -366,10 +376,15 @@ function Rail(props: Props) {
     }
   }
   if (/столб|мачт|светофор|pole|mast|signal/iu.test(premises.condition)) {
-    rows.push({key:'pole',label:tr('Отметка на пути','Track reference mark'),value:'',graphic:<TrackGlyph kind="pole"/>})
+    const signal = scene.landmarks.some(mark => mark.artwork === 'signal')
+    rows.push({key:'pole',label:tr('Отметка на пути','Track reference mark'),value:'',graphic:<TrackGlyph kind={signal ? 'signal' : 'pole'}/>})
   }
-  rows.push(...remainingParameters(props).map(row => /(?:(?:длина .*(?:участ|мост|туннел|тоннел))|(?:length .* (?:section|bridge|tunnel)))/iu.test(row.label)
-    ? {...row, graphic:<TrackGlyph kind="bridge"/>} : row))
+  rows.push(...remainingParameters(props).map(row => {
+    const exit = scene.landmarks.find(mark => mark.id.endsWith('-exit') && parameterIds(mark.at).includes(row.key));
+    const art = exit?.artwork;
+    const span = art === 'viaduct' || art === 'tunnel' || art === 'gallery' || art === 'platform' || art === 'measurementZone' || art === 'woods';
+    return span ? {...row, graphic:<TrackGlyph kind={art}/>} : row;
+  }))
   if (!rows.some(row => row.value) || !trains.length) return null
   return <Panel title={tr('Схема проезда','Train passage schematic')} type="rail" rows={rows} graphic={passage} unscaled/>
 }
@@ -515,7 +530,8 @@ function tankSketch({lesson,premises,initialStated,capacityStated}: Props & {ini
 function Accumulation(props: Props) {
   const {lesson,premises} = props
   const {scene} = lesson
-  const tank = scene.environment === 'tank'
+  const filtering = scene.actors.length > 0 && scene.actors.every(actor => actor.artwork === 'filter')
+  const tank = scene.environment === 'tank' && !filtering
   const rows = scene.actors.flatMap(actor => stageRows(props,actor))
   // Scene extent may be an exercise's target volume or another illustrative
   // bound. Only the generated stock description asserts its physical meaning.
@@ -541,7 +557,7 @@ function Accumulation(props: Props) {
     <text x="41.5" y="32">{tr('Ёмкость 1','Tank 1')}</text><text x="128.5" y="32">{tr('Ёмкость 2','Tank 2')}</text>
   </svg> : undefined
   const hasStages = scene.actors.some(actor => actor.stages.length > 1) || rows.some(row => /присоединяется|joins/iu.test(row.label))
-  const title = scene.independentStocks ? (tank ? tr('Отдельные ёмкости','Separate tanks') : tr('Отдельные заказы','Separate jobs'))
+  const title = filtering ? tr('Данные об очистке','Filtration givens') : scene.independentStocks ? (tank ? tr('Отдельные ёмкости','Separate tanks') : tr('Отдельные заказы','Separate jobs'))
     : tank ? tr('Расход и объём воды','Water flow and volume') : hasStages ? tr('Работа по этапам','Work stages') : tr('Данные о работе','Work givens')
   return <Panel title={title} unscaled={Boolean(graphic)}
     type={scene.environment} graphic={graphic} rows={rows}/>

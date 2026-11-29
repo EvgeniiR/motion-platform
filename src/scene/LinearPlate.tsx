@@ -15,15 +15,18 @@ import type { Frame, Simulation } from '../domain/simulation';
 import { LandmarkHandle, type LandmarkControls } from './LandmarkHandle';
 import { landmarkSource } from './landmarkEditing';
 import { Figure, LandmarkFigure, TrainBody } from './Figures';
+import { LandmarkArt, RailStructure, RouteSetting, TreePlate } from './RouteArtwork';
+import { actorArtworkAt } from './actorArtworkAt';
+import type { ActorArtwork, LandmarkArtwork, SettingArtwork } from '../domain/sceneArtwork';
 import { coordinate, faceLandmarks, fitLandmarkCaption, measure, routeBounds, scaleTicks, spreadLabels, travellerLabelLeft } from './projection';
 import foothills from './art/foothills.svg';
 
 import type { StatedReadings } from './statedReadings';
 
 export type LinearPlateProps = { relative?: boolean; playing?: boolean; givens?: StatedReadings; lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; proofMoment?: ProofMoment; onSelectActor?: (id: string) => void };
-type GroundProps = { environment: Environment; width: number; horizon: number; floor: number; schematic: boolean; lanes: number[]; bridge?: readonly [number,number] };
+type GroundProps = { artwork?: SettingArtwork; environment: Environment; width: number; horizon: number; floor: number; schematic: boolean; lanes: number[]; bridge?: readonly [number,number] };
 
-const Ground = memo(function Ground({ environment, width, horizon, floor, schematic, lanes, bridge }: GroundProps) {
+const Ground = memo(function Ground({ artwork, environment, width, horizon, floor, schematic, lanes, bridge }: GroundProps) {
   const id = useId();
   if (schematic) return <g aria-hidden="true">
     <rect width={width} height={floor} fill="var(--plate-paper, #f3f4eb)"/>
@@ -60,6 +63,7 @@ const Ground = memo(function Ground({ environment, width, horizon, floor, schema
       {lanes.slice(1).map((y,i) => <path key={y} d={`M0 ${(y+lanes[i])/2-6}h${width}`} stroke="#f3ead4" strokeWidth="2.3" strokeDasharray="30 25"/>)}
       <path d={`M0 ${horizon+7}H${width}M0 ${floor-6}H${width}`} stroke="#eae5d1" strokeWidth="1.4"/>
     </>}
+    <RouteSetting {...{artwork,width,horizon,floor}}/>
     <path d={`M0 ${floor-1}h${width}`} stroke={water ? '#718f81' : '#959c85'} strokeWidth="2"/>
   </g>;
 });
@@ -95,7 +99,7 @@ const Ordinate = memo(function Ordinate({ ticks, x, y, width, unit, labelScale }
   </g>;
 });
 
-function Traveller({ actor, at, state, current, lane, axis, index, length, schematic, width, pick, labelScale, guides, symbolicHeading }: { symbolicHeading?: number; guides: readonly number[]; labelScale: number; actor: Actor; at: number; state: Frame['actors'][number]; current?: Rational; lane: number; axis: number; index: number; length?: number; schematic: boolean; width: number; pick?: (id: string) => void }) {
+function Traveller({ actor, artwork, at, state, current, lane, axis, index, length, schematic, width, pick, labelScale, guides, symbolicHeading }: { symbolicHeading?: number; artwork?: ActorArtwork; guides: readonly number[]; labelScale: number; actor: Actor; at: number; state: Frame['actors'][number]; current?: Rational; lane: number; axis: number; index: number; length?: number; schematic: boolean; width: number; pick?: (id: string) => void }) {
   const vessel = vesselStyle(actor);
   const hasLength = length !== undefined;
   const symbolic = symbolicHeading !== undefined;
@@ -107,8 +111,9 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
   const name = actor.name.length > limit ? actor.name.slice(0,limit-1)+'…' : actor.name;
   const labelWidth = Math.min(width-12, (Math.max(name.length, motion?.caption.length ?? 0)*7.6+14)*labelScale);
   const hullGap = state.waterMotion === 'moored' ? 55 : 38;
-  const labelGap = !schematic && (vessel || state.waterMotion) ? hullGap : 29;
-  const hitRadius = vessel && !schematic ? 36 : 24;
+  const air = artwork === 'airplane' && !schematic;
+  const labelGap = !schematic && (vessel || state.waterMotion || artwork) ? hullGap : 29;
+  const hitRadius = (vessel || artwork) && !schematic ? 36 : 24;
   const measuredTrain = hasLength && actor.glyph === 'train';
   const endGap = measuredTrain ? 6 : undefined;
   const symbolWidth = 32;
@@ -131,16 +136,20 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
           fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="7 3"/>
         <text x={-symbolicHeading*18} y="-8" textAnchor="middle" fontSize="13" fontWeight="700">?</text>
       </g> : hasLength ? <>
-        {actor.glyph === 'boat' && !schematic ? <g transform={`translate(${-span/2}) scale(${span/78} .72)`}>
-          <Figure glyph="boat" vessel={vessel ?? 'barge'} touring={false}/>
-        </g> : measuredTrain && !schematic ? <g data-train-heading={heading} transform={heading < 0 ? 'scale(-1 1)' : `translate(${-span})`}><TrainBody width={span}/></g> : <path d={`M${-span} 0H0`} stroke="currentColor" strokeWidth={schematic ? 7 : 6}/>}
+        {actor.glyph === 'boat' && !schematic ? <g transform={`translate(${-span/2}) scale(${span/78*(heading === -1 ? -1 : 1)} .72)`}>
+          <Figure glyph="boat" vessel={vessel ?? 'barge'} artwork={artwork}/>
+        </g> : measuredTrain && !schematic ? <g data-train-heading={heading} transform={heading < 0 ? 'scale(-1 1)' : `translate(${-span})`}><TrainBody width={span} artwork={artwork}/></g> : <path d={`M${-span} 0H0`} stroke="currentColor" strokeWidth={schematic ? 7 : 6}/>}
         {measuredTrain && schematic && heading !== 0 && <path data-train-heading={heading}
           transform={`translate(${heading < 0 ? -span : 0}) scale(${heading} 1)`}
           d="M-8 -6L0 0L-8 6" fill="none" stroke="currentColor" strokeWidth="2.5"/>}
         <path d={`M${-span} -4v9M0 -4v9`} stroke="currentColor" strokeWidth={schematic ? 3 : 2}/>
       </> : schematic ? <g fill="currentColor" stroke="var(--plate-paper, #fff9e8)" strokeWidth="1.5"><ActorMark radius={7*labelScale} index={index}/></g> : <>
         <ellipse cy="1" rx="23" ry="2.3" fill="#53634e" opacity=".18"/>
-        <g transform={`scale(${heading === -1 ? -.87 : .87} .87)`}><Figure glyph={actor.glyph} vessel={vessel} touring={index%2===0} wake={state.waterMotion === 'afloat' && !!heading}/></g>
+        <g transform={`${air ? 'translate(0 -85) ' : ''}scale(${heading === -1 ? -.87 : .87} .87)`}>
+          <Figure glyph={actor.glyph} vessel={vessel} artwork={artwork} touring={index%2===0} wake={state.waterMotion === 'afloat' && !!heading}/>
+          {air && <rect x="-36" y="-28" width="72" height="29" fill="transparent"/>}
+        </g>
+        {air && <path d="M0-85V0" stroke="currentColor" strokeWidth="1" strokeDasharray="3 4" fill="none"/>}
       </>}
       {motion && motion.shore !== 0 && <g data-shore-direction={motion.shore}
         transform={`translate(0 ${schematic ? 12*labelScale : 8}) scale(${motion.shore} 1)`}
@@ -180,6 +189,17 @@ function proofGap(frame: Frame, cue?: ProofMoment) {
   return {a,b,distance};
 }
 
+function railMarkName(id: string, art?: LandmarkArtwork) {
+  if (!railStructure(art)) return undefined;
+  const ordinal = id.startsWith('first-') ? '1' : id.startsWith('second-') ? '2' : undefined;
+  if (!ordinal) return undefined;
+  return id.endsWith('-entry') ? tr('Начало {{0}}', 'Start {{0}}', ordinal) : tr('Конец {{0}}', 'End {{0}}', ordinal);
+}
+
+function railStructure(art?: LandmarkArtwork): art is LandmarkArtwork {
+  return art === 'viaduct' || art === 'tunnel' || art === 'gallery' || art === 'platform' || art === 'measurementZone' || art === 'woods';
+}
+
 export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, givens, playing, relative, onSelectActor, controls, proofMoment, authoredLesson = lesson }: LinearPlateProps & {controls?: LandmarkControls; authoredLesson?: Lesson}) {
   const editing = !!controls;
   const labelScale = useDisplayLabelScale();
@@ -200,8 +220,9 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const text = detail ? mark.label + ' · ' + detail : mark.label;
       const inset = (source?.editable ? 32 : 16)*labelScale;
       const maxWidth = Math.min(238*labelScale, width-12);
-      const display = fitLandmarkCaption(mark.label, reading, Math.max(1, Math.floor((maxWidth-inset)/glyphWidth)));
-      return { id: mark.id, inset, label:mark.label, at, origin:at, editable:source?.editable ?? false, role:mark.role, appearance:mark.role ? undefined : mark.appearance, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*glyphWidth+inset)) };
+      const compactLabel = railMarkName(mark.id, mark.artwork) ?? mark.label;
+      const display = fitLandmarkCaption(compactLabel, reading, Math.max(1, Math.floor((maxWidth-inset)/glyphWidth)));
+      return { id: mark.id, inset, label:mark.label, compactLabel, at, origin:at, editable:source?.editable ?? false, role:mark.role, appearance:mark.role ? undefined : mark.artwork ?? mark.appearance, baseAppearance:mark.role ? undefined : mark.appearance, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*glyphWidth+inset)) };
     }),width);
     const rows = marks.reduce((n,m) => Math.max(n,m.row+1),0);
     const rowHeight = (editing ? 50 : 24)*labelScale;
@@ -209,8 +230,8 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const markTop = (schematic ? (editing ? 15 : 7) : 81) + currentHeader;
     const horizon = currentHeader + (schematic ? (editing ? 62 : 54) : 143) + Math.max(0, rows-1)*rowHeight + (markHeight-21);
     // A helmet and both wheels must remain separate even at a shared coordinate.
-    const laneSpacing = !schematic && lesson.scene.actors.some(actor => actor.glyph === 'cyclist') ? 62 : 43;
-    const shoreClearance = !schematic && lesson.scene.actors.some(vesselStyle) ? 44 : 24;
+    const laneSpacing = !schematic && lesson.scene.actors.some(actor => actor.glyph === 'cyclist' || actor.artwork === 'bicycleRacer' || actor.artwork === 'scooter' || actor.artwork === 'yacht') ? 62 : 43;
+    const shoreClearance = !schematic && lesson.scene.actors.some(actor => vesselStyle(actor) || actor.artwork === 'yacht') ? 48 : 24;
     const lanes = lesson.scene.actors.map((_,i) => horizon+shoreClearance+i*laneSpacing);
     const start = marks.find(m => m.role==='bridgeStart');
     const end = marks.find(m => m.role==='bridgeEnd');
@@ -257,22 +278,54 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const reading = quantityReading(preview, unit, measure);
     const text = m.label + ' · ' + reading;
     const box = Math.min(width-12, Math.max(48,text.length*glyphWidth+m.inset));
-    const display = fitLandmarkCaption(m.label, reading, Math.max(1, Math.floor((box-m.inset)/glyphWidth)));
+    const display = fitLandmarkCaption(m.compactLabel, reading, Math.max(1, Math.floor((box-m.inset)/glyphWidth)));
     return {...m, at:preview, x:pos, left:Math.max(3,Math.min(width-box-3,pos-box/2)), width:box, text, display};
   }) : marks;
   const landmarkArt = useMemo(() => {
     if (schematic) return null;
     const illustrated = displayed.flatMap(mark => mark.appearance ? [{
-      id:mark.id, at:mark.at, x:mark.x, appearance:mark.appearance,
+      id:mark.id, at:mark.at, x:mark.x, appearance:mark.appearance, baseAppearance:mark.baseAppearance,
     }] : []);
-    return faceLandmarks(illustrated, simulation.extent).map(({id, appearance, direction, x}) =>
-      <LandmarkFigure key={id} appearance={appearance} x={x} bank={horizon} direction={direction} width={width}/>);
+    const base = illustrated.flatMap(mark => {
+      const appearance = mark.baseAppearance === 'pier' ? 'pier' : mark.appearance;
+      return appearance === 'pier' || appearance === 'station' || appearance === 'sign' ? [{...mark, appearance}] : [];
+    });
+    return <>
+      {faceLandmarks(base, simulation.extent).map(({id, appearance, direction, x}) =>
+        <LandmarkFigure key={id} appearance={appearance} x={x} bank={horizon} direction={direction} width={width}/>)}
+      {illustrated.map(({id,appearance,baseAppearance,x}) => <g key={id} data-landmark-artwork={appearance}
+        transform={`translate(${x} ${horizon - (baseAppearance === 'pier' && appearance !== 'pier' ? 18 : 0)}) scale(${x > width-50 ? -1 : 1} 1)`} aria-hidden="true" pointerEvents="none">
+        <LandmarkArt art={appearance}/>
+      </g>)}
+    </>;
   }, [displayed, simulation.extent, horizon, width, schematic]);
   const guides = useMemo(() => displayed.map(mark => mark.x), [displayed]);
+  const railArtwork = !schematic && lesson.scene.environment === 'rail' ? lesson.scene.landmarks.flatMap(mark => {
+    const {artwork: art} = mark;
+    if (!mark.id.endsWith('-entry') || !railStructure(art)) return [];
+    const exitId = `${mark.id.slice(0,-6)}-exit`;
+    if (!lesson.scene.landmarks.some(mark => mark.id === exitId && mark.artwork === art)) return [];
+    const entry = displayed.find(item => item.id === mark.id);
+    const exit = displayed.find(item => item.id === exitId);
+    return [{id:mark.id, art, entry, exit}];
+  }) : [];
+  const railContext = railArtwork.find(({entry,exit}) => !entry || !exit);
   const symbolicCaption = symbolicTrain ? tr('Неизвестные длины поездов показаны условно', 'Unknown train lengths are shown schematically') : undefined;
+  if (!schematic && !relative && !editing && lesson.scene.artwork === 'tree' &&
+    lesson.scene.actors.length === 1 && lesson.scene.actors[0].artwork === 'snail' && lesson.scene.landmarks.length === 1) {
+    return <TreePlate {...{lesson,frame,width,ticks,unit,onSelectActor}}/>;
+  }
   const caption = [lesson.title, symbolicCaption, gapLabel && tr('расстояние между участниками {{0}}', 'distance between participants {{0}}', gapLabel)].filter(Boolean).join(' · ');
   return <svg className="mp-scene-plate" data-testid="scene-plate" role={editing ? 'group' : 'img'} aria-label={caption} viewBox={`0 0 ${width} ${height}`} style={{height}}>
-    <Ground environment={lesson.scene.environment} width={width} horizon={horizon} floor={floor} schematic={schematic} lanes={lanes} bridge={layout.bridge}/>
+    <Ground artwork={lesson.scene.artwork} environment={lesson.scene.environment} width={width} horizon={horizon} floor={floor} schematic={schematic} lanes={lanes} bridge={layout.bridge}/>
+    {railArtwork.map(({id,art,entry,exit}) => entry && exit && exit.x > entry.x &&
+      <RailStructure key={id} art={art} from={entry.x} to={exit.x} y={lanes[0] ?? horizon+20}/>
+    )}
+    {railContext && <g className="mp-plate-mark" role="img" aria-label={tr('Сооружение вне координатной шкалы','Structure shown off the coordinate scale')}>
+      <rect x={width/2-65} y="10" width="130" height="61" rx="5" fill="var(--plate-card, #fcf7e8)" stroke="#a0a78e"/>
+      <RailStructure art={railContext.art} from={width/2-42} to={width/2+42} y={43}/>
+      <text x={width/2} y="64" textAnchor="middle" style={{fontSize:11}}>{tr('Без масштаба','Not to scale')}</text>
+    </g>}
     {landmarkArt}
     {symbolicCaption ? <g className="mp-plate-axis">
       <text x={width/2} y={axis+23*labelScale} textAnchor="middle">{symbolicCaption}</text>
@@ -304,7 +357,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const symbolicHeading = headings && (state.rate.cmp(0) ||
         headings.find(entry => entry.time.cmp(frame.time) <= 0)?.heading || headings.at(-1)?.heading || 1);
       const nose = symbolicHeading === -1 ? state.leftEnd ?? state.position : state.position;
-      return <Traveller key={actor.id} actor={actor} at={x(nose)} symbolicHeading={symbolicHeading} state={state} current={relative ? undefined : state.current ?? current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale} guides={guides}/>;
+      return <Traveller key={actor.id} actor={actor} artwork={schematic ? undefined : actorArtworkAt(actor, simulation.events, frame.time)} at={x(nose)} symbolicHeading={symbolicHeading} state={state} current={relative ? undefined : state.current ?? current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale} guides={guides}/>;
     })}
     {gap && <g className="mp-route-gap" data-proof-distance={gap === clearance ? undefined : gap.distance.toString()} data-vessel-clearance={clearance?.distance.toString()}>
       <path d={`M${x(gap.a)} ${bracketY-5*labelScale}V${bracketY}H${x(gap.b)}V${bracketY-5*labelScale}`}

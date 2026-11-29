@@ -1,3 +1,4 @@
+import { withoutSceneArtwork } from '../domain/sceneArtwork'
 import { displayDocument, documentForIndependentCopy } from '../content/builtinLocale'
 import { catalog } from '../content/catalog'
 import { exerciseById } from '../content/exercises'
@@ -115,7 +116,8 @@ function detachedCatalogVariantSource(doc: StatementSource): string | undefined 
       const expected = withAppLocale(locale, () => released ? withReleasedStatementWording(render) : render())
       const candidate = {...expected, statement:doc.statement,
         lesson:{...doc.lesson,id:expected.lesson.id,title:expected.lesson.title}}
-      return sameLessonDocument(candidate, expected)
+      return sameLessonDocument({...candidate, lesson:withoutSceneArtwork(candidate.lesson)},
+        {...expected, lesson:withoutSceneArtwork(expected.lesson)})
     } catch {
       return false
     }

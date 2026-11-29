@@ -1,3 +1,4 @@
+import type { ActorArtwork } from '../domain/sceneArtwork'
 import type { Glyph, VesselStyle } from '../domain/model'
 import { Figure } from './Figures'
 
@@ -27,18 +28,19 @@ function Athlete({ moving }: { moving: boolean }) {
 
 /** Position stays on its lane. An upright profile shows the runner or cycle in
  * the map's horizontal direction; the curved arrow follows the full tangent. */
-export function RingRacer({glyph, vessel, degrees, direction}: {glyph: Glyph; vessel?: VesselStyle; degrees: number; direction: number}) {
-  if (glyph === 'car') return <g data-figure="car" transform={`scale(${direction < 0 ? -1 : 1} 1)`} strokeLinecap="round" strokeLinejoin="round">
+export function RingRacer({glyph, vessel, artwork, degrees, direction}: {glyph: Glyph; artwork?: ActorArtwork; vessel?: VesselStyle; degrees: number; direction: number}) {
+  if (glyph === 'car') return <g data-figure={artwork ?? 'car'} transform={`scale(${direction < 0 ? -1 : 1} 1)`} strokeLinecap="round" strokeLinejoin="round">
     <path d="M-9-6.5h5m8 0h5m-18 13h5m8 0h5" stroke="#172b32" strokeWidth="3.6"/>
     <path d="M-14-4q0-2 3-2.5l14-.4q7 0 11 3.6v6.6Q10 7 3 7l-14-.5q-3-.5-3-2.5Z" fill="currentColor" stroke="#fff9e9" strokeWidth="1.4"/>
     <path d="m1-5 4 1.3.6 7.4L1 5l.8-4.8ZM-7-4l2-1v10l-2-1Z" fill="#cfe6ea" stroke="#1d3c44" strokeWidth=".9"/>
     <path d="M10-4.2l2 1M10 4.2l2-1" stroke="#fff5c3" strokeWidth="1.7"/>
     <path d="M-10-3.3v6.6" stroke="#e1ded2" strokeWidth="1.2"/>
+    {artwork === 'raceCar' && <path d="M-13-8V8M4-6V6" stroke="#fff1cf" strokeWidth="2.1"/>}
   </g>
   const left = (degrees > 90 && degrees < 270) !== (direction < 0)
   return <g transform={`rotate(${-degrees}) scale(${left ? -1 : 1} 1)`}>
-    {glyph === 'runner' ? <g data-figure="runner"><Athlete moving={direction !== 0}/></g> :
-      <g transform={`translate(0 ${glyph === 'cyclist' ? 13 : 7}) scale(.44)`}><Figure glyph={glyph} vessel={vessel}/></g>}
+    {glyph === 'runner' && !artwork ? <g data-figure="runner"><Athlete moving={direction !== 0}/></g> :
+      <g transform={`translate(0 ${glyph === 'cyclist' || artwork ? 12 : 7}) scale(.44)`}><Figure glyph={glyph} vessel={vessel} artwork={artwork}/></g>}
   </g>
 }
 

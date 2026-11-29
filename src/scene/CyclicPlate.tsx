@@ -1,6 +1,8 @@
 import { quantityReading } from '../timeline/readings'
 import { tr } from '../i18n/messages'
 import { RingCourse } from './RingCourse';
+import { LandmarkArt } from './RouteArtwork';
+import type { SettingArtwork } from '../domain/sceneArtwork';
 import { RingMeetingMark } from './RingMeetingMark';
 import { CompactRingLabels, WideRingLabels } from './WideRingLabels';
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
@@ -63,10 +65,10 @@ function Desk({ width, prefix }: { width: number; prefix: string }) {
   </g>;
 }
 
-const RoundBase = memo(function RoundBase({ clock, asphalt, lanes, schematic, relative, width, height, extentText, meetingText, atStart, labelScale, sideLabels }: { meetingText?:string; atStart:boolean; asphalt:boolean; lanes:number; sideLabels:boolean; height:number; labelScale:number; clock: boolean; schematic: boolean; relative: boolean; width: number; extentText: string }) {
+const RoundBase = memo(function RoundBase({ clock, artwork, asphalt, lanes, schematic, relative, width, height, extentText, meetingText, atStart, labelScale, sideLabels }: { meetingText?:string; atStart:boolean; artwork?:SettingArtwork; asphalt:boolean; lanes:number; sideLabels:boolean; height:number; labelScale:number; clock: boolean; schematic: boolean; relative: boolean; width: number; extentText: string }) {
   const prefix = useId();
   return <g>
-    {schematic || relative || asphalt ? <rect width={width} height={height} fill={relative ? 'var(--plate-paper, #e5ede4)' : 'var(--plate-paper, #f2f3e9)'}/> : clock ? <Desk width={width} prefix={prefix}/> : <Park sideLabels={sideLabels} width={width} height={height} prefix={prefix}/>}
+    {schematic || relative || asphalt || artwork === 'ice' || artwork === 'velodrome' ? <rect width={width} height={height} fill={relative ? 'var(--plate-paper, #e5ede4)' : 'var(--plate-paper, #f2f3e9)'}/> : clock ? <Desk width={width} prefix={prefix}/> : <Park sideLabels={sideLabels} width={width} height={height} prefix={prefix}/>}
     <g transform={`translate(${width/2} ${height/2})`}>
       {!schematic && <circle cx="3" cy="5" r={clock ? 115 : 120} fill="#687b61" opacity=".22"/>}
       {clock ? <>
@@ -76,7 +78,7 @@ const RoundBase = memo(function RoundBase({ clock, asphalt, lanes, schematic, re
         {Array.from({length:60},(_,i) => <path key={i} transform={`rotate(${i*6})`} d={i%5===0 ? 'M0-100v9' : 'M0-100v4'} stroke="var(--plate-axis, #526256)" strokeWidth={i%5===0 ? 'var(--plate-hour-tick-width, 2)' : 'var(--plate-minor-width, 1)'}/>)}
         {Array.from({length:12},(_,i) => {const p=point(i*30,80);return <text key={i} x={p.x} y={p.y+5.8*labelScale} className="mp-dial-number" textAnchor="middle">{i||12}</text>;})}
       </> : <>
-        <RingCourse schematic={schematic} asphalt={asphalt} lanes={lanes}/>
+        <RingCourse artwork={artwork} schematic={schematic} asphalt={asphalt} lanes={lanes}/>
         <text textAnchor="middle" y={meetingText ? -14 : -7 - 3*(labelScale-1)} className="mp-track-caption">{meetingText ? (atStart ? tr('Общий старт', 'Shared start') : tr('В одной точке', 'At the same point')) : tr('Длина круга', 'Lap length')}</text>
         <text textAnchor="middle" y={meetingText ? 7 : 17} className="mp-track-length" style={(meetingText ?? extentText).length>11?{fontSize:Math.max(8,170/(meetingText ?? extentText).length)}:undefined}>{meetingText ?? extentText}</text>
         {meetingText && <text textAnchor="middle" y="22" className="mp-track-caption">{tr('Круг ·', 'Lap ·')} {extentText}</text>}
@@ -129,7 +131,7 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
   const marks = useMemo(() => {
     if (!relative) return lesson.scene.landmarks.map(m => {
       const value = resolveQuantity(m.at, lesson.parameters, lesson.scene.unit);
-      return {id:m.id, text:m.label+' · '+(givens?.mark(m.id)?.text ?? quantityReading(value, unit, measure)), angle:angle(value,simulation.extent), reference:false};
+      return {id:m.id, text:m.label+' · '+(givens?.mark(m.id)?.text ?? quantityReading(value, unit, measure)), angle:angle(value,simulation.extent), reference:false, artwork:m.artwork};
     });
     const starts = (opening ? departures ?? [] : []).map(m => {
       const value = resolveQuantity(lesson.scene.actors[m.actorIndex].initial, lesson.parameters, lesson.scene.unit).mod(simulation.extent);
@@ -170,10 +172,11 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
   return <>{!clock && !sideLabels && <CompactRingLabels lesson={lesson} frame={frame} givens={givens} rateUnit={rateUnit} schematic={schematic}/>}
     <div className="mp-round-viewport" ref={viewport}><svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 ${-extraTop} ${width} ${height+extraTop+extraBottom}`}>
     {(extraTop>0 || extraBottom>0) && <rect x="0" y={-extraTop} width={width} height={height+extraTop+extraBottom} fill="var(--plate-paper, #e5ede4)"/>}
-    <RoundBase atStart={frame.time.cmp(0) === 0} meetingText={givens || shared === undefined ? undefined : quantityReading(q(shared), unit, measure)} asphalt={!clock && lesson.scene.actors.some(a => a.glyph === 'car')} lanes={actors.length} sideLabels={sideLabels} clock={clock} height={height} width={width} schematic={schematic} relative={relative} extentText={givens?.extent ?? quantityReading(simulation.extent, unit, measure)} labelScale={labelScale}/>
+    <RoundBase atStart={frame.time.cmp(0) === 0} meetingText={givens || shared === undefined ? undefined : quantityReading(q(shared), unit, measure)} artwork={lesson.scene.artwork} asphalt={!clock && (lesson.scene.artwork === 'motorCircuit' || lesson.scene.actors.some(a => a.glyph === 'car'))} lanes={actors.length} sideLabels={sideLabels} clock={clock} height={height} width={width} schematic={schematic} relative={relative} extentText={givens?.extent ?? quantityReading(simulation.extent, unit, measure)} labelScale={labelScale}/>
     <g transform={`translate(${width/2} ${height/2})`}>
       {marks.map(m => <g key={m.id} data-landmark-id={relative ? undefined : m.id} data-ring-mark={clock ? undefined : m.id} data-reference-origin={m.reference || undefined} transform={`rotate(${m.angle})`}>
         <title>{m.text}</title>
+        {!schematic && 'artwork' in m && m.artwork === 'fuelStation' && <g aria-hidden="true" data-landmark-artwork={m.artwork} transform={`translate(0 -78) rotate(${-m.angle}) scale(.72)`}><LandmarkArt art={m.artwork}/></g>}
         <path d={clock ? 'M0-115v-9' : `M0 ${-radius}V-124`} stroke="var(--plate-card, #fff9e9)" strokeWidth="4.5"/>
         <path d={clock ? 'M0-115v-9' : `M0 ${-radius}V-124`} stroke="var(--plate-axis, #324947)" strokeWidth="1.8"/>
       </g>)}
@@ -215,7 +218,7 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
               {!jointSymbol && <g data-ring-body="" transform={`scale(${placement.glyphScale})`}>{schematic ?
                 <g transform={`rotate(${-degrees})`} fill="currentColor" stroke="var(--plate-paper)" strokeWidth="2">
                   <ActorMark index={i} radius={7}/>
-                </g> : <RingRacer glyph={actor.glyph} vessel={actor.vessel} degrees={degrees} direction={direction}/>}</g>}
+                </g> : <RingRacer glyph={actor.glyph} vessel={actor.vessel} artwork={actor.artwork} degrees={degrees} direction={direction}/>}</g>}
               <circle r={hitRadius} fill="transparent"/>
             </g>
           </>}
