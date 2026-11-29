@@ -80,19 +80,23 @@ function Arrow({from,to,y,tone,pauseAt}: {from:number; to:number; y:number; tone
   </g>
 }
 
-function Route({type,anchors,spans,lanes,note,middle}: {
-  type:string; anchors:Anchor[]; spans:Span[]; lanes:Lane[]; note?:string; middle?:IntervalPlacement
+function Route({type,anchors,spans,lanes,note,middle,raisedMiddleLabel = false}: {
+  type:string; anchors:Anchor[]; spans:Span[]; lanes:Lane[]; note?:string; middle?:IntervalPlacement; raisedMiddleLabel?:boolean
 }):ReactElement {
   const {columns,column,shift,x} = routeLayout(anchors,middle)
   const endOfLanes = 11 + 23 * lanes.length
   const bottom = endOfLanes + (spans.length > 0 ? 22 : 0)
+  const place = (index:number) => ({
+    gridColumn:column(index), transform:shift(index) ? `translateX(${shift(index) * columns / 3.6}%)` : undefined,
+  })
   return <figure className="problem-schematic teaching-diagram road-stage" data-schematic={type} data-road-middle={middle}>
     <figcaption>{tr('Схема маршрута · без масштаба','Route diagram · not to scale')}</figcaption>
     <div className="road-stage__anchors" style={{gridTemplateColumns:`repeat(${columns}, minmax(0, 1fr))`}}>
       {anchors.map(({label,detail},index) => <div key={index}
-        style={{gridColumn:column(index),transform:shift(index) ? `translateX(${shift(index) * columns / 3.6}%)` : undefined}}>
+        style={{...place(index),gridRow:raisedMiddleLabel ? (index === 1 ? 1 : 2) : undefined}}>
         <strong>{label}</strong>{detail && <span>{detail}</span>}
       </div>)}
+      {raisedMiddleLabel && <span className="road-stage__label-guide" style={place(1)} aria-hidden="true"/>}
     </div>
     <svg viewBox={`0 0 360 ${bottom}`} width="360" height={bottom} role="img"
       aria-label={[...lanes.map(lane => lane.label), ...spans.map(span => `${anchors[span.from].label} - ${anchors[span.to].label} ${span.label}`)].join('. ')}>
@@ -209,7 +213,8 @@ function checkpoint(props:TeachingDiagramProps) {
   const travel = resolveQuantity(out.rate,lesson.parameters,rateUnit).mul(resolveQuantity(stop.start.minutes,lesson.parameters,'min'))
     .div(minutesPerPeriod(scene.period))
   if (gap.cmp(0) <= 0 || travel.cmp(gap) <= 0) return null
-  return <Route type="road-checkpoint-return" middle={intervalPlacement(travel,gap)} anchors={[
+  const middle = intervalPlacement(travel,gap)
+  return <Route type="road-checkpoint-return" middle={middle} raisedMiddleLabel={middle === 'near-end'} anchors={[
     {label:start.label,detail:startAt},{label:point.label,detail:pointAt},
     {label:tr('Место привала','Rest stop'),detail:tr('с t = {{0}}','from t = {{0}}',stopAt),open:true},
   ]} spans={[]} lanes={[

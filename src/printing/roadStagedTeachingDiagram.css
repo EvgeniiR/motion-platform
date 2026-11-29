@@ -20,6 +20,21 @@
 .road-stage__anchors span,
 .road-stage__event-labels span { display: block; }
 
+.road-stage__label-guide {
+  grid-row: 2;
+  align-self: stretch;
+  justify-self: stretch;
+  position: relative;
+}
+
+.road-stage__label-guide::before {
+  position: absolute;
+  inset-block: .06em -.36em;
+  inset-inline-start: 50%;
+  border-inline-start: 1px dashed #777;
+  content: '';
+}
+
 .paper-problem > .road-stage { width: 100%; max-width: 34em; margin-inline: auto; }
 .problem-schematic.road-stage > svg { margin: .05em 0; }
 .problem-schematic.road-stage svg text {

@@ -7,6 +7,7 @@ import { builtinDocument } from '../content/taskbookMetadata'
 import { withAppLocale, type AppLocale } from '../i18n/locale'
 import { openVariantDocument } from '../library/storage'
 import { runVariants } from '../variants/engine'
+import { varyLesson } from '../variants/sources'
 import { readPrintPremises } from './printPremises'
 import { RoadStagedTeachingDiagram } from './RoadStagedTeachingDiagram'
 
@@ -31,6 +32,24 @@ function document(id:string) {
 }
 
 describe('staged road teaching diagrams', () => {
+  it('raises the checkpoint label and aligns its guide when the rest stop is close', () => {
+    const original = document('road-second-checkpoint')
+    const render = (doc: typeof original) => {
+      const displayed = displayDocument(doc)
+      const {lesson,statement} = displayed
+      const premises = readPrintPremises(lesson,resolveStatement(displayed).text,statement)!
+      return renderToStaticMarkup(<RoadStagedTeachingDiagram {...{lesson,premises}} language="ru"/>)
+    }
+    const nearby = render(original)
+    expect(nearby).toContain('translateX(30%);grid-row:1"><strong>Контрольный пункт')
+    expect(nearby).toContain('road-stage__label-guide" style="grid-column:2;transform:translateX(30%)"')
+    expect(nearby).toContain('grid-row:2"><strong>Место привала')
+    const farther = varyLesson(original.lesson,{
+      'parameter:outbound':'6','landmark:checkpoint:at':'2000',
+    })
+    expect(render({...original,lesson:farther})).not.toContain('road-stage__label-guide')
+  })
+
   it.each([
     ['road-meeting-stop','near-start'],
     ['road-second-checkpoint','near-end'],
