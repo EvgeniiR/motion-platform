@@ -101,6 +101,14 @@ describe('printed road approaches and shared starts', () => {
     expect(html).not.toContain('Meeting</strong>')
   })
 
+  it('draws both full trips in the station-to-mill story and leaves the route length unstated', () => {
+    const html = print('road-courier-rider-duration','en')
+    expect(html).toContain('Direction Station → Mill')
+    expect(html).toContain('Direction Mill → Station')
+    expect(html).toContain('The driver arrives 4 h earlier')
+    expect(html).not.toContain('100 km')
+  })
+
   it('does not borrow a catalog interpretation for an edited approach', () => {
     const doc = source('exercise-meeting-speed-1')
     doc.lesson.scene.actors[1].initial = '1'

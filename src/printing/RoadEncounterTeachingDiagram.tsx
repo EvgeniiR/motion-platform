@@ -274,18 +274,20 @@ function headOn(props: TeachingDiagramProps, facts: OpposingFacts) {
   const spans: Span[] = [
     ...(span ? [{from:0,to:2,value:span}] : []),
     ...(fromA ? [{from:0,to:1,value:fromA}] : []),
+    ...(fromB && facts.time === 't' ? [{from:0,to:1,value:localized(language,'? км','? km')}] : []),
     ...(fromB ? [{from:1,to:2,value:fromB}] : []),
   ]
   const namedMiddle = atSecondStart ? localized(language,'Первая машина','First car') : localized(language,'Встреча','Meeting')
-  const lead = facts.ends === 'station-mill' && visibleParameter(props,'lead')
+  const fullJourney = facts.ends === 'station-mill'
+  const lead = fullJourney && visibleParameter(props,'lead')
   return <Figure kind={atSecondStart ? 'opposite-late-start' : 'opposite-approach'} language={language}
     caption={atSecondStart ? localized(language,'В момент выезда второй машины','At the second car’s departure') : localized(language,'Встречное движение','Travelling towards each other')}>
     <Strip language={language} points={[
       {name:left}, {name:namedMiddle,note:atSecondStart ? localized(language,'Через ' + delay + ' после выезда из ' + left,delay + ' after leaving ' + left) : timeNote || undefined},
       {name:right},
     ]} spans={spans} lanes={[
-      {id:first.id,label:subject(first,firstSpeed),from:atSecondStart ? 1 : 0,to:atSecondStart ? 2 : 1},
-      {id:second.id,label:subject(second,secondSpeed),note:atSecondStart ? localized(language,'Выезжает из ' + right,'Sets off from ' + right) : late,from:2,to:1},
+      {id:first.id,label:subject(first,firstSpeed),from:atSecondStart ? 1 : 0,to:atSecondStart || fullJourney ? 2 : 1},
+      {id:second.id,label:subject(second,secondSpeed),note:atSecondStart ? localized(language,'Выезжает из ' + right,'Sets off from ' + right) : late,from:2,to:fullJourney ? 0 : 1},
     ]}/>
     {lead && <p className="paper-road-note">{localized(language,'Курьер прибывает на ' + lead + ' раньше','The driver arrives ' + lead + ' earlier')}</p>}
   </Figure>
