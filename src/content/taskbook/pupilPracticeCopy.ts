@@ -2,6 +2,7 @@ interface PracticeWording {
   title?: string
   statementTemplate?: string
   parameterLabels?: Readonly<Record<string,string>>
+  actorNames?: Readonly<Record<string,string>>
 }
 
 function problem(statementTemplate: string, title?: string): PracticeWording {
@@ -164,7 +165,11 @@ export const pupilPracticeCopyRussian: Readonly<Record<string, PracticeWording>>
   'ege-river-time-difference-03': problem(ruRiverTimeDifference('Лодка егерей')),
   'ege-river-time-difference-04': problem(ruRiverTimeDifference('Служебный баркас')),
   'ege-river-time-difference-05': problem(ruRiverTimeDifference('Спасательная лодка')),
-  'ege-river-return-dwell-01': problem(ruRiverReturn('Транспортный катер отправился', 'причалу у острова')),
+  'ege-river-return-dwell-01': {
+    ...problem(ruRiverReturn('Пассажирский катер отправился', 'причалу у острова')),
+    actorNames:{boat:'Пассажирский катер'},
+    parameterLabels:{boatSpeed:'Собственная скорость пассажирского катера'},
+  },
   'ege-river-return-dwell-02': problem(ruRiverReturn('Моторная лодка с аптечками отправилась')),
   'ege-river-return-dwell-03': problem(ruRiverReturn('Спасательный катер отправился', 'причалу у рыбацкой базы')),
   'ege-river-return-dwell-04': problem(ruRiverReturn('Моторная лодка отправилась', 'причалу у полевого лагеря')),
@@ -326,7 +331,10 @@ export const pupilPracticeCopyEnglish: Readonly<Record<string, PracticeWording>>
   'ege-river-time-difference-03': problem(enRiverTimeDifference('A ranger boat')),
   'ege-river-time-difference-04': problem(enRiverTimeDifference('A service boat')),
   'ege-river-time-difference-05': problem(enRiverTimeDifference('A rescue boat')),
-  'ege-river-return-dwell-01': problem(enRiverReturn('A passenger boat', 'the downstream dock by the island')),
+  'ege-river-return-dwell-01': {
+    ...problem(enRiverReturn('A passenger boat', 'the downstream dock by the island')),
+    actorNames:{boat:'Passenger boat'},
+  },
   'ege-river-return-dwell-02': problem(enRiverReturn('A motorboat delivering first-aid kits')),
   'ege-river-return-dwell-03': problem(enRiverReturn('A rescue boat', 'the downstream dock by a fishing camp')),
   'ege-river-return-dwell-04': problem(enRiverReturn('A motorboat', 'the downstream dock by a field camp')),

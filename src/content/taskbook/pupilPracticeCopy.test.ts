@@ -70,6 +70,25 @@ describe.each(editions)('Pupil practice wording in $locale', ({locale, current, 
     }
   }))
 
+  it('uses the same passenger boat in the condition, question and scene', () => withAppLocale(locale, () => {
+    const lesson = catalog.find(row => row.id === 'ege-river-return-dwell-01')!
+    const doc = builtinDocument(lesson)
+    const resolved = resolveStatement(doc)
+    const boat = locale === 'ru' ? 'Пассажирский катер' : 'Passenger boat'
+    expect(resolved.text).toContain(locale === 'ru' ? boat : 'A passenger boat')
+    expect(resolved.text).toContain(locale === 'ru'
+      ? 'Найдите собственную скорость пассажирского катера (км/ч).'
+      : 'Find the still-water speed of the passenger boat (km/h).')
+    expect(displayDocument(doc).lesson.scene.actors.find(actor => actor.id === 'boat')?.name).toBe(boat)
+    expect(withReleasedStatementWording(() => displayDocument(doc).lesson.scene.actors[0].name)).not.toBe(boat)
+    if (locale === 'ru') {
+      const archived = withReleasedStatementWording(() => resolveStatement(doc).text)
+      expect(archived).toContain('Транспортный катер')
+      expect(archived).toContain('скорость транспортного катера')
+    }
+    expect(solve(lesson).answer).toBe(locale === 'ru' ? '10 км/ч' : '10 km/h')
+  }))
+
   it('displays a terminating duration exactly, preserves the historical rendering and keeps the source editable', () => withAppLocale(locale, () => {
     const id = 'ege-river-return-dwell-02'
     const doc = story(id, current[id].statementTemplate!)
