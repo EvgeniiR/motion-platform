@@ -174,8 +174,26 @@ test('an incomplete upgrade leaves the old tab usable and a verified upgrade act
   expect(await update()).toBe('installed')
   await page.reload()
   await expect(page.locator('meta[name=offline-test-release]')).toHaveCount(0)
-  await page.close()
+  // An outside-scope page can observe the update without keeping the old Motion worker active.
+  const observer = await context.newPage()
+  await observer.goto(site.origin + '/stereometry/')
+  const activation = await observer.evaluateHandle(async app => {
+    const worker = (await navigator.serviceWorker.getRegistration(app))?.waiting
+    if (!worker) throw new Error('Expected a waiting Motion release')
+    return { finished: new Promise<string>(resolve => {
+      const check = () => {
+        if (worker.state === 'activated' || worker.state === 'redundant') {
+          worker.removeEventListener('statechange', check)
+          resolve(worker.state)
+        }
+      }
+      worker.addEventListener('statechange', check)
+      check()
+    }) }
+  }, app)
   await context.setOffline(true)
+  await page.close()
+  expect(await activation.evaluate(result => result.finished)).toBe('activated')
   const reopened = await context.newPage()
   await reopened.goto(app)
   await expect(reopened.locator('meta[name=offline-test-release]')).toHaveAttribute('content', 'next')
