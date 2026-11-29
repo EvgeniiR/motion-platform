@@ -48,3 +48,16 @@
   font: 9pt/1.3 Arial, sans-serif;
 }
 .paper-answer-line span { flex: 1; border-bottom: .2mm solid #777; }
+
+.paper-answer-line--compound {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 47mm), 1fr));
+  width: min(100%, 125mm);
+  column-gap: 5mm;
+}
+
+.paper-answer-line--compound > div {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+}

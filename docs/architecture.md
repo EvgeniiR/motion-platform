@@ -611,6 +611,14 @@ show the recorded observations as a table. It uses only facts disclosed by the v
 When a schematic's data cannot be established from the condition, the reader gets the condition
 and its declared graphs.
 
+For automatically generated graph-speed questions, a standalone coordinate paragraph can be
+represented by the plot itself. The graph prioritizes exact axis labels at the selected endpoints,
+and its accessible description supplies the exact coordinates when the axis labels fit. Closely
+spaced or long values have a visible exact list below the plot. Authored conditions and any
+stated travel directions stay in the print text. Bridge sketches distinguish the train from the
+bridge deck at entry and exit. Shared tanks show disclosed levels and a floor outlet, with
+flow rates and valve times identified separately.
+
 ## Scene, transport and views
 
 `src/scene/SceneView.tsx` is the boundary between scene data and the projected artwork. Materials

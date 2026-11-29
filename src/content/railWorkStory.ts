@@ -1,5 +1,5 @@
 import { q, type Rational } from '../domain/rational'
-import { usesCurrentStatementWording } from './statementWording'
+import { usesCurrentStatementWording, usesRevisedStatementWording } from './statementWording'
 import { minutesPerPeriod, type Actor, type Landmark, type Scalar, type Stage } from '../domain/model'
 import { displayUnit } from '../domain/units'
 import { tr } from '../i18n/messages'
@@ -160,12 +160,16 @@ function workshopStory(ctx:StoryContext): StatementStory | undefined {
       'A workshop has an order for {{0}} {{1}} starts making the items at {{2}}. After {{3}}, {{4}} joins in at {{5}} if any work remains.',
       line(ctx.amount(scene.extent,ctx.units.quantity,false,{kind:'scene',field:'extent'})),ctx.actorName(first.actor),ctx.stageRate(first.actor,first.stage),
       ctx.amount(second.stage.start.minutes,'min'),ctx.actorName(second.actor),ctx.stageRate(second.actor,second.stage))
-    const target = ctx.known(question.target,ctx.units.quantity)
-    const remainder = target?.sub(first.rate.mul(second.at).div(minutesPerPeriod(scene.period)))
-    const secondShare = remainder?.mul(second.rate).div(first.rate.add(second.rate))
-    const sharedItem = !secondShare || (secondShare.cmp(0) > 0 && secondShare.denominator !== 1n)
-      ? tr('Они могут работать вдвоём над одним изделием. При этом их производительности складываются.',
-        'They can also work on the same item together, combining their rates.') : ''
+    let sharedItem = tr('Они могут работать вдвоём над одним изделием. При совместной работе их производительности складываются.',
+      'They can work on the same item together. When they work together, their rates add.')
+    if (!usesRevisedStatementWording()) {
+      const target = ctx.known(question.target,ctx.units.quantity)
+      const remainder = target?.sub(first.rate.mul(second.at).div(minutesPerPeriod(scene.period)))
+      const secondShare = remainder?.mul(second.rate).div(first.rate.add(second.rate))
+      sharedItem = !secondShare || (secondShare.cmp(0) > 0 && secondShare.denominator !== 1n)
+        ? tr('Они могут работать вдвоём над одним изделием. При этом их производительности складываются.',
+          'They can also work on the same item together, combining their rates.') : ''
+    }
     return {facts:[join([schedule,sharedItem],' ')]}
   }
   return {facts:[localPhrase('В мастерской нужно изготовить партию изделий — {{0}} Сначала работает только {{1}} ({{2}}). Через {{3}} за работу берётся и {{4}} ({{5}}).',

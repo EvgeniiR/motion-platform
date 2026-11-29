@@ -1,7 +1,7 @@
 import { withPreviousWorkUnitWording } from '../domain/unitRegistry'
 
 type BilingualWording = [ru: string, en: string]
-export type StatementEdition = 'original' | 'released' | 'current'
+export type StatementEdition = 'original' | 'released' | 'classroom' | 'current'
 
 let edition: StatementEdition = 'current'
 
@@ -10,6 +10,10 @@ export function usesPreviousStatementWording(): boolean {
 }
 
 export function usesCurrentStatementWording(): boolean {
+  return edition === 'classroom' || edition === 'current'
+}
+
+export function usesRevisedStatementWording(): boolean {
   return edition === 'current'
 }
 
@@ -31,4 +35,9 @@ export function withPreviousStatementWording<T>(render: () => T): T {
 /** Render the released classroom edition during synchronous verification of saved conditions. */
 export function withReleasedStatementWording<T>(render: () => T): T {
   return withEdition('released', render)
+}
+
+/** Recheck linked conditions stored before the latest classroom text revision. */
+export function withClassroomStatementWording<T>(render: () => T): T {
+  return withEdition('classroom', render)
 }

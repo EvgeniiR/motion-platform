@@ -4,7 +4,7 @@ import { withAppLocale } from '../i18n/locale'
 import { catalog } from './catalog'
 import { generatedStatementNodes, generateStatement, generateStatementQuestion } from './statement'
 import { resolveStatement } from './statementBindings'
-import { withPreviousStatementWording, withReleasedStatementWording } from './statementWording'
+import { withClassroomStatementWording, withPreviousStatementWording, withReleasedStatementWording } from './statementWording'
 
 function example(id: string) {
   return structuredClone(catalog.find(lesson => lesson.id === id)!)
@@ -156,15 +156,25 @@ describe('classroom journey narratives', () => {
     expect(lesson.observations![0].minutes).toBe('40')
   })
 
-  it('specifies shared work on a single item only when the split can matter', () => {
+  it('keeps the same shared item premise for both whole and fractional shares', () => {
     const lesson = example('shared-order')
     expect(generateStatement(lesson)).toContain('работать вдвоём над одним изделием')
     const extent = lesson.scene.extent
     if (typeof extent === 'string' || !('param' in extent)) throw new Error('Expected a bound order size')
     lesson.parameters.find(p => p.id === extent.param)!.value = '32'
-    expect(generateStatement(lesson)).not.toContain('работать вдвоём над одним изделием')
+    expect(generateStatement(lesson)).toContain('работать вдвоём над одним изделием')
+    expect(withClassroomStatementWording(() => generateStatement(lesson))).not.toContain('работать вдвоём над одним изделием')
     lesson.parameters.find(p => p.id === extent.param)!.value = '6'
     expect(generateStatement(lesson)).toContain('если заказ ещё не готов')
+  })
+
+  it('asks for the signed coordinate from the named pier and uses departure as the time origin', () => {
+    const lesson = example('river-turn')
+    expect(generateStatementQuestion(lesson)).toBe('Какова координата судна через 55 мин после отправления из А?')
+    expect(withAppLocale('en', () => generateStatementQuestion(lesson))).toContain('coordinate 55 min after leaving')
+    lesson.parameters.find(parameter => parameter.id === 'pier-b')!.value = '6'
+    expect(generateStatement(lesson)).toContain('Положение отсчитывайте от А в сторону Б.')
+    expect(solve(lesson).answerKey).toBe('-1')
   })
 
   it('retains the former linked wording when checking a saved journey', () => {

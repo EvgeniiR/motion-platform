@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { generateStatement, catalog } from '../content/catalog'
 import type { Lesson } from '../domain/model'
+import { solve } from '../solver/solve'
 import { VariantCard } from './sheets'
 
 function card(lesson:Lesson,drawing:boolean) {
@@ -15,15 +16,32 @@ describe('printed variant premises', () => {
     const lesson = catalog.find(entry => entry.id === 'road-graph-cyclist')!
     const html = card(lesson,false)
     expect(html).toContain('Координата x, км')
-    expect(html).toContain('(30 мин, −1 км)')
+    expect(html).not.toContain('(30 мин, −1 км)')
+    expect(html).toContain('aria-description="Вершины')
+    expect(html).not.toContain('paper-graph-vertices')
     expect(html).toContain('paper-graph-zero')
     const authored = renderToStaticMarkup(<VariantCard number={1} drawing={false} entry={{lesson,statement:'Изучите график.',answer:'18 км/ч'}}/>)
     expect(authored).toContain('>30</text>')
     expect(authored).toContain('(30; -1)')
+    const linked = renderToStaticMarkup(<VariantCard number={1} drawing={false} entry={{
+      lesson,statement:generateStatement(lesson),authoredStatement:true,answer:'18 км/ч',
+    }}/>)
+    expect(linked).toContain('(30 мин, −1 км)')
     expect(html).toContain('Время t, мин')
     expect(html).not.toContain('FOR THE KEY ONLY')
     expect(html).not.toContain('problem-schematic')
     expect(html.replace(/<[^>]*>/gu,'')).not.toContain('18 км/ч')
+  })
+
+  it('provides separate time and coordinate writing fields when the solver proves both', () => {
+    const lesson = catalog.find(entry => entry.id === 'cyclist-pursuit')!
+    const solution = solve(lesson)
+    const html = renderToStaticMarkup(<VariantCard number={1} drawing={false} entry={{
+      lesson, statement:generateStatement(lesson), answer:solution.answer, solution,
+    }}/>)
+    expect(html).toContain('Время встречи <span></span> мин')
+    expect(html).toContain('Координата встречи <span></span> км')
+    expect(html).not.toContain(solution.answer)
   })
   it('prints the same condition when only unknown sample values or the animation horizon change', () => {
     for (const original of catalog) {

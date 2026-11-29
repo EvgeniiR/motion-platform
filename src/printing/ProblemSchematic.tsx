@@ -3,7 +3,7 @@ import { displayLesson } from '../content/builtinLocale'
 import { statementDirection, type LinkedStatement } from '../content/statementNodes'
 import { workRunLabel } from '../content/workComparisonText'
 import { sameGivenQuantity, sceneUnits, displayQuantityUnit, resolveQuantity } from '../domain/units'
-import { type Actor, type Landmark, type Lesson, type Observation, type Scalar, type Stage } from '../domain/model'
+import { sameScalar, type Actor, type Landmark, type Lesson, type Observation, type Scalar, type Stage } from '../domain/model'
 import { conventionalClockStart } from '../domain/clock'
 import { q, type Rational } from '../domain/rational'
 import { exact } from '../timeline/labels'
@@ -48,9 +48,11 @@ function zeroLiteral(value: Scalar) {
 }
 
 function stageName(lesson: Lesson, actor: Actor, index: number) {
-  if (lesson.scene.environment === 'road' && actor.stages.length > 1 &&
-      index > 0 && lesson.question.kind === 'averageSpeed') {
-    return tr('{{0}} · этап {{1}}','{{0}} · leg {{1}}',actor.name,index+1)
+  const onRoad = (stage: Stage) => !stage.docked && !zeroLiteral(stage.rate)
+  if (lesson.scene.environment === 'road' && actor.stages.length > 1 && onRoad(actor.stages[index]) &&
+      lesson.question.kind === 'averageSpeed') {
+    const leg = actor.stages.slice(0,index+1).filter(onRoad).length
+    return tr('{{0}} · участок {{1}}','{{0}} · leg {{1}}',actor.name,leg)
   }
   return actor.name
 }
@@ -61,13 +63,13 @@ function stageRows({lesson, premises}: Props, actor: Actor): Row[] {
   const water = environment === 'river'
   const accumulation = environment === 'tank' || environment === 'work'
   return actor.stages.flatMap((stage, index) => {
+    const previous = actor.stages[index-1]
     const rate = stageRate(lesson, premises, actor, stage)
     const stageRef = {kind:'stage', actorId:actor.id, stageId:stage.id, field:'start'} as const
     const resolvedStart = premises.valueOf(stageRef)
     const start = stage.start
     const elapsed = start.kind === 'time' || start.kind === 'afterPrevious'
       ? premises.quantity(start.minutes, units.time) : undefined
-    const previous = actor.stages[index-1]
     const followsPause = start.kind === 'afterPrevious' && previous && !previous.graph &&
       (previous.docked || (!water && zeroLiteral(previous.rate)))
     const pauseTime = followsPause && start.kind === 'afterPrevious' &&
@@ -82,11 +84,16 @@ function stageRows({lesson, premises}: Props, actor: Actor): Row[] {
       : resolvedStart || (elapsed && (start.kind === 'time'
       ? tr('через {{0}} от начала', '{{0}} after the start', elapsed)
       : tr('через {{0}} после начала этапа', '{{0}} after the previous stage began', elapsed)))
+    // A catalog model can schedule an event without changing the motion.
+    // A repeated rate supplies no additional given at an undisclosed event.
+    if (!accumulation && previous && !previous.graph && !stage.graph && !stageStart && !named &&
+        previous.docked === stage.docked && sameScalar(previous.rate,stage.rate) &&
+        !premises.has({...stageRef,field:'rate'})) return []
     const direction = rate && !stage.docked ? statementDirection(lesson, stage.rate, units.rate) : undefined
     const waterDirection = water && direction ? riverDirection(lesson,premises) : undefined
     const closure = accumulation && !rate && direction === undefined && stageStart &&
       zeroLiteral(stage.rate) && index > 0
-    const routeStop = !accumulation && !stage.graph && resolvedStart && index > 0 &&
+    const routeStop = !accumulation && !stage.graph && stageStart && index > 0 &&
       (stage.docked || (!water && zeroLiteral(stage.rate)))
     const routeDeparture = !accumulation && (resolvedStart || (elapsed && rate)) && index === 0
     const routeReach = !accumulation && resolvedStart && start.kind === 'reaches'
@@ -95,9 +102,17 @@ function stageRows({lesson, premises}: Props, actor: Actor): Row[] {
     const action = routeStop ? tr('остановка','stop') : routeDeparture ? tr('старт','departure')
       : joins ? tr('присоединяется','joins') : routeReach && !rate ? tr('смена этапа','stage change') : undefined
     if (!rate && !closure && !action) return []
-    const label = stageName(lesson,actor,index) + (waterDirection ? ' · ' + (waterDirection === direction ? tr('по течению','downstream') :
+    const rateSource = stage.rate
+    const rateParameter = environment === 'work' && lesson.scene.independentStocks && index === 0 && rate &&
+      typeof rateSource === 'object' && 'param' in rateSource && lesson.parameters.find(parameter => parameter.id === rateSource.param)
+    const subject = rateParameter ? rateParameter.label : stageName(lesson,actor,index)
+    const label = subject + (waterDirection ? ' · ' + (waterDirection === direction ? tr('по течению','downstream') :
       tr('против течения', 'upstream')) : '') + (action ? ' · ' + action : '')
-    const addsStage = stageStart || named
+    const addsStage = stageStart || (named && tr('от отметки {{0}}','from mark {{0}}',named))
+    if (environment === 'tank') {
+      if (closure) return [{key:stage.id, label:tr('{{0}} · закрытие','{{0}} · closing',actor.name), value:stageStart}]
+      if (rate) return [{key:stage.id, label:tr('{{0}} · расход','{{0}} · flow rate',actor.name), value:[rate,addsStage].filter(Boolean).join(' · ')}]
+    }
     const value = closure
       ? tr('{{0}} прекращает работу', 'stops {{0}}', stageStart)
       : [rate && waterDirection ? tr('{{0}} отн. воды','{{0}} through water',rate) : rate, addsStage].filter(Boolean).join(' · ')
@@ -142,8 +157,8 @@ function remainingParameters({lesson, premises}: Props): Row[] {
 
 type RouteMark = {id?: string; label: string; value?: string}
 
-function VisibleMarks({marks, continues}: {marks: RouteMark[]; continues?: 1 | -1}) {
-  return <div className="problem-schematic__marks">
+function VisibleMarks({marks, continues, span}: {marks: RouteMark[]; continues?: 1 | -1; span?: string}) {
+  return <><div className="problem-schematic__marks">
     {marks.map(({label, value}, index) => <div key={index}>
       <span className="problem-schematic__mark" aria-hidden="true">
         {continues === -1 && index === 0 && <span className="problem-schematic__extension" data-side="left"/>}
@@ -153,6 +168,8 @@ function VisibleMarks({marks, continues}: {marks: RouteMark[]; continues?: 1 | -
       {value && <span className="problem-schematic__mark-value">{value}</span>}
     </div>)}
   </div>
+    {span && <div className="problem-schematic__span">{span}</div>}
+  </>
 }
 
 function routeContinuation({lesson,premises}: Props, marks: RouteMark[]) {
@@ -206,13 +223,20 @@ function Route(props: Props) {
     return <Panel title={tr('Параллельные курсы','Parallel courses')} type="ship" unscaled
       rows={[...rows,...measurements]}/>
   }
+  let span: string | undefined
   if (!separateTrials && !marks.length && river && scene.landmarks.filter(mark => mark.appearance === 'pier').length === 2 &&
     /причал|пристан|piers?|docks?/iu.test(premises.condition) && riverDirection(lesson,premises)) {
-    const ending = scene.landmarks.filter(mark => mark.appearance === 'pier')[1]
+    const [starting,ending] = scene.landmarks.filter(mark => mark.appearance === 'pier')
+    const value = premises.quantity(ending.at,units.quantity)
+    if (zeroLiteral(starting.at)) span = value
     marks = [
       {label:tr('Верхний причал','Upstream pier'), value:undefined},
-      {label:tr('Нижний причал','Downstream pier'), value:premises.quantity(ending.at,units.quantity)},
+      {label:tr('Нижний причал','Downstream pier'), value:span ? undefined : value},
     ]
+  } else if (river && marks.length === 2 && marks[0].id && !marks[0].value &&
+    /Расстояние между ними —|The two points are |ниже верхней пристани по течению|lies .* downstream from/iu.test(premises.condition)) {
+    span = marks[1].value
+    marks[1] = {...marks[1],value:undefined}
   }
   if (!marks.length && road && same && /из одной точки|from the same (point|place)/iu.test(premises.condition)) {
     marks = [{label:tr('Общий старт','Shared starting point'), value:undefined}]
@@ -234,7 +258,7 @@ function Route(props: Props) {
   const title = river ? tr('Речной маршрут · схема','River journey schematic') : tr('Схема маршрута','Route schematic')
   const shownMarks = marks.slice(0,6)
   return <Panel title={title} type={scene.environment} rows={shown} unscaled
-    graphic={shownMarks.length > 0 && <VisibleMarks marks={shownMarks} continues={routeContinuation(props,shownMarks)}/>}/>
+    graphic={shownMarks.length > 0 && <VisibleMarks marks={shownMarks} span={span} continues={routeContinuation(props,shownMarks)}/>}/>
 }
 
 function TrackGlyph({kind,direction}: {kind:'train' | 'ship' | 'bridge' | 'pole'; direction?:1|-1}) {
@@ -253,17 +277,27 @@ function TrackGlyph({kind,direction}: {kind:'train' | 'ship' | 'bridge' | 'pole'
 }
 
 function PassageSketch({direction}: {direction:1|-1}) {
-  return <svg className="problem-schematic__passage" viewBox="0 0 296 54" role="img"
+  return <svg className="problem-schematic__passage" viewBox="0 0 340 100" role="img"
     aria-label={tr('Положения состава в начале и конце проезда','Train positions at the start and end of passage')}>
-    <text x="4" y="15">{tr('Въезд головы','Front enters')}</text>
-    <text x="4" y="41">{tr('Выход хвоста','Rear clears')}</text>
-    <g transform={direction < 0 ? 'translate(392 0) scale(-1 1)' : undefined}>
-      {[0,26].map((y,index) => <g key={y} transform={'translate(0 ' + y + ')'}>
-        <path d="M103 21h187M103 24h187"/>
-        <path d="M160 21V9h72v12" strokeWidth="2.4"/>
-        <path d={index === 0 ? 'M119 20V12h34l7 5v3Z' : 'M232 20V12h34l7 5v3Z'}/>
-      </g>)}
-    </g>
+    {[tr('Въезд головы','Front enters'),tr('Выход хвоста','Rear clears')].map((label,index) => {
+      const trainStart = index === 0 ? 127 : 259
+      const trainCentre = trainStart + 28
+      const mirror = direction < 0 ? 'translate(442 0) scale(-1 1)' : undefined
+      return <g key={label} transform={`translate(0 ${50 * index})`}>
+        <text className="problem-schematic__passage-event" x="4" y="29">{label}</text>
+        <path d="M112 28h218"/>
+        <path className="problem-schematic__bridge-deck" d="M183 30h76M186 31v14m70-14v14M188 33l12 12m54-12-12 12"/>
+        <text x="221" y="45">{tr('Мост','Bridge')}</text>
+        <g transform={mirror}>
+          <g transform={`translate(${trainStart} 0)`}>
+            <path className="problem-schematic__train-body" d="M0 25v-9h23v9ZM25 25v-9h11v-4h12l8 7v6Z"/>
+            {[7,18,32,49].map(x => <circle className="problem-schematic__ink" key={x} cx={x} cy="26.5" r="1.5"/>)}
+          </g>
+          <path className="problem-schematic__passage-direction" d={`M${trainCentre + 19} 6h28m-4-4 4 4-4 4`}/>
+        </g>
+        <text x={direction > 0 ? trainCentre : 442 - trainCentre} y="9">{tr('Поезд','Train')}</text>
+      </g>
+    })}
   </svg>
 }
 
@@ -287,17 +321,20 @@ function Rail(props: Props) {
     const end = scene.landmarks.find(mark => mark.id === question.exitMarkId)
     const isBridge = start?.role === 'bridgeStart' && end?.role === 'bridgeEnd'
     if (isBridge) {
-      const explicitLength = premises.quantity(end.at,quantities.quantity,{kind:'landmark',markId:end.id,field:'coordinate'})
+      const explicitLength = premises.quantity(end.at,quantities.quantity,{kind:'landmark',markId:end.id,field:'coordinate'},true)
       const startsAtOrigin = zeroLiteral(start.at)
       if (explicitLength && startsAtOrigin) {
-        rows.push({key:'bridge',label:tr('Длина моста','Bridge length'),value:explicitLength,graphic:<TrackGlyph kind="bridge"/>})
         const train = trains.find(actor => actor.id === question.actorId)
         const first = train?.stages[0]
         const speed = train && first && stageRate(lesson,premises,train,first)
         const direction = speed && first && statementDirection(lesson,first.rate,quantities.rate)
-        if (direction && direction === statementDirection(lesson,end.at,quantities.quantity)) {
+        if (train && direction && direction === statementDirection(lesson,end.at,quantities.quantity)) {
           passage = <PassageSketch direction={direction}/>
+          const row = rows.find(row => row.key === train.id)
+          if (row) delete row.graphic
         }
+        rows.push({key:'bridge',label:tr('Длина моста','Bridge length'),value:explicitLength,
+          graphic:passage ? undefined : <TrackGlyph kind="bridge"/>})
       }
     }
   }
@@ -369,7 +406,7 @@ function Ring(props: Props) {
     {destination && <ReferenceArc angle={destination.angle}/>}
     {points.slice(0,4).map(({mark,x,y}) => <g key={mark.id}>
       <circle cx={x} cy={y} r="2" className="problem-schematic__ink"/>
-      <text x={x*.68} y={y*.72 + 3}>{mark.label.length < 4 ? mark.label : ''}</text>
+      <text x={x*.58} y={y*.58} dominantBaseline="central">{mark.label.length < 4 ? mark.label : ''}</text>
     </g>)}
     {!points.length && /из одной точки|same point|same spot/iu.test(premises.condition) && <circle cy="-24" r="2.4" className="problem-schematic__ink"/>}
     {separation && <>
@@ -408,6 +445,47 @@ function WorkComparison({lesson, premises}: Props) {
   return rows.length > 0 ? <Panel title={tr('Время выполнения','Completion times')} type="work-comparison" rows={rows}/> : null
 }
 
+function TankSketch({lesson,premises}: Props) {
+  const {scene} = lesson
+  const units = sceneUnits(scene)
+  const stock = scene.initialStock ?? '0'
+  const knownVolume = premises.quantity(stock,units.quantity,{kind:'scene',field:'initialStock'})
+  const knownCapacity = premises.quantity(scene.extent,units.quantity,{kind:'scene',field:'extent'})
+  const volume = knownVolume && resolveQuantity(stock,lesson.parameters,units.quantity)
+  const capacity = knownCapacity && resolveQuantity(scene.extent,lesson.parameters,units.quantity)
+  const fraction = volume && capacity && capacity.cmp(0) > 0 ? volume.div(capacity) : undefined
+  const waterHeight = fraction && fraction.cmp(0) > 0 && fraction.cmp(1) <= 0 ? fraction.toNumber() * 29 : 0
+  function pipe(glyph: 'inlet'|'outlet', sign: 1|-1) {
+    const stages = scene.actors.filter(actor => actor.glyph === glyph).flatMap(actor => actor.stages.filter(stage =>
+      stageRate(lesson,premises,actor,stage) && statementDirection(lesson,stage.rate,units.rate) === sign))
+    if (!stages.length) return
+    // Without a stated opening at the start, show the plumbing without a flow
+    // arrow. An empty tank likewise has no water yet to send down its outlet.
+    const active = stages.some(({start}) => start.kind === 'time' && (zeroLiteral(start.minutes) ||
+      premises.quantity(start.minutes,units.time) && statementDirection(lesson,start.minutes,units.time) === 0))
+    return {active}
+  }
+  const inlet = pipe('inlet',1)
+  const outlet = pipe('outlet',-1)
+  return <svg className="problem-schematic__tank" viewBox="0 0 192 62" aria-hidden="true">
+    {waterHeight > 0 && <>
+      <rect x="68" y={47 - waterHeight} width="60" height={waterHeight} className="problem-schematic__water"/>
+      <path d={'M68 ' + (47 - waterHeight) + 'h60'} className="problem-schematic__waterline"/>
+    </>}
+    <path d={outlet ? 'M68 18v29h44m6 0h10V18' : 'M68 18v29h60V18'}/>
+    {inlet && <g>
+      <text x="43" y="10">{tr('Подача','Inlet')}</text>
+      <path d="M18 15h66v12"/>
+      {inlet.active && <path d="M80 23l4 4 4-4"/>}
+    </g>}
+    {outlet && <g>
+      <text x="156" y="45">{tr('Слив','Drain')}</text>
+      <path d="M112 47v7h69m-63-7v4h63"/>
+      {outlet.active && volume && volume.cmp(0) > 0 && <path d="M177 48l5 4.5-5 4.5"/>}
+    </g>}
+  </svg>
+}
+
 function Accumulation(props: Props) {
   const {lesson,premises} = props
   const {scene} = lesson
@@ -425,19 +503,8 @@ function Accumulation(props: Props) {
   rows.push(...extra)
   if (!rows.length) return null
   const commonTank = tank && !scene.independentStocks
-  const tankSize = commonTank && capacity ? resolveQuantity(scene.extent,lesson.parameters,scene.unit) : undefined
-  const height = tankSize && tankSize.cmp(0) > 0 && initial
-    ? resolveQuantity(scene.initialStock ?? '0',lesson.parameters,scene.unit).div(tankSize).toNumber() : undefined
-  const level = height !== undefined && height >= 0 && height <= 1 ? 40 - height * 28 : undefined
-  const intake = commonTank && scene.actors.some(actor => actor.glyph === 'inlet' && actor.stages.some(stage => stageRate(lesson,premises,actor,stage)))
-  const drain = commonTank && scene.actors.some(actor => actor.glyph === 'outlet' && actor.stages.some(stage => stageRate(lesson,premises,actor,stage)))
   const twoTanks = tank && scene.independentStocks && scene.actors.length === 2
-  const graphic = commonTank ? <svg className="problem-schematic__tank" viewBox="0 0 118 46" aria-hidden="true">
-    {level !== undefined && <path d={'M31 ' + level + 'h56v' + (40-level) + 'H31Z'} className="problem-schematic__water"/>}
-    <path d="M31 12v28h56V12"/>
-    {intake && <path d="M9 6h40v15m-4-4 4 4 4-4"/>}
-    {drain && <path d="M87 35h25m-4-4 4 4-4 4"/>}
-  </svg> : twoTanks ? <svg className="problem-schematic__separate-tanks" viewBox="0 0 170 35" aria-hidden="true">
+  const graphic = commonTank ? <TankSketch {...props}/> : twoTanks ? <svg className="problem-schematic__separate-tanks" viewBox="0 0 170 35" aria-hidden="true">
     <path d="M21 3v18h41V3M108 3v18h41V3"/>
     <text x="41.5" y="32">{tr('Ёмкость 1','Tank 1')}</text><text x="128.5" y="32">{tr('Ёмкость 2','Tank 2')}</text>
   </svg> : undefined

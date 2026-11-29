@@ -14,6 +14,7 @@ export type VariantRequest =
 export interface CheckedVariant extends StoredVariant {
   lesson: Lesson
   statement: string
+  authoredStatement?: boolean
   answer: string
   solution: Solution
   warnings: string[]
