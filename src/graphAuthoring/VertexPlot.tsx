@@ -2,6 +2,7 @@ import { tr } from '../i18n/messages'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import type { GraphVertex } from '../domain/graphMotion'
+import { displayQuantityUnit } from '../domain/units'
 import { q } from '../domain/rational'
 import { dragIncrement, dragPosition } from '../scene/landmarkEditing'
 import { coordinate, graphAxes, GraphGrid, usePlotSize, type Axes } from './GraphPaper'
@@ -90,7 +91,7 @@ export function VertexPlot({vertices, selected, quantity, unit, lockStartValue, 
       </svg>}
       {points.map((point,i) => point && <button key={vertices[i].stageId ?? i} type="button" className="gm-handle"
         style={{left:point.x/axis.width*100+'%',top:point.y/axis.height*100+'%'}}
-        aria-label={tr('Вершина {{0}}, {{1}} мин, {{2}} {{3}}', 'Vertex {{0}}, {{1}} min, {{2}} {{3}}', i+1, vertices[i].minutes, vertices[i].value, unit)}
+        aria-label={tr('Вершина {{0}}, {{1}} мин, {{2}} {{3}}', 'Vertex {{0}}, {{1}} min, {{2}} {{3}}', i+1, vertices[i].minutes, vertices[i].value, displayQuantityUnit(unit, coordinate(vertices[i].value)))}
         aria-pressed={selected === i} onFocus={() => select(i)} onClick={() => select(i)}
         onKeyDown={e => key(e,i)}
         onPointerDown={e => {

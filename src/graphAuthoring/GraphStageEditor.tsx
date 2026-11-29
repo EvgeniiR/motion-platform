@@ -4,7 +4,7 @@ import { displayLesson } from '../content/builtinLocale'
 import { usePendingLanguageEdit } from '../display/DisplayPreferences'
 import { describeGraphMotionError, GraphMotionError, applyGraphMotion, graphMotionSpans, graphMotionSubspan, validateGraphMotionVertices, type GraphMotionSource, type GraphMotionSpan, type GraphVertex } from '../domain/graphMotion'
 import { type Lesson } from '../domain/model'
-import { displayUnit, sceneUnits } from '../domain/units'
+import { displayQuantityUnit, sceneUnits } from '../domain/units'
 import { q } from '../domain/rational'
 import { Dialog, Icon } from '../app/ui'
 import type { Destination } from '../app/authoringNavigation'
@@ -93,7 +93,7 @@ function GraphSpanForm({span,quantity,lesson,actorId,apply,close,markEditing,cho
   }
   const table = useRef<HTMLTableElement>(null)
   const focusNew = useRef(false)
-  const unit = displayUnit(sceneUnits(lesson.scene).quantity)
+  const unit = displayQuantityUnit(sceneUnits(lesson.scene).quantity)
   const dirty = vertices.length !== span.vertices.length || vertices.some((v,i) => {
     const old = span.vertices[i]
     return v.minutes !== old.minutes || v.value !== old.value || v.direction !== old.direction
