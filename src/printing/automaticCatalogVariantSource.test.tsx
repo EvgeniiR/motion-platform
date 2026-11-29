@@ -91,3 +91,22 @@ it('keeps the teaching figure in a worksheet made from the reopened automatic le
       .toContain('data-water-diagram="return-trip"')
   }
 })
+
+it('keeps the first departure as the reference for both the pursuit figure and answer field', async () => {
+  const {saved} = await opened('cyclist-pursuit','en')
+  const result = await runVariants(saved,{kind:'search',count:2})
+  expect(result.added,result.message).toHaveLength(2)
+  for (const [i,entry] of result.added.entries()) {
+    expect(entry.verifiedCatalogId).toBeUndefined()
+    const worksheet = renderToStaticMarkup(<VariantCard entry={entry} number={i+1} drawing/>)
+    expect(worksheet).toContain('paper-road-figure')
+    expect(worksheet).toContain('Time from the first start to the meeting')
+    const withoutFigure = renderToStaticMarkup(<VariantCard entry={entry} number={i+1} drawing={false}/>)
+    expect(withoutFigure).toContain('Time from the first start to the meeting')
+    expect(withoutFigure).not.toContain('paper-road-figure')
+    const authored = {...entry, authoredStatement:true}
+    const custom = renderToStaticMarkup(<VariantCard entry={authored} number={i+1} drawing/>)
+    expect(custom).toContain('Meeting time')
+    expect(custom).not.toContain('Time from the first start to the meeting')
+  }
+})

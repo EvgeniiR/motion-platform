@@ -6,6 +6,7 @@ import { displayQuantityUnit } from '../domain/units'
 import { displayLesson } from '../content/builtinLocale'
 import type { LinkedStatement } from '../content/statementBindings'
 import type { Solution } from '../solver/solve'
+import { automaticCatalogVariantSource } from '../printing/automaticCatalogVariantSource'
 import { PrintProblemFigures } from '../printing/PrintProblemFigures'
 import { graphReadingPrintStatement, printRiverCoordinateOrigin, readPrintPremises } from '../printing/printPremises'
 import { paginateVariants } from './sheetsLayout'
@@ -43,8 +44,11 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
   const statement = entry.authoredStatement ? entry.statement : graphReadingPrintStatement(lesson,entry.statement)
   const meetingPair = lesson.question.kind === 'catch' && !lesson.question.answerQuantity &&
     entry.solution?.answerKey?.includes(',')
-  const timeFromFirstStart = meetingPair && (entry.verifiedCatalogId ?? lesson.id) === 'cyclist-pursuit' &&
-    readPrintPremises(lesson,entry.statement,entry.verifiedStatement,entry.verifiedCatalogId)?.catalogId === 'cyclist-pursuit'
+  const verifiedCatalogId = entry.verifiedCatalogId ??
+    (!entry.authoredStatement && !entry.verifiedStatement && (drawing || meetingPair)
+      ? automaticCatalogVariantSource(lesson,entry.statement) : undefined)
+  const timeFromFirstStart = meetingPair && (verifiedCatalogId ?? lesson.id) === 'cyclist-pursuit' &&
+    readPrintPremises(lesson,entry.statement,entry.verifiedStatement,verifiedCatalogId)?.catalogId === 'cyclist-pursuit'
   return <article className="variant-card paper-problem" data-variant={number}>
     <header>
       <h3>{tr('Вариант', 'Variant')} {number}</h3>
@@ -54,7 +58,7 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
     <p className="variant-statement">{statement.split(/(?<![\p{L}\p{N}])([\p{L}°%]{1,12}\.?\/[\p{L}]{1,8})(?!\p{L})/u)
       .map((part,index) => index % 2 ? <span className="variant-unit" key={index}>{part}</span> : part)}</p>
     <PrintProblemFigures lesson={lesson} statement={entry.statement} verifiedStatement={entry.verifiedStatement}
-      verifiedCatalogId={entry.verifiedCatalogId} automaticCondition={!entry.authoredStatement} drawing={drawing}/>
+      verifiedCatalogId={verifiedCatalogId} drawing={drawing}/>
     {meetingPair ? <div className="paper-answer-line paper-answer-line--compound">
       <div>{timeFromFirstStart
         ? tr('От старта первого до встречи','Time from the first start to the meeting')
