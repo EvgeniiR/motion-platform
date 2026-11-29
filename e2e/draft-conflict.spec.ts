@@ -182,3 +182,56 @@ test('a device draft written after the language check does not displace the visi
   await expect(page.getByRole('textbox', { name: 'Step 1', exact: true })).toHaveValue(sharedText);
   expect(JSON.parse((await deviceData(page)).active!).notes[0].text).toBe(tabText);
 });
+
+test('a competing account draft stays active while the older tab is recovered privately across a language change', async ({ page }) => {
+  test.skip(process.env.MOTION_E2E_CLOUD !== '1', 'The account workspace requires the opt-in frontend build');
+  const account = { uid: 'language-recovery-teacher', email: 'language-teacher@example.test' };
+  const prefix = 'mathplatform.motion.account-device.' + account.uid + '.00000000-0000-0000-0000-000000000000.';
+  const draftKey = prefix + DRAFT_STORAGE_KEY;
+  const versionPrefix = prefix + SAVED_LESSON_PREFIX;
+  await page.route('**/motion/api/capabilities', route => route.fulfill({ json: { privateLibrary: true } }));
+  await page.route('**/api/auth/me', route => route.fulfill({ json: account }));
+
+  await page.goto('/motion/?lang=ru');
+  await notebook(page);
+  await button(page, 'Добавить шаг').click();
+  await step(page).fill(sharedText);
+  await page.evaluate(({ guestKey, accountKey, uid }) => {
+    const doc = localStorage.getItem(guestKey)!;
+    localStorage.setItem(accountKey, doc);
+    localStorage.removeItem(guestKey);
+    sessionStorage.setItem('mathplatform.motion.active-account-workspace', uid);
+  }, { guestKey: DRAFT_STORAGE_KEY, accountKey: draftKey, uid: account.uid });
+  await page.reload();
+  await expect(page.getByText('Локальный черновик аккаунта', { exact: true })).toBeVisible();
+
+  await button(page, 'Вид').click();
+  await page.getByRole('radio', { name: 'English', exact: true }).click();
+  await expect(page.getByText('Local account draft', { exact: true })).toBeVisible();
+  const versions = () => page.evaluate(prefix => Object.keys(localStorage)
+    .filter(key => key.startsWith(prefix))
+    .map(key => JSON.parse(localStorage.getItem(key)!)), versionPrefix);
+  expect(await versions()).toEqual([]);
+
+  await page.evaluate(({ key, replacement }) => {
+    const raw = JSON.parse(localStorage.getItem(key)!);
+    raw.notes[0].text = replacement;
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (this === localStorage && name === 'mathplatform.motion.locale') write.call(this, key, JSON.stringify(raw));
+      return write.call(this, name, value);
+    };
+  }, { key: draftKey, replacement: tabText });
+  await button(page, 'View').click();
+  await page.getByRole('radio', { name: 'Русский', exact: true }).click();
+  await expect(page.getByText('Предыдущий черновик аккаунта сохранён отдельной копией на устройстве.')).toBeVisible();
+  await notebook(page);
+  await expect(step(page)).toHaveValue(tabText);
+  const copies = await versions();
+  expect(copies).toHaveLength(1);
+  expect(copies[0]).not.toHaveProperty('pendingLanguageReload');
+  expect(copies[0].doc.notes[0].text).toBe(sharedText);
+  expect((await deviceData(page)).active).toBeNull();
+  const guestCopies = await page.evaluate(oldNote => Object.values(sessionStorage).some(value => value.includes(oldNote)), sharedText);
+  expect(guestCopies).toBe(false);
+});

@@ -56,6 +56,7 @@ export class UnreadableDraftError extends LessonStorageError {
 export const DRAFT_STORAGE_KEY = 'mathplatform.motion.draft';
 export const CONFLICTING_DRAFT_KEY = 'mathplatform.motion.conflicting-draft';
 const languageReloadDraftKey = 'mathplatform.motion.language-reload-draft';
+const languageReloadAccountCopyKey = 'mathplatform.motion.language-reload-account-copy';
 export const SAVED_LESSON_PREFIX = 'mathplatform.motion.lesson.';
 export const DRAFT_BACKUP_PREFIX = 'mathplatform.motion.draft-backup.';
 const accountPrefix = 'mathplatform.motion.account-device.';
@@ -278,13 +279,14 @@ function parseDraft(text: string | null): LessonDocument | undefined {
   }
 }
 
-function parseSavedLesson(text: string): { updated: string; doc: LessonDocument } {
+function parseSavedLesson(text: string): { updated: string; doc: LessonDocument; pendingLanguageReload?: boolean } {
   try {
     const entry: unknown = JSON.parse(text);
     if (!isRecord(entry) || typeof entry.updated !== 'string' || !Number.isFinite(Date.parse(entry.updated))) {
       throw new Error('Invalid saved lesson record');
     }
-    return { updated: new Date(entry.updated).toISOString(), doc: decodeLessonDocument(entry.doc) };
+    return { updated: new Date(entry.updated).toISOString(), doc: decodeLessonDocument(entry.doc),
+      pendingLanguageReload: entry.pendingLanguageReload === true };
   } catch (error) {
     throw new LessonStorageError('unreadable-lesson', error);
   }
@@ -319,6 +321,75 @@ export function matchesDeviceDraft(doc: LessonDocument, scope?: AccountDeviceWor
 export function stageGuestDraftForLanguageReload(doc: LessonDocument): void {
   const text = encodeDocument(doc);
   accessStorage(store => store.setItem(languageReloadDraftKey, text), 'sessionStorage');
+}
+
+/**
+ * Keep private lesson bytes under the verified account generation. Only the tab's random
+ * record ID goes in sessionStorage, so removing account copies also removes the handoff.
+ */
+export function stageAccountDraftForLanguageReload(doc: LessonDocument, scope: AccountDeviceWorkspace): void {
+  const encoded = encodeDocument(doc);
+  const tabKey = languageReloadAccountCopyKey + '.' + scopePrefix(scope);
+  const id = accessStorage(store => {
+    const previous = store.getItem(tabKey);
+    if (previous) return previous;
+    const next = crypto.randomUUID();
+    store.setItem(tabKey, next);
+    return next;
+  }, 'sessionStorage');
+  accessStorage(store => {
+    const prefix = scopePrefix(scope) + SAVED_LESSON_PREFIX;
+    let key = prefix + id;
+    const existing = store.getItem(key);
+    if (existing !== null && !parseSavedLesson(existing).pendingLanguageReload) {
+      const next = crypto.randomUUID();
+      accessStorage(session => session.setItem(tabKey, next), 'sessionStorage');
+      key = prefix + next;
+    }
+    writeScoped(store, key, JSON.stringify({
+      updated: new Date().toISOString(), doc: JSON.parse(encoded), pendingLanguageReload: true,
+    }), scope);
+  });
+}
+
+/** Open the checked account draft and promote the temporary copy only if another tab changed it. */
+export function finishAccountDraftLanguageReload(scope: AccountDeviceWorkspace): {
+  document?: LessonDocument; preserved: boolean;
+} | undefined {
+  const tabKey = languageReloadAccountCopyKey + '.' + scopePrefix(scope);
+  let id: string | null;
+  try { id = accessStorage(store => store.getItem(tabKey), 'sessionStorage'); }
+  catch { return; }
+  if (!id) return;
+  const recovery = accessStorage(store => {
+    assertScope(store, scope);
+    const prefix = scopePrefix(scope);
+    const copyKey = prefix + SAVED_LESSON_PREFIX + id;
+    const raw = store.getItem(copyKey);
+    if (raw === null) return;
+    const copy = parseSavedLesson(raw);
+    if (!copy.pendingLanguageReload) return;
+
+    const draftKey = prefix + DRAFT_STORAGE_KEY;
+    const text = store.getItem(draftKey);
+    let document: LessonDocument | undefined;
+    let unreadable: UnreadableDraftError | undefined;
+    try { document = parseDraft(text); }
+    catch (error) {
+      if (!(error instanceof UnreadableDraftError)) throw error;
+      unreadable = error;
+    }
+    const preserved = !document || !sameLessonDocument(document, copy.doc);
+    if (preserved) {
+      const record = JSON.parse(raw);
+      delete record.pendingLanguageReload;
+      writeScoped(store, copyKey, JSON.stringify(record), scope);
+    } else store.removeItem(copyKey);
+    observedDraft.set(draftKey, { store, text, error: unreadable });
+    return { document, preserved };
+  });
+  accessStorage(store => store.removeItem(tabKey), 'sessionStorage');
+  return recovery;
 }
 
 export function takeGuestDraftForLanguageReload(): LessonDocument | undefined {
@@ -415,7 +486,8 @@ export async function recoverUnreadableDraft(
 function findSavedVersion(store: Storage, canonical: string, prefix = SAVED_LESSON_PREFIX): string | undefined {
   for (const { id, text } of storageRecords(store, prefix)) {
     try {
-      if (canonicalDocument(JSON.stringify(parseSavedLesson(text).doc)) === canonical) return id;
+      const record = parseSavedLesson(text);
+      if (!record.pendingLanguageReload && canonicalDocument(JSON.stringify(record.doc)) === canonical) return id;
     } catch {
       // Unreadable snapshots keep their own keys and are not equivalent to a readable lesson.
     }
@@ -473,7 +545,8 @@ export function listLessons(
     assertScope(store, scope);
     for (const { id, text } of storageRecords(store, scopePrefix(scope) + SAVED_LESSON_PREFIX)) {
       try {
-        const { doc, updated } = parseSavedLesson(text);
+        const { doc, updated, pendingLanguageReload } = parseSavedLesson(text);
+        if (pendingLanguageReload) continue;
         entries.push({ id, title: titleFor(doc.lesson), environment: doc.lesson.scene.environment, updated });
       } catch {
         unreadable += 1;

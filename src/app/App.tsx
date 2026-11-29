@@ -18,8 +18,8 @@ import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
 import { DraftConflictRecovery, DraftRecovery, type DraftConflict } from '../library/DraftRecovery'
 import { downloadLessonFile, lessonFileErrorMessage } from '../library/lessonFile'
 import { ACCOUNT_EXIT_KEY, accountDeviceHasDraft, accountDeviceWorkspace, accountWorkspaceInvalidated,
-  announceAccountExit, clearAccountDeviceCopies, clearConflictingDraft, clearGuestDraft, LessonStorageError, matchesDeviceDraft, readConflictingDraft, writeConflictingDraft, openVariantDocument, readDraft, recoverUnreadableDraft,
-  replaceDraft, sameLessonDocument, saveLesson, saveLessonCopy, stageGuestDraftForLanguageReload, takeGuestDraftForLanguageReload, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
+  announceAccountExit, clearAccountDeviceCopies, clearConflictingDraft, clearGuestDraft, finishAccountDraftLanguageReload, LessonStorageError, matchesDeviceDraft, readConflictingDraft, writeConflictingDraft, openVariantDocument, readDraft, recoverUnreadableDraft,
+  replaceDraft, sameLessonDocument, saveLesson, saveLessonCopy, stageAccountDraftForLanguageReload, stageGuestDraftForLanguageReload, takeGuestDraftForLanguageReload, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { parseTaskLink } from '../taskbook/links'
 import { ClassVariantsDialog } from '../variants/ClassVariantsDialog'
@@ -241,7 +241,10 @@ export default function App() {
       const retained = unsavedAccountEdits.current.get(workspace.uid)
       const unsaved = retained && sameWorkspace(retained.workspace, workspace) ? retained.document : undefined
       if (retained && !unsaved) unsavedAccountEdits.current.delete(workspace.uid)
-      const next = unsaved ?? readDraft(workspace)
+      const recovery = finishAccountDraftLanguageReload(workspace)
+      if (recovery?.preserved) notify(tr('Предыдущий черновик аккаунта сохранён отдельной копией на устройстве.',
+        'The previous account draft was saved as a separate copy on this device.'))
+      const next = unsaved ?? (recovery ? recovery.document : readDraft(workspace))
       if (!next) return
       priorLocal.current = { doc, saved, error: issue, unreadableDraft, conflict }
       rememberWorkspace(workspace.uid)
@@ -547,6 +550,7 @@ export default function App() {
       unsavedAccountEdits.current.size > 0 || (activeWorkspace && !saved)) {
       return tr('Завершите сохранение правок перед сменой языка.', 'Finish saving your changes before switching languages.')
     }
+    let stageAccountCopy = false
     if (activeWorkspace) {
       if (storedWorkspace() !== activeWorkspace.uid) {
         rememberWorkspace(activeWorkspace.uid)
@@ -557,7 +561,8 @@ export default function App() {
       try {
         const copy = latestNamedCopy.current
         const hasCopy = copy?.document === latestDoc.current && sameWorkspace(copy.workspace, activeWorkspace)
-        if (!matchesDeviceDraft(latestDoc.current, activeWorkspace) && !hasCopy) {
+        stageAccountCopy = matchesDeviceDraft(latestDoc.current, activeWorkspace)
+        if (!stageAccountCopy && !hasCopy) {
           return tr('Черновик аккаунта изменился в другой вкладке. Сохраните отдельную версию перед сменой языка.',
             'Your account draft changed in another tab. Save a separate version before switching languages.')
         }
@@ -567,7 +572,17 @@ export default function App() {
     }
 
     const guest = activeWorkspace ? suspendedGuest : { doc: latestDoc.current, saved }
-    if (!guest?.saved) return
+    if (guest?.saved) {
+      const issue = prepareGuestLanguageReload(guest, suspendedGuest)
+      if (issue) return issue
+    }
+    if (activeWorkspace && stageAccountCopy) {
+      try { stageAccountDraftForLanguageReload(latestDoc.current, activeWorkspace) }
+      catch (failure) { return storageErrorMessage(failure) }
+    }
+  }
+
+  function prepareGuestLanguageReload(guest: { doc: LessonDocument }, suspendedGuest?: ReturnType<typeof initialDocument>) {
     let matches = false
     try { matches = matchesDeviceDraft(guest.doc) } catch { /* Recover the visible draft from this tab. */ }
     if (matches) {
@@ -575,9 +590,9 @@ export default function App() {
       catch (failure) { return storageErrorMessage(failure) }
       return
     }
-    if (activeWorkspace) {
+    if (suspendedGuest) {
       const recovery = storeConflictingDraft(guest.doc)
-      priorLocal.current = { ...suspendedGuest!, saved: false, conflict: recovery }
+      priorLocal.current = { ...suspendedGuest, saved: false, conflict: recovery }
       return recovery.error
     }
     return preserveConflictingDraft(guest.doc)
