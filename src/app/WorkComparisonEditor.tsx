@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Lesson, WorkComparisonFact, WorkRun } from '../domain/model'
 import { displayUnit } from '../domain/units'
 import { workRunChoices, workRunLabel } from '../content/workComparisonText'
 import { newId } from './labels'
 import { Choice, TextField } from './Fields'
+import type { Destination } from './authoringNavigation'
 import { Dialog } from './ui'
 import './workComparison.css'
 
@@ -21,6 +22,7 @@ type Props = {
   lesson: Lesson
   set: (next: Lesson) => void
   initialActor?: string
+  initialDestination?: Destination
   onClose: () => void
   onApply: () => void
   error: string
@@ -29,8 +31,14 @@ type Props = {
   onBack?: () => void
 }
 
-export function WorkComparisonEditor({lesson, set, initialActor, onClose, onApply, error, fresh, preview, onBack}: Props) {
-  const [section, setSection] = useState<'setup'|'facts'|'preview'>(initialActor || fresh ? 'setup' : 'facts')
+export function WorkComparisonEditor({lesson, set, initialActor, initialDestination, onClose, onApply, error, fresh, preview, onBack}: Props) {
+  const [section, setSection] = useState<'setup'|'facts'|'preview'>(initialActor || fresh || initialDestination?.section === 'Сцена' || initialDestination?.section === 'Участники' ? 'setup' : 'facts')
+  const body = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const field = Array.from(body.current?.querySelectorAll<HTMLElement>('[data-field]') ?? [])
+      .find(node => node.dataset.field === initialDestination?.path)
+    field?.querySelector<HTMLElement>('input, select')?.focus()
+  }, [initialDestination])
   const comp = lesson.workComparison!
   const scene = lesson.scene
   const tank = scene.environment === 'tank'
@@ -54,21 +62,21 @@ export function WorkComparisonEditor({lesson, set, initialActor, onClose, onAppl
         <button type="button" aria-pressed={section === 'facts'} onClick={() => setSection('facts')}>Дано и вопрос</button>
         <button type="button" aria-pressed={section === 'preview'} onClick={() => setSection('preview')}>Условие</button>
       </div>
-      <div className="wc-body">
+      <div className="wc-body" ref={body}>
         {section === 'preview' ? preview : section === 'setup' ? <>
           <TextField label="Название урока" value={lesson.title} set={title => set({...lesson,title})}/>
           <div className="wb-fields">{comp.actorIds.map((id,i) => {
             const actor = scene.actors.find(a => a.id === id)!
-            return <TextField key={id} label={(tank ? 'Труба ' : 'Мастер ') + (i + 1)} value={actor.name}
+            return <TextField key={id} path={id + '.name'} label={(tank ? 'Труба ' : 'Мастер ') + (i + 1)} value={actor.name}
               set={name => changeScene({actors:scene.actors.map(a => a.id === id ? {...a,name} : a)})}/>
           })}</div>
           <h3>Общие условия трёх опытов</h3>
           <p className="wb-hint">{tank ? 'Каждый опыт начинают с одного и того же уровня воды.' : 'Каждый опыт начинают с одинаковым объёмом готовой работы.'}</p>
           <div className="wb-fields">
             <TextField label="Единица количества" value={scene.unit} set={unit => changeScene({unit})}/>
-            <TextField label={(tank ? 'Вместимость бассейна, ' : 'Размер заказа, ') + displayUnit(scene.unit)}
+            <TextField path="extent" label={(tank ? 'Вместимость бассейна, ' : 'Размер заказа, ') + displayUnit(scene.unit)}
               value={String(scene.extent)} set={extent => set({...lesson,scene:{...scene,extent}, question:{kind:'stockTarget',target:target === scene.extent ? extent : target}})}/>
-            <TextField label={'Начальное количество, ' + displayUnit(scene.unit)} value={String(scene.initialStock ?? '0')} set={initialStock => changeScene({initialStock})}/>
+            <TextField path="initialStock" label={'Начальное количество, ' + displayUnit(scene.unit)} value={String(scene.initialStock ?? '0')} set={initialStock => changeScene({initialStock})}/>
             <TextField label={'Целевое количество, ' + displayUnit(scene.unit)} value={target} set={target => set({...lesson,question:{kind:'stockTarget',target}})}/>
             <Choice label="В чём дать ответ" value={scene.period} options={[['hour','В часах'],['minute','В минутах']]}
               set={period => changeScene({period:period as 'hour'|'minute'})}/>
@@ -81,14 +89,14 @@ export function WorkComparisonEditor({lesson, set, initialActor, onClose, onAppl
               {fact.kind === 'completion'
                 ? <Choice label="Кто участвует" value={fact.run} options={chooseRun} set={run => replace({...fact,run:run as WorkRun})}/>
                 : <Choice label="Чей отдельный опыт длится дольше" value={fact.longer} options={chooseRun.slice(0,2)} set={longer => replace({...fact,longer:longer as 'first'|'second'})}/>}
-              <TextField label={fact.kind === 'completion' ? 'Время до цели' : 'На сколько дольше'} value={fact.value} set={value => replace({...fact,value})}/>
+              <TextField path={fact.id + '.value'} label={fact.kind === 'completion' ? 'Время до цели' : 'На сколько дольше'} value={fact.value} set={value => replace({...fact,value})}/>
               <Choice label="Единица времени" value={fact.unit} options={[['min','Минуты'],['h','Часы']]} set={unit => replace({...fact,unit:unit as 'min'|'h'})}/>
             </div>
             <button type="button" className="wb-text" onClick={() => setFacts(comp.facts.filter(f => f.id !== fact.id))}>Удалить измерение</button>
           </fieldset>)}
           <div className="wb-actions"><button type="button" className="wb-secondary" onClick={() => add('completion')}>Добавить время опыта</button>
             <button type="button" className="wb-secondary" onClick={() => add('difference')}>Добавить разность времён</button></div>
-          <h3>Вопрос</h3><Choice label="Время какого опыта найти" value={comp.questionRun} options={chooseRun}
+          <h3>Вопрос</h3><Choice path="question.kind" label="Время какого опыта найти" value={comp.questionRun} options={chooseRun}
             set={run => set({...lesson,workComparison:{...comp,questionRun:run as WorkRun}})}/>
         </>}
       </div>

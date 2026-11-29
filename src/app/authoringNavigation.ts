@@ -1,5 +1,6 @@
 import { isCyclic, parameterIds, type Lesson, type Parameter, type Scalar } from '../domain/model'
 import { workerForOrderRate } from '../domain/workRate'
+import type { StatementReference } from '../content/statementBindings'
 import { DomainError } from '../domain/errors'
 
 export const sections = ['Сцена', 'Участники', 'Отметки', 'Величины', 'Равенства', 'Вопрос'] as const
@@ -22,9 +23,59 @@ export function extentName(scene: Lesson['scene']) {
   }
 }
 
-const rateLabel: Record<Lesson['scene']['environment'], string> = {
+export const rateLabel: Record<Lesson['scene']['environment'], string> = {
   road:'скорость', rail:'скорость', river:'скорость относительно воды', lake:'скорость относительно воды',
   ring:'скорость на трассе', clock:'скорость вращения', work:'темп работы', tank:'расход',
+}
+
+export function initialStockName(scene: Lesson['scene']) {
+  return scene.environment === 'tank' ? 'Воды в начале' : 'Выполнено в начале'
+}
+
+export function statementSourceDestination(lesson: Lesson, ref: StatementReference): Destination | undefined {
+  function source(value: Scalar | undefined, field: Destination): Destination {
+    if (typeof value === 'object' && 'param' in value)
+      return {section:'Величины', parameter:value.param, path:value.param + '.value'}
+    return field
+  }
+  switch (ref.kind) {
+    case 'parameter':
+      return {section:'Величины', parameter:ref.paramId, path:ref.paramId + '.' + ref.field}
+    case 'scene':
+      return source(lesson.scene[ref.field], {section:'Сцена', path:ref.field})
+    case 'clockStart':
+      return {section:'Сцена', path:'clockStart'}
+    case 'actor':
+      return {section:'Участники', actor:ref.actorId, path:ref.actorId + '.name'}
+    case 'landmark': {
+      const mark = lesson.scene.landmarks.find(mark => mark.id === ref.markId)
+      if (!mark) return
+      const field: Destination = {section:'Отметки', path:ref.markId + (ref.field === 'name' ? '.label' : '.at')}
+      return ref.field === 'coordinate' ? source(mark.at, field) : field
+    }
+    case 'stage': {
+      const stage = lesson.scene.actors.find(actor => actor.id === ref.actorId)?.stages.find(stage => stage.id === ref.stageId)
+      if (!stage) return
+      const field = (name: string): Destination => ({section:'Участники', actor:ref.actorId, path:ref.stageId + '.' + name})
+      if (stage.graph || ref.field === 'graph') return field('rate')
+      if (ref.field === 'rate') return source(stage.rate, field('rate'))
+      if ('minutes' in stage.start) return source(stage.start.minutes, field('minutes'))
+      if (stage.start.kind === 'distance') return source(stage.start.distance, field('distance'))
+      return field('start')
+    }
+    case 'relation':
+      return {section:'Равенства', path:ref.relationId + '.left'}
+    case 'eventFact': {
+      const fact = lesson.eventFacts?.find(fact => fact.id === ref.factId)
+      return fact && {section:'Равенства', path:fact.id + (fact.kind === 'elapsed' ? '.minutes' : '.distance')}
+    }
+    case 'workComparisonSetup':
+      return {section:'Сцена', path:'extent'}
+    case 'workComparisonFact':
+      return {section:'Равенства', path:ref.factId + '.value'}
+    case 'question':
+      return {section:'Вопрос', path:'question.kind'}
+  }
 }
 
 export function parameterUses(lesson: Lesson, id: string): Use[] {

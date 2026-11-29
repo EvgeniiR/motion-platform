@@ -12,7 +12,13 @@
 }
 .sa-chip[data-status="unknown"] { background: var(--notice-bg); color: var(--notice-ink); border-bottom-style: dashed; }
 .sa-chip[data-status="missing"] { background: var(--error-bg); color: var(--error-ink); border-bottom: 2px dashed var(--terra); }
+.wb-dialog.sa-dialog { max-height: calc(100dvh - 2rem); overflow: hidden; }
+.sa-dialog > .wb-dialog-title, .sa-dialog > .sa-footer { flex-shrink: 0; }
 .sa-dialog-body { min-height: 0; }
+.sa-dialog > .sa-footer { padding: .7rem 1.35rem; border-top: 1px solid var(--line); }
+.wb-dialog.sa-dialog:has(> dialog[open]) { background: transparent; border-color: transparent; box-shadow: none; }
+.sa-dialog:has(> dialog[open])::backdrop { background: transparent; }
+.sa-dialog:has(> dialog[open]) > :not(dialog) { visibility: hidden; }
 .sa-editor-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 7px; }
 .sa-editor-top > span { font-size: 0.75rem; color: var(--muted); }
 .sa-editor {
@@ -30,7 +36,6 @@
 .sa-insert > label { display: grid; gap: 4px; min-width: 0; flex: 1 1 220px; font-size: 0.8125rem; font-weight: 650; }
 .sa-insert select { width: 100%; min-height: 43px; padding: 7px; border: 1px solid var(--control-line); border-radius: 6px; background: var(--surface); }
 .sa-insert p { flex: 1 0 100%; margin: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
-.sa-insert .sa-selected { color: var(--ink); }
 .sa-insert-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .sa-restore { padding-inline: 0; }
 @media (max-width: 600px) {
@@ -42,3 +47,13 @@
   .sa-insert select { min-height: 48px; }
   .sa-editor-chip { display: inline-block; min-width: 48px; min-height: 48px; line-height: 44px; padding-inline: 5px; text-align: center; }
 }
+
+.sa-source {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .55rem 1rem; margin-top: .75rem; padding: .65rem .75rem; border-inline-start: 3px solid var(--teal);
+  background: var(--selected); border-radius: 0 6px 6px 0;
+}
+.sa-source > span { display: grid; min-width: 0; flex: 1 1 13rem; color: var(--muted); font-size: .8125rem; }
+.sa-source strong { color: var(--ink); font-size: 1rem; overflow-wrap: anywhere; }
+.sa-source button { flex: 0 1 auto; }
+.sa-source + .sa-insert { margin-top: .55rem; }

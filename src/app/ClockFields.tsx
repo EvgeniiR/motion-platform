@@ -23,7 +23,7 @@ export function ClockStartField({ lesson, update }: { lesson: Lesson; update: Ch
   }
   const clock = clockStartField(lesson)
   if (!clock) return null
-  return <Field label="Начальное время на часах">
+  return <Field path="clockStart" label="Начальное время на часах">
     <input data-transient defaultValue={clock.time} readOnly={!clock.editable} required placeholder="3:25"
       pattern={clockTimePattern} aria-label="Начальное время на часах"
       onChange={e => { const value = e.target.value; if (e.currentTarget.validity.valid) update(n => { setClockStart(n,value) }) }}/>
