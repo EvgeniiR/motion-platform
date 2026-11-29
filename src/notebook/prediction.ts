@@ -1,4 +1,7 @@
 import { isCyclic, type Lesson } from '../domain/model';
+import { tr } from '../i18n/messages';
+import { displayLesson } from '../content/builtinLocale';
+import { appLocale } from '../i18n/locale';
 import { isMeasuredTrain } from '../domain/train';
 import { q } from '../domain/rational';
 import { displayUnit } from '../domain/units';
@@ -30,24 +33,42 @@ export function newPrediction(seed: PredictionSeed): Extract<NotebookStep, {kind
   };
 }
 
+function predictionMetric(source: PredictionQuantity, {scene}: Lesson): [ru: string, en: string] {
+  const actor = 'actorId' in source ? scene.actors.find(entry => entry.id === source.actorId) : undefined;
+  if (source.kind === 'distance') return ['пути', 'Distance traveled'];
+  if (source.kind === 'leftEnd') return ['координаты левого конца поезда', 'Position of the left end of the train'];
+  if (source.kind === 'stock' || scene.independentStocks) return scene.environment === 'work'
+    ? ['выполненной работы', 'Work completed'] : ['объёма', 'Water volume'];
+  if (isMeasuredTrain(scene.environment, actor)) return ['координаты правого конца поезда', 'Position of the right end of the train'];
+  return isCyclic(scene.environment) ? ['развёрнутой координаты', 'Unwrapped position'] : ['координаты', 'Position'];
+}
+
+export function predictionAxes(graph: NotebookGraph, lesson: Lesson) {
+  if (!graph.prediction || appLocale() === 'ru') {
+    // Russian editions before the language picker already stored the chart's Russian axis label.
+    return graph;
+  }
+  const [, label] = predictionMetric(graph.prediction.quantity, lesson);
+  return {
+    xAxis: {label:'Time', unit:displayUnit(graph.xAxis.unit, 'en')},
+    yAxis: {label, unit:displayUnit(graph.yAxis.unit, 'en')},
+  };
+}
+
 export function predictionHeading(graph: NotebookGraph, lesson: Lesson) {
   const source = graph.prediction?.quantity;
   if (!source) return;
-  const {environment, actors, independentStocks} = lesson.scene;
-  const actor = 'actorId' in source ? actors.find(entry => entry.id === source.actorId) : undefined;
-
-  function metric() {
-    if (source?.kind === 'distance') return 'пути';
-    if (source?.kind === 'leftEnd') return 'координаты левого конца поезда';
-    if (source?.kind === 'stock' || independentStocks) return environment === 'work' ? 'выполненной работы' : 'объёма';
-    if (isMeasuredTrain(environment, actor)) return 'координаты правого конца поезда';
-    return isCyclic(environment) ? 'развёрнутой координаты' : 'координаты';
-  }
-
-  const label = 'Прогноз ' + metric() + (actor ? ' · ' + actor.name : '');
-  const legacyLabel = 'Прогноз · ' + (actor?.name ?? graph.yAxis.label);
-  const caption = graph.caption.trim() && graph.caption !== legacyLabel && graph.caption !== label
-    ? graph.caption : undefined;
+  const shown = displayLesson(lesson);
+  const actorId = 'actorId' in source ? source.actorId : undefined;
+  const actor = shown.scene.actors.find(entry => entry.id === actorId);
+  const [ru, en] = predictionMetric(source, lesson);
+  const label = tr('Прогноз {{0}}', 'Prediction: {{1}}', ru, en) + (actor ? ' · ' + actor.name : '');
+  const originalName = lesson.scene.actors.find(entry => entry.id === actorId)?.name;
+  const historicalLabels = [
+    'Прогноз · ' + (originalName ?? graph.yAxis.label),
+    'Прогноз ' + ru + (originalName ? ' · ' + originalName : ''),
+  ];
+  const caption = graph.caption.trim() && !historicalLabels.includes(graph.caption) ? graph.caption : undefined;
   return {label, caption};
 }
 
@@ -67,7 +88,7 @@ export function expandPredictionY(bounds: PredictionBounds, points: readonly Gra
 export function comparePrediction(graph: NotebookGraph, lesson: Lesson, proof: SceneResolution): GraphPoint[] | undefined {
   const prediction = graph.prediction;
   if (!prediction || proof.kind !== 'absolute' || lesson.workComparison || lesson.scene.repeatRoute ||
-      displayUnit(lesson.scene.unit) !== graph.yAxis.unit) return;
+      displayUnit(lesson.scene.unit, 'ru') !== displayUnit(graph.yAxis.unit, 'ru')) return;
   const { simulation } = proof;
   if (simulation.graphBreaks?.size) return;
   const { quantity } = prediction;

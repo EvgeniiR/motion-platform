@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { tr } from '../i18n/messages';
+import { displayLesson } from '../content/builtinLocale';
+import { usePendingLanguageEdit } from '../display/DisplayPreferences';
 import { workRunLabel } from '../content/workComparisonText';
 import type { Lesson, WorkRun } from '../domain/model';
 import type { Rational } from '../domain/rational';
@@ -19,6 +22,8 @@ interface BookmarkProps {
 export default function Bookmark({ step, lesson, events, currentTime, onChange, onSeek }: BookmarkProps) {
   const [edit, setEdit] = useState<{ value: string; from?: string }>();
   const time = edit && edit.from === step.at ? edit.value : step.at ?? '';
+  usePendingLanguageEdit(edit?.from === step.at && time !== (step.at ?? ''));
+  const shownLesson = displayLesson(lesson);
   const [outsideLesson, setOutsideLesson] = useState(false);
   const unavailable = currentTime === undefined;
   const stageState = checkStageBookmark(step, unavailable ? undefined : events);
@@ -26,15 +31,16 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
   const stageMissing = stageState?.status === 'missing';
   const valid = parseBookmarkTime(time);
 
-  function stageLabel({actorId, stageId}: Pick<NotebookStage, 'actorId' | 'stageId'>) {
-    const actor = lesson.scene.actors.find(({ id }) => id === actorId);
+  function stageLabel({actorId, stageId}: Pick<NotebookStage, 'actorId' | 'stageId'>, canonical = false) {
+    const actor = (canonical ? lesson : shownLesson).scene.actors.find(({ id }) => id === actorId);
     if (!actor) return;
     const index = actor.stages.findIndex(({ id }) => id === stageId);
-    if (index >= 0) return `${actor.name} · этап ${index + 1}`;
+    if (index >= 0) return canonical ? `${actor.name} · этап ${index + 1}`
+      : tr('{{0}} · этап {{1}}', '{{0}} · stage {{1}}', actor.name, index + 1);
   }
 
   function attachStage(event: SceneEvent) {
-    const label = stageLabel(event);
+    const label = stageLabel(event, true);
     if (!label) return;
     setEdit(undefined);
     onChange(event.time.toString(), { actorId: event.actorId, stageId: event.stageId, label });
@@ -49,16 +55,16 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
   return (
     <details className="notebook-bookmark">
       <summary>
-        Привязка ко времени
-        {step.at !== undefined && <span> · {step.at} мин</span>}
-        {step.workRun && <span> · Опыт «{workRunLabel(lesson, step.workRun)}»</span>}
-        {stageMoved && <strong> · Время этапа изменилось</strong>}
-        {stageMissing && <strong> · Этап недоступен</strong>}
+        {tr('Привязка ко времени', 'Scene bookmark')}
+        {step.at !== undefined && <span> · {tr('{{0}} мин', '{{0}} min', step.at)}</span>}
+        {step.workRun && <span> · {tr('Опыт «{{0}}»', 'Trial: {{0}}', workRunLabel(shownLesson, step.workRun))}</span>}
+        {stageMoved && <strong> · {tr('Время этапа изменилось', 'Stage time changed')}</strong>}
+        {stageMissing && <strong> · {tr('Этап недоступен', 'Stage unavailable')}</strong>}
       </summary>
-      {unavailable && <p className="notebook-hint">Привязка доступна, когда открыта шкала времени.</p>}
+      {unavailable && <p className="notebook-hint">{tr('Привязка доступна, когда открыта шкала времени.', 'Open the timeline to add a scene bookmark.')}</p>}
       <div className="notebook-actions notebook-bookmark-input">
         <label className="notebook-field">
-          Время, мин
+          {tr('Время, мин', 'Time, min')}
           <input
             value={time}
             disabled={unavailable}
@@ -73,7 +79,7 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
             }}
           />
         </label>
-        <button type="button" disabled={!valid || unavailable} onClick={applyTime}>Записать время</button>
+        <button type="button" disabled={!valid || unavailable} onClick={applyTime}>{tr('Записать время', 'Save time')}</button>
         <button
           type="button"
           disabled={unavailable}
@@ -88,16 +94,16 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
             setEdit(undefined);
             onChange(value.toString());
           }}
-        >Текущее время</button>
+        >{tr('Текущее время', 'Use current time')}</button>
       </div>
-      {outsideLesson && <p role="status" className="notebook-hint">Для привязки выберите момент в пределах шкалы урока, до {lesson.scene.duration} мин.</p>}
-      {time && !valid && <p className="notebook-hint">Введите число минут от нуля. Дробь можно записать как 7/3.</p>}
+      {outsideLesson && <p role="status" className="notebook-hint">{tr('Для привязки выберите момент в пределах шкалы урока, до {{0}} мин.', 'Choose a time on the lesson timeline, up to {{0}} min.', lesson.scene.duration)}</p>}
+      {time && !valid && <p className="notebook-hint">{tr('Введите число минут от нуля. Дробь можно записать как 7/3.', 'Enter a non-negative number of minutes. You can enter a fraction such as 7/3.')}</p>}
       {step.stage && <p className="notebook-hint">{stageLabel(step.stage) ?? step.stage.label}</p>}
-      {stageMoved && <p className="notebook-hint">Начало этапа теперь на {stageState.event.time.toString()} мин. В записи осталось прежнее время.</p>}
-      {stageMissing && <p className="notebook-hint">В записи остались название этапа и прежнее время.</p>}
+      {stageMoved && <p className="notebook-hint">{tr('Начало этапа теперь на {{0}} мин. В записи осталось прежнее время.', 'The stage now starts at {{0}} min. The bookmark still uses the original time.', stageState.event.time.toString())}</p>}
+      {stageMissing && <p className="notebook-hint">{tr('В записи остались название этапа и прежнее время.', 'The bookmark still shows the original stage name and time.')}</p>}
       {!unavailable && events && events.length > 0 && (
         <label className="notebook-field notebook-stage">
-          Привязать к этапу
+          {tr('Привязать к этапу', 'Bookmark a stage')}
           <select
             value=""
             onChange={(event) => {
@@ -105,22 +111,22 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
               if (selected) attachStage(selected);
             }}
           >
-            <option value="">Выберите этап</option>
-            {lesson.scene.actors.flatMap((actor) => actor.stages.map((stage, index) => {
+            <option value="">{tr('Выберите этап', 'Select a stage')}</option>
+            {shownLesson.scene.actors.flatMap((actor) => actor.stages.map((stage, index) => {
               const event = events.find(({ actorId, stageId }) => actorId === actor.id && stageId === stage.id);
               if (!event) return null;
-              return <option key={event.id} value={event.id}>{actor.name} · этап {index + 1} · {event.time.toString()} мин</option>;
+              return <option key={event.id} value={event.id}>{tr('{{0}} · этап {{1}} · {{2}} мин', '{{0}} · stage {{1}} · {{2}} min', actor.name, index + 1, event.time.toString())}</option>;
             }))}
           </select>
         </label>
       )}
       {(step.at !== undefined || stageMoved) && (
         <div className="notebook-actions">
-          {stageMoved && <button type="button" onClick={() => attachStage(stageState.event)}>Обновить привязку</button>}
+          {stageMoved && <button type="button" onClick={() => attachStage(stageState.event)}>{tr('Обновить привязку', 'Update bookmark')}</button>}
           {step.at !== undefined && (
             <>
-              <button type="button" disabled={unavailable || (!!step.workRun && !lesson.workComparison) || (!!lesson.workComparison && !step.workRun)} onClick={() => { if (step.at !== undefined) onSeek(step.at, step.workRun); }}>Перейти к моменту</button>
-              <button type="button" onClick={() => { setEdit(undefined); onChange(); }}>Убрать привязку</button>
+              <button type="button" disabled={unavailable || (!!step.workRun && !lesson.workComparison) || (!!lesson.workComparison && !step.workRun)} onClick={() => { if (step.at !== undefined) onSeek(step.at, step.workRun); }}>{tr('Перейти к моменту', 'Go to bookmarked time')}</button>
+              <button type="button" onClick={() => { setEdit(undefined); onChange(); }}>{tr('Убрать привязку', 'Remove bookmark')}</button>
             </>
           )}
         </div>

@@ -1,4 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { tr } from '../i18n/messages'
+import { displayLesson } from '../content/builtinLocale'
+import { usePendingLanguageEdit } from '../display/DisplayPreferences'
 import type { FormEvent } from 'react'
 import { isMeasuredTrain } from '../domain/train'
 import { isAccumulation, isCyclic, type Lesson, type Observation } from '../domain/model'
@@ -23,14 +26,14 @@ function sameQuantity(a: Quantity, b: Quantity) {
 
 function describeQuantity(quantity: Quantity, lesson: Lesson) {
   if (quantity.kind === 'stock') {
-    return lesson.scene.environment === 'tank' ? 'Объём воды' : 'Выполненная работа'
+    return lesson.scene.environment === 'tank' ? tr('Объём воды', 'Water volume') : tr('Выполненная работа', 'Work completed')
   }
   const actor = lesson.scene.actors.find(item => item.id === quantity.actorId)
-  const metric = lesson.scene.independentStocks && quantity.kind === 'position' ? 'Количество в опыте'
-    : quantity.kind === 'leftEnd' ? 'Левый конец поезда'
-    : quantity.kind === 'position' && isMeasuredTrain(lesson.scene.environment, actor) ? 'Правый конец поезда'
-    : quantity.kind === 'distance' ? 'Путь'
-    : isCyclic(lesson.scene.environment) ? 'Развёрнутая координата' : 'Координата'
+  const metric = lesson.scene.independentStocks && quantity.kind === 'position' ? tr('Количество в опыте', 'Amount in this trial')
+    : quantity.kind === 'leftEnd' ? tr('Левый конец поезда', 'Left end of the train')
+    : quantity.kind === 'position' && isMeasuredTrain(lesson.scene.environment, actor) ? tr('Правый конец поезда', 'Right end of the train')
+    : quantity.kind === 'distance' ? tr('Путь', 'Distance traveled')
+    : isCyclic(lesson.scene.environment) ? tr('Развёрнутая координата', 'Unwrapped position') : tr('Координата', 'Position')
   return metric + ' · ' + (actor?.name ?? quantity.actorId)
 }
 
@@ -49,10 +52,16 @@ export default function ObservationEditor({ lesson, mode, seed, onChange }: Prop
   const unit = displayUnit(lesson.scene.unit)
   const [draft, setDraft] = useState<(Reading & { id?: string })>()
   const [error, setError] = useState('')
+  const initialReading = useRef<Reading>(undefined)
+  const original = initialReading.current
+  usePendingLanguageEdit(Boolean(draft && original &&
+    (!sameQuantity(draft.quantity, original.quantity) || draft.minutes !== original.minutes || draft.value !== original.value)))
+  const shown = displayLesson(lesson)
   const choices = quantityOptions(lesson)
   if (draft && !choices.some(choice => sameQuantity(choice, draft.quantity))) choices.push(draft.quantity)
 
   function edit(reading: Reading & { id?: string }) {
+    initialReading.current = reading
     setError('')
     setDraft({ ...reading })
   }
@@ -65,15 +74,15 @@ export default function ObservationEditor({ lesson, mode, seed, onChange }: Prop
       minutes = q(draft.minutes)
       value = q(draft.value)
     } catch {
-      setError('Введите время и значение числом или обыкновенной дробью.')
+      setError(tr('Введите время и значение числом или обыкновенной дробью.', 'Enter the time and value as numbers or fractions.'))
       return
     }
     if (minutes.cmp(0) < 0 || minutes.cmp(lesson.scene.duration) > 0) {
-      setError('Введите время от 0 до ' + exact(q(lesson.scene.duration)) + ' мин.')
+      setError(tr('Введите время от 0 до {{0}} мин.', 'Enter a time between 0 and {{0}} min.', exact(q(lesson.scene.duration))))
       return
     }
     if (draft.quantity.kind === 'distance' && value.cmp(0) < 0) {
-      setError('Путь должен быть неотрицательным.')
+      setError(tr('Путь должен быть неотрицательным.', 'Distance traveled must be non-negative.'))
       return
     }
     const reading = { ...draft, id: draft.id ?? crypto.randomUUID(), minutes: minutes.toString(), value: value.toString() }
@@ -83,38 +92,38 @@ export default function ObservationEditor({ lesson, mode, seed, onChange }: Prop
     setDraft(undefined)
   }
 
-  return <section className="mo-givens" aria-label="Измерения в условии">
+  return <section className="mo-givens" aria-label={tr('Измерения в условии', 'Measurements given in the problem')}>
     <div className="mo-givens-bar">
-      <h3>Измерения в условии{observations.length > 0 && <span> · {observations.length}</span>}</h3>
+      <h3>{tr('Измерения в условии', 'Measurements given in the problem')}{observations.length > 0 && <span> · {observations.length}</span>}</h3>
       {!draft && choices.length > 0 && <button type="button" onClick={() => edit(seed ?? { quantity: choices[0], minutes: '0', value: '' })}>
-        {mode === 'graph' ? 'Задать точку как дано' : 'Задать ячейку как дано'}
+        {mode === 'graph' ? tr('Задать точку как дано', 'Use point as a given') : tr('Задать ячейку как дано', 'Use cell as a given')}
       </button>}
     </div>
     {draft && <form className="mo-givens-form" onSubmit={submit}>
-      <label>Величина
+      <label>{tr('Величина', 'Quantity')}
         <select autoFocus value={choices.findIndex(choice => sameQuantity(choice, draft.quantity))} onChange={event => {
           setDraft({ ...draft, quantity: choices[Number(event.target.value)], value: '' })
         }}>
-          {choices.map((choice, index) => <option key={index} value={index}>{describeQuantity(choice, lesson)}</option>)}
+          {choices.map((choice, index) => <option key={index} value={index}>{describeQuantity(choice, shown)}</option>)}
         </select>
       </label>
-      <label>Время, мин<input required value={draft.minutes} onChange={event => setDraft({ ...draft, minutes: event.target.value })} /></label>
-      <label>Значение, {unit}<input required value={draft.value} onChange={event => setDraft({ ...draft, value: event.target.value })} /></label>
+      <label>{tr('Время, мин', 'Time, min')}<input required value={draft.minutes} onChange={event => setDraft({ ...draft, minutes: event.target.value })} /></label>
+      <label>{tr('Значение, {{0}}', 'Value, {{0}}', unit)}<input required value={draft.value} onChange={event => setDraft({ ...draft, value: event.target.value })} /></label>
       <div className="mo-givens-actions">
-        <button type="submit" className="mo-givens-apply">{draft.id === undefined ? 'Добавить в условие' : 'Сохранить измерение'}</button>
-        <button type="button" onClick={() => setDraft(undefined)}>Отмена</button>
+        <button type="submit" className="mo-givens-apply">{draft.id === undefined ? tr('Добавить в условие', 'Add to the problem') : tr('Сохранить измерение', 'Save measurement')}</button>
+        <button type="button" onClick={() => setDraft(undefined)}>{tr('Отмена', 'Cancel')}</button>
       </div>
       {error && <p role="alert">{error}</p>}
     </form>}
     {observations.length > 0 && <ul>{observations.map(item => {
-      const name = describeQuantity(item.quantity, lesson) + ', ' + exact(q(item.minutes)) + ' мин'
+      const name = tr('{{0}}, {{1}} мин', '{{0}}, {{1}} min', describeQuantity(item.quantity, shown), exact(q(item.minutes)))
       return <li key={item.id}>
         <div><strong>{name}</strong><span>{exact(q(item.value))} {unit}</span></div>
-        <button type="button" aria-label={'Изменить измерение ' + name} onClick={() => edit(item)}>Изменить</button>
-        <button type="button" aria-label={'Удалить измерение ' + name} onClick={() => {
+        <button type="button" aria-label={tr('Изменить измерение {{0}}', 'Edit measurement {{0}}', name)} onClick={() => edit(item)}>{tr('Изменить', 'Edit')}</button>
+        <button type="button" aria-label={tr('Удалить измерение {{0}}', 'Delete measurement {{0}}', name)} onClick={() => {
           onChange(observations.filter(other => other.id !== item.id))
           if (draft?.id === item.id) setDraft(undefined)
-        }}>Удалить</button>
+        }}>{tr('Удалить', 'Delete')}</button>
       </li>
     })}</ul>}
   </section>

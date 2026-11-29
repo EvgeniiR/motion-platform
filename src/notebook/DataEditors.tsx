@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { tr } from '../i18n/messages';
+import { usePendingLanguageEdit } from '../display/DisplayPreferences';
 import type { Lesson } from '../domain/model';
-import { expandPredictionY, predictionHeading } from './prediction';
+import { expandPredictionY, predictionAxes, predictionHeading } from './prediction';
 import { Icon } from '../app/ui';
 import { ScrollableTable } from '../app/ScrollableTable';
 import GraphPlot from './GraphPlot';
@@ -24,17 +26,18 @@ function useNewEntryFocus() {
 }
 
 interface AxisFieldsProps {
-  name: string;
+  labelName: string;
+  unitName: string;
   axis: Axis;
   onChange: (axis: Axis) => void;
   wrapName?: boolean;
 }
 
-function AxisFields({ name, axis, onChange, wrapName }: AxisFieldsProps) {
+function AxisFields({ labelName, unitName, axis, onChange, wrapName }: AxisFieldsProps) {
   const nameField = {
-    'aria-label': `Название ${name}`,
+    'aria-label': labelName,
     value: axis.label,
-    placeholder: 'Название',
+    placeholder: tr('Название', 'Name'),
   };
   const rename = (label: string) => onChange({ ...axis, label });
   return (
@@ -44,7 +47,7 @@ function AxisFields({ name, axis, onChange, wrapName }: AxisFieldsProps) {
           <textarea {...nameField} rows={1} onChange={(event) => rename(event.target.value)} />
         </div>
       ) : <input {...nameField} onChange={(event) => rename(event.target.value)} />}
-      <input aria-label={`Единица ${name}`} value={axis.unit} placeholder="Единица" onChange={(event) => onChange({ ...axis, unit: event.target.value })} />
+      <input aria-label={unitName} value={axis.unit} placeholder={tr('Единица', 'Unit')} onChange={(event) => onChange({ ...axis, unit: event.target.value })} />
     </div>
   );
 }
@@ -71,29 +74,30 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
 
   return (
     <fieldset ref={editor} className="notebook-data">
-      <legend>Таблица</legend>
+      <legend>{tr('Таблица', 'Table')}</legend>
       <label className="notebook-field">
-        Название таблицы
+        {tr('Название таблицы', 'Table title')}
         <input value={table.caption} onChange={(event) => onChange({ ...table, caption: event.target.value })} />
       </label>
-      <ScrollableTable className="notebook-table-scroll" label="Ячейки и заголовки таблицы">
-        <table className="notebook-table" aria-label={table.caption || 'Таблица решения'}>
+      <ScrollableTable className="notebook-table-scroll" label={tr('Ячейки и заголовки таблицы', 'Table cells and headers')}>
+        <table className="notebook-table" aria-label={table.caption || tr('Таблица решения', 'Solution table')}>
           <thead>
             <tr>
-              <th scope="col">№</th>
+              <th scope="col">{tr('№', 'No.')}</th>
               {columns.map((col, index) => (
                 <th scope="col" key={col.id} data-entry={col.id}>
-                  <AxisFields name={`столбца ${index + 1}`} axis={col} wrapName onChange={(axis) => {
+                  <AxisFields labelName={tr('Название столбца {{0}}', 'Column {{0}} name', index + 1)}
+                    unitName={tr('Единица столбца {{0}}', 'Column {{0}} unit', index + 1)} axis={col} wrapName onChange={(axis) => {
                     onChange({ ...table, columns: columns.map((item) => item.id === col.id ? { ...col, ...axis } : item) });
                   }} />
                   {columns.length > 1 && (
-                    <button type="button" className="notebook-icon notebook-delete" aria-label={`Удалить столбец ${index + 1}`} onClick={() => removeColumn(index)}>
+                    <button type="button" className="notebook-icon notebook-delete" aria-label={tr('Удалить столбец {{0}}', 'Delete column {{0}}', index + 1)} onClick={() => removeColumn(index)}>
                       <span aria-hidden="true">×</span>
                     </button>
                   )}
                 </th>
               ))}
-              <th scope="col"><span className="notebook-visually-hidden">Действия</span></th>
+              <th scope="col"><span className="notebook-visually-hidden">{tr('Действия', 'Actions')}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -103,7 +107,7 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
                 {row.cells.map((cell, columnIndex) => (
                   <td key={columns[columnIndex].id}>
                     <input
-                      aria-label={`Строка ${rowIndex + 1}, столбец ${columnIndex + 1}`}
+                      aria-label={tr('Строка {{0}}, столбец {{1}}', 'Row {{0}}, column {{1}}', rowIndex + 1, columnIndex + 1)}
                       value={cell}
                       onChange={(event) => {
                         const cells = row.cells.map((item, col) => col === columnIndex ? event.target.value : item);
@@ -113,7 +117,7 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
                   </td>
                 ))}
                 <td>
-                  <button type="button" className="notebook-icon notebook-delete" aria-label={`Удалить строку ${rowIndex + 1}`} onClick={() => onChange({ ...table, rows: rows.filter(({ id }) => id !== row.id) })}>
+                  <button type="button" className="notebook-icon notebook-delete" aria-label={tr('Удалить строку {{0}}', 'Delete row {{0}}', rowIndex + 1)} onClick={() => onChange({ ...table, rows: rows.filter(({ id }) => id !== row.id) })}>
                     <span aria-hidden="true">×</span>
                   </button>
                 </td>
@@ -123,8 +127,8 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
         </table>
       </ScrollableTable>
       <div className="notebook-actions">
-        <button type="button" onClick={() => onChange({ ...table, rows: [...rows, { id: newId(), cells: columns.map(() => '') }] })}>Добавить строку</button>
-        <button type="button" onClick={addColumn}>Добавить столбец</button>
+        <button type="button" onClick={() => onChange({ ...table, rows: [...rows, { id: newId(), cells: columns.map(() => '') }] })}>{tr('Добавить строку', 'Add row')}</button>
+        <button type="button" onClick={addColumn}>{tr('Добавить столбец', 'Add column')}</button>
       </div>
     </fieldset>
   );
@@ -132,16 +136,17 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
 
 function PredictionScale({bounds, apply}: {bounds:PredictionBounds; apply:(bounds:PredictionBounds) => void}) {
   const [draft, setDraft] = useState(bounds);
+  usePendingLanguageEdit(draft.xMax !== bounds.xMax || draft.yMin !== bounds.yMin || draft.yMax !== bounds.yMax);
   const boundsFields = [
-    ['xMax','Конец шкалы времени, мин'],
-    ['yMin','Нижняя граница оси y'],
-    ['yMax','Верхняя граница оси y'],
+    ['xMax',tr('Конец шкалы времени, мин', 'End of time axis, min')],
+    ['yMin',tr('Нижняя граница оси y', 'Lower y-axis bound')],
+    ['yMax',tr('Верхняя граница оси y', 'Upper y-axis bound')],
   ] as const;
   return <div className="notebook-scale">
     {boundsFields.map(([field,label]) => <label className="notebook-field" key={field}>{label}
       <input value={draft[field]} onChange={event => setDraft({...draft,[field]:event.target.value})}/>
     </label>)}
-    <button type="button" disabled={!validPredictionBounds(draft)} onClick={() => apply(draft)}>Применить масштаб</button>
+    <button type="button" disabled={!validPredictionBounds(draft)} onClick={() => apply(draft)}>{tr('Применить масштаб', 'Apply scale')}</button>
   </div>;
 }
 
@@ -177,7 +182,7 @@ export function GraphEditor({graph, lesson, onChange, comparison}: {
     change({...graph, points});
   }
   const title = <label className="notebook-field">
-    Название графика
+    {tr('Название графика', 'Graph title')}
     <input value={graph.caption} placeholder={heading?.label} onChange={event => change({...graph, caption:event.target.value})}/>
   </label>;
   const pointEditor = (
@@ -187,7 +192,7 @@ export function GraphEditor({graph, lesson, onChange, comparison}: {
           <li className="notebook-point-row" key={point.id} data-entry={point.id}>
             {(['x', 'y'] as const).map((coordinate) => (
               <label className="notebook-field" key={coordinate}>
-                {coordinate} · точка {index + 1}
+                {tr('{{0}} · точка {{1}}', '{{0}} · point {{1}}', coordinate, index + 1)}
                 <input
                   value={point[coordinate]}
                   autoComplete="off"
@@ -203,7 +208,7 @@ export function GraphEditor({graph, lesson, onChange, comparison}: {
             <button
               type="button"
               className="notebook-icon notebook-delete"
-              aria-label={`Удалить точку ${index + 1}`}
+              aria-label={tr('Удалить точку {{0}}', 'Delete point {{0}}', index + 1)}
               onClick={() => change({ ...graph, points: graph.points.filter(({ id }) => id !== point.id) })}
             >
               <span aria-hidden="true">×</span>
@@ -212,10 +217,10 @@ export function GraphEditor({graph, lesson, onChange, comparison}: {
         ))}
       </ul>
       <div className="notebook-actions">
-        <button type="button" onClick={() => change({ ...graph, points: [...graph.points, { id: newId(), x: '', y: '' }] })}>Добавить точку</button>
+        <button type="button" onClick={() => change({ ...graph, points: [...graph.points, { id: newId(), x: '', y: '' }] })}>{tr('Добавить точку', 'Add point')}</button>
         <label className="notebook-check">
           <input type="checkbox" checked={graph.connect} onChange={(event) => change({ ...graph, connect: event.target.checked })} />
-          Соединить точки
+          {tr('Соединить точки', 'Connect points')}
         </label>
       </div>
     </div>
@@ -225,25 +230,25 @@ export function GraphEditor({graph, lesson, onChange, comparison}: {
       <legend>{heading.label}</legend>
       {heading.caption && <p className="notebook-authored-caption">{heading.caption}</p>}
       <div className="notebook-draw-options">
-        <p className="notebook-hint">Коснитесь сетки, чтобы добавить точку. Перетащите её, чтобы изменить положение.</p>
+        <p className="notebook-hint">{tr('Коснитесь сетки, чтобы добавить точку. Перетащите её, чтобы изменить положение.', 'Tap or click the grid to add a point. Drag a point to move it.')}</p>
         <button type="button" onClick={() => change({
           ...graph,prediction:{...prediction,bounds:expandPredictionY(prediction.bounds,graph.points)},
-        })}>Расширить шкалу y</button>
+        })}>{tr('Расширить шкалу y', 'Expand y-axis')}</button>
       </div>
-      <GraphPlot graph={graph} label={heading.label} onDraw={draw} onPick={setSelected} selected={selected} comparison={comparison?.points}/>
-      {active && <output className="notebook-point-reading">Точка ({active.x}; {active.y})</output>}
+      <GraphPlot graph={graph} axes={predictionAxes(graph, lesson)} label={heading.label} onDraw={draw} onPick={setSelected} selected={selected} comparison={comparison?.points}/>
+      {active && <output className="notebook-point-reading">{tr('Точка ({{0}}; {{1}})', 'Point ({{0}}; {{1}})', active.x, active.y)}</output>}
       <div className="notebook-actions notebook-prediction-actions">
-        <button type="button" disabled={!history.length} onClick={undo}><Icon name="undo"/>Отменить изменение графика</button>
+        <button type="button" disabled={!history.length} onClick={undo}><Icon name="undo"/>{tr('Отменить изменение графика', 'Undo graph edit')}</button>
         {comparison && <ComparePredictionButton graph={graph} comparison={comparison}/>}
       </div>
       <PredictionComparisonStatus comparison={comparison}/>
       <div>
         <button type="button" className="notebook-disclose" aria-expanded={coordinatesOpen} aria-controls={coordinatesId}
-          onClick={() => setCoordinatesOpen(!coordinatesOpen)}><Icon name="chevron"/>Координаты точек</button>
+          onClick={() => setCoordinatesOpen(!coordinatesOpen)}><Icon name="chevron"/>{tr('Координаты точек', 'Point coordinates')}</button>
         <div id={coordinatesId} hidden={!coordinatesOpen}>{pointEditor}</div>
       </div>
       <details>
-        <summary>Масштаб и название</summary>
+        <summary>{tr('Масштаб и название', 'Scale and title')}</summary>
         {title}
         <PredictionScale key={JSON.stringify(prediction.bounds)} bounds={prediction.bounds}
           apply={bounds => change({...graph,prediction:{...prediction,bounds}})}/>
@@ -252,16 +257,16 @@ export function GraphEditor({graph, lesson, onChange, comparison}: {
   );
   return (
     <fieldset ref={editor} className="notebook-data">
-      <legend>График</legend>
+      <legend>{tr('График', 'Graph')}</legend>
       {title}
       <div className="notebook-axes">
-        <div className="notebook-field" role="group" aria-label="Ось x">
-          <span>Ось x</span>
-          <AxisFields name="оси x" axis={graph.xAxis} onChange={(xAxis) => onChange({ ...graph, xAxis })} />
+        <div className="notebook-field" role="group" aria-label={tr('Ось x', 'x-axis')}>
+          <span>{tr('Ось x', 'x-axis')}</span>
+          <AxisFields labelName={tr('Название оси x', 'x-axis label')} unitName={tr('Единица оси x', 'x-axis unit')} axis={graph.xAxis} onChange={(xAxis) => onChange({ ...graph, xAxis })} />
         </div>
-        <div className="notebook-field" role="group" aria-label="Ось y">
-          <span>Ось y</span>
-          <AxisFields name="оси y" axis={graph.yAxis} onChange={(yAxis) => onChange({ ...graph, yAxis })} />
+        <div className="notebook-field" role="group" aria-label={tr('Ось y', 'y-axis')}>
+          <span>{tr('Ось y', 'y-axis')}</span>
+          <AxisFields labelName={tr('Название оси y', 'y-axis label')} unitName={tr('Единица оси y', 'y-axis unit')} axis={graph.yAxis} onChange={(yAxis) => onChange({ ...graph, yAxis })} />
         </div>
       </div>
       <div className="notebook-graph-work">

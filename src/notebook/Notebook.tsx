@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { tr } from '../i18n/messages';
 import type { Lesson, WorkRun } from '../domain/model';
 import type { Rational } from '../domain/rational';
 import type { SceneEvent } from '../domain/simulation';
@@ -24,22 +25,14 @@ export interface NotebookProps {
   loadComparison?: (graph:NotebookGraph) => GraphPoint[] | undefined;
 }
 
-const addLabels: Record<NotebookKind, string> = {
-  text: 'Добавить шаг',
-  formula: 'Добавить формулу',
-  table: 'Добавить таблицу',
-  graph: 'Добавить график',
-};
-
-const materials = [
-  ['formula', 'Формула', 'layers'],
-  ['table', 'Таблица', 'table'],
-  ['graph', 'График', 'graph'],
-] as const;
-
 export default function Notebook({ notes, onChange, lesson, events, currentTime, onSeek, onOpenObservation, run,
   presentation, onPresentationChange, loadComparison }: NotebookProps) {
   const titleId = useId();
+  const materials = [
+    ['formula', tr('Формула', 'Formula'), tr('Добавить формулу', 'Add formula'), 'layers'],
+    ['table', tr('Таблица', 'Table'), tr('Добавить таблицу', 'Add table'), 'table'],
+    ['graph', tr('График', 'Graph'), tr('Добавить график', 'Add graph'), 'graph'],
+  ] as const;
   const focusStep = useRef<string>(undefined);
   const presentationToggle = useRef<HTMLButtonElement>(null);
   const guidedToggle = useRef<HTMLButtonElement>(null);
@@ -92,22 +85,22 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
   return (
     <section className="notebook" aria-labelledby={titleId}>
       <header className="notebook-heading">
-        <h2 id={titleId}>Своё решение</h2>
+        <h2 id={titleId}>{tr('Своё решение', 'Your solution')}</h2>
         {presentation ? <button ref={presentationToggle} type="button" className="notebook-present" data-note-entry="true"
-          onClick={() => changePresentation()}><Icon name="edit"/>Редактировать</button>
-          : notes.length > 0 && <div className="notebook-actions" role="group" aria-label="Показать своё решение">
+          onClick={() => changePresentation()}><Icon name="edit"/>{tr('Редактировать', 'Edit')}</button>
+          : notes.length > 0 && <div className="notebook-actions" role="group" aria-label={tr('Показать своё решение', 'Present your solution')}>
             <button ref={presentationToggle} type="button" className="notebook-present"
-              onClick={() => changePresentation({ mode: 'whole' })}><Icon name="expand"/>Показать классу</button>
+              onClick={() => changePresentation({ mode: 'whole' })}><Icon name="expand"/>{tr('Показать классу', 'Present to class')}</button>
             <button ref={guidedToggle} type="button" className="notebook-present notebook-present-guided"
-              onClick={() => changePresentation({ mode: 'steps' })}>По шагам</button>
+              onClick={() => changePresentation({ mode: 'steps' })}>{tr('По шагам', 'Step by step')}</button>
           </div>}
       </header>
       {presentation && <NotebookPresentation notes={notes} lesson={lesson} reading={presentation} onSeek={onSeek} comparisonFor={comparisonFor} onOpenObservation={onOpenObservation}
         onStepChange={stepId => onPresentationChange({ mode: 'steps', stepId })}/>}
       <div hidden={!!presentation}>
-        <div className="notebook-actions notebook-add" role="group" aria-label="Добавить материал решения">
-          <button type="button" className="notebook-add-step" data-note-entry="true" onClick={() => add('text')}><Icon name="plus"/>{addLabels.text}</button>
-          {materials.map(([kind, label, icon]) => <button type="button" key={kind} aria-label={addLabels[kind]}
+        <div className="notebook-actions notebook-add" role="group" aria-label={tr('Добавить материал решения', 'Add to your solution')}>
+          <button type="button" className="notebook-add-step" data-note-entry="true" onClick={() => add('text')}><Icon name="plus"/>{tr('Добавить шаг', 'Add step')}</button>
+          {materials.map(([kind, label, action, icon]) => <button type="button" key={kind} aria-label={action}
             onClick={() => add(kind)}><Icon name={icon}/>{label}</button>)}
         </div>
         <ol className="notebook-steps">
@@ -116,15 +109,15 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
             return (
               <li className="notebook-step" data-note-id={step.id} key={step.id}>
                 <div className="notebook-step-heading">
-                  <label htmlFor={textId}>Шаг {index + 1}</label>
-                  <div className="notebook-actions" role="group" aria-label={`Действия для шага ${index + 1}`}>
-                    <button type="button" className="notebook-icon" aria-label={`Поднять шаг ${index + 1}`} disabled={index === 0} onClick={() => move(index, -1)}>
+                  <label htmlFor={textId}>{tr('Шаг {{0}}', 'Step {{0}}', index + 1)}</label>
+                  <div className="notebook-actions" role="group" aria-label={tr('Действия для шага {{0}}', 'Actions for step {{0}}', index + 1)}>
+                    <button type="button" className="notebook-icon" aria-label={tr('Поднять шаг {{0}}', 'Move step {{0}} up', index + 1)} disabled={index === 0} onClick={() => move(index, -1)}>
                       <span aria-hidden="true">↑</span>
                     </button>
-                    <button type="button" className="notebook-icon" aria-label={`Опустить шаг ${index + 1}`} disabled={index === notes.length - 1} onClick={() => move(index, 1)}>
+                    <button type="button" className="notebook-icon" aria-label={tr('Опустить шаг {{0}}', 'Move step {{0}} down', index + 1)} disabled={index === notes.length - 1} onClick={() => move(index, 1)}>
                       <span aria-hidden="true">↓</span>
                     </button>
-                    <button type="button" className="notebook-icon notebook-delete" aria-label={`Удалить шаг ${index + 1}`} onClick={() => onChange(notes.filter(({ id }) => id !== step.id))}>
+                    <button type="button" className="notebook-icon notebook-delete" aria-label={tr('Удалить шаг {{0}}', 'Delete step {{0}}', index + 1)} onClick={() => onChange(notes.filter(({ id }) => id !== step.id))}>
                       <span aria-hidden="true">×</span>
                     </button>
                   </div>
@@ -132,12 +125,12 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
                 <textarea id={textId} rows={2} value={step.text} onChange={(event) => update({ ...step, text: event.target.value })} />
                 {step.kind === 'formula' && (
                   <fieldset className="notebook-data">
-                    <legend>Формула</legend>
+                    <legend>{tr('Формула', 'Formula')}</legend>
                     <label className="notebook-field">
-                      Запись формулы
+                      {tr('Запись формулы', 'Formula')}
                       <input autoComplete="off" spellCheck={false} value={step.formula} onChange={(event) => update({ ...step, formula: event.target.value })} />
                     </label>
-                    {step.formula.trim() && <div className="notebook-formula" role="group" aria-label="Предпросмотр формулы">{formulaPreview(step.formula)}</div>}
+                    {step.formula.trim() && <div className="notebook-formula" role="group" aria-label={tr('Предпросмотр формулы', 'Formula preview')}>{formulaPreview(step.formula)}</div>}
                   </fieldset>
                 )}
                 {step.kind === 'table' && <TableEditor table={step.table} onChange={(table) => update({ ...step, table })} />}

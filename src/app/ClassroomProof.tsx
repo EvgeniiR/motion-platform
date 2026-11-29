@@ -1,4 +1,6 @@
 import { useMemo, useRef, type KeyboardEvent, type Ref } from 'react'
+import { tr } from '../i18n/messages'
+import { displayLesson } from '../content/builtinLocale'
 import type { Lesson } from '../domain/model'
 import { displayUnit } from '../domain/units'
 import type { ProvenCase } from '../solver/facts'
@@ -13,11 +15,9 @@ import { VerifiedFigure } from './SolutionMethods'
 import { Icon } from './ui'
 import './classroomProof.css'
 
-const methodNames: Record<ProofMethod,string> = {whole:'Целиком', steps:'По шагам', table:'Таблица', graph:'График'}
-
 // Keep a calculation together when prose wraps beside the scene.
 function proofText(body: string) {
-  return body.split(/([−-]?\d+(?:[.,/]\d+)*(?:\s*[+−×·÷=]\s*[−-]?\d+(?:[.,/]\d+)*)+(?:°(?:\/мин)?)?)/u)
+  return body.split(/([−-]?\d+(?:[.,/]\d+)*(?:\s*[+−×·÷=]\s*[−-]?\d+(?:[.,/]\d+)*)+(?:°(?:\/(?:мин|min))?)?)/u)
     .map((part,i) => i % 2 ? <span key={i} className="cp-expression">{part}</span> : part)
 }
 
@@ -37,29 +37,30 @@ function momentKey(moment: ProofMoment) {
 }
 
 function SceneCue({moment, show, compact = false}: {moment:ProofMoment; show:(moment:ProofMoment) => void; compact?:boolean}) {
-  const time = exact(q(moment.minutes)) + ' мин'
+  const time = tr('{{0}} мин', '{{0}} min', exact(q(moment.minutes)))
   return <button type="button" className="cp-replay" title={moment.caption}
-    aria-label={'Показать на сцене · ' + time + ' · ' + moment.caption} onClick={() => show(moment)}>
+    aria-label={tr('Показать на сцене · {{0}} · {{1}}', 'Show on scene · {{0}} · {{1}}', time, moment.caption)} onClick={() => show(moment)}>
     {!compact && <Icon name="compass" size={18}/>}
-    {compact ? <>{moment.caption} · <strong>{time}</strong></> : <>Показать на сцене · <strong>{time}</strong></>}
+    {compact ? <>{moment.caption} · <strong>{time}</strong></> : <>{tr('Показать на сцене', 'Show on scene')} · <strong>{time}</strong></>}
   </button>
 }
 
 function CaseCheck({evidence, lesson, canShow, selected, show}: {
   evidence:ProvenCase; lesson:Lesson; canShow:boolean; selected:boolean; show:(value:ProvenCase) => void
 }) {
+  const shownLesson = displayLesson(lesson)
   return <div className="cp-case-check">
     {evidence.checks.map(check => <div key={check.relationId}>
       {check.soloTimes.length > 0 && <>
         <p className="cp-solo-times">{check.soloTimes.every(t => t.amount === check.soloTimes[0].amount)
-          ? 'Время на ' + exact(q(check.soloTimes[0].amount)) + ' ' + displayUnit(lesson.scene.unit) : 'Время самостоятельной работы'}</p>
+          ? tr('Время на {{0}} {{1}}', 'Time for {{0}} {{1}}', exact(q(check.soloTimes[0].amount)), displayUnit(lesson.scene.unit)) : tr('Время самостоятельной работы', 'Time working alone')}</p>
         <dl>{check.soloTimes.map((term, i) =>
-        <div key={i}><dt>{lesson.scene.actors.find(actor => actor.id === term.actorId)?.name}</dt>
+        <div key={i}><dt>{shownLesson.scene.actors.find(actor => actor.id === term.actorId)?.name}</dt>
           <dd>{exact(q(term.duration))} {displayUnit(term.unit)}</dd></div>)}</dl></>}
       <p>{proofText(check.equation)}</p>
     </div>)}
-    {canShow ? <button type="button" className="cp-replay" aria-pressed={selected} onClick={() => show(evidence)}><Icon name="compass" size={17}/>{selected ? 'Показано на сцене' : 'Проверить на сцене'}</button>
-      : <p className="cp-case-limitation">Этой подстановки недостаточно, чтобы восстановить всю сцену.</p>}
+    {canShow ? <button type="button" className="cp-replay" aria-pressed={selected} onClick={() => show(evidence)}><Icon name="compass" size={17}/>{selected ? tr('Показано на сцене', 'Shown on scene') : tr('Проверить на сцене', 'Check on scene')}</button>
+      : <p className="cp-case-limitation">{tr('Этой подстановки недостаточно, чтобы восстановить всю сцену.', 'This substitution gives too little information to reconstruct the full scene.')}</p>}
   </div>
 }
 
@@ -69,6 +70,10 @@ export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, 
   duration: string; custom: boolean; onClose: () => void; onNotes: () => void; onSeekMoment?: (moment: ProofMoment) => void
 }) {
   const {result,step,method,wide,answerVisible} = reading
+  const methodNames: Record<ProofMethod,string> = {
+    whole:tr('Целиком', 'Full solution'), steps:tr('По шагам', 'Step by step'),
+    table:tr('Таблица', 'Table'), graph:tr('График', 'Graph'),
+  }
   const {steps} = result
   const current = steps[step]
   const content = useRef<HTMLElement>(null)
@@ -112,56 +117,56 @@ export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, 
     event.preventDefault()
     showStep(target)
   }
-  return <section className="wb-card wb-analysis wb-proof-classroom" aria-label="Автоматический разбор" onKeyDown={keydown}>
-    <header className="cp-header"><div className="cp-heading"><Icon name="bulb" size={24}/><h2 ref={headingRef} tabIndex={-1}>Разбор задачи</h2></div>
-      <div className="cp-methods" role="group" aria-label="Способ решения">{(Object.keys(methodNames) as ProofMethod[])
+  return <section className="wb-card wb-analysis wb-proof-classroom" aria-label={tr('Автоматический разбор', 'Automatic solution')} onKeyDown={keydown}>
+    <header className="cp-header"><div className="cp-heading"><Icon name="bulb" size={24}/><h2 ref={headingRef} tabIndex={-1}>{tr('Разбор задачи', 'Worked solution')}</h2></div>
+      <div className="cp-methods" role="group" aria-label={tr('Способ решения', 'Solution method')}>{(Object.keys(methodNames) as ProofMethod[])
         .filter(id => id === 'whole' || (id === 'steps' && (steps.length > 1 || guided)) || (id === 'table' && (evidence || comparison)) ||
           (id === 'graph' && (comparison || evidence && evidence.kind !== 'trainPassage' && evidence.rows.length > 1)))
         .map(id => <button type="button" key={id} aria-pressed={method === id}
           onClick={() => id === 'steps' ? showStep(step) : read({method:id})}>{methodNames[id]}</button>)}</div>
       {custom && guided && <details className="cp-source">
-        <summary>По данным сцены</summary><AuthoredTextNotice/>
+        <summary>{tr('По данным сцены', 'Based on the scene settings')}</summary><AuthoredTextNotice/>
       </details>}
-      <div className="cp-utilities"><DisplayPreferencesButton/>{(guided || method === 'whole') && <button type="button" className="wb-icon cp-width" aria-label={wide ? 'Свернуть разбор' : 'Развернуть разбор'} title={wide ? 'Свернуть разбор' : 'Развернуть разбор'} aria-pressed={wide}
+      <div className="cp-utilities"><DisplayPreferencesButton/>{(guided || method === 'whole') && <button type="button" className="wb-icon cp-width" aria-label={wide ? tr('Свернуть разбор', 'Narrow the solution') : tr('Развернуть разбор', 'Widen the solution')} title={wide ? tr('Свернуть разбор', 'Narrow the solution') : tr('Развернуть разбор', 'Widen the solution')} aria-pressed={wide}
         onClick={() => read({wide:!wide})}><Icon name={wide ? 'collapse' : 'expand'}/></button>}
-      <button type="button" className="cp-hide" onClick={onClose}>Скрыть</button></div>
+      <button type="button" className="cp-hide" onClick={onClose}>{tr('Скрыть', 'Hide')}</button></div>
     </header>
     {custom && !guided && <AuthoredTextNotice/>}
-    {method === 'whole' && <ol className="cp-whole" aria-label="Все шаги решения">{steps.map((entry,i) =>
+    {method === 'whole' && <ol className="cp-whole" aria-label={tr('Все шаги решения', 'All solution steps')}>{steps.map((entry,i) =>
       <li key={i}><span className="cp-number" aria-hidden="true">{i+1}</span>
-        <article aria-label={'Шаг ' + (i+1)}><h3>{entry.title}</h3><p>{proofText(entry.body)}</p>
+        <article aria-label={tr('Шаг {{0}}', 'Step {{0}}', i+1)}><h3>{entry.title}</h3><p>{proofText(entry.body)}</p>
           {entry.provenCase && <CaseCheck evidence={entry.provenCase} lesson={reading.lesson} selected={selectedCase === entry.provenCase} canShow={canShowCase(entry.provenCase)} show={onShowCase}/>}</article></li>)}</ol>}
     {method === 'whole' && result.equationSteps && <details className="cp-equations">
-      <summary>Решение уравнениями</summary>
+      <summary>{tr('Решение уравнениями', 'Solution using equations')}</summary>
       <ol>{result.equationSteps.map((entry,i) => <li key={i}><strong>{entry.title}</strong><p>{proofText(entry.body)}</p></li>)}</ol>
     </details>}
     {guided && current && <>
-      <div className="cp-nav" role="group" aria-label="Навигация по шагам">
-        <button type="button" className="cp-prev" aria-label="Предыдущий шаг" disabled={step === 0} onClick={() => showStep(step-1)}>←</button>
-        <label className="cp-progress"><span aria-hidden="true">Шаг {step+1} из {steps.length} ▾</span><select aria-label="Перейти к шагу" value={step} onChange={event => showStep(Number(event.target.value))}>
-          {steps.map((entry,i) => <option key={i} value={i}>Шаг {i+1} из {steps.length} · {entry.title}</option>)}</select></label>
-        <button className="cp-next" type="button" aria-label="Следующий шаг" disabled={step === steps.length-1} onClick={() => showStep(step+1)}>Далее <span aria-hidden="true">→</span></button>
+      <div className="cp-nav" role="group" aria-label={tr('Навигация по шагам', 'Step navigation')}>
+        <button type="button" className="cp-prev" aria-label={tr('Предыдущий шаг', 'Previous step')} disabled={step === 0} onClick={() => showStep(step-1)}>←</button>
+        <label className="cp-progress"><span aria-hidden="true">{tr('Шаг {{0}} из {{1}}', 'Step {{0}} of {{1}}', step+1, steps.length)} ▾</span><select aria-label={tr('Перейти к шагу', 'Go to step')} value={step} onChange={event => showStep(Number(event.target.value))}>
+          {steps.map((entry,i) => <option key={i} value={i}>{tr('Шаг {{0}} из {{1}}', 'Step {{0}} of {{1}}', i+1, steps.length)} · {entry.title}</option>)}</select></label>
+        <button className="cp-next" type="button" aria-label={tr('Следующий шаг', 'Next step')} disabled={step === steps.length-1} onClick={() => showStep(step+1)}>{tr('Далее', 'Next')} <span aria-hidden="true">→</span></button>
       </div>
-      <article className="cp-step" tabIndex={-1} ref={content} aria-label={'Шаг '+(step+1)} aria-live="polite">
+      <article className="cp-step" tabIndex={-1} ref={content} aria-label={tr('Шаг {{0}}', 'Step {{0}}', step+1)} aria-live="polite">
         <h3>{current.title}</h3><div className="cp-step-body">{stepParagraphs(current.body).map(({math,text},i) =>
           <p key={i} className={math ? 'cp-math' : undefined}>{proofText(text)}</p>)}</div>
         {current.provenCase && <CaseCheck evidence={current.provenCase} lesson={reading.lesson} selected={selectedCase === current.provenCase} canShow={canShowCase(current.provenCase)} show={onShowCase}/>}
         {current.moment && onSeekMoment && <SceneCue moment={current.moment} show={onSeekMoment}/>}
-        {!current.provenCase && !current.moment && onSeekMoment && <p className="cp-no-moment">Этот шаг не привязан ко времени.</p>}
+        {!current.provenCase && !current.moment && onSeekMoment && <p className="cp-no-moment">{tr('Этот шаг не привязан ко времени.', 'This step has no scene bookmark.')}</p>}
       </article>
     </>}
     {(method === 'table' || method === 'graph') && (comparison ?
       <WorkComparisonFigure lesson={reading.lesson} analysis={comparison} method={method} replay={onSeekMoment}/> :
       <VerifiedFigure method={method} result={result} duration={duration} onReplayProof={onSeekMoment}/>)}
     <footer className="cp-footer">
-      {showAnswer && <div className="cp-answer"><h3>{check ? 'Результат проверки' : 'Ответ'}</h3><p data-testid="solver-answer">{result.answer}</p></div>}
+      {showAnswer && <div className="cp-answer"><h3>{check ? tr('Результат проверки', 'Check result') : tr('Ответ', 'Answer')}</h3><p data-testid="solver-answer">{result.answer}</p></div>}
       <div className="cp-actions">
         {guided && !check && <button type="button" className="cp-hide-answer" aria-expanded={answerVisible}
-          onClick={() => read({answerVisible:!answerVisible})}>{answerVisible ? 'Скрыть ответ' : 'Показать ответ'}</button>}
-        {method === 'whole' && moments.length > 0 && onSeekMoment && <div className="cp-moments" role="group" aria-label="Показать на сцене">
-          <span>Показать на сцене</span>{moments.map(moment => <SceneCue key={momentKey(moment)} moment={moment} show={onSeekMoment} compact/>)}
+          onClick={() => read({answerVisible:!answerVisible})}>{answerVisible ? tr('Скрыть ответ', 'Hide answer') : tr('Показать ответ', 'Show answer')}</button>}
+        {method === 'whole' && moments.length > 0 && onSeekMoment && <div className="cp-moments" role="group" aria-label={tr('Показать на сцене', 'Show on scene')}>
+          <span>{tr('Показать на сцене', 'Show on scene')}</span>{moments.map(moment => <SceneCue key={momentKey(moment)} moment={moment} show={onSeekMoment} compact/>)}
         </div>}
-        <button type="button" className="cp-notes" onClick={onNotes}><Icon name="notes" size={17}/>Своё решение</button>
+        <button type="button" className="cp-notes" onClick={onNotes}><Icon name="notes" size={17}/>{tr('Своё решение', 'Your solution')}</button>
       </div>
     </footer>
   </section>
