@@ -1,4 +1,5 @@
 import { RingCourse } from './RingCourse';
+import { RingMeetingMark } from './RingMeetingMark';
 import { CompactRingLabels, WideRingLabels } from './WideRingLabels';
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { ActorMark } from './ActorMark';
@@ -138,8 +139,12 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
   const actors = useMemo(() => lesson.scene.actors.map((actor,i) => ({actor,i})).sort((a,b) =>
     clock ? Number(a.actor.glyph === 'hourHand') - Number(b.actor.glyph === 'hourHand') : 0),[lesson,clock]);
   const placements = clock ? [] : ringPlacements(frame.actors,simulation.extent);
-  const occupied = new Map<string, number>();
-  for (const {position} of placements) occupied.set(position, (occupied.get(position) ?? 0) + 1);
+  const occupied = new Map<string, number[]>();
+  placements.forEach(({position}, i) => {
+    const members = occupied.get(position);
+    if (members) members.push(i);
+    else occupied.set(position, [i]);
+  });
   const shared = actors.length > 1 && occupied.size === 1 ? occupied.keys().next().value : undefined;
   const cx = width/2;
   // Independently pack the north and south label banks. Opposite marks share
@@ -180,44 +185,48 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
         </g>;
       })}
       {measurement && <ClockArc {...measurement}/>}
-      {sideLabels && <WideRingLabels lesson={lesson} frame={frame} givens={givens} placements={placements} marks={marks}
+      {sideLabels && <WideRingLabels lesson={lesson} frame={frame} givens={givens} placements={placements.map(p =>
+        schematic && occupied.get(p.position)!.length > 1 ? {...p, tip:point(p.degrees, radius)} : p)} marks={marks}
         rateUnit={rateUnit} schematic={schematic} width={width} height={height} labelScale={labelScale}/>}
       {actors.map(({actor,i}) => {
         const state = frame.actors[i];
         const placement = placements[i];
         const degrees = placement?.degrees ?? angle(state.position,simulation.extent);
         const direction = state.rate.cmp(0);
-        const offset = placement ? placement.visualDegrees-degrees : 0;
-        const tip = placement && point(offset,placement.visualRadius);
+        const jointSymbol = schematic && placement && occupied.get(placement.position)!.length > 1;
         return <g key={actor.id} data-scene-actor={actor.id} transform={`rotate(${degrees})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} className={onSelectActor ? 'mp-plate-pick' : undefined} onClick={() => onSelectActor?.(actor.id)}>
           <title>{clock ? actor.name : actor.name+' · '+(direction > 0 ? 'по часовой стрелке' : direction < 0 ? 'против часовой стрелки' : 'без движения')}</title>
           {clock ? <>
             <path d={actor.glyph==='hourHand' ? 'M-2 11-5-16-2-38 0-47 2-38 5-16 2 11Z' : 'M-2 14-3-26-1-61 0-68 1-61 3-26 2 14Z'} fill="currentColor" stroke="var(--plate-paper, #f9efda)" strokeWidth="1"/>
             <path d={actor.glyph==='hourHand' ? 'M0-47V9' : 'M0-68V11'} stroke="transparent" strokeWidth={Math.max(19,44*labelScale/scale)}/>
-          </> : placement && tip && <>
-            <path d={`M0 ${-radius}L${tip.x} ${tip.y}`} stroke="var(--plate-paper, #fff9e9)" strokeWidth="5"/>
-            <path d={`M0 ${-radius}L${tip.x} ${tip.y}`} stroke="currentColor" strokeWidth="2.5"/>
+          </> : placement && <>
+            {!jointSymbol && <>
+              <path d={`M0 ${-radius}V${-placement.visualRadius}`} stroke="var(--plate-paper, #fff9e9)" strokeWidth="5"/>
+              <path d={`M0 ${-radius}V${-placement.visualRadius}`} stroke="currentColor" strokeWidth="2.5"/>
+            </>}
             <g data-ring-position={placement.position} transform={`translate(0 ${-radius})`} fill="currentColor" stroke="var(--plate-paper, #fff8e5)" strokeWidth=".9">
-              {occupied.get(placement.position) === 1 && <ActorMark index={i} radius={3.5}/>}
+              {occupied.get(placement.position)!.length === 1 && <ActorMark index={i} radius={3.5}/>}
             </g>
-            <g data-ring-glyph={actor.id} transform={`rotate(${offset}) translate(0 ${-placement.visualRadius})`}>
-              <g transform={placement.glyphScale === 1 ? undefined : `scale(${placement.glyphScale})`}>
-                <MotionArrow direction={direction} radius={placement.visualRadius} schematic={schematic}/>
-                <g data-ring-body="">{schematic ? <g transform={`rotate(${-placement.visualDegrees})`} fill="currentColor" stroke="var(--plate-paper)" strokeWidth="2">
+            <g data-ring-glyph={actor.id} transform={`translate(0 ${-placement.visualRadius})`}>
+              <MotionArrow direction={direction} radius={placement.visualRadius} schematic={schematic}
+                fromCenter={jointSymbol ? placement.visualRadius-radius : undefined}/>
+              {!jointSymbol && <g data-ring-body="" transform={`scale(${placement.glyphScale})`}>{schematic ?
+                <g transform={`rotate(${-degrees})`} fill="currentColor" stroke="var(--plate-paper)" strokeWidth="2">
                   <ActorMark index={i} radius={7}/>
-                </g> : <RingRacer glyph={actor.glyph} vessel={actor.vessel} degrees={(placement.visualDegrees+360)%360} direction={direction}/>}</g>
-              </g>
+                </g> : <RingRacer glyph={actor.glyph} vessel={actor.vessel} degrees={degrees} direction={direction}/>}</g>}
               <circle r={hitRadius} fill="transparent"/>
             </g>
           </>}
         </g>;
       })}
-      {[...occupied].filter(([, count]) => count > 1).map(([coordinate]) => {
+      {[...occupied].filter(([, group]) => group.length > 1).map(([coordinate, members]) => {
         const pin = point(angle(q(coordinate), simulation.extent), radius);
         return <g key={coordinate} data-ring-meeting={coordinate} transform={`translate(${pin.x} ${pin.y})`} pointerEvents="none">
           <title>{givens ? 'В одной точке' : `В одной точке · ${measure(q(coordinate))} ${unit}`}</title>
-          <circle r="5.5" fill="var(--plate-card, #fffcf0)" stroke="var(--plate-axis, #253f42)" strokeWidth="2"/>
-          <circle r="2" fill="var(--plate-axis, #253f42)"/>
+          {schematic ? <RingMeetingMark members={members} participants={lesson.scene.actors} onSelectActor={onSelectActor}/> : <>
+            <circle r="4" fill="var(--plate-card, #fffcf0)" stroke="var(--plate-axis, #253f42)" strokeWidth="1.6"/>
+            <circle r="1.5" fill="var(--plate-axis, #253f42)"/>
+          </>}
         </g>;
       })}
       {clock && <><circle r="5.5" fill="var(--plate-label, #827958)" stroke="var(--plate-card, #f0deb0)" strokeWidth="1.5"/><circle r="2.2" fill="var(--plate-card, #f6df9f)"/></>}

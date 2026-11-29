@@ -42,14 +42,16 @@ export function RingRacer({glyph, vessel, degrees, direction}: {glyph: Glyph; ve
   </g>
 }
 
-export function MotionArrow({direction, radius, schematic}: {direction: number; radius: number; schematic: boolean}) {
+export function MotionArrow({direction, radius, schematic, fromCenter}: {direction: number; radius: number; schematic: boolean; fromCenter?: number}) {
   if (!direction) return null
   const start = schematic ? 11 : 16
   const end = start + 18
   // Circle through the actor's centre, expressed in its local tangent plane.
   const rise = (x: number) => radius - Math.sqrt(radius * radius - x * x)
   const y = rise(end)
-  const d = `M${start} ${rise(start)}A${radius} ${radius} 0 0 1 ${end} ${y}m-4-6 4 6-7 2`
+  const tail = fromCenter === undefined ? `M${start} ${rise(start)}`
+    : `M0 ${fromCenter}Q${start/2} ${rise(start)} ${start} ${rise(start)}`
+  const d = `${tail}A${radius} ${radius} 0 0 1 ${end} ${y}m-4-6 4 6-7 2`
   return <g data-ring-direction={direction} transform={`scale(${direction} 1)`} pointerEvents="none" aria-hidden="true"
     fill="none" strokeLinecap="round" strokeLinejoin="round">
     <path d={d} stroke="var(--plate-paper, #fff7e5)" strokeWidth="5.4"/>

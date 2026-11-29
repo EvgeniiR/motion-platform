@@ -323,9 +323,10 @@ the fixed marks and the current riders, with signed speeds next to their names. 
 landmark labels above and below the track and keep participant names and signed speeds
 in a separate row. Ground
 coordinates wrap on one circular centerline. Actor glyphs occupy equal-width visual
-lanes with ties to their actual positions. As travellers approach, their glyphs fan out
-around the course and their measured anchors continue along the centerline. Exact coincidences share a single
-target on that centerline. When all participants meet after departure, the infield
+lanes at the measured angle. As travellers approach, their silhouettes gain clearance
+across the lanes while staying abreast at an exact encounter. In the schematic view,
+participants at the same exact coordinate share one centerline marker bearing their
+legend shapes and colors. Their arrows leave that marker in their directions of travel. When all participants meet after departure, the infield
 shows their common coordinate. Asphalt and kerbs distinguish a motor circuit from an athletics
 track. Complete laps use distance traveled.
 The ring marks the positive coordinate direction with a plus sign. Each moving participant
