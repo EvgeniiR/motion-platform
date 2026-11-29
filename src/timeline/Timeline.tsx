@@ -39,6 +39,20 @@ const RulerMarks = memo(function RulerMarks({window, times}: {window: Interval; 
   </>
 })
 
+const RepeatBand = memo(function RepeatBand({range, window, id}: {range: Interval; window: Interval; id: string}) {
+  const before = range.end.cmp(window.start) < 0
+  const after = range.start.cmp(window.end) > 0
+  const start = toSlider(clampTime(range.start, window), window) / 100
+  const end = toSlider(clampTime(range.end, window), window) / 100
+  return <div className="mt-repeat-scale">
+    <p id={id}>Повтор от {exact(range.start)} до {exact(range.end)} мин{before ? ' · левее шкалы' : after ? ' · правее шкалы' : ''}</p>
+    {!before && !after && <span aria-hidden="true" className="mt-repeat-band"
+      data-start={range.start.cmp(window.start) >= 0 ? 'visible' : 'clipped'}
+      data-end={range.end.cmp(window.end) <= 0 ? 'visible' : 'clipped'}
+      style={{left:start + '%', right:(100 - end) + '%'}} />}
+  </div>
+})
+
 interface Playback {
   modelStart: Rational
   realStart: number
@@ -223,14 +237,16 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
 
   return <section className="mt-transport" aria-label="Управление временем">
     <div className="mt-ruler-row">
-      <div className="mt-readout" style={{'--mt-digits': scale.width} as CSSProperties}><span className="mt-caption"><Glyph name="clock" />Время</span>
+      <div className="mt-readout" style={{'--mt-digits': scale.width} as CSSProperties}><span className="mt-caption"><Glyph name="clock" />Время кадра</span>
         <button type="button" className="mt-open-time" title="Открыть точное время" aria-label="Открыть точное время" onClick={openExactTime}>
           <output aria-live="off">{timeLabel} <small>мин</small></output>
         </button>
       </div>
-      <div className="mt-ruler-column"><div className="mt-ruler">
+      <div className="mt-ruler-column">
+        {repeat && <RepeatBand range={range} window={window} id={detailsId + '-repeat'}/>}
+        <div className="mt-ruler">
         <RulerMarks window={window} times={eventTimes} />
-        <input type="range" aria-label="Шкала времени" aria-valuetext={timeLabel + ' мин'} min="0" max={fractionSteps} step="1"
+        <input type="range" aria-label="Шкала времени" aria-describedby={repeat ? detailsId + '-repeat' : undefined} aria-valuetext={timeLabel + ' мин'} min="0" max={fractionSteps} step="1"
           style={{'--mt-progress': sliderValue / 100 + '%'} as CSSProperties}
           value={sliderValue} onKeyDown={keyboard} onChange={e => seek(fromSlider(Number(e.target.value), window))} />
       </div></div>
@@ -275,7 +291,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
             <button>{repeat ? 'Обновить интервал' : 'Повторять интервал'}</button>
             {repeat && <button type="button" onClick={() => {pause(); setRepeat(false)}}>Выключить повтор</button>}
           </div>
-          {repeat && <p className="mt-repeat-info">Повтор от {exact(range.start)} до {exact(range.end)} мин · Длительность {exact(range.end.sub(range.start))} мин</p>}
+          <p className="mt-repeat-info">{repeat ? <>Повтор от {exact(range.start)} до {exact(range.end)} мин · Длительность {exact(range.end.sub(range.start))} мин</> : 'Повтор выключен'}</p>
         </fieldset>
       </form>
       {eventTimes.length > 0 && <div className="mt-events"><span>События</span>
