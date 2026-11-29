@@ -126,6 +126,26 @@ describe('stage equations from stated facts', () => {
     expect(solve(problem).answerKey).toBe('8');
   });
 
+  it('can answer a finite order from its initial stock or bounds while future rates remain unknown', () => {
+    const problem = lesson('work', [actor('a','0',time('start','0',value('rate')))], {kind:'stockTarget', target:'1'});
+    Object.assign(problem.scene,{unit:'item',period:'minute',extent:'5',initialStock:'1',finiteWork:true});
+    problem.parameters = [{id:'rate',label:'Rate',unit:'item/min',given:false,value:'3',domain:{min:'0',minExclusive:true}}];
+
+    expect(solve(problem)).toMatchObject({status:'solved',answerKey:'0',answer:'0 мин от начала'});
+    problem.question = {kind:'stockTarget',target:'1',answerUnit:'h'};
+    expect(solve(problem)).toMatchObject({status:'solved',answerKey:'0',answer:'0 ч от начала'});
+    problem.question = {kind:'stockTarget',target:'6'};
+    const impossible = solve(problem);
+    expect(impossible).toMatchObject({status:'unreachable',answer:'Заданное количество выходит за пределы заказа.'});
+    expect(impossible.steps.at(-1)?.body).toContain('между 0 и 5 шт.');
+    problem.question = {kind:'stockTarget',target:'2'};
+    expect(solve(problem).status).toBe('underdetermined');
+
+    problem.question = {kind:'stockTarget',target:'1'};
+    problem.observations = [{id:'stock',quantity:{kind:'stock'},minutes:'0',value:'2'}];
+    expect(solve(problem).status).toBe('inconsistent');
+  });
+
   it('recognizes a free common rate cancels in relative motion', () => {
     const problem = lesson('ring', [
       actor('a', '0', time('a0', '0', value('u'))),
