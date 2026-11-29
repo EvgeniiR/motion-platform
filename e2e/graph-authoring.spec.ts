@@ -274,7 +274,7 @@ test('a teacher can project the given graph with its question and return to the 
   await expect(stage.getByRole('slider',{name:/Время на графике/})).toBeInViewport({ratio:1})
   await page.keyboard.press('Escape')
   await expect(expand).toBeFocused()
-  await button(page,'По шагам').click()
+  await button(page,'Разобрать задачу').click()
   await expect(stage.getByRole('button',{name:'График условия',exact:true})).toHaveAttribute('aria-pressed','true')
   await stage.getByRole('button',{name:'Развернуть график условия'}).click()
   await expect(page.getByRole('region',{name:'Автоматический разбор'})).toBeHidden()

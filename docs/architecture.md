@@ -399,14 +399,12 @@ interval and the playback horizon. The answer itself is independent of that hori
 Train evidence carries the landmark levels, the fixed length between the two ends and the
 right endpoint's signed velocity through clearance. A graph-speed proof uses the two
 authored vertices of the selected segment and the scene's rate period.
-`src/app/SolutionMethods.tsx` presents these figures and the proved accumulation curves. For a position at a given time, the reader constructs each constant-velocity segment using the
-proved stage origin and velocity or a pair of stated position observations. A convenient second
-point is computed from the velocity before the class reads the requested ordinate.
-The workspace computes the
-solution on request and clears disclosure when the lesson changes. The statement can open the complete worked solution or start a guided reading at
-its first step. The complete view lays short solutions out in numbered reading order across
-the available width. Guided reading retains its step and answer visibility across method and
-notebook changes. Selecting a step leaves the time cursor in place. Each seekable step
+'''`src/app/SolutionMethods.tsx` presents these figures and the proved accumulation curves. For a position
+at a given time, the reader constructs each constant-velocity segment using the proved stage origin
+and velocity or a pair of stated position observations. The class can compute a second point from
+the velocity, then read the requested ordinate. The workspace computes the solution on request and
+clears disclosure when the lesson changes. The statement opens a numbered explanation and its answer.
+Selecting an available table or graph and returning to the text keeps the scene time. Each seekable step
 carries its exact `ProofMoment` from the solver. A linear separation cue carries the two
 participant IDs and their proved distance. At the matching paused frame the route draws a
 dimension under the coordinate axis only if the positions agree with that distance. The
@@ -594,7 +592,7 @@ a frame reference say so in the guided view. Moving between authored steps leave
 scene time and experiment in place. Starting a guided presentation selects the first step in
 the current authored order. Editors stay mounted
 during presentation. Returning from the worked solution hides its answer in
-the notebook and preserves the teacher's reading position. Stage edits preserve the old attachment and
+the notebook and restores focus to the notebook entry. Stage edits preserve the old attachment and
 offer to update it to the new event time. The bookmark resolves the current participant name
 and stage number from their IDs, with the recorded label as a fallback for removed stages. Authored table column names wrap in their editable
 fields while the table retains its own horizontal scroll area. Student plots use the shared
@@ -654,8 +652,7 @@ wording and resolve live statement references. If an authored condition omits th
 free-form question, the notebook also displays that question with its source identified.
 
 The workspace presents a proved scene beside the ordered solution when the reading size and
-screen width allow. Guided navigation seeks a step's exact moment, including its work run, or
-clears the previous cue when the step has no time. An explicit cue can also bring the scene
+screen width allow. Opening the numbered solution preserves the current frame. Each timed step offers its exact moment, including its work run. An explicit cue can also bring the scene
 into view. A declared graph can occupy the same stage as the animated scene. Its projection
 reads the authored segments, retains the question or authored condition, and draws the shared
 time cursor. Each projected figure maps pointer positions through its own time axis and snaps near

@@ -17,14 +17,13 @@ export interface ProofMoment {
 
 /** A result can refer to the same instant in several steps. The final cue carries
  * the definitive caption and scene annotation for its run at that instant. */
-export function proofMoments(result: Solution, throughStep?: number): ProofMoment[] {
+export function proofMoments(result: Solution): ProofMoment[] {
   const moments = new Map<string, ProofMoment>()
   const key = (moment: ProofMoment) => (moment.workRun ?? '') + '/' + q(moment.minutes).toString()
-  const steps = throughStep === undefined ? result.steps : result.steps.slice(0, throughStep + 1)
-  for (const {moment} of steps) {
+  for (const {moment} of result.steps) {
     if (moment && !moments.has(key(moment))) moments.set(key(moment), moment)
   }
-  if (throughStep === undefined && result.moment) moments.set(key(result.moment), result.moment)
+  if (result.moment) moments.set(key(result.moment), result.moment)
   return [...moments.values()]
 }
 

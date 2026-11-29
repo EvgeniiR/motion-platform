@@ -19,9 +19,8 @@ condition keeps its givens and unknowns. Graph and table observations can become
 givens. In **График** or **Таблица**, choose **Задать ломаной** to state a motion law from
 exact vertices. The condition includes its graph, and the class can find a speed from its slope.
 
-Open the complete worked solution from the statement, or use **По шагам** to discuss
-one step at a time and reveal the answer when the class is ready. A step can take the scene
-to its exact time. Compare the table and graph where both methods are supported. Use **Вид**
+Open **Разобрать задачу** to read the numbered solution and answer. A timed step can take the scene
+to its exact moment. Where supported, compare the solution with its table or graph. Use **Вид**
 to choose a theme, reading size and interface language for the current device. In English, this
 control is **View**. A lesson link can also request a language with `?lang=en` or `?lang=ru`.
 In the notebook, use **Показать классу** to present your own solution all at once or

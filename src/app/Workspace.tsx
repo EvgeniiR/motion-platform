@@ -1,7 +1,7 @@
 import { tr } from '../i18n/messages'
 import { displayLesson } from '../content/builtinLocale'
 import { appLocale } from '../i18n/locale'
-import { Fragment, memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEventHandler } from 'react'
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEventHandler } from 'react'
 import { isAccumulation, isCyclic, type Lesson, type Observation, type WorkRun } from '../domain/model'
 import { workRunChoices, workRunLabel } from '../content/workComparisonText'
 import { CustomQuestionPrompt, Statement } from './Statement'
@@ -173,8 +173,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const pendingNotebookTime = useRef<string | undefined>(undefined)
   const playback = useProofPlayback(lesson)
   const automatic = useAutomaticSolution(lesson, playback.reset)
-  const disclosed = automatic.visible && (automatic.visible.mode === 'answer' || automatic.visible.method !== 'steps' || automatic.visible.answerVisible)
-  const proofOpen = !!disclosed || (automatic.visible?.mode === 'proof' && !!playback.moment)
+  const proofOpen = !!automatic.visible
   const [readingChoice, setReadingChoice] = useState<{lesson: Lesson; proofOpen: boolean; measured: boolean}>()
   const measured = readingChoice?.lesson === lesson && readingChoice.proofOpen === proofOpen
     ? readingChoice.measured : proofOpen
@@ -214,7 +213,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const referenceActorId = relative && proof.kind === 'relative' ? proof.referenceActorId : undefined
   const reference = visibleLesson.scene.actors.find(actor => actor.id === referenceActorId)?.name
   const canSeekProof = basis === 'absolute' || relative
-  const inferred = disclosed && !selectedCase && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
+  const inferred = proofOpen && !selectedCase && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
     ? proof.inferred : undefined
   const relativeData = useMemo(() => referenceActorId ? relativeSource(lesson,referenceActorId) : undefined, [lesson,referenceActorId])
   const canChooseReadings = !selectedCase && !trial && (!!totalThrough || offersReadingChoice(lesson, proof, relativeData))
@@ -227,36 +226,23 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     change={value => setReadingChoice({lesson, proofOpen, measured:value})}/>
   const events = useMemo(() => relative ? stated?.events ?? [] : (totalThrough ? stated : givens)?.events ?? simulation.events, [relative, simulation, givens, totalThrough, stated])
   const [eventChoice, setEventChoice] = useState<{lesson:Lesson; enabled:boolean}>()
-  const guidedStep = automatic.visible?.mode === 'proof' && automatic.visible.method === 'steps' && !automatic.visible.answerVisible
-    ? automatic.visible.step : undefined
   const canShowMoments = !selectedCase && canSeekProof && !givens && lesson.question.kind !== 'custom'
   const showMoments = canShowMoments && (eventChoice?.lesson === lesson ? eventChoice.enabled
-    : !!disclosed || guidedStep !== undefined || (canChooseReadings && measured))
+    : proofOpen || (canChooseReadings && measured))
   const timelineMoments = useMemo(() => {
     if (!showMoments) return []
     const result = automatic.getResult()
-    return result.status === 'solved' ? proofMoments(result, guidedStep).filter(moment => moment.workRun === run) : []
-  }, [showMoments, automatic.getResult, guidedStep, run])
+    return result.status === 'solved' ? proofMoments(result).filter(moment => moment.workRun === run) : []
+  }, [showMoments, automatic.getResult, run])
   const statedEventIds = useMemo(() => new Set(
     (stated?.events ?? statedStageEvents(lesson, simulation, shown)).map(event => event.id)
   ), [stated, lesson, simulation, shown])
   const notebookEvents = useMemo(() => basis === 'absolute'
     ? simulation.events.filter(event => event.time.cmp(lesson.scene.duration) <= 0) : undefined, [basis, simulation, lesson.scene.duration])
   const analysisHeading = useRef<HTMLHeadingElement>(null)
-  const proofEntry = useRef<'whole'|'steps'|'notes'>('whole')
+  const proofEntry = useRef<'statement'|'notes'>('statement')
   const workspace = useRef<HTMLDivElement>(null)
-  const autoMoment = reading?.method === 'steps' ? reading.result.steps[reading.step] : undefined
   const scrollToMoment = useRef(false)
-  const followStep = useEffectEvent((moment?:ProofMoment) => {
-    if (moment && (canSeekProof || moment.workRun)) {
-      scrollToMoment.current = false
-      if (moment.workRun && questionRun) setRunChoice({question:questionRun, selected:moment.workRun})
-      playback.replay(moment)
-    } else playback.reset()
-  })
-  useLayoutEffect(() => {
-    if (autoMoment) followStep(autoMoment.moment)
-  }, [autoMoment])
   function returnToProof() {
     analysisHeading.current?.focus({preventScroll:true})
     workspace.current?.scrollIntoView({block:'start'})
@@ -271,8 +257,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       inspector.current?.scrollIntoView({block:'start'})
     })
   }
-  function openAnalysis(method?: 'steps'|'whole') {
-    proofEntry.current = method ?? 'notes'
+  function openAnalysis(origin: 'statement'|'notes') {
+    proofEntry.current = origin
     setExpanded(false)
     if (hasGraph && !selectedCase) {
       preProofView.current = stageView
@@ -280,11 +266,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     }
     setEditingLesson(undefined)
     timeline.current?.seek(store.get().time)
-    if (method === 'steps') {
-      setRequestedCase(undefined)
-      playback.reset()
-    }
-    automatic.reveal(true, method)
+    automatic.reveal(true)
     requestAnimationFrame(returnToProof)
   }
   function projectSceneFromProof() {
@@ -324,7 +306,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     setReadingStatement(destination === 'statement')
     setPane(destination)
     requestAnimationFrame(() => {
-      const selector = notes ? (workspace.current?.querySelector('[data-note-entry]') ? '[data-note-entry]' : '.notebook-heading button') : destination === 'notes' ? '[data-notebook-proof]' : `[data-open-proof="${proofEntry.current}"]`
+      const selector = notes ? (workspace.current?.querySelector('[data-note-entry]') ? '[data-note-entry]' : '.notebook-heading button') : destination === 'notes' ? '[data-notebook-proof]' : '[data-open-proof]'
       const controls = workspace.current?.querySelectorAll<HTMLButtonElement>(selector)
       const target = controls && Array.from(controls).find(button => button.getClientRects().length)
       if (destination === 'statement') inspector.current?.scrollIntoView({block:'nearest'})
@@ -483,8 +465,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       <button type="button" className="wb-text" aria-label={tr('Показать своё решение по шагам', 'Present your solution step by step')}
         onClick={() => openOwnWork({mode:'steps'})}>{tr('По шагам', 'Step by step')}</button>
     </>}
-  </div> : <div className="cp-entry-actions"><button type="button" className="wb-primary" data-open-proof="whole" onClick={() => openAnalysis('whole')}><Icon name="bulb"/>{tr('Разобрать задачу', 'Show solution')}</button>
-    <button type="button" className="wb-text" data-open-proof="steps" onClick={() => openAnalysis('steps')}>{tr('По шагам', 'Step by step')}</button></div>
+  </div> : <div className="cp-entry-actions"><button type="button" className="wb-primary" data-open-proof onClick={() => openAnalysis('statement')}><Icon name="bulb"/>{tr('Разобрать задачу', 'Show solution')}</button></div>
   const proofOnScreen = expanded ? undefined : reading
   const graphOnWorkbench = graphOnStage && !expanded && !reading
   const graphBesideStatement = graphOnWorkbench && pane === 'statement'
@@ -500,8 +481,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   }
   const toolPane = pane !== 'statement' && !reading
   const caseControls = selectedCase && <CaseSceneControls selected={selectedCase}
-    choices={reading?.method === 'steps' ? [selectedCase] : caseOptions} select={showCase}
-    close={() => { proofEntry.current = 'whole'; setWideTool(false); leaveProof(false,true) }}
+    choices={caseOptions} select={showCase}
+    close={() => { proofEntry.current = 'statement'; setWideTool(false); leaveProof(false,true) }}
     source={lesson} replay={playback.replay}/>
   const returnLabel = pane === 'notes' ? tr('К решению', 'Back to solution') : pane === 'graph' ? tr('К графику', 'Back to graph') : tr('К таблице', 'Back to table')
   const toolOnly = toolPane && wideTool && !expanded
@@ -569,13 +550,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         inspector.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true})
         inspector.current?.scrollIntoView({block:'start'})
       }}><Icon name={pane}/>{pane === 'statement' ? tr('Перейти к условию', 'Go to the problem') : pane === 'graph' ? tr('Перейти к графику', 'Go to graph') : pane === 'table' ? tr('Перейти к таблице', 'Go to table') : tr('Перейти к своему решению', 'Go to my solution')}</button></div>}</div>}
-    {reading && <ClassroomProof hidden={expanded} reading={reading} read={update => {
-      if (selectedCase && update.method === 'steps' && (update.step ?? reading?.step) !== selectedCase.index) {
-        setRequestedCase(undefined)
-        playback.reset()
-      }
-      automatic.read(update)
-    }} headingRef={analysisHeading} duration={lesson.scene.duration}
+    {reading && <ClassroomProof hidden={expanded} reading={reading} read={automatic.read} headingRef={analysisHeading} duration={lesson.scene.duration}
       custom={custom} selectedCase={selectedCase?.evidence} canShowCase={value => caseOptions.some(option => option.evidence === value)} onShowCase={evidence => showCase(evidence,true)}
       closeLabel={proofEntry.current === 'notes' ? tr('Вернуться к своему решению', 'Back to my solution') : tr('Вернуться к условию', 'Back to the problem')}
       onClose={() => leaveProof()} onNotes={() => leaveProof(true)} onSeekMoment={canSeekProof || run ? moment => {
@@ -669,7 +644,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       <div hidden={pane !== 'notes'}>
         {pane === 'notes' && <CustomQuestionPrompt doc={doc}/>}
         <Notebook presentation={notePresentation} onPresentationChange={setNotePresentation} lesson={run ? {...lesson,scene:{...lesson.scene,duration:simulation.duration.toString()}} : lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seekBookmark} openObservation={openObservation} run={run}
-        events={selectedCase || run ? undefined : notebookEvents} automatic={automatic} openProof={() => openAnalysis()} reading={!!reading}
+        events={selectedCase || run ? undefined : notebookEvents} automatic={automatic} openProof={() => openAnalysis('notes')} reading={!!reading}
         loadComparison={graph => selectedCase ? undefined : comparePrediction(graph, lesson, proof)} custom={custom}/></div>
     </section>
     {graphEditor && <GraphStageEditor lesson={lesson} initial={graphEditor} close={() => setGraphEditor(undefined)}

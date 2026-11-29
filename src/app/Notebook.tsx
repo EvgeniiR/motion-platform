@@ -11,9 +11,9 @@ import type { NotebookStep } from '../library/storage'
 import { solve, type Solution } from '../solver/solve'
 import { Icon } from './ui'
 
-export type ProofMethod = 'whole' | 'steps' | 'table' | 'graph'
-interface Reading { step: number; method: ProofMethod; wide: boolean; answerVisible: boolean }
-interface Disclosure extends Reading { lesson: Lesson; mode: 'hidden' | 'answer' | 'proof' }
+export type ProofMethod = 'whole' | 'table' | 'graph'
+interface Reading { method: ProofMethod; wide: boolean }
+interface Disclosure extends Reading { lesson: Lesson; mode: 'answer' | 'proof' }
 
 export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
   const locale = appLocale()
@@ -26,12 +26,9 @@ export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
     setDisclosure(previous => previous?.lesson === lesson ? previous : undefined)
   }, [lesson])
   const current = disclosure?.lesson === lesson ? disclosure : undefined
-  const visible = useMemo(() => current && current.mode !== 'hidden'
-    ? {...current, result: getResult()} : undefined, [current, getResult])
-  function reveal(detailed: boolean, method?: 'steps'|'whole') {
-    setDisclosure({lesson, mode: detailed ? 'proof' : 'answer',
-      step: method === 'steps' ? 0 : current?.step ?? 0, method: method ?? current?.method ?? 'whole', wide: current?.wide ?? false,
-      answerVisible: !detailed || (method !== 'steps' && (current?.answerVisible ?? false))})
+  const visible = useMemo(() => current && {...current, result:getResult()}, [current, getResult])
+  function reveal(detailed: boolean) {
+    setDisclosure({lesson, mode:detailed ? 'proof' : 'answer', method:'whole', wide:false})
   }
   function read(update: Partial<Reading>) {
     setDisclosure(previous => previous?.lesson === lesson ? {...previous, ...update} : previous)
@@ -41,8 +38,7 @@ export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
     closeReplay()
   }
   function fold() {
-    setDisclosure(previous => previous?.lesson === lesson
-      ? {...previous, mode:'hidden'} : previous)
+    setDisclosure(undefined)
   }
   return { visible, reveal, hide, read, fold, getResult }
 }

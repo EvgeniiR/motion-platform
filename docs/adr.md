@@ -99,17 +99,13 @@ could move nearby controls. Giving only the numbers a slower clock separated the
 events, including a valve closing. The selected readout still changes at high speeds. The class
 can slow, step, or pause the scene for close reading without changing the stated problem.
 
-## Open the whole derivation and offer guided reading
+## Open one numbered worked solution
 
-Open the complete worked solution when the teacher chooses **Разобрать задачу**. Each step appears in order beside the scene on wider screens.
-Long and narrow views keep natural scrolling and the device's chosen text size. Teachers
-can also start **По шагам** directly from the statement, keeping the final answer hidden
-while the class discusses each step. They decide when to reveal the answer and when to
-move the scene to a proved event.
-
-Showing one large step beside the scene made individual formulas easy to project, but
-required four separate frames for the bicycle chase. The narrow overview also pushed its
-answer below the screen. The class can expand any method to use the full board. Keeping the illustration and its clock in the same column in the ordinary view preserves their position when switching methods. A narrower column may require scrolling through a long derivation.
+**Разобрать задачу** opens the explanation and answer together. Teachers can replay an exact
+moment or check a possible case from its step. Other supported methods share the same reader
+and can expand to the full board. A single-step automatic presentation hid earlier equations
+and required repeated navigation to compare them. A long derivation can require scrolling.
+The notebook retains its separate authored step-by-step presentation for classroom discussion.
 
 ## Store classroom appearance on the device
 
