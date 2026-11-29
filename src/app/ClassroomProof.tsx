@@ -21,6 +21,17 @@ function proofText(body: string) {
     .map((part,i) => i % 2 ? <span key={i} className="cp-expression">{part}</span> : part)
 }
 
+function stepParagraphs(body:string) {
+  const paragraphs:{math:boolean; text:string}[] = []
+  for (const sentence of body.split(/(?<=[.!?])\s+/u)) {
+    const math = sentence.includes('=')
+    const previous = paragraphs.at(-1)
+    if (previous && !previous.math && !math) previous.text += ' ' + sentence
+    else paragraphs.push({math,text:sentence})
+  }
+  return paragraphs
+}
+
 function momentKey(moment: ProofMoment) {
   return (moment.workRun ?? '') + '/' + moment.minutes
 }
@@ -108,11 +119,14 @@ export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, 
           (id === 'graph' && (comparison || evidence && evidence.kind !== 'trainPassage' && evidence.rows.length > 1)))
         .map(id => <button type="button" key={id} aria-pressed={method === id}
           onClick={() => id === 'steps' ? showStep(step) : read({method:id})}>{methodNames[id]}</button>)}</div>
+      {custom && guided && <details className="cp-source">
+        <summary>По данным сцены</summary><AuthoredTextNotice/>
+      </details>}
       <div className="cp-utilities"><DisplayPreferencesButton/>{(guided || method === 'whole') && <button type="button" className="wb-icon cp-width" aria-label={wide ? 'Свернуть разбор' : 'Развернуть разбор'} title={wide ? 'Свернуть разбор' : 'Развернуть разбор'} aria-pressed={wide}
         onClick={() => read({wide:!wide})}><Icon name={wide ? 'collapse' : 'expand'}/></button>}
       <button type="button" className="cp-hide" onClick={onClose}>Скрыть</button></div>
     </header>
-    {custom && <AuthoredTextNotice/>}
+    {custom && !guided && <AuthoredTextNotice/>}
     {method === 'whole' && <ol className="cp-whole" aria-label="Все шаги решения">{steps.map((entry,i) =>
       <li key={i}><span className="cp-number" aria-hidden="true">{i+1}</span>
         <article aria-label={'Шаг ' + (i+1)}><h3>{entry.title}</h3><p>{proofText(entry.body)}</p>
@@ -124,13 +138,13 @@ export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, 
     {guided && current && <>
       <div className="cp-nav" role="group" aria-label="Навигация по шагам">
         <button type="button" className="cp-prev" aria-label="Предыдущий шаг" disabled={step === 0} onClick={() => showStep(step-1)}>←</button>
-        <label className="cp-progress"><select aria-label="Перейти к шагу" value={step} onChange={event => showStep(Number(event.target.value))}>
+        <label className="cp-progress"><span aria-hidden="true">Шаг {step+1} из {steps.length} ▾</span><select aria-label="Перейти к шагу" value={step} onChange={event => showStep(Number(event.target.value))}>
           {steps.map((entry,i) => <option key={i} value={i}>Шаг {i+1} из {steps.length} · {entry.title}</option>)}</select></label>
         <button className="cp-next" type="button" aria-label="Следующий шаг" disabled={step === steps.length-1} onClick={() => showStep(step+1)}>Далее <span aria-hidden="true">→</span></button>
       </div>
       <article className="cp-step" tabIndex={-1} ref={content} aria-label={'Шаг '+(step+1)} aria-live="polite">
-        <h3>{current.title}</h3><div className="cp-step-body">{current.body.split(/(?<=[.!?])\s+/u).map((line,i) =>
-          <p key={i} className={line.includes('=') ? 'cp-math' : undefined}>{proofText(line)}</p>)}</div>
+        <h3>{current.title}</h3><div className="cp-step-body">{stepParagraphs(current.body).map(({math,text},i) =>
+          <p key={i} className={math ? 'cp-math' : undefined}>{proofText(text)}</p>)}</div>
         {current.provenCase && <CaseCheck evidence={current.provenCase} lesson={reading.lesson} selected={selectedCase === current.provenCase} canShow={canShowCase(current.provenCase)} show={onShowCase}/>}
         {current.moment && onSeekMoment && <SceneCue moment={current.moment} show={onSeekMoment}/>}
         {!current.provenCase && !current.moment && onSeekMoment && <p className="cp-no-moment">Этот шаг не привязан ко времени.</p>}
