@@ -32,6 +32,16 @@ function document(id:string) {
 }
 
 describe('staged road teaching diagrams', () => {
+  it('uses separated direction arrows and keeps the full outward route to the turnaround', () => {
+    const doc = displayDocument(document('practice-encounter-ridge'))
+    const premises = readPrintPremises(doc.lesson,resolveStatement(doc).text,doc.statement)!
+    const html = renderToStaticMarkup(<RoadStagedTeachingDiagram lesson={doc.lesson} premises={premises} language="ru"/>)
+    expect(html).toContain('M61.5 26H130.5')
+    expect(html).toContain('M61.5 49H298.5')
+    expect(html).toContain('M298.5 72H229.5')
+    expect(html).toContain('Место встречи нужно найти.')
+  })
+
   it('raises the checkpoint label and aligns its guide when the rest stop is close', () => {
     const original = document('road-second-checkpoint')
     const render = (doc: typeof original) => {

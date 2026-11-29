@@ -10,7 +10,7 @@ import './roadStagedTeachingDiagram.css'
 
 type Anchor = {label:string; detail?:string; open?:boolean}
 type Span = {from:number; to:number; label:string}
-type Lane = {from:number; to:number; label:string; continuation?:boolean; pauseAt?:number; tone?:'dashed'}
+type Lane = {from:number; to:number; label:string; drawnPortion?:number; pauseAt?:number; tone?:'dashed'}
 
 const walkerLabels = {
   'practice-encounter-ridge': [['Лагерь','Camp'],['Перевал','Mountain pass']],
@@ -109,7 +109,7 @@ function Route({type,anchors,spans,lanes,note,middle,raisedMiddleLabel = false}:
       {lanes.map((lane,i) => {
         const sign = Math.sign(lane.to - lane.from)
         const from = x(lane.from), aimed = x(lane.to)
-        const to = lane.continuation ? (from + aimed) / 2 : aimed
+        const to = from + (aimed - from) * (lane.drawnPortion ?? 1)
         const y = 12 + 23 * i
         return <g key={i}>
           <Arrow from={from + 1.5 * sign} to={to - 1.5 * sign} y={y + 14} tone={lane.tone} pauseAt={lane.pauseAt === undefined ? undefined : x(lane.pauseAt)}/>
@@ -159,10 +159,11 @@ function walkers(props:TeachingDiagramProps,id:WalkerId) {
     {label:tr(originRu,originEn),detail:tr('Совместный старт','Start together')},
     {label:tr(turnRu,turnEn),detail:pause ? tr('Остановка {{0}}','Stop for {{0}}',pause) : tr('Разворот второго','Second walker turns')},
   ]} spans={[{from:0,to:1,label:length}]} lanes={[
-    {from:0,to:1,continuation:true,label:tr('Первый · {{0}}','First · {{0}}',firstSpeed)},
+    {from:0,to:1,drawnPortion:.3,label:tr('Первый · {{0}}','First · {{0}}',firstSpeed)},
     {from:0,to:1,label:tr('Второй туда · {{0}}','Second out · {{0}}',secondSpeed),tone:'dashed'},
-    {from:1,to:0,continuation:true,label:tr('Второй обратно · {{0}}','Second back · {{0}}',secondSpeed),tone:'dashed'},
-  ]}/>
+    {from:1,to:0,drawnPortion:.3,label:tr('Второй обратно · {{0}}','Second back · {{0}}',secondSpeed),tone:'dashed'},
+  ]} note={tr('Первый продолжает путь, пока второй идёт обратно. Место встречи нужно найти.',
+    'The first walker continues as the second walks back. Find where they meet.')}/>
 }
 
 function waitingCyclist(props:TeachingDiagramProps) {
@@ -189,7 +190,7 @@ function waitingCyclist(props:TeachingDiagramProps) {
     {label:start.label},{label:tr('{{0}} ждёт','{{0}} waits',nadya.name),detail:tr('с t = {{0}}','from t = {{0}}',waitAt),open:true},{label:finish.label},
   ]} spans={[{from:0,to:2,label:length}]} lanes={[
     {from:0,to:1,label:nadya.name + ' · ' + westSpeed},
-    {from:2,to:1,continuation:true,label:ilya.name + ' · ' + eastSpeed,tone:'dashed'},
+    {from:2,to:1,drawnPortion:.5,label:ilya.name + ' · ' + eastSpeed,tone:'dashed'},
   ]} note={tr('{{0}} выезжает через {{1}} после общего начала отсчёта.','{{0}} sets out {{1}} after the common time origin.',ilya.name,later)}/>
 }
 
