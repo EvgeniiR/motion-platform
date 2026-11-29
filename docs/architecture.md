@@ -470,8 +470,11 @@ The active graph, measurement table or student notebook takes the main working a
 The statement editor and device storage consume document updates.
 `src/notebook/` implements student-authored text, formulas, tables and graphs. Steps can keep a
 fixed time or name a stage with its recorded time. The classroom presentation renders the same
-steps as reading material with their formulas, tables, graphs and replay buttons. Editors
-stay mounted during presentation. Returning from the worked solution hides its answer in
+steps as reading material with their formulas, tables, graphs and replay buttons. The notebook
+offers an all-steps view and a guided view that renders only the selected step. The workspace
+holds the current authored step ID for the lesson so scene focus preserves it. Starting a
+guided presentation selects the first step in the current authored order. Editors stay mounted
+during presentation. Returning from the worked solution hides its answer in
 the notebook and preserves the teacher's reading position. Stage edits preserve the old attachment and
 offer to update it to the new event time. The bookmark resolves the current participant name
 and stage number from their IDs, with the recorded label as a fallback for removed stages. Authored table column names wrap in their editable

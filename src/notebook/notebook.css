@@ -346,6 +346,23 @@
 }
 .notebook .notebook-add-step:hover { background: var(--teal-dark, var(--teal)); }
 .notebook .notebook-present { color: var(--teal); }
+.notebook .notebook-present-guided { border-color: transparent; }
+.notebook-reading-nav { margin-top: .75rem; }
+.notebook .notebook-reading-nav select {
+  flex: 0 1 auto;
+  width: auto;
+  color: var(--ink);
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+.notebook-reading-nav button:last-child:not(:disabled) {
+  color: var(--on-accent);
+  background: var(--teal);
+  border-color: var(--teal);
+}
+.notebook-reading-nav button:last-child:not(:disabled):hover {
+  background: var(--teal-dark, var(--teal));
+}
 .notebook-add + .notebook-steps:empty { display: none; }
 .notebook .notebook-reading-steps { gap: 0; border-block: 1px solid var(--line); }
 .notebook-reading-step {
@@ -376,5 +393,6 @@
 .wb-notebook-analysis > .wb-section-title { color: var(--muted); margin-bottom: .15rem; }
 .wb-notebook-analysis > .wb-section-title h3 { font-size: .95rem; }
 @media (pointer: coarse) {
-  .notebook .notebook-add button, .notebook .notebook-present, .notebook .notebook-time-link { min-height: 48px; }
+  .notebook .notebook-add button, .notebook .notebook-present, .notebook .notebook-time-link,
+  .notebook-reading-nav :is(button, select) { min-height: 48px; }
 }

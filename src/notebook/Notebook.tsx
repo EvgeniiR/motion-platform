@@ -3,7 +3,7 @@ import type { Lesson, WorkRun } from '../domain/model';
 import type { Rational } from '../domain/rational';
 import type { SceneEvent } from '../domain/simulation';
 import { Icon } from '../app/ui';
-import { formulaPreview, NotebookPresentation } from './NotebookPresentation';
+import { formulaPreview, NotebookPresentation, type NotebookReading } from './NotebookPresentation';
 import Bookmark, { type CurrentTime } from './Bookmark';
 import { GraphEditor, TableEditor } from './DataEditors';
 import { newStep, type NotebookKind, type NotebookStep } from './model';
@@ -17,8 +17,8 @@ export interface NotebookProps {
   currentTime?: CurrentTime;
   run?: WorkRun;
   onSeek: (time: string | Rational, run?: WorkRun) => void;
-  presenting: boolean;
-  onPresentingChange: (value: boolean) => void;
+  presentation?: NotebookReading;
+  onPresentationChange: (reading?: NotebookReading) => void;
 }
 
 const addLabels: Record<NotebookKind, string> = {
@@ -35,13 +35,15 @@ const materials = [
 ] as const;
 
 export default function Notebook({ notes, onChange, lesson, events, currentTime, onSeek, run,
-  presenting, onPresentingChange }: NotebookProps) {
+  presentation, onPresentationChange }: NotebookProps) {
   const titleId = useId();
   const focusStep = useRef<string>(undefined);
   const presentationToggle = useRef<HTMLButtonElement>(null);
-  function changePresentation() {
-    onPresentingChange(!presenting);
-    requestAnimationFrame(() => presentationToggle.current?.focus());
+  const guidedToggle = useRef<HTMLButtonElement>(null);
+  function changePresentation(next?: NotebookReading) {
+    const target = !next && presentation?.mode === 'steps' ? guidedToggle : presentationToggle;
+    onPresentationChange(next);
+    requestAnimationFrame(() => target.current?.focus());
   }
 
   useLayoutEffect(() => {
@@ -73,11 +75,18 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
     <section className="notebook" aria-labelledby={titleId}>
       <header className="notebook-heading">
         <h2 id={titleId}>Своё решение</h2>
-        {(notes.length > 0 || presenting) && <button ref={presentationToggle} type="button" className="notebook-present" data-note-entry={presenting ? 'true' : undefined}
-          onClick={changePresentation}><Icon name={presenting ? 'edit' : 'expand'}/>{presenting ? 'Редактировать' : 'Показать классу'}</button>}
+        {presentation ? <button ref={presentationToggle} type="button" className="notebook-present" data-note-entry="true"
+          onClick={() => changePresentation()}><Icon name="edit"/>Редактировать</button>
+          : notes.length > 0 && <div className="notebook-actions" role="group" aria-label="Показать своё решение">
+            <button ref={presentationToggle} type="button" className="notebook-present"
+              onClick={() => changePresentation({ mode: 'whole' })}><Icon name="expand"/>Показать классу</button>
+            <button ref={guidedToggle} type="button" className="notebook-present notebook-present-guided"
+              onClick={() => changePresentation({ mode: 'steps' })}>По шагам</button>
+          </div>}
       </header>
-      {presenting && <NotebookPresentation notes={notes} lesson={lesson} onSeek={onSeek}/>}
-      <div hidden={presenting}>
+      {presentation && <NotebookPresentation notes={notes} lesson={lesson} reading={presentation} onSeek={onSeek}
+        onStepChange={stepId => onPresentationChange({ mode: 'steps', stepId })}/>}
+      <div hidden={!!presentation}>
         <div className="notebook-actions notebook-add" role="group" aria-label="Добавить материал решения">
           <button type="button" className="notebook-add-step" data-note-entry="true" onClick={() => add('text')}><Icon name="plus"/>{addLabels.text}</button>
           {materials.map(([kind, label, icon]) => <button type="button" key={kind} aria-label={addLabels[kind]}

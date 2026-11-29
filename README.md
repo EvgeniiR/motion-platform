@@ -21,7 +21,9 @@ Open the complete worked solution from the statement, or use **По шагам**
 one step at a time and reveal the answer when the class is ready. A step can take the scene
 to its exact time. Compare the table and graph where both methods are supported. Use **Вид**
 to choose a theme and reading size for the current device.
-The notebook stays editable throughout, including for questions beyond the solver's coverage.
+In the notebook, use **Показать классу** to present your own solution all at once or
+**По шагам** to reveal one authored step at a time. You can return to editing, including
+for questions beyond the solver's coverage.
 
 Use **Печать условия** in the workbench or a direct lesson link to print the current
 condition and its given graphs on A4.

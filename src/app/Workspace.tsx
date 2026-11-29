@@ -18,6 +18,7 @@ import { GraphStageEditor, type GraphChoice } from '../graphAuthoring/GraphStage
 import { quantityCardLabel, type Destination } from './authoringNavigation'
 import { IllustrationNotice } from './RelationFields'
 import { Notebook, useAutomaticSolution } from './Notebook'
+import type { NotebookReading } from '../notebook/NotebookPresentation'
 import { ClassroomProof } from './ClassroomProof'
 import { ReadingChoice } from './ReadingChoice'
 import { SceneBasis } from './SceneBasis'
@@ -87,10 +88,10 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     return () => { for (const match of [phone,desktop]) match.removeEventListener('change', update) }
   }, [])
   const [pane, setPane] = useState<Pane>('statement')
-  const [presentedNotebook, setPresentedNotebook] = useState<string>()
-  const presentingNotes = presentedNotebook === lesson.id
-  function setPresentingNotes(present: boolean) {
-    setPresentedNotebook(present ? lesson.id : undefined)
+  const [presentedNotebook, setPresentedNotebook] = useState<{lessonId: string; reading: NotebookReading}>()
+  const notePresentation = presentedNotebook?.lessonId === lesson.id ? presentedNotebook.reading : undefined
+  function setNotePresentation(reading?: NotebookReading) {
+    setPresentedNotebook(reading ? {lessonId: lesson.id, reading} : undefined)
   }
   const [graphEditor,setGraphEditor] = useState<GraphChoice>()
   const [stageView, setStageView] = useState<'illustration'|'schematic'|'graph'>('illustration')
@@ -217,9 +218,9 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     analysisHeading.current?.focus({preventScroll:true})
     workspace.current?.scrollIntoView({block:'start'})
   }
-  function openOwnWork(present: boolean) {
+  function openOwnWork(reading?: NotebookReading) {
     timeline.current?.seek(store.get().time)
-    setPresentingNotes(present)
+    setNotePresentation(reading)
     setPane('notes')
     requestAnimationFrame(() => {
       const target = inspector.current?.querySelector<HTMLElement>('.wb-notebook-prompt, [data-note-entry]')
@@ -336,8 +337,12 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   }
   const custom = doc.statementOverride !== undefined || ('statement' in doc && doc.statement !== undefined)
   const entry = lesson.question.kind === 'custom' ? <div className="cp-entry-actions">
-    <button type="button" className="wb-primary" onClick={() => openOwnWork(false)}><Icon name="notes"/>Открыть своё решение</button>
-    {doc.notes.length > 0 && <button type="button" className="wb-text" onClick={() => openOwnWork(true)}>Показать классу</button>}
+    <button type="button" className="wb-primary" onClick={() => openOwnWork()}><Icon name="notes"/>Открыть своё решение</button>
+    {doc.notes.length > 0 && <>
+      <button type="button" className="wb-text" onClick={() => openOwnWork({mode:'whole'})}>Показать классу</button>
+      <button type="button" className="wb-text" aria-label="Показать своё решение по шагам"
+        onClick={() => openOwnWork({mode:'steps'})}>По шагам</button>
+    </>}
   </div> : <div className="cp-entry-actions"><button type="button" className="wb-primary" data-open-proof onClick={() => openAnalysis('whole')}><Icon name="bulb"/>Разобрать задачу</button>
     <button type="button" className="wb-text" onClick={() => openAnalysis('steps')}>По шагам</button></div>
   const solo = reading && (reading.method === 'table' || reading.method === 'graph' || (!canSeekProof && !hasGraph))
@@ -460,7 +465,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       </div>}
       <div hidden={pane !== 'notes'}>
         {pane === 'notes' && <CustomQuestionPrompt doc={doc}/>}
-        <Notebook presenting={presentingNotes} onPresentingChange={setPresentingNotes} lesson={run ? {...lesson,scene:{...lesson.scene,duration:simulation.duration.toString()}} : lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seekBookmark} run={run}
+        <Notebook presentation={notePresentation} onPresentationChange={setNotePresentation} lesson={run ? {...lesson,scene:{...lesson.scene,duration:simulation.duration.toString()}} : lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seekBookmark} run={run}
         events={run ? undefined : notebookEvents} automatic={automatic} openProof={() => openAnalysis()} reading={!!reading}
         custom={custom}/></div>
     </section>
