@@ -180,6 +180,12 @@ authored basis prompts the teacher to rebuild the set and a solver improvement c
 change a subsequently printed result. Private document version 7 prevents older editors
 from silently discarding the saved choices.
 
+Verify editorial catalog wording against its known model and linked template. Exact agreement
+with generated prose alone would reject the edited catalog conditions even though they describe
+verified models. Allow substitutions only for givens visible in both supported languages, with
+the existing candidate and answer checks. This limits which numbers can vary and keeps the
+condition students already read in the lesson.
+
 ## Show periodic reference levels on the co-moving ring graph
 
 A continuous unwrapped coordinate preserves a signed slope through full laps and reversals.

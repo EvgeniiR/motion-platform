@@ -32,15 +32,16 @@ Draw or move points with a mouse or by touch, or enter their coordinates. Choose
 **Сравнить с моделью** to reveal the proved trajectory when one is available.
 
 Use **Печать условия** in the workbench or a direct lesson link to print the current
-condition and its given graphs on A4.
+condition on A4 with its declared graphs and any available schematic of stated givens.
 
 Under **Условие → Варианты задачи**, prepare cards with new numbers for the same problem.
-Inspect the checked givens, add your own numbers, and open a card as an independent lesson.
-With at least two checked variants, print two or four cards to an A4 page, with an optional
-separate answer key. If the authored condition cannot be checked, choose **Подготовить по сцене**
-to make cards with the generated text while preserving the original lesson. The set follows the
-private lesson when you save it or download its file. An edit to the source can make the set
-require recalculation. Public copies carry the source problem only.
+Verified catalog lessons carry their edited wording into each variant. Inspect the checked givens,
+add your own numbers, and open a card as an independent lesson. With at least two checked
+variants, print up to two or four cards to an A4 page, with an optional separate answer key.
+Cards with longer conditions or figures can use extra space. If the authored condition cannot be
+checked, choose **Подготовить по сцене** to make cards with the generated text while preserving
+the original lesson. The set follows the private lesson when you save it or download its file.
+An edit to the source can make the set require recalculation. Public copies carry the source problem only.
 
 After one online visit completes the offline download, the production app reopens at `/motion/`
 without a connection. On opening, Motion checks for a new build and opens it automatically when

@@ -519,15 +519,15 @@ A class set belongs to the current private lesson. The variant sources in `src/v
 identify editable numerical givens by their semantic owners. A shared source varies once,
 including when a landmark, a scene rule, and a statement reference all depend on it. The engine
 rebuilds a candidate lesson, resolves its actual student-facing statement, and uses the ordinary
-solver to check its exact answer. The engine checks linked conditions against the full generated
-statement in each supported edition and authoring language. It rechecks every substitution in a
-matching edition and language already verified for the original numbers. It uses the current
-rendering for visible givens and repeated card checks. The lesson's raw text and stored variant
-numbers remain the source of the saved set. The teacher can explicitly prepare cards from the
-scene if the authored
-wording cannot be checked. That choice keeps the original wording in the source lesson and uses
-the generated condition for the cards and any lesson opened from them. The search runs in a
-browser worker with progress, cancellation, and a bounded candidate budget. It may return fewer cards than requested. Teacher-entered numbers
+solver to check its exact answer. Verified catalog conditions retain their edited linked wording.
+The current Russian and English conditions must each expose every changed quantity. Each change
+must visibly affect the rendered condition on its own, and all linked references must resolve.
+Other linked conditions qualify through exact agreement with the full generated condition in a
+supported edition and language. The engine verifies that agreement before and after substitution.
+The teacher can explicitly prepare cards from the scene when authored wording cannot be checked.
+This uses the generated condition for the checked cards and lessons opened from them while the
+source lesson retains its authored wording. The search runs in a browser worker with progress,
+cancellation and a bounded candidate budget. It may return fewer cards than requested. Teacher-entered numbers
 use the same checks and surface differences in difficulty for the teacher to consider. Their
 form keeps checking and adding in the action bar and returns focus to the new row. A clock's
 initial-angle proof uses a stable method key so dial marks and angles compare as the same
@@ -543,25 +543,30 @@ The public snapshot projection omits it so neither a share link nor the taskbook
 teacher's set or answer key.
 
 The workbench sends the reader's language to each variant worker before it loads its search and
-rendering modules. The fingerprint uses the stored lesson fields. The worker checks candidates
-consistently in either display language. For a linked statement, it requires exact agreement with
-the generated condition in the authoring language before and after each substitution. If needed,
-the same composer and reference resolver use the previous wording to check a saved condition.
-An accepted card resolves its statement and proof for the current reader.
+rendering modules. The fingerprint uses the stored lesson fields. The same composer and reference
+resolver can use previous wording when checking a saved linked condition. An accepted card resolves
+its condition and proof for the current reader.
 
 Opening a variant uses the usual workspace replacement and recovery operation. The new lesson has
 its own identity and starts with its solution hidden and an empty notebook. The preceding lesson
 and its set remain available through the device library. The same checked cards feed the preview
-and native A4 print layout. A student card shows the condition, optional given-only schematic, and
-any graph required by the condition. The answer key is a separate selection with exact values and
-optional marked approximations.
+and native A4 print layout. The card paginator gives wider content a full-width card and places
+longer conditions on continuation pages. The student card offers an optional schematic. A separate
+answer key shows exact values and, when requested, marked approximations.
 
-The workbench condition and direct-link handout can also print one source lesson.
-`src/printing/PrintLessonButton.tsx` sends the current title, resolved condition and declared
-figures to a native A4 print layout. The browser paginates long text and keeps the final
-paragraph with the first graph when they fit on one page. Exact graph vertices
-available on screen by hovering over points also appear on paper. This action uses the source
-lesson independently of any solver result or variant set.
+## Printed conditions and figures
+
+`src/printing/PrintLessonButton.tsx` prints a single source lesson from the workbench or a direct
+link. It uses the current title, resolved condition and shared `PrintProblemFigures` renderer.
+The browser paginates long text and keeps the final paragraph with the first declared graph when
+they fit on one page. Printing an individual lesson is independent of the solver and variant set.
+
+`src/printing/PrintProblemFigures.tsx` supplies the same figures to single lessons and student
+cards. Declared motion graphs always print, with labeled axes and exact vertex values. A
+schematic can organize stated route, current, passage, starting position, work or flow facts, or
+show the recorded observations as a table. It uses only facts disclosed by the verified condition.
+When a schematic's data cannot be established from the condition, the reader gets the condition
+and its declared graphs.
 
 ## Scene, transport and views
 
@@ -835,8 +840,10 @@ condition by serializing their current structure deterministically. Editing the 
 illustration for an unknown, notebook, playback horizon or version title keeps the basis.
 A mismatched basis keeps the saved set available as stale until the teacher rebuilds it.
 The basis records an explicit choice to prepare cards from the generated scene condition.
-Opening a row from that set uses the generated condition in the new lesson. The source
-lesson keeps its authored condition.
+Opening a row from that set uses the generated condition in the new lesson. The source lesson
+keeps its authored condition. When the catalog wording becomes available for a scene-based set,
+the workbench retains the cards and their settings if every saved row passes the wording check.
+A set with incompatible rows remains usable and offers an explicit rebuild with the lesson wording.
 
 The device, file and account boundaries use the same decoder. Saved rows carry changed
 numerical sources. The statement, illustration and answer key come from a fresh check
