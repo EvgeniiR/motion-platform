@@ -14,6 +14,8 @@ describe('railway derivations use the timed motion and real geometry', () => {
     Object.assign(lesson.parameters.find(p => p.id === 'secondSeconds')!,{value:'3/4',unit:'min'})
     const proof = solve(lesson)
     expect(proof.answer).toBe('54 км/ч')
+    expect(proof.steps[0].body).toContain('0,75 мин = 45 с')
+    expect(proof.steps.at(-1)?.body).toContain('15 × 3,6 = 54 км/ч')
     expect(proof.steps.map(s => s.body).join(' ')).toContain('300 ÷ 20 = 15 м/с')
     lesson.question = {kind:'parameter',paramId:'trainLength'}
     expect(solve(lesson).steps.at(-1)?.body).toContain('375 − 150 = 225 м')
@@ -33,6 +35,20 @@ describe('railway derivations use the timed motion and real geometry', () => {
     // The arithmetic equality alone no longer describes first contact in this scene.
     lesson.scene.actors[1].initial = '2000'
     expect(solve(lesson).steps.some(step => step.body.includes('combined length of both trains'))).toBe(false)
+  })
+
+  it('recognizes a mirrored single-train passage and an equivalent change of units', () => {
+    const lesson = named('ege-rail-passage-02')
+    const [train] = lesson.scene.actors
+    train.initial = {op:'sub',left:train.length!,right:train.initial}
+    train.stages[0].rate = {op:'sub',left:'0',right:train.stages[0].rate}
+    for (const mark of lesson.scene.landmarks) mark.at = {op:'sub',left:'0',right:mark.at}
+    Object.assign(lesson.parameters.find(p => p.id === 'seconds')!,{value:'43/60',unit:'min'})
+    const solved = solve(lesson)
+    expect(solved.answer).toBe('380 м')
+    expect(solved.steps).toHaveLength(2)
+    expect(solved.steps[0].body).toContain('43/60 мин = 43 с')
+    expect(solved.steps[1].body).toContain('860 − 480 = 380 м')
   })
 
   it('does not turn a second speed stage into a constant-speed passage', () => {

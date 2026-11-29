@@ -103,15 +103,20 @@ function trainLengthStep(problem: Problem, proof: Premises, reading: Observation
             'From {{0}} to {{1}} min the train was stationary. Its right end stayed at {{2}} {{3}}.',
             format(interval.start),format(end),format(initial),unit))
         } else {
-          const rate = trainMeasurement(problem,motion.actor.stages[motion.next-1]?.rate,sceneUnits(problem.scene).rate,perMinute.abs(),problem.scene.unit+'/min')
+          const perSecond = perMinute.abs().div(60)
+          const seconds = elapsed.mul(60)
+          const useSeconds = unitName(problem.scene.unit) === unitName('m') && perSecond.denominator === 1n && seconds.denominator === 1n
+          const speed = useSeconds ? perSecond : perMinute.abs()
+          const duration = useSeconds ? seconds : elapsed
+          const rate = trainMeasurement(problem,motion.actor.stages[motion.next-1]?.rate,sceneUnits(problem.scene).rate,speed,problem.scene.unit+(useSeconds ? '/s' : '/min'))
           const positive = perMinute.cmp(0) > 0
           const start = initial.cmp(0) === 0 && positive ? '' : format(initial) + (positive ? ' + ' : ' − ')
-          const calculation = start + format(perMinute.abs()) + ' × ' + format(elapsed) + ' = ' + format(right.constant) + ' ' + unit
-          explanation.push(positive
-            ? tr('Поезд шёл вправо со скоростью {{0}}. Через {{1}} мин передняя часть поезда оказалась на отметке {{2}}.',
-              'The train travelled to the right at {{0}}. After {{1}} min, its front was at {{2}}.',rate,format(elapsed),calculation)
-            : tr('Поезд шёл влево со скоростью {{0}}. Через {{1}} мин задний конец поезда оказался на отметке {{2}}.',
-              'The train travelled to the left at {{0}}. After {{1}} min, its rear was at {{2}}.',rate,format(elapsed),calculation))
+          const calculation = start + format(speed) + ' × ' + format(duration) + ' = ' + format(right.constant) + ' ' + unit
+          const intervalTime = format(elapsed) + ' ' + unitName('min') + (useSeconds ? ' = ' + format(seconds) + ' ' + unitName('s') : '')
+          explanation.push(tr('Скорость поезда {{0}}. Время движения {{1}}. ', 'The train speed is {{0}}. The travel time is {{1}}. ',rate,intervalTime) +
+            (positive ? tr('К концу этого промежутка голова поезда была на отметке {{0}}.', 'By then the front of the train was at {{0}}.',calculation)
+              : tr('Поезд шёл влево. К концу этого промежутка задний конец поезда был на отметке {{0}}.', 'The train travelled to the left. By then its rear was at {{0}}.',calculation)))
+
         }
       } else {
         const calculation = '(' + label(motion.position, problem) + ') + (' + label(motion.rate, problem) + ') × '

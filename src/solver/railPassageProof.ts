@@ -5,10 +5,17 @@ import { tr } from '../i18n/messages'
 import { format, reader, unitName, type Linear, type Problem, type Solution, type Step } from './facts'
 
 type MeasuredTrain = Actor & {length:Scalar}
-type Data = {span:Rational; seconds:Rational}
+type Data = {span:Rational; seconds:Rational; conversions:string}
 type Proof = Pick<Solution,'steps'>
 
 const refId = (s:Scalar) => typeof s === 'object' && 'param' in s ? s.param : undefined
+const speedId = (s:Scalar) => refId(typeof s === 'object' && 'op' in s && s.op === 'sub' && s.left === '0' ? s.right : s)
+
+function unitReading(parameter:Problem['parameters'][number]|undefined,value:Rational,unit:string) {
+  const scale = parameter && unitConversion(parameter.unit,unit)
+  if (!parameter?.value || !scale || scale.cmp(1) === 0) return ''
+  return format(parameter.value.abs()) + ' ' + unitName(parameter.unit) + ' = ' + format(value) + ' ' + unitName(unit) + '. '
+}
 const factors = (s:Scalar, op:'mul'|'add') => typeof s === 'object' && 'op' in s && s.op === op
   ? [[s.left,s.right], [s.right,s.left]] as const : []
 const equal = (a:Linear,b:Linear) => {
@@ -33,13 +40,14 @@ function fullPassages(problem:Problem, train:MeasuredTrain, other?:MeasuredTrain
   const marks = problem.scene.landmarks.map(mark => read(mark.at,problem.scene.unit).times(distanceScale))
   const first = read(train.stages[0].rate,sceneRate).times(rateScale)
   const relative = other ? first.minus(read(other.stages[0].rate,sceneRate).times(rateScale)) : first
-  const expectedRate = other && relative.exact().cmp(0) < 0 ? relative.times(q(-1)) : relative
   for (const relation of problem.relations ?? []) {
     if (!unitConversion(relation.unit,'m')) continue
     for (const [travel,distance] of [[relation.left,relation.right],[relation.right,relation.left]]) {
       for (const [time,rate] of factors(travel,'mul')) {
         const timeParam = problem.parameters.find(p => p.id === refId(time))
-        if (!timeParam?.value || !unitConversion(timeParam.unit,'s') || !equal(read(rate,'m/s'),expectedRate)) continue
+        if (!timeParam?.value || !unitConversion(timeParam.unit,'s')) continue
+        const measured = read(rate,'m/s')
+        if (!equal(measured,relative) && !equal(measured,relative.times(q(-1)))) continue
         const seconds = read(time,'s').exact()
         if (seconds.cmp(0) <= 0) continue
         for (const [trainLength,remaining] of factors(distance,'add')) {
@@ -52,7 +60,9 @@ function fullPassages(problem:Problem, train:MeasuredTrain, other?:MeasuredTrain
             const gap = right.minus(left)
             return !gap.terms.size && gap.constant.cmp(span) === 0
           }))) continue
-          measurements.push({seconds,span})
+          const spanParam = problem.parameters.find(p => p.id === refId(remaining))
+          const conversions = unitReading(timeParam,seconds,'s') + unitReading(spanParam,span,'m')
+          measurements.push({seconds,span,conversions})
           break
         }
       }
@@ -63,28 +73,24 @@ function fullPassages(problem:Problem, train:MeasuredTrain, other?:MeasuredTrain
 
 function onePass(data:Data, speed:Rational, result:Solution, given?:Problem['parameters'][number]): Step[] {
   const travelled = speed.mul(data.seconds)
-  const m = unitName('m'), ms = unitName('m/s')
+  const m = unitName('m')
   const length = travelled.sub(data.span)
   const inAnswerUnits = result.answer !== format(length) + ' ' + m ? ' = ' + result.answer : ''
   const pole = data.span.cmp(0) === 0
-  const conversion = given?.value && format(given.value) + ' ' + unitName(given.unit) !== format(speed) + ' ' + ms
-    ? format(given.value) + ' ' + unitName(given.unit) + ' = ' + format(speed) + ' ' + ms + '. ' : ''
+  const movement = data.conversions + unitReading(given,speed,'m/s') +
+    tr('За {{0}} {{1}} поезд прошёл {{2}} × {{0}} = {{3}} {{4}}.',
+      'In {{0}} {{1}}, the train travelled {{2}} × {{0}} = {{3}} {{4}}.',
+      format(data.seconds),unitName('s'),format(speed),format(travelled),m)
+  if (pole) return [{title:tr('Длина поезда', 'Train length'), body:
+    tr('Пока мимо одной отметки проходят все вагоны, поезд смещается на свою длину. ',
+      'From the front reaching the post until the rear clears it, the train travels its own length. ') +
+    movement + (inAnswerUnits ? ' ' + format(length) + ' ' + m + inAnswerUnits + '.' : '')}]
   return [
-    {title:tr('Какой путь прошёл поезд?', 'How far did the train travel?'),
-      body:(pole ? tr('От первого до последнего вагона мимо одной отметки проходит весь поезд. За это время он перемещается на собственную длину.',
-        'Timing starts when the front reaches the post and ends when the rear reaches it. During that time the train moves its own length.')
-        : tr('Сначала передняя часть поезда проходит весь участок. Пока последний вагон выходит с участка, передняя часть проходит ещё одну длину поезда.',
-          'The front first travels the length of the section. It then travels one train length farther before the rear clears the exit.'))},
-    {title:tr('Путь за время проезда', 'Distance during the timed passage'), body:
-      conversion + tr('За {{0}} {{1}} при скорости {{2}} {{3}} поезд прошёл {{2}} × {{0}} = {{4}} {{5}}.',
-        'In {{0}} {{1}} at {{2}} {{3}}, the train travelled {{2}} × {{0}} = {{4}} {{5}}.',
-        format(data.seconds),unitName('s'),format(speed),ms,format(travelled),m)},
-    {title:tr('Длина поезда', 'Train length'), body:pole
-      ? tr('Путь передней части от начала до конца отсчёта равен длине поезда. Ответ {{0}}.',
-        'The distance travelled by the front during the passage is the train length, {{0}}.', result.answer)
-      : tr('Из пройденного пути вычтем длину участка. {{0}} − {{1}} = {{2}} {{3}}{{4}}.',
-        'Subtract the length of the section from the total distance. {{0}} − {{1}} = {{2}} {{3}}{{4}}.',
-        format(travelled), format(data.span), format(length), m, inAnswerUnits)},
+    {title:tr('Путь за время проезда', 'Distance during the timed passage'),body:movement},
+    {title:tr('Длина поезда', 'Train length'),body:
+      tr('Когда последний вагон покинул участок, голова поезда уже была на длину состава за его концом. Вычтем длину участка из пути головы поезда. {{0}} − {{1}} = {{2}} {{3}}{{4}}.',
+        'When the rear cleared the section, the front was one train length beyond the far end. Subtract the section length from the distance the front travelled. {{0}} − {{1}} = {{2}} {{3}}{{4}}.',
+        format(travelled),format(data.span),format(length),m,inAnswerUnits)},
   ]
 }
 
@@ -93,21 +99,26 @@ function twoPasses(problem:Problem, result:Solution, train:MeasuredTrain, first:
   const diff = b.span.sub(a.span), extra = b.seconds.sub(a.seconds)
   if (diff.cmp(0) <= 0 || extra.cmp(0) <= 0) return
   const speed = diff.div(extra), length = speed.mul(a.seconds).sub(a.span)
-  const asksSpeed = matchesAnswer(problem,result,refId(train.stages[0].rate),speed,'m/s')
+  const asksSpeed = matchesAnswer(problem,result,speedId(train.stages[0].rate),speed,'m/s')
   if (length.cmp(0) <= 0 || (!asksSpeed && !matchesAnswer(problem,result,refId(train.length),length,'m'))) return
   const m = unitName('m'), s = unitName('s'), ms = unitName('m/s')
   const lengthInAnswerUnits = !asksSpeed && result.answer !== format(length) + ' ' + m ? ' = ' + result.answer : ''
+  const targetUnit = problem.parameters.find(p => p.id === speedId(train.stages[0].rate))?.unit
+  const scale = asksSpeed && targetUnit ? unitConversion('m/s',targetUnit) : undefined
+  const finalSpeed = scale && scale.cmp(1) !== 0
+    ? tr(' Переведём скорость в {{0}}. {{1}} × {{2}} = {{3}}.',
+      ' In {{0}}, the speed is {{1}} × {{2}} = {{3}}.', unitName(targetUnit!), format(speed), format(scale), result.answer) : ''
   const speedStep = {title:tr('Скорость на обоих участках', 'Speed on both sections'), body:
     tr('На дополнительные {{0}} {{1}} ушло {{2}} {{3}}. Скорость поезда равна {{0}} ÷ {{2}} = {{4}} {{5}}.',
       'The extra {{0}} {{1}} took {{2}} {{3}}. The train speed is {{0}} ÷ {{2}} = {{4}} {{5}}.',
       format(diff), m, format(extra), s, format(speed), ms) +
-    (asksSpeed && result.answer !== format(speed) + ' ' + ms ? tr(' В единицах ответа это {{0}}.', ' In the requested units this is {{0}}.',result.answer) : '')}
+    finalSpeed}
   const lengthStep = {title:tr('Длина поезда', 'Train length'), body:
     tr('За {{0}} {{1}} передняя часть поезда прошла {{2}} × {{0}} = {{3}} {{4}}. Вычтем длину короткого участка. Длина поезда равна {{3}} − {{5}} = {{6}} {{4}}{{7}}.',
       'In {{0}} {{1}}, the front travelled {{2}} × {{0}} = {{3}} {{4}}. Subtract the shorter section. The train length is {{3}} − {{5}} = {{6}} {{4}}{{7}}.',
       format(a.seconds),s,format(speed),format(speed.mul(a.seconds)),m,format(a.span),format(length),lengthInAnswerUnits)}
   return {steps:[
-    {title:tr('Чем различаются два проезда?', 'What differs between the two passages?'),body:
+    {title:tr('Чем различаются два проезда?', 'What differs between the two passages?'),body:a.conversions + b.conversions +
       tr('На каждом участке передняя часть поезда проходит длину участка и длину самого поезда. Поезд один и тот же. Вычтем длину короткого участка из длины длинного. Дополнительный путь равен {{0}} − {{1}} = {{2}} {{3}}. Разность времён равна {{4}} − {{5}} = {{6}} {{7}}.',
         'Each time, the front travels the section length plus one train length. The same train passes both sections, so the extra distance is {{0}} − {{1}} = {{2}} {{3}}. The extra time is {{4}} − {{5}} = {{6}} {{7}}.',
         format(b.span),format(a.span),format(diff),m,format(b.seconds),format(a.seconds),format(extra),s)},
@@ -132,15 +143,20 @@ function movingTrains(problem:Problem,result:Solution,train:MeasuredTrain,other:
   if (length.cmp(0) <= 0 || !matchesAnswer(problem,result,refId(train.length),length,'m')) return
   return [
     {title:tr('Скорость одного поезда относительно другого', 'Speed of one train relative to the other'),body:
-      (together ? tr('Поезда едут в одну сторону. За каждый час быстрый поезд нагоняет медленный на разность их путей. ',
-        'The trains travel in the same direction. Each hour the faster train gains the difference between their distances. ')
+      (together ? tr('Поезда идут в одну сторону. Скорость обгона равна разности их скоростей. ',
+        'The trains travel in the same direction. Subtract their speeds to find how fast one gains on the other. ')
         : tr('Поезда идут навстречу. Чтобы найти скорость одного поезда относительно другого, сложим их скорости. ',
           'The trains travel in opposite directions, so add their speeds to find their speed relative to each other. ')) +
       format(high) + (together ? ' − ' : ' + ') + format(low) + ' = ' + format(relative) + ' ' + unitName('km/h') + ' = ' + format(speed) + ' ' + unitName('m/s') + '.'},
     {title:tr('От первого касания до полного разъезда', 'From first contact to full clearance'),body:
-      tr('Посмотрим из окна одного поезда. Передняя часть другого поезда проходит вдоль всего нашего состава. Чтобы прошёл и последний вагон, нужно проехать ещё длину другого поезда. Относительный путь равен сумме длин. За {{0}} {{1}} это {{2}} × {{0}} = {{3}} {{4}}.',
-        'Imagine watching from one train. The front of the other train travels the full length of yours, then one more train length until its rear is clear. The relative distance is the combined length of both trains. In {{0}} {{1}} it covers {{2}} × {{0}} = {{3}} {{4}}.',
-        format(data.seconds),unitName('s'),format(speed),format(sum),unitName('m'))},
+      (together ? tr('При обгоне голова быстрого поезда сначала проходит вдоль всего медленного. Затем быстрый поезд смещается ещё на свою длину, пока его хвост не поравняется с головой медленного. ',
+        'To overtake, the front of the faster train first passes the entire slower train. The faster train must then gain its own length for its rear to reach the front of the slower train. ')
+        : tr('От встречи голов до встречи хвостов поезда смещаются друг относительно друга на сумму своих длин. ',
+          'The fronts meet first. In that instant the rears are separated by the lengths of the two trains added together. The trains must close that distance before their rears meet. ')) +
+      data.conversions + tr('Сумма длин равна {{0}} × {{1}} = {{2}} {{3}}.',
+        'The combined length of both trains is {{0}} × {{1}} = {{2}} {{3}}.',
+        format(speed),format(data.seconds),format(sum),unitName('m'))},
+
     {title:tr('Длина искомого поезда', 'Length of the train in question'),body:
       tr('Из суммы длин вычитаем известную длину другого поезда. {{0}} − {{1}} = {{2}} {{3}}{{4}}.',
         'Subtract the known train length from the combined length. {{0}} − {{1}} = {{2}} {{3}}{{4}}.',
@@ -169,8 +185,8 @@ export function railPassageProof(problem:Problem,result:Solution): Proof|undefin
   if (other) return
   if (data.length === 2) return twoPasses(problem,result,train,data[0],data[1])
   if (data.length !== 1) return
-  const speed = reader(problem)(train.stages[0].rate,sceneUnits(scene).rate).exact().mul(unitConversion(sceneUnits(scene).rate,'m/s')!)
+  const speed = reader(problem)(train.stages[0].rate,sceneUnits(scene).rate).exact().abs().mul(unitConversion(sceneUnits(scene).rate,'m/s')!)
   const length = speed.mul(data[0].seconds).sub(data[0].span)
   if (speed.cmp(0) <= 0 || length.cmp(0) <= 0 || !matchesAnswer(problem,result,refId(train.length),length,'m')) return
-  return {steps:onePass(data[0],speed,result,problem.parameters.find(p => p.id === refId(train.stages[0].rate)))}
+  return {steps:onePass(data[0],speed,result,problem.parameters.find(p => p.id === speedId(train.stages[0].rate)))}
 }

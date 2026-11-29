@@ -78,22 +78,23 @@ export function trainTimingSteps(problem:Problem, proof:Premises, actor:Actor, s
   const beforeTime = switchTime.sub(entry), beforeDistance = firstRate.mul(beforeTime)
   const remaining = path.sub(beforeDistance), afterTime = remaining.div(afterRate)
   if (remaining.cmp(0) <= 0 || switchTime.add(afterTime).cmp(exit) !== 0) return
-  const elapsed = beforeTime.add(afterTime)
+  const beforeSeconds = beforeTime.mul(60), afterSeconds = afterTime.mul(60)
   const speed1 = trainMeasurement(problem,approach.rate,units.rate,firstRate,units.quantity+'/min')
   const speed2 = trainMeasurement(problem,change.rate,units.rate,afterRate,units.quantity+'/min')
-  const changeAt = trainMeasurement(problem,change.start.minutes,'min',switchTime,'min')
+  const changeAt = trainMeasurement(problem,change.start.minutes,'min',switchTime.mul(60),'s')
   const arrival = (start.cmp(0) === 0 ? '' : format(start) + ' + ') + divisionText(approachDistance,firstRate)
   return [
-    {title:tr('Когда начинается отсчёт?', 'When does timing start?'),body:tr('От передней части поезда до отметки «{{0}}» было {{1}} {{2}}. Начальная скорость {{3}}. До отметки поезд дошёл через {{4}} = {{5}} мин от начала наблюдения.',
-      'The front of the train started {{1}} {{2}} from “{{0}}”. Its initial speed was {{3}}. The front reached the marker {{4}} = {{5}} min after the observation began.',
-      entryMark.label,format(approachDistance),unit,speed1,arrival,format(entry)),moment:entryMoment},
-    {title:tr('Путь до смены скорости', 'Distance before the change of speed'),body:
-      tr('Момент смены скорости по условию — {{0}}. К этому моменту от начала проезда прошло {{1}} − {{2}} = {{3}} мин. Поезд успел пройти {{4}} × {{3}} = {{5}} {{6}}.',
-        'The given time of the speed change is {{0}}. By then the train had been passing the marker for {{1}} − {{2}} = {{3}} min, covering {{4}} × {{3}} = {{5}} {{6}}.',
-        changeAt,format(switchTime),format(entry),format(beforeTime),format(firstRate),format(beforeDistance),unit)},
-    {title:tr('Пока не пройдёт последний вагон', 'Time until the rear clears'),body:measuredSpan + distance + ' ' +
-      tr('Осталось {{0}} − {{1}} = {{2}} {{3}}. При новой скорости {{4}} на это нужно {{5}} = {{6}} мин. Весь проезд занял {{7}} + {{6}} = {{8}} мин = {{9}} с.',
-        'That leaves {{0}} − {{1}} = {{2}} {{3}}. At the new speed of {{4}}, this takes {{5}} = {{6}} min. The complete passage took {{7}} + {{6}} = {{8}} min = {{9}} s.',
-        format(path),format(beforeDistance),format(remaining),unit,speed2,divisionText(remaining,afterRate),format(afterTime),format(beforeTime),format(elapsed),format(elapsed.mul(60))),moment:exitMoment},
+    {title:tr('Когда голова поезда достигла отметки?', 'When did the front reach the marker?'),body:
+      tr('В начале движения до отметки «{{0}}» оставалось {{1}} {{2}}. Начальная скорость {{3}}. Голова поезда достигла отметки в момент {{4}} = {{5}} мин = {{6}} с.',
+        'When the train started moving, its front was {{1}} {{2}} from “{{0}}”. At {{3}}, it reached the marker at {{4}} = {{5}} min = {{6}} s.',
+        entryMark.label,format(approachDistance),unit,speed1,arrival,format(entry),format(entry.mul(60))),moment:entryMoment},
+    {title:tr('Сколько поезд прошёл до смены скорости?', 'How far did it travel before its speed changed?'),body:
+      tr('Скорость изменилась через {{0}} от начала наблюдения. За {{1}} − {{2}} = {{3}} с после достижения отметки поезд прошёл {{4}} × ({{3}} ÷ 60) = {{5}} {{6}}.',
+        'The speed changed {{0}} after the observation began. In the {{1}} − {{2}} = {{3}} s since the front reached the marker, the train travelled {{4}} × ({{3}} ÷ 60) = {{5}} {{6}}.',
+        changeAt,format(switchTime.mul(60)),format(entry.mul(60)),format(beforeSeconds),format(firstRate),format(beforeDistance),unit)},
+    {title:tr('Когда пройдёт последний вагон?', 'When does the rear clear?'),body:measuredSpan + distance + ' ' +
+      tr('Осталось {{0}} − {{1}} = {{2}} {{3}}. Скорость теперь {{4}}, поэтому оставшийся путь займёт {{5}} = {{6}} мин = {{7}} с. От входа до полного выхода пройдёт {{8}} + {{7}} = {{9}} с.',
+        'That leaves {{0}} − {{1}} = {{2}} {{3}}. At the new speed of {{4}}, the remaining distance takes {{5}} = {{6}} min = {{7}} s. From entry to full clearance, the time is {{8}} + {{7}} = {{9}} s.',
+        format(path),format(beforeDistance),format(remaining),unit,speed2,divisionText(remaining,afterRate),format(afterTime),format(afterSeconds),format(beforeSeconds),format(beforeSeconds.add(afterSeconds))),moment:exitMoment},
   ]
 }

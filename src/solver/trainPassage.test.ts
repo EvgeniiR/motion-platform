@@ -62,10 +62,10 @@ describe('complete passage of an extended train', () => {
     const worked = solve(lesson)
     const steps = worked.steps.map(s => s.body)
     expect(steps[0]).toContain('180 ÷ 400 = 0,45')
-    expect(steps[1]).toContain('400 × 0,05 = 20 м')
+    expect(steps[1]).toContain('400 × (3 ÷ 60) = 20 м')
     expect(steps[2]).toContain('120 − 20 = 100 м')
     expect(steps[2]).toContain('100 ÷ 200 = 0,5 мин')
-    expect(steps[2]).toContain('0,05 + 0,5 = 0,55 мин = 33 с')
+    expect(steps[2]).toContain('3 + 30 = 33 с')
     lesson.scene.actors[0].stages[1].rate = '100'
     expect(solve(lesson).steps.at(-1)?.body).toContain('100 ÷ 100 = 1 мин')
   })

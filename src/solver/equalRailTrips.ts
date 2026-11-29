@@ -1,5 +1,5 @@
 import { parameterIds, type Actor } from '../domain/model'
-import { q } from '../domain/rational'
+import { rationalSquareRoot } from './polynomial'
 import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, reader, unitName, type Problem, type Solution, type Step } from './facts'
@@ -46,23 +46,24 @@ export function equalRailTrips(problem:Problem,result:Solution): Step[] | undefi
   const asksSlow = !isSlow.terms.size && !isSlow.constant.cmp(0)
   if (!asksSlow && (isFast.terms.size || isFast.constant.cmp(0))) return
   const param = problem.parameters.find(p => p.id === question.paramId)!
-  const answer = q(result.answerKey).mul(unitConversion(param.unit,'km/h')!)
-  const lower = asksSlow ? answer : answer.sub(difference), higher = lower.add(difference)
-  const distance = slow.distance, hours = gap.div(60), product = distance.mul(difference).div(hours)
-  // The positive square root is unique. Verify its witness against the two givens.
-  if (lower.cmp(0) <= 0 || lower.mul(higher).cmp(product)) return
+  const distance = slow.distance, hours = gap.div(60)
+  const product = distance.mul(difference).div(hours), half = difference.div(2)
+  const square = product.add(half.mul(half)), mean = rationalSquareRoot(square)
+  const lower = mean.sub(half), higher = mean.add(half)
+  const conversion = unitConversion('km/h',param.unit)
+  if (lower.cmp(0) <= 0 || !conversion || (asksSlow ? lower : higher).mul(conversion).toString() !== result.answerKey) return
+  const askedName = param.label.charAt(0).toUpperCase() + param.label.slice(1)
   const km = unitName('km'), h = unitName('h'), min = unitName('min'), kmh = unitName('km/h')
   const slowTime = distance.div(lower), fastTime = distance.div(higher)
-  const half = difference.div(2), mean = lower.add(half), square = product.add(half.mul(half))
   const arrival = to.departure.add((to === slow ? slowTime : fastTime).mul(60))
   const moment = result.steps.find(s => s.moment?.minutes === arrival.toString() && s.moment?.markId === to.markId)?.moment
   const premise = midpoint
     ? tr('Встреча произошла посередине. Каждый поезд прошёл {{0}} ÷ 2 = {{1}} {{2}}. {{3}} отправился раньше, поэтому находился в пути на {{4}} {{5}} дольше.',
-      'The trains met halfway. Each travelled {{0}} ÷ 2 = {{1}} {{2}}. “{{3}}” left earlier and was therefore travelling {{4}} {{5}} longer.',
+      'The trains met halfway. Each travelled {{0}} ÷ 2 = {{1}} {{2}}. The slower train left earlier and was therefore travelling {{4}} {{5}} longer.',
       format(distance.mul(2)),format(distance),km,slow.name,format(gap),min)
-    : tr('Оба поезда прошли по {{0}} {{1}}. Если считать от отправления, разность времени в пути у поездов «{{2}}» и «{{5}}» равна {{3}} {{4}}.',
-      'Each train covered {{0}} {{1}}. Measured from departure, “{{2}}” took {{3}} {{4}} longer than “{{5}}”.',
-      format(distance),km,slow.name,format(gap),min,fast.name)
+    : tr('Оба поезда прошли по {{0}} {{1}}. Медленный поезд был в пути на {{2}} {{3}} дольше.',
+      'Each train covered {{0}} {{1}}. The slower train took {{2}} {{3}} longer.',
+      format(distance),km,format(gap),min)
   const rateInputs = scene.actors.flatMap(a => parameterIds(a.stages[0].rate))
   const speeds = problem.parameters.find(p => {
     const conversion = unitConversion(p.unit,'km/h')
@@ -78,12 +79,12 @@ export function equalRailTrips(problem:Problem,result:Solution): Step[] | undefi
         'Let x be the slower speed in {{0}}. The faster speed is x + {{1}}. Divide the distance by each speed. The difference in hours gives {{2}}/x − {{2}}/(x + {{1}}) = {{3}}.',
         kmh,format(difference),format(distance),format(hours))},
     {title:tr('Найдём обе скорости', 'Find both speeds'), body:
-      tr('Умножим уравнение на x(x + {{0}}). Получим x² + {{0}}x = {{1}} × {{0}} ÷ {{2}} = {{3}}. Чтобы получить квадрат суммы, прибавим {{4}}² к обеим частям. Получим (x + {{4}})² = {{5}}. Скорость положительна, поэтому x + {{4}} = √{{5}} = {{6}}. Медленный поезд идёт со скоростью {{6}} − {{4}} = {{7}} {{9}}, быстрый — {{7}} + {{0}} = {{8}} {{9}}.',
-        'Multiply by x(x + {{0}}). This gives x² + {{0}}x = {{1}} × {{0}} ÷ {{2}} = {{3}}. Complete the square by adding {{4}}² to both sides. Then (x + {{4}})² = {{5}}. Since x is positive, x + {{4}} = √{{5}} = {{6}}. The slower speed is {{6}} − {{4}} = {{7}} {{9}}, and the faster speed is {{7}} + {{0}} = {{8}} {{9}}.',
+      tr('Умножим обе части на x(x + {{0}}). Слева останется {{1}}(x + {{0}}) − {{1}}x = {{1}} × {{0}}. Поэтому x² + {{0}}x = {{1}} × {{0}} ÷ {{2}} = {{3}}. Чтобы получить квадрат суммы, прибавим {{4}}² к обеим частям. Получим (x + {{4}})² = {{5}}. Скорость положительна, поэтому x + {{4}} = √{{5}} = {{6}}. Медленный поезд идёт со скоростью {{6}} − {{4}} = {{7}} {{9}}, быстрый — {{7}} + {{0}} = {{8}} {{9}}.',
+        'Multiply both sides by x(x + {{0}}). The left side simplifies to {{1}}(x + {{0}}) − {{1}}x = {{1}} × {{0}}. Hence x² + {{0}}x = {{1}} × {{0}} ÷ {{2}} = {{3}}. Complete the square by adding {{4}}² to both sides. Then (x + {{4}})² = {{5}}. Since x is positive, x + {{4}} = √{{5}} = {{6}}. The slower speed is {{6}} − {{4}} = {{7}} {{9}}, and the faster speed is {{7}} + {{0}} = {{8}} {{9}}.',
         format(difference),format(distance),format(hours),format(product),format(half),format(square),format(mean),format(lower),format(higher),kmh)},
     {title:tr('Проверим время поездки', 'Check the travel times'), moment, body:
-      tr('Медленному поезду нужно {{0}} ÷ {{1}} = {{2}} {{3}}, быстрому — {{0}} ÷ {{4}} = {{5}} {{3}}. Разность {{2}} − {{5}} = {{6}} {{3}} согласуется с условием. Искомая скорость равна {{7}}.',
-        'The slower train takes {{0}} ÷ {{1}} = {{2}} {{3}}. The faster takes {{0}} ÷ {{4}} = {{5}} {{3}}. The difference, {{2}} − {{5}} = {{6}} {{3}}, matches the given times. The requested speed is {{7}}.',
-        format(distance),format(lower),format(slowTime),h,format(higher),format(fastTime),format(hours),result.answer)},
+      tr('Медленному поезду нужно {{0}} ÷ {{1}} = {{2}} {{3}}, быстрому — {{0}} ÷ {{4}} = {{5}} {{3}}. Разность {{2}} − {{5}} = {{6}} {{3}} согласуется с условием.',
+        'The slower train takes {{0}} ÷ {{1}} = {{2}} {{3}}. The faster takes {{0}} ÷ {{4}} = {{5}} {{3}}. The difference, {{2}} − {{5}} = {{6}} {{3}}, matches the given times.',
+        format(distance),format(lower),format(slowTime),h,format(higher),format(fastTime),format(hours)) + ' ' + tr('{{0}} — {{1}}.', '{{0}} is {{1}}.',askedName,result.answer)},
   ]
 }

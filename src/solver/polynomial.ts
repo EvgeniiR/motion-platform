@@ -66,7 +66,7 @@ function integerRoot(n: bigint): bigint {
     estimate = next;
   }
 }
-function radical(value: Rational, integerEquation?: string): Rational {
+export function rationalSquareRoot(value: Rational, integerEquation?: string): Rational {
   const a = integerRoot(value.numerator);
   const b = integerRoot(value.denominator);
   if (a * a !== value.numerator || b * b !== value.denominator) {
@@ -146,7 +146,7 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
     const square = normalized[0].mul(-1);
     const equation = symbol + '² = ' + format(square) + '.';
     if (square.cmp(0) < 0) throw new Contradiction(equation + tr(' Квадрат действительного числа неотрицателен. Действительных корней нет.', ' The square of a real number is nonnegative, so there are no real roots.'));
-    const root = radical(square, parameter.domain?.integer ? equation : undefined);
+    const root = rationalSquareRoot(square, parameter.domain?.integer ? equation : undefined);
     const roots = root.cmp(0) === 0 ? [root] : [root, root.mul(-1)];
     const explanation = equation + ' ' + symbol + (roots.length === 1 ? ' = 0.' : ' = ±√(' + format(square) + ') = ±' + format(root) + '.');
     return {id:variable, symbol, roots, explanation, square, clearing:clearTwoFractions(left, right, parse, problem, variable, symbol)};
@@ -170,7 +170,7 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   if (parameter.domain?.min !== undefined && q(parameter.domain.min).cmp(0) >= 0 && b.cmp(0) >= 0 && c.cmp(0) > 0)
     throw new Contradiction(integerEquation + tr(' Величина «{{0}}» неотрицательна. При таком значении левая часть строго положительна, поэтому допустимых корней нет.',
       ' The quantity “{{0}}” is nonnegative. Throughout this range the left-hand side is positive, so no root satisfies the conditions.', parameter.label));
-  const sqrt = radical(d, parameter.domain?.integer ? discriminant : undefined);
+  const sqrt = rationalSquareRoot(d, parameter.domain?.integer ? discriminant : undefined);
   const divisor = a.mul(2);
   const x1 = b.mul(-1).add(sqrt).div(divisor);
   const x2 = b.mul(-1).sub(sqrt).div(divisor);
