@@ -8,7 +8,7 @@ import { Contradiction, format, label, Linear, number, type Problem, rawParamete
 import { linearSeparationTime, routeAnswer } from './route';
 import { trainPassage } from './trainPassage';
 import { explainGraphRates, graphSpeedAnswer } from './graphProof';
-import { proofRow, type MethodEvidence, type ProofRow } from './evidence';
+import { proofRow, separationMoment, type MethodEvidence, type ProofRow } from './evidence';
 import { participant, type Interval, type Motion, type Premises } from './intervals';
 
 export function at(motion: Motion, elapsed: Rational, proof: Premises) {
@@ -202,7 +202,7 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     if (gap.cmp(0) === 0 && rate.cmp(0) === 0) return continuousMatch(start, steps);
     const wait = rate.cmp(0) === 0 ? undefined : gap.div(rate).mul(proof.period);
     const time = wait === undefined ? undefined : start.add(wait);
-    steps.push({ title: 'Относительная скорость', moment:{minutes:start.toString(), caption:'Расстояние в начале этапа'}, body: differenceText(right.rate, left.rate, problem) + ' = ' + signedValue(number(rate), problem) + ' ' + rateUnit + '. ' + (start.cmp(0) === 0 ? 'В начале' : 'Через ' + format(start) + ' мин') + ' между участниками ' + format(gap.abs()) + ' ' + unit + '.' });
+    steps.push({ title: 'Относительная скорость', moment:separationMoment(start, 'Расстояние в начале этапа', question, gap), body: differenceText(right.rate, left.rate, problem) + ' = ' + signedValue(number(rate), problem) + ' ' + rateUnit + '. ' + (start.cmp(0) === 0 ? 'В начале' : 'Через ' + format(start) + ' мин') + ' между участниками ' + format(gap.abs()) + ' ' + unit + '.' });
     if (!time || !wait || wait.cmp(0) <= 0 || (interval.end && time.cmp(interval.end) > 0)) {
       let explanation: string;
       if (rate.cmp(0) === 0) explanation = 'Скорости равны, поэтому исходное расстояние между участниками сохраняется.';

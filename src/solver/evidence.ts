@@ -2,11 +2,22 @@ import type { Rational } from '../domain/rational'
 
 import type { WorkRun } from '../domain/model'
 
+export interface ParticipantPair {firstId: string; secondId: string}
+
 export interface ProofMoment {
+  /** Absolute difference of the named actors' position coordinates, in scene units. */
+  separation?: ParticipantPair & {distance: string}
   workRun?: WorkRun
   minutes: string
   caption: string
   markId?: string
+}
+
+export function separationMoment(time: Rational, caption: string, {firstId, secondId}: ParticipantPair, signed: Rational): ProofMoment {
+  return {
+    minutes: time.toString(), caption,
+    ...(signed.cmp(0) !== 0 && {separation:{firstId, secondId, distance:signed.abs().toString()}}),
+  }
 }
 
 export interface ProofRow {
@@ -51,6 +62,7 @@ export interface TrainEvidence {
 export interface RouteEvidence {
   kind: 'route'
   quantity: 'landmarkOffset' | 'path' | 'separation'
+  participants?: ParticipantPair
   unit: string
   name: string
   target?: string
