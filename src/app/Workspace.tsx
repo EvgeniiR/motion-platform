@@ -14,6 +14,8 @@ import type { LessonDocument, NotebookStep } from '../library/storage'
 import SceneView from '../scene/SceneView'
 import Timeline, { type TimelineHandle } from '../timeline/Timeline'
 import Views from '../timeline/Views'
+import { pausedReading } from '../timeline/readings'
+import { compact } from '../timeline/labels'
 import { GraphStageEditor, type GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { quantityCardLabel, type Destination } from './authoringNavigation'
 import { IllustrationNotice } from './RelationFields'
@@ -58,6 +60,12 @@ const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schemati
   const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
   return <SceneView projected={projected} departures={departures} givens={givens} lesson={lesson} simulation={simulation} frame={frame} playing={frame.playing} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
 })
+
+function WorkTotalReading({store, unit}: {store:Store; unit:string}) {
+  const {stock, playing} = useSyncExternalStore(store.subscribe, store.get, store.get)
+  return <p className="wb-work-total" aria-label="Общий результат в текущий момент"><span>Выполнено вместе</span>
+    <strong>{stock ? (playing ? '≈' + compact(stock) : pausedReading(stock)) + ' ' + displayUnit(unit) : 'Недостаточно данных'}</strong></p>
+}
 
 function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}) {
   const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
@@ -158,7 +166,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const extended = !run && playback.viewSource.scene.duration !== lesson.scene.duration
   const trial = !run && illustration === lesson
   const display = useMemo(() => presentScene(lesson, proof, trial), [lesson, proof, trial])
-  const { simulation, basis } = display
+  const { simulation, basis, totalThrough } = display
   const shown = basis === 'absolute' || basis === 'relative' || basis === 'trial'
   const relative = basis === 'relative'
   const referenceActorId = relative && proof.kind === 'relative' ? proof.referenceActorId : undefined
@@ -170,7 +178,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     ? proof.inferred : undefined
   const proofOpen = !!disclosed || (automatic.visible?.mode === 'proof' && !!playback.moment)
   const [readingChoice, setReadingChoice] = useState<{lesson: Lesson; proofOpen: boolean; measured: boolean}>()
-  const canChooseReadings = !trial && offersReadingChoice(lesson, proof)
+  const canChooseReadings = !trial && (!!totalThrough || offersReadingChoice(lesson, proof))
   const measured = readingChoice?.lesson === lesson && readingChoice.proofOpen === proofOpen
     ? readingChoice.measured : proofOpen
   const hasUnresolvedEvents = !shown && basis !== 'inconsistent' && !!lesson.eventFacts?.length
@@ -180,7 +188,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const givens = measured && !hasUnresolvedEvents ? undefined : stated
   const readingSwitch = canChooseReadings && <ReadingChoice measured={measured}
     change={value => setReadingChoice({lesson, proofOpen, measured:value})}/>
-  const events = useMemo(() => relative ? [] : givens?.events ?? simulation.events, [relative, simulation, givens])
+  const events = useMemo(() => relative ? [] : (totalThrough ? stated : givens)?.events ?? simulation.events, [relative, simulation, givens, totalThrough, stated])
   const [eventChoice, setEventChoice] = useState<{lesson:Lesson; enabled:boolean}>()
   const guidedStep = automatic.visible?.mode === 'proof' && automatic.visible.method === 'steps' && !automatic.visible.answerVisible
     ? automatic.visible.step : undefined
@@ -376,7 +384,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       <GivenMotionFigures lesson={lesson} cursor={(axis, intervals, name) => <ProjectedGraphCursor axis={axis} store={store}
         intervals={intervals} name={name} duration={simulation.duration} cueTime={sceneMoment?.minutes}
         seek={seek} step={(direction,bounds) => timeline.current?.stepBy(direction,bounds)}/>}/>
-    </div> : shown && <>
+    </div> : totalThrough && measured ? <WorkTotalReading store={store} unit={lesson.scene.unit}/> : shown && <>
       {trial && <IllustrationNotice lesson={lesson} simulation={simulation}/>}
       <SceneFrame projected={expanded} departures={display.departures} givens={givens} relative={relative} proofMoment={sceneMoment} lesson={display.lesson} simulation={simulation} store={store} schematic={stageView === 'schematic'} onSelectActor={editActor}
         landmarkEdit={editing ? {authoredLesson: lesson, apply: changeLesson, close: closeLandmarks} : undefined}/>
@@ -447,7 +455,9 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         {readingSwitch}
         {trial && <p className="wb-reading-basis">Измерения при пробной подстановке</p>}
         {reference && <p className="wb-reading-basis">В системе отсчёта участника «{reference}»</p>}
-        <LinkedView showMeasurements={shown && !givens} stated={stated} mode={pane} lesson={relative || run ? display.lesson : lesson} simulation={simulation}
+        {totalThrough && <p className="wb-reading-basis">Данных достаточно для расчёта общей работы{totalThrough.cmp(simulation.duration) < 0
+          ? ' до ' + pausedReading(totalThrough) + ' мин включительно.' : '.'}</p>}
+        <LinkedView totalThrough={totalThrough} showMeasurements={totalThrough ? measured : shown && !givens} stated={stated} mode={pane} lesson={relative || run ? display.lesson : lesson} simulation={simulation}
           store={store} onSeek={seek} onStep={dir => timeline.current?.stepBy(dir)} onRecord={record} referenceActorId={referenceActorId} seedMeasurements={!trial}
           onEditGraph={!isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
             seek(store.get().time)

@@ -160,3 +160,7 @@ export function participant(interval: Interval, id: string): Motion {
   if (!motion) throw new Contradiction('В вопросе указан отсутствующий участник.');
   return motion;
 }
+
+export function netRate(interval: Interval): Linear {
+  return [...interval.actors.values()].reduce((sum, motion) => sum.plus(motion.rate), number(0));
+}

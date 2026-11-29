@@ -10,7 +10,7 @@ import { linearSeparationTime, routeAnswer } from './route';
 import { trainPassage } from './trainPassage';
 import { explainGraphRates, graphSpeedAnswer } from './graphProof';
 import { proofRow, separationMoment, type MethodEvidence, type ProofRow } from './evidence';
-import { participant, type Interval, type Motion, type Premises } from './intervals';
+import { netRate, participant, type Interval, type Motion, type Premises } from './intervals';
 
 export function at(motion: Motion, elapsed: Rational, proof: Premises) {
   return motion.position.plus(motion.rate.times(elapsed.div(proof.period)));
@@ -54,9 +54,6 @@ function position(problem: Problem, proof: Premises, question: Extract<Question,
   return { status: 'solved', answer: format(answer) + ' ' + unit, steps };
 }
 
-function netRate(interval: Interval): Linear {
-  return [...interval.actors.values()].reduce((sum, motion) => sum.plus(motion.rate), number(0));
-}
 function boundedStock(amount: Rational, extent: Rational): Rational {
   if (amount.cmp(0) < 0) return q(0);
   return amount.cmp(extent) > 0 ? extent : amount;

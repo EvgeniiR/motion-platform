@@ -3,6 +3,7 @@ import type { RingDeparture } from '../scene/projection'
 import { sameGivenQuantity } from '../domain/units'
 import { q } from '../domain/rational'
 import { compileScene, type Simulation } from '../domain/simulation'
+import { workTotalAt } from '../solver/workTotal'
 import type { SceneResolution } from '../solver/sceneInference'
 
 // A time axis also lets the class select an authored reading before a trajectory is known.
@@ -21,5 +22,12 @@ export function presentScene(source: Lesson, proof: SceneResolution, trial: bool
     }) : undefined
     return { basis: proof.kind, lesson: proof.lesson, simulation: proof.simulation, departures }
   }
-  return { basis: proof.kind, lesson: source, simulation: timeAxis(source.scene.duration) }
+  const simulation = timeAxis(source.scene.duration)
+  if (proof.kind === 'underdetermined' && proof.workTotal) {
+    const total = proof.workTotal
+    simulation.knots = [q(0), ...total.map(segment => segment.end)]
+    simulation.stateAt = time => ({time:q(time), actors:[], stock:workTotalAt(total, q(time))})
+    return {basis:proof.kind, lesson:source, simulation, totalThrough:total[total.length - 1].end}
+  }
+  return { basis: proof.kind, lesson: source, simulation }
 }

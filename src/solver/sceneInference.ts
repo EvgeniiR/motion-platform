@@ -8,16 +8,18 @@ import { premises } from './intervals'
 import { assignments, checkedInstance } from './instances'
 import { bindCandidate, reduceGivens } from './relations'
 import { absoluteScene, displayLesson, relativeMotion } from './sceneProjection'
+import { commonWorkTotal, provedWorkTotal, type WorkTotal } from './workTotal'
 
 type Inferred = Readonly<Record<string, string>>
 interface Display {lesson: Lesson; simulation: Simulation}
 export type SceneResolution =
   | (Display & {kind:'absolute'; inferred:Inferred})
   | (Display & {kind:'relative'; inferred:Inferred; referenceActorId:string})
-  | {kind:'underdetermined'|'unsupported'|'inconsistent'; reason:string}
+  | {kind:'underdetermined'; reason:string; workTotal?:WorkTotal}
+  | {kind:'unsupported'|'inconsistent'; reason:string}
 
 interface Projection extends Display {signature:string}
-interface Family {absolute?:Projection; relative?:Projection; inferred:Inferred}
+interface Family {absolute?:Projection; relative?:Projection; problem:Problem; inferred:Inferred}
 
 function projection(source: Lesson, scene: Scene, absolute: boolean, unreached?: readonly string[]): Projection {
   const lesson = displayLesson(source, scene, absolute)
@@ -101,7 +103,7 @@ export function resolveScene(lesson: Lesson, run?: WorkRun): SceneResolution {
       }
     }
     if (!feasible) throw new Unproved('Не найден допустимый набор значений.')
-    families.push({absolute, relative, inferred:fixedUnknowns(problem)})
+    families.push({absolute, relative, problem, inferred:fixedUnknowns(problem)})
   }
 
   function visit(problem: Problem, depth: number) {
@@ -149,6 +151,8 @@ export function resolveScene(lesson: Lesson, run?: WorkRun): SceneResolution {
         if (kind === 'absolute') return {kind, ...common}
         return {kind, ...common, referenceActorId:view.lesson.scene.actors[0].id}
       }
+      const workTotal = commonWorkTotal(families.map(family => provedWorkTotal(family.problem)))
+      if (workTotal) return {kind:'underdetermined', workTotal, reason:'Вклады участников могут различаться при одном и том же общем результате.'}
     }
     if (witnessSignatures.size >= 2) return {kind:'underdetermined', reason:'Условия допускают разные положения или скорости участников.'}
     return !families.length && !uncertainBranch ? inconsistent() : unresolved()
