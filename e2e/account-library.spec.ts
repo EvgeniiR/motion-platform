@@ -110,18 +110,28 @@ test('the account library stores authored lessons and protects conflicting and s
     })
     expect(otherDevice.statusCode).toBe(200)
     const replace = library.getByRole('button', { name: 'Заменить показанную версию текущим уроком' })
+    const confirmation = library.getByRole('region', { name: 'Заменить версию в аккаунте?', exact: true })
+    const replaceConfirmed = confirmation.getByRole('button', { name: 'Заменить версию', exact: true })
     await replace.click()
+    await expect(confirmation).toContainText(saved)
+    await expect(confirmation).toContainText(original)
+    expect(writes).toHaveLength(1)
+    await replaceConfirmed.click()
     await expect(library.getByRole('alert')).toContainText('Версия в аккаунте изменилась')
     const qaDir = process.env.MOTION_QA_DIR
     if (qaDir) await page.screenshot({ path: join(qaDir, 'account-conflict.png'), animations: 'disabled' })
-    await library.getByRole('button', { name: 'Сохранить отдельным уроком в аккаунте' }).click()
+    const conflict = library.getByRole('region', { name: 'Незавершённое действие' })
+    await conflict.getByRole('button', { name: 'Посмотреть версию в аккаунте' }).click()
+    await expect(library.getByRole('heading', { name: concurrent, exact: true })).toBeVisible()
+    await conflict.getByRole('button', { name: 'Сохранить отдельным уроком в аккаунте' }).click()
     await expect(preview(original)).toBeVisible()
     await preview(concurrent).click()
     await expect(replace).toBeEnabled()
 
     const previousWrites = writes.length
-    account = colleague
     await replace.click()
+    account = colleague
+    await replaceConfirmed.click()
     await expect(library.getByRole('alert')).toContainText('Сеанс аккаунта изменился')
     await expect(library.getByText(colleague.email)).toBeVisible()
     await expect(library.getByText('Сохранённых уроков в аккаунте пока нет.')).toBeVisible()

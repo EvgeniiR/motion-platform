@@ -173,8 +173,6 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
     lesson: { ...review.document.lesson, title: title.trim() || review.document.lesson.title },
   }, [review, title]);
 
-  const link = page?.items.find(item => item.token === linkToken && item.state !== 'revoked');
-
   return <>
     <section className="taskbook-content" aria-label="Мои публикации" hidden={Boolean(review && account && !checking)}
       aria-busy={checking || busy}>
@@ -183,7 +181,9 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
         {!checking && account === undefined && <button type="button" className="wb-secondary" onClick={() => void verify()}>Проверить ещё раз</button>}
         {!checking && account === null && <>
           <p>Войдите в Math Platform, чтобы создавать ссылки и публиковать задачи.</p>
-          <button type="button" className="wb-primary" onClick={onRequestSignIn}>Перейти ко входу</button>
+          <div className="taskbook-actions">
+            <button type="button" className="wb-primary" onClick={onRequestSignIn}>Перейти ко входу</button>
+          </div>
         </>}
         {!checking && account && <>
           <div className="taskbook-actions">
@@ -191,7 +191,6 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
             <button type="button" className="wb-primary" disabled={busy} onClick={event => startReview('publish', event.currentTarget)}>Опубликовать задачу</button>
           </div>
           {status && <p role="status">{status}</p>}
-          {link && <LinkField key={link.token} url={taskUrl(link, window.location.origin)}/>}
           <section className="taskbook-owner-section" aria-label="Ваши ссылки и публикации">
             {page?.items.length === 0 && <p>Здесь появятся созданные вами ссылки и публикации.</p>}
             {page && page.items.length > 0 && <ul className="taskbook-list">
@@ -200,7 +199,10 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
                 <span className="taskbook-meta">{recordStatus(task)}{task.byline && ' · ' + task.byline}</span>
                 <div className="taskbook-actions">
                   {task.state !== 'revoked' && <button type="button" className="wb-secondary" disabled={busy}
-                    onClick={() => setLinkToken(task.token)}>Показать ссылку</button>}
+                    aria-expanded={linkToken === task.token}
+                    onClick={() => setLinkToken(linkToken === task.token ? undefined : task.token)}>
+                    {linkToken === task.token ? 'Скрыть ссылку' : 'Показать ссылку'}
+                  </button>}
                   {task.state === 'active' && task.kind === 'copy' && <button type="button" className="wb-secondary" disabled={busy}
                     onClick={() => setConfirmation({ action: 'revoke', task })}>Отозвать ссылку</button>}
                   {task.state === 'active' && task.kind === 'task' && <button type="button" className="wb-secondary" disabled={busy}
@@ -210,6 +212,7 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
                 {task.state === 'active' && task.kind === 'task' && <p id={withdrawalHint + '-' + index} className="taskbook-meta">
                   После снятия с публикации прямая ссылка останется доступной.
                 </p>}
+                {linkToken === task.token && task.state !== 'revoked' && <LinkField url={taskUrl(task, window.location.origin)}/>}
                 {task.state === 'active' && confirmation?.task.token === task.token && <section className="taskbook-preview" aria-label="Подтверждение">
                   <p>{confirmation.action === 'revoke' ? 'Копия станет недоступна по этой ссылке.' : 'Задача исчезнет из общего списка. Ссылка продолжит работать.'}</p>
                   <div className="taskbook-actions">

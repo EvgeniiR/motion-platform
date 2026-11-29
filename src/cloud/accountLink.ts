@@ -1,7 +1,9 @@
 export type AccountLink = { kind: 'confirm' | 'reset'; token: string | null };
-export type AccountDestination = 'account' | 'publications' | 'save';
+export type AccountDestination = 'account' | 'publications';
+export type AccountReturn = { destination: AccountDestination } | { destination: 'save'; title?: string };
 export type ProviderReturn = 'cancelled' | 'failed';
 
+type ReturnMethod = 'email' | 'provider';
 const returnKey = 'mathplatform.motion.account-return';
 const expiryMs = 60 * 60 * 1000;
 
@@ -22,39 +24,55 @@ export function takeAccountLink(): AccountLink | undefined {
   return link;
 }
 
-export function rememberAccountReturn(via: 'email' | 'provider', destination: AccountDestination) {
+export function rememberAccountReturn(via: ReturnMethod, returnTo: AccountReturn) {
   try {
-    window.sessionStorage.setItem(returnKey, JSON.stringify({ via, destination, expires: Date.now() + expiryMs }));
+    const title = returnTo.destination === 'save' ? returnTo.title : undefined;
+    window.sessionStorage.setItem(returnKey, JSON.stringify({ via, destination: returnTo.destination, title, expires: Date.now() + expiryMs }));
   } catch {
     // The account panel is the fallback when browser storage is unavailable.
   }
 }
 
-export function takeAccountReturn(via: 'email' | 'provider'): AccountDestination | undefined {
+function readAccountReturn() {
+  const value: unknown = JSON.parse(window.sessionStorage.getItem(returnKey) ?? 'null');
+  return value && typeof value === 'object' ? value : undefined;
+}
+
+export function discardPendingSaveReturn() {
   try {
-    const value: unknown = JSON.parse(window.sessionStorage.getItem(returnKey) ?? 'null');
-    if (value && typeof value === 'object' && 'via' in value && value.via === via) {
-      window.sessionStorage.removeItem(returnKey);
-      if ('expires' in value && typeof value.expires === 'number' && value.expires > Date.now()
-        && 'destination' in value && (value.destination === 'account' || value.destination === 'publications' || value.destination === 'save')) {
-        return value.destination;
-      }
+    const value = readAccountReturn();
+    if (value && 'destination' in value && value.destination === 'save') window.sessionStorage.removeItem(returnKey);
+  } catch {
+    // The current save form remains available when browser storage is unavailable.
+  }
+}
+
+export function takeAccountReturn(via: ReturnMethod): AccountReturn | undefined {
+  try {
+    const value = readAccountReturn();
+    if (!value || !('via' in value) || value.via !== via) return;
+    window.sessionStorage.removeItem(returnKey);
+    if (!('expires' in value) || typeof value.expires !== 'number' || value.expires <= Date.now()
+      || !('destination' in value)) return;
+    if (value.destination === 'save') {
+      return { destination: 'save', title: 'title' in value && typeof value.title === 'string' ? value.title : undefined };
     }
+    if (value.destination === 'account' || value.destination === 'publications') return { destination: value.destination };
   } catch {
     // The account panel is the fallback when browser storage is unavailable.
   }
 }
 
-export function takeProviderReturn(): { destination: AccountDestination; outcome?: ProviderReturn } | undefined {
+export function takeProviderReturn(): (AccountReturn & { outcome?: ProviderReturn }) | undefined {
   const url = new URL(window.location.href);
   if (url.pathname !== '/motion/') return;
   const value = url.searchParams.get('auth');
   const outcome = value === 'cancelled' || value === 'failed' ? value : undefined;
-  const destination = takeAccountReturn('provider');
+  const returnTo = takeAccountReturn('provider');
   if (outcome) {
     url.searchParams.delete('auth');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-    return { destination: destination ?? 'account', outcome };
+    return { ...(returnTo ?? { destination: 'account' }), outcome };
   }
-  if (destination) return { destination };
+  return returnTo;
 }

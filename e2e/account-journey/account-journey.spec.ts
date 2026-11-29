@@ -10,6 +10,8 @@ const signInHeading = { name: 'Вход в Math Platform', exact: true }
 const sentHeading = { name: 'Проверьте почту', exact: true }
 const expiredHeading = { name: 'Ссылка недействительна', exact: true }
 const resetHeading = { name: 'Задайте новый пароль', exact: true }
+const saveAccessTitle = { name: 'Сохранение урока в аккаунте', exact: true }
+const saveTitle = { name: 'Сохранить урок', exact: true }
 const editorButton = { name: 'Открыть в редакторе на этом устройстве', exact: true }
 
 function library(page: Page) {
@@ -17,7 +19,7 @@ function library(page: Page) {
 }
 
 function accessDialog(page: Page) {
-  return page.getByRole('dialog', { name: /^(Библиотека|Аккаунт Math Platform)$/ })
+  return page.getByRole('dialog', { name: /^(Библиотека|Аккаунт Math Platform|Сохранение урока в аккаунте)$/ })
 }
 
 async function openAccount(page: Page) {
@@ -33,12 +35,25 @@ async function beginAtBoard(page: Page, origin: string) {
 }
 
 async function register(page: Page, email: string, password: string) {
-  await library(page).getByRole('button', { name: 'Создать аккаунт', exact: true }).click()
+  await accessDialog(page).getByRole('button', { name: 'Создать аккаунт', exact: true }).click()
   await accessDialog(page).getByLabel('Почта', { exact: true }).fill(email)
   await accessDialog(page).getByLabel('Пароль', { exact: true }).fill(password)
-  await library(page).getByRole('button', { name: 'Отправить письмо', exact: true }).click()
+  await accessDialog(page).getByRole('button', { name: 'Отправить письмо', exact: true }).click()
   await expect(accessDialog(page).getByRole('heading', sentHeading)).toBeVisible()
+  await expect(accessDialog(page).getByText(email, { exact: true })).toBeVisible()
   return accessDialog(page).getByRole('status').filter({ hasText: 'Откройте ссылку из письма.' }).innerText()
+}
+
+async function beginThroughSave(page: Page, origin: string, name: string) {
+  await page.goto(origin + '/motion/')
+  const board = page.getByRole('banner')
+  await expect(board.getByRole('button', { name: 'Войти', exact: true })).toBeVisible()
+  await board.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  const save = page.getByRole('dialog', saveTitle)
+  await save.getByLabel('Название версии', { exact: true }).fill(name)
+  await save.getByRole('radio', { name: 'В аккаунте', exact: true }).check()
+  await save.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click()
+  await expect(page.getByRole('dialog', saveAccessTitle).getByText(name, { exact: true })).toBeVisible()
 }
 
 async function signIn(page: Page, email: string, password: string) {
@@ -78,6 +93,7 @@ async function requestRecovery(page: Page, email: string) {
   await accessDialog(page).getByLabel('Почта', { exact: true }).fill(email)
   await accessDialog(page).getByRole('button', { name: 'Отправить ссылку', exact: true }).click()
   await expect(accessDialog(page).getByRole('heading', sentHeading)).toBeVisible()
+  await expect(accessDialog(page).getByText(email, { exact: true })).toBeVisible()
   return accessDialog(page).getByRole('status').filter({ hasText: 'Откройте ссылку из письма.' }).innerText()
 }
 
@@ -156,7 +172,8 @@ test('confirms a registration in its original browser and recovers the saved dra
     const unknownEmail = 'unknown-teacher@motion.example.test'
     expect(await requestRecovery(recoveryPage, unknownEmail)).toBe(pendingRecovery)
     takeLink(unknownEmail, '/motion/', 'reset', /Движение: задайте пароль/)
-    await accessDialog(recoveryPage).getByRole('button', { name: 'Запросить письмо ещё раз', exact: true }).click()
+    await accessDialog(recoveryPage).getByRole('button', { name: 'Изменить адрес', exact: true }).click()
+    await expect(accessDialog(recoveryPage).getByLabel('Почта', { exact: true })).toHaveValue(unknownEmail)
     await requestRecovery(recoveryPage, email)
     const renewal = takeLink(email, '/motion/', 'reset', /Движение: восстановление доступа/)
     await followLetter(recoveryPage, renewal)
@@ -186,6 +203,41 @@ test('confirms a registration in its original browser and recovers the saved dra
   } finally {
     await other.close()
   }
+})
+
+test('keeps an interrupted save through registration, email correction and confirmation', async ({ page, motionHost }) => {
+  const { origin, takeLink } = motionHost
+  const title = 'Черновик встречи для класса'
+  const wrongEmail = 'mistyped-save-teacher@motion.example.test'
+  const correctedEmail = 'save-teacher@motion.example.test'
+  const password = makeTestPassword()
+  await beginThroughSave(page, origin, title)
+  await register(page, wrongEmail, password)
+
+  const access = page.getByRole('dialog', saveAccessTitle)
+  await access.getByRole('button', { name: 'Изменить адрес', exact: true }).click()
+  const email = access.getByLabel('Почта', { exact: true })
+  await expect(email).toBeFocused()
+  await expect(email).toHaveValue(wrongEmail)
+  await email.fill(correctedEmail)
+  await access.getByLabel('Пароль', { exact: true }).fill(password)
+  await access.getByRole('button', { name: 'Отправить письмо', exact: true }).click()
+  await expect(access.getByText(correctedEmail, { exact: true })).toBeVisible()
+  await expect(access.getByText(wrongEmail, { exact: true })).toBeHidden()
+  await expectSignedOut(page, origin)
+
+  const confirmation = takeLink(correctedEmail, '/motion/', 'confirm', /Движение: подтвердите адрес/)
+  await followLetter(page, confirmation)
+  await expect(access.getByText(title, { exact: true })).toBeVisible()
+  await access.getByRole('button', { name: 'Подтвердить почту', exact: true }).click()
+  const save = page.getByRole('dialog', saveTitle)
+  await expect(save.getByLabel('Название версии', { exact: true })).toHaveValue(title)
+  await expect(save.getByRole('radio', { name: 'В аккаунте', exact: true })).toBeChecked()
+  await expect(save.getByText(correctedEmail, { exact: true })).toBeVisible()
+  const uid = await accountId(page, origin)
+  const lessons = await page.request.get(origin + '/motion/api/lessons', { headers: { 'x-expected-account': uid } })
+  expect(lessons.ok()).toBe(true)
+  expect(await lessons.json()).toMatchObject({ lessons: [] })
 })
 
 test('asks for a new password when a registration letter is opened in another browser', async ({
@@ -338,4 +390,25 @@ test.describe('provider return', () => {
       }
     }
   })
+
+  test('keeps an interrupted save through provider cancellation and retry', async ({ page, motionHost }) => {
+    const { origin } = motionHost
+    const title = 'Название урока для сохранения'
+    motionHost.configureConsent({ error: 'access_denied' })
+    await beginThroughSave(page, origin, title)
+    const access = page.getByRole('dialog', saveAccessTitle)
+    const provider = access.getByRole('link', { name: 'Войти через Google', exact: true })
+    await provider.click()
+    await expect(access.getByRole('alert')).toContainText('Вход отменён.')
+    await expect(access.getByText(title, { exact: true })).toBeVisible()
+    await expectSignedOut(page, origin)
+
+    motionHost.configureConsent({ code: 'approved' })
+    await provider.click()
+    const save = page.getByRole('dialog', saveTitle)
+    await expect(save.getByLabel('Название версии', { exact: true })).toHaveValue(title)
+    await expect(save.getByRole('radio', { name: 'В аккаунте', exact: true })).toBeChecked()
+    await expect(save.getByText(oauthTeacher, { exact: true })).toBeVisible()
+  })
+
 })

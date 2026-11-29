@@ -225,3 +225,117 @@
 .motion-auth__status {
   color: var(--muted);
 }
+
+.motion-auth-dialog__body {
+  display: grid;
+  gap: 16px;
+  overflow-y: auto;
+  padding: clamp(12px, 4vw, 20px);
+}
+
+.motion-auth-dialog__body .motion-auth {
+  width: 100%;
+  background: var(--surface);
+}
+
+.motion-auth__mail,
+.motion-auth__save-context {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.motion-auth__mail strong,
+.motion-auth__save-context strong,
+.motion-auth__resume strong {
+  color: var(--ink);
+}
+
+.motion-auth__resume {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.motion-auth-dialog__back {
+  display: flex;
+  flex-shrink: 0;
+  padding: 10px clamp(12px, 4vw, 20px);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.motion-cloud__body[data-signed-in='true'] {
+  width: min(100%, 59rem);
+  margin-inline: auto;
+}
+
+.motion-cloud__body[data-signed-in='true'] .motion-cloud__account {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.motion-cloud__preview {
+  padding: clamp(12px, 3vw, 24px);
+}
+
+.motion-cloud__preview > p {
+  max-width: 72ch;
+}
+
+.motion-cloud :is(.motion-cloud__manage, .motion-cloud__pending, .motion-cloud__confirmation) {
+  overflow-wrap: anywhere;
+}
+
+.motion-cloud__manage {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.motion-cloud__manage h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.motion-cloud__pending[data-conflict='true'],
+.motion-cloud__confirmation {
+  border: 1px solid var(--terra);
+  border-inline-start-width: 3px;
+  background: var(--error-bg);
+  border-radius: 8px;
+}
+
+.motion-cloud__confirmation {
+  padding: 12px;
+}
+
+.motion-cloud__hint {
+  color: var(--muted);
+}
+
+.motion-cloud button.motion-cloud__primary {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--on-accent);
+  font-weight: 650;
+}
+
+.motion-cloud button.motion-cloud__primary:enabled:hover {
+  background: var(--accent-hover);
+}
+
+.motion-cloud button.motion-cloud__destructive {
+  color: var(--error-ink);
+}
+
+.motion-cloud button.motion-cloud__destructive:enabled:hover {
+  border-color: var(--terra);
+  background: var(--error-bg);
+}

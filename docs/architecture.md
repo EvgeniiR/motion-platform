@@ -401,7 +401,9 @@ before showing private records. Each private request names the account the tab e
 the shared account service before returning to the intended account area.
 `src/cloud/accountLink.ts` removes callback fragments at entry. The live form holds the token
 only until it has been consumed or discarded. The tab can keep a short-lived destination
-for a sign-in round trip.
+and pending version name for a sign-in round trip. The save entry opens a workspace account
+panel and returns to the save review with the original name and destination. Only confirmation
+in the save dialog writes the lesson to the verified account.
 
 Explicit writes preserve the current document's authored wording and notebook. A conflict
 keeps the attempted document available to save as its own lesson or local copy. These pending

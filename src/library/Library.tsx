@@ -19,7 +19,7 @@ import './library.css';
 import { LessonFileDownload, LessonFilePicker } from './LessonFiles';
 import { lessonFileErrorMessage, readLessonFile } from './lessonFile';
 
-export type LibraryEntry = 'browse' | 'account' | 'publications' | 'save';
+export type LibraryEntry = 'browse' | 'account' | 'publications';
 type Section = 'taskbook' | 'mine' | 'publications';
 
 interface LibraryProps {
@@ -32,7 +32,6 @@ interface LibraryProps {
   onOpen: (doc: LessonDocument) => void;
   accountEntry?: AccountDestination;
   providerOutcome?: ProviderReturn;
-  onSaveSignIn: () => void;
   onClose: () => void;
 }
 
@@ -71,7 +70,7 @@ function readListing(): LibraryListing {
   }
 }
 
-export default function Library({ catalog, document, open, entry, cloud, taskbook, onOpen, accountEntry, providerOutcome, onSaveSignIn, onClose }: LibraryProps) {
+export default function Library({ catalog, document, open, entry, cloud, taskbook, onOpen, accountEntry, providerOutcome, onClose }: LibraryProps) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
@@ -103,7 +102,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const environments = useMemo(() => [...new Set(catalog.map(lesson => lesson.scene.environment))], [catalog]);
   const collection = section === 'mine' ? 'saved' : 'built-in';
   const showLocal = (section === 'taskbook' && source === 'ready') || (section === 'mine' && personal === 'device');
-  const signInDestination = goToPublicationsAfterSignIn.current ? 'publications' : accountEntry ?? (entry === 'save' ? 'save' : 'account');
+  const signInDestination = goToPublicationsAfterSignIn.current ? 'publications' : accountEntry ?? 'account';
   const showAccount = open && section === 'mine' && personal === 'account';
   const showTeachers = open && section === 'taskbook' && source === 'teachers';
 
@@ -120,7 +119,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   useLayoutEffect(() => {
     if (!open) return;
     resetPreview();
-    const accountEntry = entry === 'account' || entry === 'save';
+    const accountEntry = entry === 'account';
     setSection(accountEntry ? 'mine' : entry === 'publications' ? 'publications' : 'taskbook');
     setPersonal(accountEntry ? 'account' : 'device');
     setSource('ready');
@@ -447,16 +446,10 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
           </div>}
         </div>
       )}
-      {showAccount && signInDestination === 'save' && cloud.session && !cloud.paused && (
-        <div className="lesson-library__return">
-          <button className="wb-primary" type="button" onClick={onSaveSignIn}>К сохранению урока</button>
-        </div>
-      )}
       {connection && <CloudLibrary document={document} open={showAccount} {...connection}
         sessionControl={cloud} destination={signInDestination} providerOutcome={providerOutcome} onOpen={onOpen}
         onSignedIn={() => {
           if (signInDestination === 'publications') changeSection('publications');
-          else if (signInDestination === 'save') onSaveSignIn();
         }}/>}
       {showAccount && !connection && (
         <div className="lesson-library__wide">
