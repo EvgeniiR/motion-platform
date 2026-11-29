@@ -18,7 +18,7 @@ interface Tick {
 
 function paperTicks(
   regular: readonly Rational[], vertices: readonly Rational[],
-  position: (value: Rational) => number, horizontal: boolean,
+  position: (value: Rational) => number, horizontal: boolean, zero: boolean,
 ) {
   const ticks: Tick[] = []
   const add = (value: Rational, label: string) => {
@@ -29,6 +29,8 @@ function paperTicks(
     })
     if (fits) ticks.push({ value, label })
   }
+  // Keep the coordinate origin readable even beside another declared value.
+  if (zero) add(q(0), '0')
   for (const value of vertices) add(value, exact(value))
   for (const value of regular) {
     const label = exact(value)
@@ -61,8 +63,9 @@ function PaperMotionGraph({ lesson, actor, quantity }: { lesson: Lesson; actor: 
     { minutes: selected.graph.endMinutes, value: selected.graph.to },
   ] : []
   const ticksFrom = [...priority, ...points]
-  const times = paperTicks(axis.time.ticks, ticksFrom.map(point => q(point.minutes)), axis.x, true)
-  const values = paperTicks(axis.value.ticks, ticksFrom.map(point => q(point.value)), axis.y, false)
+  const times = paperTicks(axis.time.ticks, ticksFrom.map(point => q(point.minutes)), axis.x, true, axis.time.min.cmp(0) <= 0)
+  const straddlesZero = axis.value.min.cmp(0) < 0 && axis.value.max.cmp(0) > 0
+  const values = paperTicks(axis.value.ticks, ticksFrom.map(point => q(point.value)), axis.y, false, straddlesZero)
   const leftOverhang = Math.max(0, ...values.map(tick => tick.label.length * 8.6 + 9 - axis.left),
     ...times.map(tick => tick.label.length * 4.3 + 2 - axis.x(tick.value)))
   const rightOverhang = Math.max(0, ...times.map(tick => axis.x(tick.value) + tick.label.length * 4.3 + 2 - axis.width))
@@ -83,7 +86,8 @@ function PaperMotionGraph({ lesson, actor, quantity }: { lesson: Lesson; actor: 
         <text x={axis.left - 8} y={axis.y(value)} textAnchor="end" dominantBaseline="middle">{label}</text>
       </g>)}
       {times.map(({ value, label }) => <g key={value.toString()}>
-        <line x1={axis.x(value)} x2={axis.x(value)} y1={axis.top} y2={axis.bottom}/>
+        <line className={value.cmp(0) === 0 ? 'paper-graph-zero' : undefined}
+          x1={axis.x(value)} x2={axis.x(value)} y1={axis.top} y2={axis.bottom}/>
         <text x={axis.x(value)} y={axis.bottom + 20} textAnchor="middle">{label}</text>
       </g>)}
       <path className="paper-graph-axes" d={`M${axis.left} ${axis.top}V${axis.bottom}H${axis.right}`}/>
