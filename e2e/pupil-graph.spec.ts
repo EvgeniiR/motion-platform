@@ -43,7 +43,7 @@ test('a learner plots a path, moves it once, and reveals the proven path only on
   await page.setViewportSize({width:1280,height:800})
   const editor = await openForecast(page)
   const graph = editor.getByRole('img',{name:'Прогноз пути · Ира'})
-  await expect(button(page,'График условия')).toHaveAttribute('aria-pressed','true')
+  await expect(page.getByRole('region',{name:'Сцена и шкала времени'}).getByRole('heading',{name:'График условия',exact:true})).toBeVisible()
   await expect(editor.getByText('x — Время, мин')).toBeVisible()
   await expect(editor.getByText('y — Путь, км')).toBeVisible()
   await expect(graph.locator('[data-y-tick="10"]')).toHaveCount(1)

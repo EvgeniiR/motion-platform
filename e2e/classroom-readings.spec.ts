@@ -30,7 +30,7 @@ test('the observation lesson keeps the solved trajectory while students work fro
   await expect(boat).toContainText('3 км')
   await button(page,'К сцене').click()
   await reveal(page).check()
-  await expect(boat).toContainText('3 км · 12 км/ч')
+  await expect(boat).toContainText('3 км · → 12 км/ч')
   await expect(page.locator('[data-scene-basis="absolute"]')).toBeVisible()
   await button(page,'К таблице').click()
   await expect(page.getByRole('table',{name:'Таблица наблюдений'})).toBeVisible()

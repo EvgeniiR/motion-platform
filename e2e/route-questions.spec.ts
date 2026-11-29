@@ -33,7 +33,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 test('a teacher can change a bound arrival into a return or cumulative path', async ({page}) => {
   await openReadyTask(page, 'road-second-checkpoint', 'Мимо контрольного пункта на обратном пути')
   const statement = page.getByTestId('statement')
-  await expect(statement).toContainText('во второй раз достигнет отметки «Контрольный пункт»')
+  await expect(statement).toContainText('во второй раз окажется у контрольного пункта')
   await showAnswer(page, '48 мин от начала')
   await page.getByRole('button', {name: 'Условие', exact: true}).click()
   await page.getByRole('button', {name: 'Редактировать условие', exact: true}).click()
@@ -91,7 +91,7 @@ test('an average-speed interval can end at an editable stage and include the res
 
 test('a positive gap and separation at an instant are editable with an unknown walking speed', async ({page}) => {
   await openReadyTask(page, 'road-walking-gap', 'Расстояние между двумя пешеходами')
-  await expect(page.getByTestId('statement')).toContainText('будет равно 450 м')
+  await expect(page.getByTestId('statement')).toContainText('впервые достигнет 450 м')
   await showAnswer(page, '12 мин от начала')
   await page.getByRole('banner').getByRole('button', {name: 'Вид', exact: true}).click()
   const preferences = page.getByRole('dialog', {name: 'Вид', exact: true})

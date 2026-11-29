@@ -161,7 +161,7 @@ test('a new pool lesson shares its nonzero starting stock and preserves linked f
   await expect(form.getByRole('region',{name:'Предпросмотр условия'})).toContainText('требуется 12 мин, если открыты обе трубы')
   await button(page,'Применить').click()
   const statement = page.getByTestId('statement')
-  await expect(statement).toContainText('Бассейн вмещает 60 л.')
+  await expect(statement).toContainText('бассейн вместимостью 60 л.')
   await expect(statement).toContainText('12 л воды.')
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').lesson?.scene.unit, DRAFT_STORAGE_KEY))
     .toBe('L')
