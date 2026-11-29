@@ -20,6 +20,7 @@ import { graphRunEnd, isUndisclosedDescription, resolveStatementAtom, resolveSta
 
 import { encounterStory } from './encounterStory'
 import { railWorkStory } from './railWorkStory'
+import { routeStory } from './routeStory'
 import { parts, text, phrase, localPhrase, join, line, type Phrase, type StoryContext, type StatementStory } from './statementStory'
 
 function quote(value: Phrase): Phrase {
@@ -971,7 +972,7 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
       bind({kind:'workComparisonFact', factId:fact.id})), question], '\n\n')
   }
   const ctx: StoryContext = { lesson, units, bind, amount, known, equals, actorName, stageRate }
-  const story: StatementStory | undefined = usesPreviousStatementWording() ? undefined : encounterStory(ctx) ?? railWorkStory(ctx)
+  const story: StatementStory | undefined = usesPreviousStatementWording() ? undefined : encounterStory(ctx) ?? railWorkStory(ctx) ?? routeStory(ctx)
   if (questionOnly) return story?.question ?? ask()
   const observations = join(lesson.observations?.map(observationText) ?? [], ' ')
   const bounds = join(parameters.map(domainText), ' ')
