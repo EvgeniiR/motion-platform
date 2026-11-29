@@ -1,7 +1,7 @@
 import { type ReactElement, type ReactNode } from 'react'
 import { statementDirection } from '../content/statementNodes'
 import { DomainError } from '../domain/errors'
-import { parameterIds, riverCurrent, sameScalar, type Actor, type Landmark, type Scalar, type Stage } from '../domain/model'
+import { minutesPerPeriod, parameterIds, riverCurrent, sameScalar, type Actor, type Landmark, type Scalar, type Stage } from '../domain/model'
 import { q } from '../domain/rational'
 import { displayQuantityUnit, resolveQuantity, sceneUnits } from '../domain/units'
 import { withAppLocale } from '../i18n/locale'
@@ -53,14 +53,14 @@ function context(props: TeachingDiagramProps) {
   const point = (term: Scalar) => scene.landmarks.find(m => sameScalar(m.at,term))
   const reach = (stage: Stage) => stage.start.kind === 'reaches'
     ? scene.landmarks.find(m => stage.start.kind === 'reaches' && m.id === stage.start.markId) : undefined
-  const distance = (from?: Landmark, to?: Landmark) => {
+  const distance = (from?: Landmark, to?: Landmark, allowSceneExtent = true) => {
     if (from && to) {
-      const start = premises.quantity(from.at,units.quantity,{kind:'landmark',markId:from.id,field:'coordinate'})
-      const end = premises.quantity(to.at,units.quantity,{kind:'landmark',markId:to.id,field:'coordinate'})
+      const start = premises.quantity(from.at,units.quantity,{kind:'landmark',markId:from.id,field:'coordinate'},true)
+      const end = premises.quantity(to.at,units.quantity,{kind:'landmark',markId:to.id,field:'coordinate'},true)
       if (zero(from.at) && end) return end
       if (zero(to.at) && start) return start
     }
-    return premises.quantity(scene.extent,units.quantity,{kind:'scene',field:'extent'})
+    return allowSceneExtent ? premises.quantity(scene.extent,units.quantity,{kind:'scene',field:'extent'}) : undefined
   }
   const singleton = (id: string, value: Scalar, unit: string) =>
     premises.quantity(value,unit,{kind:'eventFact',factId:id})
@@ -231,6 +231,29 @@ function raftReading(w: Water, raft: Actor, finished?: Stage) {
   }
 }
 
+/** An independently opened card has no catalogue ID. The verified generated
+ * condition can still establish a single lake crossing and its return. */
+function generatedLakeTrip(w: Water, boat: Actor, home: Landmark | undefined, turn: Landmark | undefined,
+  first: Stage, back: Stage, stop: Stage | undefined, finished: Stage | undefined) {
+  const {question} = w.lesson
+  if (w.river || !w.premises.automatic || w.scene.actors.length !== 1 || w.scene.landmarks.length !== 2 ||
+    (question.kind !== 'position' && question.kind !== 'distance') || question.actorId !== boat.id ||
+    !home || !turn || home === turn || first.start.kind !== 'time' || w.direction(first.start.minutes,'min') !== 0 ||
+    !finished || boat.stages.at(-1) !== finished || !stationary(w,boat,finished) || first.docked || back.docked) return false
+  const reaches = (stage: Stage, mark: Landmark) => stage.start.kind === 'reaches' &&
+    stage.start.actorId === boat.id && stage.start.markId === mark.id
+  if (!reaches(stop ?? back,turn) || !reaches(finished,home) ||
+    ![home,turn].every(mark => w.premises.has({kind:'landmark',markId:mark.id,field:'name'})) ||
+    !w.rate(boat,first) || !w.rate(boat,back)) return false
+  if (!stop) return true
+  if (!w.time(back) || back.start.kind === 'reaches' || back.start.kind === 'distance') return false
+  if (back.start.kind === 'afterPrevious') return w.direction(back.start.minutes,'min') === 1
+  const read = (term: Scalar, unit: string) => resolveQuantity(term,w.lesson.parameters,unit)
+  const travel = read(turn.at,w.units.quantity).sub(read(home.at,w.units.quantity)).abs()
+  const arrive = travel.mul(minutesPerPeriod(w.scene.period)).div(read(first.rate,w.units.rate).abs())
+  return read(back.start.minutes,'min').cmp(arrive) > 0
+}
+
 function returnTrip(w: Water) {
   const boats = w.scene.actors.filter(a => a.glyph === 'boat')
   if (boats.length !== 1) return null
@@ -248,15 +271,17 @@ function returnTrip(w: Water) {
   const home = w.point(boat.initial), turn = w.reach(stop ?? back)
   const displacement = turn && w.direction({op:'sub',left:turn.at,right:boat.initial},w.units.quantity)
   if (displacement !== undefined && displacement !== sense) return null
-  const distance = w.distance(home,turn)
+  if (!w.premises.catalogId && (displacement !== sense || !generatedLakeTrip(w,boat,home,turn,first,back,stop,finished))) return null
   const destination = w.mark(turn,berth(w,sense))
   const originMark = w.mark(home,berth(w,sense === 1 ? -1 : 1))
   const drawCoordinate = w.lesson.question.kind === 'position' && home !== undefined && zero(home.at) && sense === 1
   const throughOrigin = drawCoordinate && !finished &&
     /проходит исходную отметку без остановки|passes the starting mark without stopping/iu.test(w.premises.condition)
-  const independentCoordinates = !w.river && w.lesson.question.kind === 'distance' && home && turn
-  const startMark = independentCoordinates ? w.mark(home,originMark.name,true) : originMark
-  const farMark = independentCoordinates ? w.mark(turn,destination.name,true) : destination
+  const coordinates = !w.river && !drawCoordinate && [w.mark(home,originMark.name,true),w.mark(turn,destination.name,true)] as const
+  const independentCoordinates = coordinates && coordinates[0].measure !== undefined && coordinates[1].measure !== undefined
+  const [startMark,farMark] = independentCoordinates ? coordinates : [originMark,destination]
+  const distance = independentCoordinates ? undefined : w.distance(home,turn,Boolean(w.premises.catalogId))
+  if (!w.premises.catalogId && !independentCoordinates && !distance) return null
   const raft = w.scene.actors.find(a => a.glyph === 'raft' && sameScalar(a.initial,boat.initial))
   const drift = raft && raftReading(w,raft,finished)
   const delay = drift && w.time(first)
@@ -494,13 +519,15 @@ function cargoComparison(w: Water) {
 }
 
 export function WaterTeachingDiagram(props: TeachingDiagramProps): ReactElement | null {
-  if (!props.premises.catalogId || props.lesson.observations?.length ||
+  const generatedLake = props.premises.automatic && props.lesson.scene.environment === 'lake'
+  if ((!props.premises.catalogId && !generatedLake) || props.lesson.observations?.length ||
     props.lesson.scene.actors.some(actor => actor.stages.some(stage => stage.graph))) return null
   const used = new Set(props.premises.usedParameters)
   let drawing: ReactElement | null = null
   try {
     drawing = withAppLocale(props.language, () => {
       const w = context(props)
+      if (!w.premises.catalogId) return returnTrip(w)
       return cargoComparison(w) ?? seasonalRatios(w) ?? mixedJourney(w) ?? encounter(w) ??
         journeyComparison(w) ?? bargeComparison(w) ?? returnTrip(w)
     })

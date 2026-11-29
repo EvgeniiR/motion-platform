@@ -1,10 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { displayDocument, displayLesson } from '../content/builtinLocale'
+import { displayDocument, displayLesson, documentForIndependentCopy } from '../content/builtinLocale'
 import { catalog } from '../content/catalog'
 import { resolveStatement } from '../content/statementBindings'
 import { builtinDocument } from '../content/taskbookMetadata'
 import { type AppLocale, withAppLocale } from '../i18n/locale'
+import { openVariantDocument } from '../library/storage'
+import { runVariants } from '../variants/engine'
 import { varyLesson } from '../variants/sources'
 import { readPrintPremises } from './printPremises'
 import { WaterTeachingDiagram } from './WaterTeachingDiagram'
@@ -49,6 +51,47 @@ describe('printed water figures', () => {
     expect(pause).not.toContain('data-through-origin')
     expect(pause).not.toContain('70 min')
   })
+
+  it.each(['ru','en'] as const)('preserves the buoy and return time on a detached checked card in %s', async language => {
+    const native = builtinDocument(source('lake-paddling-distance'))
+    const result = await withAppLocale(language, () =>
+      runVariants(native,{kind:'teacher',values:{'landmark:buoy:at':'11/2'}}))
+    expect(result.added).toHaveLength(1)
+    const [row] = result.added
+    withAppLocale(language, () => {
+      const view = documentForIndependentCopy({...native,lesson:row.lesson})
+      const independent = openVariantDocument(view,view.lesson)
+      const condition = resolveStatement(independent).text
+      const premises = readPrintPremises(independent.lesson,condition)!
+      expect(premises.automatic).toBe(true)
+      expect(premises.catalogId).toBeUndefined()
+      const output = renderToStaticMarkup(<WaterTeachingDiagram lesson={independent.lesson} premises={premises} language={language}/>)
+      expect(output).toContain('data-water-diagram="return-trip"')
+      expect(output).toContain(language === 'ru' ? '11/2 км' : '11/2 km')
+      expect(output).toContain(language === 'ru' ? 'Буй · Стоянка до 75 мин' : 'Buoy · Wait until 75 min')
+    })
+  })
+
+  it('keeps signed readings on a westbound route and requires a reachable scheduled stop', () => withAppLocale('en', () => {
+    const lesson = displayLesson(source('lake-paddling-distance'))
+    lesson.id = 'westbound-lake'
+    const [boat] = lesson.scene.actors
+    boat.initial = '0'
+    boat.stages[0].rate = {op:'sub',left:'0',right:{param:'outbound'}}
+    boat.stages[2].rate = {param:'inbound'}
+    lesson.scene.landmarks.find(m => m.id === 'base')!.at = '0'
+    lesson.scene.landmarks.find(m => m.id === 'buoy')!.at = '-4'
+    const renderCurrent = () => {
+      const premises = readPrintPremises(lesson,resolveStatement({lesson}).text)!
+      return renderToStaticMarkup(<WaterTeachingDiagram lesson={lesson} premises={premises} language="en"/>)
+    }
+    const output = renderCurrent()
+    expect(output).toMatch(/Buoy<\/strong><span>[−-]4 km.*Boathouse<\/strong><span>0 km/u)
+    expect(output).toMatch(/data-direction="-1"><div data-slot="whole">Outward · 9 km\/h/u)
+    expect(output).not.toContain('problem-schematic__span')
+    lesson.parameters.find(p => p.id === 'restart')!.value = '20'
+    expect(renderCurrent()).toBe('')
+  }))
 
   it('matches a simultaneous-arrival variant by checked provenance without using the solution', () => withAppLocale('en', () => {
     const native = source('practice-route-river-first')
