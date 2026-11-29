@@ -85,6 +85,32 @@ describe('print teaching diagrams for work', () => {
     }
   })
 
+  it('shows each print run continuing to its own finish, with its duration gap below the tracks', async () => {
+    const original = source('work-unknown-print-run')
+    const result = await runVariants(original,{kind:'search',count:4})
+    expect(result.added,result.message).toHaveLength(4)
+    for (const entry of result.added) {
+      for (const language of ['ru','en'] as const) {
+        const html = render({lesson:entry.lesson,statement:entry.verifiedStatement},language,entry.verifiedCatalogId)
+        const gap = withAppLocale(language,() => resolveStatementQuantity(entry.lesson,{param:'gap'},'min').text)
+        expect(html).toContain(language === 'ru' ? 'Время работы от общего старта' : 'Working time from the common start')
+        expect(html.match(/work-teaching__duration-finish/gu)).toHaveLength(2)
+        expect(html.match(/work-teaching__bar--full/gu)).toHaveLength(1)
+        expect(html).toContain('aria-label="' + (language === 'ru' ? 'Разница времён ' : 'Time difference ') + gap + '">' + gap)
+        expect(html.indexOf('work-teaching__duration-interval')).toBeGreaterThan(html.lastIndexOf('work-teaching__duration-finish'))
+        expect(html).toContain(language === 'ru' ? 'Одинаковые тиражи' : 'Identical print runs')
+      }
+    }
+  })
+
+  it('distinguishes a stated common start from independent trial origins', () => {
+    expect(render(source('exercise-test-questions'),'en')).toContain('Common start')
+    expect(render(source('exercise-worker-different-fast'),'ru')).toContain('Общий старт')
+    for (const id of ['ege-work-rate-compare-01','fipi-mr2026-profile-10.1','work-solo-joint-time-gap','exercise-tiling']) {
+      expect(render(source(id),'en')).toContain('From each start')
+    }
+  })
+
   it('joins both workers in the stated duration of each inverse shared-order variant', async () => {
     const original = source('inverse-shared-order')
     const result = await runVariants(original,{kind:'search',count:4})

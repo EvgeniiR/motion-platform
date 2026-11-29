@@ -27,6 +27,7 @@ interface Durations extends CommonDiagram {
   runs: [DurationRun, DurationRun]
   gap?: string
   longer?: 0 | 1
+  commonStart?: boolean
   together?: JointWork
 }
 interface PhaseRun {label: string; before?: string; after: string}
@@ -146,16 +147,22 @@ function compareRuns(props: TeachingDiagramProps): WorkTeachingModel | undefined
   ],notes)
 }
 
+function declaredCommonStart({premises}: TeachingDiagramProps) {
+  return /одновременно\s+(?:начал|начина|приступ|стартов)|\b(?:start|started|begin|began)\b[^.!?\n]{0,80}\b(?:together|simultaneously|at the same time)\b/iu
+    .test(premises.condition)
+}
+
 function comparisonOfOrders(props: TeachingDiagramProps, first: string, second: string, advantage: string, gap: string) {
   const firstSize = given(props,first)
   const secondSize = given(props,second)
   const speedGap = given(props,advantage)
   const timeGap = given(props,gap)
   if (!firstSize || !secondSize || !speedGap || !timeGap) return
-  return durations(tr('Длительности двух заказов','Order durations'),[
+  return {...durations(tr('Длительности двух заказов','Order durations'),[
     {label:tr('Первый заказ','First order'),detail:firstSize},
     {label:tr('Второй заказ','Second order'),detail:secondSize},
-  ],timeGap,1,note(tr('Производительность первого выше на','First worker’s rate is higher by'),speedGap))
+  ],timeGap,1,note(tr('Производительность первого выше на','First worker’s rate is higher by'),speedGap)),
+  commonStart:declaredCommonStart(props)}
 }
 
 function equalOutput(props: TeachingDiagramProps, names: [string,string], keys: [string,string,string,string],
@@ -241,10 +248,14 @@ function soloAgainstJoint(props: TeachingDiagramProps, labels: {alone: string; j
     labels.next + ' · ' + target])
 }
 
-function finishGap(props: TeachingDiagramProps, names: [string,string], keys: [string,string,string], longer: 0 | 1, title: string) {
+function finishGap(props: TeachingDiagramProps, names: [string,string], keys: [string,string,string], longer: 0 | 1, equalSize: string) {
   const [first,second,gap] = keys.map(key => given(props,key))
   if (!first || !second || !gap) return
-  return durations(title,[{label:names[0],detail:first},{label:names[1],detail:second}],gap,longer)
+  const commonStart = declaredCommonStart(props)
+  const title = commonStart ? tr('Время работы от общего старта','Working time from the common start')
+    : tr('Сравнение времени работы','Working time comparison')
+  return {...durations(title,[{label:names[0],detail:first},{label:names[1],detail:second}],gap,longer,[equalSize]),
+    commonStart}
 }
 
 function switchTasks(props: TeachingDiagramProps, cookies: boolean) {
@@ -302,7 +313,7 @@ export function workTeachingModel(props: TeachingDiagramProps): WorkTeachingMode
     case 'work-unknown-print-run': return finishGap(props,[tr('Машина 1','Machine 1'),tr('Машина 2','Machine 2')],
       ['fast','slow','gap'],1,tr('Одинаковые тиражи','Identical print runs'))
     case 'exercise-test-questions': return finishGap(props,[names[0],names[1]],['a','b','mins'],0,
-      tr('Два теста с одинаковым числом вопросов','Two tests with the same number of questions'))
+      tr('В тестах поровну вопросов','Both tests have the same number of questions'))
     case 'work-transfer-between-teams': return knownTransfer(props,['first','second','moved','before'])
     case 'exercise-team-transfer': return knownTransfer(props,['one','two','move','when'])
     case 'work-simultaneous-swap': return switchTasks(props,false)
