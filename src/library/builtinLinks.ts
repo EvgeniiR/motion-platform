@@ -20,13 +20,14 @@ export function isOriginalBuiltin(doc: LessonDocument, catalog: readonly Lesson[
     sameLessonDocument(doc, builtinDocument(lesson))
 }
 
-/** A catalogue condition is verified only while its saved scene and full wording match. */
+/** A catalogue condition is verified only while its saved scene and full condition match.
+ * The teacher can name the lesson independently. */
 export function isOriginalBuiltinCondition(doc: Pick<LessonDocument,'lesson'|'statement'|'statementOverride'>,
   catalog: readonly Lesson[]): boolean {
   const lesson = catalog.find(item => item.id === doc.lesson.id)
   if (!lesson || doc.statementOverride !== undefined) return false
   const original = builtinDocument(lesson)
-  const candidate = {...original, lesson:doc.lesson, statement:doc.statement}
+  const candidate = {...original, lesson:{...doc.lesson,title:lesson.title}, statement:doc.statement}
   candidate.version = requiredLessonDocumentVersion(candidate)
   return sameLessonDocument(candidate, original)
 }

@@ -4,6 +4,7 @@ import { tr } from '../i18n/messages'
 import { generateStatement, generateStatementQuestion } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
 import { withPreviousStatementWording, withReleasedStatementWording, type StatementEdition } from '../content/statementWording'
+import { withVariantTitle } from '../content/variantTitles'
 import { isAccumulation, type Lesson } from '../domain/model'
 import { describeDomainError, DomainError } from '../domain/errors'
 import { q, Rational } from '../domain/rational'
@@ -15,7 +16,8 @@ import { premises } from '../solver/intervals'
 import { analyzeWorkComparison } from '../solver/workComparison'
 import { solve, type Solution } from '../solver/solve'
 import { VariantValueError, variantInputs, varyLesson, type VariantInput } from './sources'
-import { catalogStatementLocales, catalogWordingInputs, isCatalogVariantStatement } from './catalogVariantStatement'
+import { catalogStatementLocales, catalogVariantSource, catalogWordingInputs } from './catalogVariantStatement'
+import { checkCountFacts } from './countFacts'
 import { fitsVariantValues, variantBasis, variantCount, variantStorageLimits, variantValuesKey, type StoredVariant, type VariantValues } from './model'
 import type { CheckedVariant, VariantProgress, VariantRequest, VariantResult } from './engine'
 
@@ -218,6 +220,7 @@ interface Basis {
   original:VariantValues
   statement:string
   renderings:readonly StatementRendering[]
+  sourceId:string
   catalogWording:boolean
   solution:Solution
   method:string
@@ -227,8 +230,11 @@ interface Basis {
 
 function prepare(doc:StatementSource):Basis {
   const statement = displayedStatementForCheck(doc)
-  const catalogWording = isCatalogVariantStatement(doc)
+  const catalogSource = catalogVariantSource(doc)
+  const catalogWording = catalogSource !== undefined
+  const sourceId = catalogSource ?? doc.lesson.id
   const renderings = catalogWording ? [] : approvedRenderings(doc)
+  checkCountFacts(doc.lesson, sourceId)
   const solution = verificationWording('ru', 'original', () => solve(doc.lesson))
   if (solution.status !== 'solved') throw new VariantValueError(proofFailure()[solution.status])
   const inputs = catalogWording ? catalogWordingInputs(doc) : variantInputs(doc.lesson)
@@ -236,7 +242,7 @@ function prepare(doc:StatementSource):Basis {
   const original = Object.fromEntries(inputs.map(i => [i.id, i.value]))
   if (variantBasis(doc).length > variantStorageLimits.basisLength)
     throw new VariantValueError(tr('В условии слишком много изменяемых величин для сохранения набора.', 'The problem has too many editable quantities to save a set of variants.'))
-  return {doc, inputs, original, statement, renderings, catalogWording, solution,
+  return {doc, inputs, original, statement, renderings, sourceId, catalogWording, solution,
     method:verificationWording('ru', 'original', () => methodProfile(solution, doc.lesson)), answerForm:answerProfile(solution.answer),
     warnings:!catalogWording && doc.statement?.nodes.some(n => n.kind === 'text' && /\d/u.test(n.text)) ? [fixedNumberWarning()] : []}
 }
@@ -264,6 +270,7 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   const values = canonical(base, stored.values)
   if (used.numbers.has(variantValuesKey(values))) throw new VariantValueError(sameNumbers())
   const lesson = varyLesson(base.doc.lesson, values)
+  checkCountFacts(lesson, base.sourceId)
   const doc = {...base.doc, lesson}
   const statement = displayedStatementForCheck(doc)
   // Teacher-authored prose must still match a complete generated condition.
@@ -308,7 +315,7 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   used.numbers.add(variantValuesKey(values))
   used.statements.add(statement)
   used.answers.add(solution.answer)
-  return {values, source:stored.source, lesson, statement:text, answer:proof.answer, solution:proof, warnings}
+  return {values, source:stored.source, lesson:withVariantTitle(lesson), statement:text, answer:proof.answer, solution:proof, warnings}
 }
 
 function errorReason(error:unknown):string {

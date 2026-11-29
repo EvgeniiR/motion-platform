@@ -11,7 +11,12 @@ import { variantInputs, varyLesson } from './sources'
 export const catalogStatementLocales = ['ru', 'en'] as const
 
 export function isCatalogVariantStatement(doc: StatementSource): boolean {
-  return doc.statement !== undefined && (isOriginalBuiltinCondition(doc, catalog) || isDetachedCatalogVariantCondition(doc))
+  return catalogVariantSource(doc) !== undefined
+}
+
+export function catalogVariantSource(doc: StatementSource): string | undefined {
+  if (!doc.statement) return
+  return isOriginalBuiltinCondition(doc, catalog) ? doc.lesson.id : detachedCatalogVariantSource(doc)
 }
 
 /** The rest of the model, including incidental quantities used for playback,
@@ -65,11 +70,15 @@ function sourceCopies(statement: LinkedStatement) {
 /** An opened variant can reproduce its catalogue model and wording from its
  * visible substitutions. The detached ID alone never verifies a condition. */
 export function isDetachedCatalogVariantCondition(doc: StatementSource): boolean {
-  if (!doc.statement || doc.statementOverride !== undefined || !/^variant-[0-9]+(?:-[0-9]+){3}$/u.test(doc.lesson.id)) return false
+  return detachedCatalogVariantSource(doc) !== undefined
+}
+
+function detachedCatalogVariantSource(doc: StatementSource): string | undefined {
+  if (!doc.statement || doc.statementOverride !== undefined || !/^variant-[0-9]+(?:-[0-9]+){3}$/u.test(doc.lesson.id)) return
   const copies = sourceCopies(doc.statement)
-  if (!copies.length) return false
+  if (!copies.length) return
   const current = new Map(variantInputs(doc.lesson).map(input => [input.id,input.value]))
-  return copies.some(({original,locale}) => {
+  return copies.find(({original,locale}) => {
     const values = Object.fromEntries(catalogWordingInputs(original).flatMap(({id,value}) => {
       const changed = current.get(id)
       return changed === undefined || changed === value ? [] : [[id,changed]]
@@ -84,5 +93,5 @@ export function isDetachedCatalogVariantCondition(doc: StatementSource): boolean
     } catch {
       return false
     }
-  })
+  })?.original.lesson.id
 }
