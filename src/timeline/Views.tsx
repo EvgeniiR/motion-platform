@@ -69,7 +69,7 @@ function metricUnit(metric: Metric, lesson: Lesson): string {
   const units = sceneUnits(lesson.scene)
   return displayUnit(metric === 'rate' ? units.rate : units.quantity)
 }
-function useChartWidth() {
+function useViewWidth() {
   const wrapper = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(700)
   useLayoutEffect(() => {
@@ -192,7 +192,7 @@ interface DataProps {
 }
 function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSelect, showMeasurements, playing, lines, unit, marks, distances, reference}: DataProps & {reference?:Series; distances:Rational[]; marks:ReferenceMarks; unit:string; onStep:Props['onStep']; showMeasurements: boolean; playing:boolean; lines:GivenLine[]}) {
   const timeScale = useMemo(() => readingScale(simulation.duration), [simulation.duration])
-  const {wrapper, width} = useChartWidth()
+  const {wrapper, width} = useViewWidth()
   const ringKeyId = useId()
   const labelScale = useDisplayLabelScale()
   const top = 50 * labelScale, bottom = top + 126*(reference ? labelScale : 1), height = bottom + 49 * labelScale
@@ -363,6 +363,9 @@ export default function Views(props: Props) {
 }
 
 function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, stated, referenceActorId, seedMeasurements = true}: Props) {
+  const heading = useViewWidth()
+  const labelScale = useDisplayLabelScale()
+  const compactFrame = !!referenceActorId && heading.width < 360*labelScale
   const hasStock = isAccumulation(lesson.scene.environment)
   const hasTrain = lesson.scene.actors.some(actor => isMeasuredTrain(lesson.scene.environment, actor))
   const initialMetric: Metric = lesson.scene.independentStocks ? 'position' : hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
@@ -412,8 +415,13 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
       value: seriesValue(frame, metric, selected).toString(), unit})
   }
   return <section className="mv-view" aria-label={mode === 'graph' ? 'График' : 'Таблица'}>
-    <div className="mv-heading"><label className="mv-metric"><select aria-label="Измеряемая величина" value={metric} onChange={e => setMetric(e.target.value as Metric)}>
-      {metrics.map(value => <option key={value} value={value}>{metricLabel(value, lesson, !!referenceActorId)}</option>)}</select>{mode === 'table' && <span>{unit}</span>}</label></div>
+    <div className="mv-heading" ref={heading.wrapper}><label className="mv-metric"><select aria-label="Измеряемая величина" value={metric} onChange={e => setMetric(e.target.value as Metric)}>
+      {metrics.map(value => {
+        const name = metricLabel(value, lesson, !!referenceActorId)
+        // The heading directly above already names the co-moving reference.
+        const short = compactFrame && value === 'position'
+        return <option key={value} value={value} aria-label={short ? name : undefined}>{short ? 'Развёрнутая координата' : name}</option>
+      })}</select>{mode === 'table' && <span>{unit}</span>}</label></div>
     {!showMeasurements && !points.length && <p className="mv-empty">Для этой величины нет заданных точек с известным временем.</p>}
     {mode === 'graph' ? <Chart reference={reference} distances={metric === 'distance' ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
       : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />

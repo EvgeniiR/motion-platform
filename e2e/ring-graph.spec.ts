@@ -123,3 +123,30 @@ test('the ordinary graph labels a mouse selection and both endpoints without cov
     expect(clear).toBe(true)
   }
 })
+
+test('the relative quantity remains legible on the largest phone setting in both views', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await page.addInitScript(key => localStorage.setItem(key,JSON.stringify({version:1,theme:'dark',size:'large'})),DISPLAY_KEY)
+  await page.goto('/motion/?lesson=track-lap')
+  await page.getByRole('dialog').getByRole('button',{name:'Открыть урок',exact:true}).click()
+  const metric = page.getByRole('combobox',{name:'Измеряемая величина'})
+  for (const pane of ['График','Таблица']) {
+    await page.getByRole('button',{name:pane,exact:true}).click()
+    await expect(page.getByText('В системе отсчёта участника «Первый гонщик»',{exact:true})).toBeVisible()
+    const selected = metric.locator('option:checked')
+    await expect(selected).toHaveText('Развёрнутая координата')
+    await expect(selected).toHaveAccessibleName('Относительная развёрнутая координата')
+    const fits = await metric.evaluate(node => {
+      const select = node as HTMLSelectElement
+      const ctx = document.createElement('canvas').getContext('2d')!
+      const style = getComputedStyle(select)
+      ctx.font = style.font
+      const text = ctx.measureText(select.selectedOptions[0].text).width
+      return text + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 20 <= select.clientWidth
+    })
+    expect(fits).toBe(true)
+    if (process.env.MOTION_QA_DIR) await metric.screenshot({path:join(process.env.MOTION_QA_DIR,'metric-'+(pane === 'График' ? 'graph' : 'table')+'-390.png')})
+  }
+  await page.setViewportSize({width:1500,height:900})
+  await expect(metric.locator('option:checked')).toHaveText('Относительная развёрнутая координата')
+})
