@@ -26,9 +26,11 @@ export function exact(value: Rational): string {
 export function parseTime(text: string): Rational {
   const input = text.trim()
   if (!input) throw new Error()
-  if (appLocale() === 'en') {
-    if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(input)) return q(input.replaceAll(',', ''))
-    return q(input)
+  if (appLocale() === 'ru') return q(input.replace(/[\u00a0\u202f]/g, '').replace(',', '.'))
+  if (!input.includes(',')) return q(input)
+  const parts = input.split('/').map(part => part.trim())
+  for (const part of parts) {
+    if (part.includes(',') && !/^[+-]?\d{1,3}(,\d{3})+(\.\d*)?([eE][+-]?\d+)?$/.test(part)) throw new Error()
   }
-  return q(input.replace(/[\u00a0\u202f]/g, '').replace(',', '.'))
+  return q(parts.join('/').replaceAll(',', ''))
 }
