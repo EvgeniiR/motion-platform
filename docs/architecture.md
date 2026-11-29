@@ -377,7 +377,7 @@ wording. Version 3 requires typed statement nodes. The reader upgrades version 1
 load. Version 4 carries event facts or typed references to them. Version 5 carries graph givens,
 independent work comparisons, their typed references, or notebook bookmarks scoped to a work run.
 Version 6 is required when an authored graph reference stores both the starting stage and
-the first stage after the graph group. Private version 7 carries a saved set of problem variants. Version 8 carries average-speed questions and stock targets with an explicitly selected answer unit.
+the first stage after the graph group. Private version 7 carries a saved set of problem variants. Version 8 carries average-speed questions, stock targets with an explicitly selected answer unit, and the neutral route marker glyph for mixed-mode journeys.
 Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Older readers preserve the draft and notebook when they encounter
 a newer version. Playback and automatic solution disclosure are kept in memory.
@@ -450,7 +450,7 @@ wording. Version 2 carries typed statement nodes and opens as a version 3 docume
 carries event facts or typed references to them and opens as a version 4 document. Snapshot
 version 4 carries graph givens, independent work comparisons, or their typed references and
 opens as a version 5 document. Snapshot version 5 covers grouped authored graph references and
-optional route artwork. Public version 6 carries average-speed questions and explicit stock-target answer units. A recipient's private document uses the version required by its content.
+optional route artwork. Public version 6 carries average-speed questions, explicit stock-target answer units, and the neutral route marker glyph. A recipient's private document uses the version required by its content.
 Public version selection uses the projected notebook, whose entries carry no work-run playback
 anchors. Earlier snapshots retain their shape and original
 tokens.
