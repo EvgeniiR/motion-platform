@@ -133,6 +133,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
         }
       }
       if (value !== 'tank' && value !== 'work') delete n.scene.independentStocks
+      if (value !== 'river') n.scene.actors.forEach(a => delete a.current)
       if (value !== 'rail') n.scene.landmarks.forEach(mark => delete mark.role)
       if (value !== 'river' && value !== 'lake') { delete n.scene.current; n.scene.actors.forEach(a => a.stages.forEach(s => delete s.docked)) }
       if (value !== 'work' && value !== 'tank') delete n.scene.initialStock

@@ -32,6 +32,7 @@ export function SceneData({lesson, navigate}: {lesson: Lesson; navigate: (destin
       const add = (path: string, label: string, value: string) =>
         fields.push({section:'Участники', actor:actor.id, path, label, value})
       if (!stock) add(actor.id + '.initial', 'Начальное положение', quantity(actor.initial, units.quantity))
+      if (actor.current !== undefined) add(actor.id + '.current', 'Течение опыта', quantity(actor.current, units.rate))
       if (actor.length !== undefined) add(actor.id + '.length', 'Длина', quantity(actor.length, units.quantity))
       actor.stages.forEach((stage, index) => {
         const prefix = actor.stages.length > 1 ? 'Этап ' + (index + 1) + ' · ' : ''

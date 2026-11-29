@@ -179,13 +179,21 @@ export function reduceGivens(problem: Problem): Reduction {
         const row = left.minus(right);
         const pivot = row.terms.keys().next().value;
         const description = label(left, projected) + ' = ' + label(right, projected);
+        const direct = pivot && relation.authored && typeof relation.left === 'object' && 'param' in relation.left &&
+          relation.left.param === pivot && !right.terms.size ? problem.parameters.find(p => p.id === pivot) : undefined;
+        const calculation = direct && expressionText(relation.right, projected);
         impose(row, bindings, 'Равенство ' + description);
         if (pivot && relation.authored?.label) algebra.push({
           title:relation.authored.label,
           body:expressionText(relation.left,problem) + ' = ' + expressionText(relation.right,problem) + '.',
         });
         if (pivot && relation.method) algebra.push(relation.method);
-        if (pivot) algebra.push({ title: 'Выражаем неизвестную', body: description + '. Переносим слагаемые и делим на коэффициент неизвестной. '
+        if (direct && calculation && relation.authored) {
+          const unit = unitName(relation.authored.unit);
+          const result = format(right.constant);
+          algebra.push({title:direct.label, body:direct.label + ' = ' + calculation +
+            (calculation === result ? '' : ' = ' + result) + (unit ? ' ' + unit : '') + '.'});
+        } else if (pivot) algebra.push({ title: 'Выражаем неизвестную', body: description + '. Переносим слагаемые и делим на коэффициент неизвестной. '
           + (problem.parameters.find(p => p.id === pivot)?.label ?? pivot) + ' = ' + label(bindings.get(pivot)!, projected) + '.' });
       } catch (error) {
         if (!(error instanceof Unproved)) throw error;

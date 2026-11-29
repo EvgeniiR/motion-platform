@@ -1,6 +1,6 @@
 import { resolveStatementQuantity } from '../content/statementNodes'
 import { declaredGraphSegments } from '../domain/graphMotion'
-import { parameterIds, type Lesson, type Observation, type Scalar, type WorkRun } from '../domain/model'
+import { riverCurrent, parameterIds, type Lesson, type Observation, type Scalar, type WorkRun } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import type { Simulation } from '../domain/simulation'
 import { resolveQuantity, sceneUnits } from '../domain/units'
@@ -61,7 +61,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     return stage?.start.kind === 'time' && stated(stage.start.minutes) && (!scene.repeatRoute || event.time.cmp(0) === 0)
   })
   const current = quantity(scene.current ?? '0', units.rate)
-  const hasCurrent = scene.environment === 'river' && known(scene.current ?? '0', units.rate) !== '0'
+  const hasCurrent = scene.environment === 'river' && scene.actors.some(actor => known(riverCurrent(scene, actor), units.rate) !== '0')
   const actors = scene.actors.map(actor => {
     const initial = quantity(actor.initial, units.quantity)
     const commands = actor.stages.map(stage => ({
@@ -78,10 +78,11 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
         const position = pointValues.get(key({kind:'position', actorId:actor.id}, time.toString())) ?? (time.cmp(0) === 0 ? initial : undefined)
         return {
           position,
+          current: quantity(riverCurrent(scene, actor), units.rate),
           commandedRate: repeated === null ? quantity('0',units.rate) : active?.rate,
           rateFromGraph: !!active?.stage.graph,
           waterRate: active?.stage.docked ? undefined : active?.rate,
-          shoreRate: repeated === null || active?.stage.docked ? quantity('0', units.rate) : hasCurrent ? undefined : active?.rate,
+          shoreRate: repeated === null || active?.stage.docked ? quantity('0', units.rate) : scene.environment === 'river' && known(riverCurrent(scene, actor), units.rate) !== '0' ? undefined : active?.rate,
         }
       },
     }

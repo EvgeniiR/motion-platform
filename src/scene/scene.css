@@ -286,3 +286,7 @@
 }
 .mp-fill-experiments > section { min-width: 0; }
 .mp-fill-experiments h3 { margin: .3rem .5rem; font-size: 1em; }
+
+.mp-river-experiments { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .4rem; }
+.mp-river-experiments button[aria-pressed="true"] { background: var(--teal); color: var(--on-accent); font-weight: 700; }
+.mp-river-experiments span { margin-inline-start: .4rem; }

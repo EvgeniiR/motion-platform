@@ -96,6 +96,7 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
       add(value, 'Участники', path, actor.name + ' · ' + label, actor.id)
     }
     field(actor.initial, actor.id + '.initial', 'начальное положение')
+    field(actor.current, actor.id + '.current', 'течение опыта')
     field(actor.length, actor.id + '.length', 'длина')
     actor.stages.forEach(({id, rate, start}, i) => {
       const stage = actor.stages.length > 1 ? 'этап ' + (i + 1) + ' · ' : ''

@@ -187,6 +187,10 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     text(actor.color, id + '.color')
     oneOf(actor.glyph, glyphs, id + '.glyph')
     if (actor.vessel !== undefined) oneOf(actor.vessel, vesselStyles, id + '.vessel')
+    if (actor.current !== undefined) {
+      if (env !== 'river') fail('medium', id + '.current')
+      scalar(actor.current, id + '.current', units.rate)
+    }
     const initial = scalar(actor.initial, id + '.initial', units.quantity)
     if (env === 'work' && scene.independentStocks && initial.cmp(0) < 0) fail('nonnegative', id + '.initial')
     if (actor.length !== undefined && scalar(actor.length, id + '.length', units.quantity).cmp(0) <= 0) fail('positive', id + '.length')
@@ -225,7 +229,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     repeatRouteMotion(typedLesson)
   }
   for (const actor of typedLesson.scene.actors) {
-    actor.stages.forEach((stage, index) => validateGraphSegment(typedLesson.scene, stage, actor.stages[index + 1]))
+    actor.stages.forEach((stage, index) => validateGraphSegment(typedLesson.scene, actor, stage, actor.stages[index + 1]))
   }
   const invalidAnchor = invalidGraphAnchor(typedLesson)
   if (invalidAnchor) fail('graph', invalidAnchor + '.graph')

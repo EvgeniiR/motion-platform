@@ -57,6 +57,8 @@ export interface Actor {
   vessel?: VesselStyle
   color: string
   initial: Scalar
+  /** A separate river experiment has its own signed current. */
+  current?: Scalar
   length?: Scalar
   stages: Stage[]
 }
@@ -193,6 +195,9 @@ export function isLinearRoute(environment: Environment): boolean {
 }
 export function minutesPerPeriod(period: Scene['period']): 60 | 1 {
   return period === 'hour' ? 60 : 1
+}
+export function riverCurrent(scene: Pick<Scene, 'current'>, actor: Pick<Actor, 'current'>): Scalar {
+  return actor.current ?? scene.current ?? '0'
 }
 export function shoreRate(environment: Environment, rate: Rational, current: Rational, docked = false): Rational {
   if (docked) return q(0)

@@ -1,5 +1,5 @@
 import { eventFactReading } from '../domain/eventFacts'
-import { minutesPerPeriod, shoreRate, type Actor, type Lesson, type Stage } from '../domain/model'
+import { riverCurrent, minutesPerPeriod, shoreRate, type Actor, type Lesson, type Stage } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { resolveQuantity, sceneUnits } from '../domain/units'
 import { Contradiction, format, type Step, unitName } from './facts'
@@ -52,7 +52,7 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
             + format(from) + ' + ' + format(elapsed) + ' = ' + format(to) + ' мин.'
         } else {
           const own = resolveQuantity(previous.rate, lesson.parameters, units.rate)
-          const flow = resolveQuantity(lesson.scene.current ?? '0', lesson.parameters, units.rate)
+          const flow = resolveQuantity(riverCurrent(lesson.scene, actor), lesson.parameters, units.rate)
           const speed = shoreRate('river', own, flow).abs()
           if (speed.cmp(0) === 0) continue
           const periods = elapsed.div(minutesPerPeriod(lesson.scene.period))

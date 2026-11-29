@@ -38,6 +38,33 @@ interface SceneViewProps {
 }
 
 export default function SceneView(props: SceneViewProps) {
+  const {scene} = props.lesson
+  if (scene.environment === 'river' && scene.actors.some(actor => actor.current !== undefined) && !props.landmarkEdit)
+    return <RiverExperiments {...props}/>
+  return <SceneDisplay {...props}/>
+}
+
+function RiverExperiments(props: SceneViewProps) {
+  const {lesson, frame} = props
+  const [choice, setChoice] = useState<string>()
+  const actor = lesson.scene.actors.find(actor => actor.id === choice) ?? lesson.scene.actors[0]
+  const state = frame.actors.find(state => state.id === actor.id)!
+  const localLesson = useMemo(() => ({...lesson, scene:{...lesson.scene,
+    current:actor.current ?? lesson.scene.current, actors:[actor]}}), [lesson, actor])
+  const localCurrent = state.current ?? frame.current
+  const reading = props.givens ? props.givens.actor(actor.id, frame.time)?.current :
+    localCurrent && pausedReading(localCurrent) + ' ' + displayUnit(sceneUnits(lesson.scene).rate)
+  return <>
+    <div className="mp-river-experiments" role="group" aria-label="Отдельные опыты на реке">
+      {lesson.scene.actors.map(item => <button className="wb-secondary" type="button" key={item.id}
+        aria-pressed={item.id === actor.id} onClick={() => setChoice(item.id)}>{item.name}</button>)}
+      <span>Течение опыта · {reading}</span>
+    </div>
+    <SceneDisplay {...props} lesson={localLesson} frame={{...frame, current:localCurrent, actors:[state]}}/>
+  </>
+}
+
+function SceneDisplay(props: SceneViewProps) {
   const { lesson, simulation, frame, schematic, onSelectActor } = props;
   const root = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(720);
@@ -93,7 +120,7 @@ export default function SceneView(props: SceneViewProps) {
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} proofMoment={cue} width={plateWidth} unit={unit} rateUnit={rateUnit}/>}
-    {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current ? <WaterSpeeds key={lesson.id} alwaysOpen={props.alwaysShowWaterSpeeds} givens={props.givens} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
+    {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current && !props.relative ? <WaterSpeeds key={lesson.id} alwaysOpen={props.alwaysShowWaterSpeeds} givens={props.givens} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
     {frame.tankFlow && !lesson.scene.independentStocks && !props.givens && <TankBalance flow={frame.tankFlow} unit={rateUnit}/>}
   </div>;
 }

@@ -62,6 +62,17 @@ explicit proof cue opens the calculated readings for checking that result. Readi
 belong to the current lesson session and do not change the problem, its private sample
 values, the notebook or the solver's premises.
 
+A river participant can represent a separate experiment with its own signed current.
+The boat's stage commands remain speeds through the water. The simulator, proof intervals,
+event and graph equations read that experiment's current, falling back to the shared river
+current for ordinary voyages. The scene switches between named experiments on the same time
+axis. Its current and velocity instruments follow the selected experiment.
+
+For finite ships in still water with no fixed landmarks, a free common velocity can cancel
+from the relative trajectory. The scene uses the first vessel's right endpoint as its origin.
+Both ends of each hull move together. The clearance bracket joins the nearest endpoints while
+the vessels are apart. Absolute speeds remain available only when proved or explicitly tried.
+
 The compiled water frame carries the signed current and each actor's state before departure,
 while moored or afloat. The optional velocity comparison derives motion through the water from
 the shore velocity and current. A pending departure has no through-water reading. The boat

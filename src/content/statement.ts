@@ -3,6 +3,7 @@ import { comparisonQuestionText, isWholeOrder } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
 import { meetingOrdinal } from '../domain/meeting'
 import {
+  riverCurrent,
   isAccumulation, isLinearRoute, parameterDomain, parameterIds,
   type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage,
 } from '../domain/model'
@@ -205,6 +206,10 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       case 'rail':
         return data.length ? data : 'Движение происходит по прямому железнодорожному пути.'
       case 'river': {
+        if (scene.actors.some(actor => actor.current !== undefined)) {
+          const currents = scene.actors.map(actor => line(phrase`В опыте ${quote(actorName(actor))} направленная скорость течения — ${amount(riverCurrent(scene, actor), units.rate)}`))
+          return join([data, ...currents], ' ')
+        }
         const flow = scene.current ?? '0'
         const sign = statementDirection(lesson, flow, units.rate)
         const direction = sign === 1 ? ' в сторону роста координаты' : sign === -1 ? ' в сторону уменьшения координаты' : ''
@@ -277,7 +282,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   function motionAction(subject: Actor, stage: Stage, isFirst: boolean): Phrase {
     const river = scene.environment === 'river'
     const sign = river ? statementDirection(lesson, stage.rate, units.rate) : known(stage.rate, units.rate)?.cmp(0)
-    const flow = river ? statementDirection(lesson, scene.current ?? '0', units.rate) : undefined
+    const flow = river ? statementDirection(lesson, riverCurrent(scene, subject), units.rate) : undefined
     const initial = isFirst ? phrase` ${location(subject.initial)}` : ''
     if (stage.docked) return isFirst ? phrase`остаётся${initial} без движения относительно берега` : 'останавливается относительно берега'
     if (sign === 0 && (!river || flow === 0)) {

@@ -1,5 +1,5 @@
 import { divisionText } from './notation';
-import { isAccumulation, isCyclic, minutesPerPeriod, type Actor, type Stage } from '../domain/model';
+import { riverCurrent, isAccumulation, isCyclic, minutesPerPeriod, type Actor, type Stage } from '../domain/model';
 import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import { Contradiction, format, Linear, number, type Problem, reader, type Step, unitName, Unproved } from './facts';
@@ -137,8 +137,8 @@ export function premises(problem: Problem): Premises {
       const authored = read(stage.rate, units.rate);
       if (stage.docked && (!water || authored.exact().cmp(0) !== 0))
         throw new Contradiction('На этапе стоянки у берега собственная скорость должна быть нулевой.');
-      const rate = water && !stage.docked ? authored.plus(current) : authored;
       const motion = actors.get(id)!;
+      const rate = water && !stage.docked ? authored.plus(read(riverCurrent(scene, motion.actor), units.rate)) : authored;
       if (stage.start.kind !== 'afterPrevious' && switchedAt.get(id)?.cmp(now) === 0 && rate.minus(motion.rate).exact().cmp(0) !== 0)
         throw new Contradiction('В один момент участнику назначены две разные скорости.');
       actors.set(id, { ...motion, next: motion.next + 1, rate });

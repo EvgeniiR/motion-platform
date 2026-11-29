@@ -23,6 +23,7 @@ export function absoluteScene(problem: Problem, visible?: Premises): Scene {
     landmarks: scene.landmarks.map(mark => ({...mark, at: exact(mark.at, units.quantity)})),
     actors: scene.actors.map(actor => ({
       ...actor, initial: exact(actor.initial, units.quantity),
+      ...(actor.current !== undefined && {current: exact(actor.current, units.rate)}),
       ...(actor.length !== undefined && {length: exact(actor.length, units.quantity)}),
       stages: actor.stages.flatMap(stage => {
         const start = visible?.starts.get(stage.id)
@@ -36,9 +37,11 @@ export function absoluteScene(problem: Problem, visible?: Premises): Scene {
 
 /** The signed unwrapped coordinate in the moving frame is xᵢ−x₀. On every
  * proved interval its rate is vᵢ−v₀, even if both absolute rates are unknown. */
-export function relativeRing(problem: Problem): Scene {
+export function relativeMotion(problem: Problem): Scene {
   const {scene} = problem
-  if (scene.environment !== 'ring' || scene.actors.length < 2) throw new Unproved('Нужны участники на круговой трассе.')
+  if (scene.actors.length < 2 || (scene.environment !== 'ring' &&
+      (scene.environment !== 'lake' || scene.landmarks.length || !scene.actors.every(actor => actor.glyph === 'boat' && actor.length))))
+    throw new Unproved('Для этой сцены подвижная система отсчёта недоступна.')
   const trace = premises(problem)
   const reference = scene.actors[0].id
   const read = reader(problem)
@@ -61,7 +64,7 @@ export function relativeRing(problem: Problem): Scene {
       ...(actor.length !== undefined && {length: read(actor.length, scene.unit).exact().toString()}),
     }
   })
-  return {environment:'ring', unit:scene.unit, period:scene.period, duration:scene.duration,
+  return {environment:scene.environment, unit:scene.unit, period:scene.period, duration:scene.duration,
     extent:trace.extent.toString(), landmarks:[], actors}
 }
 

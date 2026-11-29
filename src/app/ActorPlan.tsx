@@ -82,6 +82,10 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
       <div className="wb-fields">
         <TextField path={actor.id + '.name'} label={env === 'tank' ? 'Название трубы' : env === 'work' ? 'Имя исполнителя' : 'Имя участника'} value={actor.name} set={v => edit(a => { a.name = v })}/>
         {!stock && position}
+        {env === 'river' && <label><input type="checkbox" checked={actor.current !== undefined}
+          onChange={event => edit(a => { if (event.target.checked) a.current = scene.current ?? '0'; else delete a.current })}/>Отдельный опыт со своим течением</label>}
+        {env === 'river' && actor.current !== undefined && scalar(actor.id + '.current', 'Течение опыта, ' + displayUnit(units.rate),
+          actor.current, units.rate, v => edit(a => { a.current = v }))}
         {(actor.glyph === 'train' || actor.length !== undefined) && scalar(actor.id + '.length', 'Длина участника, ' + displayUnit(units.quantity), actor.length ?? '0', units.quantity, v => edit(a => { a.length = v }))}
       </div>
       {actor.stages.map((s,i) => <StageFields key={s.id} {...{s, i, actor, draft, edit, rateName, changeAction, addTimedStop, editGraph}}/>)}

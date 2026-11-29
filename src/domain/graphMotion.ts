@@ -1,4 +1,4 @@
-import { isLinearRoute, parameterIds, type Actor, type GraphQuantity, type GraphSegment, type Lesson, type Scalar, type Stage } from './model'
+import { riverCurrent, isLinearRoute, parameterIds, type Actor, type GraphQuantity, type GraphSegment, type Lesson, type Scalar, type Stage } from './model'
 import { graphStageRate } from './graphSegment'
 import { q } from './rational'
 import { compileScene } from './simulation'
@@ -74,9 +74,9 @@ export function graphMotionSpans(lesson: Lesson, actorId: string, quantity: Grap
         const to = stage.graph ? q(stage.graph.to) : provedGraphReading(lesson, actor, index + 1, end, quantity)
         let direction = stage.graph?.direction
         if (!stage.graph && quantity === 'distance' && typeof stage.rate === 'string') {
-          const current = scene.environment === 'river' ? scene.current : undefined
+          const current = scene.environment === 'river' ? riverCurrent(scene, actor) : undefined
           if (current === undefined || parameterIds(current).every(id => lesson.parameters.find(p => p.id === id)?.given)) {
-            const sign = graphPreviewRate(lesson, stage).cmp(0)
+            const sign = graphPreviewRate(lesson, actor, stage).cmp(0)
             if (sign) direction = sign
           }
         }
@@ -91,7 +91,10 @@ export function graphMotionSpans(lesson: Lesson, actorId: string, quantity: Grap
           if (typeof prior.rate !== 'string') issues.push(...source(lesson, actor, prior.id + '.rate', 'Источник скорости', prior.rate))
           if (prior.start.kind !== 'time') issues.push(...rule(prior))
         }
-        if (scene.environment === 'river' && scene.current) issues.push(...source(lesson, actor, 'current', 'Течение', scene.current))
+        if (scene.environment === 'river' && (actor.current !== undefined || scene.current !== undefined)) {
+          const path = actor.current === undefined ? 'current' : actor.id + '.current'
+          issues.push(...source(lesson, actor, path, 'Течение', riverCurrent(scene, actor)))
+        }
       }
     }
     const previous = spans.at(-1)
@@ -110,11 +113,11 @@ export function graphMotionSpans(lesson: Lesson, actorId: string, quantity: Grap
   return spans
 }
 
-function graphPreviewRate(lesson: Lesson, stage: Stage) {
+function graphPreviewRate(lesson: Lesson, actor: Actor, stage: Stage) {
   const {scene, parameters} = lesson
   const unit = sceneUnits(scene).rate
   return resolveQuantity(stage.rate, parameters, unit)
-    .add(scene.environment === 'river' ? resolveQuantity(scene.current ?? '0', parameters, unit) : 0)
+    .add(scene.environment === 'river' ? resolveQuantity(riverCurrent(scene, actor), parameters, unit) : 0)
 }
 
 export function graphMotionSubspan(span: GraphMotionSpan, firstStageId: string, lastStageId: string): GraphMotionSpan {
@@ -177,7 +180,7 @@ export function applyGraphMotion(lesson: Lesson, actorId: string, quantity: Grap
       endMinutes:q(next.minutes).toString(),
       ...(quantity === 'distance' && q(next.value).cmp(vertex.value) > 0 && {direction:vertex.direction})}
     const stage: Stage = {id:vertex.stageId ?? newId(), start:{kind:'time', minutes:q(vertex.minutes).toString()}, rate:'0', graph}
-    stage.rate = graphStageRate(lesson.scene, stage)
+    stage.rate = graphStageRate(lesson.scene, actor, stage)
     return stage
   })
   // When the user converts a final ordinary command, its original rule still

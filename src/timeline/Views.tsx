@@ -48,7 +48,7 @@ function metricLabel(metric: Metric, lesson: Lesson, relative: boolean): string 
   if (relative) {
     if (metric === 'rate') return 'Относительная скорость'
     if (metric === 'distance') return 'Путь в подвижной системе'
-    return 'Относительная развёрнутая координата'
+    return isCyclic(lesson.scene.environment) ? 'Относительная развёрнутая координата' : 'Относительная координата'
   }
   if (lesson.scene.independentStocks && metric === 'position') return lesson.scene.environment === 'tank' ? 'Объём по ёмкостям' : 'Выполнение по заданиям'
   if (metric === 'stock') return lesson.scene.environment === 'work' ? 'Выполненная работа' : 'Объём'
