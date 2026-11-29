@@ -40,7 +40,7 @@ export const curatedPupilCopyRussian: PupilWording = {
     "statementTemplate": "Между пристанями «Сосны» и «Маяк» {distance}. Два теплохода шли по течению от «Сосен» до «Маяка», каждый с постоянной скоростью. Они прибыли одновременно. Второй вышел на {delay} позже первого. Относительно берега он шёл на {difference} быстрее первого. Скорость течения — {current}. {question}"
   },
   "practice-route-barge-return": {
-    "statementTemplate": "Баржа прошла по озеру {distance} от Верфи до Мельницы с постоянной скоростью. На обратном пути в движении баржа держала постоянную скорость, на {difference} выше прежней. На полпути к Верфи баржа остановилась у острова на {stop}, чтобы разгрузиться. Обратный путь со стоянкой занял столько же времени, сколько путь до Мельницы. {question}"
+    "statementTemplate": "Баржа прошла по озеру {distance} от Верфи до Мельницы с постоянной скоростью. На обратном пути баржа шла с постоянной скоростью, которая была на {difference} выше прежней. На полпути к Верфи баржа остановилась у острова на {stop}, чтобы разгрузиться. Обратный путь со стоянкой занял столько же времени, сколько путь до Мельницы. {question}"
   },
   "practice-route-lake-service": {
     "statementTemplate": "Старый и новый катера прошли один озёрный маршрут длиной {distance}, каждый с постоянной скоростью. Новый катер шёл на {difference} быстрее и потратил на рейс на {saving} меньше времени. {question}"
@@ -58,7 +58,7 @@ export const curatedPupilCopyRussian: PupilWording = {
     "statementTemplate": "Юра и Лада делают детали. {integer-slow} Производительность Юры на {difference} выше, чем у Лады. Пробный заказ из {batch} они выполняют вместе на {gap} быстрее, чем его выполнил бы Юра один. Теперь Ладе предстоит одной изготовить {target} по новому заказу. {question}"
   },
   "work-transfer-between-teams": {
-    "statementTemplate": "Две бригады переплётчиков получили одинаковые заказы. Первый заказ начала выполнять бригада из {first}, второй — бригада из {second}. У всех переплётчиков одинаковая постоянная производительность. Через {before} из второй бригады в первую перевели {moved} для продолжения работы. Обе бригады приступили к своим заказам одновременно и закончили в один момент. {question}"
+    "statementTemplate": "Две бригады переплётчиков из одной мастерской получили одинаковые заказы. Первый заказ начала выполнять первая бригада ({first}), второй — вторая ({second}). У всех переплётчиков одинаковая постоянная производительность. Через {before} из второй бригады в первую перевели {moved} для продолжения работы. Обе бригады приступили к своим заказам одновременно и закончили в один момент. {question}"
   },
   "work-simultaneous-swap": {
     "statementTemplate": "Для выставки нужно оформить карточки ({sheets}) и разметить ленту. Ира начала с карточек, а Лена — с ленты. Они начали одновременно, один раз поменялись заданиями и закончили в один момент. Каждая разметила половину ленты. Отношение производительности Иры к производительности Лены на каждом задании равно {factor}. {question}"
@@ -175,7 +175,7 @@ export const curatedPupilCopyEnglish: PupilWording = {
     "statementTemplate": "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream from Pines to Beacon, each at a constant speed. They arrived together. The second left {delay} after the first. Its speed relative to the shore was {difference} higher than the first ship’s. The current speed was {current}. {question}"
   },
   "practice-route-barge-return": {
-    "statementTemplate": "A barge travelled {distance} across a lake from the Shipyard to the Mill at a constant speed. It returned at a constant speed {difference} higher than before but stopped at an island halfway back to unload for {stop}. Including that stop, the return trip took as long as the outward trip. {question}"
+    "statementTemplate": "A barge travelled {distance} across a lake from the Shipyard to the Mill at a constant speed. It returned at a constant speed {difference} higher than before but stopped for {stop} at an island halfway back to unload. Including that stop, the return trip took as long as the outward trip. {question}"
   },
   "practice-route-lake-service": {
     "statementTemplate": "An old motorboat and a new one made separate trips along the same lake route, a distance of {distance}. Each travelled at a constant speed. The new boat travelled {difference} faster and took {saving} less time. {question}"
