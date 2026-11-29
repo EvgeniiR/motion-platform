@@ -21,7 +21,7 @@ export function GraphTimeControl({axis, intervals, name, time, playing, duration
   // positions use the graph's own x transform, including on a rounded axis.
   const left = axis.left - 8, right = axis.x(bounds.end) + 8
   const x = (axis.x(time) - left) / (right - left)
-  const valueText = !inside ? tr('Кадр вне графика · ', 'Outside the graph · ') + label : defined ? label : label + tr(' · нет заданного участка', ' · no interval given')
+  const valueText = !inside ? tr('Время вне графика · ', 'Time outside the graph · ') + label : defined ? label : label + tr(' · на этот момент график не задан', ' · no graph at this time')
 
   function point(event:PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect()
@@ -64,6 +64,6 @@ export function GraphTimeControl({axis, intervals, name, time, playing, duration
     {inside ? <span className="gm-frame" style={{left:x * 100 + '%',top:100 * axis.top / axis.height + '%',bottom:100 * (1-axis.bottom/axis.height) + '%'}}
       data-proof-time={cueTime && time.cmp(cueTime) === 0 ? cueTime : undefined}>
       <span className="gm-frame-label" data-gap={!defined || undefined} data-align={x > .5 ? 'end' : 'start'}>{valueText}</span>
-    </span> : <span className="gm-outside">{tr('Кадр вне графика ·', 'Outside the graph ·')} {label}</span>}
+    </span> : <span className="gm-outside">{tr('Время вне графика ·', 'Time outside the graph ·')} {label}</span>}
   </div>
 }

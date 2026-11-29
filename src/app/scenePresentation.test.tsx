@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
 import type { Lesson } from '../domain/model'
+import { withAppLocale } from '../i18n/locale'
 import { resolveScene } from '../solver/sceneInference'
 import Views from '../timeline/Views'
 import { StockPlate } from '../scene/StockPlate'
@@ -77,6 +78,17 @@ describe('classroom playback from proved facts', () => {
     expect(hidden).toContain('>150</text>')
     expect(hidden).not.toContain('>173</text>')
     expect(renderToStaticMarkup(<StockPlate {...props}/>)).toContain('>173</text>')
+  })
+
+  it('shows exact measured progress for a single job in both interface languages', () => {
+    const source = lesson('inverse-shared-order')
+    const view = presentScene(source, resolveScene(source), false)
+    const start = view.simulation.stateAt(0)
+    const props = {lesson:view.lesson, simulation:view.simulation, schematic:true, width:500, unit:'job'}
+    const frame = {...start, stock:view.simulation.extent.div(5)}
+    expect(renderToStaticMarkup(<StockPlate {...props} frame={start}/>)).toContain('0 из 1')
+    expect(renderToStaticMarkup(<StockPlate {...props} frame={frame}/>)).toContain('>1/5 из 1</text>')
+    expect(withAppLocale('en', () => renderToStaticMarkup(<StockPlate {...props} frame={frame}/>))).toContain('>1/5 of 1</text>')
   })
 
   it('draws a proved distance only when the selected pair matches the disclosed scene', () => {

@@ -29,7 +29,7 @@ function RunPlot({rows, initial, target, amountUnit, timeUnit}: PlotProps) {
   const y = (amount: Rational) => bottom - amount.sub(scale.min).div(scale.max.sub(scale.min)).toNumber() * (bottom - top)
   return <div className="ms-graph-method">
     <div className="ms-axis-names"><span>{tr('Количество, {{0}}', 'Quantity ({{0}})', amountUnit)}{longTarget && tr(' · Цель {{0}}', ' · Target {{0}}', targetText)}</span><span>{tr('Время от начала опыта, {{0}}', 'Time since start ({{0}})', timeUnit)}</span></div>
-    <svg viewBox="0 0 400 180" role="img" aria-label={tr('Количество в независимых опытах', 'Quantity over time in independent runs')}>
+    <svg viewBox="0 0 400 180" role="img" aria-label={tr('Как меняется количество в каждом опыте', 'How the amount changes in each trial')}>
       <desc>{rows.map(row => tr('{{0}} — от {{1}} до {{2}} {{3}} за {{4}} {{5}}', '{{0}} — from {{1}} to {{2}} {{3}} in {{4}} {{5}}', row.name, exact(initial), exact(target), amountUnit, exact(row.elapsed), timeUnit)).join('. ')}</desc>
       {scale.ticks.map(tick => <g key={tick.toString()} className="ms-grid">
         <line x1={left} x2={right} y1={y(tick)} y2={y(tick)}/>
@@ -68,23 +68,23 @@ export function WorkComparisonFigure({lesson, analysis, method, replay}: {
   if (!rows.length) return null
   function runTime(row: RunRow) {
     const elapsed = exact(row.elapsed) + ' ' + timeUnit
-    const caption = tr('Окончание опыта «{{0}}»', 'Completion of “{{0}}”', row.name)
+    const caption = tr('Конец опыта «{{0}}»', 'End of the “{{0}}” trial', row.name)
     return replay ? <button type="button" className="wb-text" aria-label={tr('Показать опыт «{{0}}» на сцене · {{1}}', 'Show “{{0}}” in the scene · {{1}}', row.name, elapsed)}
       onClick={() => replay({minutes:row.minutes.toString(),workRun:row.run,caption})}>{elapsed}</button> : elapsed
   }
   return <div className="wc-proof cp-evidence-grid">
-    {method === 'table' ? <div className="ms-table-scroll"><table aria-label={tr('Сравнение опытов', 'Comparison of runs')}>
-      <thead><tr><th scope="col">{tr('Опыт', 'Run')}</th><th scope="col">{tr('Темп, {{0}}', 'Rate ({{0}})', displayUnit(sceneUnits(scene).rate, appLocale()))}</th><th scope="col">{tr('Время до цели', 'Time to target')}</th></tr></thead>
+    {method === 'table' ? <div className="ms-table-scroll"><table aria-label={tr('Сравнение опытов', 'Compare trials')}>
+      <thead><tr><th scope="col">{tr('Опыт', 'Trial')}</th><th scope="col">{tr('Темп, {{0}}', 'Rate ({{0}})', displayUnit(sceneUnits(scene).rate, appLocale()))}</th><th scope="col">{tr('Время до цели', 'Time to target')}</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.run} data-work-run={row.run}><th scope="row">{row.name}</th><td>{exact(row.rate)}</td><td>{runTime(row)}</td></tr>)}</tbody>
     </table></div> : <div><RunPlot rows={rows} initial={initial} target={target} amountUnit={amountUnit} timeUnit={timeUnit}/>
-      <ul className="wc-legend" aria-label={tr('Опыты на графике', 'Runs shown in the graph')}>{rows.map(row => <li key={row.run}>
+      <ul className="wc-legend" aria-label={tr('Опыты на графике', 'Trials on the graph')}>{rows.map(row => <li key={row.run}>
         <svg aria-hidden="true" width="32" height="12"><line x1="0" x2="32" y1="6" y2="6" stroke={colors[row.run]} strokeWidth="3" strokeDasharray={dashes[row.run]}/></svg>
         {row.name} · {runTime(row)}
       </li>)}</ul></div>}
-    <div className="cp-evidence-reading"><p>{tr('В начале каждого опыта {{0}} {{1}}. До цели нужно прибавить {{2}} {{1}}.', 'Each run starts at {{0}} {{1}}. Reaching the target requires adding {{2}} {{1}}.', exact(initial), amountUnit, exact(target.sub(initial)))}</p>
-      {method === 'graph' ? <p>{tr('Время отсчитывают от начала каждого опыта. Конец отрезка показывает, когда достигнута цель {{0}} {{1}}.', 'Time starts at zero in each run. Each line ends when the quantity reaches the target of {{0}} {{1}}.', exact(target), amountUnit)}</p>
-        : <p>{tr('Делим оставшееся количество на темп выбранного опыта и получаем его время до цели.', 'Divide the remaining quantity by the rate in the selected run to find its time to target.')}</p>}
-      {rows.length < workRuns.length && <p>{analysis.limitation?.message ?? tr('Для остальных опытов данных пока недостаточно.', 'There is insufficient information for the other runs.')}</p>}
+    <div className="cp-evidence-reading"><p>{tr('В начале каждого опыта есть {{0}} {{1}}. До цели остаётся {{2}} {{1}}.', 'Each trial starts with {{0}} {{1}}. The remaining amount is {{2}} {{1}}.', exact(initial), amountUnit, exact(target.sub(initial)))}</p>
+      {method === 'graph' ? <p>{tr('На всех отрезках отсчёт времени начинается с нуля. Правый конец показывает, когда количество достигает {{0}} {{1}}.', 'Time starts at zero for each trial. The right endpoint shows when the amount reaches {{0}} {{1}}.', exact(target), amountUnit)}</p>
+        : <p>{tr('Делим оставшееся количество на скорость, с которой оно прибавляется в этом опыте. Получаем время до цели.', 'Divide the remaining amount by the rate in that trial to find its duration.')}</p>}
+      {rows.length < workRuns.length && <p>{analysis.limitation?.message ?? tr('Для остальных опытов данных недостаточно.', 'There isn’t enough information for the other trials.')}</p>}
     </div>
   </div>
 }

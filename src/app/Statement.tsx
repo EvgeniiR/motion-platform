@@ -18,8 +18,8 @@ export function CustomQuestionPrompt({doc:source}: {doc:LessonDocument}) {
   const separateQuestion = Boolean(question.text.trim()) && !authored?.includes(question.text.trim())
   if (!authored && !separateQuestion) return null
   return <section className="wb-notebook-prompt" aria-label={tr('Задание для решения', 'Problem to solve')} tabIndex={-1}>
-    {authored && <><h2>{tr('Авторское условие', 'Authored statement')}</h2><p><InlineQuantities text={authored}/></p></>}
-    {separateQuestion && <><h2>{authored ? tr('Вопрос сцены', 'Question from the scene') : tr('Вопрос', 'Question')}</h2><p><InlineQuantities text={question.text}/></p></>}
+    {authored && <><h2>{tr('Авторское условие', 'Written statement')}</h2><p><InlineQuantities text={authored}/></p></>}
+    {separateQuestion && <><h2>{authored ? tr('Вопрос из настроек сцены', 'Question from scene settings') : tr('Вопрос', 'Question')}</h2><p><InlineQuantities text={question.text}/></p></>}
   </section>
 }
 
@@ -51,17 +51,17 @@ export function Statement({doc:source, edit, variants, projectGraph, graphProjec
         <button type="button" className="wb-icon" aria-label={tr('Редактировать условие', 'Edit statement')} onClick={edit}><Icon name="edit"/></button>
       </div>
     </div>
-    {authored && <div className="sa-origin" data-testid="statement-origin"><strong>{tr('Авторское условие', 'Authored statement')}</strong>
-      <p>{result.mode === 'linked' ? tr('Вставки обновляются из настроек. Остальной текст написан автором и может отличаться от данных сцены.', 'Linked values follow the scene settings. The surrounding text may differ from the scene.') :
-        tr('Текст не связан с настройками. Проверьте, что он соответствует данным и вопросу сцены.', 'Check that the authored text matches the scene values and question.')}</p>
-      {result.missing > 0 && <button type="button" className="wb-text" onClick={edit}>{tr('Исправить связи ({{0}})', 'Repair linked values ({{0}})', result.missing)}</button>}
+    {authored && <div className="sa-origin" data-testid="statement-origin"><strong>{tr('Авторское условие', 'Written statement')}</strong>
+      <p>{result.mode === 'linked' ? tr('Связанные величины обновляются из настроек сцены. Сверьте остальной текст с указанными там данными.', 'Linked values update with the scene settings. Check the surrounding text against those settings.') :
+        tr('Сверьте текст с данными и вопросом из настроек сцены.', 'Check the written statement against the givens and question in the scene settings.')}</p>
+      {result.missing > 0 && <button type="button" className="wb-text" onClick={edit}>{tr('Исправить связи ({{0}})', 'Fix links ({{0}})', result.missing)}</button>}
     </div>}
     <div className="wb-statement" data-testid="statement">
       {doc.statement && result.mode === 'linked' ? <p className="sa-reading">{doc.statement.nodes.map(node => {
         if (node.kind === 'text') return <InlineQuantities key={node.id} text={node.text}/>
         const part = resolveStatementReference(doc.lesson, node.reference)
         return <span key={node.id} className="sa-chip" data-reference-id={node.id} data-status={part.status}
-          title={part.status === 'missing' ? tr('Источник отсутствует', 'Source is missing') : part.status === 'unknown' ? tr('Значение не задано в условии', 'Value is unknown in the statement') : tr('Связано с настройками сцены', 'Linked to scene settings')}><InlineQuantities text={part.text}/></span>
+          title={part.status === 'missing' ? tr('Источник отсутствует', 'Source is missing') : part.status === 'unknown' ? tr('Значение в условии неизвестно', 'Value is unknown in the problem') : tr('Связано с настройками сцены', 'Linked to scene settings')}><InlineQuantities text={part.text}/></span>
       })}</p> : paragraphs.map((p,i) => <p key={i}><InlineQuantities text={p}/></p>)}
       {!graphProjected && <GivenMotionFigures lesson={doc.lesson}/>}
       {projectGraph && !graphProjected && <button type="button" className="wb-secondary" onClick={event => projectGraph(event.currentTarget)}>

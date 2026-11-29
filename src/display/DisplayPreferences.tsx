@@ -29,7 +29,7 @@ const themeChoices: ReadonlyArray<readonly [DisplayTheme, string]> = [
   ['light', tr('Светлая', 'Light')], ['dark', tr('Тёмная', 'Dark')],
 ]
 const sizeChoices: ReadonlyArray<readonly [DisplaySize, string]> = [
-  ['normal', tr('Обычный', 'Normal')], ['larger', tr('Крупнее', 'Larger')], ['large', tr('Крупный', 'Large')],
+  ['normal', tr('Обычный', 'Standard')], ['larger', tr('Увеличенный', 'Large')], ['large', tr('Крупный', 'Extra large')],
 ]
 const languages = [['ru', 'Русский'], ['en', 'English']] as const
 
@@ -51,8 +51,8 @@ export function DisplayPreferencesButton({className}: {className?: string}) {
 
   function selectLanguage(locale: AppLocale) {
     const reason = pendingEdits ? tr(
-      'Завершите редактирование поля, затем смените язык.',
-      'Finish editing the field before changing language.',
+      'Примените или отмените текущие правки, затем смените язык.',
+      'Apply or discard the current edits before switching languages.',
     ) : canReload()
     if (reason) setIssue(reason)
     else changeLocale(locale)
@@ -83,7 +83,7 @@ export function DisplayPreferencesButton({className}: {className?: string}) {
           </div>
         </fieldset>
         <fieldset>
-          <legend>{tr('Размер', 'Size')}</legend>
+          <legend>{tr('Размер текста и схем', 'Text and diagram size')}</legend>
           <div className="display-choices">
             {sizeChoices.map(([value,label]) => <label key={value}>
               <input type="radio" name={id + '-size'} checked={current.size === value} onChange={() => setDisplay({size:value})}/>
@@ -92,8 +92,8 @@ export function DisplayPreferencesButton({className}: {className?: string}) {
           </div>
         </fieldset>
         {current.temporary && <p className="display-storage-status" role="status">{tr(
-          'Настройки действуют в этой вкладке. Браузер не сохранил их на устройстве.',
-          'These settings apply to this tab. Your browser could not save them on the device.',
+          'Браузер не смог сохранить настройки. Они действуют до закрытия или перезагрузки вкладки.',
+          'The browser couldn’t save these settings. They apply until you close or reload this tab.',
         )}</p>}
       </div>
     </Dialog>}

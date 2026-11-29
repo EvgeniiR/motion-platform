@@ -141,7 +141,7 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
         <text x={7*labelScale} y={14*labelScale}>{name}</text>
         {motion && <text data-water-motion={state.waterMotion} x={7*labelScale} y={27*labelScale}
           style={{fontSize:10.5*labelScale, fontWeight:650}}>{motion.caption}</text>}
-        {motion && <title>{tr('Курс относительно воды, ход относительно берега', 'Heading through the water and motion relative to the shore')}</title>}
+        {motion && <title>{tr('Курс относительно воды и движение относительно берега', 'Heading through the water and motion relative to the shore')}</title>}
       </g>
       <rect x={hasLength ? -span-10 : -hitRadius*labelScale} y={-40*labelScale} width={hasLength ? span+20 : 2*hitRadius*labelScale} height={48*labelScale} fill="transparent"/>
     </g>
@@ -224,7 +224,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
   const gap = (!givens && !playing && !editing ? proofGap(frame,proofMoment) : undefined) ?? clearance;
   const bracketY = axis + 33*labelScale;
   const height = axis + (gap ? 61 : 34)*labelScale;
-  const gapLabel = gap && (gap === clearance ? tr('Между корпусами · ', 'Hull clearance · ') : '') + quantityReading(gap.distance, unit);
+  const gapLabel = gap && (gap === clearance ? tr('Между корпусами · ', 'Distance between hulls · ') : '') + quantityReading(gap.distance, unit);
   const labelInset = Math.min(width/2, (gapLabel?.length ?? 0)*5.8*labelScale + 6);
   const gapLabelX = gap && Math.max(labelInset,Math.min(width-labelInset,(x(gap.a)+x(gap.b))/2));
   const current = relative ? undefined : frame.current;

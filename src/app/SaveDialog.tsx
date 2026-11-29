@@ -94,7 +94,7 @@ export default function SaveDialog({
       onSaved('account');
     } catch (failure) {
       if (isAccountChange(failure)) {
-        setError(tr('Сеанс аккаунта изменился. Проверьте аккаунт перед сохранением.', 'Your account session changed. Check your account before saving.'));
+        setError(tr('Вы вошли заново или сменили аккаунт. Проверьте, в каком аккаунте сохранится версия.', 'Your sign-in changed. Check which account will receive the saved version.'));
         void cloud.checkAccount().catch(() => {});
       } else {
         setError(cloudErrorMessage(failure));
@@ -131,15 +131,15 @@ export default function SaveDialog({
           ? tr('Сохраните правки этой вкладки отдельной версией в библиотеке.', 'Save this tab’s changes as a separate version in your library.')
           : tr('Условие и решение сохранятся в библиотеке этого браузера.', 'The problem and solution will be saved in this browser’s library.'))
           : !connection ? (cloud.checking ? tr('Проверяем хранилище аккаунта…', 'Checking account storage…') : tr('Хранилище аккаунта сейчас недоступно.', 'Account storage is currently unavailable.'))
-          : paused ? tr('Возобновите доступ к аккаунту, чтобы сохранить версию.', 'Resume account access to save this version.')
-          : session ? <>{tr('Приватная версия в аккаунте', 'A private version in the account')} <strong>{session.email}</strong>.</>
-          : tr('Войдите в Math Platform, чтобы сохранить приватную версию.', 'Sign in to Math Platform to save a private version.')}
+          : paused ? tr('Откройте настройки аккаунта и возобновите доступ, чтобы сохранить версию.', 'Open your account and resume access to save this version.')
+          : session ? <>{tr('Личная версия в аккаунте', 'Private version in the account')} <strong>{session.email}</strong>.</>
+          : tr('Войдите в Math Platform, чтобы сохранить версию в аккаунте.', 'Sign in to Math Platform to save a version in your account.')}
       </p>
       {error && <p role="alert" className="wb-error">{error}</p>}
       <div className="wb-dialog-actions">
         <button type="button" className="wb-secondary" disabled={busy} onClick={onClose}>{tr('Отмена', 'Cancel')}</button>
         <button className="wb-primary" disabled={busy || (destination === 'account' && !connection)}>
-          {busy ? tr('Сохраняем…', 'Saving…') : destination === 'account' && paused ? tr('К аккаунту', 'Open account')
+          {busy ? tr('Сохраняем…', 'Saving…') : destination === 'account' && paused ? tr('Открыть аккаунт', 'Open account')
             : destination === 'account' && !session ? tr('Войти в аккаунт', 'Sign in') : tr('Сохранить версию', 'Save version')}
         </button>
       </div>

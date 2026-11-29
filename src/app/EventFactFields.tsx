@@ -20,27 +20,27 @@ export function EventFactFields({lesson, set}: {lesson: Lesson; set: (facts: Eve
     set(facts.map(fact => fact.id === next.id ? next : fact))
   }
   return <section aria-labelledby="aw-event-facts-title">
-    <h4 id="aw-event-facts-title">{tr('Данные о событиях', 'Event givens')}</h4>
+    <h4 id="aw-event-facts-title">{tr('Данные о событиях', 'Givens about events')}</h4>
     {facts.map((fact, index) => <fieldset key={fact.id} className="wb-group">
-      <legend>{index + 1}. {fact.kind === 'elapsed' ? tr('Время между событиями', 'Time between events') : tr('Путь к событию', 'Distance travelled by the event')}</legend>
+      <legend>{index + 1}. {fact.kind === 'elapsed' ? tr('Время между событиями', 'Time between events') : tr('Путь к моменту события', 'Distance traveled by the time of an event')}</legend>
       <div className="wb-fields aw-event-fields">
         {fact.kind === 'elapsed' ? <>
-          <Choice path={fact.id + '.fromStageId'} label={tr('Начальное событие', 'Starting event')} value={fact.fromStageId} options={choices}
+          <Choice path={fact.id + '.fromStageId'} label={tr('С какого события считать', 'First event')} value={fact.fromStageId} options={choices}
             set={fromStageId => replace({...fact, fromStageId})}/>
-          <Choice path={fact.id + '.toStageId'} label={tr('Конечное событие', 'Ending event')} value={fact.toStageId} options={choices}
+          <Choice path={fact.id + '.toStageId'} label={tr('До какого события считать', 'Second event')} value={fact.toStageId} options={choices}
             set={toStageId => replace({...fact, toStageId})}/>
           <ScalarField path={fact.id + '.minutes'} label={tr('Прошедшее время, мин', 'Elapsed time, min')} unit="min"
             parameters={lesson.parameters} value={fact.minutes} set={minutes => replace({...fact, minutes})}/>
         </> : <>
-          <Choice path={fact.id + '.actorId'} label={tr('Чей путь измерен', 'Participant whose distance is measured')} value={fact.actorId} options={actors}
+          <Choice path={fact.id + '.actorId'} label={tr('Чей путь известен', 'Whose distance is given')} value={fact.actorId} options={actors}
             set={actorId => replace({...fact, actorId})}/>
-          <Choice path={fact.id + '.stageId'} label={tr('Событие измерения', 'Event at measurement')} value={fact.stageId} options={choices}
+          <Choice path={fact.id + '.stageId'} label={tr('К какому событию известен путь', 'Event when the distance was measured')} value={fact.stageId} options={choices}
             set={stageId => replace({...fact, stageId})}/>
-          <ScalarField path={fact.id + '.distance'} label={tr('Пройденный путь, ', 'Distance travelled, ') + displayUnit(lesson.scene.unit)} unit={lesson.scene.unit}
+          <ScalarField path={fact.id + '.distance'} label={tr('Пройденный путь, ', 'Distance traveled, ') + displayUnit(lesson.scene.unit)} unit={lesson.scene.unit}
             parameters={lesson.parameters} value={fact.distance} set={distance => replace({...fact, distance})}/>
         </>}
       </div>
-      <button type="button" className="wb-text" onClick={() => set(facts.filter(entry => entry.id !== fact.id))}>{tr('Удалить данное о событии', 'Remove event given')}</button>
+      <button type="button" className="wb-text" onClick={() => set(facts.filter(entry => entry.id !== fact.id))}>{tr('Удалить данные об этом событии', 'Remove this event given')}</button>
     </fieldset>)}
     <div className="wb-actions">
       <button type="button" className="wb-secondary" disabled={stages.length < 2} onClick={() => {
@@ -48,8 +48,8 @@ export function EventFactFields({lesson, set}: {lesson: Lesson; set: (facts: Eve
       }}>{tr('Добавить время между событиями', 'Add time between events')}</button>
       <button type="button" className="wb-secondary" disabled={!stages.length} onClick={() => {
         if (end && raft) set([...facts, {id: newId('fact'), kind: 'distanceAtStage', stageId: end, actorId: raft.id, distance: ''}])
-      }}>{tr('Добавить путь к событию', 'Add distance travelled by an event')}</button>
+      }}>{tr('Добавить путь к событию', 'Add distance by event')}</button>
     </div>
-    {stages.length < 2 && <p className="wb-hint">{tr('Событие — начало этапа. Добавьте этапы в разделе «Участники».', 'An event is the start of a stage. Add stages in Participants.')}</p>}
+    {stages.length < 2 && <p className="wb-hint">{tr('Выберите начало нужного этапа. Новые этапы можно добавить в разделе «Участники».', 'Select a stage start. Add stages in Participants.')}</p>}
   </section>
 }

@@ -61,7 +61,7 @@ export function WorkComparisonEditor({lesson, set, initialActor, initialDestinat
   return <Dialog wide title={fresh ? tr('Новый урок', 'New lesson') : tr('Настроить сцену', 'Scene settings')} onClose={onClose}>
     <form className="wc-form" onSubmit={e => {e.preventDefault(); onApply()}}>
       <div className="wc-tabs" role="group" aria-label={tr('Сравнение опытов', 'Compare trials')}>
-        <button type="button" aria-pressed={section === 'setup'} onClick={() => setSection('setup')}>{tr('Участники и объём', 'Participants and target')}</button>
+        <button type="button" aria-pressed={section === 'setup'} onClick={() => setSection('setup')}>{tr('Участники и объём', 'Participants and amounts')}</button>
         <button type="button" aria-pressed={section === 'facts'} onClick={() => setSection('facts')}>{tr('Дано и вопрос', 'Givens and question')}</button>
         <button type="button" aria-pressed={section === 'preview'} onClick={() => setSection('preview')}>{tr('Условие', 'Statement')}</button>
       </div>
@@ -76,22 +76,22 @@ export function WorkComparisonEditor({lesson, set, initialActor, initialDestinat
           <h3>{tr('Общие условия трёх опытов', 'Setup for all three trials')}</h3>
           <p className="wb-hint">{tank ? tr('Каждый опыт начинают с одного и того же уровня воды.', 'Each trial starts at the same water level.') : tr('Каждый опыт начинают с одинаковым объёмом готовой работы.', 'Each trial starts with the same amount of work already done.')}</p>
           <div className="wb-fields">
-            <UnitField label={tr('Единица количества', 'Quantity unit')} value={scene.unit} set={unit => changeScene({unit})}/>
-            <TextField path="extent" label={(tank ? tr('Вместимость бассейна, ', 'Pool capacity, ') : tr('Размер заказа, ', 'Job size, ')) + displayUnit(scene.unit)}
+            <UnitField label={tr('Единица измерения', 'Unit of measure')} value={scene.unit} set={unit => changeScene({unit})}/>
+            <TextField path="extent" label={(tank ? tr('Вместимость бассейна, ', 'Pool capacity, ') : tr('Объём заказа, ', 'Total work, ')) + displayUnit(scene.unit)}
               value={String(scene.extent)} set={extent => set({...lesson,scene:{...scene,extent}, question:{...question,kind:'stockTarget',target:target === scene.extent ? extent : target}})}/>
             <TextField path="initialStock" label={tr('Начальное количество, ', 'Initial amount, ') + displayUnit(scene.unit)} value={String(scene.initialStock ?? '0')} set={initialStock => changeScene({initialStock})}/>
             <TextField label={tr('Целевое количество, ', 'Target amount, ') + displayUnit(scene.unit)} value={target} set={target => set({...lesson,question:{...question,kind:'stockTarget',target}})}/>
-            <Choice label={tr('В чём дать ответ', 'Time unit')} value={scene.period} options={[['hour',tr('В часах', 'In hours')],['minute',tr('В минутах', 'In minutes')]]}
+            <Choice label={tr('Единица времени в опытах', 'Time unit for trials')} value={scene.period} options={[['hour',tr('В часах', 'In hours')],['minute',tr('В минутах', 'In minutes')]]}
               set={period => changeScene({period:period as 'hour'|'minute'})}/>
           </div>
           {onBack && <button className="wb-text" type="button" onClick={onBack}>{tr('К выбору задачи', 'Back to problem selection')}</button>}
         </> : <>
-          <h3>{tr('Известные времена', 'Given times')}</h3>
+          <h3>{tr('Данные о времени', 'Given times')}</h3>
           {comp.facts.map((fact, i) => <fieldset className="wb-group" key={fact.id}><legend>{fact.kind === 'completion' ? tr('Опыт {{0}}', 'Trial {{0}}', i + 1) : tr('Разность времён {{0}}', 'Time difference {{0}}', i + 1)}</legend>
             <div className="wc-fact-fields">
               {fact.kind === 'completion'
-                ? <Choice label={tr('Кто участвует', 'Who is taking part')} value={fact.run} options={chooseRun} set={run => replace({...fact,run:run as WorkRun})}/>
-                : <Choice label={tr('Чей отдельный опыт длится дольше', 'Longer solo trial')} value={fact.longer} options={chooseRun.slice(0,2)} set={longer => replace({...fact,longer:longer as 'first'|'second'})}/>}
+                ? <Choice label={tr('Кто участвует', 'Who takes part')} value={fact.run} options={chooseRun} set={run => replace({...fact,run:run as WorkRun})}/>
+                : <Choice label={tr('Чей опыт в одиночку длится дольше', 'Whose solo trial takes longer')} value={fact.longer} options={chooseRun.slice(0,2)} set={longer => replace({...fact,longer:longer as 'first'|'second'})}/>}
               <TextField path={fact.id + '.value'} label={fact.kind === 'completion' ? tr('Время до цели', 'Time to reach the target') : tr('На сколько дольше', 'How much longer')} value={fact.value} set={value => replace({...fact,value})}/>
               <Choice label={tr('Единица времени', 'Time unit')} value={fact.unit} options={[['min',tr('Минуты', 'Minutes')],['h',tr('Часы', 'Hours')]]} set={unit => replace({...fact,unit:unit as 'min'|'h'})}/>
             </div>
@@ -99,7 +99,7 @@ export function WorkComparisonEditor({lesson, set, initialActor, initialDestinat
           </fieldset>)}
           <div className="wb-actions"><button type="button" className="wb-secondary" onClick={() => add('completion')}>{tr('Добавить время опыта', 'Add trial time')}</button>
             <button type="button" className="wb-secondary" onClick={() => add('difference')}>{tr('Добавить разность времён', 'Add time difference')}</button></div>
-          <h3>{tr('Вопрос', 'Question')}</h3><Choice path="question.kind" label={tr('Время какого опыта найти', 'Trial to find the time for')} value={comp.questionRun} options={chooseRun}
+          <h3>{tr('Вопрос', 'Question')}</h3><Choice path="question.kind" label={tr('Для какого опыта найти время', 'Which trial to time')} value={comp.questionRun} options={chooseRun}
             set={run => set({...lesson,workComparison:{...comp,questionRun:run as WorkRun}})}/>
           {question.kind === 'stockTarget' && <Choice label={tr('Единица ответа', 'Answer unit')} value={stockAnswerUnit(lesson)}
             options={[['min',tr('Минуты', 'Minutes')],['h',tr('Часы', 'Hours')]]}

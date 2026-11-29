@@ -40,7 +40,7 @@ export const rateLabel: Record<Lesson['scene']['environment'], string> = {
   get lake() { return this.river },
   get ring() { return tr('скорость на трассе', 'track speed') },
   get clock() { return tr('скорость вращения', 'rotation rate') },
-  get work() { return tr('темп работы', 'work rate') },
+  get work() { return tr('производительность', 'work rate') },
   get tank() { return tr('расход', 'flow rate') },
 }
 
@@ -103,16 +103,16 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
     uses.push({section, path, label, actor, direct})
   }
   add(scene.extent, 'Сцена', 'extent', extentName(scene))
-  add(scene.repeatRoute?.returnMinutes, 'Сцена', 'repeatRoute.returnMinutes', tr('Длительность обратного хода', 'Return duration'))
+  add(scene.repeatRoute?.returnMinutes, 'Сцена', 'repeatRoute.returnMinutes', tr('Время на обратный путь', 'Time for the return leg'))
   add(scene.current, 'Сцена', 'current', tr('Скорость течения', 'Current speed'))
-  if (!scene.independentStocks) add(scene.initialStock, 'Сцена', 'initialStock', tr('Исходное количество', 'Starting amount'))
+  if (!scene.independentStocks) add(scene.initialStock, 'Сцена', 'initialStock', tr('Начальное количество', 'Starting amount'))
   for (const mark of scene.landmarks) add(mark.at, 'Отметки', mark.id + '.at', tr('Отметка «{{0}}» · координата', 'Landmark “{{0}}” · coordinate', mark.label))
   for (const actor of scene.actors) {
     function field(value: Scalar | undefined, path: string, label: string) {
       add(value, 'Участники', path, actor.name + ' · ' + label, actor.id)
     }
     field(actor.initial, actor.id + '.initial', tr('начальное положение', 'starting position'))
-    field(actor.current, actor.id + '.current', tr('течение опыта', 'trial current'))
+    field(actor.current, actor.id + '.current', tr('скорость течения в этом опыте', 'current speed in this trial'))
     field(actor.length, actor.id + '.length', tr('длина', 'length'))
     actor.stages.forEach(({id, rate, start}, i) => {
       const stage = actor.stages.length > 1 ? tr('этап {{0}} · ', 'stage {{0}} · ', i + 1) : ''
@@ -128,7 +128,7 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
     add(relation.right, 'Равенства', relation.id + '.right', label + tr('правая часть', 'right side'))
   })
   lesson.eventFacts?.forEach((fact, index) => {
-    const label = tr('Данное о событии {{0}} · ', 'Event fact {{0}} · ', index + 1)
+    const label = tr('Данные о событии {{0}} · ', 'Event given {{0}} · ', index + 1)
     if (fact.kind === 'elapsed') add(fact.minutes, 'Равенства', fact.id + '.minutes', label + tr('время', 'time'))
     else add(fact.distance, 'Равенства', fact.id + '.distance', label + tr('путь', 'distance traveled'))
   })
@@ -139,7 +139,7 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
     if ('toMinutes' in question) add(question.toMinutes, 'Вопрос', 'question.toMinutes', tr('Вопрос · конец промежутка', 'Question · interval end'))
   }
   if ('minutes' in question) add(question.minutes, 'Вопрос', 'question.minutes', tr('Вопрос · момент времени', 'Question · time'))
-  if (question.kind === 'stockTarget') add(question.target, 'Вопрос', 'question.target', tr('Вопрос · целевое количество', 'Question · target amount'))
+  if (question.kind === 'stockTarget') add(question.target, 'Вопрос', 'question.target', tr('Вопрос · нужное количество', 'Question · target amount'))
   if ('afterMinutes' in question)
     add(question.afterMinutes, 'Вопрос', 'question.afterMinutes', tr('Вопрос · начало отсчёта', 'Question · start of measurement'))
   if (question.kind === 'firstCoincidence')

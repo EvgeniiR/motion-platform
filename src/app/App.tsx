@@ -631,7 +631,7 @@ export default function App() {
           commitLesson(lesson)
           notify(message ?? tr('Положение отметки изменено', 'Landmark position updated'))
         }} notify={notify}/>
-      <footer className="wb-footer"><span><Icon name={saved ? 'check' : 'file'} size={15}/>{saved ? (activeWorkspace ? tr('Локальный черновик аккаунта', 'Local account draft') : tr('Черновик сохранён на устройстве', 'Draft saved on this device')) : tr('Локальный урок', 'Local lesson')}</span>
+      <footer className="wb-footer"><span><Icon name={saved ? 'check' : 'file'} size={15}/>{saved ? (activeWorkspace ? tr('Черновик аккаунта на этом устройстве', 'Account draft on this device') : tr('Черновик сохранён на устройстве', 'Draft saved on this device')) : tr('Урок на устройстве', 'Lesson on this device')}</span>
         {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify(tr('Изменение сцены отменено', 'Scene change undone')) }}><Icon name="undo" size={15}/>{tr('Отменить изменение сцены', 'Undo scene change')}</button>}
       </footer>
     </main>
@@ -675,7 +675,7 @@ export default function App() {
         if (activeWorkspace) latestNamedCopy.current = { document: doc, workspace: activeWorkspace }
         else if (conflict) markConflictCopy(doc, destination)
         setModal(undefined)
-        notify(destination === 'account' ? tr('Версия сохранена в аккаунте', 'Version saved to your account') : tr('Версия добавлена в библиотеку на устройстве', 'Version added to the library on this device'))
+        notify(destination === 'account' ? tr('Версия сохранена в аккаунте', 'Version saved to your account') : tr('Версия сохранена на устройстве', 'Version saved on this device'))
       }}/>}
     {modal?.kind === 'variants' && <ClassVariantsDialog doc={doc} onClose={closeVariants}
       onEditSource={() => setModal({kind:'settings',fromVariants:true})}

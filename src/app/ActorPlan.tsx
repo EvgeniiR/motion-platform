@@ -13,10 +13,10 @@ import { Icon } from './ui'
 
 function triggerNames(): Record<Trigger['kind'], string> {
   return {
-    afterPrevious: tr('По длительности предыдущего этапа', 'After the previous stage has run for a set time'),
-    time: tr('В заданный момент', 'At a specified time'),
-    reaches: tr('При достижении отметки', 'When a landmark is reached'),
-    distance: tr('После пройденного пути', 'After travelling a set distance'),
+    afterPrevious: tr('Через указанное время после начала предыдущего этапа', 'A set time after the previous stage starts'),
+    time: tr('В заданный момент', 'At a set time'),
+    reaches: tr('При достижении отметки', 'When a participant reaches a landmark'),
+    distance: tr('Когда участник пройдёт заданный путь', 'When a participant has traveled a set distance'),
   }
 }
 export function createActor(env: Environment, index: number): Actor {
@@ -28,7 +28,7 @@ export function createActor(env: Environment, index: number): Actor {
 
 export function participantHeading(env: Environment) {
   if (env === 'tank') return tr('Трубы и расход', 'Pipes and flow')
-  if (env === 'work') return tr('Исполнители и работа', 'Workers and work rates')
+  if (env === 'work') return tr('Участники и производительность', 'Workers and work rates')
   if (env === 'clock') return tr('Движение стрелок', 'Clock hand motion')
   return tr('Участники и движение', 'Participants and motion')
 }
@@ -52,14 +52,14 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
   const units = sceneUnits(scene)
   const rateName = env === 'tank' ? tr('Расход: + приток, − слив', 'Flow rate (+ inflow, − outflow)')
     : stock ? tr('Производительность', 'Work rate')
-    : water ? tr('Скорость относительно воды', 'Speed through the water')
+    : water ? tr('Скорость относительно воды', 'Velocity relative to the water')
     : tr('Скорость со знаком', 'Signed velocity')
   const pauseAction = env === 'tank' ? tr('Закрыть трубу', 'Close pipe')
     : env === 'work' ? tr('Прервать работу', 'Pause work')
     : water ? tr('Причалить к берегу', 'Moor at the bank')
     : tr('Добавить остановку', 'Add stop')
   const changeAction = env === 'tank' ? tr('Изменить расход', 'Change flow rate')
-    : env === 'work' ? tr('Изменить темп', 'Change work rate') : tr('Изменить скорость', 'Change speed')
+    : env === 'work' ? tr('Изменить производительность', 'Change work rate') : tr('Изменить скорость', 'Change speed')
   const addAction = env === 'tank' ? tr('Добавить трубу', 'Add pipe')
     : env === 'work' ? tr('Добавить исполнителя', 'Add worker') : tr('Добавить участника', 'Add participant')
   const choices = scene.actors.map(a => [a.id, a.name] as const)
@@ -91,7 +91,7 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
     </div> : actor && scalar(actor.id + '.initial', initialLabel, actor.initial, units.quantity, v => edit(a => { a.initial = v }))
   return <div className="aw-actor-plan">
     <div className="aw-participants">
-      {choices.length > 1 && <Choice label={tr('Выбранный участник', 'Selected participant')} value={actor?.id ?? ''} options={choices} set={select}/>}
+      {choices.length > 1 && <Choice label={tr('Участник', 'Participant')} value={actor?.id ?? ''} options={choices} set={select}/>}
       <button type="button" className="wb-secondary" onClick={add}><Icon name="plus"/>{addAction}</button>
     </div>
     {actor && <div key={actor.id}>
@@ -100,16 +100,17 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
         {!stock && position}
         {env === 'river' && <label><input type="checkbox" checked={actor.current !== undefined}
           onChange={event => edit(a => { if (event.target.checked) { a.current = scene.current ?? '0'; delete a.trialId } else delete a.current })}/>{tr('Отдельный опыт со своим течением', 'Separate trial with its own current')}</label>}
-        {env === 'river' && actor.current !== undefined && scalar(actor.id + '.current', tr('Течение опыта, {{0}}', 'Trial current, {{0}}', displayUnit(units.rate)),
+        {env === 'river' && actor.current !== undefined && scalar(actor.id + '.current', tr('Скорость течения в этом опыте, {{0}}', 'Current speed in this trial, {{0}}', displayUnit(units.rate)),
           actor.current, units.rate, v => edit(a => { a.current = v }))}
-        {(actor.glyph === 'train' || actor.length !== undefined) && scalar(actor.id + '.length', tr('Длина участника, {{0}}', 'Participant length, {{0}}', quantityUnit), actor.length ?? '0', units.quantity, v => edit(a => { a.length = v }))}
+        {(actor.glyph === 'train' || actor.length !== undefined) && scalar(actor.id + '.length', actor.glyph === 'train' ? tr('Длина поезда, {{0}}', 'Train length, {{0}}', quantityUnit)
+          : tr('Длина участника, {{0}}', 'Participant length, {{0}}', quantityUnit), actor.length ?? '0', units.quantity, v => edit(a => { a.length = v }))}
       </div>
       {actor.stages.map((s,i) => <StageFields key={s.id} {...{s, i, actor, draft, edit, rateName, changeAction, addTimedStop, editGraph}}/>)}
       <div className="wb-actions"><button type="button" className="wb-secondary" onClick={() => addStage(false)}><Icon name="plus"/>{changeAction}</button>
         <button type="button" className="wb-secondary" onClick={() => addStage(true)}>{pauseAction}</button>
         {actor.stages.length > 0 && <button type="button" className="wb-secondary" onClick={() => addTimedStop(actor.stages.length - 1)}>{stock ? tr('Перерыв на время', 'Timed break') : tr('Остановка на время', 'Timed stop')}</button>}
       </div>
-      <details className="aw-details"><summary>{stock ? tr('Другие настройки', 'More settings') : tr('Оформление и удаление', 'Appearance and removal')}</summary>
+      <details className="aw-details"><summary>{tr('Другие настройки', 'More settings')}</summary>
         <div className="wb-fields">
           {isLinearRoute(env) && actor.current === undefined && <ParticipantTrialField {...{draft, actor, edit}}/>}
           <Choice label={tr('Значок', 'Icon')} value={vesselStyle(actor) ?? actor.glyph}
@@ -137,7 +138,7 @@ function ParticipantTrialField({draft, actor, edit}: {
     : [[member.trialId, displayTrialName(draft, member) ?? member.trialId] as const])
   const hasNamedPeers = draft.scene.actors.some(peer => peer.id !== actor.id && peer.trialId !== undefined)
   const caption = trials.find(([id]) => id === actor.trialId)?.[1]
-  const label = tr('Заезд или опыт участника', 'Participant trial')
+  const label = tr('Название заезда или опыта', 'Run or trial name')
 
   function assignTrial(name: string) {
     edit(a => {
@@ -155,8 +156,8 @@ function ParticipantTrialField({draft, actor, edit}: {
           assignTrial(name)
         }}
         onBlur={() => setTypedName(undefined)}/>
-      <small>{tr('Участники одного заезда могут встретиться. Чтобы вернуться в общий заезд, очистите название.',
-        'Participants in the same trial can meet. Clear the name to use the shared trial.')}</small>
+      <small>{tr('Дайте участникам одинаковое название заезда или опыта, чтобы они могли встретиться. Пустое поле оставляет участника в общем заезде.',
+        'Use the same run or trial name for participants who can meet. Leave the field blank to use the shared run.')}</small>
     </Field>
     {hasNamedPeers && <Choice label={tr('Существующий заезд', 'Existing trial')}
       value={actor.trialId ?? ''} options={trials} set={assignTrial}/>}
@@ -178,20 +179,20 @@ function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimed
   const fromStart = start.kind === 'time' && start.minutes === '0'
   const [hideTime] = useState(fromStart)
   const [hideRate] = useState(i > 0 && s.rate === '0')
-  const label = s.rate === '0' ? (env === 'tank' ? tr('Закрытие трубы', 'Pipe closure') : env === 'work' ? tr('Перерыв', 'Break') : water && !s.docked ? tr('Дрейф', 'Drift') : tr('Остановка', 'Stop')) :
+  const label = s.rate === '0' ? (env === 'tank' ? tr('Труба закрыта', 'Pipe closed') : env === 'work' ? tr('Перерыв', 'Break') : water && !s.docked ? tr('Дрейф', 'Drift') : tr('Остановка', 'Stop')) :
     i === 0 ? (env === 'tank' ? tr('Подача или слив воды', 'Inflow or outflow') : env === 'work' ? tr('Начало работы', 'Start of work') : tr('Начало движения', 'Start of motion')) : changeAction
   if (s.graph && start.kind === 'time' && typeof start.minutes === 'string') {
     const graph = s.graph
     const source = () => editGraph({actorId:actor.id,stageId:s.id,quantity:graph.quantity})
     return <fieldset className="aw-stage"><legend>{tr('Этап {{0}} · Участок ломаной', 'Stage {{0}} · Graph segment', i + 1)}</legend>
       <div data-field={s.id+'.start'}><span data-field={s.id+'.minutes'}>{tr('{{0}}–{{1}} мин', '{{0}}–{{1}} min', start.minutes, graph.endMinutes)}</span>
-        <p>{graph.quantity === 'position' ? tr('Координата', 'Position') : tr('Путь', 'Distance travelled')}: {graph.from} → {graph.to} {displayUnit(units.quantity)}</p></div>
+        <p>{graph.quantity === 'position' ? tr('Координата', 'Position') : tr('Путь', 'Distance traveled')}: {graph.from} → {graph.to} {displayUnit(units.quantity)}</p></div>
       <div className="wb-actions" data-field={s.id+'.rate'}><button type="button" className="wb-secondary" onClick={source}>{tr('Изменить вершины', 'Edit vertices')}</button>
-        <button type="button" className="wb-text" onClick={() => edit(a => {delete a.stages[i].graph})}>{tr('Задать скоростью', 'Set by speed')}</button></div>
+        <button type="button" className="wb-text" onClick={() => edit(a => {delete a.stages[i].graph})}>{tr('Задать скорость', 'Set velocity directly')}</button></div>
     </fieldset>
   }
   function changeTrigger(value: Trigger) { edit(a => { a.stages[i].start = value }) }
-  const trigger = <Choice path={s.id + '.start'} label={tr('Начало этапа', 'Stage start')} value={start.kind} options={Object.entries(triggerNames()).filter(([kind]) => i > 0 || kind !== 'afterPrevious')} set={v => {
+  const trigger = <Choice path={s.id + '.start'} label={tr('Когда начинается этап', 'When the stage starts')} value={start.kind} options={Object.entries(triggerNames()).filter(([kind]) => i > 0 || kind !== 'afterPrevious')} set={v => {
     if (v === 'time') changeTrigger({kind:'time', minutes:'0'})
     else if (v === 'afterPrevious') changeTrigger({kind:'afterPrevious', minutes:'5'})
     else if (v === 'distance') changeTrigger({kind:'distance', actorId:actor.id, distance:'1'})
@@ -204,16 +205,16 @@ function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimed
       {trigger}
       <div className="wb-fields">
         {start.kind === 'afterPrevious' && scalar(s.id + '.minutes', elapsedLabel(actor.stages[i-1], env), start.minutes, units.time, v => changeTrigger({...start, minutes:v}))}
-        {start.kind !== 'afterPrevious' && <Choice path={s.id + '.actorId'} label={tr('Чьё движение отслеживать', 'Participant to track')} value={start.actorId} options={choices} set={v => changeTrigger({...start, actorId:v})}/>}
+        {start.kind !== 'afterPrevious' && <Choice path={s.id + '.actorId'} label={tr('Чьё движение задаёт начало этапа', 'Whose motion starts the stage')} value={start.actorId} options={choices} set={v => changeTrigger({...start, actorId:v})}/>}
         {start.kind === 'reaches' && <Choice path={s.id + '.markId'} label={tr('Отметка', 'Landmark')} value={start.markId} options={scene.landmarks.map(m => [m.id, m.label])} set={markId => changeTrigger({...start, markId})}/>}
-        {start.kind === 'distance' && scalar(s.id + '.distance', tr('Пройденный путь', 'Distance travelled'), start.distance, units.quantity, v => changeTrigger({...start, distance:v}))}
+        {start.kind === 'distance' && scalar(s.id + '.distance', tr('Пройденный путь', 'Distance traveled'), start.distance, units.quantity, v => changeTrigger({...start, distance:v}))}
       </div>
     </div>}
     <div className="wb-fields">
       {start.kind === 'time' && !hideTime && minute}
       {!hideRate && rate}
     </div>
-    <details className="aw-stage-details"><summary>{fromStart ? tr('С начала отсчёта · изменить', 'From time zero · edit') : tr('Правило этапа', 'Stage rule')}</summary>
+    <details className="aw-stage-details"><summary>{fromStart ? tr('Настройки этапа · начало при t = 0', 'Stage settings · starts at t = 0') : tr('Настройки этапа', 'Stage settings')}</summary>
       <div className="wb-fields">
         {start.kind === 'time' && trigger}
         {hideTime && minute}

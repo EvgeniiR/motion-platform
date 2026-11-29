@@ -46,15 +46,15 @@ export function CaseSceneControls({selected, choices, select, close, source, rep
   const completions = useMemo(() => completionMoments(source,selected), [source,selected])
   const sameAmount = completions.every(cue => cue.amount === completions[0].amount)
   return <div className="cp-case-toolbar">
-    <label>{tr('Проверка варианта', 'Check a case')}
-      <select data-case-picker aria-label={tr('Вариант на сцене', 'Case shown in the scene')} value={selected.index} onChange={event => {
+    <label>{tr('Проверка варианта', 'Check a possible answer')}
+      <select data-case-picker aria-label={tr('Какой вариант показать', 'Answer to show in the scene')} value={selected.index} onChange={event => {
         const option = choices.find(item => item.index === Number(event.target.value))
         if (option) select(option.evidence)
       }}>{choices.map(option => <option key={option.index} value={option.index}>{option.evidence.label}</option>)}</select>
     </label>
     <button type="button" className="wb-text" onClick={close}>{tr('К условию', 'Back to problem')}</button>
     {completions.length > 0 && <div className="cp-case-times" role="group" aria-label={tr('Показать готовую партию на сцене', 'Show the completed batch in the scene')}>
-      <span>{sameAmount ? tr('Время на {{0}}', 'Time to finish {{0}}', completions[0].amount) : tr('Время на партию', 'Batch completion time')}</span>
+      <span>{sameAmount ? tr('Время на {{0}}', 'Time to finish {{0}}', completions[0].amount) : tr('Время на всю партию', 'Time to finish the batch')}</span>
       {completions.map(cue => <button key={cue.key} type="button" className="cp-replay" onClick={() => replay({minutes:cue.time.toString(),caption:cue.label + ' · ' + cue.amount})}>
         {cue.label}{!sameAmount && ' · ' + cue.amount}
       </button>)}

@@ -50,7 +50,7 @@ export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
 export type Automatic = ReturnType<typeof useAutomaticSolution>
 
 export function AuthoredTextNotice() {
-  return <p className="wb-proof-notice">{tr('Расчёт использует величины и вопрос из настроек сцены. Авторский текст хранится отдельно.', 'This solution uses the values and question from the scene settings. The authored statement is kept separately.')}</p>
+  return <p className="wb-proof-notice">{tr('Разбор опирается на величины и вопрос из настроек сцены. Сверьте их с авторским условием.', 'The worked solution uses the quantities and question from the scene settings. Check them against the written problem statement.')}</p>
 }
 
 export function Notebook({lesson, notes, update, currentTime, seek, openObservation, events, custom, automatic, openProof, reading, run, presentation, onPresentationChange, loadComparison}: {

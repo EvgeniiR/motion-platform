@@ -64,7 +64,7 @@ export function ClockAngleControl({ enabled, set, sweep, names, playing }: {
     </button>
     {enabled && degrees && <div className="mp-angle-reading" data-testid="clock-angle" data-degrees={exact}>
       <span>{names || tr('Меньший угол', 'Smaller angle')}</span>
-      {playing ? <strong className="mp-live-angle">{display}°</strong> : long ? <details><summary>{display}°</summary><span>{tr('Точно', 'Exactly')} {exact}°</span></details> :
+      {playing ? <strong className="mp-live-angle">{display}°</strong> : long ? <details><summary>{display}°</summary><span>{tr('Точное значение', 'Exact value')} {exact}°</span></details> :
         <strong>{display?.startsWith('≈') ? exact : display}°</strong>}
     </div>}
   </div>

@@ -8,7 +8,7 @@ import { ParameterTargetField } from './RelationFields'
 function questionNames(environment: Lesson['scene']['environment']): Record<Question['kind'], string> {
   return {
     graphSpeed:tr('Скорость на участке ломаной', 'Speed on a graph segment'),
-    trainPassage: tr('Полный проход поезда', 'Time for the whole train to pass'),
+    trainPassage: tr('Время прохождения поезда целиком', 'Time for the whole train to pass'),
     arrival: tr('Прибытие или возвращение к отметке', 'Arrival at or return to a landmark'),
     distance: tr('Пройденный путь к заданному моменту', 'Distance travelled by a given time'),
     averageSpeed:tr('Средняя скорость на маршруте', 'Average speed along the route'),
@@ -19,7 +19,7 @@ function questionNames(environment: Lesson['scene']['environment']): Record<Ques
     stockTarget: environment === 'tank'
       ? tr('Время до нужного объёма', 'Time to reach the target volume')
       : tr('Время на заданную работу', 'Time to complete a given amount of work'),
-    firstCoincidence: tr('Момент встречи или заданного взаимного положения', 'Time when participants meet or reach a given relative position'),
+    firstCoincidence: tr('Время встречи или достижения заданного расстояния', 'Time of meeting or reaching a given separation'),
     custom: tr('Свой вопрос', 'Custom question'),
   }
 }
@@ -112,11 +112,10 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
   }
   const routePair = linear && (q.kind === 'firstCoincidence' || q.kind === 'separation')
   const names = questionNames(draft.scene.environment)
-  if (linear) names.firstCoincidence = tr('Момент встречи или заданного расстояния', 'Time when participants meet or reach a given separation')
   return <div className="wb-fields aw-question-fields">
     <Choice path="question.kind" label={tr('Что найти', 'What to find')} value={q.kind} set={defaultQuestion}
       options={Object.entries(names).filter(([kind]) => available(kind))}/>
-    {separateTrials && <p className="wb-hint">{tr('Вопросы о встрече и расстоянии между участниками доступны для участников одного опыта.', 'Meeting and separation questions use participants in the same trial.')}</p>}
+    {separateTrials && <p className="wb-hint">{tr('Для вопроса о встрече или расстоянии выберите участников одного заезда или опыта.', 'For a meeting or separation question, choose participants in the same run or trial.')}</p>}
     {q.kind === 'graphSpeed' && <Choice path="question.stageId" label={tr('Участок ломаной', 'Graph segment')} value={q.stageId}
       options={graphStages.map(s => [s.stageId,s.label])} set={stageId => {
         const chosen = graphStages.find(s => s.stageId === stageId)
@@ -130,12 +129,12 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
         set={actorId => set({kind:q.kind, actorId, fromMinutes:q.fromMinutes, toMinutes:'toMinutes' in q ? q.toMinutes : draft.scene.duration})}/>
       <ScalarField path="question.fromMinutes" label={tr('Начало промежутка, мин', 'Start of interval, min')} unit="мин" value={q.fromMinutes} parameters={draft.parameters}
         set={fromMinutes => set({...q, fromMinutes})}/>
-      <Choice path="question.toStageId" label={tr('Считать до', 'End at')} value={'toStageId' in q ? q.toStageId : ''}
-        options={[['', tr('Заданного момента', 'Specified time')], ...(draft.scene.actors.find(a => a.id === q.actorId)?.stages ?? [])
+      <Choice path="question.toStageId" label={tr('До какого момента считать', 'End of the interval')} value={'toStageId' in q ? q.toStageId : ''}
+        options={[['', tr('Заданное время', 'A set time')], ...(draft.scene.actors.find(a => a.id === q.actorId)?.stages ?? [])
           .map((stage, i): [string, string] => {
             const {start} = stage
             const mark = start.kind === 'reaches' ? marks.find(m => m.id === start.markId) : undefined
-            return [stage.id, tr('Начала этапа {{0}}', 'Start of stage {{0}}', i + 1) + (mark ? ' · ' + mark.label : '')]
+            return [stage.id, tr('Начало этапа {{0}}', 'Start of stage {{0}}', i + 1) + (mark ? ' · ' + mark.label : '')]
           })]}
         set={stageId => set({kind:q.kind, actorId:q.actorId, fromMinutes:q.fromMinutes,
           ...(stageId ? {toStageId:stageId} : {toMinutes:draft.scene.duration})})}/>
@@ -148,7 +147,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
           ordinal:undefined, afterMinutes:'0', markId:draft.scene.repeatRoute!.stopMarkId} : {...q,answerQuantity:undefined})}/>}
       <div>
         <Choice path="question.markId" label={tr('Отметка прибытия', 'Arrival landmark')} value={q.markId} options={q.answerQuantity ? markChoices.filter(([id]) => id === draft.scene.repeatRoute?.stopMarkId) : markChoices} set={markId => set({...q, markId})}/>
-        <small>{marks.length ? tr('Если участник начинает здесь, считайте возвращения.', 'If the participant starts here, count returns.') : tr('Добавьте отметку в разделе «Отметки».', 'Add a landmark in Landmarks.')}</small>
+        <small>{marks.length ? tr('Если участник стартует с этой отметки, учитываются только возвращения.', 'If the participant starts at this landmark, count each return.') : tr('Добавьте отметку в разделе «Отметки».', 'Add a landmark in Landmarks.')}</small>
       </div>
     </>}
     {(q.kind === 'position' || q.kind === 'distance' || q.kind === 'separation') &&
@@ -180,8 +179,8 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
         set={secondId => set({...q, secondId, firstId: routePair && secondId === q.firstId ? q.secondId : q.firstId})}/>
       {routePair && actors.length < 2 && <p className="wb-hint">{actors.length === 1 ? tr('Добавьте ещё одного участника.', 'Add one more participant.') : tr('Добавьте двух участников.', 'Add two participants.')}</p>}
     </>}
-    {q.kind === 'catch' && linear && <Choice path="question.answerQuantity" label={tr('Ответ о встрече', 'Meeting answer')}
-      value={q.answerQuantity ?? 'timeAndPosition'} options={[['timeAndPosition',tr('Время и координату', 'Time and position')],['position',tr('Координату встречи', 'Meeting position')]]}
+    {q.kind === 'catch' && linear && <Choice path="question.answerQuantity" label={tr('Что найти при встрече', 'What to find at the meeting')}
+      value={q.answerQuantity ?? 'timeAndPosition'} options={[['timeAndPosition',tr('Время и координату', 'Meeting time and position')],['position',tr('Координату встречи', 'Meeting position')]]}
       set={v => set(v === 'position' ? {...q,answerQuantity:'position'} :
         {kind:q.kind,firstId:q.firstId,secondId:q.secondId,afterStageId:q.afterStageId})}/>}
     {q.kind === 'catch' && <Choice path="question.afterStageId" label={tr('После начала этапа', 'After stage starts')} value={q.afterStageId} options={draft.scene.actors.filter(actor => sharedWith(q.firstId, actor.id)).flatMap(a => a.stages.map((s,i): [string,string] => [s.id,tr('{{0}} · этап {{1}}', '{{0}} · stage {{1}}', a.name, i + 1)]))} set={v => set({...q,afterStageId:v})}/>}
@@ -189,14 +188,14 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
       {q.kind === 'firstCoincidence' && (linear || cyclic) && <div>
         <ScalarField path="question.separation" unit={draft.scene.unit} label={separationLabel + ', ' + quantityUnit}
           value={q.separation ?? '0'} parameters={draft.parameters} set={separation => set({...q, separation})}/>
-        <small>{cyclic ? tr('0 означает совпадение. Наибольшее значение — половина оборота.', 'Use 0 for coincidence. The maximum is half a revolution.') : tr('0 означает встречу.', 'Use 0 for a meeting.')}</small>
+        <small>{cyclic ? tr('Для встречи укажите 0. Максимум — половина полного круга.', 'Use 0 for a meeting. The maximum is half a circle.') : tr('0 означает встречу.', 'Use 0 for a meeting.')}</small>
       </div>}
       <Field path="question.ordinal" label={tr('Номер события', 'Event number')}><input key={q.kind} data-transient type="number" min="1" max={Number.MAX_SAFE_INTEGER} step="1" required
         defaultValue={q.ordinal ?? 1} onChange={e => {
           const ordinal = e.currentTarget.valueAsNumber
           if (Number.isSafeInteger(ordinal) && ordinal > 0) set({...q, ordinal})
         }}/></Field>
-      <ScalarField path="question.afterMinutes" unit={'мин'} label={tr('Искать строго после момента, мин', 'Search strictly after this time, min')} value={q.afterMinutes} parameters={draft.parameters} set={v => set({...q,afterMinutes:v})}/>
+      <ScalarField path="question.afterMinutes" unit={'мин'} label={tr('Искать события после этого момента, мин', 'Look for events strictly after this time, min')} value={q.afterMinutes} parameters={draft.parameters} set={v => set({...q,afterMinutes:v})}/>
     </>}
   </div>
 }
