@@ -80,7 +80,7 @@ function tankStory(ctx:StoryContext): StatementStory | undefined {
       if (!time || !rate || time.cmp(0) < 0 || (i === 1 && rate.cmp(0) !== 0) || (i === 0 && rate.cmp(0) === 0)) return
       const magnitude = ctx.stageRate(actor,stage,true)
       const flow = rate.cmp(0) > 0 ? localPhrase('{{0}} наполняет бак со скоростью {{1}}', '{{0}} supplies water at {{1}}',name,magnitude)
-        : localPhrase('{{0}} отводит воду со скоростью {{1}}','{{0}} drains water at {{1}}',name,magnitude)
+        : localPhrase('{{0}} отводит воду со скоростью {{1}}','{{0}} carries water away at {{1}}',name,magnitude)
       if (time.cmp(0) === 0) operating.push(line(flow))
       else {
         const when = ctx.amount(stage.start.minutes,'min')
