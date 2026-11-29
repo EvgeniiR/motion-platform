@@ -146,7 +146,10 @@ The answer key can supply an illustration value for a hidden parameter. The solv
 answer from the disclosed premises. Catalog tests compare that result in its requested unit and
 repeat the proof with different illustration values. The built-in document composer binds the
 story to the same editable parameters, native comparison facts and current question used by the
-sandbox. The library, direct handout and personal copy use the same document.
+sandbox. Individual multi-stage problems implement the same contract through `AuthoredCase`:
+each supplies its editable lesson, bound statement template, topics, expected answer and verified
+publisher IDs. The catalog reads those IDs to build the related links in both directions.
+The library, direct handout and personal copy use the same document.
 
 The external bank contains links and source descriptions. Each entry records its publisher and
 exam level. A verified match can point to a practice scene with its own data. The source material

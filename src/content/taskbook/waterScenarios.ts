@@ -18,9 +18,9 @@ const seasons: AuthoredCase = {
     for (const parameter of b.parameters) {
       parameter.domain = {min:parameter.id === 'drop' ? '0' : '1', minExclusive:true}
     }
-    const own = b.unknown('ownSpeed', 'Собственная скорость катера', 20, speed)
-    const spring = b.unknown('springCurrent', 'Скорость течения весной', 5, speed)
-    const summer = b.unknown('summerCurrent', 'Скорость течения летом', 2, speed)
+    const own = b.unknown('ownSpeed', 'Собственная скорость катера', 18, speed)
+    const spring = b.unknown('springCurrent', 'Скорость течения весной', 6, speed)
+    const summer = b.unknown('summerCurrent', 'Скорость течения летом', 3, speed)
     b.eq(sub(spring, summer), drop, speed)
     function run(id: string, label: string, flow: Scalar, ratio: Scalar) {
       b.eq(add(own, flow), mul(ratio, sub(own, flow)), speed)
@@ -48,10 +48,10 @@ const cargo: AuthoredCase = {
     const elapsed = b.given('elapsed', 'Промежуток между замерами', 'min')
     for (const parameter of b.parameters) parameter.domain = {min:'0', minExclusive:true}
     const base = b.unknown('baseSpeed', 'Скорость «Маяка» относительно берега', 12, speed)
-    const difference = b.unknown('difference', 'Разность скоростей сухогрузов', 3, speed)
+    const difference = b.unknown('difference', 'Разность скоростей сухогрузов', '4.8', speed)
     const start = add(add(fast, before), lead)
-    const gain = b.unknown('gain', 'Путь обгона между замерами', 500, 'm')
-    const metresPerMinute = b.unknown('gainRate', 'Скорость обгона', 50, 'm/min')
+    const gain = b.unknown('gain', 'Путь обгона между замерами', 640, 'm')
+    const metresPerMinute = b.unknown('gainRate', 'Скорость обгона', 80, 'm/min')
     b.eq(gain, add(add(before, lead), add(fast, after)), 'm')
     b.eq(metresPerMinute, div(gain, elapsed), 'm/min')
     b.eq(difference, metresPerMinute, speed)

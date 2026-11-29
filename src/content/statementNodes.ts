@@ -176,6 +176,7 @@ export function decodeLinkedStatement(input: unknown): LinkedStatement {
 const operations = { add: '+', sub: '−', mul: '·', div: '/' } as const
 
 function withUnit(value: string, unit: string): string {
+  if (unit === '1') return value
   const label = displayUnit(unit)
   return label === '°' || label === '%' || !label ? value + label : value + ' ' + label
 }

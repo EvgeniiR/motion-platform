@@ -7,6 +7,7 @@ import { decodeLessonFile, encodeLessonFile } from '../../library/lessonFile'
 import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../../sharing/snapshot'
 import { isOriginalBuiltin } from '../../library/builtinLinks'
 import { serializeLessonDocument } from '../../library/storage'
+import { variantBasis } from '../../variants/model'
 import { solve } from '../../solver/solve'
 import { catalog } from '../catalog'
 import { mathTopicsFor } from '../catalogTopics'
@@ -29,7 +30,7 @@ describe('the authored exam practice collection', () => {
     expect(solution.status).toBe('solved')
     const [answer, unit] = solution.answer.split(' ')
     expect(q(answer.replace('−','-')).toString()).toBe(q(row.answer.value).toString())
-    expect(unit).toBe(displayUnit(row.answer.unit))
+    expect(unit ?? '').toBe(displayUnit(row.answer.unit))
     expect(solution.steps.length).toBeGreaterThan(0)
     expect(solution.steps.map(step => step.body).join(' ')).not.toContain('+ −')
 
@@ -60,6 +61,17 @@ describe('the authored exam practice collection', () => {
       expect(resolveStatement(other).text).toBe(original)
       expect(solve(other.lesson).answer).toBe(expected)
     }
+  })
+
+  it('invalidates variant cards when a season changes current or two accumulation experiments are combined', () => {
+    const river = structuredClone(catalog.find(lesson => lesson.id === 'river-seasonal-speed-ratios')!)
+    const before = variantBasis({lesson:river})
+    river.scene.actors[0].current = '7'
+    expect(variantBasis({lesson:river})).not.toBe(before)
+    const tank = structuredClone(catalog.find(lesson => lesson.scene.environment === 'tank' && lesson.scene.independentStocks)!)
+    const independent = variantBasis({lesson:tank})
+    delete tank.scene.independentStocks
+    expect(variantBasis({lesson:tank})).not.toBe(independent)
   })
 
   it('keeps source links disambiguated and every related practice link usable', () => {
