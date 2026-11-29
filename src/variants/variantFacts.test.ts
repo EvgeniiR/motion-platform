@@ -6,7 +6,8 @@ import { builtinDocument } from '../content/taskbookMetadata'
 import type { Lesson } from '../domain/model'
 import { q } from '../domain/rational'
 import { setAppLocale } from '../i18n/locale'
-import { openVariantDocument } from '../library/storage'
+import { decodeLessonDocument, openVariantDocument } from '../library/storage'
+import { solve } from '../solver/solve'
 import { runVariants } from './engine'
 
 function problem(id: string) {
@@ -77,22 +78,35 @@ describe('whole-number variant facts', () => {
     expect(changedClock.status).toBe('rejected')
   })
 
-  it('validates literal completed stock while allowing divisible stock and fractional rates', async () => {
+  it('preserves partial progress measured in items in version-2 custom lessons', async () => {
     const lesson: Lesson = {
-      id:'counted-stock', title:'Counted stock', parameters:[],
-      scene:{environment:'work', unit:'шт.', period:'minute', extent:'20', duration:'60',
+      id:'custom-work', title:'Progress on small parts',
+      parameters:[{id:'done', label:'Initial work completed', unit:'item', value:'1/2', given:true}],
+      scene:{environment:'work', unit:'item', period:'minute', extent:'20', duration:'60', initialStock:{param:'done'},
         landmarks:[], actors:[{
           id:'worker', name:'Worker', glyph:'worker', color:'#116b64', initial:'0',
-          stages:[{id:'start', start:{kind:'time', minutes:'0'}, rate:'2'}],
+          stages:[{id:'start', start:{kind:'time', minutes:'0'}, rate:'1'}],
         }]},
-      question:{kind:'stockTarget', target:'10'},
+      question:{kind:'stockTarget', target:'4'},
     }
+    const saved = decodeLessonDocument({version:2, lesson, notes:[]})
+    expect(solve(saved.lesson).answerKey).toBe('7/2')
     const fraction = {kind:'teacher', values:{'question:target':'25/2'}} as const
-    expect((await runVariants({lesson}, fraction)).status).toBe('rejected')
-    const rate = {kind:'teacher', values:{'stage:start:rate':'5/2'}} as const
-    expect((await runVariants({lesson}, rate)).added[0]?.solution.answerKey).toBe('4')
-    expect((await runVariants({lesson:{...lesson, scene:{...lesson.scene,unit:'job'}}}, fraction))
-      .added[0]?.solution.answerKey).toBe('25/4')
+    expect((await runVariants(saved, fraction)).added[0]?.solution.answerKey).toBe('12')
+    const rate = {kind:'teacher', values:{'stage:start:rate':'1/2'}} as const
+    expect((await runVariants(saved, rate)).added[0]?.solution.answerKey).toBe('7')
+
+    const counted: Lesson = {
+      ...lesson,
+      parameters:[...lesson.parameters, {id:'finished', label:'Number of finished parts',
+        value:'4', given:true, unit:'item', domain:{integer:true, min:'1'}}],
+      question:{kind:'stockTarget', target:{param:'finished'}},
+    }
+    const declared = decodeLessonDocument({version:9, lesson:counted, notes:[]})
+    const invalid = await runVariants(declared, {kind:'teacher', values:{'parameter:finished':'5/2'}})
+    expect(invalid.status).toBe('rejected')
+    const valid = await runVariants(declared, {kind:'teacher', values:{'parameter:finished':'5'}})
+    expect(valid.added[0]?.solution.answerKey, valid.message).toBe('9/2')
   })
 })
 

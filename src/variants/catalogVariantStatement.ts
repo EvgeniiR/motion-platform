@@ -14,12 +14,16 @@ import { speedProfileFigureValues } from './speedProfileVariants'
 export const catalogStatementLocales = ['ru', 'en'] as const
 
 export function isCatalogVariantStatement(doc: StatementSource): boolean {
-  return catalogVariantSource(doc) !== undefined
+  return doc.statement !== undefined && catalogVariantSource(doc) !== undefined
 }
 
 export function catalogVariantSource(doc: StatementSource): string | undefined {
-  if (!doc.statement) return
-  return isOriginalBuiltinCondition(doc, catalog) ? doc.lesson.id : detachedCatalogVariantSource(doc)
+  if (doc.statement) {
+    return isOriginalBuiltinCondition(doc, catalog) ? doc.lesson.id : detachedCatalogVariantSource(doc)
+  }
+  // Cards prepared from the scene can still use the unchanged catalogue model.
+  const original = catalog.find(lesson => lesson.id === doc.lesson.id)
+  if (original && isOriginalBuiltinCondition({...doc, statement:builtinDocument(original).statement}, catalog)) return original.id
 }
 
 /** The rest of the model, including incidental quantities used for playback,
