@@ -8,7 +8,7 @@ import { documentForIndependentCopy } from './builtinLocale'
 import { catalog, generateStatement } from './catalog'
 import { generatedStatementNodes } from './generatedStatementNodes'
 import { generateStatementQuestion } from './statement'
-import { decodeLinkedStatement, resolveStatement, resolveStatementReference } from './statementBindings'
+import { decodeLinkedStatement, resolveStatement, resolveStatementReference, statementReferenceNode, statementTextNode } from './statementBindings'
 
 function lesson(id: string) {
   return structuredClone(catalog.find(entry => entry.id === id)!)
@@ -175,9 +175,13 @@ describe('editing an automatic statement', () => {
     const task = lesson('river-turn')
     const statement = linked(task)
     expect(generateStatementQuestion(task)).toBe('Какова координата судна через 55 мин после отправления из А?')
-    const question = statement.nodes.find(node => node.kind === 'text' && node.text.includes('Какова координата судна'))
-    if (!question || question.kind !== 'text') throw new Error('Missing question wording')
-    question.text = question.text.replace('Какова координата судна', 'Укажите положение катера')
+    const question = statement.nodes.findIndex(node => node.kind === 'reference' && node.reference.kind === 'question')
+    expect(question).toBeGreaterThanOrEqual(0)
+    statement.nodes.splice(question, 1,
+      statementTextNode('Укажите положение катера через '),
+      statementReferenceNode({kind:'parameter',paramId:'observation-time',field:'value'}),
+      statementTextNode(' после отправления из А?'),
+    )
     task.parameters.find(entry => entry.id === 'observation-time')!.value = '61'
     expect(resolveStatement({ lesson: task, statement }).text).toContain('Укажите положение катера через 61 мин после отправления из А?')
   })
