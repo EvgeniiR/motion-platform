@@ -77,7 +77,7 @@ describe('print teaching diagrams for work', () => {
             return {time:number('joint'),total:number(id === 'work-equal-contributions' ? 'batch' : 'job')}
           })
           expect(html.match(/work-teaching__matching-bar/gu)).toHaveLength(2)
-          expect(html).toContain((language === 'ru' ? 'Вместе за ' : 'Together for ') + expected.time)
+          expect(html).toContain((language === 'ru' ? 'Вклад за ' : 'Contribution in ') + expected.time)
           expect(html).toContain('work-teaching__matching-merge')
           expect(html).toContain('<strong>' + expected.total + '</strong>')
         }
@@ -120,7 +120,7 @@ describe('print teaching diagrams for work', () => {
         const html = render({lesson:entry.lesson},language,entry.verifiedCatalogId)
         expect(html).toMatch(/work-teaching__matching-merge" aria-hidden="true"><span>\?<\/span><span>\?<\/span>/u)
         const time = withAppLocale(language,() => resolveStatementQuantity(entry.lesson,{param:'together-time'},'h').text)
-        expect(html).toContain((language === 'ru' ? 'Вместе за ' : 'Together for ') + time)
+        expect(html).toContain((language === 'ru' ? 'Доли заказа за ' : 'Shares of the job in ') + time)
         expect(html).toContain(language === 'ru' ? 'Один заказ' : 'One job')
       }
     }
@@ -146,7 +146,7 @@ describe('print teaching diagrams for work', () => {
     expect(swap.match(/½ the ribbon/gu)).toHaveLength(2)
     const remaining = render(source('work-compared-machinists'),'ru')
     expect(remaining).toContain('Готово 12 шт. + остаток = партия 96 шт.')
-    expect(remaining).toContain('Вместе за 20 мин')
+    expect(remaining).toContain('Вклад за 20 мин')
     expect(remaining).toContain('Остаток партии')
     expect(remaining).not.toContain('84 шт.')
   })

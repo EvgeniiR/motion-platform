@@ -105,8 +105,12 @@ const pairRoles = [
   ['Сборщик','Assembler'], ['Мастерская','Workshop'],
 ]
 
-function jointWork(time: string, label: string, amount?: string): JointWork {
-  return {timeLabel:tr('Вместе за {{0}}','Together for {{0}}',time),total:{label,amount}}
+function jointWork(timeLabel: string, label: string, amount?: string): JointWork {
+  return {timeLabel,total:{label,amount}}
+}
+
+function contributionLabel(time: string) {
+  return tr('Вклад за {{0}}','Contribution in {{0}}',time)
 }
 
 function durations(title: string, runs: Durations['runs'], gap?: string, longer?: 0 | 1, notes?: string[], together?: JointWork): Durations {
@@ -139,7 +143,7 @@ function compareRuns(props: TeachingDiagramProps): WorkTeachingModel | undefined
     {label:names[0],time:times.get('first')},
     {label:names[1],time:times.get('second')},
   ], quantityLabel(difference.value,difference.unit),q(difference.value).cmp(0) === 0 ? undefined : difference.longer === 'first' ? 0 : 1,
-  notes,timeTogether ? jointWork(timeTogether,targetLabel) : undefined)
+  notes,timeTogether ? jointWork(contributionLabel(timeTogether),targetLabel) : undefined)
   return trials(sameTarget,names.slice(0,2),[
     {active:[0],time:times.get('first')},
     {active:[1],time:times.get('second')},
@@ -172,7 +176,7 @@ function equalOutput(props: TeachingDiagramProps, names: [string,string], keys: 
   return {kind:'equal-output', title:tr('По отдельности и вместе','Working alone and together'),
     runs:[{label:names[0],time:first},{label:names[1],time:second}],
     equalAmountLabel:tr('Равный объём','Equal output'),
-    together:jointWork(joint,totalLabel,size)}
+    together:jointWork(contributionLabel(joint),totalLabel,size)}
 }
 
 function phases(title: string, change: string, runs: PhaseRun[], notes?: string[], conditional?: boolean): Phases {
@@ -280,7 +284,7 @@ function matchingSizes(props: TeachingDiagramProps) {
   if (!joint || !gap || names.length !== 2) return
   return durations(tr('Одна работа, три способа','One job, three ways'),[
     {label:names[0]},{label:names[1]},
-  ],gap,1,undefined,jointWork(joint,tr('Вся работа','Whole job'),given(props,'job')))
+  ],gap,1,undefined,jointWork(contributionLabel(joint),tr('Вся работа','Whole job'),given(props,'job')))
 }
 
 export function workTeachingModel(props: TeachingDiagramProps): WorkTeachingModel | undefined {
@@ -368,7 +372,7 @@ export function workTeachingModel(props: TeachingDiagramProps): WorkTeachingMode
         time.status === 'resolved' && premises.condition.includes(tr('за {{0}}','in {{0}}',time.text)) ? time.text : undefined
       if (gap && joint) return durations(tr('Один и тот же заказ','Same job in each trial'),[
         {label:names[0]}, {label:names[1]},
-      ],gap,1,undefined,jointWork(joint,tr('Один заказ','One job')))
+      ],gap,1,undefined,jointWork(tr('Доли заказа за {{0}}','Shares of the job in {{0}}',joint),tr('Один заказ','One job')))
       return
     }
     default: return scheduledWork(props)

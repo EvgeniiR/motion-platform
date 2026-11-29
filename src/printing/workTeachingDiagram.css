@@ -162,11 +162,15 @@
   align-items: center;
   gap: .7mm 1.5mm;
 }
-.work-teaching__matching-equal { grid-area: 1 / 2; }
-.work-teaching__matching-time {
-  grid-area: 1 / 3;
-  text-align: center;
+.work-teaching__matching:not(.work-teaching__matching--joint)::before {
+  content: '';
+  grid-area: 1 / 3 / span 3;
+  align-self: stretch;
+  border-left: .2mm solid var(--work-line);
+  margin-left: -.75mm;
 }
+.work-teaching__matching-equal { grid-area: 1 / 2; }
+.work-teaching__matching-time { grid-area: 1 / 3; }
 .work-teaching__matching-equal,
 .work-teaching__matching-time {
   align-self: end;
@@ -208,7 +212,6 @@
 .work-teaching__matching--joint .work-teaching__matching-result {
   grid-column: 2;
 }
-.work-teaching__matching--joint .work-teaching__matching-time { text-align: left; }
 .work-teaching__matching-merge {
   position: relative;
   align-self: stretch;
