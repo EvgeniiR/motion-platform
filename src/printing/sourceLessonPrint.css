@@ -25,12 +25,13 @@
   font: 700 19pt/1.2 Arial, sans-serif;
   break-after: avoid-page;
 }
-.source-lesson-print__statement { white-space: pre-wrap; }
-.source-lesson-print__statement p {
+.source-lesson-print__paragraph {
   margin: 0;
+  white-space: pre-wrap;
   orphans: 3;
   widows: 3;
 }
+.source-lesson-print .gm-figure-with-lead { break-inside: avoid-page; }
 .source-lesson-print .gm-given {
   margin: 6mm 0 0;
   padding: 3mm;

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { Actor, GraphQuantity, Lesson } from '../domain/model'
 import { declaredGraphSegments } from '../domain/graphMotion'
 import { displayUnit } from '../domain/units'
@@ -35,7 +35,13 @@ function GivenMotionFigure({lesson,actor,quantity,paper}:{
   </figure>
 }
 
-export function GivenMotionFigures({lesson,paper = false}:{lesson:Lesson;paper?:boolean}) {
-  return <>{lesson.scene.actors.flatMap(actor => [...new Set(actor.stages.flatMap(s => s.graph ? [s.graph.quantity] : []))]
-    .map(quantity => <GivenMotionFigure key={JSON.stringify([actor.id,quantity])} {...{actor,lesson,quantity,paper}}/>))}</>
+export function GivenMotionFigures({lesson,paper = false,withFirstFigure}:{
+  lesson:Lesson; paper?:boolean; withFirstFigure?:ReactNode
+}) {
+  const figures = lesson.scene.actors.flatMap(actor => [...new Set(actor.stages.flatMap(s => s.graph ? [s.graph.quantity] : []))]
+    .map(quantity => <GivenMotionFigure key={JSON.stringify([actor.id,quantity])} {...{actor,lesson,quantity,paper}}/>))
+  const [first, ...rest] = figures
+  return withFirstFigure && first ? <>
+    <div className="gm-figure-with-lead">{withFirstFigure}{first}</div>{rest}
+  </> : <>{withFirstFigure}{figures}</>
 }

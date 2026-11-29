@@ -238,7 +238,8 @@ optional marked approximations.
 
 The workbench condition and direct-link handout can also print one source lesson.
 `src/printing/PrintLessonButton.tsx` sends the current title, resolved condition and declared
-figures to a native A4 print layout. The browser paginates long text. Exact graph vertices
+figures to a native A4 print layout. The browser paginates long text and keeps the final
+paragraph with the first graph when they fit on one page. Exact graph vertices
 available on screen by hovering over points also appear on paper. This action uses the source
 lesson independently of any solver result or variant set.
 
