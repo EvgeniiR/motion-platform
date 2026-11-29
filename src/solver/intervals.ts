@@ -175,3 +175,7 @@ export function participant(interval: Interval, id: string): Motion {
 export function netRate(interval: Interval): Linear {
   return [...interval.actors.values()].reduce((sum, motion) => sum.plus(motion.rate), number(0));
 }
+
+export function at(motion: Motion, elapsed: Rational, proof: Premises) {
+  return motion.position.plus(motion.rate.times(elapsed.div(proof.period)));
+}

@@ -105,6 +105,7 @@ describe('inverse algebra from stated equations', () => {
     const result = solve(problem);
     expect(result).toMatchObject({status:'solved',answer:'4 м'});
     expect(result.steps.some(step => step.moment?.minutes === '1')).toBe(false);
+    expect(result.evidence).toBeUndefined();
     expect(result.steps.filter(step => step.title === 'От 0 до 1 мин')).toHaveLength(2);
   });
 

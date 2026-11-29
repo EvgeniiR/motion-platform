@@ -1,6 +1,6 @@
 import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
-import { isAccumulation, isCyclic, type Question } from '../domain/model';
+import { isAccumulation, isCyclic, isLinearRoute, type Question } from '../domain/model';
 import { checkMeetingSeparation, meetingOrdinal } from '../domain/meeting';
 import { differenceText, divisionText, intervalCalculation, rateSumText, rateUnitInProse, signedValue } from './notation';
 import { measuredFlowSteps } from './measuredFlowSteps';
@@ -11,12 +11,11 @@ import { Contradiction, format, label, Linear, number, type Problem, rawParamete
 import { linearSeparationTime, routeAnswer } from './route';
 import { trainPassage } from './trainPassage';
 import { explainGraphRates, graphSpeedAnswer } from './graphProof';
+import { meetingFigure, positionFigure } from './coordinateEvidence';
 import { proofRow, separationMoment, type MethodEvidence, type ProofRow } from './evidence';
-import { netRate, participant, type Interval, type Motion, type Premises } from './intervals';
+import { at, netRate, participant, type Premises } from './intervals';
 
-export function at(motion: Motion, elapsed: Rational, proof: Premises) {
-  return motion.position.plus(motion.rate.times(elapsed.div(proof.period)));
-}
+export { at } from './intervals';
 export { label } from './facts';
 function timeFromAmount(amount: Rational, rate: Rational, period: Rational) {
   return divisionText(amount.abs(), rate.abs()) + (period.cmp(1) === 0 ? '' : ' × 60');
@@ -57,7 +56,8 @@ function position(problem: Problem, proof: Premises, question: Extract<Question,
         'Each full turn covers {{0}} {{1}}. Remove the full turns to get a remainder of {{2}} {{1}}.',
         format(proof.extent), unit, format(answer)) });
   }
-  return { status: 'solved', answerKey:answer.toString(), answer: format(answer) + ' ' + unit, steps };
+  const evidence = isLinearRoute(problem.scene.environment) && positionFigure(proof, question.actorId, time, unit, problem.observations ?? []);
+  return { status: 'solved', answerKey:answer.toString(), answer: format(answer) + ' ' + unit, steps, ...(evidence && {evidence}) };
 }
 
 function boundedStock(amount: Rational, extent: Rational): Rational {
@@ -167,30 +167,6 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   return { status: 'unreachable', answer: tr('Заданное количество не будет достигнуто.', 'The target amount will never be reached.'), steps };
 }
 
-/** A coordinate diagram needs each absolute position, even when relative speed is known. */
-function pursuitEvidence(proof: Premises, question: Extract<Question, {kind: 'catch'}>,
-  final: Interval, after: Rational, time: Rational, unit: string): MethodEvidence | undefined {
-  const ids = [question.firstId, question.secondId];
-  const rows: ProofRow[] = [];
-  for (const interval of proof.intervals) {
-    if (interval.start.cmp(time) >= 0) break;
-    const startValues = ids.map(id => participant(interval, id).position);
-    if (startValues.some(value => value.terms.size)) return;
-    const reason = interval.start.cmp(after) === 0 ? 'pursuit' : interval.start.cmp(0) === 0 ? 'start' : 'stage';
-    rows.push(proofRow(interval.start, startValues.map(value => value.constant), reason));
-  }
-  const actors = [participant(final, question.firstId), participant(final, question.secondId)] as const;
-  if (actors.some(actor => actor.rate.terms.size || actor.position.terms.size)) return;
-  const values = actors.map(actor => at(actor, time.sub(final.start), proof).exact());
-  rows.push(proofRow(time, values, 'answer'));
-  const line = (actor: Motion) => ({name: actor.actor.name, intercept: actor.position.constant.toString(),
-    perMinute: actor.rate.constant.div(proof.period).toString()});
-  return {
-    kind: 'catch', unit, rows, segmentStart: final.start.toString(), after: after.toString(),
-    series: [line(actors[0]), line(actors[1])],
-  };
-}
-
 function meeting(problem: Problem, proof: Premises, question: Extract<Question, { kind: 'catch' | 'firstCoincidence' }>): Solution {
   const cyclic = isCyclic(problem.scene.environment);
   if ((cyclic && question.kind === 'catch') || isAccumulation(problem.scene.environment))
@@ -220,7 +196,7 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     if (cyclic) return cyclicMeeting(problem, proof, question, after, separation, ordinal);
     if (separation.cmp(0) > 0) return linearSeparationTime(problem, proof, question, separation);
   }
-  let remaining = ordinal;
+  const earlierMeetings: Rational[] = [];
   const unit = unitName(problem.scene.unit);
   const rateUnit = unitName(sceneUnits(problem.scene).rate);
   for (const interval of proof.intervals) {
@@ -251,23 +227,24 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
       continue;
     }
     const moment = {minutes:time.toString(), caption:tr('Встреча', 'Meeting')};
-    if (--remaining > 0) {
-      steps.push({ title: tr('Встреча № {{0}}', 'Meeting {{0}}', ordinal - remaining), moment, body: tr('Участники встретятся через {{0}} мин от начала. Ищем следующие встречи.', 'They meet {{0}} min after the start. Continue looking for the next meeting.', format(time)) });
+    if (earlierMeetings.length + 1 < ordinal) {
+      earlierMeetings.push(time);
+      steps.push({ title: tr('Встреча № {{0}}', 'Meeting {{0}}', earlierMeetings.length), moment, body: tr('Участники встретятся через {{0}} мин от начала. Ищем следующие встречи.', 'They meet {{0}} min after the start. Continue looking for the next meeting.', format(time)) });
       continue;
     }
     const calculation = timeFromAmount(gap, rate, proof.period) + ' = ' + format(wait) + ' ' + unitName('min') + '.';
     steps.push({ title: tr('Время встречи', 'Meeting time'), moment, body: tr('До встречи пройдёт {{0}}', 'Time until they meet: {{0}}', calculation) + (start.cmp(0) === 0 ? '' : tr(' От начала отсчёта {{0}} + {{1}} = {{2}} мин.', ' From the start this is {{0}} + {{1}} = {{2}} min.', format(start), format(wait), format(time))) });
     let answer = tr('{{0}} мин от начала', '{{0}} min from the start', format(time));
+    const evidence = meetingFigure(proof, question, interval, after, time, earlierMeetings, unit, problem.scene.duration);
     if (question.kind === 'catch') {
       const location = at(left, time.sub(interval.start), proof).exact();
       steps.push({ title: tr('Место встречи', 'Meeting point'), moment, body: tr('{{0}} начинает этот участок на отметке {{1}} {{2}}. ', '{{0}} starts this stage at {{1}} {{2}}. ', actorProseName(left.actor, 'start'), label(left.position, problem), unit) + intervalCalculation(left.position, left.rate, time.sub(interval.start), proof.period, problem) + ' = ' + format(location) + ' ' + unit + '.' });
       const coordinate = format(location) + ' ' + unit;
       answer = question.answerQuantity === 'position' ? coordinate : tr('{{0}}, на отметке {{1}}', '{{0}}, at {{1}}', answer, coordinate);
-      const evidence = pursuitEvidence(proof, question, interval, after, time, unit);
       const answerKey = question.answerQuantity === 'position' ? location.toString() : [time, location].join(',');
       return { status: 'solved', answerKey, answer, steps, moment, ...(evidence && {evidence}) };
     }
-    return { status: 'solved', answerKey:time.toString(), answer, steps, moment };
+    return { status: 'solved', answerKey:time.toString(), answer, steps, moment, ...(evidence && {evidence}) };
   }
   return { status: 'unreachable', answer: ordinal === 1 ? tr('После указанного момента участники не встретятся.', 'The participants will never meet after the specified time.') : tr('Встреча № {{0}} не наступит.', 'Meeting {{0}} will never occur.', ordinal), steps };
 }

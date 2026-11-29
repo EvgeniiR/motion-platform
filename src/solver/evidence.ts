@@ -37,11 +37,12 @@ export function separationMoment(time: Rational, caption: string, {firstId, seco
 export interface ProofRow {
   minutes: string
   values: string[]
-  reason: 'start' | 'stage' | 'pursuit' | 'bound' | 'answer'
+  reason: 'start' | 'stage' | 'pursuit' | 'after' | 'meeting' | 'bound' | 'answer'
 }
 
 export interface ProofSeries {
   name: string
+  subject?: string
   /** Coordinate or stock at the beginning of the final linear segment. */
   intercept: string
   perMinute: string
@@ -54,8 +55,16 @@ interface PiecewiseProof {
   segmentStart: string
 }
 
+interface MeetingProof {
+  after: string
+  series: [ProofSeries, ProofSeries]
+  /** Optional next point on the proved lines, used only to draw past an intersection. */
+  continuation?: {minutes: string; values: [string, string]}
+}
+
 export type PiecewiseEvidence = PiecewiseProof & (
-  | {kind: 'catch'; after: string; series: [ProofSeries, ProofSeries]}
+  | (MeetingProof & {kind: 'catch'; answerQuantity?: 'position'})
+  | (MeetingProof & {kind: 'meeting'; ordinal: number})
   | {kind: 'stock'; target: string; series: [ProofSeries]}
 )
 
@@ -63,6 +72,13 @@ export interface TrainEvidence {
   kind: 'trainPassage'
   unit: string
   direction: 1 | -1
+  length: string
+  entryName: string
+  exitName: string
+  entryLevel: string
+  exitLevel: string
+  /** The geometric right endpoint and its signed velocity at each change through clearance. */
+  segments: { minutes: string; right: string; perMinute: string }[]
   origin: 'scene' | 'entry'
   entry: string
   exit: string
@@ -75,7 +91,7 @@ export interface TrainEvidence {
 
 export interface RouteEvidence {
   kind: 'route'
-  quantity: 'landmarkOffset' | 'path' | 'separation' | 'averageSpeed'
+  quantity: 'position' | 'landmarkOffset' | 'path' | 'separation' | 'averageSpeed'
   participants?: ParticipantPair
   unit: string
   name: string
@@ -84,7 +100,19 @@ export interface RouteEvidence {
   rows: {minutes: string; value: string; caption: string}[]
 }
 
-export type MethodEvidence = PiecewiseEvidence | TrainEvidence | RouteEvidence
+export interface GraphSpeedEvidence {
+  kind: 'graphSpeed'
+  name: string
+  unit: string
+  quantity: 'position' | 'distance'
+  from: {minutes: string; value: string}
+  to: {minutes: string; value: string}
+  speed: string
+  rateUnit: string
+  period: 1 | 60
+}
+
+export type MethodEvidence = PiecewiseEvidence | TrainEvidence | RouteEvidence | GraphSpeedEvidence
 
 export function proofRow(minutes: Rational, values: Rational[], reason: ProofRow['reason']): ProofRow {
   return {minutes: minutes.toString(), values: values.map(value => value.toString()), reason}

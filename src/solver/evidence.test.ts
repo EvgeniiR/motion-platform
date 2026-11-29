@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
+import { type Stage } from '../domain/model'
 import { solve } from './solve'
 
 function example(id: string) {
@@ -20,6 +21,98 @@ describe('proofs presented as tables and graphs', () => {
     lesson.parameters.find(p => p.id === 'second-speed')!.given = false
     expect(solve(lesson)).toMatchObject({status:'underdetermined'})
     expect(solve(lesson).evidence).toBeUndefined()
+  })
+
+  it('plots shore positions including the delayed boat at the dock and the crossing beyond its departure', () => {
+    const lesson = example('river-raft-meeting')
+    const result = solve(lesson)
+    expect(result).toMatchObject({answerKey:'75', evidence:{kind:'meeting', ordinal:1, after:'0', segmentStart:'20',
+      rows:[{minutes:'0', values:['0','12']}, {minutes:'20', values:['1','12']}, {minutes:'75', values:['15/4','15/4']}],
+      series:[{intercept:'1',perMinute:'1/20'}, {intercept:'12',perMinute:'-3/20'}],
+      continuation:{minutes:'90',values:['9/2','3/2']}}})
+    lesson.scene.duration = '60'
+    lesson.parameters.find(p => p.id === 'flow')!.value = '0'
+    expect(solve(lesson)).toMatchObject({answerKey:'80', evidence:{
+      rows:[{minutes:'0',values:['0','12']},{minutes:'20',values:['0','12']},{minutes:'80',values:['0','0']}],
+    }})
+    expect(solve(lesson).evidence).not.toHaveProperty('continuation')
+  })
+
+  it('plots the stop before the meeting and keeps the encounter at a turning point only once', () => {
+    const lesson = example('road-meeting-stop')
+    expect(solve(lesson)).toMatchObject({answerKey:'30', evidence:{kind:'meeting', rows:[
+      {minutes:'0',values:['0','10']}, {minutes:'10',values:['2','10']}, {minutes:'20',values:['4','7']},
+      {minutes:'30',values:['4','4']},
+    ]}})
+    const stage = (id:string, minutes:string, rate:string):Stage => ({id, start:{kind:'time',minutes}, rate})
+    const [runner,marker] = lesson.scene.actors
+    runner.stages = [stage('out','0','60'),stage('back','10','-60'),stage('out-again','14','60')]
+    marker.stages = []
+    const pair = {kind:'firstCoincidence' as const, firstId:runner.id, secondId:marker.id}
+    lesson.question = {...pair, afterMinutes:'0', ordinal:2}
+    expect(solve(lesson)).toMatchObject({answerKey:'18', evidence:{ordinal:2, rows:[
+      {minutes:'0',reason:'start'}, {minutes:'10',reason:'meeting',values:['10','10']},
+      {minutes:'14',reason:'stage'}, {minutes:'18',reason:'answer',values:['10','10']},
+    ]}})
+    lesson.question = {...pair, afterMinutes:'10'}
+    expect(solve(lesson)).toMatchObject({answerKey:'18', evidence:{after:'10', rows:[
+      {minutes:'0'}, {minutes:'10',reason:'after'}, {minutes:'14'}, {minutes:'18',reason:'answer'},
+    ]}})
+    lesson.question = {...pair, afterMinutes:'31/2'}
+    expect(solve(lesson)).toMatchObject({answerKey:'18', evidence:{after:'31/2',rows:[
+      {minutes:'0'}, {minutes:'10'}, {minutes:'14'}, {minutes:'31/2',reason:'after',values:['15/2','10']}, {minutes:'18'},
+    ]}})
+    lesson.question = {...pair, afterMinutes:'0'}
+    expect(solve(lesson).evidence).not.toHaveProperty('continuation')
+    runner.initial = marker.initial
+    runner.stages = []
+    expect(solve(lesson)).toMatchObject({status:'unreachable'})
+    expect(solve(lesson).evidence).toBeUndefined()
+  })
+
+  it('preserves a relative meeting time when the initial coordinate is free', () => {
+    const lesson = example('river-raft-meeting')
+    const origin = {id:'origin',label:'Origin',unit:'km',given:false,value:'47'}
+    lesson.parameters.push(origin)
+    const [a,b] = lesson.scene.actors
+    a.initial = {param:origin.id}
+    b.initial = {op:'add',left:{param:origin.id},right:'12'}
+    for (const trial of ['47','-900']) {
+      origin.value = trial
+      const result = solve(lesson)
+      expect(result).toMatchObject({status:'solved',answerKey:'75'})
+      expect(result.evidence).toBeUndefined()
+    }
+    origin.given = true
+    origin.value = '1/4'
+    expect(solve(lesson).evidence).toMatchObject({rows:[
+      {values:['1/4','49/4']}, {values:['5/4','49/4']}, {values:['4','4']},
+    ]})
+  })
+
+  it('reads lake position at the requested time, including the stationary interval and a negative return slope', () => {
+    const lesson = example('lake-return-stop')
+    expect(solve(lesson)).toMatchObject({answerKey:'7/2', evidence:{kind:'route',quantity:'position',rows:[
+      {minutes:'0',value:'0'}, {minutes:'40',value:'8'}, {minutes:'55',value:'8'}, {minutes:'70',value:'7/2'},
+    ]}})
+    const observed = solve(example('lake-crossing'))
+    expect(observed.evidence).toMatchObject({quantity:'position',rows:[
+      {minutes:'0',value:'1'}, {minutes:'10',value:'3',caption:'Координата по условию'},
+      {minutes:'30',value:'7',caption:'Координата по условию'}, {minutes:'50',value:'11'},
+    ]})
+    lesson.question = {kind:'position',actorId:'boat',minutes:'0'}
+    expect(solve(lesson)).toMatchObject({answerKey:'0',evidence:{rows:[{minutes:'0',value:'0'}]}})
+  })
+
+  it('uses only the requested finite segment for speed, including negative and zero coordinate slopes', () => {
+    const lesson = example('road-graph-cyclist')
+    for (const [id, from, to, v] of [
+      ['out',['0','2'],['10','5'],'18'], ['rest',['10','5'],['20','5'],'0'], ['back',['20','5'],['30','-1'],'36'],
+    ] as const) {
+      lesson.question = {kind:'graphSpeed',actorId:'rider',stageId:id}
+      expect(solve(lesson)).toMatchObject({answerKey:v, evidence:{kind:'graphSpeed',quantity:'position',period:60,speed:v,
+        from:{minutes:from[0],value:from[1]},to:{minutes:to[0],value:to[1]}}})
+    }
   })
 
   it('uses the proven net flow on each phase for an exact graph of the tank quantity', () => {

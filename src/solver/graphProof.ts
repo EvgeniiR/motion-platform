@@ -1,6 +1,6 @@
 import { tr } from '../i18n/messages'
 import { graphShoreRate } from '../domain/graphSegment'
-import type { Actor, GraphSegment, Question, Stage } from '../domain/model'
+import { minutesPerPeriod, type Actor, type GraphSegment, type Question, type Stage } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
 import { Contradiction, format, reader, type Problem, type Solution, type Step, unitName, Unproved } from './facts'
@@ -38,7 +38,11 @@ export function graphSpeedAnswer(problem: Problem, question: Extract<Question, {
   const speed = graphShoreRate(stage.graph, stage.start.minutes, problem.scene.period).abs()
   const answer = format(speed) + ' ' + unitName(sceneUnits(problem.scene).rate)
   if (stage.graph.quantity === 'position') step.body += tr(' Модуль скорости равен {{0}}.', ' The speed is the magnitude of the velocity, {{0}}.', answer)
-  return {status:'solved', answerKey:speed.toString(), answer, steps:[step], moment:step.moment}
+  const point = (minutes: string, value: string) => ({minutes:q(minutes).toString(), value:q(value).toString()})
+  return {status:'solved', answerKey:speed.toString(), answer, steps:[step], moment:step.moment,
+    evidence:{kind:'graphSpeed', name:actor.name, quantity:stage.graph.quantity, unit:unitName(problem.scene.unit),
+      from:point(stage.start.minutes, stage.graph.from), to:point(stage.graph.endMinutes, stage.graph.to),
+      speed:speed.toString(), rateUnit:unitName(sceneUnits(problem.scene).rate), period:minutesPerPeriod(problem.scene.period)}}
 }
 
 type GraphStage = Stage & {graph:GraphSegment; start:{kind:'time'; minutes:string}}

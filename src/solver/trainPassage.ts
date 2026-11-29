@@ -1,7 +1,7 @@
 import { tr } from '../i18n/messages'
 import { isMeasuredTrain, trainLeftEnd } from '../domain/train'
 import type { Question } from '../domain/model'
-import type { Rational } from '../domain/rational'
+import { q, type Rational } from '../domain/rational'
 import { Contradiction, format, reader, unitName, type Linear, type Problem, type Solution, type Step } from './facts'
 import type { Premises } from './intervals'
 import type { TrainEvidence } from './evidence'
@@ -52,6 +52,8 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
   const entryMoment = {minutes:entry.toString(), markId:passage.entryMarkId, caption:tr('Поезд достиг отметки «{{0}}»', 'The train reaches landmark {{0}}', entryName)}
   const exitMoment = {minutes:exit.toString(), markId:passage.exitMarkId, caption:tr('Поезд освободил отметку «{{0}}»', 'The train clears landmark {{0}}', exitName)}
   const origin = mark.terms.size ? 'entry' : 'scene'
+  const entryLevel = origin === 'entry' ? q(0) : mark.exact()
+  const segments: TrainEvidence['segments'] = []
   const rows: TrainEvidence['rows'] = []
   const steps: Step[] = [{
     title: tr('Начало отсчёта времени прохождения', 'When to start timing'), moment:entryMoment,
@@ -70,14 +72,17 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
   }]
 
   for (const interval of proof.intervals) {
-    if (interval.end && interval.end.cmp(entry) <= 0) continue
     if (interval.start.cmp(exit) >= 0) break
-    const from = interval.start.cmp(entry) < 0 ? entry : interval.start
-    const to = interval.end && interval.end.cmp(exit) < 0 ? interval.end : exit
     const motion = interval.actors.get(passage.actorId)!
     const rate = motion.rate.exact().div(proof.period)
     const base = origin === 'entry' ? motion.position.minus(mark) : motion.position
-    const right = base.exact().add(rate.mul(from.sub(interval.start)))
+    const position = base.exact()
+    if (segments.at(-1)?.perMinute !== rate.toString())
+      segments.push({minutes:interval.start.toString(), right:position.toString(), perMinute:rate.toString()})
+    if (interval.end && interval.end.cmp(entry) <= 0) continue
+    const from = interval.start.cmp(entry) < 0 ? entry : interval.start
+    const to = interval.end && interval.end.cmp(exit) < 0 ? interval.end : exit
+    const right = position.add(rate.mul(from.sub(interval.start)))
     function row(time: Rational, x: Rational, reason: TrainEvidence['rows'][number]['reason']) {
       rows.push({ minutes: time.toString(), values: [trainLeftEnd(x, length).toString(), x.toString()], reason })
     }
@@ -109,7 +114,8 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
     'The rear of the train reaches “{{0}}” at {{1}} min. Subtract the entry time to get {{1}} − {{2}} = {{3}} min = {{4}} s.',
     exitName, format(exit), format(entry), format(elapsed), format(seconds))})
   return {status:'solved', answerKey:elapsed.toString(), answer, steps, moment:exitMoment, evidence: {
-    kind:'trainPassage', unit, origin, direction, entry:entry.toString(), exit:exit.toString(), elapsed:elapsed.toString(), entryMoment, exitMoment, rows,
+    kind:'trainPassage', unit, origin, direction, length:length.toString(), entryName, exitName, segments,
+    entryLevel:entryLevel.toString(), exitLevel:entryLevel.add(span.mul(direction)).toString(), entry:entry.toString(), exit:exit.toString(), elapsed:elapsed.toString(), entryMoment, exitMoment, rows,
   }}
 }
 

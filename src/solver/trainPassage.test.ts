@@ -29,7 +29,8 @@ describe('complete passage of an extended train', () => {
     train.stages[0].rate = {param:'v'}
     const solved = solve(lesson)
     expect(solved).toMatchObject({status:'solved',answer:'72 с (1,2 мин)', evidence:{
-      kind:'trainPassage',unit:'м',direction:1,entry:'0',exit:'6/5',elapsed:'6/5',rows:[
+      kind:'trainPassage',unit:'м',direction:1,length:'180',entryName:'A',exitName:'B',entryLevel:'0',exitLevel:'540',
+      segments:[{minutes:'0',right:'0',perMinute:'600'}],entry:'0',exit:'6/5',elapsed:'6/5',rows:[
         {minutes:'0',values:['-180','0'],reason:'entry'}, {minutes:'6/5',values:['540','720'],reason:'exit'},
       ],
     }})
@@ -82,7 +83,7 @@ describe('complete passage of an extended train', () => {
     lesson.scene.landmarks[0].at = offset
     lesson.scene.landmarks[1].at = {op:'add',left:offset,right:'540'}
     const shifted = solve(lesson)
-    expect(shifted).toMatchObject({answer:'72 с (1,2 мин)',evidence:{origin:'entry'}})
+    expect(shifted).toMatchObject({answer:'72 с (1,2 мин)',evidence:{origin:'entry',entryLevel:'0',exitLevel:'540'}})
     lesson.parameters[0].value = '999'
     expect(solve(lesson)).toEqual(shifted)
     lesson.parameters.push({id:'L',label:'Длина',unit:'m',value:'77',given:false})

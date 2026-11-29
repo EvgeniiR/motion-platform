@@ -365,9 +365,19 @@ proof graph plots the requested quantity and inserts a corner at every crossing 
 plotting absolute separation. When only the final value is proved, the solver can return the
 value without a graph of intermediate readings.
 
-`src/solver/evidence.ts` carries proved stage boundaries and quantities for supported pursuit
-and accumulation problems. `src/app/SolutionMethods.tsx` uses this evidence to show a table
-with the remaining gap and a graph with the exact intersection. The workspace computes the
+`src/solver/evidence.ts` carries the coordinates, rates and units established by each proof.
+For straight-route meetings and fixed-time position questions, `src/solver/coordinateEvidence.ts`
+reads the same affine intervals as the solver. The rows include the actors' stage changes, the
+cutoff and earlier counted meetings. Position readings supplied by the teacher are marked at
+their stated times. The solver compares exact rational times and counts a meeting at a stage
+boundary once. Periods of continuous coincidence retain their separate interpretation.
+A two-participant position graph requires both absolute trajectories to be determined.
+A short continuation can show the crossing beyond the answer, bounded by the same proved
+interval and the playback horizon. The answer itself is independent of that horizon.
+Train evidence carries the landmark levels, the fixed length between the two ends and the
+right endpoint's signed velocity through clearance. A graph-speed proof uses the two
+authored vertices of the selected segment and the scene's rate period.
+`src/app/SolutionMethods.tsx` presents these figures and the proved accumulation curves. The workspace computes the
 solution on request and clears disclosure when the lesson changes. The statement can open the complete worked solution or start a guided reading at
 its first step. The complete view lays short solutions out in numbered reading order across
 the available width. Guided reading retains its step and answer visibility across method and
