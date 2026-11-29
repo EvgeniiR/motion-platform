@@ -23,8 +23,8 @@ export function PositionConstruction({evidence,law,method}: {evidence:RouteEvide
         const slope = change.div(elapsed)
         return <div key={stage.minutes}>
           <p>{tr('Из условия известны две точки: ({{0}}; {{1}}) и ({{2}}; {{3}}).', 'The problem gives two points, ({{0}}, {{1}}) and ({{2}}, {{3}}).',n(a.minutes),n(a.value),n(b.minutes),n(b.value))}{' '}
-            {tr('За {{0}} − {{1}} = {{2}} мин координата изменилась на {{3}} − {{4}} = {{5}} {{6}}. За минуту она меняется на {{5}} ÷ {{2}} = {{7}} {{6}}.', 'In {{0}} − {{1}} = {{2}} min the change in position is {{3}} − {{4}} = {{5}} {{6}}. Each minute the position changes by {{5}} ÷ {{2}} = {{7}} {{6}}.',n(b.minutes),n(a.minutes),exact(elapsed),n(b.value),operand(q(a.value)),exact(change),unit,exact(slope))}</p>
-          {graph && <p>{tr('Скорость постоянна. Проведите прямую через эти две точки и продолжите её до t = {{0}} мин.', 'The velocity is constant. Draw the line through the two points and extend it to t = {{0}} min.',exact(end))}</p>}
+            {tr('За {{0}} − {{1}} = {{2}} мин координата изменилась на {{3}} − {{4}} = {{5}} {{6}}. Движение равномерное, поэтому за каждую минуту координата меняется на {{5}} ÷ {{2}} = {{7}} {{6}}.', 'In {{0}} − {{1}} = {{2}} min the change in position is {{3}} − {{4}} = {{5}} {{6}}. The velocity is constant, so every minute the position changes by {{5}} ÷ {{2}} = {{7}} {{6}}.',n(b.minutes),n(a.minutes),exact(elapsed),n(b.value),operand(q(a.value)),exact(change),unit,exact(slope))}</p>
+          {graph && <p>{tr('Проведите прямую через эти две точки и продолжите её до t = {{0}} мин.', 'Draw the line through the two points and extend it to t = {{0}} min.',exact(end))}</p>}
           {within.filter(row => !row.givenPosition && (!graph || row.minutes === last.minutes)).map(row => {
             const t = q(row.minutes), base = t.cmp(b.minutes) >= 0 ? b : a
             const interval = t.sub(base.minutes), delta = interval.mul(slope)

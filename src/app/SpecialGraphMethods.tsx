@@ -73,15 +73,15 @@ function PointMark({axis, point, letter, lower = false}: {axis:Axes; point:Point
   </g>
 }
 
-function Reading({point, letter, unit, moment, duration, onReplayProof, onSeek}: ReplayProps & {
-  point:Point; letter:string; unit:string; moment:ProofMoment
+function Reading({point, letter, unit, moment, caption=moment.caption, duration, onReplayProof, onSeek}: ReplayProps & {
+  point:Point; letter:string; unit:string; moment:ProofMoment; caption?:string
 }) {
   const label = tr('{{0}} · {{1}}\u00a0мин · {{2}}\u00a0{{3}}', '{{0}} · {{1}}\u00a0min · {{2}}\u00a0{{3}}',
     letter, number(point.minutes), number(point.value), unit)
-  const content = <><strong>{moment.caption}</strong><span>{label}</span></>
+  const content = <><strong>{caption}</strong><span>{label}</span></>
   if (onReplayProof || (onSeek && q(point.minutes).cmp(duration) <= 0))
     return <button type="button" data-proof-knot={point.minutes}
-      aria-label={tr('Перейти к моменту · {{0}} · {{1}}', 'Go to this time · {{0}} · {{1}}', moment.caption, label)}
+      aria-label={tr('Перейти к моменту · {{0}} · {{1}}', 'Go to this time · {{0}} · {{1}}', caption, label)}
       onClick={() => onReplayProof ? onReplayProof(moment) : onSeek?.(point.minutes)}>{content}</button>
   return <div>{content}</div>
 }
@@ -140,6 +140,18 @@ function crossingCalculation(evidence:TrainEvidence, point:Point, leftEnd:boolea
   return 't = ' + (start.cmp(0) === 0 ? '' : number(start) + ' + ') + delta + ' = ' + number(start.add(wait)) + ' ' + minute()
 }
 
+export function trainContactCaptions(evidence:TrainEvidence) {
+  const leftFirst = evidence.direction === -1
+  return {
+    entry:leftFirst
+      ? tr('Передний (левый) конец у отметки «{{0}}»', 'Front (left) end at “{{0}}”',evidence.entryName)
+      : tr('Передний (правый) конец у отметки «{{0}}»', 'Front (right) end at “{{0}}”',evidence.entryName),
+    exit:leftFirst
+      ? tr('Задний (правый) конец минует отметку «{{0}}»', 'Rear (right) end clears “{{0}}”',evidence.exitName)
+      : tr('Задний (левый) конец минует отметку «{{0}}»', 'Rear (left) end clears “{{0}}”',evidence.exitName),
+  }
+}
+
 export function TrainPassageReading({evidence,graph=false}: {evidence:TrainEvidence; graph?:boolean}) {
   const {segments,length,unit,entryName,exitName} = evidence
   const leftFirst = evidence.direction === -1
@@ -175,6 +187,7 @@ export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence
     minutes:exit.minutes, value:q(last.right).add(q(exit.minutes).sub(last.minutes).mul(last.perMinute)).toString(),
   }]
   const left = right.map(p => ({minutes:p.minutes,value:q(p.value).sub(length).toString()}))
+  const captions = trainContactCaptions(evidence)
   const oneMark = entryMoment.markId === exitMoment.markId
   const leftFirst = evidence.direction === -1
   const leftLabel = tr('Левый конец', 'Left end'), rightLabel = tr('Правый конец', 'Right end')
@@ -202,8 +215,8 @@ export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence
         {levels.map(level => <li key={level.name + level.value}><i className="special-level-key"/>{level.name} · {number(level.value)} {unit}</li>)}
       </ul>
       <div className="ms-knots">
-        <Reading {...replay} point={entry} letter="A" unit={unit} moment={entryMoment}/>
-        <Reading {...replay} point={exit} letter="B" unit={unit} moment={exitMoment}/>
+        <Reading {...replay} point={entry} letter="A" unit={unit} moment={entryMoment} caption={captions.entry}/>
+        <Reading {...replay} point={exit} letter="B" unit={unit} moment={exitMoment} caption={captions.exit}/>
       </div>
     </div>
     <TrainPassageReading evidence={evidence} graph/>

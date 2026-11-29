@@ -37,7 +37,7 @@ describe('an independently constructed graph of a stated road encounter', () => 
 
   it('locates a meeting from two disclosed distances, including a change in the distance unit', () => {
     const source = lesson('fipi-mr2026-basic-20.3')
-    const coordinate = () => evidenceFor(source)?.givenMeetingPosition
+    const coordinate = () => evidenceFor(source)?.givenMeetingPosition?.calculation
     expect(coordinate()).toBe('320 − 170 = 150 км')
     const graph = evidenceFor(source)!
     expect(graph.steps[1].body).toContain('320 − 170 = 150 км')

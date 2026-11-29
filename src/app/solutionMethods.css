@@ -34,3 +34,9 @@
 .ms-replay span { font-size: 0.8125rem; white-space: nowrap; }
 .ms-replay:hover { background: var(--hover); }
 .ms-table-method th button { min-height: 48px; }
+
+.ms-given-span { color:var(--terra); }
+.ms-given-span path { fill:none; stroke:currentColor; stroke-width:1.8; }
+.ms-given-span text { fill:currentColor; font:700 calc(11px * var(--display-label-scale)) system-ui,sans-serif; }
+.ms-span-guide { stroke:currentColor; stroke-dasharray:2 4; opacity:.65; }
+.ms-span-key { color:var(--terra); font-weight:700; }

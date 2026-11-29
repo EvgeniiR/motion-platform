@@ -61,9 +61,11 @@ test('the lake position graph starts from the given sightings and reads the late
   await expect(page.getByTestId('scene-view').locator('[data-actor-id="boat"]').first()).toHaveAttribute('data-position','11')
   await reader.getByRole('button',{name:'Table',exact:true}).click()
   const reading = reader.locator('.cp-evidence-reading')
+  await expect(reading).toContainText('The velocity is constant, so every minute')
   await expect(reading).toContainText('4 ÷ 20 = 0.2 km')
   await expect(reading).toContainText('7 + 0.2 × 20 = 11 km')
   await expect(reading).toContainText('3 − 0.2 × 10 = 1 km')
+  if (process.env.MOTION_QA_DIR) await reader.screenshot({path:join(process.env.MOTION_QA_DIR,'observed-table-en.png')})
 })
 
 test('a shared start on the walking graph is excluded when reading the meeting position', async ({page}) => {

@@ -4,7 +4,7 @@ import { separationMoment, type PiecewiseEvidence, type ProofMoment, type ProofR
 import { q } from '../domain/rational'
 import { exact } from '../timeline/labels'
 import { EvidencePlot } from './EvidencePlot'
-import { GraphSlopeFigure, TrainPassageGraph, TrainPassageReading } from './SpecialGraphMethods'
+import { GraphSlopeFigure, TrainPassageGraph, TrainPassageReading, trainContactCaptions } from './SpecialGraphMethods'
 import { EncounterParameterGraph } from './EncounterParameterGraph'
 import { PositionConstruction } from './PositionConstruction'
 import { StockFigure } from './StockFigure'
@@ -52,7 +52,7 @@ function MeetingTable({evidence, duration, onSeek, onReplayProof}: {evidence:Ext
 }
 
 function TrainTable({evidence, duration, onSeek, onReplayProof}: {evidence: TrainEvidence} & Pick<Props,'duration'|'onSeek'|'onReplayProof'>) {
-  const labels = {entry:evidence.entryMoment.caption, stage:proofReason('stage'), exit:evidence.exitMoment.caption}
+  const labels = {...trainContactCaptions(evidence), stage:proofReason('stage')}
   function navigate(row: TrainEvidence['rows'][number]) {
     if (onReplayProof) {
       const moment = row.reason === 'entry' ? evidence.entryMoment : row.reason === 'exit' ? evidence.exitMoment : {minutes:row.minutes, caption:labels.stage}

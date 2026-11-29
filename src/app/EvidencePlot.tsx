@@ -10,7 +10,8 @@ import type { ProofRow } from '../solver/evidence'
 const colors = ['var(--teal)','var(--terra)']
 const n = (value:string) => exact(q(value))
 
-export function EvidencePlot({rows,series,unit,target,description,averageSpeed,slopeFrom,intervalFrom,readPosition,timeUnit=displayUnit('min')}: {
+export function EvidencePlot({rows,series,unit,target,description,averageSpeed,slopeFrom,intervalFrom,readPosition,givenSpan,timeUnit=displayUnit('min')}: {
+  givenSpan?:{from:string; distance:string; subject:string}
   rows:ProofRow[]; series:{name:string}[]; unit:string; target?:string; description:string; averageSpeed?:boolean; timeUnit?:string; readPosition?:boolean; intervalFrom?:string; slopeFrom?:{minutes:string; value:string; seriesIndex:0|1}
 }) {
   const labelScale = useDisplayLabelScale()
@@ -22,7 +23,11 @@ export function EvidencePlot({rows,series,unit,target,description,averageSpeed,s
   if (target !== undefined) values.push(q(target))
   const scale = chartScale(values)
   const left = Math.min(102, Math.max(40, ...scale.ticks.map(t => compact(t).length * 7 * labelScale + 10)))
-  const right = 360 - 27 * labelScale, top = 12 * labelScale, bottom = 170 - (intervalFrom ? 36 : 24) * labelScale
+  const spanLabel = givenSpan ? n(givenSpan.distance)+' '+unit : ''
+  // A long exact number stays in the legend. Reserve a separate column so the dimension cannot cover either trajectory.
+  const spanText = spanLabel.length*7*labelScale > 105 ? 's' : spanLabel
+  const spanWidth = givenSpan ? (spanText.length*7+12)*labelScale : 0
+  const right = 360 - 27 * labelScale - spanWidth, top = 12 * labelScale, bottom = 170 - (intervalFrom ? 36 : 24) * labelScale
   const x = (t: string) => left + (span.cmp(0) === 0 ? 0 : q(t).sub(origin).div(span).toNumber()) * (right - left)
   const y = (value: string) => bottom - q(value).sub(scale.min).div(scale.max.sub(scale.min)).toNumber() * (bottom - top)
   const labels = proofGraphLabels(rows,x,y,{left,right,top,bottom},unit,labelScale)
@@ -44,6 +49,11 @@ export function EvidencePlot({rows,series,unit,target,description,averageSpeed,s
       {slopeFrom && <path className="ms-target" fill="none"
         aria-label={tr('Изменение времени и координаты', 'Change in time and position')}
         d={`M${x(slopeFrom.minutes)} ${y(slopeFrom.value)}H${x(last.minutes)}V${y(last.values[slopeFrom.seriesIndex])}`}/>}
+      {givenSpan && <g className="ms-given-span" aria-label={tr('Заданный путь до встречи · {{0}} {{1}}', 'Given distance to the meeting · {{0}} {{1}}',n(givenSpan.distance),unit)}>
+        <line className="ms-span-guide" x1={left} x2={right+8} y1={y(givenSpan.from)} y2={y(givenSpan.from)}/>
+        <path d={`M${right+3} ${y(givenSpan.from)}h9m-4 0V${y(last.values[0])}m-5 0h9`}/>
+        <text x={right+17} y={(y(givenSpan.from)+y(last.values[0]))/2} dominantBaseline="middle">{spanText}</text>
+      </g>}
       {intervalFrom && <g className="ms-interval" aria-label={tr('Время от отправления до встречи', 'Time from departure to the meeting')}>
         <path fill="none" stroke="var(--notice-ink)" strokeWidth={1.8}
           d={`M${x(intervalFrom)} ${bottom+5}v6H${x(last.minutes)}v-6`}/>

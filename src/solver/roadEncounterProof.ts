@@ -39,7 +39,7 @@ export function roadEncounterProof(problem: Problem, result: Solution): Step[] |
     }
     if (encounter.givenMeetingPosition && origins[asked].cmp(0) === 0 && point.cmp(0)>0 && v[asked].cmp(0)>0 && delay.cmp(0) === 0) {
       step(tr('Расстояние до места встречи','Distance to the meeting'), tr('От места старта до встречи пройдено {{0}}.',
-        'The distance from the starting point to the meeting is {{0}}.',encounter.givenMeetingPosition))
+        'The distance from the starting point to the meeting is {{0}}.',encounter.givenMeetingPosition.calculation))
     } else {
       if (initialGap.cmp(0) !== 0 && (!opposite || distance.add(givenDistance).cmp(initialGap) !== 0)) return
       const calc = f(v[given].abs()) + ' × ' + f(times[given].div(period)) + ' = ' + f(givenDistance) + ' ' + unit

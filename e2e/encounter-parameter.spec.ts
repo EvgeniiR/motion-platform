@@ -23,6 +23,7 @@ for (const lang of ['ru','en']) {
       if (lesson === 'fipi-mr2026-basic-20.3') {
         await expect(proof.locator('.cp-evidence-reading')).toContainText('320 − 170 = 150')
         await expect(proof.locator('.cp-evidence-reading')).toContainText('150 ÷ 2 = 75')
+        await expect(plot.getByLabel(ru ? 'Заданный путь до встречи · 170 км' : 'Given distance to the meeting · 170 km')).toHaveText(ru ? '170 км' : '170 km')
       }
       if (lesson === 'fipi-mr2026-basic-20.4') {
         await expect(proof.locator('.cp-evidence-reading')).toContainText('610 − 50 = 560')
