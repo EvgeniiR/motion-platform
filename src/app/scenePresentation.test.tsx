@@ -96,13 +96,23 @@ describe('classroom playback from proved facts', () => {
     const display = presentScene(source, proof, false)
     expect(display.basis).toBe('absolute')
     expect(display.simulation.stateAt('3/4').actors[0].leftEnd?.toString()).toBe('450')
+    expect(display.lesson.scene.landmarks.map(mark => mark.id)).toEqual(['entry'])
+    const readings = statedReadings(source, display.simulation)
+    expect(readings.marks.map(mark => mark.id)).toEqual(['entry'])
+    expect(readings.mark('exit')).toBeUndefined()
     const trial = presentScene(source, proof, true)
     expect(trial.basis).toBe('trial')
+    expect(trial.lesson.scene.landmarks.map(mark => mark.id)).toEqual(['entry'])
     expect(trial.simulation.stateAt('3/4').actors[0].leftEnd?.toString()).toBe('495')
     const html = renderToStaticMarkup(<SceneBasis lesson={source} proof={proof} trial={false} toggle={() => {}}/>)
     expect(html).toContain('Сцена рассчитана по условию')
     expect(html).not.toContain('225')
     expect(source).toEqual(original)
+  })
+
+  it('keeps both bridge boundaries when a crossing gives a bridge length', () => {
+    const crossing = lesson('train-bridge')
+    expect(presentScene(crossing, resolveScene(crossing), false).lesson.scene.landmarks.map(mark => mark.id)).toEqual(['entry','exit'])
   })
 
   it('uses regular volume ticks when the tank capacity is inferred', () => {

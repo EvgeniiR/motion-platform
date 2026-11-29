@@ -22,7 +22,7 @@ const messages = {
   stock: ['Initial volume exceeds capacity', 'Начальный объём превышает вместимость'],
   train: ['Select a train with a length on a railway', 'Выберите поезд с заданной длиной на железной дороге'],
   passageMarks: ['Select two distinct positions or the same mark for a post', 'Для участка выберите две отметки с разными координатами. Для столба выберите одну отметку дважды'],
-  bridge: ['A rail bridge needs one start and one end at increasing coordinates', 'Для моста нужны две разные границы в порядке возрастания координат'],
+  bridge: ['Use one bridge entrance and, if present, one far end after it', 'Укажите одно начало моста. Дальний край, если он есть, должен быть один и находиться после начала'],
   medium: ['Invalid value for the chosen environment', 'Значение не подходит для этой среды'],
   trainEnd: ['A left-end observation requires a rail train with a length', 'Для измерения левого конца нужен поезд с заданной длиной на железной дороге'],
   missed: ['The start condition was passed before this stage became active', 'Условие начала этого этапа выполнилось ещё до окончания предыдущего'],

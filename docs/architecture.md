@@ -669,12 +669,14 @@ copies. The artwork fields leave rates, coordinates and statement verification i
 rendered setting. An explicit icon or landmark appearance change replaces the corresponding
 catalog artwork. Renaming keeps it. The illustrated participant can change at a compiled stage
 transition, as on a yacht trip with a flight back. Measured hulls and trains retain their exact ends.
-The two named roles on rail landmarks define the physical span of a bridge. Other rail structures
-use the same projected entry and exit guides and have a separate illustration when either coordinate
-is hidden. The schematic switch keeps the quantities and removes decorative layers.
+A rail bridge entrance can locate a timed observation. When both boundaries are given, their roles
+define the drawn span and the far end must have a greater coordinate. Other rail structures use the
+same projected entry and exit guides and have a separate illustration when either coordinate is hidden.
+The schematic switch keeps the quantities and removes decorative layers.
 Work scenes can show equipment or task-specific objects in place of a workshop bench. A fill scene
-shows vertical level, and a filtration scene shows the amount cleaned on a horizontal scale. HTML controls and readings make actions and quantities available through accessibility
-roles and keyboard focus. The explicit landmark editor pauses playback and holds the route
+shows vertical level, and a filtration scene shows the amount cleaned on a horizontal scale.
+HTML controls and readings make actions and quantities available through accessibility roles and
+keyboard focus. The explicit landmark editor pauses playback and holds the route
 projection steady during a drag. Keyboard activation and exact value entry use the same edit
 path, preserving the unit and identity of a referenced given. Formula and hidden sources stay
 read-only. Each validated action commits one lesson edit to the existing undo path while the

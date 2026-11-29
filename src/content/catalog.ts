@@ -263,10 +263,7 @@ const lessons: readonly Lesson[] = [
     ],
     scene: {
       environment: 'rail', unit: 'm', period: 'minute', extent: '1000', duration: '1',
-      landmarks: [
-        { id: 'entry', label: 'Начало моста', at: '0', role: 'bridgeStart' },
-        { id: 'exit', label: 'Конец моста', at: '450', role: 'bridgeEnd' },
-      ],
+      landmarks: [{ id: 'entry', label: 'Начало моста', at: '0', role: 'bridgeStart' }],
       actors: [{
         id: 'train', name: 'Поезд', glyph: 'train', color: teal, initial: '0', length: ref('train-length'),
         stages: [{ id: 'train-motion', start: time(), rate: ref('train-speed') }],
