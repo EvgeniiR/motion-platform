@@ -263,7 +263,7 @@ export const bankProblems: readonly BankProblem[] = [
     "title": "Встреча после разворота у границы маршрута · № 323849",
     "url": "https://math-ege.sdamgia.ru/problem?id=323849",
     "level": "Профильный",
-    "family": "Встреча после разворота у границы маршрута",
+    "family": "Движение с разворотом",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
     "official": false
@@ -273,7 +273,7 @@ export const bankProblems: readonly BankProblem[] = [
     "title": "Скорость спуска при известной длительности подъёма · № 323850",
     "url": "https://math-ege.sdamgia.ru/problem?id=323850",
     "level": "Профильный",
-    "family": "Скорость спуска при известной длительности подъёма",
+    "family": "Движение на подъёме и спуске",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
     "official": false
@@ -366,7 +366,7 @@ export const bankProblems: readonly BankProblem[] = [
     "title": "Разница времён финиша в гонке с одинаковым числом кругов · № 323856",
     "url": "https://math-ege.sdamgia.ru/problem?id=323856",
     "level": "Профильный",
-    "family": "Разница времён финиша в гонке с одинаковым числом кругов",
+    "family": "Разность времени прохождения круга",
     "environment": "ring",
     "publisher": "Решу ЕГЭ",
     "official": false
@@ -991,7 +991,7 @@ export const bankProblems: readonly BankProblem[] = [
     "title": "Скорость на спуске по длине маршрута и продолжительности подъёма · № 530232",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=530232",
     "level": "Базовый",
-    "family": "Скорость на спуске по длине маршрута и продолжительности подъёма",
+    "family": "Движение на подъёме и спуске",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
     "official": false
@@ -1012,7 +1012,7 @@ export const bankProblems: readonly BankProblem[] = [
     "title": "Встреча пешеходов после разворота одного из них у опушки · № 532943",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=532943",
     "level": "Базовый",
-    "family": "Встреча пешеходов после разворота одного из них у опушки",
+    "family": "Движение с разворотом",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
     "official": false
@@ -1032,7 +1032,7 @@ export const bankProblems: readonly BankProblem[] = [
     "title": "Положение встречающихся туристов на пути к опушке и обратно · № 533062",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=533062",
     "level": "Базовый",
-    "family": "Положение встречающихся туристов на пути к опушке и обратно",
+    "family": "Движение с разворотом",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
     "official": false
@@ -1107,7 +1107,7 @@ export const bankProblems: readonly BankProblem[] = [
     "title": "Скорость участника по времени обгона и разнице финиша · № 324153",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=324153",
     "level": "Базовый",
-    "family": "Скорость участника по времени обгона и разнице финиша",
+    "family": "Разность времени прохождения круга",
     "environment": "ring",
     "publisher": "Решу ЕГЭ",
     "official": false
@@ -1241,7 +1241,7 @@ export const bankProblems: readonly BankProblem[] = [
     "title": "Движение вверх днём и вниз ночью до первого достижения цели · № 506136",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=506136",
     "level": "Базовый",
-    "family": "Движение вверх днём и вниз ночью до первого достижения цели",
+    "family": "Повторяющиеся этапы движения",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
     "official": false
@@ -1251,7 +1251,7 @@ export const bankProblems: readonly BankProblem[] = [
     "title": "Достижимые точки после заданного числа единичных прыжков · № 506731",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=506731",
     "level": "Базовый",
-    "family": "Достижимые точки после заданного числа единичных прыжков",
+    "family": "Движение по шагам",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
     "official": false
@@ -1261,7 +1261,7 @@ export const bankProblems: readonly BankProblem[] = [
     "title": "Сравнение двух темпов при одновременном обмене задачами · № 514916",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=514916",
     "level": "Базовый",
-    "family": "Сравнение двух темпов при одновременном обмене задачами",
+    "family": "Смена исполнителя или режима работы",
     "environment": "work",
     "publisher": "Решу ЕГЭ",
     "official": false
