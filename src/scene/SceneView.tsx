@@ -32,6 +32,7 @@ interface SceneViewProps {
   alwaysShowWaterSpeeds?: boolean;
   landmarkEdit?: EditLandmarks;
   relative?: boolean;
+  trialActorId?: string;
   departures?: RingDeparture[];
   givens?: StatedReadings;
   onSelectActor?: (id: string) => void;
@@ -41,7 +42,7 @@ interface SceneViewProps {
 export default function SceneView(props: SceneViewProps) {
   const {scene} = props.lesson
   if (scene.actors.some(actor => actor.current !== undefined || actor.trialId !== undefined) && !props.landmarkEdit)
-    return <RouteExperiments {...props}/>
+    return <RouteExperiments key={props.trialActorId} {...props}/>
   return <SceneDisplay {...props}/>
 }
 
@@ -52,7 +53,8 @@ function RouteExperiments(props: SceneViewProps) {
     actors, label:actors[0].current !== undefined ? actors[0].name :
       actors[0].trialId ?? (actors.length > 1 ? 'Общий опыт' : actors[0].name),
   })), [lesson.scene])
-  const run = runs.find(run => run.actors[0].id === choice) ?? runs[0]
+  const run = runs.find(run => run.actors[0].id === choice) ??
+    runs.find(run => run.actors.some(actor => actor.id === props.trialActorId)) ?? runs[0]
   const actor = run.actors[0]
   const states = frame.actors.filter(state => run.actors.some(item => item.id === state.id))
   const localLesson = useMemo(() => ({...lesson, scene:{...lesson.scene,
