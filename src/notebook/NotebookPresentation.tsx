@@ -25,13 +25,22 @@ function ReadingTable({ table }: { table: NotebookTable }) {
   </ScrollableTable>;
 }
 
-export function NotebookPresentation({ notes, lesson, onSeek }: {
+export function ObservationLink({step, open}: {step:NotebookStep; open:(step:NotebookStep) => void}) {
+  const observation = step.observation;
+  if (!observation) return null;
+  return <button type="button" className="notebook-time-link" data-review-observation={step.id} onClick={() => open(step)}>
+    {observation.view === 'graph' ? 'Сверить с графиком' : 'Сверить с таблицей'} · {observation.time} мин
+  </button>;
+}
+
+export function NotebookPresentation({ notes, lesson, onSeek, onOpenObservation }: {
+  onOpenObservation?: (step:NotebookStep) => void;
   notes: readonly NotebookStep[];
   lesson: Lesson;
   onSeek: (at: string, run?: WorkRun) => void;
 }) {
   return <ol className="notebook-steps notebook-reading-steps">
-    {notes.map((step, index) => <li key={step.id} className="notebook-reading-step">
+    {notes.map((step, index) => <li key={step.id} data-note-id={step.id} className="notebook-reading-step">
       <h3 className="notebook-visually-hidden">Шаг {index + 1}</h3>
       <span className="notebook-reading-number" aria-hidden="true">{index + 1}</span>
       <div className="notebook-reading-content">
@@ -42,7 +51,8 @@ export function NotebookPresentation({ notes, lesson, onSeek }: {
           {step.graph.caption && <figcaption>{step.graph.caption}</figcaption>}
           <GraphPlot graph={step.graph} />
         </figure>}
-        {step.at !== undefined && <button type="button" className="notebook-time-link"
+        {step.observation && onOpenObservation && <ObservationLink step={step} open={onOpenObservation}/>}
+        {step.at !== undefined && (!onOpenObservation || step.at !== step.observation?.time || step.workRun !== step.observation?.workRun) && <button type="button" className="notebook-time-link"
           disabled={Boolean(step.workRun) !== Boolean(lesson.workComparison)}
           onClick={() => onSeek(step.at!, step.workRun)}>
           К моменту {step.at} мин{step.workRun && ' · ' + workRunLabel(lesson, step.workRun)}

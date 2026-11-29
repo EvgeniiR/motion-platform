@@ -64,3 +64,13 @@
 .mv-ring-key { display: flex; align-items: baseline; gap: .5em; margin: .2rem 0 .6rem; color: var(--ink); font-size: .875rem; line-height: 1.4; }
 .mv-ring-key i { flex: 0 0 1.5em; border-top: 2px dotted; transform: translateY(-.25em); }
 .mv-ring-reading { display: block; font-size: .8rem; color: var(--muted); }
+
+.mv-review { min-width: 0; }
+.mv-review > header { display:flex; align-items:start; justify-content:space-between; flex-wrap:wrap; gap:.5rem; }
+.mv-review h3, .mv-review header p, .mv-comparison-amounts p { margin:0; }
+.mv-review header p, .mv-review-result { color:var(--muted); }
+.mv-comparison-amounts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr)); gap:.75rem; margin:.75rem 0; }
+.mv-comparison-amounts > div { display:grid; gap:.2rem; align-content:start; padding:.6rem .75rem; border-inline-start:3px solid var(--teal); background:var(--selected); overflow-wrap:anywhere; }
+.mv-comparison-amounts span { color:var(--muted); font-size:.8rem; }
+.mv-comparison-amounts strong { font-size:1.12rem; }
+.mv-review-result { margin:.25rem 0 .75rem; }

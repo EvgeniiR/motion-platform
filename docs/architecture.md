@@ -479,6 +479,15 @@ fields while the table retains its own horizontal scroll area. Student plots use
 exact chart scale. The available plot width determines which numeric labels fit. The plot
 keeps all grid lines and the stored coordinates of its points.
 
+Recording a measurement in the graph or table attaches its source view, quantity, participant,
+exact time and recorded value to the pupil's notebook step. The private attachment keeps the
+unit, reference frame and selected work experiment. Reviewing it opens that view for the same
+quantity and compares the recorded value with the current lesson at the original time. Missing
+participants and underdetermined scenes keep the recorded value visible. Only an explicitly
+given value can be used when the full trajectory is unavailable. The original authored text
+and ordinary time or stage bookmarks remain editable independently. Public task snapshots omit
+the measurement attachment even when the author includes the step's text.
+
 ## Lesson library
 
 `src/library/Library.tsx` owns the single library dialog and its primary navigation. The

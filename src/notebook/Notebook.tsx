@@ -3,7 +3,7 @@ import type { Lesson, WorkRun } from '../domain/model';
 import type { Rational } from '../domain/rational';
 import type { SceneEvent } from '../domain/simulation';
 import { Icon } from '../app/ui';
-import { formulaPreview, NotebookPresentation } from './NotebookPresentation';
+import { formulaPreview, NotebookPresentation, ObservationLink } from './NotebookPresentation';
 import Bookmark, { type CurrentTime } from './Bookmark';
 import { GraphEditor, TableEditor } from './DataEditors';
 import { newStep, type NotebookKind, type NotebookStep } from './model';
@@ -17,6 +17,7 @@ export interface NotebookProps {
   currentTime?: CurrentTime;
   run?: WorkRun;
   onSeek: (time: string | Rational, run?: WorkRun) => void;
+  onOpenObservation?: (step: NotebookStep) => void;
   presenting: boolean;
   onPresentingChange: (value: boolean) => void;
 }
@@ -34,7 +35,7 @@ const materials = [
   ['graph', 'График', 'graph'],
 ] as const;
 
-export default function Notebook({ notes, onChange, lesson, events, currentTime, onSeek, run,
+export default function Notebook({ notes, onChange, lesson, events, currentTime, onSeek, onOpenObservation, run,
   presenting, onPresentingChange }: NotebookProps) {
   const titleId = useId();
   const focusStep = useRef<string>(undefined);
@@ -76,7 +77,7 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
         {(notes.length > 0 || presenting) && <button ref={presentationToggle} type="button" className="notebook-present" data-note-entry={presenting ? 'true' : undefined}
           onClick={changePresentation}><Icon name={presenting ? 'edit' : 'expand'}/>{presenting ? 'Редактировать' : 'Показать классу'}</button>}
       </header>
-      {presenting && <NotebookPresentation notes={notes} lesson={lesson} onSeek={onSeek}/>}
+      {presenting && <NotebookPresentation notes={notes} lesson={lesson} onSeek={onSeek} onOpenObservation={onOpenObservation}/>}
       <div hidden={presenting}>
         <div className="notebook-actions notebook-add" role="group" aria-label="Добавить материал решения">
           <button type="button" className="notebook-add-step" data-note-entry="true" onClick={() => add('text')}><Icon name="plus"/>{addLabels.text}</button>
@@ -87,7 +88,7 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
           {notes.map((step, index) => {
             const textId = `${titleId}-${step.id}`;
             return (
-              <li className="notebook-step" key={step.id}>
+              <li className="notebook-step" data-note-id={step.id} key={step.id}>
                 <div className="notebook-step-heading">
                   <label htmlFor={textId}>Шаг {index + 1}</label>
                   <div className="notebook-actions" role="group" aria-label={`Действия для шага ${index + 1}`}>
@@ -115,6 +116,7 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
                 )}
                 {step.kind === 'table' && <TableEditor table={step.table} onChange={(table) => update({ ...step, table })} />}
                 {step.kind === 'graph' && <GraphEditor graph={step.graph} onChange={(graph) => update({ ...step, graph })} />}
+                {step.observation && onOpenObservation && <ObservationLink step={step} open={onOpenObservation}/>}
                 <Bookmark
                   step={step}
                   lesson={lesson}

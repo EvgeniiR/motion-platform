@@ -1,7 +1,7 @@
 import { q, type Rational } from '../domain/rational';
 import type { SceneEvent } from '../domain/simulation';
 
-import { workRuns, type WorkRun } from '../domain/model';
+import { environments, type Environment, workRuns, type WorkRun } from '../domain/model';
 
 export interface NotebookStage {
   actorId: string;
@@ -9,7 +9,23 @@ export interface NotebookStage {
   label: string;
 }
 
+export const observationMetrics = ['position','distance','leftEnd','stock','rate'] as const;
+export interface NotebookObservation {
+  view: 'graph' | 'table';
+  metric: typeof observationMetrics[number];
+  environment: Environment;
+  actorId?: string;
+  actorName?: string;
+  time: string;
+  value: string;
+  unit: string;
+  basis: 'absolute' | 'relative' | 'trial';
+  referenceActorId?: string;
+  workRun?: WorkRun;
+}
+
 interface StepBase {
+  observation?: NotebookObservation;
   id: string;
   text: string;
   at?: string;
@@ -162,8 +178,33 @@ function decodeGraph(input: unknown): NotebookGraph {
   };
 }
 
+function decodeObservation(input: unknown): NotebookObservation {
+  const value = record(input);
+  const { view, basis } = value;
+  const metric = observationMetrics.find(item => item === value.metric);
+  const environment = environments.find(item => item === value.environment);
+  if (!metric || !environment || (view !== 'graph' && view !== 'table') ||
+      (basis !== 'absolute' && basis !== 'relative' && basis !== 'trial')) throw new Error('Invalid observation selection');
+  const time = parseBookmarkTime(text(value.time));
+  const reading = parseCoordinate(text(value.value));
+  if (!time || !reading) throw new Error('Invalid observation reading');
+  const result: NotebookObservation = {view, metric, environment, basis, time:time.toString(), value:reading.toString(), unit:text(value.unit)};
+  if (metric !== 'stock') {
+    result.actorId = key(value.actorId);
+    result.actorName = text(value.actorName);
+  }
+  if (basis === 'relative') result.referenceActorId = key(value.referenceActorId);
+  if (value.workRun !== undefined) {
+    const run = workRuns.find(item => item === value.workRun);
+    if (!run) throw new Error('Invalid observation experiment');
+    result.workRun = run;
+  }
+  return result;
+}
+
 function decodeStep(step: Record<string, unknown>): NotebookStep {
   const base: StepBase = { id: key(step.id), text: text(step.text) };
+  if (step.observation !== undefined) base.observation = decodeObservation(step.observation);
   if (step.at !== undefined) {
     const at = text(step.at);
     if (!parseBookmarkTime(at)) throw new Error('Invalid notebook time');
