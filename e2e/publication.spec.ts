@@ -282,7 +282,7 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     await withdraw.click()
     await remove.getByRole('button', { name: 'Да, убрать из задачника', exact: true }).click()
     await expect(remove.getByText('Задача убрана из задачника. Ссылка продолжит работать.')).toBeVisible()
-    const withdrawnRecord = records.getByRole('listitem').filter({ hasText: 'Снята с публикации' })
+    const withdrawnRecord = records.getByRole('listitem').filter({ hasText: 'Убрана из задачника' })
     await expect(withdrawnRecord.getByRole('textbox', { name: 'Ссылка на задачу' })).toHaveValue(publicUrl)
     const guestList = await browse(guest)
     await expect(guestList.getByRole('button', { name: taskTitle, exact: true })).toHaveCount(0)

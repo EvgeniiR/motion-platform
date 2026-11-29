@@ -204,6 +204,7 @@ function relativeSpeedCalculation(left: Linear, right: Linear, rate: Rational, p
 
 function meeting(problem: Problem, proof: Premises, question: Extract<Question, { kind: 'catch' | 'firstCoincidence' }>): Solution {
   const cyclic = isCyclic(problem.scene.environment);
+  const road = problem.scene.environment === 'road';
   if ((cyclic && question.kind === 'catch') || isAccumulation(problem.scene.environment))
     throw new Unproved(tr('Для этой сцены требуется другая модель встречи.', 'This scene requires a different model for meetings.'));
   if (question.firstId === question.secondId) throw new Contradiction(tr('Для сравнения нужны два разных участника.', 'Choose two different participants to compare.'));

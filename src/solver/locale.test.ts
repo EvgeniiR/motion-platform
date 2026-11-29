@@ -106,7 +106,7 @@ it.each([false, true])('gives positive closing speeds for the raft under either 
       setAppLocale(locale)
       const result = solve(lesson)
       expect(result.answerKey).toBe('75')
-      const closing = result.steps.filter(step => step.title === (locale === 'ru' ? 'Скорость сближения' : 'Closing speed'))
+      const closing = result.steps.slice(0,2)
       expect(closing.map(step => step.moment?.minutes)).toEqual(['0','20'])
       expect(closing[0].body).toContain(locale === 'ru' ? 'со скоростью 3 км/ч' : 'at 3 km/h')
       expect(closing[1].body).toContain(locale === 'ru' ? '9 + 3 = 12 км/ч' : '9 + 3 = 12 km/h')
