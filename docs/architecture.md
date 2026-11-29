@@ -23,8 +23,8 @@ are exact graph knots, and pipe commands can continue to produce overflow or cha
 In finite shared work, the order size is the scene extent. Nonnegative contributions stop
 together on first reaching it, and starts at or after completion do not take effect. The
 simulation and proof intervals derive the stop from the same level-crossing equation. The
-scene, measurement graph and table share the completion frame and its plateau. Open shared work
-continues to accumulate the signed authored rates, and its scene extent does not cap production. A conditional
+scene, measurement graph and table share the completion frame and its plateau. The graph marker
+and exact table row follow the worked-solution events setting. Open shared work continues to accumulate the signed authored rates, and its scene extent does not cap production. A conditional
 stage remains inactive when the watched actor never reaches its target. An `afterPrevious`
 start measures a nonnegative duration from the preceding stage of the same actor. Both
 the simulator and the proof intervals keep this anchor when another actor switches. A

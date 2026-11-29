@@ -36,6 +36,19 @@ describe('classroom derivations from identified active stages and stated equatio
     expect(proof.steps.at(-1)?.body).toContain('324 ÷ 36 = 9 мин')
   })
 
+  it('describes only the measured pairs as amount divided by time',() => {
+    const lesson = pumps()
+    lesson.relations![1].right = '24'
+    const proof = solve(lesson)
+    expect(proof.answer).toBe('10 мин от начала')
+    const body = proof.steps[0].body
+    expect(body).toContain('360 ÷ 12 = 30 л/мин')
+    expect(body).toContain('24 л/мин по условию')
+    expect(body).toContain('360 ÷ 20 = 18 л/мин')
+    expect(body).not.toContain('трёх опытов')
+    expect(body).not.toContain('360 ÷ 15')
+  })
+
   it('falls back for a changed schedule, repeated pair, changed sample volume, or different question',() => {
     const later = pumps()
     later.scene.actors[0].stages[0].start = {kind:'time',minutes:'2'}

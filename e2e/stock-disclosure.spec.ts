@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test'
+
+test('the teacher reveals exact order completion on the graph and table together', async ({page}) => {
+  await page.goto('/motion/?lesson=shared-order&lang=ru')
+  await page.getByRole('button', {name:'Открыть урок', exact:true}).click()
+  const views = page.getByRole('navigation', {name:'Разделы урока'})
+  const graphTab = views.getByRole('button', {name:'График', exact:true})
+  const tableTab = views.getByRole('button', {name:'Таблица', exact:true})
+  const graph = page.getByRole('region', {name:'График', exact:true})
+  const table = page.getByRole('table', {name:'Таблица наблюдений'})
+  const completion = graph.getByRole('button', {name:/Заказ готов 336 мин · 48 шт/u})
+  const point = graph.locator('[data-stock-boundary="order-complete"]')
+  const row = table.locator('tr[data-time="336"]')
+
+  await graphTab.click()
+  await expect(graph.getByRole('slider')).toBeVisible()
+  await expect(completion).toHaveCount(0)
+  await expect(point).toHaveCount(0)
+  await tableTab.click()
+  await expect(table.locator('tr[data-time="360"]')).toContainText('48')
+  await expect(row).toHaveCount(0)
+
+  const timing = page.getByRole('region', {name:'Управление временем'})
+  const reveal = timing.getByRole('checkbox', {name:'События из разбора'})
+  await timing.locator('summary[aria-label^="События на шкале"]').click()
+  await reveal.check()
+  await expect(row).toContainText('Заказ готов')
+  await expect(row.getByRole('cell')).toHaveText('48')
+  await graphTab.click()
+  await expect(completion).toBeVisible()
+  await expect(point).toHaveCount(1)
+  await completion.click()
+  await expect(graph.getByRole('slider')).toHaveAttribute('aria-valuetext', '336 мин')
+
+  await reveal.uncheck()
+  await expect(completion).toHaveCount(0)
+  await expect(point).toHaveCount(0)
+})

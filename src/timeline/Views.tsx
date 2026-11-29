@@ -16,7 +16,7 @@ import type { NotebookObservation } from '../notebook/model'
 import type { WorkRun } from '../domain/model'
 import type { SceneResolution } from '../solver/sceneInference'
 import { meetingPlanEnds, type MeetingPlanEnd } from '../solver/meetingPlans'
-import type { Frame, Simulation } from '../domain/simulation'
+import type { Frame, Simulation, StockBoundary } from '../domain/simulation'
 import { q, type Rational } from '../domain/rational'
 import { compact, exact } from './labels'
 import { readingScale, pausedReading, quantityReading } from './readings'
@@ -59,6 +59,8 @@ interface Props {
   /** Only the combined work is determined, through this inclusive time. */
   totalThrough?: Rational
   showMeasurements?: boolean
+  /** Exact stock contacts are worked-solution events, separate from model readings. */
+  showStockBoundaries?: boolean
   stated?: Pick<StatedReadings,'points' | 'marks' | 'statedDistances' | 'eventNotes'>
   onRecord?: (observation: Observation) => void
   onEditGraph?: (choice:GraphChoice) => void
@@ -66,6 +68,7 @@ interface Props {
   onObservationsChange?: (observations: GivenObservation[]) => void
 }
 interface Series { id: string; label: string; color: string; index: number; dash?: string; end?: MeetingPlanEnd }
+const noStockBoundaries: readonly StockBoundary[] = []
 const dashStyles = [undefined, '8 4', '2 4', '12 4 2 4']
 type VelocityUnits = ReturnType<typeof velocitySceneUnits>
 type VelocityReadings = ReturnType<typeof velocityReadings>
@@ -228,10 +231,11 @@ interface DataProps {
   frame: Frame
   onSeek: Props['onSeek']
   points: PointGiven[]
+  stockBoundaries: readonly StockBoundary[]
   onSelect: (id: string) => void
   valueAt: SeriesValue
 }
-function Chart({simulation, valueAt, velocity, metric, series, frame, onSeek, onStep, points, onSelect, showMeasurements, playing, lines, unit, marks, distances, reference}: DataProps & {reference?:Series; distances:Rational[]; marks:ReferenceMarks; unit:string; onStep:Props['onStep']; showMeasurements: boolean; playing:boolean; lines:GivenLine[]; velocity?:VelocityReadings}) {
+function Chart({simulation, valueAt, velocity, metric, series, frame, onSeek, onStep, points, stockBoundaries, onSelect, showMeasurements, playing, lines, unit, marks, distances, reference}: DataProps & {reference?:Series; distances:Rational[]; marks:ReferenceMarks; unit:string; onStep:Props['onStep']; showMeasurements: boolean; playing:boolean; lines:GivenLine[]; velocity?:VelocityReadings}) {
   const timeScale = useMemo(() => readingScale(simulation.duration), [simulation.duration])
   const {wrapper, width} = useViewWidth()
   const ringKeyId = useId()
@@ -335,7 +339,7 @@ function Chart({simulation, valueAt, velocity, metric, series, frame, onSeek, on
       onPointerMove={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e)}}
       onPointerUp={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)}}>
       <ChartPaper reference={reference} marks={marks} unit={unit} plot={plot} series={series} points={points} lines={lines} />
-      {showMeasurements && metric === 'stock' && simulation.stockBoundaries?.map(({time,kind}) =>
+      {stockBoundaries.map(({time,kind}) =>
         <circle key={time.toString()} data-stock-boundary={kind} cx={plot.x(time)} cy={plot.y(simulation.stateAt(time).stock!)}
           r={4.5 * labelScale} fill="var(--surface)" stroke={series[0].color} strokeWidth="2.5" pointerEvents="none"/>)}
       <g className="mv-cursor-tag" pointerEvents="none" aria-hidden="true">
@@ -368,7 +372,7 @@ function WrappedReading({value, extent, unit}: {value:Rational; extent:Rational;
 }
 
 const TimeRow = memo(function TimeRow({sample, valueAt, series, metric, onSeek, onSelect, points, current, circumference, boundary}:
-  Omit<DataProps,'frame'|'simulation'> & {sample: Frame; current: boolean; circumference?:Rational; boundary?:string}) {
+  Omit<DataProps,'frame'|'simulation'|'stockBoundaries'> & {sample: Frame; current: boolean; circumference?:Rational; boundary?:string}) {
   const minute = exact(sample.time)
   return <tr data-time={sample.time.toString()} aria-current={current ? 'time' : undefined} onClick={() => onSeek(sample.time)}>
     <th scope="row"><button type="button" aria-label={tr('Перейти к моменту ', 'Go to ') + minute + tr(' мин', ' min')}>{minute}</button>
@@ -386,11 +390,10 @@ const TimeRow = memo(function TimeRow({sample, valueAt, series, metric, onSeek, 
   </tr>
 })
 
-function ReadingsTable({simulation, valueAt, frame, series, metric, unit, onSeek, onSelect, points, playing, circumference, totalThrough}: DataProps & {totalThrough?:Rational; circumference?:Rational; unit: string; playing: boolean}) {
+function ReadingsTable({simulation, valueAt, frame, series, metric, unit, onSeek, onSelect, points, stockBoundaries, playing, circumference, totalThrough}: DataProps & {totalThrough?:Rational; circumference?:Rational; unit: string; playing: boolean}) {
   const [pinned, setPinned] = useState<string[]>([])
-  const boundaries = useMemo(() => new Map(metric === 'stock'
-    ? simulation.stockBoundaries?.map(({time,kind}) => [time.toString(),stockBoundaryCaption(kind)])
-    : undefined), [simulation,metric])
+  const boundaries = useMemo(() => new Map(
+    stockBoundaries.map(({time,kind}) => [time.toString(),stockBoundaryCaption(kind)])), [stockBoundaries])
   const samples = useMemo(() => {
     const times = Array.from({length: 5}, (_, i) => simulation.duration.mul(i).div(4))
     const ends = series.flatMap(item => item.end ? [item.end.time.toString()] : [])
@@ -507,7 +510,7 @@ function ComparisonView(props:Props & {comparison:ObservationComparison}) {
   </section>
 }
 
-function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, onPredict, showMeasurements = true, totalThrough, stated, referenceActorId, seedMeasurements = true, comparison}: Props) {
+function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, onPredict, showMeasurements = true, showStockBoundaries, totalThrough, stated, referenceActorId, seedMeasurements = true, comparison}: Props) {
   const heading = useViewWidth()
   const labelScale = useDisplayLabelScale()
   const compactFrame = !!referenceActorId && heading.width < 360*labelScale
@@ -525,6 +528,8 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   const focus = comparison?.snapshot
   const metric = focus?.metric ?? (metrics.includes(selectedMetric) ? selectedMetric : initialMetric)
   const ends = useMemo(() => showMeasurements ? meetingPlanEnds(lesson, simulation) : undefined, [lesson, simulation, showMeasurements])
+  const stockBoundaries = showStockBoundaries && showMeasurements && metric === 'stock'
+    ? simulation.stockBoundaries ?? noStockBoundaries : noStockBoundaries
   const series = useMemo<Series[]>(() => metric === 'stock' ? [{
     id: 'stock', label: lesson.scene.environment === 'tank' ? tr('В баке', 'In the tank') : tr('Выполнено вместе', 'Work completed together'), index: -1, color: 'var(--teal)',
   }] : lesson.scene.actors.flatMap((actor, index) => {
@@ -608,11 +613,11 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
         : tr('По часовой стрелке — плюс.', 'Clockwise is positive.')
     }</p>}
     {!showMeasurements && !chartPoints.length && <p className="mv-empty">{tr('В условии нет значений этой величины, привязанных ко времени.', 'The problem gives no time and value pairs for this quantity.')}</p>}
-    {mode === 'graph' ? <Chart valueAt={valueAt} velocity={velocity} reference={reference} distances={metric === 'distance' && !velocityUnits ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={chartPoints} />
+    {mode === 'graph' ? <Chart valueAt={valueAt} velocity={velocity} reference={reference} distances={metric === 'distance' && !velocityUnits ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={chartPoints} stockBoundaries={stockBoundaries} />
       : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />
-      : <ReadingsTable valueAt={valueAt} totalThrough={totalThrough} circumference={reference ? simulation.extent : undefined} playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
-    {mode === 'graph' && showMeasurements && metric === 'stock' && !!simulation.stockBoundaries?.length &&
-      <div className="ms-knots">{simulation.stockBoundaries.map(({time,kind}) => <button type="button" key={time.toString()}
+      : <ReadingsTable valueAt={valueAt} totalThrough={totalThrough} circumference={reference ? simulation.extent : undefined} playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} stockBoundaries={stockBoundaries} />}
+    {mode === 'graph' && stockBoundaries.length > 0 &&
+      <div className="ms-knots">{stockBoundaries.map(({time,kind}) => <button type="button" key={time.toString()}
         onClick={() => onSeek(time)} aria-current={frame.time.cmp(time) === 0 ? 'time' : undefined}>
         <strong>{stockBoundaryCaption(kind)}</strong><span>{exact(time)} {displayUnit('min')} · {quantityReading(simulation.stateAt(time).stock!, unit, exact)}</span>
       </button>)}</div>}

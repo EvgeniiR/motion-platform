@@ -642,7 +642,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
           {totalThrough.cmp(simulation.duration) < 0
             ? tr('Данных достаточно для расчёта общей работы до {{0}} мин включительно.', 'Combined output can be calculated through {{0}} min.', pausedReading(totalThrough))
             : tr('Данных достаточно для расчёта общей работы.', 'Combined output can be calculated.')}</p>}
-        <LinkedView totalThrough={totalThrough} showMeasurements={totalThrough ? measured : shown && !givens} stated={stated} mode={pane} lesson={selectedCase || relative || run ? visibleScene : visibleLesson} simulation={simulation}
+        <LinkedView totalThrough={totalThrough} showStockBoundaries={showMoments} showMeasurements={totalThrough ? measured : shown && !givens} stated={stated} mode={pane} lesson={selectedCase || relative || run ? visibleScene : visibleLesson} simulation={simulation}
           comparison={reviewing ? {snapshot:reviewing,stepNumber:reviewIndex + 1,basis,run,back:returnToObservation} : undefined}
           store={store} onSeek={seek} onStep={dir => timeline.current?.stepBy(dir)} onRecord={record} referenceActorId={referenceActorId} seedMeasurements={!trial}
           onPredict={!selectedCase && !reviewing && !run && !relative && !lesson.scene.repeatRoute ? openPrediction : undefined}
