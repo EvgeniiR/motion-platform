@@ -3,6 +3,8 @@ import { illustrationIssues } from '../../domain/illustration'
 import { q } from '../../domain/rational'
 import { compileScene } from '../../domain/simulation'
 import { displayUnit } from '../../domain/units'
+import { decodeLessonFile, encodeLessonFile } from '../../library/lessonFile'
+import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../../sharing/snapshot'
 import { isOriginalBuiltin } from '../../library/builtinLinks'
 import { serializeLessonDocument } from '../../library/storage'
 import { solve } from '../../solver/solve'
@@ -11,9 +13,11 @@ import { mathTopicsFor } from '../catalogTopics'
 import { resolveStatement } from '../statementBindings'
 import { bankProblems, builtinDocument, taskbookMetadataFor } from '../taskbookMetadata'
 import { practiceProblems } from './rows'
+import { additionalCases } from './additionalCases'
 
 describe('the authored exam practice collection', () => {
-  it.each(practiceProblems)('$id runs, solves from its premises in the requested unit and keeps its question editable', row => {
+  const keyed = [...practiceProblems, ...additionalCases.map(item => ({id:item.id, answer:item.expected}))]
+  it.each(keyed)('$id runs, solves from its premises in the requested unit and keeps its question editable', row => {
     const lesson = catalog.find(item => item.id === row.id)!
     const doc = builtinDocument(lesson)
     expect(illustrationIssues(lesson, compileScene(lesson))).toEqual([])
@@ -44,9 +48,31 @@ describe('the authored exam practice collection', () => {
     }
   })
 
+  it.each(additionalCases)('$id keeps its stated problem and solver result when carried to another classroom', async row => {
+    const doc = builtinDocument(catalog.find(lesson => lesson.id === row.id)!)
+    const original = resolveStatement(doc).text
+    const expected = solve(doc.lesson).answer
+    const publicIllustrations = Object.fromEntries(doc.lesson.parameters.filter(p => !p.given).map(p => [p.id, p.value]))
+    const file = decodeLessonFile(JSON.parse(await encodeLessonFile(doc).text()))
+    const snapshot = createTaskSnapshot(doc, {publicIllustrations})
+    const publicCopy = openTaskCopy(decodeTaskSnapshot(JSON.parse(JSON.stringify(snapshot))))
+    for (const other of [file, publicCopy]) {
+      expect(resolveStatement(other).text).toBe(original)
+      expect(solve(other.lesson).answer).toBe(expected)
+    }
+  })
+
   it('keeps source links disambiguated and every related practice link usable', () => {
     expect(bankProblems.length).toBeGreaterThanOrEqual(100)
     expect(new Set(bankProblems.map(row => row.id)).size).toBe(bankProblems.length)
+    for (const extra of additionalCases) {
+      expect(extra.sourceIds.length).toBeGreaterThan(0)
+      for (const id of extra.sourceIds) {
+        const row = bankProblems.find(item => item.id === id)
+        expect(row?.relatedLessonId).toBe(extra.id)
+        expect(row?.exactLessonId).not.toBe(extra.id)
+      }
+    }
     for (const row of bankProblems) {
       expect(new URL(row.url).protocol).toBe('https:')
       if (row.relatedLessonId) expect(catalog.some(item => item.id === row.relatedLessonId)).toBe(true)

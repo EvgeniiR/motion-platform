@@ -1,3 +1,4 @@
+import { additionalCaseById } from './taskbook/additionalCases';
 import { fipiExamples } from './taskbook/fipi';
 import { problemById } from './taskbook/rows';
 
@@ -83,6 +84,6 @@ const topicsByFamily: Record<string, readonly MathTopicId[]> = {
 
 export function mathTopicsFor(lessonId: string) {
   const family = problemById.get(lessonId)?.family ?? sourceFamilies.get(lessonId);
-  const ids = (family ? topicsByFamily[family] : topicsByLesson[lessonId]) ?? [];
+  const ids = additionalCaseById.get(lessonId)?.topics ?? (family ? topicsByFamily[family] : topicsByLesson[lessonId]) ?? [];
   return mathTopics.filter(topic => ids.includes(topic.id));
 }
