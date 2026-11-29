@@ -342,7 +342,7 @@ describe('river headings from disclosed speeds and bounds', () => {
     const engine = task.parameters.find(p => p.id === 'engine')!
     Object.defineProperty(engine, 'value', {get() {throw Error('Private speed accessed')}, configurable:true})
     const text = generateStatement(task)
-    expect(text).toContain('по течению со скоростью v км/ч относительно воды')
+    expect(text).toContain('по течению к парому со скоростью v км/ч относительно воды')
     expect(text).toContain('идёт обратно со скоростью v км/ч относительно воды')
     const statement = linked(task)
     expect(resolveStatement({lesson:task,statement}).text).toBe(text)

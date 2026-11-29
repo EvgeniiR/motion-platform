@@ -458,8 +458,8 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: 
       if (!to || !actor || amount.status === 'missing') return missing()
       const boat = !usesPreviousStatementWording() && actor.glyph === 'raft' && returningBoat(lesson, fact.stageId)
       if (boat) return {...amount, text:tr('К моменту возвращения {{0}} {{3}} путь {{1}} составил {{2}}.',
-        'By the time {{0}} returned to {{4}}, {{1}} had travelled {{2}}.',
-        eventActorName(boat.boat, lesson), eventActorName(actor, lesson), amount.text, landmarkPhrase(lesson,boat.home,'towardsPlace'), boat.home.label)}
+        'By the time {{0}} was back {{4}}, {{1}} had travelled {{2}}.',
+        eventActorName(boat.boat, lesson), eventActorName(actor, lesson), amount.text, landmarkPhrase(lesson,boat.home,'towardsPlace'), landmarkPhrase(lesson,boat.home,'atPlace'))}
       return {...amount, text: tr('К моменту {{0}} путь {{1}} составил {{2}}.', 'By {{0}}, {{1}} has travelled {{2}}.', to, eventActorName(actor, lesson), amount.text)}
     }
     case 'workComparisonSetup':

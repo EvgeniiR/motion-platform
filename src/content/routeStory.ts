@@ -239,9 +239,9 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
   }
   if (originIsFixedZero) {
     facts.push(raft
-      ? say('До пункта {{0}} по реке {{1}}. Судно идёт туда{{2}} со скоростью {{3}}{{4}}.',
-        'The destination, {{0}}, is {{1}} away along the river. The boat heads there{{2}} at {{3}}{{4}}.',
-        b,coordinate(ctx,away),course,firstRate,frame)
+      ? say('Судно идёт{{2}} {{0}} со скоростью {{3}}{{4}}. От места старта до места разворота {{1}}.',
+        'The boat heads{{2}} {{0}} at {{3}}{{4}}. The turning point is {{1}} from the start.',
+        toAway,coordinate(ctx,away),course,firstRate,frame)
       : say('В начале пути {{0}} {{1}}{{2}} {{3}} {{4}} со скоростью {{5}}{{6}}. Расстояние между ними — {{7}}.',
         'On the outward leg, {{0}} {{1}}{{2}} {{3}} {{4}} at {{5}}{{6}}. The two points are {{7}} apart.',
         name,verb,course,fromHome,toAway,firstRate,frame,coordinate(ctx,away)))
@@ -279,7 +279,9 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
   const allBoundsKnown = ctx.lesson.parameters.every(p => {
     const domain = parameterDomain(p)
     if (!domain) return true
-    if (!p.given) return false
+    // Keep explicitly authored constraints in a linked statement even when
+    // the current numerical given satisfies them.
+    if (!p.given || p.domain) return false
     const value = q(p.value)
     return (!domain.integer || value.denominator === 1n) &&
       (domain.min === undefined || value.cmp(domain.min) >= (domain.minExclusive ? 1 : 0)) &&
