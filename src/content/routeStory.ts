@@ -246,7 +246,10 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
   const a = markName(ctx,home), b = markName(ctx,away)
   const location = (mark: Landmark, form: 'fromPlace' | 'towardsPlace' | 'atPlace') =>
     ctx.bind({kind:'landmark',markId:mark.id,field:'name'},undefined,form)
-  const fromHome = location(home,'fromPlace'), toAway = location(away,'towardsPlace'), atAway = location(away,'atPlace')
+  const fromHome = location(home,'fromPlace'), atAway = location(away,'atPlace')
+  const toAway = timedRest && !water && usesCurrentStatementWording()
+    ? say('в сторону {{0}}', 'in the direction of {{0}}', ctx.bind({kind:'landmark',markId:away.id,field:'name'},undefined,'ofPlace'))
+    : location(away,'towardsPlace')
   const name = ctx.bind({kind:'actor',actorId:subject.id},undefined,'indefinite')
   const firstRate = ctx.stageRate(subject,outward,true), secondRate = ctx.stageRate(subject,back,true)
   const frame = river ? tr(' относительно воды',' relative to the water') : ''
