@@ -129,6 +129,11 @@ export function format(x: Rational): string {
 }
 export const unitName = displayQuantityUnit;
 
+/** A unit abbreviation such as «шт.» already ends the sentence. */
+export function sentence(text: string): string {
+  return text.endsWith('.') ? text : text + '.';
+}
+
 export function label(expression: Linear, problem: Problem) {
   const parts = [...expression.terms].map(([id, coefficient]) => {
     const name = problem.parameters.find(p => p.id === id)?.label || id;

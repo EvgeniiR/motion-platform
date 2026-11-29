@@ -44,8 +44,8 @@ function diagnose(error: unknown): Solution {
     return { status: 'inconsistent', answer: tr('В исходных данных есть противоречие.', 'The givens contradict one another.'), steps: [{
       title: tr('Проверяем условие', 'Check the givens'), body: error instanceof Contradiction ? error.message : describeDomainError(error),
     }] };
-  return { status: 'unsupported', answer: tr('Автоматический разбор пока не найден.', 'The solver could not find a solution.'), steps: [{
-    title: tr('Граница метода', 'Limit of this method'), body: error instanceof Unproved ? error.message : tr('Не удалось проверить решение точно.', 'The solver could not verify the solution exactly.'),
+  return { status: 'unsupported', answer: tr('Получить ответ автоматически не удалось.', 'The solver could not find a solution.'), steps: [{
+    title: tr('Почему расчёт остановился', 'Why the calculation stopped'), body: error instanceof Unproved ? error.message : tr('Не удалось проверить решение точно.', 'The solver could not verify the solution exactly.'),
   }] };
 }
 interface Witness { result: Solution; conditions: string }
@@ -94,7 +94,7 @@ function family(problem: Problem, limitation?: Unproved): Solution {
     if (!first) first = witness;
     else if (different(first.result, result)) return compare(first, witness);
   }
-  return diagnose(limitation ?? new Unproved(tr('Не удалось доказать существование и единственность ответа из указанных данных.', 'The solver could not establish a unique answer from the givens.')));
+  return diagnose(limitation ?? new Unproved(tr('Не удалось установить, какие ответы удовлетворяют всем условиям задачи.', 'The solver could not establish which answers satisfy all the givens.')));
 }
 
 function branch(problem: Problem, path: CaseBinding[] = []): Solution {

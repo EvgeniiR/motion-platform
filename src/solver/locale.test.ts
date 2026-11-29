@@ -79,7 +79,7 @@ it('uses role names in sentences while keeping legend labels and authored names 
   const view = displayLesson(chase)
   const proof = solve(view)
   const [first, second] = view.scene.actors.map(actor => actor.name)
-  expect(proof.steps[0].body).toMatch(/^(?:The first cyclist|Cyclist 1) travels 6 km to reach landmark M\./)
+  expect(proof.steps[0].body).toMatch(/^(?:The first cyclist|Cyclist 1) travels 6 km to reach M\./)
   expect(proof.steps[0].body).toMatch(/(?:The second cyclist|Cyclist 2) starts moving at this time\./)
   expect(proof.steps.at(-1)?.body).toMatch(/^(?:The first cyclist|Cyclist 1) starts this stage at 6 km\./)
   expect(proof.evidence).toMatchObject({series:[{name:first}, {name:second}]})

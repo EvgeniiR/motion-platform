@@ -2,12 +2,12 @@ import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { isAccumulation, isCyclic, type Question } from '../domain/model';
 import { checkMeetingSeparation, meetingOrdinal } from '../domain/meeting';
-import { differenceText, divisionText, intervalCalculation, rateSumText, signedValue } from './notation';
+import { differenceText, divisionText, intervalCalculation, rateSumText, rateUnitInProse, signedValue } from './notation';
 import { measuredFlowSteps } from './measuredFlowSteps';
 import { continuousMatch, cyclicMeeting } from './cyclic';
 import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
-import { Contradiction, format, label, Linear, number, type Problem, rawParameter, reader, type Solution, type Step, unitName, Unproved } from './facts';
+import { Contradiction, format, label, Linear, number, type Problem, rawParameter, reader, sentence, type Solution, type Step, unitName, Unproved } from './facts';
 import { linearSeparationTime, routeAnswer } from './route';
 import { trainPassage } from './trainPassage';
 import { explainGraphRates, graphSpeedAnswer } from './graphProof';
@@ -90,13 +90,16 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   const tank = scene.environment === 'tank';
   const unit = unitName(scene.unit);
   const rateUnit = sceneUnits(scene).rate;
+  const targetCaption = tank
+    ? tr('В баке {{0}} {{1}}', 'Water in the tank: {{0}} {{1}}', format(target), unitName(scene.unit, target))
+    : tr('Выполнено {{0}} {{1}}', 'Work completed: {{0}} {{1}}', format(target), unitName(scene.unit, target));
   const steps: Step[] = measuredFlowSteps(problem);
   const rows: ProofRow[] = [proofRow(q(0), [amount], 'start')];
   function elapsedAnswer(minutes: Rational): string {
     if (question.answerUnit !== 'h') return tr('{{0}} мин от начала', '{{0}} min from the start', format(minutes));
     const hours = format(minutes.div(60)) + ' ' + unitName('h');
     steps.push({ title: tr('Переводим время в часы', 'Convert the time to hours'), body: tr('{{0}} мин = ({{0}} : 60) ч = {{1}}.', '{{0}} min = ({{0}} ÷ 60) h = {{1}}.', format(minutes), hours),
-      moment:{minutes:minutes.toString(), caption:tr('Цель достигнута', 'Target reached')} });
+      moment:{minutes:minutes.toString(), caption:targetCaption} });
     return tr('{{0}} от начала', '{{0}} from the start', hours);
   }
   if (tank && (amount.cmp(0) < 0 || amount.cmp(proof.extent) > 0))
@@ -108,7 +111,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   for (const interval of proof.intervals) {
     const remaining = target.sub(amount);
     if (remaining.cmp(0) === 0) {
-      steps.push({ title: tr('Проверяем количество', 'Check the amount'), moment:{minutes:interval.start.toString(), caption:tr('Цель достигнута', 'Target reached')}, body: tr('В момент {{0}} мин уже имеется {{1}} {{2}}.', 'At {{0}} min the amount is already {{1}} {{2}}.', format(interval.start), format(amount), unitName(scene.unit, amount)) });
+      steps.push({ title: tr('Проверяем количество', 'Check the amount'), moment:{minutes:interval.start.toString(), caption:targetCaption}, body: tr('В момент {{0}} мин уже имеется {{1}} {{2}}.', 'At {{0}} min the amount is already {{1}} {{2}}.', format(interval.start), format(amount), unitName(scene.unit, amount)) });
       return { status: 'solved', answerKey:interval.start.toString(), answer: elapsedAnswer(interval.start), steps };
     }
     const contributions = [...interval.actors.values()].map(motion => motion.rate);
@@ -117,23 +120,25 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     const wait = rate.cmp(0) !== 0 ? remaining.div(rate).mul(proof.period) : undefined;
     const sum = rateSumText(contributions, problem);
     const rateValue = signedValue(number(rate), problem);
-    const calculation = (sum === rateValue ? '' : sum + ' = ') + rateValue + ' ' + unitName(rateUnit, rate) + '.';
+    const calculation = (sum === rateValue ? '' : sum + ' = ') + rateValue + ' ' + rateUnitInProse(rateUnit, rate) + '.';
     steps.push({
-      title: tr('Общий темп с {{0}} мин', 'Combined rate from {{0}} min', format(interval.start)),
-      moment:{minutes:interval.start.toString(), caption:tr('Общий темп на этапе', 'Combined rate during this stage')},
-      body: tank ? tr('Скорость изменения объёма {{0}}', 'Net flow rate: {{0}}', calculation)
-        : tr('Общая производительность {{0}}', 'Combined work rate: {{0}}', calculation),
+      title: tank ? tr('Как меняется объём воды с {{0}} мин', 'Net flow from {{0}} min', format(interval.start))
+        : tr('Общая производительность с {{0}} мин', 'Combined work rate from {{0}} min', format(interval.start)),
+      moment:{minutes:interval.start.toString(), caption:tank ? tr('Приток и слив', 'Inflow and outflow') : tr('Общая производительность', 'Combined work rate')},
+      body: tank ? tr('Скорость изменения объёма равна {{0}}', 'Net flow rate: {{0}}', calculation)
+        : tr('Общая производительность равна {{0}}', 'Combined work rate: {{0}}', calculation),
     });
     if (wait && wait.cmp(0) >= 0 && (!duration || wait.cmp(duration) <= 0)) {
       const result = interval.start.add(wait);
       const change = remaining.cmp(0) > 0
-        ? tr('До цели осталось {{0}}', 'Amount still needed: {{0}}', differenceText(number(target), number(amount), problem))
+        ? (tank ? tr('Должно прибавиться {{0}}', 'The volume must increase by {{0}}', differenceText(number(target), number(amount), problem))
+          : tr('Осталось выполнить {{0}}', 'Work remaining: {{0}}', differenceText(number(target), number(amount), problem)))
         : tr('Количество должно уменьшиться на {{0}}', 'Required decrease: {{0}}', differenceText(number(amount), number(target), problem));
-      steps.push({ title: tr('Время до цели', 'Time to reach the target'),
-        moment:{minutes:result.toString(), caption:tr('Цель достигнута', 'Target reached')},
-        body: change + ' = ' + format(remaining.abs()) + ' ' + unitName(scene.unit, remaining)
-          + tr('. Потребуется {{0}} = {{1}} мин. От начала прошло {{2}} + {{1}} = {{3}} мин.',
-            '. This takes {{0}} = {{1}} min. The elapsed time from the start is {{2}} + {{1}} = {{3}} min.',
+      steps.push({ title: tank ? tr('Время до заданного объёма', 'Time to reach the given volume') : tr('Время на оставшуюся работу', 'Time to finish the remaining work'),
+        moment:{minutes:result.toString(), caption:targetCaption},
+        body: sentence(change + ' = ' + format(remaining.abs()) + ' ' + unitName(scene.unit, remaining))
+          + tr(' Потребуется {{0}} = {{1}} мин. От начала прошло {{2}} + {{1}} = {{3}} мин.',
+            ' This takes {{0}} = {{1}} min. The elapsed time from the start is {{2}} + {{1}} = {{3}} min.',
             timeFromAmount(remaining, rate, proof.period), format(wait), format(interval.start), format(result)),
       });
       const evidence: MethodEvidence = {
@@ -146,8 +151,10 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     if (duration !== undefined) {
       const unconstrained = amount.add(rate.mul(duration).div(proof.period));
       const end = tank ? boundedStock(unconstrained, proof.extent) : unconstrained;
-      const bounds = end.cmp(unconstrained) !== 0 ? tr(' Учитываем границу бака. Остаётся {{0}} {{1}}.', ' Applying the capacity limits leaves {{0}} {{1}} in the tank.', format(end), unitName(scene.unit, end)) : '';
-      steps.push({ title: tr('К концу этапа', 'At the end of the stage'), moment:{minutes:interval.end!.toString(), caption:tr('Конец этапа', 'End of the stage')}, body: intervalCalculation(number(amount), number(rate), duration, proof.period, problem) + ' = ' + format(unconstrained) + ' ' + unitName(scene.unit, unconstrained) + '.' + bounds });
+      const bounds = end.cmp(unconstrained) !== 0 ? (end.cmp(0) === 0 ? tr(' К этому времени бак уже пуст.', ' The tank is already empty by this time.')
+        : tr(' Бак вмещает только {{0}} {{1}}. Лишняя вода переливается через край.', ' The tank holds only {{0}} {{1}}. Any extra water overflows.', format(end), unitName(scene.unit, end))) : '';
+      steps.push({ title: tank ? tr('Объём воды через {{0}} мин', 'Volume of water at {{0}} min', format(interval.end!))
+        : tr('Сколько выполнено за {{0}} мин', 'Work completed by {{0}} min', format(interval.end!)), moment:{minutes:interval.end!.toString(), caption:tr('Конец этапа', 'End of the stage')}, body: sentence(intervalCalculation(number(amount), number(rate), duration, proof.period, problem) + ' = ' + format(unconstrained) + ' ' + unitName(scene.unit, unconstrained)) + bounds });
       if (end.cmp(unconstrained) !== 0 && amount.cmp(end) !== 0) {
         const contact = interval.start.add(end.sub(amount).div(rate).mul(proof.period));
         rows.push(proofRow(contact, [end], 'bound'));
@@ -239,8 +246,8 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
       if (rate.cmp(0) === 0) explanation = tr('Скорости равны, поэтому исходное расстояние между участниками сохраняется.', 'Their velocities are equal, so the separation stays the same.');
       else if (wait && wait.cmp(0) < 0) explanation = tr('При этих направлениях расстояние между участниками увеличивается.', 'They are moving apart, so the separation increases.');
       else if (wait?.cmp(0) === 0) explanation = tr('В начале промежутка участники совпадают, а далее расходятся. Проверяем только последующие моменты.', 'They start this interval at the same point and then move apart. The question asks about later meetings.');
-      else explanation = tr('Расчётное время выходит за пределы этапа.', 'The calculated meeting time falls outside this stage.');
-      steps.push({ title: interval.end ? tr('Проверяем границу этапа', 'Check the stage boundary') : tr('Проверяем возможность встречи', 'Can they meet?'), body: explanation });
+      else explanation = tr('Этап закончится раньше, чем участники успеют встретиться с этими скоростями.', 'This stage ends before the participants can meet at these velocities.');
+      steps.push({ title: interval.end ? tr('Успеют ли участники встретиться', 'Can they meet during this stage?') : tr('Проверяем возможность встречи', 'Can they meet?'), body: explanation });
       continue;
     }
     const moment = {minutes:time.toString(), caption:tr('Встреча', 'Meeting')};
@@ -272,7 +279,7 @@ export function parameterAnswer(problem: Problem, question: Extract<Question, { 
   const result = format(value) + (parameter.unit && parameter.unit !== '1' ? ' ' + unitName(parameter.unit, value) : '');
   const alreadyDerived = problem.observationSteps?.some(step =>
     step.established?.parameterId === parameter.id && step.established.value === value.toString());
-  return { status: 'solved', answerKey:value.toString(), answer: result, steps: alreadyDerived ? [] : [{ role: 'requestedParameter', title: tr('Искомая величина', 'Requested quantity'), body: parameter.label + ' = ' + result + '.' }] };
+  return { status: 'solved', answerKey:value.toString(), answer: result, steps: alreadyDerived ? [] : [{ role: 'requestedParameter', title: tr('Искомая величина', 'Requested quantity'), body: sentence(parameter.label + ' = ' + result) }] };
 }
 
 export function answer(problem: Problem, proof: Premises): Solution {
@@ -288,8 +295,8 @@ function intervalAnswer(problem: Problem, proof: Premises): Solution {
     case 'separation': return routeAnswer(problem, proof, question);
     case 'trainPassage': return trainPassage(problem, proof, question);
     case 'parameter': return parameterAnswer(problem, question);
-    case 'custom': return { status: 'unsupported', answer: tr('Для авторского вопроса доступно своё решение.', 'Write your own solution for this question.'), steps: [{
-      title: tr('Авторский вопрос', 'Custom question'), body: tr('Запишите ход рассуждений в тетради. Для автоматического разбора можно выбрать типовой вопрос в настройках задачи.', 'Record your reasoning in the notebook. For an automatic solution, choose a standard question in the problem settings.'),
+    case 'custom': return { status: 'unsupported', answer: tr('Запишите решение этого вопроса в тетради.', 'Write your own solution for this question.'), steps: [{
+      title: tr('Авторский вопрос', 'Custom question'), body: tr('Автоматическое решение доступно для типовых вопросов в настройках задачи.', 'Automatic solutions are available for the standard questions in the problem settings.'),
     }] };
     case 'graphSpeed': return graphSpeedAnswer(problem, question);
     case 'position': return position(problem, proof, question);

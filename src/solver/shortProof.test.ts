@@ -15,7 +15,7 @@ describe('classroom derivations from identified active stages and stated equatio
     for (const p of lesson.parameters.filter(p => !p.given)) p.value = '371'
     const proof = solve(lesson)
     expect(proof.status).toBe('solved')
-    expect(proof.steps.map(s => s.title)).toEqual(['Темпы трёх пар','Общий расход трёх труб','Время совместной работы'])
+    expect(proof.steps.map(s => s.title)).toEqual(['Расход воды для каждой пары труб','Общий расход трёх труб','Время наполнения'])
     expect(proof.steps[1].body).toContain('(18 + 24 + 30) ÷ 2 = 36 л/мин')
     expect(proof.steps[2]).toMatchObject({moment:{minutes:'10'}})
     expect(proof.equationSteps?.length).toBeGreaterThan(3)
@@ -31,7 +31,7 @@ describe('classroom derivations from identified active stages and stated equatio
     lesson.scene.initialStock = '36'
     const proof = solve(lesson)
     expect(proof.answer).toBe('9 мин от начала')
-    expect(proof.steps[0].body).toContain('известны три попарных темпа')
+    expect(proof.steps[0].body).toContain('Известен расход воды для каждой пары труб')
     expect(proof.steps.at(-1)?.body).toContain('324 ÷ 36 = 9 мин')
   })
 

@@ -6,10 +6,10 @@ import { normalizeScalar } from '../domain/units';
 import { q } from '../domain/rational';
 import { impose, reduceObservations } from '../observations/equations';
 import { label } from './answers';
-import { Contradiction, format, type Linear, number, type Problem, rawParameter, rawReader, reader, type Step, unitName, Unproved } from './facts';
+import { Contradiction, format, type Linear, number, type Problem, rawParameter, rawReader, reader, sentence, type Step, unitName, Unproved } from './facts';
 import { pathReadingRoots } from './pathReadings';
 import { eventEquation, passageDomain } from './eventEquations';
-import { expressionText, introduce, symbolFor } from './notation';
+import { expressionText, introduce, signedValue, symbolFor } from './notation';
 import { polynomialRoots, type RootSet } from './polynomial';
 
 type Relation = NonNullable<Problem['relations']>[number];
@@ -199,14 +199,25 @@ export function reduceGivens(problem: Problem): Reduction {
           title:relation.authored.label,
           body:expressionText(relation.left,problem) + ' = ' + expressionText(relation.right,problem) + '.',
         });
-        if (pivot && relation.method) algebra.push(relation.method);
         if (direct && calculation && relation.authored) {
           const unit = unitName(relation.authored.unit, right.constant);
           const result = format(right.constant);
-          algebra.push({title:direct.label, body:direct.label + ' = ' + calculation +
-            (calculation === result ? '' : ' = ' + result) + (unit ? ' ' + unit : '') + '.'});
-        } else if (pivot) algebra.push({ title: tr('Выражаем неизвестную', 'Isolate the unknown'), body: description + tr('. Переносим слагаемые и делим на коэффициент неизвестной. ', '. Collect the terms and divide by the coefficient of the unknown. ')
-          + (problem.parameters.find(p => p.id === pivot)?.label ?? pivot) + ' = ' + label(bindings.get(pivot)!, projected) + '.' });
+          algebra.push({title:direct.label, body:sentence(direct.label + ' = ' + calculation +
+            (calculation === result ? '' : ' = ' + result) + (unit ? ' ' + unit : ''))});
+        } else if (pivot) {
+          const parameter = problem.parameters.find(p => p.id === pivot)!;
+          const binding = bindings.get(pivot)!;
+          // A single unknown can be given a short symbol without concealing another quantity.
+          const single = [...left.terms.keys(), ...right.terms.keys()].every(id => id === pivot);
+          const variable = single ? symbolFor(parameter) : parameter.label;
+          const equality = single ? signedValue(left, projected, pivot) + ' = ' + signedValue(right, projected, pivot) : description;
+          const setup = single && variable !== parameter.label ? introduce(parameter) : '';
+          const unit = !binding.terms.size && parameter.unit && parameter.unit !== '1' ? ' ' + unitName(parameter.unit, binding.constant) : '';
+          if (relation.method) algebra.push({...relation.method, body:setup + relation.method.body});
+          algebra.push({title:tr('Выражаем неизвестную', 'Isolate the unknown'),
+            body:(relation.method ? '' : setup) + equality + tr('. Собираем слагаемые с неизвестной в одной части уравнения. ', '. Collect the terms containing the unknown on one side. ')
+              + sentence(variable + ' = ' + label(binding, projected) + unit)});
+        }
       } catch (error) {
         if (!(error instanceof Unproved)) throw error;
         nonlinear.push(relation);

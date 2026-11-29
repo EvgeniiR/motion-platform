@@ -154,10 +154,11 @@ function graphStep(problem: Problem, proof: Premises, observations: Observation[
       const earlier = time.cmp(first.time) > 0 ? first : { time, value }
       const later = time.cmp(first.time) > 0 ? { time, value } : first
       const slope = later.value.sub(earlier.value).div(later.time.sub(earlier.time))
-      const calculation = '(' + format(later.value) + ' − (' + format(earlier.value) + ')) / (' + format(later.time) + ' − '
+      const initial = format(earlier.value)
+      const calculation = '(' + format(later.value) + ' − ' + (earlier.value.cmp(0) < 0 ? '(' + initial + ')' : initial) + ') / (' + format(later.time) + ' − '
         + format(earlier.time) + ') = ' + format(slope) + ' ' + unitName(problem.scene.unit)
       return { title: tr('Скорость по графику координаты', 'Find velocity from the position graph'),
-        body: tr('На этом этапе скорость участника «{{0}}» постоянна, поэтому график — прямая. По двум заданным точкам её наклон равен {{1}}/мин.',
+        body: tr('Движение равномерное, поэтому график координаты — прямая. Делим изменение координаты на промежуток времени между измерениями и получаем {{1}}/мин.',
           '{{0}} moves at constant velocity during this stage, so the position graph is a straight line. Its slope from the two given points is {{1}}/min.',
           actorProseName(interval.actors.get(id)!.actor, 'start'), calculation) }
     }
@@ -198,7 +199,7 @@ export function reduceObservations(problem: Problem): Problem {
       const lengthStep = trainLengthStep(projected, proof, reading, q(reading.minutes))
       if (lengthStep) steps.push(lengthStep)
       else steps.push({ title: graphicalAnchor ? tr('Вершина заданного графика', 'Vertex of the given graph') : tr('Измерение в условии', 'Given measurement'),
-        body: description + (reading.quantity.kind === 'leftEnd' ? tr('. Из координаты правого конца вычитаем длину поезда. ', '. Subtract the train length from the position of the right end. ') : tr('. Подставляем время в закон этапа. ', '. Substitute the time into the equation for this stage. '))
+        body: description + (reading.quantity.kind === 'leftEnd' ? tr('. Из координаты правого конца вычитаем длину поезда. ', '. Subtract the train length from the position of the right end. ') : tr('. Подставляем это время в формулу для данного участка. ', '. Substitute the time into the equation for this stage. '))
           + label(expression, problem) + ' = ' + format(value) + ' ' + unitName(problem.scene.unit) + '.' })
     }
     if (limitation && previousRank === bindings.size) throw limitation
@@ -208,8 +209,8 @@ export function reduceObservations(problem: Problem): Problem {
     const parameter = problem.parameters.find(item => item.id === id)!
     const established = binding.terms.size ? undefined : {parameterId:id, value:binding.constant.toString()}
     if (established && steps.some(step => step.established?.parameterId === id && step.established.value === established.value)) continue
-    steps.push({ title: tr('Из уравнений по измерениям', 'Solve the measurement equations'), ...(established && {established}),
-      body: parameter.label + ' = ' + label(binding, problem) + (parameter.unit ? ' (' + unitName(parameter.unit) + ')' : '') + '.' })
+    steps.push({ title: tr('Решаем уравнения по данным измерений', 'Solve the measurement equations'), ...(established && {established}),
+      body: parameter.label + ' = ' + label(binding, problem) + (parameter.unit ? ' ' + unitName(parameter.unit, established ? binding.constant : undefined) : '') + (parameter.unit && unitName(parameter.unit).endsWith('.') ? '' : '.') })
   }
   const graphical = graphStep(problem, proof, problem.observations ?? [])
   if (graphical) steps.push(graphical)

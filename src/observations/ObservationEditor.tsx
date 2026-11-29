@@ -29,7 +29,7 @@ function describeQuantity(quantity: Quantity, lesson: Lesson) {
     return lesson.scene.environment === 'tank' ? tr('Объём воды', 'Water volume') : tr('Выполненная работа', 'Work completed')
   }
   const actor = lesson.scene.actors.find(item => item.id === quantity.actorId)
-  const metric = lesson.scene.independentStocks && quantity.kind === 'position' ? tr('Количество в опыте', 'Amount in this trial')
+  const metric = lesson.scene.independentStocks && quantity.kind === 'position' ? (lesson.scene.environment === 'tank' ? tr('Объём воды в ёмкости', 'Volume in the tank') : tr('Выполненная часть заказа', 'Work completed on this job'))
     : quantity.kind === 'leftEnd' ? tr('Левый конец поезда', 'Left end of the train')
     : quantity.kind === 'position' && isMeasuredTrain(lesson.scene.environment, actor) ? tr('Правый конец поезда', 'Right end of the train')
     : quantity.kind === 'distance' ? tr('Путь', 'Distance traveled')
@@ -96,7 +96,7 @@ export default function ObservationEditor({ lesson, mode, seed, onChange }: Prop
     <div className="mo-givens-bar">
       <h3>{tr('Измерения в условии', 'Measurements given in the problem')}{observations.length > 0 && <span> · {observations.length}</span>}</h3>
       {!draft && choices.length > 0 && <button type="button" onClick={() => edit(seed ?? { quantity: choices[0], minutes: '0', value: '' })}>
-        {mode === 'graph' ? tr('Задать точку как дано', 'Use point as a given') : tr('Задать ячейку как дано', 'Use cell as a given')}
+        {mode === 'graph' ? tr('Добавить точку в условие', 'Add point to the givens') : tr('Добавить значение из таблицы в условие', 'Add table value to the givens')}
       </button>}
     </div>
     {draft && <form className="mo-givens-form" onSubmit={submit}>

@@ -38,7 +38,7 @@ define('time', 1, '3600', 'h', 'ч', 'hr|hrs|hour|hours|час|часа|часо
 define('time', 1, '86400', 'd', 'сут', 'day|days|день|дня|дней|сутки|суток')
 define('angle', 1, '1', '°', '°', 'deg|degree|degrees|град|градус|градуса|градусов')
 define('angle', 1, '360', 'turn', 'об', 'turns|rev|revolution|revolutions|оборот|оборота|обороты|оборотов', 'turns')
-define('work', 1, '1', 'job', 'работы', 'jobs|work|работа|работ|объём работы', 'jobs')
+define('work', 1, '1', 'job', 'ед. работы', 'jobs|work|работа|работы|работ|объём работы', 'jobs')
 define('count', 1, '1', 'item', 'шт.', 'items|piece|pieces|pcs|штука|штуки|штук', 'items')
 define('unit', 1, '1', 'unit', 'ед.', 'units|единица|единицы|единиц', 'units')
 define('person', 1, '1', 'person', 'чел.', 'people|человек|человека', 'people')
@@ -51,12 +51,16 @@ export function splitUnit(text: string): string[] {
   return text.trim().split(/\s*([*/·⋅×⁄])\s*/u)
 }
 
-function localizedUnit(unit: string, locale: AppLocale, pluralNumerator = false): string {
+function localizedUnit(unit: string, locale: AppLocale, quantity?: {value?: Rational}): string {
   const parts = splitUnit(unit)
-  const plural = pluralNumerator && (parts.length === 1 || parts[1] === '/' || parts[1] === '⁄')
+  const countNumerator = quantity && (parts.length === 1 || parts[1] === '/' || parts[1] === '⁄')
   return parts.map((token, i) => {
     const entry = i % 2 === 0 ? aliases.get(key(token)) : undefined
-    return (i === 0 && plural ? entry?.plural : undefined) ?? entry?.[locale] ?? token
+    if (i === 0 && countNumerator) {
+      if (locale === 'en' && quantity.value?.abs().cmp(1) !== 0 && entry?.plural) return entry.plural
+      if (locale === 'ru' && entry?.en === 'job' && quantity.value && quantity.value.denominator !== 1n) return 'работы'
+    }
+    return entry?.[locale] ?? token
   }).join('')
 }
 
@@ -67,5 +71,5 @@ export function displayUnit(unit: string, locale: AppLocale = appLocale()): stri
 
 /** Name a measured quantity in prose. Count units in English agree with the magnitude. */
 export function displayQuantityUnit(unit: string, value?: Rational, locale: AppLocale = appLocale()): string {
-  return localizedUnit(unit, locale, locale === 'en' && value?.abs().cmp(1) !== 0)
+  return localizedUnit(unit, locale, {value})
 }

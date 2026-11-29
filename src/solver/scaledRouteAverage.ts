@@ -63,26 +63,26 @@ export function scaledRouteAverage(problem: Problem): Solution | undefined {
     legs.every(leg => leg.distance.cmp(0) > 0)
   const timeLegs = actor.stages.every(s => s.start.kind === 'time' || s.start.kind === 'afterPrevious')
   if (distanceLegs) {
-    steps.push({title:tr('Обозначаем весь путь', 'Define the total distance'), body:tr('Пусть S — весь пройденный путь. Найдём время каждого участка, разделив его длину на скорость.',
+    steps.push({title:tr('Обозначаем весь путь', 'Define the total distance'), body:tr('Пусть S — весь пройденный путь. Чтобы найти время движения на каждом участке, разделим его длину на скорость.',
       'Let S be the total distance travelled. Divide the length of each leg by its speed to find its duration.')})
     const times = legs.map(({distance, speed}, i) => {
       const share = distance.div(total)
-      steps.push({title:tr('Участок {{0}}', 'Leg {{0}}', (i + 1)), body:tr('Длина участка равна ({{0}})·S. При скорости {{1}} {{2}} время равно S·({{3}}).',
-        'This leg has length ({{0}})·S. At {{1}} {{2}}, it takes S·({{3}}).',
+      steps.push({title:tr('Участок {{0}}', 'Leg {{0}}', (i + 1)), body:tr('Длина участка равна {{0}}·S. При скорости {{1}} {{2}} время равно S·({{3}}).',
+        'This leg has length {{0}}·S. At {{1}} {{2}}, it takes S·({{3}}).',
         format(share), format(speed), rateUnit, divisionText(share, speed))})
       return divisionText(share, speed)
     })
-    steps.push({title:tr('Делим путь на суммарное время', 'Divide the total distance by the total time'), body:tr('Время всего пути t = S·({{0}}). Сокращаем S в отношении S / t. Средняя скорость равна 1 ÷ ({{0}}) = {{1}}.',
+    steps.push({title:tr('Делим путь на суммарное время', 'Divide the total distance by the total time'), body:tr('Общее время в пути t = S·({{0}}). Сокращаем S в отношении S / t. Средняя скорость равна 1 ÷ ({{0}}) = {{1}}.',
       'The total time is t = S·({{0}}). Cancel S in the ratio S / t. The average speed is 1 ÷ ({{0}}) = {{1}}.',
       times.join(' + '), result.answer)})
   } else if (timeLegs) {
-    steps.push({title:tr('Обозначаем всё время', 'Define the total time'), body:tr('Пусть T — длительность всего промежутка. Умножим скорость каждого участка на его долю времени.',
+    steps.push({title:tr('Обозначаем всё время', 'Define the total time'), body:tr('Пусть T — общее время в пути. Умножим скорость каждого участка на его долю времени.',
       'Let T be the total time. Multiply each speed by the fraction of time spent travelling at that speed.')})
     const products = legs.map(({time, speed}, i) => {
       const share = time.div(elapsed)
       const product = format(speed) + ' × (' + format(share) + ')'
-      steps.push({title:tr('Участок {{0}}', 'Leg {{0}}', (i + 1)), body:tr('Участок занимает ({{0}})·T. Путь на нём равен {{1}}·T.',
-        'This leg takes ({{0}})·T. The distance covered is {{1}}·T.',
+      steps.push({title:tr('Участок {{0}}', 'Leg {{0}}', (i + 1)), body:tr('На этот участок приходится {{0}}·T времени. Путь на нём равен {{1}}·T.',
+        'Time spent on this leg is {{0}}·T. The distance covered is {{1}}·T.',
         format(share), product)})
       return product
     })

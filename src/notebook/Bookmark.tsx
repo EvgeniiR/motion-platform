@@ -97,9 +97,9 @@ export default function Bookmark({ step, lesson, events, currentTime, onChange, 
         >{tr('Текущее время', 'Use current time')}</button>
       </div>
       {outsideLesson && <p role="status" className="notebook-hint">{tr('Для привязки выберите момент в пределах шкалы урока, до {{0}} мин.', 'Choose a time on the lesson timeline, up to {{0}} min.', lesson.scene.duration)}</p>}
-      {time && !valid && <p className="notebook-hint">{tr('Введите число минут от нуля. Дробь можно записать как 7/3.', 'Enter a non-negative number of minutes. You can enter a fraction such as 7/3.')}</p>}
+      {time && !valid && <p className="notebook-hint">{tr('Введите неотрицательное число минут. Дробь можно записать как 7/3.', 'Enter a non-negative number of minutes. You can enter a fraction such as 7/3.')}</p>}
       {step.stage && <p className="notebook-hint">{stageLabel(step.stage) ?? step.stage.label}</p>}
-      {stageMoved && <p className="notebook-hint">{tr('Начало этапа теперь на {{0}} мин. В записи осталось прежнее время.', 'The stage now starts at {{0}} min. The bookmark still uses the original time.', stageState.event.time.toString())}</p>}
+      {stageMoved && <p className="notebook-hint">{tr('Теперь этап начинается при t = {{0}} мин. В записи осталось прежнее время.', 'The stage now starts at {{0}} min. The bookmark still uses the original time.', stageState.event.time.toString())}</p>}
       {stageMissing && <p className="notebook-hint">{tr('В записи остались название этапа и прежнее время.', 'The bookmark still shows the original stage name and time.')}</p>}
       {!unavailable && events && events.length > 0 && (
         <label className="notebook-field notebook-stage">
