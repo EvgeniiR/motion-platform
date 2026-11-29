@@ -533,8 +533,10 @@ The statement editor and device storage consume document updates.
 fixed time or name a stage with its recorded time. The classroom presentation renders the same
 steps as reading material with their formulas, tables, graphs and replay buttons. The notebook
 offers an all-steps view and a guided view that renders only the selected step. The workspace
-holds the current authored step ID for the lesson so scene focus preserves it. Starting a
-guided presentation selects the first step in the current authored order. Editors stay mounted
+holds the current authored step ID for the lesson so scene focus preserves it. Steps without
+a frame reference say so in the guided view. Moving between authored steps leaves the current
+scene time and experiment in place. Starting a guided presentation selects the first step in
+the current authored order. Editors stay mounted
 during presentation. Returning from the worked solution hides its answer in
 the notebook and preserves the teacher's reading position. Stage edits preserve the old attachment and
 offer to update it to the new event time. The bookmark resolves the current participant name

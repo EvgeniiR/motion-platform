@@ -37,8 +37,9 @@ export function ObservationLink({step, open}: {step:NotebookStep; open:(step:Not
   </button>;
 }
 
-function ReadingStep({ step, number, lesson, onSeek, onOpenObservation, comparisonFor }: {
+function ReadingStep({ step, number, guided, lesson, onSeek, onOpenObservation, comparisonFor }: {
   step: NotebookStep;
+  guided: boolean;
   onOpenObservation?: (step:NotebookStep) => void;
   number: number;
   lesson: Lesson;
@@ -67,6 +68,8 @@ function ReadingStep({ step, number, lesson, onSeek, onOpenObservation, comparis
         onClick={() => onSeek(step.at!, step.workRun)}>
         К моменту {step.at} мин{step.workRun && ' · ' + workRunLabel(lesson, step.workRun)}
       </button>}
+      {guided && step.at === undefined && !step.observation &&
+        <small className="notebook-reading-frame-status">Кадр для этого шага не задан.</small>}
     </div>
   </li>;
 }
@@ -106,7 +109,7 @@ export function NotebookPresentation({ notes, lesson, reading, onStepChange, onS
     </div>}
     <ol className="notebook-steps notebook-reading-steps" start={index + 1}
       aria-label={guided ? 'Текущий шаг' : 'Все шаги'} aria-live={guided ? 'polite' : undefined}>
-      {visible.map((step, offset) => <ReadingStep key={step.id} {...{ step, lesson, onSeek, onOpenObservation, comparisonFor }} number={index + offset + 1} />)}
+      {visible.map((step, offset) => <ReadingStep key={step.id} {...{ step, guided, lesson, onSeek, onOpenObservation, comparisonFor }} number={index + offset + 1} />)}
     </ol>
   </section>;
 }
