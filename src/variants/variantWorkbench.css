@@ -254,6 +254,15 @@ ul.cv-warning {
   font-variant-numeric: tabular-nums;
 }
 
+.cv-quantity-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 @media (min-width: 761px) {
   .cv-comparison-head {
     display: grid;
@@ -301,6 +310,7 @@ ul.cv-warning {
 }
 
 @media (max-width: 760px) {
+  .cv-list-title .cv-comparison-key,
   .cv-comparison[data-columns] [data-changed='false'] {
     display: none;
   }
@@ -359,6 +369,11 @@ ul.cv-warning {
 
 .cv-disclosure[open] {
   padding-bottom: 8px;
+}
+
+.cv-disclosure[open] > summary .cv-disclosure-show,
+.cv-disclosure:not([open]) > summary .cv-disclosure-hide {
+  display: none;
 }
 
 .cv-answer {

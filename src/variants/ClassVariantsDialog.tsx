@@ -29,11 +29,17 @@ function Numbers({inputs, values}: {inputs: readonly VariantInput[]; values: Var
 function VariantDetails({entry, number, drawing}: {entry: CheckedVariant; number: number; drawing: boolean}) {
   return <>
     <details className="cv-disclosure">
-      <summary>Показать условие</summary>
+      <summary>
+        <span className="cv-disclosure-show">Показать условие</span>
+        <span className="cv-disclosure-hide">Скрыть условие</span>
+      </summary>
       <VariantCard entry={entry} number={number} drawing={drawing}/>
     </details>
     <details className="cv-disclosure">
-      <summary>Показать ответ</summary>
+      <summary>
+        <span className="cv-disclosure-show">Показать ответ</span>
+        <span className="cv-disclosure-hide">Скрыть ответ</span>
+      </summary>
       <p className="cv-answer">{entry.answer}</p>
     </details>
   </>
@@ -56,11 +62,15 @@ function VariantRow({entry, number, varying, compare, expanded, blocked, toggle,
         {origin && <span className="cv-row-origin" id={id + '-origin'}>{origin}</span>}
       </span>
       <span className="cv-row-values" id={id + '-values'}>
-        {shown.map(input => <span key={input.id} data-changed={differs(input,entry.values)}>
-          <span className="cv-quantity-label">{input.label} </span>
-          <span className="cv-quantity-value">{entry.values[input.id] ?? input.value}</span>
-          {input.unit && <span className="cv-quantity-unit"> {displayUnit(input.unit)}</span>}
-        </span>)}
+        {shown.map(input => {
+          const changedFromSource = differs(input,entry.values)
+          return <span key={input.id} data-changed={changedFromSource}>
+            <span className="cv-quantity-label">{input.label} </span>
+            <span className="cv-quantity-value">{entry.values[input.id] ?? input.value}</span>
+            {input.unit && <span className="cv-quantity-unit"> {displayUnit(input.unit)}</span>}
+            <span className="cv-quantity-status"> ({changedFromSource ? 'изменено' : 'исходное значение'})</span>
+          </span>
+        })}
         {changed.length > shown.length && <span>ещё {changed.length - shown.length}</span>}
       </span>
       <Icon name="chevron" size={18}/>
@@ -293,7 +303,11 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
 
       {!printing && current && <section aria-label="Проверенные варианты">
         <div className="cv-list-title">
-          <p><strong>{found} из {current.set.count}</strong> проверено{shortfall > 0 && <small>Можно дополнить набор вручную.</small>}</p>
+          <p>
+            <strong>{found} из {current.set.count}</strong> проверено
+            {compare && <small className="cv-comparison-key">Жирным выделены отличия от исходных данных.</small>}
+            {shortfall > 0 && <small>Можно дополнить набор вручную.</small>}
+          </p>
           <div className="cv-actions">
             <button type="button" ref={addButton} className="wb-secondary"
               disabled={blocked || !hasVariantRoom(current.set)}
