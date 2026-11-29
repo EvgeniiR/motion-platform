@@ -1,6 +1,6 @@
 import { minutesPerPeriod } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
-import { sceneUnits } from '../domain/units'
+import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { encounterParameterEvidence } from './encounterParameter'
 import { format as f, type Problem, type Solution, type Step, unitName } from './facts'
@@ -33,7 +33,7 @@ export function roadEncounterProof(problem: Problem, result: Solution): Step[] |
     const givenDistance = v[given].abs().mul(times[given].div(period))
     const distance = point.sub(origins[asked]).abs()
     if (delay.cmp(0) > 0) {
-      step(tr('Время в пути до встречи', 'Travel times to the meeting'), tr('После второго старта до встречи прошло {{0}}. Первый участник был в пути на {{1}} дольше: {{2}} + {{3}} = {{4}}.',
+      step(tr('Время в пути до встречи', 'Travel times to the meeting'), tr('От второго старта до встречи прошло {{0}}. Первый участник был в пути на {{1}} дольше: {{2}} + {{3}} = {{4}}.',
         'The later starter travelled for {{0}} before the meeting. The earlier starter travelled for another {{1}}, giving {{2}} + {{3}} = {{4}}.',
         duration(times[late]), inMinutes(delay), f(times[late]), f(delay), duration(times[early])))
     }
@@ -49,7 +49,7 @@ export function roadEncounterProof(problem: Problem, result: Solution): Step[] |
       if (initialGap.cmp(0) !== 0 && (!opposite || distance.add(givenDistance).cmp(initialGap) !== 0)) return
       const calc = f(v[given].abs()) + ' × ' + f(times[given].div(period)) + ' = ' + f(givenDistance) + ' ' + unit
       const sharing = initialGap.cmp(0) === 0 ? tr('От общего старта до встречи оба прошли одинаковое расстояние.', 'Both covered the same distance from the shared starting point to the meeting.') :
-        tr('Вместе они прошли всю дорогу. На долю второго пути приходится {{0}} − {{1}} = {{2}} {{3}}.', 'Together they covered the whole route. The other traveller covered {{0}} − {{1}} = {{2}} {{3}}.', f(initialGap),f(givenDistance),f(distance),unit)
+        tr('Вместе они прошли всю дорогу. Вычитаем известный путь из общего расстояния: {{0}} − {{1}} = {{2}} {{3}}.', 'Together they covered the whole route. The other traveller covered {{0}} − {{1}} = {{2}} {{3}}.', f(initialGap),f(givenDistance),f(distance),unit)
       step(tr('Путь до встречи','Distance to the meeting'), tr('По известной скорости находим путь за {{0}}: {{1}}. {{2}}','Use the given speed to find the distance in {{0}}: {{1}}. {{2}}', duration(times[given]),calc,sharing))
     }
     step(tr('Искомая скорость','Find the speed'),tr('Делим путь на время движения ({{0}}): {{1}} = {{2}} {{3}}.', 'Divide the distance by the travel time ({{0}}): {{1}} = {{2}} {{3}}.',duration(times[asked]),divisionText(distance,times[asked].div(period)),f(v[asked].abs()), rateUnit))
@@ -75,6 +75,13 @@ export function roadEncounterProof(problem: Problem, result: Solution): Step[] |
         'The earlier starter travelled for {{0}} + {{1}} = {{2}}. The meeting position is {{3}} = {{4}} {{5}}.',f(delay),f(moving),duration(total),
         (origins[early].cmp(0) !== 0 ? f(origins[early]) + (displacement.cmp(0) < 0 ? ' − ' : ' + ') : displacement.cmp(0) < 0 ? '−' : '') + f(v[early].abs()) + ' × ' + f(total.div(period)),f(point),unit))
     }
+  }
+  const target = problem.question.kind === 'parameter' ? problem.question.paramId : undefined
+  const requested = problem.parameters.find(p => p.id === target)
+  const rawUnit = reading.kind === 'slope' ? sceneUnits(problem.scene).rate : reading.kind === 'interval' ? 'min' : problem.scene.unit
+  const conversion = requested && unitConversion(rawUnit,requested.unit)
+  if (conversion && conversion.cmp(1) !== 0 && result.status === 'solved') {
+    steps.at(-1)!.body += ' ' + f(q(result.answerKey).div(conversion)) + ' ' + unitName(rawUnit) + ' = ' + result.answer + '.'
   }
   const cue = result.steps.find(s => s.moment && q(s.moment.minutes).cmp(end) === 0)?.moment
   if (cue) steps.at(-1)!.moment = cue

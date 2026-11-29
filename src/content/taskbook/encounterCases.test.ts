@@ -61,8 +61,9 @@ describe('compound encounters', () => {
 
   it('rejects the second algebraic root when the third rider is too slow to overtake either predecessor', () => {
     const lesson = build('three-riders')
-    const rejection = solve(lesson).steps.find(step => step.title === 'Исключаем корень 48/7')
-    expect(rejection?.body).toBe('Время до обгона второго = -210 мин. По условию это значение должно быть больше 0 мин.')
+    const proof = solve(lesson).steps.map(step => step.body).join(' ')
+    expect(proof).toContain('x > 12 км/ч')
+    expect(proof).toContain('48/7 ≤ 12')
     const third = lesson.parameters.find(p => p.id === 'thirdSpeed')!
     // Both 20 and 48/7 satisfy the cleared quadratic. The latter would put
     // both contacts before the third departure and contradicts the elapsed facts.

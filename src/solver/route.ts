@@ -5,10 +5,10 @@ import { meetingOrdinal } from '../domain/meeting'
 import { isLinearRoute, type Question, type Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { isMeasuredTrain } from '../domain/train'
-import { sceneUnits } from '../domain/units'
+import { sceneUnits, unitConversion } from '../domain/units'
 import { continuousMatch } from './cyclic'
 import { separationMoment, type ParticipantPair, type ProofMoment, type RouteEvidence } from './evidence'
-import { Contradiction, format, label, type Linear, type Problem, reader, type Solution, type Step, unitName } from './facts'
+import { Contradiction, format, label, number, type Linear, type Problem, reader, type Solution, type Step, unitName } from './facts'
 import { participant, type Interval, type Premises } from './intervals'
 
 type Arrival = Extract<Question, {kind:'arrival'}>
@@ -79,9 +79,12 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
     const endMoment = end.cmp(time) === 0 ? moment : momentAt(end, tr('Путь к концу этапа', 'Distance travelled by the end of the stage'))
     const next = motion.actor.stages[motion.next]
     const event = next && proof.starts.get(next.id)
-    if (average && event?.reason && event.time.cmp(end) === 0 && (next.start.kind === 'reaches' || next.start.kind === 'distance'))
-      steps.push(event.reason)
-    steps.push({title:stageTitle(start, end), moment:endMoment, body:speed.cmp(0) === 0
+    const timedByTravel = average && event?.reason && event.time.cmp(end) === 0 && (next.start.kind === 'reaches' || next.start.kind === 'distance')
+    if (timedByTravel) steps.push(event.reason!)
+    // The preceding arrival calculation already gives this entire leg's distance and time.
+    // A partial observation window or a different actor's trigger still needs a distance calculation.
+    const fullLeg = timedByTravel && 'actorId' in next.start && next.start.actorId === motion.actor.id && start.cmp(interval.start) === 0
+    if (!fullLeg) steps.push({title:stageTitle(start, end), moment:endMoment, body:speed.cmp(0) === 0
       ? tr('Участник стоит. Пройденный путь остаётся равным {{0}} {{1}}.',
         'The participant is stationary. The distance travelled remains {{0}} {{1}}.',
         format(total), unit)
@@ -92,6 +95,7 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
         + (previous.cmp(0) === 0 ? '' : tr(' Всего пройдено {{0}} + {{1}} = {{2}} {{3}}.',
           ' The total distance is {{0}} + {{1}} = {{2}} {{3}}.',
           format(previous), format(increment), format(total), unit))})
+    if (fullLeg && previous.cmp(0) !== 0) steps.at(-1)!.body += tr(' Всего пройдено {{0}} + {{1}} = {{2}} {{3}}.', 'The total distance is {{0}} + {{1}} = {{2}} {{3}}.',format(previous),format(increment),format(total),unit)
     append(figure.rows, end, total, endMoment.caption)
     if (end.cmp(time) === 0) break
   }
@@ -259,6 +263,16 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
             ' The time from the start is {{0}} + {{1}} = {{2}} min.',
             format(start), format(wait), format(time))))
         step.moment = moment
+        if (!arrival && count === 1 && ordinal === 1 && offset.cmp(0) === 0 && steps.length === 1 && start.cmp(0) === 0 && target.cmp(0) > 0) {
+          const stated = question.separation
+          const source = stated && typeof stated === 'object' && 'param' in stated && problem.parameters.find(p => p.id === stated.param)
+          const conversion = source && source.value && unitConversion(source.unit,problem.scene.unit)?.cmp(1) !== 0
+            ? format(source.value) + ' ' + unitName(source.unit) + ' = ' + measure + '. ' : ''
+          step.title = tr('Когда расстояние достигнет {{0}}', 'When the separation reaches {{0}}', measure)
+          step.body = tr('Участники начинают в одной точке. Разность их скоростей равна {{0}} = {{1}} {{2}}. Расстояние растёт со скоростью {{3}} {{2}}. ',
+            'The travellers start at the same point. Their velocity difference is {{0}} = {{1}} {{2}}, so the separation grows at {{3}} {{2}}. ',rateExpression,signedValue(rate,problem),unitName(sceneUnits(problem.scene).rate),format(speed.abs()))
+            + conversion + tr('Делим заданное расстояние на скорость его увеличения: {{0}} = {{1}} {{2}}{{3}}.', 'Divide the required separation by the rate at which it grows: {{0}} = {{1}} {{2}}{{3}}.',divisionText(target,speed.abs()),format(wait.div(proof.period)),unitName(problem.scene.period === 'hour' ? 'h' : 'min'),proof.period.cmp(1) === 0 ? '' : ' = ' + format(wait) + ' ' + unitName('min'))
+        }
         if (count === ordinal) return {status:'solved', answerKey:time.toString(), answer:tr('{{0}} мин от начала', '{{0}} min from the start', format(time)), steps, evidence:figure, moment}
         previous = time
         previousOffset = level
@@ -266,6 +280,10 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
       if (!contacts.length) step.body += tr(' На этом этапе после {{0}} мин подходящего момента нет.',
         ' There is no matching time on this leg after {{0}} min.',
         format(start))
+      if (arrival && interval.end && problem.scene.environment === 'road') {
+        const endOffset = offset.add(perMinute.mul(interval.end.sub(start)))
+        step.body += tr(' Положение относительно отметки к концу этапа вычисляем по скорости. {{0}} = {{1}} {{2}}.', 'Use the velocity to find the position relative to the landmark at the end of the stage. {{0}} = {{1}} {{2}}.',intervalCalculation(number(offset),rate,interval.end.sub(start),proof.period,problem),format(endOffset),figure.unit)
+      }
       if (interval.end) appendLeg(figure, previous, interval.end, previousOffset, perMinute, tr('Смена этапа', 'Stage change'))
     }
     if (interval.end && speed.cmp(0) === 0) append(figure.rows, interval.end, shown(route.quantity, offset), tr('Смена этапа', 'Stage change'))

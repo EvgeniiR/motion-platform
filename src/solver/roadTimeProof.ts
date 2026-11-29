@@ -2,7 +2,7 @@ import type { Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { normalizeScalar, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
-import { format, number, reader, type Linear, type Problem, type Solution, type Step, unitName } from './facts'
+import { format, reader, type Linear, type Problem, type Solution, type Step, unitName } from './facts'
 import { divisionText, introduce, signedValue, symbolFor } from './notation'
 import { polynomialRoots } from './polynomial'
 
@@ -47,7 +47,7 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
     function leg(term: Scalar) {
       if (!operation(term,'div')) return
       const d = read(term.left,len), v = read(term.right,target!.unit)
-      if (d.terms.size || d.constant.cmp(0) <= 0 || [...v.terms.keys()].some(id => id !== target!.id)) return
+      if (d.terms.size || d.constant.cmp(0) <= 0 || [...v.terms.keys()].some(id => id !== target!.id) || (v.terms.get(target!.id)?.cmp(0) ?? 0) < 0) return
       const member = rates.some(r => {
         const direction = read(r,target!.unit)
         return [v.minus(direction),v.plus(direction)].some(z => !z.terms.size && z.constant.cmp(0) === 0)
@@ -80,11 +80,19 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
             if (!whole.v.terms.size && first.v.minus(read({param:target.id},target.unit)).terms.size === 0 && first.v.constant.cmp(0) === 0) {
               const scheduled = whole.d.div(whole.v.constant), moving = scheduled.sub(delay)
               if (moving.cmp(0) <= 0 || first.d.div(moving).cmp(result.answerKey) !== 0) continue
+              const trips = scene.actors.map(a => a.stages[0]).filter(s => s?.start.kind === 'time')
+              const departs = (speed:Linear) => trips.find(s => {
+                const difference = read(s.rate,target.unit).minus(speed)
+                return difference.terms.size === 0 && difference.constant.cmp(0) === 0
+              })?.start
+              const plannedStart = departs(whole.v), lateStart = departs(first.v)
+              if (plannedStart?.kind !== 'time' || lateStart?.kind !== 'time' ||
+                  read(lateStart.minutes,'min').exact().sub(read(plannedStart.minutes,'min').exact()).cmp(delay.mul(unitConversion(time,'min')!)) !== 0) continue
               const delaySource = typeof other === 'object' && 'param' in other && problem.parameters.find(p => p.id === other.param)
               const conversion = delaySource && delaySource.value && unitConversion(delaySource.unit,time)?.cmp(1) !== 0 ?
                 f(delaySource.value)+' '+unitName(delaySource.unit)+' = '+f(delay)+' '+timeUnit+'. ' : ''
               return [{title:tr('Время по расписанию','Scheduled travel time'),body:tr('Делим длину пути на скорость по расписанию: {{0}} = {{1}} {{2}}.', 'Divide the route length by the scheduled speed: {{0}} = {{1}} {{2}}.',divisionText(whole.d,whole.v.constant),f(scheduled),timeUnit)},
-                {title:tr('Сколько времени осталось на дорогу','Time available for the trip'),body:conversion+tr('Прибытие осталось в расписании. Вычитаем задержку из времени по плану: {{0}} − {{1}} = {{2}} {{3}}.', 'The arrival time stayed the same. Subtract the delay from the scheduled travel time: {{0}} − {{1}} = {{2}} {{3}}.',f(scheduled),f(delay),f(moving),timeUnit)},
+                {title:tr('Сколько времени осталось на дорогу','Time available for the trip'),body:conversion+tr('Время прибытия не изменилось. Вычитаем задержку из времени по плану: {{0}} − {{1}} = {{2}} {{3}}.', 'The arrival time stayed the same. Subtract the delay from the scheduled travel time: {{0}} − {{1}} = {{2}} {{3}}.',f(scheduled),f(delay),f(moving),timeUnit)},
                 {title:tr('Скорость после задержки','Speed after the delay'),body:tr('За это время нужно проехать все {{0}} {{1}}. Скорость равна {{2}} = {{3}} {{4}}.', 'The full {{0}} {{1}} must be covered in that time. The speed is {{2}} = {{3}} {{4}}.',f(first.d),lengthUnit,divisionText(first.d,moving),f(first.d.div(moving)),speedUnit)}]
             }
             legs.push(whole,first)
@@ -95,7 +103,7 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
             if (!second || first.d.add(second.d).cmp(whole.d) !== 0) continue
             legs.push(whole,first,second)
             meaning = fractional ? tr('Обозначим длину дороги через S. Чтобы найти время, умножаем S на долю пути и делим на скорость каждого участка. Время поездок одинаково. После деления обеих частей на S получаем уравнение.', 'Let S be the route length. For each leg, multiply S by its share of the route and divide by its speed. The journeys take the same time. Divide both sides by S.') :
-              tr('Один участник проходит все {{0}} {{1}} с постоянной скоростью. Для другого складываем время двух участков, {{2}} и {{3}} {{1}}. На каждом участке время равно пути, делённому на скорость. Время в пути одинаково.',
+              tr('Один участник проходит все {{0}} {{1}} с постоянной скоростью. Для другого складываем время двух участков, {{2}} и {{3}} {{1}}. На каждом участке время равно пути, делённому на скорость. Участники прибыли одновременно.',
                 'One traveller covers all {{0}} {{1}} at constant speed. For the other, add the travel times for the {{2}} and {{3}} {{1}} legs. Each time equals distance divided by speed. Both journeys take the same time.',f(whole.d),lengthUnit,f(first.d),f(second.d))
             equation = whole.text+' = '+first.text+' + '+second.text
           }
@@ -120,6 +128,7 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
       const min = v.constant.mul(-1).div(c)
       if (!range || range.min.cmp(min) <= 0) range = {min,strict:true}
     }
+    if (!range) continue
     const restriction = range ? ' '+x+(range.strict ? ' > ' : ' ≥ ')+f(range.min)+' '+speedUnit+'.' : ''
     const rejected = roots.roots.filter(r => !valid(r))
     const last = rejected.length ? tr('Корень {{0}} не удовлетворяет ограничению на скорость. Остаётся {{1}} {{2}}.', 'The root {{0}} falls outside the speed range. The remaining speed is {{1}} {{2}}.',rejected.map(f).join(', '),f(viable[0]),speedUnit) : tr('Искомая скорость равна {{0}} {{1}}.', 'The required speed is {{0}} {{1}}.',f(viable[0]),speedUnit)

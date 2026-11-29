@@ -236,6 +236,14 @@ an additive change from a multiplicative one. Both derivations read the original
 disclosed inputs, match the active stage commands and preserve the full equation
 derivation. Questions outside those conditions keep their ordinary proof.
 
+For delayed road encounters the arithmetic and graph methods share a reconstruction from
+stage commands, landmarks and elapsed measurements. A catch-up duration starts at the named
+departure. A speed comes from the distance travelled and that participant's moving time.
+For two constant-speed trips the classroom proof interprets the distance-over-speed terms in
+the original equality. Stops and late departures reduce the available moving time. Multi-contact
+proofs match the observed simultaneous events before comparing the legs or the head starts.
+The requested parameter, its physical domain and its exact answer stay attached to the lesson.
+
 ### Full-lap overtakes before the race finishes
 
 For constant circular motion, the worked solution uses the directed gap to the first

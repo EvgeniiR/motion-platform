@@ -265,6 +265,19 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
       else if (wait && wait.cmp(0) < 0) explanation = tr('При этих направлениях расстояние между участниками увеличивается.', 'They are moving apart, so the separation increases.');
       else if (wait?.cmp(0) === 0) explanation = tr('В начале промежутка участники совпадают, а далее расходятся. Проверяем только последующие моменты.', 'They start this interval at the same point and then move apart. The question asks about later meetings.');
       else explanation = tr('Этап закончится раньше, чем участники успеют встретиться с этими скоростями.', 'This stage ends before the participants can meet at these velocities.');
+      if (road && interval.end && rate.cmp(0) !== 0) {
+        const boundary = interval.end, duration = boundary.sub(start), inPeriod = duration.div(proof.period);
+        const endGap = gap.sub(rate.mul(inPeriod)).abs();
+        const nextStage = [left,right].map(m => m.actor.stages[m.next]).find(s => s && proof.starts.get(s.id)?.time.cmp(boundary) === 0);
+        const reason = nextStage && proof.starts.get(nextStage.id)?.reason;
+        if (reason) explanation += ' ' + reason.body;
+        const conversion = proof.period.cmp(1) === 0 ? format(duration) + ' ' + unitName('min')
+          : format(duration) + ' ' + unitName('min') + ' = ' + format(inPeriod) + ' ' + unitName('h');
+        const change = format(rate.abs()) + ' × ' + format(inPeriod);
+        const calculation = gap.cmp(0) === 0 ? change : format(gap.abs()) + (endGap.cmp(gap.abs()) > 0 ? ' + ' : ' − ') + change;
+        explanation += tr(' За этот промежуток ({{0}}) расстояние между участниками станет {{1}} = {{2}} {{3}}.',
+          ' Over this interval ({{0}}), their separation becomes {{1}} = {{2}} {{3}}.', conversion, calculation, format(endGap), unit);
+      }
       steps.push({ title: interval.end ? tr('Успеют ли участники встретиться', 'Can they meet during this stage?') : tr('Проверяем возможность встречи', 'Can they meet?'), body: explanation });
       continue;
     }

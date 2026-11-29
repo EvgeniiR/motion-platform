@@ -1,6 +1,7 @@
 import { DomainError } from '../domain/errors'
 import { Contradiction, Unproved, type Problem, type Solution } from './facts'
 import { compareMeetingPlans } from './meetingPlans'
+import { nativeRoadProof } from './nativeRoadProof'
 import { roadContactProof } from './roadContactProof'
 import { roadEncounterProof } from './roadEncounterProof'
 import { roadTimeProof } from './roadTimeProof'
@@ -17,7 +18,7 @@ import { pairedContributions } from './pairedContributions'
 export function shortProof(problem:Problem, result:Solution): Solution {
   if (result.status !== 'solved') return result
   try {
-    const travel = roadEncounterProof(problem,result) ?? roadContactProof(problem,result) ?? roadTimeProof(problem,result)
+    const travel = roadEncounterProof(problem,result) ?? roadContactProof(problem,result) ?? roadTimeProof(problem,result) ?? nativeRoadProof(problem,result)
     if (travel) return {...result,steps:travel}
     const rail = railPassageProof(problem,result)
     if (rail) return {...result,...rail}
@@ -33,8 +34,8 @@ export function shortProof(problem:Problem, result:Solution): Solution {
     if (workshop) return {...result,steps:workshop}
     const pairs = pairedContributions(problem,result)
     if (pairs) return {...result,...pairs}
-    const steps = compareMeetingPlans(problem)
-    return steps ? {...result,steps,equationSteps:result.steps} : result
+    const plans = compareMeetingPlans(problem)
+    return plans ? {...result,...plans} : result
   } catch (error) {
     if (error instanceof Unproved || error instanceof Contradiction || error instanceof DomainError || error instanceof RangeError) return result
     throw error

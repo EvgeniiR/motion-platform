@@ -74,7 +74,7 @@ function meetingPlans(problem:Problem) {
   return plans
 }
 
-export function compareMeetingPlans(problem:Problem): Step[] | undefined {
+export function compareMeetingPlans(problem:Problem): {steps:Step[]; equationSteps:Step[]} | undefined {
   const {scene,question} = problem
   if (scene.environment !== 'road' || question.kind !== 'parameter' || scene.actors.length !== 4) return
   const target = problem.parameters.find(p => p.id === question.paramId)
@@ -107,7 +107,7 @@ export function compareMeetingPlans(problem:Problem): Step[] | undefined {
       format(plan.distance), unitName(units.quantity), format(plan.time), periodUnit, divisionText(plan.distance,plan.time), format(total), rateUnit),
       moment:{minutes:plan.time.mul(period).toString(),markId:plan.markId,caption:plan.caption}}
   }
-  return [closing(base,v1,tr('Скорость сближения в первом заезде', 'Closing speed in the first race')), closing(next,v2,tr('Скорость сближения во втором заезде', 'Closing speed in the second race')),
+  const steps = [closing(base,v1,tr('Скорость сближения в первом заезде', 'Closing speed in the first race')), closing(next,v2,tr('Скорость сближения во втором заезде', 'Closing speed in the second race')),
     {title:tr('Сравниваем прибавки к скоростям', 'Compare the increases in speed'), body:tr('Скорость сближения выросла на {{0}} − {{1}} = {{2}} {{3}}. Из них {{4}} {{3}} прибавил другой участник. На изменение искомой скорости пришлось {{2}} − {{4}} = {{5}} {{3}}. {{6}}',
       'The closing speed increased by {{0}} − {{1}} = {{2}} {{3}}. The other participant accounts for {{4}} {{3}} of that increase. The increase in the speed we want is {{2}} − {{4}} = {{5}} {{3}}. {{6}}',
       format(v2), format(v1), format(difference), rateUnit, format(gain.constant), format(extra), (factor.cmp(2) === 0 ? tr('При удвоении прибавка равна исходной скорости.',
@@ -116,4 +116,15 @@ export function compareMeetingPlans(problem:Problem): Step[] | undefined {
           'Multiplying the speed by {{0}} increases it by {{0}} − 1 = {{1}} times its original value. The original speed is therefore {{2}} = {{3}} {{4}}.',
           format(factor), format(multiplier), divisionText(extra,multiplier), format(speed), rateUnit))),
       established:{parameterId:target.id,value:speed.toString()}}]
+  const otherSpeed = v1.sub(speed)
+  const equations = [
+    {title:tr('Скорости в первом заезде','Speeds in the first race'),body:tr('Пусть x — искомая скорость, y — скорость другого участника в первом заезде ({{0}}). Они ехали навстречу друг другу {{1}} {{2}} и вместе прошли {{3}} {{4}}. Тогда {{1}}(x + y) = {{3}}, откуда x + y = {{5}}.',
+      'Let x be the requested speed and y the other speed in the first race ({{0}}). They rode towards each other for {{1}} {{2}}, covering {{3}} {{4}} between them. Thus {{1}}(x + y) = {{3}}, giving x + y = {{5}}.',rateUnit,format(base.time),periodUnit,format(base.distance),unitName(units.quantity),format(v1))},
+    {title:tr('Скорости во втором заезде','Speeds in the second race'),body:tr('Теперь скорости равны {{0}}x и y + {{1}}. Тот же путь пройден за {{2}} {{3}}: {{2}}({{0}}x + y + {{1}}) = {{4}}, откуда {{0}}x + y = {{5}} − {{1}} = {{6}}.',
+      'The new speeds are {{0}}x and y + {{1}}. They cover the same distance in {{2}} {{3}}: {{2}}({{0}}x + y + {{1}}) = {{4}}, giving {{0}}x + y = {{5}} − {{1}} = {{6}}.',format(factor),format(gain.constant),format(next.time),periodUnit,format(next.distance),format(v2),format(v2.sub(gain.constant)))},
+    {title:tr('Вычитаем первое уравнение из второго','Subtract the first equation from the second'),body:tr('После вычитания y сокращается: ({{0}} − 1)x = {{1}} − {{2}} = {{3}}. Значит, x = {{4}} = {{5}} {{6}}. Тогда y = {{2}} − {{5}} = {{7}} {{6}}.',
+      'Subtracting eliminates y: ({{0}} − 1)x = {{1}} − {{2}} = {{3}}. Hence x = {{4}} = {{5}} {{6}} and y = {{2}} − {{5}} = {{7}} {{6}}.',format(factor),format(v2.sub(gain.constant)),format(v1),format(extra),divisionText(extra,multiplier),format(speed),rateUnit,format(otherSpeed))},
+    {title:tr('Проверка в исходном равенстве','Check the original equation'),body:tr('В первом заезде {{0}} × ({{1}} + {{2}}) = {{3}} {{4}}. Во втором {{5}} × ({{6}} × {{1}} + {{2}} + {{7}}) = {{3}} {{4}}.',
+      'The distance in the first race is {{0}} × ({{1}} + {{2}}) = {{3}} {{4}}. In the second it is {{5}} × ({{6}} × {{1}} + {{2}} + {{7}}) = {{3}} {{4}}.',format(base.time),format(speed),format(otherSpeed),format(base.distance),unitName(units.quantity),format(next.time),format(factor),format(gain.constant))}]
+  return {steps,equationSteps:equations}
 }
