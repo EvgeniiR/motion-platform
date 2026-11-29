@@ -8,13 +8,14 @@ export function coordinate(input: string) {
   try { return q(input) } catch { return undefined }
 }
 
-export function graphAxes(vertices: readonly GraphVertex[], width: number, scale: number) {
+export function graphAxes(vertices: readonly GraphVertex[], width: number, scale: number, height?: number) {
   const times = vertices.map(p => coordinate(p.minutes)).filter(t => t !== undefined)
   const values = vertices.map(p => coordinate(p.value)).filter(y => y !== undefined)
   const time = chartScale(times), value = chartScale(values)
   const left = Math.min(width / 3, Math.max(...value.ticks.map(y => (compact(y).length * 8 + 21) * scale), 42 * scale))
   const right = width - Math.min(width / 4, Math.max(26 * scale, (compact(time.max).length * 4 + 6) * scale))
-  const top = 25 * scale, bottom = top + Math.max(145, Math.min(width * .36, 235))
+  const top = 25 * scale
+  const bottom = height ? Math.max(top + 80, height - 36 * scale) : top + Math.max(145, Math.min(width * .36, 235))
   const sx = time.max.sub(time.min).div(right - left)
   const sy = value.max.sub(value.min).div(bottom - top)
   return {width, height:bottom + 36 * scale, left, right, top, bottom, time, value, sx, sy,
@@ -24,19 +25,23 @@ export function graphAxes(vertices: readonly GraphVertex[], width: number, scale
 }
 export type Axes = ReturnType<typeof graphAxes>
 
-export function usePlotWidth() {
+export function usePlotSize(measureHeight = false) {
   const wrapper = useRef<HTMLDivElement>(null)
-  const [width,setWidth] = useState(550)
+  const [size,setSize] = useState({width:550,height:0})
   useLayoutEffect(() => {
     const element = wrapper.current
     if (!element) return
-    const measure = () => { const w = Math.round(element.getBoundingClientRect().width); if (w > 0) setWidth(w) }
+    const measure = () => {
+      const rect = element.getBoundingClientRect()
+      const width = Math.round(rect.width), height = measureHeight ? Math.round(rect.height) : 0
+      if (width > 0) setSize(old => old.width === width && old.height === height ? old : {width,height})
+    }
     measure()
     const watcher = new ResizeObserver(measure)
     watcher.observe(element)
     return () => watcher.disconnect()
-  }, [])
-  return {wrapper,width}
+  }, [measureHeight])
+  return {wrapper,...size}
 }
 
 export function GraphGrid({axis,labelScale}:{axis:Axes;labelScale:number}) {

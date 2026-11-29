@@ -12,6 +12,12 @@ import './classroomProof.css'
 
 const methodNames: Record<ProofMethod,string> = {whole:'Целиком', steps:'По шагам', table:'Таблица', graph:'График'}
 
+// Keep a calculation together when prose wraps beside the scene.
+function proofText(body: string) {
+  return body.split(/([−-]?\d+(?:[.,/]\d+)*(?:\s*[+−×·÷=]\s*[−-]?\d+(?:[.,/]\d+)*)+(?:°(?:\/мин)?)?)/u)
+    .map((part,i) => i % 2 ? <span key={i} className="cp-expression">{part}</span> : part)
+}
+
 function momentKey(moment: ProofMoment) {
   return (moment.workRun ?? '') + '/' + moment.minutes
 }
@@ -84,13 +90,14 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
           (id === 'graph' && (comparison || evidence && evidence.kind !== 'trainPassage' && evidence.rows.length > 1)))
         .map(id => <button type="button" key={id} aria-pressed={method === id}
           onClick={() => id === 'steps' ? showStep(step) : read({method:id})}>{methodNames[id]}</button>)}</div>
-      <div className="cp-utilities"><DisplayPreferencesButton/>{guided && <button type="button" className="wb-icon cp-width" aria-label={wide ? 'Свернуть разбор' : 'Развернуть разбор'} title={wide ? 'Свернуть разбор' : 'Развернуть разбор'} aria-pressed={wide}
+      <div className="cp-utilities"><DisplayPreferencesButton/>{(guided || method === 'whole') && <button type="button" className="wb-icon cp-width" aria-label={wide ? 'Свернуть разбор' : 'Развернуть разбор'} title={wide ? 'Свернуть разбор' : 'Развернуть разбор'} aria-pressed={wide}
         onClick={() => read({wide:!wide})}><Icon name={wide ? 'collapse' : 'expand'}/></button>}
       <button type="button" className="cp-hide" onClick={onClose}>Скрыть</button></div>
     </header>
     {custom && <AuthoredTextNotice/>}
-    {method === 'whole' && <ol className={steps.length >= 3 && steps.length <= 6 ? 'cp-whole cp-whole-short' : 'cp-whole'} aria-label="Все шаги решения">{steps.map((entry,i) =>
-      <li key={i}><article aria-label={'Шаг ' + (i+1)}><h3><span aria-hidden="true">{i+1}.</span> {entry.title}</h3><p>{entry.body}</p></article></li>)}</ol>}
+    {method === 'whole' && <ol className="cp-whole" aria-label="Все шаги решения">{steps.map((entry,i) =>
+      <li key={i}><span className="cp-number" aria-hidden="true">{i+1}</span>
+        <article aria-label={'Шаг ' + (i+1)}><h3>{entry.title}</h3><p>{proofText(entry.body)}</p></article></li>)}</ol>}
     {guided && current && <>
       <div className="cp-nav" role="group" aria-label="Навигация по шагам">
         <button type="button" className="cp-prev" aria-label="Предыдущий шаг" disabled={step === 0} onClick={() => showStep(step-1)}>←</button>
@@ -100,8 +107,9 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
       </div>
       <article className="cp-step" tabIndex={-1} ref={content} aria-label={'Шаг '+(step+1)} aria-live="polite">
         <h3>{current.title}</h3><div className="cp-step-body">{current.body.split(/(?<=[.!?])\s+/u).map((line,i) =>
-          <p key={i} className={line.includes('=') ? 'cp-math' : undefined}>{line}</p>)}</div>
+          <p key={i} className={line.includes('=') ? 'cp-math' : undefined}>{proofText(line)}</p>)}</div>
         {current.moment && onSeekMoment && <SceneCue moment={current.moment} show={onSeekMoment}/>}
+        {!current.moment && onSeekMoment && <p className="cp-no-moment">Этот шаг не привязан ко времени.</p>}
       </article>
     </>}
     {(method === 'table' || method === 'graph') && (comparison ?

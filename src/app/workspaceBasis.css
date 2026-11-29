@@ -71,3 +71,29 @@
     scroll-margin-block-start: calc(2 * var(--display-control-size) + 12px);
   }
 }
+
+.wb-projected-graph { padding: .85rem clamp(10px,1.5vw,26px); }
+.wb-graph-question { margin: 0 0 .8rem; color: var(--ink); font-size: 1.15rem; line-height: 1.38; white-space: pre-line; overflow-wrap: anywhere; }
+.wb-projected-graph .gm-given { margin: .5rem 0 0; background: var(--surface); }
+.gm-plot .wb-graph-cursor { stroke: var(--terra); stroke-width: 2px; stroke-dasharray: 5 4; }
+.wb-expanded .wb-projected-graph { max-width: 76rem; margin-inline: auto; }
+.wb-expanded .wb-graph-question { font-size: 1.45rem; font-weight: 590; }
+.wb-stage:has(.wb-toggle button:nth-child(3)) :is(.wb-stage-header,.wb-stage-tools,.wb-toggle) { flex-wrap: wrap; }
+
+.mp-scene[data-projected-plate] > .mp-scene-plate { height:auto !important; max-height:max(280px,calc(100dvh - 325px)); }
+.mp-scene[data-projected-plate] .mp-scene-legend-item { min-height: var(--display-control-size); padding: .5rem; gap:.6rem; }
+.mp-scene[data-projected-plate] .mp-scene-legend-item :is(.mp-scene-name,.mp-scene-value) { font-size: 1.05rem; }
+
+.wb-projected-graph .gm-plot { height: clamp(13rem,34dvh,24rem); }
+.wb-projected-graph .gm-plot svg text { font-size: calc(16.8px * var(--display-label-scale)); }
+.wb-expanded .wb-projected-graph .gm-plot { height: clamp(13rem,calc(100dvh - 440px),32rem); }
+@media(min-width:851px) {
+  .wb-stage:has(.wb-projected-graph) .wb-stage-header { padding-block: 5px; }
+}
+
+/* Keep the sticky scene's column clear through the last row of tool controls. */
+@media(min-width:1200px) {
+  .wb-workspace.wb-tools-open:has(> .wb-quantities) { grid-template-rows:max-content minmax(0,1fr); }
+  .wb-tools-open:has(> .wb-quantities) > .wb-stage { grid-row:1 / 3; }
+  .wb-tools-open > .wb-quantities { grid-column:1; grid-row:2; }
+}

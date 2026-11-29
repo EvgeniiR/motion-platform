@@ -320,6 +320,13 @@ renders a focused, read-only preview for direct built-in, publication and copy U
 
 ## Classroom display
 
+The workspace presents a proved scene beside the ordered solution when the reading size and
+screen width allow. Guided navigation seeks a step's exact moment, including its work run, or
+clears the previous cue when the step has no time. An explicit cue can also bring the scene
+into view. A declared graph can occupy the same stage as the animated scene. Its projection
+reads the authored segments, retains the question or authored condition, and draws the shared
+time cursor. Graph projection and solution presentation are temporary workspace views.
+
 The **Вид** control is available from the workbench and solution reader. Theme and reading size
 are independent device choices under `mathplatform.motion.display`. The first paint uses the same
 validated choices as the runtime store. A blocked store still allows in-tab changes. Other tabs
