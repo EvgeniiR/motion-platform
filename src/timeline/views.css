@@ -9,6 +9,8 @@
 .mv-grid line { stroke: var(--chart-grid); stroke-width: 1; }
 .mv-grid .mv-zero { stroke: var(--chart-axis); stroke-width: 1.8; }
 .mv-grid text { font-size: calc(11px * var(--display-label-scale)); fill: var(--muted); }
+.mv-cursor-tag { fill: var(--ink); }
+.mv-cursor-tag text { fill: var(--surface); font-size: calc(13px * var(--display-label-scale)); font-weight: 650; }
 .mv-cursor { stroke: var(--ink); stroke-width: 2px; stroke-dasharray: 4 4; }
 .mv-legend { flex-wrap: wrap; gap: 6px 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .mv-reading, .mv-action { min-height: 40px; border: 1px solid var(--control-line); border-radius: 6px; background: transparent; font: inherit; font-size: 0.8125rem; cursor: pointer; color: var(--ink); padding: 5px 10px; }

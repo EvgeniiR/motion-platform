@@ -139,7 +139,7 @@ const noDistances: Rational[] = []
 const ChartPaper = memo(function ChartPaper({plot, series, points, lines, unit, marks, reference}: {reference?:Series; marks: ReferenceMarks; unit: string; plot: PlotData; series: Series[]; points: PointGiven[]; lines:GivenLine[]}) {
   return <>
     <g className="mv-axis-title">
-      <text x={plot.left} y={plot.top - 12 * plot.labelScale}>{unit}</text>
+      <text x={plot.left} y={14 * plot.labelScale}>{unit}</text>
       <text x={plot.right} y={plot.bottom + 43 * plot.labelScale} textAnchor="end">Время, мин</text>
     </g>
     {plot.yTicks.map(tick => <g key={tick.toString()} className="mv-grid">
@@ -194,7 +194,7 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
   const {wrapper, width} = useChartWidth()
   const ringKeyId = useId()
   const labelScale = useDisplayLabelScale()
-  const top = 28 * labelScale, bottom = top + 126*(reference ? labelScale : 1), height = bottom + 49 * labelScale
+  const top = 50 * labelScale, bottom = top + 126*(reference ? labelScale : 1), height = bottom + 49 * labelScale
   const knotFrames = useMemo(() => showMeasurements ? simulation.knots.map(time => simulation.stateAt(time)) : [], [simulation, showMeasurements])
   const plot = useMemo<PlotData>(() => {
     const values = knotFrames.length ? series.map(item => knotFrames.map(sample => seriesValue(sample, metric, item))) : []
@@ -234,10 +234,17 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
     }
   }
   const cursor = plot.x(frame.time)
+  const liveTime = playing ? timeScale.live(frame.time) : undefined
+  const cursorLabel = (liveTime ?? pausedReading(frame.time)) + ' мин'
+  const accessibleTime = (liveTime ?? exact(frame.time)) + ' мин'
+  // Keep the pointer on the selected instant even when the tag reaches an edge.
+  const tagWidth = Math.min(width-2, (cursorLabel.length*8+14)*labelScale)
+  const tagX = Math.max(1, Math.min(width-tagWidth-1, cursor-tagWidth/2))
+  const tagBottom = top-7*labelScale
   return <div ref={wrapper} className="mv-chart">
     <svg viewBox={`0 0 ${width} ${height}`} role="slider" tabIndex={0} aria-label="График движения" aria-describedby={reference ? ringKeyId : undefined}
       aria-valuemin={0} aria-valuemax={simulation.duration.toNumber()} aria-valuenow={frame.time.toNumber()}
-      aria-valuetext={(playing ? timeScale.live(frame.time) : exact(frame.time)) + ' мин'} onKeyDown={keyboard}
+      aria-valuetext={accessibleTime} onKeyDown={keyboard}
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return
         const target = e.target as Element
@@ -272,7 +279,13 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
       onPointerMove={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e)}}
       onPointerUp={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)}}>
       <ChartPaper reference={reference} marks={marks} unit={unit} plot={plot} series={series} points={points} lines={lines} />
-      <line x1={cursor} x2={cursor} y1={top - 6} y2={bottom + 2} className="mv-cursor" pointerEvents="none" />
+      <g className="mv-cursor-tag" pointerEvents="none" aria-hidden="true">
+        <title>{accessibleTime}</title>
+        <rect x={tagX} y={tagBottom-20*labelScale} width={tagWidth} height={20*labelScale} rx={4*labelScale}/>
+        <path d={`M${cursor-3.5*labelScale} ${tagBottom-1}h${7*labelScale}L${cursor} ${top}Z`}/>
+        <text x={tagX+tagWidth/2} y={tagBottom-9.5*labelScale} textAnchor="middle" dominantBaseline="central">{cursorLabel}</text>
+      </g>
+      <line x1={cursor} x2={cursor} y1={top} y2={bottom + 2} className="mv-cursor" pointerEvents="none" />
       {showMeasurements && series.map(item => <circle key={item.id} cx={cursor} cy={plot.y(seriesValue(frame,metric,item))}
         r={4 * labelScale} fill={item.color} stroke="var(--surface)" strokeWidth="1.5" pointerEvents="none" />)}
     </svg>

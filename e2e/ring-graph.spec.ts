@@ -39,6 +39,7 @@ for (const width of [1366,390]) {
     if (process.env.MOTION_QA_DIR) await graph.screenshot({path:join(process.env.MOTION_QA_DIR,`ring-graph-opening-${width}.png`)})
     await tapCrossing(plot,'14')
     await expect(plot).toHaveAttribute('aria-valuetext','20 мин')
+    await expect(plot.locator('.mv-cursor-tag text')).toHaveText('20 мин')
     const selected = graph.getByRole('button',{name:/Второй гонщик/})
     await expect(selected).toHaveAttribute('aria-pressed','true')
     await expect(selected).toContainText('14 км')
@@ -76,9 +77,49 @@ test('a reversed relative trajectory meets the origin at a negative lap after a 
   await expect(graph.locator('[data-ring-level="-10"] text')).toHaveText('-10')
   await tapCrossing(plot,'-10')
   await expect(plot).toHaveAttribute('aria-valuetext','130/3 мин')
+  await expect(plot.locator('.mv-cursor-tag text')).toHaveText('130/3 мин')
   const reading = graph.getByRole('button',{name:/Второй гонщик/})
   await expect(reading).toContainText('На круге 0 км')
   await expect(page.getByTestId('scene-plate').locator('[data-ring-meeting="0"]')).toHaveCount(1)
   await graph.getByRole('combobox').selectOption('rate')
   await expect(graph.locator('[data-ring-level]')).toHaveCount(0)
+})
+
+test('the ordinary graph labels a mouse selection and both endpoints without covering chart data', async ({page}) => {
+  await page.setViewportSize({width:390, height:844})
+  await page.goto('/motion/?lesson=cyclist-pursuit')
+  await page.getByRole('dialog').getByRole('button',{name:'Открыть урок',exact:true}).click()
+  await page.getByRole('button',{name:'График',exact:true}).click()
+  const plot = page.getByRole('slider',{name:'График движения'})
+  const caption = plot.locator('.mv-cursor-tag text')
+  // The ordinary graph spans 150 minutes. Seek halfway across its field.
+  const point = await plot.evaluate(svg => {
+    const ticks = [...svg.querySelectorAll<SVGLineElement>('.mv-grid line')].filter(l => l.x1.baseVal.value === l.x2.baseVal.value)
+    const start = ticks[0].x1.baseVal.value, end = ticks.at(-1)!.x1.baseVal.value
+    const screen = new DOMPoint(start+(end-start)*.5, ticks[0].y1.baseVal.value+4).matrixTransform(ticks[0].getScreenCTM()!)
+    const box = svg.getBoundingClientRect()
+    return {x:screen.x-box.left,y:screen.y-box.top}
+  })
+  await plot.click({position:point})
+  // Pixel quantization may put the click within a fraction of one minute.
+  expect(Math.abs(Number(await plot.getAttribute('aria-valuenow'))-75)).toBeLessThan(.5)
+  await expect(caption).toHaveText((await plot.getAttribute('aria-valuetext'))!)
+  await page.getByRole('button',{name:'Таблица',exact:true}).click()
+  await page.getByRole('button',{name:'Перейти к моменту 75 мин',exact:true}).click()
+  await page.getByRole('button',{name:'График',exact:true}).click()
+  await expect(caption).toHaveText('75 мин')
+  for (const [key, label] of [['Home','0 мин'],['End','150 мин']]) {
+    await plot.press(key)
+    await expect(caption).toHaveText(label)
+    const clear = await plot.evaluate(svg => {
+      const tag = svg.querySelector('.mv-cursor-tag rect')!.getBoundingClientRect()
+      const text = svg.querySelector('.mv-cursor-tag text')!.getBoundingClientRect()
+      const unit = svg.querySelector('.mv-axis-title text')!.getBoundingClientRect()
+      const field = svg.querySelector('.mv-cursor')!.getBoundingClientRect()
+      const view = svg.getBoundingClientRect()
+      return tag.left >= view.left && tag.right <= view.right && text.left > tag.left && text.right < tag.right &&
+        tag.top > unit.bottom && tag.bottom < field.top && field.x >= tag.left && field.x <= tag.right
+    })
+    expect(clear).toBe(true)
+  }
 })
