@@ -104,13 +104,34 @@ function filename(title: string): string {
 }
 
 export function downloadLessonFile(doc: LessonDocument): void {
-  const blob = encodeLessonFile(doc);
+  downloadFile(encodeLessonFile(doc), filename(doc.lesson.title));
+}
+
+export function downloadDraftBackup(raw: string): void {
+  if (/[\uD800-\uDFFF]/u.test(raw)) {
+    // UTF-8 encoding would replace unpaired UTF-16 code units in corrupted data.
+    const bytes = new Uint8Array((raw.length + 1) * 2);
+    const codeUnits = new DataView(bytes.buffer);
+    codeUnits.setUint16(0, 0xFEFF, true);
+    for (let index = 0; index < raw.length; index += 1) {
+      codeUnits.setUint16((index + 1) * 2, raw.charCodeAt(index), true);
+    }
+    downloadFile(new Blob([bytes], { type: 'text/plain;charset=utf-16le' }), 'motion-draft-backup.txt');
+    return;
+  }
+  let json = true;
+  try { JSON.parse(raw); } catch { json = false; }
+  const type = json ? utf8 : 'text/plain;charset=utf-8';
+  downloadFile(new Blob([raw], { type }), json ? 'motion-draft-backup.json' : 'motion-draft-backup.txt');
+}
+
+function downloadFile(blob: Blob, name: string): void {
   const link = document.createElement('a');
   let url: string | undefined;
   try {
     url = URL.createObjectURL(blob);
     link.href = url;
-    link.download = filename(doc.lesson.title);
+    link.download = name;
     document.body.appendChild(link);
     link.click();
   } catch {

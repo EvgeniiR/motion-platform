@@ -11,7 +11,9 @@ import { takeAccountLink, takeAccountReturn, takeProviderReturn, type AccountDes
   type AccountLink, type ProviderReturn } from '../cloud/accountLink'
 import { createTaskbookClient } from '../taskbook/client'
 import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
-import { openVariantDocument, readDraft, replaceDraft, writeDraft, type LessonDocument } from '../library/storage'
+import { DraftRecovery } from '../library/DraftRecovery'
+import { openVariantDocument, readDraft, recoverUnreadableDraft, replaceDraft, UnreadableDraftError,
+  writeDraft, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { parseTaskLink } from '../taskbook/links'
 import { ClassVariantsDialog } from '../variants/ClassVariantsDialog'
@@ -67,20 +69,27 @@ function takeSaveTitle(): string | undefined {
 let initialAccount = accountEntry()
 let restoredSaveTitle = takeSaveTitle()
 
-function initialDocument() {
+function initialDocument(): { doc: LessonDocument; saved: boolean; error: string; unreadableDraft?: UnreadableDraftError } {
   const initial: LessonDocument = {version:2, lesson:catalog[0], notes:[]}
   try {
     const saved = readDraft()
-    if (saved) { compileScene(saved.lesson); return {doc:saved, saved:true, error:''} }
+    if (saved) return {doc:saved,saved:true,error:''}
     return {doc:initial,saved:false,error:''}
-  } catch (err) { return {doc:initial,saved:false,error:storageErrorMessage(err)} }
+  } catch (error) {
+    if (error instanceof UnreadableDraftError) return {doc:initial,saved:false,error:'',unreadableDraft:error}
+    return {doc:initial,saved:false,error:storageErrorMessage(error)}
+  }
 }
 
 export default function App() {
   const [initial] = useState(initialDocument)
   const [doc, setDoc] = useState(initial.doc)
+  const latestDoc = useRef(initial.doc)
   const [saved,setSaved] = useState(initial.saved)
   const [issue,setIssue] = useState(initial.error)
+  const [unreadableDraft,setUnreadableDraft] = useState(initial.unreadableDraft)
+  const [recoveryError,setRecoveryError] = useState('')
+  const [continuing,setContinuing] = useState(false)
   const [epoch,setEpoch] = useState(0)
   const [modal,setModal] = useState<Modal | undefined>(() => initialAccount
     ? { kind: 'library', entry: initialAccount.destination === 'save' ? 'save' : 'account', account: initialAccount }
@@ -132,14 +141,44 @@ export default function App() {
     timer.current=setTimeout(() => setMessage(''), 4500)
   }, [])
   function commit(next: LessonDocument) {
+    latestDoc.current = next
     setDoc(next)
-    try { writeDraft(next); setSaved(true); setIssue('') }
+    try {
+      writeDraft(next)
+      setSaved(true)
+      setUnreadableDraft(undefined)
+      setIssue('')
+    }
     catch (err) {
       const message = storageErrorMessage(err)
       setSaved(false)
-      setIssue(message)
+      if (err instanceof UnreadableDraftError) {
+        setUnreadableDraft(err)
+        setIssue('')
+      } else {
+        setIssue(message)
+      }
       return message
     }
+  }
+  async function continueWithCurrentLesson() {
+    if (!unreadableDraft || continuing) return
+    setContinuing(true)
+    setRecoveryError('')
+    try {
+      await recoverUnreadableDraft(unreadableDraft, () => latestDoc.current)
+    } catch (error) {
+      setRecoveryError(storageErrorMessage(error))
+      return
+    } finally {
+      setContinuing(false)
+    }
+    setUnreadableDraft(undefined)
+    setRecoveryError('')
+    setSaved(true)
+    setIssue('')
+    notify('Исходный черновик сохранён в разделе «Мои задачи»')
+    requestAnimationFrame(() => lessonHeading.current?.focus({ preventScroll: true }))
   }
   function closeVariants() {
     setModal(undefined)
@@ -178,9 +217,17 @@ export default function App() {
   function installLesson(next: LessonDocument, source = doc) {
     compileScene(next.lesson)
     const previous = isOriginalBuiltin(source, catalog) ? undefined : source
-    const archived = replaceDraft(next, previous)
+    let archived: boolean
+    try {
+      archived = replaceDraft(next, previous)
+    } catch (error) {
+      if (error instanceof UnreadableDraftError) setUnreadableDraft(error)
+      throw error
+    }
+    latestDoc.current = next
     setDoc(next)
     setSaved(true)
+    setUnreadableDraft(undefined)
     setIssue('')
     resetWorkspace()
     if (archived) notify('Предыдущий урок доступен в разделе «Мои задачи»')
@@ -227,6 +274,8 @@ export default function App() {
       </div>
     </div></header>
     <main className="wb-main">
+      {unreadableDraft && <DraftRecovery raw={unreadableDraft.raw} error={recoveryError}
+        continuing={continuing} onContinue={continueWithCurrentLesson}/>}
       {issue && <div role="alert" className="wb-error">{issue}<button className="wb-text" onClick={() => setIssue('')}>Закрыть</button></div>}
       <div className="wb-lesson-header"><div className="wb-lesson-heading">
         <div className="wb-context">

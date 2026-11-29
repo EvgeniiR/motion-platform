@@ -5,17 +5,21 @@ import { defaultVariantSettings, newVariantSet, removeVariant, variantBasis } fr
 import { encodeLessonFile, readLessonFile } from './lessonFile';
 import { isOriginalBuiltin } from './builtinLinks';
 import {
+  DRAFT_BACKUP_PREFIX,
   DRAFT_STORAGE_KEY,
   SAVED_LESSON_PREFIX,
   type LessonDocument,
   decodeLessonDocument,
   installLessonFile,
+  listDraftBackups,
   listLessons,
   loadLesson,
   openVariantDocument,
   readDraft,
+  recoverUnreadableDraft,
   replaceDraft,
   saveLesson,
+  UnreadableDraftError,
   writeDraft,
 } from './storage';
 
@@ -291,6 +295,111 @@ describe('opening another built-in lesson', () => {
     expect(() => replaceDraft(document('Different lesson'), previous)).toThrow('draft-changed');
     expect(readDraft()).toEqual(other);
     expect(listLessons()).toEqual([]);
+  });
+});
+
+function unreadableDraft() {
+  try {
+    readDraft();
+  } catch (error) {
+    if (error instanceof UnreadableDraftError) return error;
+    throw error;
+  }
+  throw new Error('Expected an unreadable draft');
+}
+
+describe('unreadable draft backups', async () => {
+  it.each(['', '{ malformed', JSON.stringify({ ...document(), version: 99 }, null, 2)])(
+    'backs up the exact original before replacing the draft (%s)', async raw => {
+      const next = document('Open lesson');
+      storage.setItem(DRAFT_STORAGE_KEY, raw);
+      const draft = unreadableDraft();
+      expect(draft.raw).toBe(raw);
+      expect(() => writeDraft(next)).toThrow('unreadable-draft');
+      expect(listDraftBackups()).toEqual([]);
+
+      await recoverUnreadableDraft(draft, () => next);
+      expect(readDraft()).toEqual(next);
+      expect(listDraftBackups()).toEqual([expect.objectContaining({ raw })]);
+      expect(listLessons()).toEqual([]);
+
+      writeDraft(document('Continued work'));
+      expect(listDraftBackups()).toEqual([expect.objectContaining({ raw })]);
+    },
+  );
+
+  it('protects a draft whose scene cannot be compiled', async () => {
+    const source = document();
+    source.lesson.scene.actors[0].stages = [
+      { id: 'first', start: { kind: 'time', minutes: '10' }, rate: '1' },
+      { id: 'earlier', start: { kind: 'time', minutes: '5' }, rate: '2' },
+    ];
+    const raw = JSON.stringify(source);
+    storage.setItem(DRAFT_STORAGE_KEY, raw);
+    const draft = unreadableDraft();
+    expect(draft.raw).toBe(raw);
+    await recoverUnreadableDraft(draft, document);
+    expect(readDraft()).toEqual(document());
+    expect(listDraftBackups()).toEqual([expect.objectContaining({ raw })]);
+  });
+
+  it('leaves the active text unchanged if the backup exceeds quota', async () => {
+    const raw = 'damaged';
+    storage.setItem(DRAFT_STORAGE_KEY, raw);
+    const draft = unreadableDraft();
+    vi.spyOn(storage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage quota reached', 'QuotaExceededError');
+    });
+    await expect(recoverUnreadableDraft(draft, document)).rejects.toThrow('full');
+    expect(storage.getItem(DRAFT_STORAGE_KEY)).toBe(raw);
+    expect(listDraftBackups()).toEqual([]);
+  });
+
+  it('reuses a durable backup after a failed draft write, including after another read', async () => {
+    const raw = 'damaged';
+    storage.setItem(DRAFT_STORAGE_KEY, raw);
+    const draft = unreadableDraft();
+    const write = storage.setItem.bind(storage);
+    vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+      if (key === DRAFT_STORAGE_KEY) throw new DOMException('Storage blocked', 'SecurityError');
+      write(key, value);
+    });
+    await expect(recoverUnreadableDraft(draft, document)).rejects.toThrow('unavailable');
+    expect(storage.getItem(DRAFT_STORAGE_KEY)).toBe(raw);
+    const backups = listDraftBackups();
+    expect(backups).toEqual([expect.objectContaining({ raw })]);
+
+    vi.restoreAllMocks();
+    await recoverUnreadableDraft(unreadableDraft(), document);
+    expect(readDraft()).toEqual(document());
+    expect(listDraftBackups()).toEqual(backups);
+  });
+
+  it('prevents a tab that saw an unreadable draft from replacing another tab’s recovery', () => {
+    storage.setItem(DRAFT_STORAGE_KEY, 'damaged');
+    unreadableDraft();
+    const other = document('Recovered in another tab');
+    storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(other));
+    expect(() => writeDraft(document('Stale tab edits'))).toThrow('draft-changed');
+    expect(() => replaceDraft(document('Stale tab replacement'))).toThrow('draft-changed');
+    expect(readDraft()).toEqual(other);
+  });
+
+  it('checks the active draft before and after archiving', async () => {
+    const raw = 'damaged';
+    storage.setItem(DRAFT_STORAGE_KEY, raw);
+    const draft = unreadableDraft();
+    const other = document('Changes in another tab');
+    const otherRaw = JSON.stringify(other);
+    const write = storage.setItem.bind(storage);
+    vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+      write(key, value);
+      if (key.startsWith(DRAFT_BACKUP_PREFIX)) write(DRAFT_STORAGE_KEY, otherRaw);
+    });
+    await expect(recoverUnreadableDraft(draft, document)).rejects.toThrow('draft-changed');
+    await expect(recoverUnreadableDraft(draft, document)).rejects.toThrow('draft-changed');
+    expect(readDraft()).toEqual(other);
+    expect(listDraftBackups()).toEqual([expect.objectContaining({ raw })]);
   });
 });
 
