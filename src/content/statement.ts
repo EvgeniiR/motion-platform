@@ -615,6 +615,17 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   const eventFacts = join(lesson.eventFacts?.map(fact => bind({kind: 'eventFact', factId: fact.id})) ?? [], ' ')
   const relations = join(lesson.relations?.map(relation => bind({ kind: 'relation', relationId: relation.id })) ?? [], ' ')
   const clock = !scene.landmarks.length && scene.actors.every(isConventionalHand) && conventionalClockStart(lesson)
+  const trials = scene.actors.some(actor => actor.trialId !== undefined) ? routeTrialGroups(scene) : []
+  const runSetup = trials.length > 1 ? join([
+    'Время в каждом опыте отсчитывают от его собственного начала.',
+    ...trials.map(group => {
+      const [first] = group
+      if (group.length === 1 && (!first.trialId || first.trialId === first.name))
+        return line(phrase`В отдельном опыте движется ${quote(actorName(first))}`)
+      const label = first.trialId ? quote(first.trialId) : 'с общим стартом отсчёта'
+      return line(phrase`Состав опыта ${label} — ${join(group.map(actor => quote(actorName(actor))), ', ')}`)
+    }),
+  ], ' ') : ''
   const sceneFacts = clock
     ? [phrase`В начале отсчёта часы показывают ${bind({ kind: 'clockStart' }, clock)}. Стрелки движутся равномерно.`]
     : [context(), join(scene.actors.map(actorFacts), ' ')]
@@ -627,5 +638,5 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     (question.kind === 'firstCoincidence' && question.separation !== undefined && isLinearRoute(scene.environment))
   const wording = ask()
   const finalQuestion: Phrase = linkedQuestion ? [{ reference: { kind: 'question' }, text: text(wording) }] : wording
-  return join([...sceneFacts, observations, eventFacts, bounds, relations, finalQuestion], '\n\n')
+  return join([runSetup, ...sceneFacts, observations, eventFacts, bounds, relations, finalQuestion], '\n\n')
 }
