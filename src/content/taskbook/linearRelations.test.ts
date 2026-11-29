@@ -4,6 +4,7 @@ import { compileScene } from '../../domain/simulation'
 import { decodeLessonDocument, requiredLessonDocumentVersion } from '../../library/storage'
 import { solve } from '../../solver/solve'
 import { resolveScene } from '../../solver/sceneInference'
+import { meetingPlanEnds } from '../../solver/meetingPlans'
 import { openTaskCopy, createTaskSnapshot } from '../../sharing/snapshot'
 import { linearRelationsCases } from './linearRelations'
 
@@ -60,5 +61,26 @@ describe('linear-route teaching examples', () => {
     const sim = compileScene(build('road-training-two-meetings'))
     expect(sim.stateAt('120').actors.map(a => a.position.toString())).toEqual(['32','62','34','34'])
     expect(sim.stateAt('180').actors.map(a => a.position.toString())).toEqual(['48','48','34','34'])
+  })
+
+  it('recognizes the comparison endpoints in both named and legacy unnamed trials', () => {
+    const lesson = build('road-training-two-meetings')
+    for (const legacy of [false, true]) {
+      if (legacy) lesson.scene.actors.forEach(actor => { delete actor.trialId })
+      const ends = meetingPlanEnds(lesson, compileScene(lesson))
+      expect(lesson.scene.actors.map(actor => ends.get(actor.id)?.time.toString())).toEqual(['180','180','120','120'])
+    }
+  })
+
+  it('preserves a later authored measurement and stages after a meeting', () => {
+    const lesson = build('road-training-two-meetings')
+    lesson.observations = [{id:'held-point', quantity:{kind:'position', actorId:'alternate-olya'}, minutes:'150', value:'34'}]
+    const observed = meetingPlanEnds(lesson, compileScene(lesson))
+    expect(observed.has('actual-olya')).toBe(true)
+    expect(observed.has('alternate-olya')).toBe(false)
+    expect(observed.has('alternate-timur')).toBe(false)
+
+    lesson.scene.actors[2].stages.push({id:'ride-after-rest', start:{kind:'time', minutes:'150'}, rate:'7'})
+    expect(meetingPlanEnds(lesson, compileScene(lesson)).size).toBe(0)
   })
 })

@@ -97,6 +97,7 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+.mp-clock-origin { margin: 4px 0 8px; color: var(--muted); font-size: .8125rem; }
 .mp-round-sheet thead { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 .mp-round-sheet table {
   width: 100%;

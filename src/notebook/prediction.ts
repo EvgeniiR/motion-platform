@@ -6,6 +6,7 @@ import { isMeasuredTrain } from '../domain/train';
 import { q } from '../domain/rational';
 import { displayUnit } from '../domain/units';
 import type { SceneResolution } from '../solver/sceneInference';
+import { meetingPlanEnds } from '../solver/meetingPlans';
 import { chartScale } from '../timeline/chart';
 import { notebookId, parseCoordinate, type Axis, type GraphPoint, type NotebookGraph, type NotebookStep, type PredictionBounds, type PredictionQuantity } from './model';
 
@@ -93,7 +94,9 @@ export function comparePrediction(graph: NotebookGraph, lesson: Lesson, proof: S
   if (simulation.graphBreaks?.size) return;
   const { quantity } = prediction;
   const end = q(lesson.scene.duration);
-  const duration = end.cmp(simulation.duration) < 0 ? end : simulation.duration;
+  const plannedEnd = quantity.kind === 'stock' ? undefined : meetingPlanEnds(lesson, simulation).get(quantity.actorId)?.time;
+  const duration = [simulation.duration, end, ...(plannedEnd ? [plannedEnd] : [])]
+    .reduce((earliest, time) => earliest.cmp(time) <= 0 ? earliest : time);
   const times = [...simulation.knots.filter(time => time.cmp(duration) < 0), duration];
   const points: GraphPoint[] = [];
   for (const time of times) {
