@@ -71,18 +71,22 @@ function TankSchedule({lesson,premises,phases}: TeachingDiagramProps & {phases:T
   </TankFigure>
 }
 
-function FillComparison({runs,timeGap,rateGap}: SeparateFills) {
+function FillComparison({runs,sharedCapacity,timeGap,rateGap}: SeparateFills) {
   const comparison = (gap:TankDifference,kind:'time'|'rate') => {
     const [more,less] = [runs[gap.more].label,runs[gap.less].label]
     return <div className="tank-teaching__difference" data-tank-gap={kind}>
-      <span>{more}</span><strong>{tr('на {{0}} больше','{{0}} more',gap.difference)}</strong><span>{less}</span>
+      <span>{more}</span><strong>{tr('на {{0}} больше','{{0}} more',gap.difference)}</strong>
+      <span>{tr('чем {{0}}','than {{0}}',less)}</span>
     </div>
   }
   return <TankFigure title={tr('Два отдельных опыта · без масштаба','Two separate trials · not to scale')} kind="separate-fills">
+    {sharedCapacity && <p className="tank-teaching__volumes">{sharedCapacity.kind === 'equal-vessels'
+      ? tr('Вместимость каждой {{0}}','Capacity of each tank {{0}}',sharedCapacity.amount)
+      : tr('Вместимость одного и того же бака {{0}}','Capacity of the same tank {{0}}',sharedCapacity.amount)}</p>}
     <div className="tank-teaching__runs">
       {runs.map(({label,amount},i) => <div className="tank-teaching__run" key={i} data-tank-run={i + 1}>
         <TankOutline/>
-        <div><strong>{label}</strong><span>{tr('Объём опыта {{0}}','Trial volume {{0}}',amount)}</span></div>
+        <div><strong>{label}</strong>{!sharedCapacity && <span>{tr('Объём опыта {{0}}','Trial volume {{0}}',amount)}</span>}</div>
       </div>)}
     </div>
     {rateGap && <div className="tank-teaching__comparison">
@@ -101,7 +105,7 @@ function Trials({actors,rows,volume,combinedVolume,difference,filtering}: TankTr
   const timeLabel = (time:string) => time === '?' ? <span aria-label={tr('Не указано','Not stated')}>?</span> : time
   return <TankFigure title={title} kind={pairs ? 'pair-trials' : filtering ? 'filter-trials' : 'trials'}>
     {volume && <div className="tank-teaching__volumes">
-      <span>{filtering ? tr('Объём работы {{0}}','Work per trial {{0}}',volume)
+      <span>{filtering ? tr('Полная очистка {{0}}','Complete cleaning {{0}}',volume)
         : combinedVolume ? tr('В каждой пробе {{0}}','Volume per sample {{0}}',volume) : tr('В каждом опыте {{0}}','Amount per trial {{0}}',volume)}</span>
       {combinedVolume && <span>{tr('Общий опыт {{0}}','Joint trial {{0}}',combinedVolume)}</span>}
     </div>}

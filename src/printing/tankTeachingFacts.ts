@@ -158,6 +158,7 @@ interface TrialFill {
 
 export interface SeparateFills {
   runs: [TrialFill,TrialFill]
+  sharedCapacity?: {kind:'equal-vessels'|'one-vessel';amount:string}
   rateGap?: TankDifference
   timeGap?: TankDifference
 }
@@ -186,7 +187,9 @@ export function separateFills(props: TeachingDiagramProps): SeparateFills | unde
       const difference = premises.quantity(fact.minutes,units.time,{kind:'eventFact',factId:fact.id})
       return difference && statementDirection(lesson,fact.minutes,units.time) === 1 ? [{less,more,difference}] : []
     })[0]
-    return {runs:[{label:a.name,amount:amountA},{label:b.name,amount:amountB}],
+    const sharedCapacity = premises.catalogId === 'practice-flow-matching-cisterns' && sameScalar(capacityA,capacityB)
+      ? {kind:'equal-vessels' as const,amount:amountA} : undefined
+    return {runs:[{label:a.name,amount:amountA},{label:b.name,amount:amountB}],sharedCapacity,
       rateGap:statedDifference(props,[rateA,rateB],units.rate),
       timeGap:comparison ?? statedDifference(props,durations,units.time)}
   }
@@ -208,7 +211,7 @@ export function separateFills(props: TeachingDiagramProps): SeparateFills | unde
       const rateGap = statedDifference(props,[slow.right,fast.right],units.rate)
       if (!volume || !gap || !rateGap || statementDirection(lesson,value,units.time) !== 1) continue
       return {runs:[{label:actor.name,amount:volume},{label:props.language === 'ru' ? 'Вторая труба' : 'Second pipe',amount:volume}],
-        rateGap,timeGap:{less:1,more:0,difference:gap}}
+        sharedCapacity:{kind:'one-vessel',amount:volume},rateGap,timeGap:{less:1,more:0,difference:gap}}
     }
   }
 }

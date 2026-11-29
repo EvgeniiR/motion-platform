@@ -62,6 +62,15 @@ it('keeps separate fills and their stated rate and time comparisons distinct', (
   expect(diagram).toMatch(/data-tank-gap="time".*?Pipe 1.*?7 min.*?Pipe 2/)
 })
 
+it('preserves stated common capacities without converting a trial volume into capacity', () => {
+  const equal = render('practice-flow-matching-cisterns','ru')
+  expect(equal).toContain('Вместимость каждой 144 л')
+  expect(equal).not.toContain('Объём опыта')
+  expect(render('fipi-mr2026-profile-10.4','en')).toContain('Capacity of the same tank 104 L')
+  expect(render('exercise-pipe-equal-slow-1','en')).not.toContain('Capacity')
+  expect(render('exercise-tank-filters','en')).toContain('Complete cleaning 1')
+})
+
 it('prints the sample target and joint target as different uses of the measured pumps', () => {
   const diagram = render('practice-flow-calibrated-pumps','en')
   expect(diagram).toContain('Volume per sample 12 L')
