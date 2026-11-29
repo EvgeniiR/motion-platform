@@ -130,7 +130,7 @@ function Passage({t,heading,knownLength,sections}: {
             : <path data-track-drawing={art} d={`M180 ${y-14}v18m-4 -18h8`}/>}
           <Train left={left} right={right} y={y} heading={heading} unknown={!knownLength}/>
           <text x="180" y={y-17}>{event}</text>
-          <Arrow from={heading > 0 ? 307 : 53} to={heading > 0 ? 337 : 23} y={y+13}/>
+          <Arrow from={heading > 0 ? 307 : 53} to={heading > 0 ? 337 : 23} y={y+9}/>
         </g>
       })}
     </Drawing>
@@ -187,7 +187,7 @@ function fixedSections(props: TeachingDiagramProps,t: Translate) {
     : [[exercise ? 'length' : 'lengthObstruction',exercise ? 'sec' : 'seconds']]
   const kinds = pair ? ['viaduct','tunnel','measurementZone','gallery','platform'] as const
     : ['signal','viaduct','gallery','platform','tunnel'] as const
-  const marked = exercise ? (pole ? 'pole' : 'woods') : kinds[Number(id.slice(-2)) - 1]
+  const marked = exercise ? (pole ? 'pole' : 'woods') : (kinds[Number(id.slice(-2)) - 1] ?? 'measurementZone')
   const [ru,en] = artwork[marked]
   const label = marked === 'viaduct' && !pair ? t('Виадук','Viaduct') : t(ru,en)
   const sections = planned.flatMap(([length,elapsed],index) => {
