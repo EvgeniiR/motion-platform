@@ -66,6 +66,19 @@ describe('classroom derivations from identified active stages and stated equatio
     expect(proof.equationSteps?.some(s => s.title.includes('равенств'))).toBe(true)
   })
 
+  it('requires each meeting to belong to its trial and keeps unlabelled legacy copies readable',() => {
+    const lesson = training()
+    const [first,second,third] = lesson.scene.actors
+    expect(solve(lesson).equationSteps).toBeDefined()
+    first.trialId = third.trialId
+    expect(solve(lesson).answer).toBe('14 км/ч')
+    expect(solve(lesson).equationSteps).toBeUndefined()
+    second.trialId = third.trialId
+    expect(solve(lesson).equationSteps).toBeUndefined()
+    lesson.scene.actors.forEach(actor => { delete actor.trialId })
+    expect(solve(lesson).equationSteps).toBeDefined()
+  })
+
   it('keeps general reasoning when rates do not change independently or a run no longer models the same meeting',() => {
     const degenerate = training()
     degenerate.parameters.find(p => p.id === 'factor')!.value = '1'

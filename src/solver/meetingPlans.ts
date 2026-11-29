@@ -1,4 +1,5 @@
 import { minutesPerPeriod, type Actor, type Scalar } from '../domain/model'
+import { routeTrialGroups } from '../domain/routeTrials'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { format, number, reader, type Linear, type Problem, type Step } from './facts'
@@ -29,6 +30,14 @@ function meetingPlans(problem:Problem) {
     groups.set(markId,[...(groups.get(markId) ?? []),actor])
   }
   if (groups.size !== 2) return []
+  // Older lessons placed both runs on one unlabelled road. When a teacher
+  // assigns trials, the two riders at each meeting must belong to that run.
+  if (scene.actors.some(actor => actor.trialId !== undefined)) {
+    const trials = routeTrialGroups(scene)
+    const meetings = [...groups.values()]
+    if (trials.length !== 2 || trials.some(trial => trial.length !== 2 ||
+      !meetings.some(riders => riders.length === 2 && riders.every(rider => trial.includes(rider))))) return []
+  }
   const plans:Plan[] = []
   for (const [markId,actors] of groups) {
     const mark = scene.landmarks.find(m => m.id === markId)
