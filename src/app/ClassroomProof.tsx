@@ -94,6 +94,10 @@ export function ClassroomProof({reading, read, headingRef, duration, custom, onC
     {method === 'whole' && <ol className="cp-whole" aria-label="Все шаги решения">{steps.map((entry,i) =>
       <li key={i}><span className="cp-number" aria-hidden="true">{i+1}</span>
         <article aria-label={'Шаг ' + (i+1)}><h3>{entry.title}</h3><p>{proofText(entry.body)}</p></article></li>)}</ol>}
+    {method === 'whole' && result.equationSteps && <details className="cp-equations">
+      <summary>Решение уравнениями</summary>
+      <ol>{result.equationSteps.map((entry,i) => <li key={i}><strong>{entry.title}</strong><p>{proofText(entry.body)}</p></li>)}</ol>
+    </details>}
     {guided && current && <>
       <div className="cp-nav" role="group" aria-label="Навигация по шагам">
         <button type="button" className="cp-prev" aria-label="Предыдущий шаг" disabled={step === 0} onClick={() => showStep(step-1)}>←</button>

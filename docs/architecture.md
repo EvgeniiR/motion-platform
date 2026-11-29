@@ -190,6 +190,13 @@ one remaining unknown to a polynomial of degree at most two and verify exact rat
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
 
+For a verified lesson with three steady contributors, the classroom proof can use the
+three measured pair rates to find the total by double counting. For two simultaneous
+head-on runs with the same endpoints, it can compare their closing speeds and isolate
+an additive change from a multiplicative one. Both derivations read the original
+disclosed inputs, match the active stage commands and preserve the full equation
+derivation. Questions outside those conditions keep their ordinary proof.
+
 ### Repeated forward and return stages
 
 A road scene can repeat one actor's first two stages until first contact with a named

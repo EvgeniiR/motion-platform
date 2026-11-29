@@ -1,0 +1,109 @@
+import { minutesPerPeriod, type Actor, type Scalar } from '../domain/model'
+import { q, type Rational } from '../domain/rational'
+import { displayUnit, sceneUnits } from '../domain/units'
+import { format, number, reader, type Linear, type Problem, type Step } from './facts'
+import { divisionText } from './notation'
+
+const equal = (a:Linear,b:Linear) => {
+  const difference = a.minus(b)
+  return difference.terms.size === 0 && difference.constant.cmp(0) === 0
+}
+interface Plan {
+  time:Rational; distance:Rational; leftStart:Rational; speeds:Linear[]; markId:string; caption:string
+}
+
+/** Recover a meeting from its stated distance = time × closing speed.
+ * Its two signed commands must start together and reach the very same mark at that time. */
+function meetingPlans(problem:Problem) {
+  const {scene} = problem
+  const read = reader(problem)
+  const units = sceneUnits(scene)
+  const timeUnit = scene.period === 'hour' ? 'h' : 'min'
+  const groups = new Map<string,Actor[]>()
+  for (const actor of scene.actors) {
+    const [start,stop] = actor.stages
+    if (actor.stages.length !== 2 || start.start.kind !== 'time' || read(start.start.minutes,'min').exact().cmp(0) !== 0 ||
+      stop.start.kind !== 'reaches' || stop.start.actorId !== actor.id || read(stop.rate,units.rate).exact().cmp(0) !== 0 ||
+      actor.stages.some(s => s.graph || s.docked)) return []
+    const {markId} = stop.start
+    groups.set(markId,[...(groups.get(markId) ?? []),actor])
+  }
+  if (groups.size !== 2) return []
+  const plans:Plan[] = []
+  for (const [markId,actors] of groups) {
+    const mark = scene.landmarks.find(m => m.id === markId)
+    if (!mark || actors.length !== 2) return []
+    const pair = actors.map(a => ({start:read(a.initial,units.quantity).exact(),rate:read(a.stages[0].rate,units.rate)}))
+      .sort((a,b) => a.start.cmp(b.start))
+    const [left,right] = pair
+    const distance = right.start.sub(left.start)
+    if (distance.cmp(0) <= 0) return []
+    const closing = left.rate.minus(right.rate)
+    const plan = (product:Scalar,span:Scalar) => {
+      if (typeof product === 'string' || !('op' in product) || product.op !== 'mul') return
+      const length = read(span,units.quantity)
+      if (!equal(length,number(distance))) return
+      for (const [duration,sum] of [[product.left,product.right],[product.right,product.left]]) {
+        // Only a sum of two speeds is a candidate for this explanation.
+        if (typeof sum === 'string' || !('op' in sum) || sum.op !== 'add' || !equal(read(sum,units.rate),closing)) continue
+        const time = read(duration,timeUnit).exact()
+        if (time.cmp(0) <= 0 || !equal(read(product,units.quantity),closing.times(time)) ||
+          !equal(read(mark.at,units.quantity),number(left.start).plus(left.rate.times(time)))) continue
+        return {time,distance,leftStart:left.start,speeds:[left.rate,right.rate.times(q(-1))],markId,caption:mark.label}
+      }
+    }
+    let match:Plan | undefined
+    for (const relation of problem.relations ?? []) {
+      if (displayUnit(relation.unit) !== displayUnit(units.quantity)) continue
+      match = plan(relation.left,relation.right) ?? plan(relation.right,relation.left)
+      if (match) break
+    }
+    if (!match) return []
+    plans.push(match)
+  }
+  return plans
+}
+
+export function compareMeetingPlans(problem:Problem): Step[] | undefined {
+  const {scene,question} = problem
+  if (scene.environment !== 'road' || question.kind !== 'parameter' || scene.actors.length !== 4) return
+  const target = problem.parameters.find(p => p.id === question.paramId)
+  const units = sceneUnits(scene)
+  if (!target || target.value || displayUnit(target.unit) !== displayUnit(units.rate)) return
+  const plans = meetingPlans(problem)
+  if (plans.length !== 2) return
+  const requested = reader(problem)({param:target.id},units.rate)
+  // Identify the original run by the unscaled requested speed, independent of actor or relation order.
+  const baseIndex = plans.findIndex(p => p.speeds.some(speed => equal(speed,requested)))
+  if (baseIndex === -1) return
+  const base = plans[baseIndex], next = plans[1-baseIndex]
+  if (base.leftStart.cmp(next.leftStart) !== 0 || base.distance.cmp(next.distance) !== 0) return
+  const i = base.speeds.findIndex(speed => equal(speed,requested))
+  const other = base.speeds[1-i], changed = next.speeds[i]
+  const gain = next.speeds[1-i].minus(other)
+  const factor = changed.terms.get(target.id)
+  if (!factor || factor.cmp(1) <= 0 || changed.terms.size !== 1 || changed.constant.cmp(0) !== 0 ||
+    other.terms.size !== 1 || other.terms.has(target.id) || gain.terms.size || gain.constant.cmp(0) < 0) return
+  const v1 = base.distance.div(base.time), v2 = next.distance.div(next.time)
+  const difference = v2.sub(v1)
+  const extra = difference.sub(gain.constant), multiplier = factor.sub(1)
+  const speed = extra.div(multiplier)
+  if (speed.cmp(0) <= 0 || v1.cmp(speed) <= 0) return
+  const rateUnit = displayUnit(units.rate), period = minutesPerPeriod(scene.period)
+  const periodUnit = period === 60 ? 'ч' : 'мин'
+  function closing(plan:Plan,total:Rational,title:string):Step {
+    return {title, body:'До встречи вместе преодолевают ' + format(plan.distance) + ' ' + displayUnit(units.quantity) +
+      ' за ' + format(plan.time) + ' ' + periodUnit + '. Скорость сближения равна ' +
+      divisionText(plan.distance,plan.time) + ' = ' + format(total) + ' ' + rateUnit + '.',
+      moment:{minutes:plan.time.mul(period).toString(),markId:plan.markId,caption:plan.caption}}
+  }
+  return [closing(base,v1,'Скорость сближения в первом заезде'), closing(next,v2,'Скорость сближения во втором заезде'),
+    {title:'Сравниваем прибавки к скоростям', body:'Скорость сближения выросла на ' + format(v2) + ' − ' + format(v1) +
+      ' = ' + format(difference) + ' ' + rateUnit + '. Из них ' + format(gain.constant) + ' ' + rateUnit +
+      ' прибавил другой участник. На изменение искомой скорости пришлось ' + format(difference) + ' − ' + format(gain.constant) +
+      ' = ' + format(extra) + ' ' + rateUnit + '. ' +
+      (factor.cmp(2) === 0 ? 'При удвоении прибавка равна исходной скорости.' :
+        'При умножении скорости на ' + format(factor) + ' прибавка составляет ' + format(factor) + ' − 1 = ' + format(multiplier) +
+        ' исходной скорости. Значит, исходная скорость равна ' + divisionText(extra,multiplier) + ' = ' + format(speed) + ' ' + rateUnit + '.'),
+      established:{parameterId:target.id,value:speed.toString()}}]
+}

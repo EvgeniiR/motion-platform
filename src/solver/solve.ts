@@ -1,3 +1,4 @@
+import { shortProof } from './shortProof';
 import type { Lesson } from '../domain/model';
 import { describeDomainError, DomainError } from '../domain/validation';
 import { solveRepeatRoute } from './repeatRoute';
@@ -153,7 +154,7 @@ export function solve(lesson: Lesson): Solution {
     // A local graph answer can be independent of which prior inverse root is
     // admissible. Show its direct derivation after existence has been checked.
     const direct = result.status === 'solved' ? localGraphAnswer(problem) : undefined;
-    return direct && direct.answer === result.answer ? {...result, ...direct} : result;
+    return direct && direct.answer === result.answer ? {...result, ...direct} : shortProof(problem, result);
   } catch (error) {
     return diagnose(error);
   }
