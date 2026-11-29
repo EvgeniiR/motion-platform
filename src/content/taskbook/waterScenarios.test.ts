@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { extendForProof } from '../../app/proofPlayback'
 import { compileScene, velocityThroughWater } from '../../domain/simulation'
 import { decodeLessonFile, encodeLessonFile } from '../../library/lessonFile'
 import { createTaskSnapshot, openTaskCopy } from '../../sharing/snapshot'
@@ -47,6 +48,21 @@ describe('river and ship comparisons', () => {
       lesson.parameters.find(p => p.id === id)!.value = value
       expect(solve(lesson).answer).toBe(answer)
     }
+  })
+
+  it('seeks the edited final clearance beyond the original eight-minute window', () => {
+    const lesson = waterScenarios[1].build()
+    lesson.parameters.find(p => p.id === 'elapsed')!.value = '10'
+    const result = solve(lesson)
+    expect(result.answer).toBe('3,84 км/ч')
+    const end = result.steps.find(step => step.title === 'Конец измерения')!.moment!
+    expect(end.minutes).toBe('10')
+    const view = resolveScene(extendForProof(lesson, end.minutes))
+    expect(view.kind).toBe('relative')
+    if (view.kind !== 'relative') throw Error(view.kind)
+    const [slow, fast] = view.simulation.stateAt(end.minutes).actors
+    expect(fast.leftEnd!.sub(slow.position).toString()).toBe('220')
+    expect(lesson.scene.duration).toBe('8')
   })
 
   it.each(waterScenarios)('keeps $id editable in personal files and public copies', async example => {

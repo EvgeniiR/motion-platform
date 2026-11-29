@@ -55,12 +55,16 @@ const cargo: AuthoredCase = {
     b.eq(gain, add(add(before, lead), add(fast, after)), 'm')
     b.eq(metresPerMinute, div(gain, elapsed), 'm/min')
     b.eq(difference, metresPerMinute, speed)
+    const fastSpeed = add(base, difference)
     const boats = [
       {...actor('lead','Маяк','boat',start,[stage('lead-moves', time(), base)]), length:lead},
-      {...actor('fast','Волна','boat',fast,[stage('fast-moves', time(), add(base, difference))]), length:fast},
+      {...actor('fast','Волна','boat',fast,[stage('fast-moves', time(), fastSpeed),
+        stage('final-reading', time(elapsed), fastSpeed)]), length:fast},
     ].map(boat => ({...boat, vessel:'barge' as const}))
-    return b.lesson({environment:'lake', unit:'m', period:'minute', extent:add(start, after),
+    const lesson = b.lesson({environment:'lake', unit:'m', period:'minute', extent:add(start, after),
       duration:resolveQuantity(elapsed, b.parameters, 'min').toString(), landmarks:[], actors:boats}, {kind:'parameter', paramId:'difference'})
+    lesson.eventFacts = [{id:'observation-window', kind:'elapsed', fromStageId:'fast-moves', toStageId:'final-reading', minutes:elapsed}]
+    return lesson
   },
 }
 

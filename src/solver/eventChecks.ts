@@ -2,7 +2,7 @@ import { eventFactReading } from '../domain/eventFacts'
 import { riverCurrent, minutesPerPeriod, shoreRate, type Actor, type Lesson, type Stage } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { resolveQuantity, sceneUnits } from '../domain/units'
-import { Contradiction, format, type Step, unitName } from './facts'
+import { Contradiction, format, reader, Unproved, type Problem, type Step, unitName } from './facts'
 import type { Premises } from './intervals'
 
 function cue(lesson: Lesson, actor: Actor, stage: Stage, minutes: string) {
@@ -15,6 +15,28 @@ function cue(lesson: Lesson, actor: Actor, stage: Stage, minutes: string) {
   if (lesson.scene.environment === 'tank' && lesson.scene.independentStocks && stage === actor.stages.at(-1))
     return {minutes, caption:actor.name + ' · ёмкость наполнена'}
   return {minutes, caption:actor.name + ' начинает этап ' + (actor.stages.indexOf(stage) + 1)}
+}
+
+/** On every feasible trajectory the observed stage occurs. Its explicitly
+ * stated clock time is known even if a common velocity is still free. */
+export function statedMeasurementEnds(problem: Problem): Step[] {
+  const read = reader(problem)
+  const steps: Step[] = []
+  for (const fact of problem.eventFacts ?? []) {
+    if (fact.kind !== 'elapsed') continue
+    const actor = problem.scene.actors.find(actor => actor.stages.some(stage => stage.id === fact.toStageId))
+    const stage = actor?.stages.find(stage => stage.id === fact.toStageId)
+    if (!actor || stage?.start.kind !== 'time') continue
+    try {
+      const at = read(stage.start.minutes, 'min').exact()
+      steps.push({title:'Конец измерения', body:'Последнее положение участника «' + actor.name +
+        '» в этом измерении зафиксировано через ' + format(at) + ' мин от начала отсчёта.',
+        moment:{minutes:at.toString(), caption:'Конец измерения · ' + actor.name}})
+    } catch (error) {
+      if (!(error instanceof Unproved)) throw error
+    }
+  }
+  return steps
 }
 
 /** Check the actual scene at the named starts. Numerical steps and their replay

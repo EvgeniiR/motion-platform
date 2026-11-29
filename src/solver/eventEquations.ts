@@ -179,11 +179,15 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
     const actor = scene.actors.find(a => a.stages.some(s => s.id === fact.fromStageId))
     const fromIndex = actor?.stages.findIndex(s => s.id === fact.fromStageId) ?? -1
     const toIndex = actor?.stages.findIndex(s => s.id === fact.toStageId) ?? -1
+    const start = actor?.stages[fromIndex]?.start
+    const end = actor?.stages[toIndex]?.start
     right = time(fact.minutes)
     simultaneous = toIndex < 0 && right === '0'
     if (simultaneous) {
       left = stageTime(fact.fromStageId)
       right = stageTime(fact.toStageId)
+    } else if (start?.kind === 'time' && end?.kind === 'time') {
+      left = arithmetic('sub', time(end.minutes), time(start.minutes))
     } else {
       left = fromIndex >= 0 && toIndex >= fromIndex
         ? stageTime(fact.toStageId, fact.fromStageId)
