@@ -106,8 +106,8 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
       figure.construction.push((timedByTravel ? event.reason!.body+' ' : '')+segment)
     }
     steps.push({title:stageTitle(start, end), moment:endMoment, body:speed.cmp(0) === 0
-      ? tr('Участник стоит. Пройденный путь остаётся равным {{0}} {{1}}.',
-        'The participant is stationary. The distance travelled remains {{0}} {{1}}.',
+      ? tr('Во время остановки путь не увеличивается. Всего к этому моменту пройдено {{0}} {{1}}.',
+        'No distance is covered during the stop. The total so far is {{0}} {{1}}.',
         format(total), unit)
       : (speed.cmp(0) < 0 ? tr('Для пути берём модуль скорости {{0}} {{1}}. ',
         'To calculate distance, use the magnitude of the velocity, {{0}} {{1}}. ',

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
 import { setAppLocale } from '../i18n/locale'
+import { project } from './facts'
+import { premises } from './intervals'
 import { solve } from './solve'
 
 function copy(id:string) {
@@ -89,6 +91,19 @@ describe('road proofs from the disclosed journey',() => {
     expect(speed.answerKey).toBe('36')
     expect(speed.steps[0].body).toContain('5 − (-1) = 6 км')
     expect(speed.steps[0].body).toContain('6 ÷ (1/6) = 36 км/ч')
+  })
+
+  it('names the actual physical change at the end of a road leg',() => {
+    for (const lang of ['ru','en'] as const) {
+      setAppLocale(lang)
+      try {
+        const plain = premises(project(copy('practice-encounter-ridge')))
+        expect(plain.starts.get('return')?.reason?.body).toContain(lang === 'ru' ? 'поворачивает обратно' : 'turns back')
+        const stopped = premises(project(copy('practice-encounter-lookout-stop')))
+        expect(stopped.starts.get('wait')?.reason?.body).toContain(lang === 'ru' ? 'останавливается' : 'stops')
+        expect(stopped.starts.get('return')?.reason?.body).toContain(lang === 'ru' ? 'Остановка длится 15 мин' : 'The stop lasts 15 min')
+      } finally { setAppLocale('ru') }
+    }
   })
 
   it('constructs the target crossing and average secant from the stage rates',() => {

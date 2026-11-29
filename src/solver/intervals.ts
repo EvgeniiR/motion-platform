@@ -68,9 +68,12 @@ export function premises(problem: Problem): Premises {
       const duration = read(trigger.minutes, units.time).exact();
       if (duration.cmp(0) < 0) throw new Contradiction(tr('Длительность этапа должна быть неотрицательной.', 'A stage duration must be nonnegative.'));
       const end = previous.add(duration);
+      const stopped = scene.environment === 'road' && !motion.rate.terms.size && motion.rate.constant.cmp(0) === 0;
       return { id, stage, delay: end.sub(now), reason: {
-        title: tr('Длительность предыдущего этапа', 'Duration of the previous stage'),
-        body: tr('Предыдущий этап длится {{0}} мин. От начала отсчёта пройдёт {{1}} + {{0}} = {{2}} мин.',
+        title: stopped ? tr('Конец остановки', 'End of the stop') : tr('Длительность предыдущего этапа', 'Duration of the previous stage'),
+        body: stopped ? tr('Остановка длится {{0}} мин. Она закончится через {{1}} + {{0}} = {{2}} мин от начала отсчёта.',
+          'The stop lasts {{0}} min and ends {{1}} + {{0}} = {{2}} min after time zero.',format(duration),format(previous),format(end)) :
+          tr('Предыдущий этап длится {{0}} мин. От начала отсчёта пройдёт {{1}} + {{0}} = {{2}} мин.',
           'The previous stage lasts {{0}} min. The time since the start is {{1}} + {{0}} = {{2}} min.',
           format(duration), format(previous), format(end)),
       } };
@@ -155,9 +158,24 @@ export function premises(problem: Problem): Premises {
       if (reason) {
         const startsMoving = !isAccumulation(scene.environment) && !motion.rate.terms.size && motion.rate.constant.cmp(0) === 0
           && !rate.terms.size && rate.constant.cmp(0) !== 0;
-        reason.body += startsMoving
-          ? tr(' {{0}} начинает движение в этот момент.', ' {{0}} starts moving at this time.', actorProseName(motion.actor, 'start'))
-          : tr(' {{0}} начинает следующий этап.', ' {{0}} starts the next stage.', actorProseName(motion.actor, 'start'));
+        const name = actorProseName(motion.actor, 'start');
+        if (startsMoving) {
+          reason.body += tr(' {{0}} начинает движение в этот момент.', ' {{0}} starts moving at this time.', name);
+        } else if (scene.environment === 'road') {
+          // A reached landmark already explains the event. Add only a known change in motion.
+          if (!motion.rate.terms.size && !rate.terms.size) {
+            const before = motion.rate.constant, after = rate.constant;
+            if (before.cmp(0) * after.cmp(0) < 0)
+              reason.body += tr(' Здесь {{0}} поворачивает обратно.', ' Here {{0}} turns back.', actorProseName(motion.actor));
+            else if (after.cmp(0) === 0 && before.cmp(0) !== 0)
+              reason.body += tr(' Здесь {{0}} останавливается.', ' Here {{0}} stops.', actorProseName(motion.actor));
+            else if (after.cmp(before) !== 0)
+              reason.body += tr(' {{0}} продолжает движение со скоростью {{1}} {{2}}.', ' {{0}} continues at {{1}} {{2}}.',
+                name,format(after.abs()),unitName(units.rate));
+          }
+        } else {
+          reason.body += tr(' {{0}} начинает следующий этап.', ' {{0}} starts the next stage.', name);
+        }
       }
       starts.set(stage.id, { time: now, reason });
     }

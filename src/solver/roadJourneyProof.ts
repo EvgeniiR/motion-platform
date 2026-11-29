@@ -35,8 +35,8 @@ export function roadJourneyProof(p:Problem, result:Solution): Step[] | undefined
       : ''
     return [{title:tr('Первый проезд','First pass'),moment:cue(first),body:conversion+tr('От старта до пункта {{0}} − {{1}} = {{2}} {{3}}. До него нужно {{4}} = {{5}} мин, а остановка будет только через {{6}} мин.',
       'The checkpoint is {{0}} − {{1}} = {{2}} {{3}} from the start. Getting there takes {{4}} = {{5}} min. The stop comes later, at {{6}} min.',f(mark),f(start),f(mark.sub(start)),unit,divisionText(mark.sub(start),a),f(first),f(stop))},
-      {title:tr('Место остановки','Where the rider stops'),body:tr('За {{0}} мин участник доезжает до отметки {{1}} + {{2}} × {{0}} = {{3}} {{4}}. От неё назад до пункта {{3}} − {{5}} = {{6}} {{4}}.',
-        'After {{0}} min the rider is at {{1}} + {{2}} × {{0}} = {{3}} {{4}}. The checkpoint is {{3}} − {{5}} = {{6}} {{4}} back along the road.',f(stop),f(start),f(a),f(top),unit,f(mark),f(remaining))},
+      {title:tr('Место остановки','Where the rider stops'),body:tr('За {{0}} мин до остановки пройдено {{2}} × {{0}} = {{7}} {{4}}. Место остановки находится на отметке {{1}} + {{7}} = {{3}} {{4}}. От неё назад до пункта {{3}} − {{5}} = {{6}} {{4}}.',
+        'In the {{0}} min before the stop the rider covers {{2}} × {{0}} = {{7}} {{4}}. The stop is at {{1}} + {{7}} = {{3}} {{4}}. The checkpoint is {{3}} − {{5}} = {{6}} {{4}} back along the road.',f(stop),f(start),f(a),f(top),unit,f(mark),f(remaining),f(a.mul(stop)))},
       {title:tr('Второй проезд','Second pass'),moment:cue(last),body:tr('Обратный путь начинается через {{0}} мин после выезда. При скорости {{1}} {{2}} до пункта нужно ещё {{3}} = {{4}} мин. От выезда до второго проезда проходит {{0}} + {{4}} = {{5}} мин.',
         'The return starts {{0}} min after departure. At {{1}} {{2}} it takes another {{3}} = {{4}} min to reach the checkpoint. The second pass is {{0}} + {{4}} = {{5}} min after departure.',f(resume),f(b),perMinUnit,divisionText(remaining,b),f(remaining.div(b)),f(last))}]
   }
