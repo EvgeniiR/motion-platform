@@ -174,18 +174,26 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const viewSource = run ? lesson : playback.viewSource
   const comparisonWindow = run && !measured ? 'stated' : 'completion'
   const reading = automatic.visible?.mode === 'proof' ? automatic.visible : undefined
-  const [requestedCase, setRequestedCase] = useState<ProvenCase>()
-  const caseOptions = useMemo(() => (reading?.result.steps ?? []).flatMap((step, index) => {
+  const [requestedCase, setRequestedCase] = useState<{source:Lesson; evidence:ProvenCase}>()
+  const retained = requestedCase?.source === lesson ? requestedCase.evidence : undefined
+  useEffect(() => {
+    setRequestedCase(previous => previous?.source === lesson ? previous : undefined)
+  }, [lesson])
+  const caseResult = reading?.result ?? (retained && automatic.getResult())
+  const caseOptions = useMemo(() => (caseResult?.steps ?? []).flatMap((step, index) => {
     const evidence = step.provenCase
     if (!evidence) return []
     const projection = resolveScene(lesson, run, {bindings:evidence.bindings})
     return projection.kind === 'absolute' ? [{evidence, projection, index}] : []
-  }), [reading?.result, lesson, run])
-  const selectedCase = caseOptions.find(option => option.evidence === requestedCase &&
-    (reading?.method === 'whole' || reading?.method === 'steps' && option.index === reading.step))
+  }), [caseResult, lesson, run])
+  const selectedCase = caseOptions.find(option => option.evidence === retained)
+  const caseProof = useMemo(() => {
+    if (!selectedCase) return undefined
+    return viewSource === lesson ? selectedCase.projection : resolveScene(viewSource, run, {bindings:selectedCase.evidence.bindings})
+  }, [selectedCase, viewSource, lesson, run])
   const ordinaryProof = useMemo(() => resolveScene(viewSource, run, {comparisonWindow}), [viewSource, run, comparisonWindow])
-  const proof = selectedCase?.projection ?? ordinaryProof
-  const extended = !selectedCase && !run && playback.viewSource.scene.duration !== lesson.scene.duration
+  const proof = caseProof ?? ordinaryProof
+  const extended = !run && playback.viewSource.scene.duration !== lesson.scene.duration
   const trial = !selectedCase && !run && illustration === lesson
   const display = useMemo(() => presentScene(lesson, proof, trial), [lesson, proof, trial])
   const { simulation, basis, totalThrough } = display
@@ -253,32 +261,41 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   function openAnalysis(method?: 'steps'|'whole') {
     origin.current = pane
     setExpanded(false)
-    if (hasGraph) {
+    if (hasGraph && !selectedCase) {
       preProofView.current = stageView
       setStageView('graph')
     }
     setEditingLesson(undefined)
     timeline.current?.seek(store.get().time)
+    if (method === 'steps') {
+      setRequestedCase(undefined)
+      playback.reset()
+    }
     automatic.reveal(true, method)
     requestAnimationFrame(returnToProof)
   }
-  function showCase(evidence: ProvenCase) {
+  function showCase(evidence: ProvenCase, focusScene = false) {
     playback.reset()
     setIllustration(undefined)
     selectPlate(lastPlate.current)
-    setRequestedCase(evidence)
+    setRequestedCase({source:lesson,evidence})
+    if (!focusScene) return
     requestAnimationFrame(() => {
       stageRef.current?.querySelector<HTMLElement>('[data-case-picker]')?.focus({preventScroll:true})
       stageRef.current?.scrollIntoView({block:'start'})
     })
   }
-  function leaveProof(notes = false) {
-    setRequestedCase(undefined)
+  function leaveProof(notes = false, releaseCase = false) {
+    if (releaseCase) {
+      setRequestedCase(undefined)
+      playback.reset()
+      setExpanded(false)
+    }
     if (preProofView.current) {
-      setStageView(preProofView.current)
+      if (!selectedCase || releaseCase) setStageView(preProofView.current)
       preProofView.current = undefined
     }
-    if (notes) automatic.leaveForNotes()
+    if (notes || selectedCase && !releaseCase) automatic.fold()
     else automatic.hide()
     const destination = notes ? 'notes' : origin.current
     setPane(destination)
@@ -291,7 +308,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   }
   const modeButton = useRef<HTMLButtonElement>(null)
   const [editingLesson, setEditingLesson] = useState<Lesson>()
-  const canEditMarks = shown && lesson.scene.landmarks.length > 0 && !isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment)
+  const canEditMarks = !selectedCase && shown && lesson.scene.landmarks.length > 0 && !isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment)
   const editing = canEditMarks && editingLesson === lesson && !paused
   const timeline = useRef<TimelineHandle>(null)
   function closeLandmarks() {
@@ -363,7 +380,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const record: NonNullable<ViewsProps['onRecord']> = reading => {
     const actor = display.lesson.scene.actors.find(a => a.id === reading.actorId)?.name
     const quantity = {position: isMeasuredTrain(lesson.scene.environment, lesson.scene.actors.find(a => a.id === reading.actorId)) ? 'правый конец поезда' : 'координата', leftEnd:'левый конец поезда', distance:'путь', rate:'темп', stock:'количество'}[reading.quantity]
-    const frameLabel = run ? 'Опыт «' + workRunLabel(lesson, run) + '». ' : reference ? 'Относительно участника «' + reference + '». ' : trial ? 'Пробная подстановка. ' : ''
+    const frameLabel = selectedCase ? 'При ' + selectedCase.evidence.label + '. ' : run ? 'Опыт «' + workRunLabel(lesson, run) + '». ' : reference ? 'Относительно участника «' + reference + '». ' : trial ? 'Пробная подстановка. ' : ''
     const text = frameLabel + (actor ? actor + ', ' : '') + quantity + ' в ' + reading.time + ' мин — ' + reading.value + ' ' + reading.unit
     const anchor = q(reading.time).cmp(run ? simulation.duration : lesson.scene.duration) <= 0 ? { at: reading.time, ...(run && {workRun:run}) } : {}
     changeNotes([...doc.notes, { id: crypto.randomUUID(), ...anchor, text }])
@@ -393,6 +410,10 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     setExpanded(true)
   }
   const toolPane = pane !== 'statement' && !reading
+  const caseControls = selectedCase && <CaseSceneControls selected={selectedCase}
+    choices={reading?.method === 'steps' ? [selectedCase] : caseOptions} select={showCase}
+    close={() => { origin.current = 'statement'; leaveProof(false,true) }}
+    source={lesson} replay={playback.replay}/>
   const returnLabel = pane === 'notes' ? 'К решению' : pane === 'graph' ? 'К графику' : 'К таблице'
   const sceneAction = expanded && reading ? 'К разбору' : expanded ? toolPane ? returnLabel : 'Свернуть сцену' : graphOnStage ? 'Развернуть график условия' : 'Развернуть сцену'
   const runSwitch = run && <div className="wc-runs" role="group" aria-label="Выбрать опыт"><strong>Опыт</strong>
@@ -432,8 +453,14 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   </Fragment>
   return <div ref={workspace} className={'wb-workspace' + (toolPane && !expanded ? ' wb-tools-open' : '') + (expanded ? ' wb-expanded' : '') + (proofOnScreen ? ' cp-open' : '') + (proofOnScreen && solo ? ' cp-solo' : '') + (proofOnScreen?.wide ? ' cp-wide' : '')}>
     {!reading && !expanded && pane === 'statement' && <div className="cp-mobile-entry">{entry}</div>}
-    {proofOnScreen && <ClassroomProof reading={proofOnScreen} read={automatic.read} headingRef={analysisHeading} duration={lesson.scene.duration}
-      custom={custom} selectedCase={selectedCase?.evidence} canShowCase={value => caseOptions.some(option => option.evidence === value)} onShowCase={showCase}
+    {proofOnScreen && <ClassroomProof reading={proofOnScreen} read={update => {
+      if (selectedCase && update.method === 'steps' && (update.step ?? reading?.step) !== selectedCase.index) {
+        setRequestedCase(undefined)
+        playback.reset()
+      }
+      automatic.read(update)
+    }} headingRef={analysisHeading} duration={lesson.scene.duration}
+      custom={custom} selectedCase={selectedCase?.evidence} canShowCase={value => caseOptions.some(option => option.evidence === value)} onShowCase={evidence => showCase(evidence,true)}
       onClose={() => leaveProof()} onNotes={() => leaveProof(true)} onSeekMoment={canSeekProof || run ? replayProof : undefined}/>}
     <section ref={stageRef} className="wb-card wb-stage" data-scene-basis={selectedCase ? 'case' : basis} aria-label="Модель и шкала времени">
       <header className="wb-stage-header"><div className="wb-section-title"><span className="wb-heading-icon"><Icon name={graphBesideStatement ? 'graph' : 'compass'} size={21}/></span><h2>{graphBesideStatement ? 'График условия' : 'Сцена'}</h2></div>
@@ -469,10 +496,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         </div>
       </header>
       {(!toolPane || expanded) && runSwitch}
-      {selectedCase && <CaseSceneControls selected={selectedCase}
-        choices={reading?.method === 'steps' ? [selectedCase] : caseOptions} select={showCase}
-        close={() => { origin.current = 'statement'; leaveProof() }}
-        lesson={display.lesson} simulation={simulation} seek={seek}/>}
+      {(!toolPane || expanded) && caseControls}
       {!selectedCase && !graphOnStage && <SceneBasis readingChoice={(!toolPane || expanded || pane === 'notes') && readingSwitch} lesson={lesson} proof={proof} trial={trial} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>}
       {controlsFirst ? [transport, picture] : [picture, transport]}
     </section>
@@ -487,22 +511,22 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         onClick={() => setPane(p)}><Icon name={p} size={18}/>{panes[p]}</button>)}</nav>
       {pane === 'statement' && !reading && <>
         <div className="wb-analysis-entry">{entry}</div>
-        <Statement doc={doc} edit={editStatement} variants={openVariants} graphProjected={graphBesideStatement} projectGraph={hasGraph ? projectGraph : undefined}/>
+        <Statement doc={doc} edit={editStatement} variants={openVariants} graphProjected={graphBesideStatement} projectGraph={hasGraph && !selectedCase ? projectGraph : undefined}/>
       </>}
-      {toolPane && !expanded && runSwitch}
+      {toolPane && !expanded && <>{caseControls}{runSwitch}</>}
       {(pane === 'graph' || pane === 'table') && <div className="wb-view">
         {readingSwitch}
         {trial && <p className="wb-reading-basis">Измерения при пробной подстановке</p>}
         {reference && <p className="wb-reading-basis">В системе отсчёта участника «{reference}»</p>}
         {totalThrough && <p className="wb-reading-basis">Данных достаточно для расчёта общей работы{totalThrough.cmp(simulation.duration) < 0
           ? ' до ' + pausedReading(totalThrough) + ' мин включительно.' : '.'}</p>}
-        <LinkedView totalThrough={totalThrough} showMeasurements={totalThrough ? measured : shown && !givens} stated={stated} mode={pane} lesson={relative || run ? display.lesson : lesson} simulation={simulation}
+        <LinkedView totalThrough={totalThrough} showMeasurements={totalThrough ? measured : shown && !givens} stated={stated} mode={pane} lesson={selectedCase || relative || run ? display.lesson : lesson} simulation={simulation}
           store={store} onSeek={seek} onStep={dir => timeline.current?.stepBy(dir)} onRecord={record} referenceActorId={referenceActorId} seedMeasurements={!trial}
-          onEditGraph={!isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
+          onEditGraph={!selectedCase && !isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
             seek(store.get().time)
             setGraphEditor(choice)
           } : undefined}
-          onObservationsChange={relative || run ? undefined : changeObservations}/>
+          onObservationsChange={selectedCase || relative || run ? undefined : changeObservations}/>
         {relative && <details className="wb-absolute-readings"><summary>Абсолютные измерения в условии</summary>
           <ObservationEditor lesson={lesson} mode={pane} onChange={changeObservations}/>
         </details>}
@@ -510,7 +534,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       <div hidden={pane !== 'notes'}>
         {pane === 'notes' && <CustomQuestionPrompt doc={doc}/>}
         <Notebook presentation={notePresentation} onPresentationChange={setNotePresentation} lesson={run ? {...lesson,scene:{...lesson.scene,duration:simulation.duration.toString()}} : lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seekBookmark} run={run}
-        events={run ? undefined : notebookEvents} automatic={automatic} openProof={() => openAnalysis()} reading={!!reading}
+        events={selectedCase || run ? undefined : notebookEvents} automatic={automatic} openProof={() => openAnalysis()} reading={!!reading}
         custom={custom}/></div>
     </section>
     {graphEditor && <GraphStageEditor lesson={lesson} initial={graphEditor} close={() => setGraphEditor(undefined)}
