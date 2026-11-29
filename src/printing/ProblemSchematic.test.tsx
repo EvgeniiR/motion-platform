@@ -131,7 +131,7 @@ describe('printable problem schematics', () => {
     const work = render('ege-work-together-difference-01')
     expect(work).toContain('Один и тот же объём в каждом опыте')
     expect(work).toContain('Разница времён 3 ч')
-    expect(work).toContain('Вместе за 2 ч')
+    expect(work).toContain('Вклад за 2 ч')
   }))
 
   it('prints the clock at the declared starting time', () => withAppLocale('ru', () => {
