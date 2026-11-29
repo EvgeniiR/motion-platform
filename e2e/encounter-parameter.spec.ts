@@ -28,6 +28,14 @@ for (const lang of ['ru','en']) {
       expect(lines[0]).toEqual(lines[1])
       if (lesson.endsWith('-02')) await expect(plot.getByLabel(ru ? 'Изменение времени и координаты' : 'Change in time and position')).toBeVisible()
       if (process.env.MOTION_QA_DIR) await proof.screenshot({path:process.env.MOTION_QA_DIR + '/' + lesson + '-' + lang + '.png'})
+      await proof.getByRole('button',{name:ru ? 'Показать встречу на сцене' : 'Show the meeting in the scene',exact:true}).click()
+      await expect(page.getByRole('slider',{name:ru ? 'Шкала времени' : 'Timeline',exact:true})).toHaveAttribute('aria-valuetext',end + (ru ? ' мин' : ' min'))
+      const scene = page.getByTestId('scene-view')
+      const fipi = lesson.startsWith('fipi-')
+      const position = fipi ? '250' : lesson.endsWith('-01') ? '6' : '18'
+      for (const actor of fipi ? ['a-car','b-car'] : ['first','second'])
+        await expect(scene.locator('[data-actor-id="' + actor + '"]').first()).toHaveAttribute('data-position',position)
+      await expect(scene.locator('[data-proof-landmark="' + (fipi ? 'meet' : 'meeting-point') + '"]')).toBeVisible()
     })
   }
 }

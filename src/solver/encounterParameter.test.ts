@@ -27,6 +27,7 @@ describe('an independently constructed graph of a stated road encounter', () => 
     const source = lesson(id)
     const graph = evidenceFor(source)
     expect(graph?.reading).toMatchObject({kind,toMinutes:time})
+    expect(graph?.moment).toMatchObject({minutes:time,markId:id.startsWith('fipi-') ? 'meet' : 'meeting-point'})
     expect(graph?.rows.at(-1)).toEqual({minutes:time,values:[position,position],reason:'answer'})
     source.id = 'independent-copy'
     source.scene.duration = '1'
@@ -37,7 +38,11 @@ describe('an independently constructed graph of a stated road encounter', () => 
   it('reconstructs a changed meeting beyond the illustration window', () => {
     const source = lesson('ege-road-delayed-catch-01')
     source.parameters.find(p => p.id === 'delayMinutes')!.value = '15'
-    expect(evidenceFor(source)?.reading).toEqual({kind:'interval',seriesIndex:1,fromMinutes:'15',toMinutes:'45'})
+    const mark = source.scene.landmarks.find(m => m.id === 'meeting-point')!
+    mark.label = 'У моста'
+    const graph = evidenceFor(source)
+    expect(graph?.reading).toEqual({kind:'interval',seriesIndex:1,fromMinutes:'15',toMinutes:'45'})
+    expect(graph?.moment).toEqual({minutes:'45',markId:mark.id,caption:'Встреча · У моста'})
   })
 
   it('reads a slope in the requested unit even with reversed actor order', () => {

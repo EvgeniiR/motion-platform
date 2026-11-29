@@ -5,7 +5,7 @@ import { differentRouteTrials } from '../domain/routeTrials'
 import { q, type Rational } from '../domain/rational'
 import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
-import type { ProofRow } from './evidence'
+import type { ProofMoment, ProofRow } from './evidence'
 import { format, type Linear, number, type Problem, reader, type Solution, type Step, unitName } from './facts'
 import { divisionText, intervalCalculation } from './notation'
 
@@ -17,6 +17,7 @@ export interface EncounterParameterEvidence {
   rows: ProofRow[]
   reading: {kind:'interval'|'position'|'slope'; seriesIndex:Index; fromMinutes:string; toMinutes:string}
   steps: Step[]
+  moment: ProofMoment
 }
 
 interface EncounterSeries {
@@ -59,6 +60,7 @@ const other = (index: Index): Index => index === 0 ? 1 : 0
 const indices = [0,1] as const
 
 interface Encounter {
+  markId:string
   mark: Linear
   /** When stated, the interval starts at the named departure. */
   timed?: {from:Index; elapsed:Linear}
@@ -72,7 +74,7 @@ function commonEndpoint(problem: Problem, legs: [Leg,Leg], fact: EventFact, peri
   const peer = legs[other(end)]
   if (peer.arrival && peer.arrival.markId !== arrival.markId) return
   const elapsed = reader(problem)(fact.minutes, 'min')
-  if (peer.arrival?.stageId === fact.fromStageId && zero(elapsed)) return {mark:arrival.coordinate}
+  if (peer.arrival?.stageId === fact.fromStageId && zero(elapsed)) return {markId:arrival.markId,mark:arrival.coordinate}
   const from = indices.find(i => legs[i].departure.id === fact.fromStageId)
   if (from === undefined) return
   // A timed arrival at one landmark need not be a meeting. The second
@@ -81,7 +83,7 @@ function commonEndpoint(problem: Problem, legs: [Leg,Leg], fact: EventFact, peri
   const duration = elapsed.plus(number(legs[from].start.sub(peer.start))).times(q(1).div(period))
   const delta = peer.rate.terms.size ? peer.rate.times(duration.exact()) : duration.times(peer.rate.constant)
   if (!zero(arrival.coordinate.minus(number(peer.initial)).minus(delta))) return
-  return {mark:arrival.coordinate, timed:{from,elapsed}}
+  return {markId:arrival.markId,mark:arrival.coordinate, timed:{from,elapsed}}
 }
 
 function offset(leg: Leg, time: Rational) {
@@ -192,7 +194,9 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
   }))
   const series = (i: Index): EncounterSeries => ({actorId:legs[i].actor.id, name:legs[i].actor.name,
     startMinutes:legs[i].start.toString(), initial:legs[i].initial.toString(), perMinute:slopes[i].toString()})
-  return {kind:'encounterParameter', unit, rows, series:[series(0),series(1)],
+  const mark = problem.scene.landmarks.find(item => item.id === event.markId)!
+  const moment = {minutes:end.toString(), markId:mark.id, caption:tr('Встреча · {{0}}', 'Meeting · {{0}}', mark.label)}
+  return {kind:'encounterParameter', unit, rows, series:[series(0),series(1)], moment,
     reading:{kind, seriesIndex:index, fromMinutes:legs[index].start.toString(), toMinutes:end.toString()}, steps}
 }
 
