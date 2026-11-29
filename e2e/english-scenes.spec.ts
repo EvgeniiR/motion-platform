@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { DRAFT_STORAGE_KEY } from '../src/library/storage'
 
 async function photograph(view: Locator, name: string) {
   if (process.env.MOTION_QA_DIR) {
@@ -51,4 +52,24 @@ test('English clock hands and workshop progress identify their measurements', as
   await expect(work.locator('[data-work-activity="waiting"]')).toContainText('Waiting to start')
   await expect(work).not.toContainText(/[А-Яа-яЁё]/)
   await photograph(work, 'workshop')
+})
+
+test('changing language preserves a pending landmark edit and its original lesson wording', async ({page}) => {
+  const scene = await openLesson(page, 'cyclist-pursuit')
+  await page.getByRole('button', {name:'Edit landmarks'}).click()
+  await scene.getByRole('combobox', {name:'Selected landmark'}).selectOption('m')
+  const entry = scene.getByRole('textbox', {name:'Position, km'})
+  await entry.fill('7.5')
+  await page.getByRole('button', {name:'View', exact:true}).click()
+  const preferences = page.getByRole('dialog')
+  await preferences.getByText('Русский', {exact:true}).click()
+  await expect(preferences.getByRole('alert')).toContainText('Finish editing')
+  await preferences.press('Escape')
+  await expect(entry).toHaveValue('7.5')
+  await scene.getByRole('button', {name:'Apply', exact:true}).click()
+  await expect(scene.getByRole('textbox', {name:'Position, km'})).toBeHidden()
+  const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), DRAFT_STORAGE_KEY)
+  expect(stored.lesson.title).toBe('Погоня велосипедистов')
+  expect(stored.lesson.scene.landmarks.find((mark: {id:string}) => mark.id === 'm').label).toBe('М')
+  expect(stored.lesson.parameters.find((parameter: {id:string}) => parameter.id === 'marker-m').value).toBe('15/2')
 })

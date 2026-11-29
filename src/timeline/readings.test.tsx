@@ -26,6 +26,8 @@ describe('current classroom measurements', () => {
     withAppLocale('en', () => {
       expect(exact(q('1234.5'))).toBe('1,234.5')
       expect(parseTime('1,234.5').cmp('1234.5')).toBe(0)
+      expect(parseTime('2,500/2').cmp(1250)).toBe(0)
+      expect(() => parseTime('1,23')).toThrow()
       expect(exact(q('1/3'))).toBe('1/3')
       expect(pausedReading(q('0.333333'))).toBe('0.333333')
       expect(readingScale(q(150)).live(q('22.125'))).toBe('≈22.13')
