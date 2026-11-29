@@ -1,20 +1,21 @@
+import { tr } from '../i18n/messages';
 import { additionalCaseById } from './taskbook/additionalCases';
 import { fipiExamples } from './taskbook/fipi';
 import { problemById } from './taskbook/rows';
 
 export const mathTopics = [
-  { id: 'math:opposite', label: 'Встречное движение' },
-  { id: 'math:pursuit', label: 'Догонка и обгон' },
-  { id: 'math:average', label: 'Средняя скорость' },
-  { id: 'math:route', label: 'Путь, прибытие и возвращение' },
-  { id: 'math:gap', label: 'Расстояние между участниками' },
-  { id: 'math:stages', label: 'Остановки и смена этапов' },
-  { id: 'math:cycle', label: 'Движение по окружности' },
-  { id: 'math:current', label: 'По течению и против течения' },
-  { id: 'math:comparison', label: 'По отдельности и вместе' },
-  { id: 'math:rates', label: 'Производительность и расход' },
-  { id: 'math:inference', label: 'Измерения и обратные задачи' },
-  { id: 'math:passage', label: 'Длина объекта и полный проезд' },
+  { id: 'math:opposite', get label() { return tr('Встречное движение', 'Opposite directions') } },
+  { id: 'math:pursuit', get label() { return tr('Догонка и обгон', 'Pursuit and overtaking') } },
+  { id: 'math:average', get label() { return tr('Средняя скорость', 'Average speed') } },
+  { id: 'math:route', get label() { return tr('Путь, прибытие и возвращение', 'Distance, arrival and return') } },
+  { id: 'math:gap', get label() { return tr('Расстояние между участниками', 'Separation between participants') } },
+  { id: 'math:stages', get label() { return tr('Остановки и смена этапов', 'Stops and stage changes') } },
+  { id: 'math:cycle', get label() { return tr('Движение по окружности', 'Circular motion') } },
+  { id: 'math:current', get label() { return tr('По течению и против течения', 'Downstream and upstream') } },
+  { id: 'math:comparison', get label() { return tr('По отдельности и вместе', 'Working alone and together') } },
+  { id: 'math:rates', get label() { return tr('Производительность и расход', 'Work and flow rates') } },
+  { id: 'math:inference', get label() { return tr('Измерения и обратные задачи', 'Measurements and inverse problems') } },
+  { id: 'math:passage', get label() { return tr('Длина объекта и полный проезд', 'Object length and complete passage') } },
 ] as const;
 
 export type MathTopicId = (typeof mathTopics)[number]['id'];
