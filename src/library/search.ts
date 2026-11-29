@@ -1,20 +1,20 @@
 import { displayBuiltinTitle } from '../content/builtinLocale';
-import { difficultyLabel, type BankSetting } from '../content/taskbookMetadata';
+import { catalogDifficultyFor, catalogDifficultyLevels, type CatalogDifficulty } from '../content/catalogDifficulty';
+import { generateStatementQuestion } from '../content/statement';
+import type { BankSetting } from '../content/taskbookMetadata';
 import { appLocale } from '../i18n/locale';
-import { mathTopics, mathTopicsFor, type MathTopicId } from '../content/catalogTopics';
+import { mathTopics, mathTopicsFor, shortMathTopicLabel, type MathTopicId } from '../content/catalogTopics';
 import { resolveStatement } from '../content/statementBindings';
 import type { Lesson } from '../domain/model';
 import type { LessonDocument } from './storage';
 import { catalogSettingLabel } from './catalogSetting';
 
 export type ReadyTopic = BankSetting | MathTopicId | '';
-export type PracticeDifficulty = 'Базовый' | 'Профильный' | 'Сложный';
 
 export interface PracticeMetadata {
   family: string;
   setting?: BankSetting;
   alternativeTitle?: string;
-  difficulty?: PracticeDifficulty;
 }
 
 export interface ReadyContent {
@@ -26,7 +26,7 @@ interface ReadyFilters {
   query: string;
   topic?: MathTopicId | '';
   environment?: BankSetting | '';
-  difficulty?: PracticeDifficulty | '';
+  difficulty?: CatalogDifficulty | '';
 }
 
 export function normalizedSearchText(value: string): string {
@@ -37,21 +37,46 @@ export function searchTerms(value: string): string[] {
   return normalizedSearchText(value).trim().split(/\s+/).filter(Boolean);
 }
 
+function excerpt(value: string, maxLength: number): string {
+  const text = value.replace(/\s+/gu, ' ');
+  if (text.length <= maxLength) return text;
+  const boundary = text.lastIndexOf(' ', maxLength);
+  return text.slice(0, boundary > 0 ? boundary : maxLength) + '…';
+}
+
+function questionExcerpt(question: string, sentences: Intl.Segmenter): string {
+  const maxLength = 165;
+  if (question.length <= maxLength) return excerpt(question, maxLength);
+  const prompt = question.split(/(?<=\.)\s+(?=1\s+[–—]\s)/u, 1)[0];
+  const parts = Array.from(sentences.segment(prompt), ({ segment }) => segment.trim());
+  return excerpt(parts.reverse().find(part => part.endsWith('?')) ?? prompt, maxLength);
+}
+
 export function indexReadyTasks(catalog: readonly Lesson[], { documentFor, metadataFor }: ReadyContent = {}) {
+  const sentences = new Intl.Segmenter(appLocale(), { granularity: 'sentence' });
   return catalog.map(lesson => {
     const topics = mathTopicsFor(lesson.id);
     const metadata = metadataFor?.(lesson.id);
     const title = displayBuiltinTitle(lesson.id, lesson.title);
     const setting = metadata?.setting ?? lesson.scene.environment;
+    const difficulty = catalogDifficultyFor(lesson.id);
+    const level = catalogDifficultyLevels.find(item => item.id === difficulty);
+    const statement = resolveStatement(documentFor?.(lesson) ?? { lesson }).text.trim();
+    const prompt = generateStatementQuestion(lesson).trim();
+    // Highlight the question only if it is already part of the displayed wording.
+    const question = prompt && statement.endsWith(prompt) ? prompt : '';
+    const condition = question ? statement.slice(0, -question.length).trimEnd() : statement;
     const text = [
-      title, catalogSettingLabel(setting),
-      resolveStatement(documentFor?.(lesson) ?? { lesson }).text,
-      ...topics.map(topic => topic.label),
+      title, catalogSettingLabel(setting), level?.label, statement,
+      ...topics.flatMap(topic => [topic.label, shortMathTopicLabel(topic)]),
     ];
-    if (metadata) text.push(
-      metadata.family, metadata.difficulty ? difficultyLabel(metadata.difficulty) : '', metadata.alternativeTitle ?? '',
-    );
-    return { lesson, title, setting, text: normalizedSearchText(text.join(' ')), topics, metadata };
+    if (metadata) text.push(metadata.family, metadata.alternativeTitle);
+    return {
+      lesson, title, setting, topics, level,
+      text: normalizedSearchText(text.join(' ')),
+      condition: excerpt(condition, 165),
+      question: questionExcerpt(question, sentences),
+    };
   });
 }
 
@@ -67,10 +92,10 @@ export function offeredMathTopics(index: ReadyIndex) {
 
 export function matchReadyTasks(index: ReadyIndex, { query, topic, environment, difficulty }: ReadyFilters): ReadyIndex {
   const terms = searchTerms(query);
-  return index.filter(({ setting, text, topics, metadata }) =>
+  return index.filter(({ setting, text, topics, level }) =>
     (!environment || setting === environment)
     && (!topic || topics.some(item => item.id === topic))
-    && (!difficulty || metadata?.difficulty === difficulty)
+    && (!difficulty || level?.id === difficulty)
     && terms.every(term => text.includes(term)),
   );
 }

@@ -5,8 +5,10 @@ motion and work rates. A teacher prepares scenes on a PC. During a lesson, teach
 a PC or interactive whiteboard to change givens, explore the process and record their own solution.
 
 In **Библиотека → Готовые задачи**, choose from 303 interactive classroom problems.
-Search by title or condition, or filter by topic, setting and difficulty. Each card opens
-the problem on the platform with its own givens, question and editable scene.
+Search by title or condition and combine filters for topic, setting and difficulty. Each card
+shows the topic, setting, difficulty, an excerpt from the condition and the question.
+**Шкала сложности** explains the reasoning expected at each level. Select a card to read the
+complete condition and any figures before opening the editable scene.
 
 Open a built-in lesson or create a scene with your own participants, landmarks, stage rules and
 question. Edit route landmarks in the scene or enter exact coordinates. Linked settings show

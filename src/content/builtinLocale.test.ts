@@ -9,7 +9,7 @@ import { generateStatementQuestion } from './statement'
 import { displayBuiltinTitle, displayDocument, displayLesson, displayTrialName, documentForIndependentCopy, restoreLessonWording, withCanonicalCatalogWording } from './builtinLocale'
 import { variantBasis } from '../variants/model'
 import { mathTopicsFor } from './catalogTopics'
-import { builtinDocument, difficultyLabel, taskbookMetadataFor } from './taskbookMetadata'
+import { builtinDocument, taskbookMetadataFor } from './taskbookMetadata'
 
 const cyrillic = /[а-яё]/iu
 const english = <T>(run: () => T) => withAppLocale('en', run)
@@ -29,7 +29,7 @@ describe('viewer wording for built-in documents', () => {
         ...mathTopicsFor(lesson.id).map(topic => topic.label),
       ]
       const metadata = taskbookMetadataFor(lesson.id)
-      if (metadata) visible.push(metadata.family, difficultyLabel(metadata.difficulty), metadata.alternativeTitle)
+      if (metadata) visible.push(metadata.family, metadata.alternativeTitle)
       expect(visible.filter(value => value && cyrillic.test(value)), lesson.id).toEqual([])
       expect(displayLesson(lesson)).toBe(view.lesson)
       expect(displayDocument(view)).toBe(view)

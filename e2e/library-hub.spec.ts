@@ -78,7 +78,7 @@ test('wide browse uses the library width and preserves the filtered selection wh
       return rect.top >= list.top && rect.bottom <= list.bottom;
     }).length;
   });
-  expect(visibleCards).toBeGreaterThanOrEqual(10);
+  expect(visibleCards).toBeGreaterThanOrEqual(6);
   const search = library.getByRole('searchbox', { name: 'Поиск готовых задач' });
   const listing = library.locator('.lesson-library__listing:visible');
   await listing.evaluate(element => { element.scrollTop = element.scrollHeight; });
@@ -116,6 +116,79 @@ test('wide browse uses the library width and preserves the filtered selection wh
   await expect(manualCopy).toBeFocused();
   await expect(manualCopy).toHaveValue(/lesson=road-graph-cyclist/);
   await expect(opening).toBeInViewport({ ratio: 1 });
+});
+
+test('ready cards show given context and the question with the same difficulty used in filtering', async ({ page }) => {
+  await page.goto('/motion/');
+  const libraryButton = page.getByRole('button', { name: 'Библиотека', exact: true });
+  await libraryButton.press('Enter');
+  const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
+  const guide = library.getByRole('button', { name: 'Шкала сложности', exact: true });
+  await guide.press('Enter');
+  const explanation = library.getByRole('region', { name: 'Шкала сложности', exact: true });
+  await expect(explanation).toBeVisible();
+  await expect(explanation).toContainText('Одна основная зависимость');
+  await expect(explanation).toContainText('Несколько связанных шагов');
+  await expect(explanation).toContainText('нелинейное уравнение');
+  await page.keyboard.press('Escape');
+  await expect(explanation).toBeHidden();
+  await expect(guide).toBeFocused();
+
+  const search = library.getByRole('searchbox', { name: 'Поиск готовых задач' });
+  const topic = library.getByRole('combobox', { name: 'Тема', exact: true });
+  const environment = library.getByRole('combobox', { name: 'Среда', exact: true });
+  const level = library.getByRole('combobox', { name: 'Сложность', exact: true });
+  await expect(level.locator('option')).toHaveText(['Любой уровень', 'Базовый', 'Средний', 'Сложный']);
+  await topic.selectOption('math:current');
+  await environment.selectOption('river');
+  await level.selectOption('intermediate');
+  await search.fill('между двумя причалами');
+
+  const current = library.getByRole('button', { name: 'Рейс вахтового катера', exact: true });
+  const stillWater = library.getByRole('button', { name: 'Съёмка берега', exact: true });
+  await expect(current).toHaveAccessibleDescription(/Средний.*24 км.*Найдите скорость течения/u);
+  await expect(stillWater).toHaveAccessibleDescription(/Средний.*18 км.*Найдите собственную скорость/u);
+  await expect(current).toContainText('Речное течение');
+  await level.selectOption('basic');
+  await expect(current).toHaveCount(0);
+  await level.selectOption('intermediate');
+  await current.press('Enter');
+  const preview = library.getByRole('region', { name: 'Предпросмотр урока' });
+  await expect(preview.getByRole('heading', { name: 'Рейс вахтового катера' })).toBeFocused();
+  await expect(preview).toContainText('Река · Средний · По течению и против течения');
+  await expect(current).toHaveAccessibleDescription('Средний Речное течение');
+  await preview.getByRole('button', { name: 'К списку' }).press('Enter');
+  await expect(current).toBeFocused();
+
+  await current.press('Enter');
+  await preview.getByRole('button', { name: 'Открыть урок' }).press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Рейс вахтового катера' })).toBeFocused();
+  await libraryButton.press('Enter');
+  await expect(search).toHaveValue('между двумя причалами');
+  await expect(level).toHaveValue('intermediate');
+  await expect(topic).toHaveValue('math:current');
+  await expect(environment).toHaveValue('river');
+  await expect(stillWater).toBeVisible();
+});
+
+test('the English ready list and difficulty guide use the language of the problem', async ({ page }) => {
+  await page.goto('/motion/?lang=en');
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  const library = page.getByRole('dialog', { name: 'Library', exact: true });
+  const difficulty = library.getByRole('combobox', { name: 'Difficulty', exact: true });
+  await expect(difficulty.locator('option')).toHaveText(['Any level', 'Basic', 'Intermediate', 'Challenging']);
+  await difficulty.selectOption('intermediate');
+  await library.getByRole('searchbox').fill('postal route');
+  const card = library.getByRole('button', { name: 'The postal route', exact: true });
+  await expect(card).toHaveAccessibleDescription(/Intermediate.*electric van.*Find the average speed.*stops/u);
+  await library.getByRole('button', { name: 'Difficulty guide', exact: true }).click();
+  const guide = library.getByRole('region', { name: 'Difficulty guide', exact: true });
+  await expect(guide).toContainText('Build a model from independent constraints');
+  await guide.getByRole('button', { name: 'Close difficulty guide', exact: true }).click();
+  await card.click();
+  const preview = library.getByRole('region', { name: 'Lesson preview' });
+  await expect(preview).toContainText('Road · Intermediate');
+  await expect(preview).toContainText('Give your answer in km/h.');
 });
 
 test('a narrow library keeps filters above results and returns from a preview to the task', async ({ page }) => {
@@ -208,6 +281,10 @@ test('the narrow large-text preview keeps all lesson and link actions reachable'
   const sources = library.getByRole('group', { name: 'Подборки задач', exact: true });
   const search = library.getByRole('searchbox', { name: 'Поиск готовых задач', exact: true });
   const environment = library.getByRole('combobox', { name: 'Среда', exact: true });
+  const firstCard = library.getByRole('button', { name: 'Велосипедисты едут вдогонку', exact: true });
+  await firstCard.scrollIntoViewIfNeeded();
+  await expect(firstCard).toBeInViewport({ ratio: 0.55 });
+  await expect(sources).toBeInViewport({ ratio: 1 });
   await search.fill('наполнение');
   await environment.selectOption('tank');
   const card = library.getByRole('button', { name: 'Наполнение бака с открытым сливом', exact: true });
@@ -216,10 +293,12 @@ test('the narrow large-text preview keeps all lesson and link actions reachable'
   const open = preview.getByRole('button', { name: 'Открыть урок', exact: true });
   const copy = preview.getByRole('button', { name: 'Скопировать ссылку', exact: true });
   const link = preview.getByRole('link', { name: 'Открыть ссылку', exact: true });
+  const reading = preview.getByRole('group', { name: 'Условие и материалы урока', exact: true });
 
   for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 780 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     await expect(sources).toBeHidden();
+    expect(await reading.evaluate(element => element.clientHeight)).toBeGreaterThan(64);
     for (const action of [open, copy, link]) {
       await expect(action).toBeInViewport({ ratio: 1 });
       expect(await action.evaluate(element => {
@@ -236,6 +315,7 @@ test('the narrow large-text preview keeps all lesson and link actions reachable'
   await page.keyboard.press('Tab');
   await expect(link).toBeFocused();
   await preview.getByRole('button', { name: 'К списку', exact: true }).press('Enter');
+  await expect(library.getByRole('group', { name: 'Раздел библиотеки', exact: true })).toBeVisible();
   await expect(sources.getByRole('button', { name: 'Готовые задачи', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(search).toBeVisible();
   await expect(search).toHaveValue('наполнение');

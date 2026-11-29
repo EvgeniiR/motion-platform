@@ -3,9 +3,10 @@ import { tr } from '../i18n/messages';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lessonLinkUrl } from '../app/lessonLinks';
 import type { Lesson } from '../domain/model';
-import type { MathTopicId } from '../content/catalogTopics';
+import { shortMathTopicLabel, type MathTopicId } from '../content/catalogTopics';
 import { displayBuiltinTitle } from '../content/builtinLocale';
-import { builtinDocument, difficultyLabel, taskbookMetadataFor, type BankSetting } from '../content/taskbookMetadata';
+import { catalogDifficultyLevels, type CatalogDifficulty } from '../content/catalogDifficulty';
+import { builtinDocument, taskbookMetadataFor, type BankSetting } from '../content/taskbookMetadata';
 import { describeDomainError, DomainError } from '../domain/validation';
 import StatementPreview from './StatementPreview';
 import { environmentLabels } from '../app/labels';
@@ -20,7 +21,7 @@ import { BrowseTasks, PreviewTask } from '../taskbook/PublicTaskbook';
 import OwnerTaskbook from '../taskbook/OwnerTaskbook';
 import type { TaskbookClient } from '../taskbook/client';
 import type { TaskLink } from '../taskbook/links';
-import { indexReadyTasks, matchReadyTasks, offeredMathTopics, type PracticeDifficulty } from './search';
+import { indexReadyTasks, matchReadyTasks, offeredMathTopics } from './search';
 import '../taskbook/taskbook.css';
 import { storageErrorMessage } from './storageMessages';
 import './library.css';
@@ -28,6 +29,7 @@ import { LessonFileDownload, LessonFilePicker } from './LessonFiles';
 import { lessonFileErrorMessage, readLessonFile } from './lessonFile';
 import CatalogToolbar from './CatalogToolbar';
 import { catalogSettingLabel } from './catalogSetting';
+import ReadyTaskLevel from './ReadyTaskLevel';
 
 export type LibraryEntry = 'browse' | 'account' | 'publications';
 type Section = 'taskbook' | 'mine' | 'publications';
@@ -61,7 +63,6 @@ interface LibraryListing {
 }
 
 const russianPlural = new Intl.PluralRules('ru');
-const difficultyOrder: readonly PracticeDifficulty[] = ['Базовый', 'Профильный', 'Сложный'];
 const noteLabels: Record<Intl.LDMLPluralRule, string> = {
   zero: 'шагов решения',
   one: 'шаг решения',
@@ -116,7 +117,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   const [teacherQuery, setTeacherQuery] = useState('');
   const [topic, setTopic] = useState<MathTopicId | ''>('');
   const [environment, setEnvironment] = useState<BankSetting | ''>('');
-  const [difficulty, setDifficulty] = useState<PracticeDifficulty | ''>('');
+  const [difficulty, setDifficulty] = useState<CatalogDifficulty | ''>('');
   const [listing, setListing] = useState<LibraryListing>({ lessons: [], draftBackups: [], unreadable: 0 });
   const [preview, setPreview] = useState<LibraryPreview>();
   const [readingFile, setReadingFile] = useState(false);
@@ -130,8 +131,6 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   }), [catalog]);
   const ready = useMemo(() => matchReadyTasks(readyIndex, { query, topic, environment, difficulty }),
     [readyIndex, query, topic, environment, difficulty]);
-  const difficulties = useMemo(() => difficultyOrder.filter(level =>
-    readyIndex.some(({ metadata }) => metadata?.difficulty === level)), [readyIndex]);
   const mathTopics = useMemo(() => offeredMathTopics(readyIndex), [readyIndex]);
   const environments = useMemo(() => [...new Set(readyIndex.map(({ setting }) => setting))], [readyIndex]);
   const collection = section === 'mine' ? 'saved' : 'built-in';
@@ -157,11 +156,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     setSection(accountEntry ? 'mine' : entry === 'publications' ? 'publications' : 'taskbook');
     setPersonal(accountEntry ? 'account' : 'device');
     setSource('ready');
-    setQuery('');
     setTeacherQuery('');
-    setTopic('');
-    setEnvironment('');
-    setDifficulty('');
     goToPublicationsAfterSignIn.current = false;
   }, [open, entry]);
 
@@ -330,24 +325,24 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
 
   const builtIn = collection === 'built-in';
   const previewMetadata = builtIn && indexedPreview ? taskbookMetadataFor(indexedPreview.id) : undefined;
+  const previewTask = builtIn && indexedPreview ? readyIndex.find(({ lesson }) => lesson.id === indexedPreview.id) : undefined;
+  const previewTopic = previewTask?.topics.find(item => item.id === topic) ?? previewTask?.topics[0];
   const previewEnvironment = preview?.doc.lesson.scene.environment;
   const previewSetting = previewEnvironment && (builtIn
-    ? catalogSettingLabel(previewMetadata?.setting ?? previewEnvironment) : environmentLabels[previewEnvironment]);
-  const previewSource = builtIn && !previewMetadata ? tr('Готовая задача', 'Ready-to-use problem') : undefined;
+    ? catalogSettingLabel(previewTask?.setting ?? previewEnvironment) : environmentLabels[previewEnvironment]);
   const selectedFilters = Boolean(query || topic || environment || difficulty);
   const dateFormat = new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   const cards = builtIn
-    ? ready.map(({ lesson, title, topics, metadata, setting }) => ({
-      id: lesson.id, title, lesson,
-      detail: [
-        catalogSettingLabel(setting),
-        metadata?.difficulty && difficultyLabel(metadata.difficulty),
-      ].filter(Boolean).join(' · '),
-      topic: metadata?.family ?? topics.find(item => item.id === topic)?.label ?? topics[0]?.label,
-    }))
+    ? ready.map(({ lesson, title, level, setting, topics, condition, question }) => {
+      const cardTopic = topics.find(item => item.id === topic) ?? topics[0];
+      return {
+        id: lesson.id, title, lesson, detail: catalogSettingLabel(setting), level, condition, question,
+        topicLabel: cardTopic && shortMathTopicLabel(cardTopic),
+      };
+    })
     : listing.lessons.map(({ id, title, updated, environment }) => ({
       id, title, detail: environmentLabels[environment] + ' · ' + dateFormat.format(new Date(updated)),
-      lesson: undefined, topic: undefined,
+      lesson: undefined, level: undefined, condition: undefined, question: undefined, topicLabel: undefined,
     }));
 
   function closeLocalPreview() {
@@ -366,9 +361,9 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
             </button>
           )}
           <p className="lesson-library__preview-topic">
-            {previewSource && previewSource + ' · '}
             {previewSetting}{filePreview && tr(' · Из файла', ' · From a file')}
-            {previewMetadata?.difficulty && ' · ' + difficultyLabel(previewMetadata.difficulty)}
+            {previewTask?.level && ' · ' + previewTask.level.label}
+            {previewTopic && ' · ' + previewTopic.label}
           </p>
         </div>
         <h3 ref={previewHeading} tabIndex={-1}>{displayTitle(preview.doc.lesson)}</h3>
@@ -450,7 +445,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       {open && showLocal && (
       <div className={builtIn ? 'lesson-library__body lesson-library__body--ready' : 'lesson-library__body'} data-preview={Boolean(preview)}>
         {builtIn && (
-          <CatalogToolbar count={ready.length} extraControl={difficulties.length > 0}
+          <CatalogToolbar count={ready.length}
             onReset={selectedFilters ? () => {
               readySearch.current?.focus();
               resetReadyFilters();
@@ -481,15 +476,15 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
                 {environments.map(item => <option key={item} value={item}>{catalogSettingLabel(item)}</option>)}
               </select>
             </label>
-            {difficulties.length > 0 && <label>{tr('Уровень', 'Level')}
+            <label>{tr('Сложность', 'Difficulty')}
               <select value={difficulty} onChange={event => {
                 changeReadyFilter();
-                setDifficulty(event.target.value as PracticeDifficulty | '');
+                setDifficulty(event.target.value as CatalogDifficulty | '');
               }}>
                 <option value="">{tr('Любой уровень', 'Any level')}</option>
-                {difficulties.map(level => <option key={level} value={level}>{difficultyLabel(level)}</option>)}
+                {catalogDifficultyLevels.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </select>
-            </label>}
+            </label>
           </CatalogToolbar>
         )}
         <div className="lesson-library__listing" ref={listingPane}>
@@ -512,34 +507,45 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
           {previewError && <p className="lesson-library__notice" role="alert">{previewError}</p>}
           {cards.length > 0 ? (
             <ul className="lesson-library__cards" aria-label={builtIn ? tr('Готовые задачи', 'Ready-to-use problems') : tr('Мои задачи на устройстве', 'My lessons on this device')}>
-              {cards.map(({ id, title, detail, lesson, topic }) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    aria-label={title}
-                    aria-describedby={builtIn ? titleId + '-' + id : undefined}
-                    aria-pressed={indexedPreview?.id === id}
-                    onClick={(event) => {
-                      clearFileRead();
-                      lastCard.current = event.currentTarget;
-                      setOpenError(undefined);
-                      if (lesson) {
-                        inspectReadyLesson(lesson);
-                      } else {
-                        previewSaved(id);
-                      }
-                    }}
-                  >
-                    <span className="lesson-library__card-title">{title}</span>
-                    <span className="lesson-library__card-detail" id={builtIn ? titleId + '-' + id : undefined}>
-                      {detail}{topic && <span>{topic}</span>}
-                    </span>
-                    <span className="lesson-library__card-action">
-                      {builtIn && tr('Условие ', 'Problem ')}<span aria-hidden="true">→</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {cards.map(({ id, title, detail, lesson, level, condition, question, topicLabel }) => {
+                const metadataId = titleId + '-' + id;
+                const summaryId = metadataId + '-summary';
+                const topicId = metadataId + '-topic';
+                const description = [metadataId, topicLabel && topicId, !preview && (condition || question) && summaryId]
+                  .filter(Boolean).join(' ');
+                return <li key={id}>
+                    <button
+                      type="button"
+                      aria-label={title}
+                      aria-describedby={builtIn ? description : undefined}
+                      aria-pressed={indexedPreview?.id === id}
+                      onClick={(event) => {
+                        clearFileRead();
+                        lastCard.current = event.currentTarget;
+                        setOpenError(undefined);
+                        if (lesson) {
+                          inspectReadyLesson(lesson);
+                        } else {
+                          previewSaved(id);
+                        }
+                      }}
+                    >
+                      <span className="lesson-library__card-title">{title}</span>
+                      <span className="lesson-library__card-detail" id={builtIn ? metadataId : undefined}>
+                        {level && <ReadyTaskLevel level={level} />}
+                        <span className="lesson-library__card-setting">{detail}</span>
+                      </span>
+                      {(condition || question) && <span className="lesson-library__card-summary" id={summaryId}>
+                        {condition && <span className="lesson-library__card-condition">{condition}</span>}
+                        {question && <span className="lesson-library__card-question">{question}</span>}
+                      </span>}
+                      {topicLabel && <span className="lesson-library__card-topic" id={topicId}>{topicLabel}</span>}
+                      <span className="lesson-library__card-action">
+                        {builtIn && <span>{tr('Условие ', 'Full problem ')}</span>}<span aria-hidden="true">→</span>
+                      </span>
+                    </button>
+                  </li>;
+              })}
             </ul>
           ) : collection === 'saved' && !listing.error && !listing.unreadable && (
             <div className="lesson-library__empty-device">
