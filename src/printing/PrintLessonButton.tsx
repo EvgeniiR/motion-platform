@@ -27,9 +27,10 @@ export function PrintLessonButton({ subject, compact = false }: { subject: State
   }
 
   return <>
-    <button type="button" className={compact ? 'wb-icon' : 'wb-secondary'} onClick={print}
-      aria-label={compact ? label : undefined} title={compact ? label : undefined}>
-      {compact ? <Icon name="print"/> : label}
+    <button type="button" className={`source-print-trigger ${compact ? 'wb-icon' : 'wb-secondary'}`}
+      onClick={print} aria-label={label} title={label}>
+      <Icon name="print"/>
+      {!compact && <span>{label}</span>}
     </button>
     {sheet && createPortal(<article className="source-lesson-print">
       <h1>{sheet.lesson.title}</h1>

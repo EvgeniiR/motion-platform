@@ -107,3 +107,26 @@ test('a ready direct link prints its generated condition and exact graph before 
   await expect(preview).toBeVisible()
   expect(await page.evaluate(key => localStorage.getItem(key), DRAFT_STORAGE_KEY)).toBeNull()
 })
+
+test.describe('direct handout at classroom and phone sizes', () => {
+  test.use({ hasTouch: true })
+
+  test('the question and the graph axes are visible above the actions', async ({ page }) => {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 390, height: 740 },
+      { width: 1280, height: 720 },
+      { width: 1440, height: 900 },
+    ]) {
+      await test.step(`${viewport.width}×${viewport.height}`, async () => {
+        await page.setViewportSize(viewport)
+        await page.goto('/motion/?lesson=road-graph-cyclist')
+        const preview = page.getByRole('dialog', { name: 'Предпросмотр урока' })
+        await expect(preview.locator('.lesson-handout__statement')).toBeInViewport({ ratio: 1 })
+        await expect(preview.getByRole('img', { name: /Велосипедист/ })).toBeInViewport({ ratio: 1 })
+        await expect(printButton(preview)).toBeInViewport({ ratio: 1 })
+        await expect(preview.getByRole('button', { name: 'Открыть урок', exact: true })).toBeInViewport({ ratio: 1 })
+      })
+    }
+  })
+})

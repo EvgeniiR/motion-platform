@@ -108,17 +108,26 @@
   min-height: max(44px, var(--display-control-size));
 }
 
+@media (max-width: 520px), (max-height: 840px) {
+  .lesson-handout { max-height: min(860px, calc(100dvh - 12px)); }
+  .lesson-handout__brand, .lesson-handout__footer { padding-block: 8px; }
+  .lesson-handout__reading { padding-block: 12px; }
+  .lesson-handout__source { margin-block-end: 6px; }
+  .lesson-handout__statement { margin-block-start: 12px; line-height: 1.45; }
+  .lesson-handout .gm-given { margin-block: .65rem; padding: .5rem; }
+  .lesson-handout .gm-plot svg { max-height: calc(14rem * var(--display-label-scale)); }
+}
+
 @media (max-width: 520px) {
   .lesson-handout {
     width: calc(100% - 20px);
-    max-height: calc(100dvh - 20px);
     border-radius: 16px;
   }
 
   .lesson-handout__brand {
     flex-wrap: wrap;
     gap: 5px 12px;
-    padding-block: 12px;
+    padding-block: 6px;
   }
 
   .lesson-handout__brand svg {
@@ -126,10 +135,22 @@
     height: 30px;
   }
 
+  .lesson-handout__reading { padding: 10px 14px; }
+  .lesson-handout .gm-given { margin-block: .5rem; }
+  .lesson-handout .gm-plot svg { max-height: calc(11rem * var(--display-label-scale)); }
+
   .lesson-handout__actions > button {
     flex: 1 0 auto;
     max-width: 100%;
     padding-inline: 9px;
     overflow-wrap: anywhere;
   }
+
+  .lesson-handout__actions > .source-print-trigger {
+    flex: 0 0 auto;
+    width: max(44px, var(--display-control-size));
+    padding-inline: 0;
+  }
+  .lesson-handout__actions > .source-print-trigger.wb-secondary > svg { display: block; }
+  .lesson-handout__actions > .source-print-trigger > span { display: none; }
 }
