@@ -1,0 +1,88 @@
+import { displayDocument, documentForIndependentCopy } from '../content/builtinLocale'
+import { catalog } from '../content/catalog'
+import type { LinkedStatement, StatementSource } from '../content/statementBindings'
+import { builtinDocument } from '../content/taskbookMetadata'
+import { parameterIds } from '../domain/model'
+import { withAppLocale, type AppLocale } from '../i18n/locale'
+import { isOriginalBuiltinCondition } from '../library/builtinLinks'
+import { sameLessonDocument, type LessonDocument } from '../library/storage'
+import { variantInputs, varyLesson } from './sources'
+
+export const catalogStatementLocales = ['ru', 'en'] as const
+
+export function isCatalogVariantStatement(doc: StatementSource): boolean {
+  return doc.statement !== undefined && (isOriginalBuiltinCondition(doc, catalog) || isDetachedCatalogVariantCondition(doc))
+}
+
+/** The rest of the model, including incidental quantities used for playback,
+ * stays fixed when adapting an editorial catalogue statement. */
+export function catalogWordingInputs(doc: StatementSource) {
+  const bindings = catalogStatementLocales.map(locale => withAppLocale(locale, () => {
+    const references = displayDocument(doc).statement?.nodes.flatMap(node =>
+      node.kind === 'reference' ? [node.reference] : []) ?? []
+    const ids = new Set<string>()
+    for (const reference of references) {
+      if (reference.kind === 'parameter' && reference.field === 'value') ids.add('parameter:' + reference.paramId)
+      if (reference.kind === 'workComparisonFact') ids.add('work:' + reference.factId + ':value')
+      if (reference.kind === 'question' && doc.lesson.question.kind === 'separation') {
+        const minutes = doc.lesson.question.minutes
+        if (typeof minutes === 'string') ids.add('question:minutes')
+        else for (const id of parameterIds(minutes)) ids.add('parameter:' + id)
+      }
+    }
+    return ids
+  }))
+  return variantInputs(doc.lesson).filter(input => bindings.every(ids => ids.has(input.id)))
+}
+
+type CatalogCopy = {original:LessonDocument; locale:AppLocale}
+let copyTemplates: Map<string,CatalogCopy[]> | undefined
+
+function signature(statement: LinkedStatement) {
+  // Catalogue templates preserve the wording and order of every paragraph.
+  // Narrow the search by those literals before matching the full model.
+  return JSON.stringify(statement.nodes.flatMap(node => node.kind === 'text' ? [node.text] : []))
+}
+
+function sourceCopies(statement: LinkedStatement) {
+  if (!copyTemplates) {
+    copyTemplates = new Map()
+    for (const lesson of catalog) {
+      const original = builtinDocument(lesson)
+      if (!original.statement) continue
+      for (const locale of catalogStatementLocales) {
+        const localized = withAppLocale(locale, () => displayDocument(original))
+        const key = signature(localized.statement!)
+        const matches = copyTemplates.get(key) ?? []
+        matches.push({original,locale})
+        copyTemplates.set(key,matches)
+      }
+    }
+  }
+  return copyTemplates.get(signature(statement)) ?? []
+}
+
+/** An opened variant can reproduce its catalogue model and wording from its
+ * visible substitutions. The detached ID alone never verifies a condition. */
+export function isDetachedCatalogVariantCondition(doc: StatementSource): boolean {
+  if (!doc.statement || doc.statementOverride !== undefined || !/^variant-[0-9]+(?:-[0-9]+){3}$/u.test(doc.lesson.id)) return false
+  const copies = sourceCopies(doc.statement)
+  if (!copies.length) return false
+  const current = new Map(variantInputs(doc.lesson).map(input => [input.id,input.value]))
+  return copies.some(({original,locale}) => {
+    const values = Object.fromEntries(catalogWordingInputs(original).flatMap(({id,value}) => {
+      const changed = current.get(id)
+      return changed === undefined || changed === value ? [] : [[id,changed]]
+    }))
+    if (!Object.keys(values).length) return false
+    try {
+      const lesson = varyLesson(original.lesson, values)
+      const expected = withAppLocale(locale, () => documentForIndependentCopy({...original,lesson}))
+      const candidate = {...expected, statement:doc.statement,
+        lesson:{...doc.lesson,id:expected.lesson.id,title:expected.lesson.title}}
+      return sameLessonDocument(candidate, expected)
+    } catch {
+      return false
+    }
+  })
+}

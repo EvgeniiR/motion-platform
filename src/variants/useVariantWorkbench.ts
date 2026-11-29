@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { Lesson } from '../domain/model'
 import type { LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
+import { isCatalogVariantStatement } from './catalogVariantStatement'
 import { runVariants, type CheckedVariant, type VariantProgress, type VariantRequest, type VariantResult } from './engine'
 import {
   defaultVariantSettings, excludedVariantValues, isSceneVariantBasis, newVariantSet, removeVariant, replaceVariant, restoreExcludedVariant,
@@ -53,6 +54,8 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
   const {lesson, statement, statementOverride} = doc
   const authoredBasis = useMemo(() => variantBasis({lesson,statement,statementOverride}), [lesson,statement,statementOverride])
   const sceneBasis = useMemo(() => variantBasis({lesson}, 'scene'), [lesson])
+  const usesCatalogWording = useMemo(() => isCatalogVariantStatement({lesson,statement,statementOverride}),
+    [lesson,statement,statementOverride])
   function matchesSource(set: ClassVariantSet) {
     return set.basis === (isSceneVariantBasis(set.basis) ? sceneBasis : authoredBasis)
   }
@@ -172,18 +175,27 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
     searchFresh(count ?? doc.classVariants?.count ?? defaultVariantSettings.count, !!(doc.classVariants || current), true)
   }
 
-  function checkSaved(set: ClassVariantSet) {
+  function checkSaved(set: ClassVariantSet, tryCatalogWording = true) {
     if (!matchesSource(set)) {
       setView({kind:'stale',message:staleSource()})
       return
     }
+    const savedByScene = isSceneVariantBasis(set.basis)
+    const updateWording = savedByScene && usesCatalogWording && tryCatalogWording
     execute({kind:'check',existing:set.variants}, {title:tr('Проверяем сохранённый набор', 'Checking the saved set')}, result => {
       if (result.status !== 'ok' || result.invalid.length || result.entries.length !== set.variants.length) {
-        setView({kind:'stale',message:invalidRows(result)})
-      } else {
-        show(ready(set, result.entries))
+        if (updateWording) checkSaved(set, false)
+        else setView({kind:'stale',message:invalidRows(result)})
+        return
       }
-    }, {fail:() => setView({kind:'check-error',message:checkFailed()}),byScene:isSceneVariantBasis(set.basis)})
+      const checked = updateWording ? {...set,basis:authoredBasis} : set
+      show(ready(checked, result.entries))
+      if (updateWording) {
+        save(checked)
+        setNotice(tr('Формулировки обновлены. Числа и настройки печати сохранены.',
+          'The wording was updated. Numbers and print settings were kept.'))
+      }
+    }, {fail:() => setView({kind:'check-error',message:checkFailed()}),byScene:savedByScene && !updateWording})
   }
 
   const initialize = useEffectEvent(() => {
@@ -202,7 +214,7 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
   function applyCount() {
     if (count === undefined) return
     if (!current) {
-      searchFresh(count, view.kind === 'stale')
+      searchFresh(count, view.kind === 'stale', sceneMode && !usesCatalogWording)
       return
     }
     if (count < current.set.count || count <= current.entries.length) {
@@ -294,7 +306,8 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
   }
 
   return {
-    view, current, countText, count, sceneMode, prepareScene, work, partial, notice, error, saveError, canUndo:!!undo,
+    view, current, countText, count, sceneMode, usesCatalogWording, prepareScene, work, partial, notice, error, saveError, canUndo:!!undo,
+    rebuildWithCatalogWording: () => searchFresh(count ?? current?.set.count ?? defaultVariantSettings.count, true, false),
     preserve, setCountText, applyCount, settlePartial, stop, undoChange, replace, remove, restoreExcluded,
     checkTeacher, addTeacher, changeSettings, open, print, recheck: () => doc.classVariants && checkSaved(doc.classVariants),
   }

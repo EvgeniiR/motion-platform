@@ -2,6 +2,7 @@ import { tr } from '../i18n/messages'
 import { displayLesson } from '../content/builtinLocale'
 import { catalog } from '../content/catalog'
 import { isOriginalBuiltinCondition } from '../library/builtinLinks'
+import { isDetachedCatalogVariantCondition } from '../variants/catalogVariantStatement'
 import { appLocale } from '../i18n/locale'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEventHandler } from 'react'
 import { isAccumulation, isCyclic, type Lesson, type Observation, type WorkRun } from '../domain/model'
@@ -97,7 +98,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const { lesson, statement, statementOverride } = doc
   const warnAboutAuthoredCondition = useMemo(() =>
     (statement !== undefined || statementOverride !== undefined) &&
-    !isOriginalBuiltinCondition({lesson, statement, statementOverride}, catalog),
+    !isOriginalBuiltinCondition({lesson, statement, statementOverride}, catalog) &&
+    !isDetachedCatalogVariantCondition({lesson, statement, statementOverride}),
   [lesson, statement, statementOverride])
   const visibleLesson = useMemo(() => displayLesson(lesson), [lesson])
   const [transportLayout, setTransportLayout] = useState<'phone'|'shortDesktop'|'regular'>('regular')
