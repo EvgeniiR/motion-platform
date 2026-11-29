@@ -89,9 +89,9 @@ export function finiteStockTargetAnswer(problem: Problem): Solution | undefined 
   if (target.cmp(0) < 0 || target.cmp(extent) > 0) {
     return {status:'unreachable', answer:tr('Заданное количество выходит за пределы заказа.', 'The target amount is outside the order size.'), steps:[{
       title:tr('Границы заказа', 'Order limits'),
-      body:tr('Выполненное количество лежит между 0 и {{0}} {{1}}. Цель {{2}} {{3}} за этими пределами.',
-        'The amount completed lies between 0 and {{0}} {{1}}. The target of {{2}} {{3}} lies outside those bounds.',
-        format(extent), unitName(unit, extent), format(target), unitName(unit, target)),
+      body:sentence(tr('Выполненное количество лежит между 0 и {{0}} {{1}}', 'The amount completed lies between 0 and {{0}} {{1}}',
+        format(extent), unitName(unit, extent))) + ' ' + tr('Цель {{0}} {{1}} за этими пределами.',
+        'The target of {{0}} {{1}} lies outside those bounds.', format(target), unitName(unit, target)),
     }]};
   }
   const initial = read(scene.initialStock ?? '0', unit).exact();
@@ -102,7 +102,8 @@ export function finiteStockTargetAnswer(problem: Problem): Solution | undefined 
     : tr('Выполнено {{0}}', 'Work completed: {{0}}', amount);
   return {status:'solved', answerKey:'0', answer:tr('0 {{0}} от начала', '0 {{0}} from the start', answerUnit), steps:[{
     title:tr('Проверяем начальное количество', 'Check the starting amount'),
-    body:tr('К началу уже выполнено {{0}}. Цель достигнута при t = 0.', 'At the start, {{0}} is already complete. The target is reached at t = 0.', amount),
+    body:sentence(tr('К началу уже выполнено {{0}}', 'The amount already completed at the start is {{0}}', amount)) + ' ' +
+      tr('Цель достигнута при t = 0.', 'The target is reached at t = 0.'),
     moment:{minutes:'0',caption},
   }]};
 }

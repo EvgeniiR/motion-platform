@@ -1,5 +1,5 @@
 import {speedProfileQuestion} from '../solver/speedProfile'
-import { statementWording, usesCurrentStatementWording, usesPreviousStatementWording } from './statementWording'
+import { statementWording, usesCurrentStatementWording, usesPreviousStatementWording, usesRevisedStatementWording } from './statementWording'
 import { catalogLandmarkLabel, catalogQuantityLabel, statementSubjectName } from './statementNames'
 import { displayLesson, displayTrialName } from './builtinLocale'
 import { appLocale, tr } from '../i18n/messages'
@@ -664,6 +664,12 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
               ),
               duration, amount(question.target, units.quantity))
         }
+        if (usesRevisedStatementWording() && scene.environment === 'work' && !scene.finiteWork && !scene.independentStocks &&
+            displayUnit(units.quantity, 'en') === 'item' && target && target.denominator !== 1n)
+          return localPhrase(
+            'Через сколько {{0}} от начала объём выполненной работы достигнет {{1}} в пересчёте на целые изделия?',
+            'How {{0}} after the start will the amount of work completed reach the equivalent of {{1}}?',
+            duration, amount(question.target, units.quantity))
         if (scene.environment === 'work' &&
             isWholeOrder(units.quantity, target, known(scene.extent, units.quantity))) {
           if (!previousWording && scene.actors.length === 3 && allStartTogether('worker') &&
