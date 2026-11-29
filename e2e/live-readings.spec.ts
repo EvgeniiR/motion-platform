@@ -93,3 +93,51 @@ test('explicit pace and exact step survive a duration edit and the teacher can r
   await controls.getByRole('button', {name:'Автошаг'}).click()
   await expect(step).toHaveValue('10')
 })
+
+test('the clock ruler distinguishes the 45–90-minute repeat from the frame, including clipped boundaries', async ({page}) => {
+  await page.goto('/motion/?lesson=clock-hands')
+  await page.getByRole('button', {name:'Открыть урок', exact:true}).click()
+  const controls = page.getByRole('region', {name:'Управление временем'})
+  const settings = controls.getByRole('button', {name:'Настройки времени'})
+  const ruler = controls.getByRole('slider', {name:'Шкала времени'})
+  const band = controls.locator('.mt-repeat-band')
+  await settings.click()
+  await expect(controls.getByText('Повтор выключен')).toBeVisible()
+  await controls.getByRole('textbox', {name:'Точное время, мин'}).fill('60')
+  await controls.getByRole('button', {name:'Перейти', exact:true}).click()
+  await controls.getByRole('textbox', {name:'Начало, мин'}).fill('45')
+  await controls.getByRole('textbox', {name:'Конец, мин'}).fill('90')
+  await controls.getByRole('button', {name:'Повторять интервал'}).click()
+  await settings.click()
+  await expect(ruler).toHaveAttribute('aria-valuetext', '60 мин')
+  await expect(ruler).toHaveAccessibleDescription('Повтор от 45 до 90 мин')
+  await expect(controls.getByText('Время кадра')).toBeVisible()
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height:900})
+    const bandBox = (await band.boundingBox())!
+    const rulerBox = (await ruler.boundingBox())!
+    expect(Math.abs(bandBox.x - (rulerBox.x + rulerBox.width / 2))).toBeLessThan(2)
+    expect(Math.abs(bandBox.x + bandBox.width - (rulerBox.x + rulerBox.width - 8))).toBeLessThan(2)
+    expect(bandBox.y + bandBox.height).toBeLessThan(rulerBox.y + rulerBox.height / 2 - 8)
+    if (process.env.MOTION_QA_DIR) await controls.screenshot({path:process.env.MOTION_QA_DIR + '/clock-repeat-' + width + '.png'})
+  }
+  // The band occupies the range input's touch area. Its marks must pass the press through.
+  const box = (await ruler.boundingBox())!
+  await ruler.click({position:{x:box.width * .75, y:7}})
+  await expect(ruler).not.toHaveAttribute('aria-valuetext', '60 мин')
+  await settings.click()
+  await controls.getByRole('combobox', {name:'Масштаб'}).selectOption('8')
+  await expect(band).toHaveAttribute('data-start', 'clipped')
+  await expect(band).toHaveAttribute('data-end', 'clipped')
+  await ruler.press('Home')
+  await expect(band).toHaveCount(0)
+  await expect(ruler).toHaveAccessibleDescription('Повтор от 45 до 90 мин · правее шкалы')
+  await ruler.press('End')
+  await expect(band).toHaveAttribute('data-start', 'clipped')
+  await expect(band).toHaveAttribute('data-end', 'visible')
+  await controls.getByRole('button', {name:'Выключить повтор'}).click()
+  await expect(band).toHaveCount(0)
+  await expect(ruler).toHaveAccessibleDescription('')
+  await expect(controls.getByText('Повтор выключен')).toBeVisible()
+})

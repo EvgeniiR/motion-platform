@@ -326,6 +326,8 @@ publishes exact time and whether playback is running through the workspace's fra
 The initial pace and single step use a round decimal interval drawn from the lesson duration.
 Buttons and arrow keys on the ruler or graph share the selected step. Explicit pace and step
 choices survive a simulation recalculation. Exact event selection and scrubbing use model time.
+An active repeat is marked on a separate band aligned with the ruler, with exact endpoints
+in its caption. Zoom clips the band at the visible window and caps only true endpoints.
 The scene, graph cursor, and active measurements use that frame. During play the scene
 keeps stage rates and valve states visible, and a graph or table shows the selected series'
 live measurement. Fixed table rows and isolated givens stay at their own times. Pausing
