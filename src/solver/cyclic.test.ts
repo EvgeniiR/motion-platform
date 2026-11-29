@@ -31,7 +31,7 @@ describe('numbered instants on exact stage intervals', () => {
     time(problem, '720/11');
     const proof = solve(problem).steps.map(step => step.body).join(' ');
     expect(proof).toContain('В начале отсчёта угол между стрелками равен 90°');
-    expect(proof).toContain('«Минутная стрелка» поворачивается на 6°, а «Часовая стрелка» — на 0,5°');
+    expect(proof).toContain('Минутная стрелка за минуту поворачивается на 6°. Часовая стрелка за то же время — на 0,5°');
     expect(proof).toContain('5,5°/мин');
     expect(proof).toContain('До следующего прямого угла требуется относительный поворот на 180°');
     expect(proof).toContain('180 + 180 = 360°');

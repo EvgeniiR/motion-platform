@@ -70,9 +70,9 @@ export function premises(problem: Problem): Premises {
       const end = previous.add(duration);
       return { id, stage, delay: end.sub(now), reason: {
         title: tr('Длительность предыдущего этапа', 'Duration of the previous stage'),
-        body: tr('Участник «{{0}}» начнёт следующий этап через {{1}} мин после предыдущего. От начала отсчёта пройдёт {{2}} + {{1}} = {{3}} мин.',
-          '{{0}} starts the next stage {{1}} min after the previous stage began. The time since the start is {{2}} + {{1}} = {{3}} min.',
-          actorProseName(motion.actor, 'start'), format(duration), format(previous), format(end)),
+        body: tr('Предыдущий этап длится {{0}} мин. От начала отсчёта пройдёт {{1}} + {{0}} = {{2}} мин.',
+          'The previous stage lasts {{0}} min. The time since the start is {{1}} + {{0}} = {{2}} min.',
+          format(duration), format(previous), format(end)),
       } };
     }
     if (trigger.kind === 'time') {
@@ -85,14 +85,17 @@ export function premises(problem: Problem): Premises {
     if (!source) throw new Contradiction(tr('Условие начала этапа ссылается на отсутствующего участника.', 'The stage starts in response to a participant missing from the problem.'));
     let gap: Rational;
     let speed: Rational;
-    let destination: string;
+    let description: string;
+    let title: string;
     if (trigger.kind === 'distance') {
       if (source.distance === undefined) throw new Unproved(tr('Момент достижения заданного пути зависит от неизвестной скорости.', 'The time needed to cover the given distance depends on an unknown speed.'));
       const target = read(trigger.distance, units.quantity).exact();
       if (target.cmp(0) < 0) throw new Contradiction(tr('Пройденный путь не может быть отрицательным.', 'Distance travelled cannot be negative.'));
       gap = target.sub(source.distance);
       if (gap.cmp(0) < 0) throw new Contradiction(tr('К началу этапа участник уже прошёл больше указанного пути.', 'By the start of this stage, the participant has already travelled farther than the given distance.'));
-      destination = tr('заданного пути', 'the specified total distance');
+      title = tr('Когда пройден заданный путь', 'Time to cover the given distance');
+      description = tr('{{0}} пройдёт ещё {{1}} {{2}}.', '{{0}} has {{1}} {{2}} left to travel.',
+        actorProseName(source.actor, 'start'), format(gap), unit);
       if (gap.cmp(0) === 0) return { id, stage, delay: q(0) };
       speed = source.rate.exact().abs();
     } else {
@@ -104,18 +107,19 @@ export function premises(problem: Problem): Premises {
       if (gap.cmp(0) === 0) return { id, stage, delay: q(0) };
       speed = source.rate.exact();
       if (cyclic && speed.cmp(0) < 0) gap = gap.sub(extent);
-      destination = tr('отметки {{0}}', 'landmark {{0}}', mark.label);
+      title = tr('Время до отметки «{{1}}»', 'When {{0}} reaches {{1}}', actorProseName(source.actor), mark.label);
+      description = tr('{{3}} пройдёт {{1}} {{2}} до отметки «{{0}}».', '{{3}} travels {{1}} {{2}} to reach {{0}}.',
+        mark.label, format(gap.abs()), unit, actorProseName(source.actor, 'start'));
     }
     if (speed.cmp(0) === 0) return;
     const delay = gap.div(speed).mul(period);
     if (delay.cmp(0) < 0) return;
     const calculation = divisionText(gap.abs(), speed.abs()) + (period.cmp(1) === 0 ? '' : ' × 60');
     const reason = {
-      title: tr('Начало этапа', 'Start of the stage'),
-      moment: {minutes: now.add(delay).toString(), caption: tr('Начало этапа · {{0}}', 'Start of the stage · {{0}}', motion.actor.name), ...(trigger.kind === 'reaches' && {markId: trigger.markId})},
-      body: tr('{{0}} пройдёт {{1}} {{2}} до {{3}} за {{4}} = {{5}} мин.',
-        '{{0}} travels {{1}} {{2}} to reach {{3}}. This takes {{4}} = {{5}} min.',
-        actorProseName(source.actor, 'start'), format(gap.abs()), unit, destination, calculation, format(delay))
+      title,
+      moment: {minutes: now.add(delay).toString(), caption: title, ...(trigger.kind === 'reaches' && {markId: trigger.markId})},
+      body: description + tr(' При скорости {{0}} {{1}} на это уйдёт {{2}} = {{3}} мин.',
+        ' At {{0}} {{1}}, this takes {{2}} = {{3}} min.', format(speed.abs()), unitName(units.rate), calculation, format(delay))
         + (now.cmp(0) === 0 ? '' : tr(' От начала отсчёта {{0}} + {{1}} = {{2}} мин.',
           ' The time since the start is {{0}} + {{1}} = {{2}} min.', format(now), format(delay), format(now.add(delay)))),
     };
@@ -153,7 +157,7 @@ export function premises(problem: Problem): Premises {
           && !rate.terms.size && rate.constant.cmp(0) !== 0;
         reason.body += startsMoving
           ? tr(' {{0}} начинает движение в этот момент.', ' {{0}} starts moving at this time.', actorProseName(motion.actor, 'start'))
-          : tr(' {{0}} переходит к следующему этапу.', ' {{0}} starts the next stage.', actorProseName(motion.actor, 'start'));
+          : tr(' {{0}} начинает следующий этап.', ' {{0}} starts the next stage.', actorProseName(motion.actor, 'start'));
       }
       starts.set(stage.id, { time: now, reason });
     }

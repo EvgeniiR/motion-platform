@@ -54,10 +54,10 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
   const origin = mark.terms.size ? 'entry' : 'scene'
   const rows: TrainEvidence['rows'] = []
   const steps: Step[] = [{
-    title: tr('Каким концом поезд входит', 'Identify the leading end'), moment:entryMoment,
-    body: tr('{{0}} достигает отметки «{{1}}» в {{2}} мин. Прохождение заканчивается, когда другой конец достигает {{3}}',
-      '{{0}} reaches landmark {{1}} at {{2}} min. The train has fully passed when its other end reaches {{3}}',
-      (direction === 1 ? tr('Поезд идёт вправо. Правый конец', 'The train moves to the right. Its right end') : tr('Поезд идёт влево. Левый конец', 'The train moves to the left. Its left end')), entryName, format(entry), (oneMark ? tr('той же отметки.', 'the same landmark.') : tr('отметки «{{0}}».', 'landmark {{0}}.', exitName))),
+    title: tr('Начало отсчёта времени прохождения', 'When to start timing'), moment:entryMoment,
+    body: tr('{{0}} достигает отметки «{{1}}» при t = {{2}} мин. Отсчёт закончится, когда хвост поезда достигнет {{3}}',
+      '{{0}} reaches “{{1}}” at {{2}} min. The train has fully passed when its other end reaches {{3}}',
+      (direction === 1 ? tr('Поезд идёт вправо. Правый конец', 'The train moves to the right. Its right end') : tr('Поезд идёт влево. Левый конец', 'The train moves to the left. Its left end')), entryName, format(entry), (oneMark ? tr('той же отметки.', 'the same landmark.') : tr('отметки «{{0}}».', '“{{0}}”.', exitName))),
 
   }, {
     title: tr('От входа до полного выхода', 'From entry to complete exit'),
@@ -98,15 +98,15 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
         : format(rate.abs()) + ' ' + perMinute
       steps.push({
         title: rate.cmp(0) === direction ? (oneMark ? tr('Движение мимо отметки', 'Passing the landmark') : tr('Движение к выходу', 'Moving towards the exit')) : tr('Движение обратно', 'Moving back'),
-        body: tr('От {{0}} мин: путь {{1}} {{2}}, скорость {{3}}. Время на этом участке {{1}} ÷ {{4}} = {{5}} мин.',
+        body: tr('С момента t = {{0}} мин поезд проходит {{1}} {{2}} со скоростью {{3}}. Время на этом участке {{1}} ÷ {{4}} = {{5}} мин.',
           'From {{0}} min, the train covers {{1}} {{2}} at {{3}}. This leg takes {{1}} ÷ {{4}} = {{5}} min.',
           format(from), format(dx.abs()), unit, speed, format(rate.abs()), format(dt)),
       })
     }
     if (to.cmp(exit) === 0) row(exit, right.add(dx), 'exit')
   }
-  steps.push({title:tr('Время прохождения', 'Passage time'), moment:exitMoment, body:tr('Последний конец достигает отметки «{{0}}» в {{1}} мин. Вычитаем момент входа: {{1}} − {{2}} = {{3}} мин = {{4}} с.',
-    'The trailing end reaches landmark {{0}} at {{1}} min. Subtract the entry time to find the passage time, {{1}} − {{2}} = {{3}} min = {{4}} s.',
+  steps.push({title:tr('Время прохождения', 'Passage time'), moment:exitMoment, body:tr('Хвост поезда достигает отметки «{{0}}» при t = {{1}} мин. Время прохождения равно {{1}} − {{2}} = {{3}} мин = {{4}} с.',
+    'The rear of the train reaches “{{0}}” at {{1}} min. Subtract the entry time to get {{1}} − {{2}} = {{3}} min = {{4}} s.',
     exitName, format(exit), format(entry), format(elapsed), format(seconds))})
   return {status:'solved', answerKey:elapsed.toString(), answer, steps, moment:exitMoment, evidence: {
     kind:'trainPassage', unit, origin, direction, entry:entry.toString(), exit:exit.toString(), elapsed:elapsed.toString(), entryMoment, exitMoment, rows,

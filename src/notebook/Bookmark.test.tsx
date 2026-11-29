@@ -20,7 +20,7 @@ it('resolves a renamed, renumbered stage independently of its event time and use
   }
   const moved = render()
   expect(moved).toContain('<p class="notebook-hint">Ольга · этап 4</p>')
-  expect(moved).toContain('Начало этапа теперь на 25 мин')
+  expect(moved).toContain('Теперь этап начинается при t = 25 мин')
   expect(moved).toContain('value="20"')
   rider.stages.pop()
   const missing = render()

@@ -57,6 +57,10 @@ describe('exact unit projection', () => {
     expect(displayUnit(sceneUnits({unit: 'km', period: 'hour'}).rate)).toBe('км/ч')
     expect(displayUnit('м³/сут', 'en')).toBe('m³/d')
     expect(displayUnit('Набор A/h')).toBe('Набор A/ч')
+    expect(displayQuantityUnit('job', q(0))).toBe('ед. работы')
+    expect(displayQuantityUnit('работы', q(1))).toBe('ед. работы')
+    expect(displayQuantityUnit('job', q('1/2'))).toBe('работы')
+    expect(displayQuantityUnit('ед. работы/ч', q('1/3'))).toBe('работы/ч')
     withAppLocale('en', () => {
       expect(displayUnit('Набор A/ч')).toBe('Набор A/h')
       expect(displayUnit('чел.·ч')).toBe('person·h')

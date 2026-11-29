@@ -76,7 +76,7 @@ function ReadingStep({ step, number, guided, lesson, onSeek, onOpenObservation, 
         {tr('К моменту {{0}} мин', 'Go to {{0}} min', step.at)}{step.workRun && ' · ' + workRunLabel(displayLesson(lesson), step.workRun)}
       </button>}
       {guided && step.at === undefined && !step.observation &&
-        <small className="notebook-reading-frame-status">{tr('Кадр для этого шага не задан.', 'This step has no scene bookmark.')}</small>}
+        <small className="notebook-reading-frame-status">{tr('Для этого шага не выбрано время на шкале.', 'This step has no scene bookmark.')}</small>}
     </div>
   </li>;
 }

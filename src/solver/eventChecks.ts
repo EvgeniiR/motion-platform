@@ -16,6 +16,8 @@ function cue(lesson: Lesson, actor: Actor, stage: Stage, minutes: string) {
   }
   if (lesson.scene.environment === 'tank' && lesson.scene.independentStocks && stage === actor.stages.at(-1))
     return {minutes, caption:tr('{{0}} · ёмкость наполнена', '{{0}} · tank full', actor.name)}
+  if (actor.stages[actor.stages.indexOf(stage) - 1]?.docked && !stage.docked)
+    return {minutes, caption:tr('Конец стоянки · {{0}}', 'End of the stop · {{0}}', actor.name)}
   return {minutes, caption:tr('{{0}} начинает этап {{1}}', '{{0}} starts stage {{1}}', actorProseName(actor, 'start'), actor.stages.indexOf(stage) + 1)}
 }
 
@@ -82,7 +84,7 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
           if (speed.cmp(0) === 0) continue
           const periods = elapsed.div(minutesPerPeriod(lesson.scene.period))
           const distance = speed.mul(periods)
-          body = tr('Скорость относительно берега по модулю равна {{0}} {{1}}. Делим путь на скорость: {{2}} ÷ {{0}} = {{3}}',
+          body = tr('Скорость относительно берега равна {{0}} {{1}}. Делим путь на скорость: {{2}} ÷ {{0}} = {{3}}',
             'The speed relative to the bank is {{0}} {{1}}. Divide distance by speed to find the time, {{2}} ÷ {{0}} = {{3}}',
             format(speed), unitName(units.rate), format(distance), format(periods))
             + (lesson.scene.period === 'hour' ? tr(' ч, или {{0}} мин.', ' h, or {{0}} min.', format(elapsed)) : tr(' мин.', ' min.'))
@@ -95,16 +97,15 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
     let body: string
     if (fact.kind === 'elapsed') {
       const from = simulation.observedFrames!.get(fact.fromStageId)!
-      const context = lesson.scene.independentStocks && lesson.scene.environment === 'tank' ? tr('При наполнении ёмкостей', 'As the tanks fill,') : tr('По движению участников', 'As the participants move,')
-      body = tr('{{0}} два события наступают на {{1}}-й и {{2}}-й минутах. Разность {{2}} − {{1}} = {{3}} мин.',
-        '{{0}} the two events occur at {{1}} min and {{2}} min. The elapsed time is {{2}} − {{1}} = {{3}} min.',
-        context, format(from.time), format(at.time), format(actual))
+      body = tr('Первое событие происходит при t = {{0}} мин, второе — при t = {{1}} мин. Между ними проходит {{1}} − {{0}} = {{2}} мин.',
+        'The first event occurs at t = {{0}} min and the second at t = {{1}} min. The time between them is {{1}} − {{0}} = {{2}} min.',
+        format(from.time), format(at.time), format(actual))
     } else {
       const observed = lesson.scene.actors.find(a => a.id === fact.actorId)!
-      body = tr('По движению участников событие наступает на {{0}}-й минуте. К этому моменту «{{1}}» проходит {{2}} {{3}}.',
+      body = tr('Событие происходит при t = {{0}} мин. Путь к этому моменту ({{1}}) равен {{2}} {{3}}.',
         'The event occurs at {{0}} min. By then {{1}} has travelled {{2}} {{3}}.', format(at.time), actorProseName(observed), format(actual), unitName(unit))
     }
-    steps.push({title:tr('Проверяем измерение по этапам', 'Check the measurement against the stages'), body, moment:cue(lesson, actor, actor.stages[end], at.time.toString())})
+    steps.push({title:tr('Сверяем результат с измерением', 'Check the result against the measurement'), body, moment:cue(lesson, actor, actor.stages[end], at.time.toString())})
   }
   return steps
 }

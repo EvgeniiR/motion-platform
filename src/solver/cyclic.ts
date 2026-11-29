@@ -98,13 +98,14 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     const excluded = start.cmp(after) === 0 && shorter.cmp(separation) === 0
       ? tr(' Этот момент не входит в счёт, потому что в вопросе сказано «после».',
         ' This instant is excluded because the question says “after”.') : '';
-    const initialCaption = tr('Начальное положение на этапе', 'Position at the start of the stage');
+    const initialCaption = clock ? tr('Угол в начале промежутка', 'Angle at the start of the interval')
+      : tr('Расстояние по дуге в начале промежутка', 'Arc distance at the start of the interval');
     steps.push({ title: initialCaption, moment:{minutes:start.toString(), caption:initialCaption}, body: moment + ' ' + configuration + '.' + excluded });
     const firstRate = label(first.rate.times(scale), problem);
     const secondRate = label(second.rate.times(scale), problem);
     const verb = hands ? tr('поворачивается', 'turns') : tr('смещается', 'moves');
     steps.push({ title: hands ? tr('Скорость относительного поворота', 'Relative angular velocity') : tr('Относительная скорость', 'Relative velocity'),
-      body: tr('За {{0}} «{{1}}» {{2}} на {{3}}{{4}}, а «{{5}}» — на {{6}}{{4}}. Разность скоростей равна {{7}} = {{8}}{{9}}.',
+      body: tr('{{1}} за {{0}} {{2}} на {{3}}{{4}}. {{5}} за то же время — на {{6}}{{4}}. Разность скоростей равна {{7}} = {{8}}{{9}}.',
         'In one {{0}}, {{1}} {{2}} {{3}}{{4}} and {{5}} {{2}} {{6}}{{4}}. Their relative velocity is {{7}} = {{8}}{{9}}.',
         (perHour ? tr('час', 'hour') : tr('минуту', 'minute')), actorProseName(second.actor), verb, secondRate, unit, actorProseName(first.actor), firstRate, differenceText(second.rate.times(scale), first.rate.times(scale), problem), magnitude(speed), rateUnit) });
     if (speed.cmp(0) === 0) {
@@ -148,13 +149,15 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
         const repeats = remaining - 1n;
         const additional = (repeats === 1n ? '' : repeats + '·') + magnitude(recurrence);
         const repetition = quarter
-          ? tr(' Два таких положения лежат на противоположных концах диаметра, поэтому между ними пол-оборота',
-            ' The two positions are diametrically opposite, so they are half a turn apart')
-          : tr(' Для повторения того же положения нужно пройти ещё полный относительный оборот',
+          ? (hands ? tr(' Следующий прямой угол получится, когда одна стрелка повернётся относительно другой ещё на пол-оборота',
+            ' The hands form the next right angle after a further half turn of one hand relative to the other')
+            : tr(' Два подходящих положения разделяет пол-оборота относительно другого участника',
+              ' The two matching positions are half a turn apart relative to the other participant'))
+          : tr(' Такое взаимное положение повторяется через один полный относительный оборот',
             ' The same configuration repeats after a full relative turn');
         reasoning += tr('{{0}} ({{1}}). {{2}}. Получаем {{3}} + {{4}} = {{5}}.',
           '{{0}} ({{1}}). {{2}}. The total is {{3}} + {{4}} = {{5}}.',
-          repetition, measure(recurrence), (repeats === 1n ? tr('Прибавляем ещё один такой промежуток', 'Add one more such interval') : tr('Число дополнительных промежутков — {{0}}', 'The number of additional intervals is {{0}}', repeats.toString())), magnitude(offsets[0]), additional, measure(distance));
+          repetition, measure(recurrence), (repeats === 1n ? tr('Прибавляем ещё один такой промежуток', 'Add one more such interval') : tr('Число добавочных промежутков равно {{0}}', 'The number of additional intervals is {{0}}', repeats.toString())), magnitude(offsets[0]), additional, measure(distance));
       }
     } else {
       reasoning = tr('Дуги {{0}} по обе стороны от первого участника соответствуют двум положениям за оборот. Для них смещения по направлению относительного движения равны {{1}}.',

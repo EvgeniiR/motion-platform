@@ -71,7 +71,7 @@ function rangeFailure(error: unknown) {
 }
 
 const inconsistent = (): SceneResolution => ({kind:'inconsistent', reason:tr('Заданные условия противоречат друг другу.', 'The givens contradict one another.')})
-const unresolved = (): SceneResolution => ({kind:'unsupported', reason:tr('По этим условиям пока не удалось доказать, как именно движутся участники.', 'The solver could not determine the motion from these givens.')})
+const unresolved = (): SceneResolution => ({kind:'unsupported', reason:tr('Построить модель по условию пока не удалось.', 'The solver could not determine the model from these givens.')})
 
 interface SceneResolutionOptions {
   comparisonWindow?: ComparisonWindow

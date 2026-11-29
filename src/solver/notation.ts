@@ -1,4 +1,5 @@
 import { tr } from '../i18n/messages'
+import { displayUnit } from '../domain/units';
 import type { Parameter, Scalar } from '../domain/model';
 import { q, type Rational } from '../domain/rational';
 import { format, number, type Linear, type Problem, rawParameter, unitName } from './facts';
@@ -8,6 +9,16 @@ type Operation = Extract<Scalar, {op: string}>['op'];
 type Text = { value: string; precedence: number; numeric?: boolean; symbolic?: boolean };
 const precedence = { add: 1, sub: 1, mul: 2, div: 2 };
 const signs = { add: ' + ', sub: ' − ', mul: '·', div: '/' };
+
+export function rateUnitInProse(unit: string, rate: Rational): string {
+  const label = unitName(unit, rate);
+  if (rate.denominator !== 1n) {
+    const recognized = displayUnit(unit, 'en');
+    if (recognized === 'job/min') return tr('работы в минуту', label);
+    if (recognized === 'job/h') return tr('работы в час', label);
+  }
+  return label;
+}
 
 export function symbolFor(parameter: Quantity): string {
   const name = parameter.label.trim();
@@ -53,8 +64,8 @@ function linearText(value: Linear, problem: Problem, target?: string): Text {
   return join(value.constant.cmp(0) < 0 ? 'sub' : 'add', result, numeral(value.constant.abs()));
 }
 
-export function signedValue(value: Linear, problem: Problem): string {
-  return linearText(value, problem).value;
+export function signedValue(value: Linear, problem: Problem, target?: string): string {
+  return linearText(value, problem, target).value;
 }
 
 export function differenceText(left: Linear, right: Linear, problem: Problem): string {

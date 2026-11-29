@@ -74,7 +74,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
     return {left:arithmetic('sub',elapsed(fact.toStageId),elapsed(fact.fromStageId)),
       right:normalizeScalar(fact.minutes,problem.parameters,'min'),towardMark:[],
       method:{title:tr('Сравниваем время двух наполнений', 'Compare the two filling times'),
-        body:tr('Время до закрытия трубы равно объёму её ёмкости, делённому на расход. Из времени конечного события вычитаем время начального.', 'Each pipe closes when its tank is full. Divide the tank capacity by the flow rate to find the filling time. Subtract the time of the first event from the time of the second.')}}
+        body:tr('Для каждой трубы делим объём ёмкости на расход воды. Вычитаем время первого события из времени второго.', 'Each pipe closes when its tank is full. Divide the tank capacity by the flow rate to find the filling time. Subtract the time of the first event from the time of the second.')}}
   }
   if (!isLinearRoute(scene.environment)) throw new Unproved(tr('Вывод неизвестных по этапам поддерживается для прямого маршрута.', 'This method uses stage times to find unknowns on a straight route.'))
   const units = sceneUnits(scene)
@@ -130,7 +130,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       const trigger = stage.start
       if (trigger.kind === 'time' && !previous) {
         t = time(trigger.minutes)
-        if (t !== '0' && !since) reasons.add(tr('Участник «{{0}}» отправляется через {{1}} {{2}} от начала отсчёта.',
+        if (t !== '0' && !since) reasons.add(tr('{{0}} отправляется через {{1}} {{2}} от начала отсчёта.',
           '{{0}} sets off {{1}} {{2}} after time zero.', actorProseName(actor, 'start'), quantityText(t), periodUnit))
       } else if (trigger.kind === 'afterPrevious' && previous && shore(actor, previous) === '0') {
         const wait = time(trigger.minutes)
@@ -154,8 +154,8 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
           if (rate === '0' && typeof gap !== 'string')
             throw new Unproved(tr('При нулевой скорости нужно установить, совпадают ли отметки.', 'At zero speed, we need to know whether the landmarks coincide.'))
           if (rate === '0' || (typeof gap === 'string' && typeof rate === 'string' && q(gap).cmp(0) !== q(rate).cmp(0)))
-            throw new Contradiction(tr('{{0}} не достигнет отметки «{{1}}» с заданной скоростью относительно берега.',
-              '{{0}} cannot reach landmark {{1}} at the given velocity relative to the bank.', actorProseName(actor, 'start'), mark.label))
+            throw new Contradiction(tr('При заданной скорости {{0}} не достигнет отметки «{{1}}».',
+              'At the given velocity, {{0}} cannot reach {{1}}.', actorProseName(actor, 'start'), mark.label))
           let numerator = gap
           let denominator = rate
           if (typeof gap === 'string' && q(gap).cmp(0) < 0) {
@@ -165,7 +165,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
           if (typeof gap === 'string' && typeof denominator !== 'string') towardMark.push(denominator)
           const elapsed = arithmetic('div', numerator, denominator)
           t = arithmetic('add', t, elapsed)
-          if (!since || afterStart) reasons.add(tr('Участник «{{0}}» проходит участок до отметки «{{1}}» за {{2}} {{3}}.',
+          if (!since || afterStart) reasons.add(tr('{{0}} достигает отметки «{{1}}» за {{2}} {{3}}.',
             '{{0}} takes {{2}} {{3}} to reach landmark {{1}}.', actorProseName(actor, 'start'), mark.label, quantityText(elapsed), periodUnit))
         }
         position = destination
