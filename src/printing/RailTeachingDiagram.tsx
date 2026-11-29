@@ -1,0 +1,340 @@
+import type { ReactNode } from 'react'
+import { statementDirection } from '../content/statementNodes'
+import type { Actor, Lesson, Scalar } from '../domain/model'
+import { q } from '../domain/rational'
+import { displayQuantityUnit, resolveQuantity, sceneUnits } from '../domain/units'
+import { exact } from '../timeline/labels'
+import { withAppLocale } from '../i18n/locale'
+import type { TeachingDiagramProps } from './teachingDiagramTypes'
+import './railTeachingDiagram.css'
+
+type Translate = (ru: string, en: string) => string
+type Row = [label: string, value: string]
+type Direction = 1 | -1
+
+const artwork = {
+  signal: ['Сигнальная мачта','Signal mast'], pole: ['Столб','Pole'],
+  bridge: ['Мост','Bridge'], tunnel: ['Тоннель','Tunnel'], woods: ['Лесополоса','Wooded stretch'],
+  viaduct: ['Путепровод','Viaduct'], gallery: ['Галерея','Gallery'],
+  platform: ['Платформа','Platform'], measurementZone: ['Участок','Section'],
+} as const
+
+function asParameter(value: Scalar | undefined) {
+  return value && typeof value === 'object' && 'param' in value ? value.param : undefined
+}
+
+function parameter({lesson,premises}: TeachingDiagramProps, id: string) {
+  const source = lesson.parameters.find(item => item.id === id && item.given)
+  return source && premises.quantity({param:id},source.unit)
+}
+
+function parameterRow(props: TeachingDiagramProps, id: string): Row[] {
+  const value = parameter(props,id)
+  const label = props.lesson.parameters.find(item => item.id === id)?.label
+  return value && label ? [[label,value]] : []
+}
+
+function trainLength({lesson,premises}: TeachingDiagramProps, actor: Actor) {
+  if (!actor.length) return
+  const paramId = asParameter(actor.length)
+  if (paramId && !lesson.parameters.find(p => p.id === paramId)?.given) return
+  return premises.quantity(actor.length,lesson.scene.unit)
+}
+
+function speed({lesson,premises}: TeachingDiagramProps, actor: Actor, index = 0) {
+  const stage = actor.stages[index]
+  if (!stage || stage.graph || stage.docked) return
+  return premises.quantity(stage.rate,sceneUnits(lesson.scene).rate,
+    {kind:'stage',actorId:actor.id,stageId:stage.id,field:'rate',absolute:true},true)
+}
+
+function direction(lesson: Lesson, train: Actor, index = 0) {
+  const stage = train.stages[index]
+  return stage && statementDirection(lesson,stage.rate,sceneUnits(lesson.scene).rate)
+}
+
+function rateOrder(lesson: Lesson, first: Actor, second: Actor) {
+  const unit = sceneUnits(lesson.scene).rate
+  // Call only after both rates are available from printed premises.
+  return resolveQuantity(first.stages[0].rate,lesson.parameters,unit).cmp(
+    resolveQuantity(second.stages[0].rate,lesson.parameters,unit))
+}
+
+function Rows({rows}: {rows:Row[]}) {
+  return rows.length ? <dl className="problem-schematic__rows">{rows.map(([label,value],i) =>
+    <div key={i}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null
+}
+
+function Panel({kind,title,t,rows,children}: {kind:string; title:string; t:Translate; rows:Row[]; children:ReactNode}) {
+  return <figure className="problem-schematic teaching-diagram rail-teaching" data-schematic="rail" data-rail-diagram={kind}>
+    <figcaption>{title} · {t('без масштаба','not to scale')}</figcaption>
+    {children}
+    <Rows rows={rows}/>
+  </figure>
+}
+
+function Drawing({height,label,children}: {height:number; label:string; children:ReactNode}) {
+  return <svg className="rail-teaching__drawing" viewBox={`0 0 360 ${height}`} role="img" aria-label={label}>
+    <title>{label}</title>{children}
+  </svg>
+}
+
+function Arrow({from,to,y}: {from:number; to:number; y:number}) {
+  const sign = Math.sign(to-from)
+  return <path d={`M${from} ${y}H${to}m${-6*sign} -4 ${6*sign} 4 ${-6*sign} 4`} fill="none"/>
+}
+
+function Train({left,right,y,heading,unknown,label}: {
+  left:number; right:number; y:number; heading:Direction; unknown?:boolean; label?:string
+}) {
+  return <g data-rail-train="" data-left={left} data-right={right} data-heading={heading}>
+    <g transform={`translate(${heading > 0 ? left : right} ${y}) scale(${heading} 1)`}>
+      <path className="rail-teaching__body" strokeDasharray={unknown ? '3 2' : undefined}
+        d={`M0 0v-10h${right-left-7}l7 5v5Z`}/>
+      <circle cx="9" cy="2" r="2"/><circle cx={right-left-9} cy="2" r="2"/>
+    </g>
+    {label && <text x={(left+right)/2} y={y-14}>{label}</text>}
+  </g>
+}
+
+function Guide({at,top,bottom,label}: {at:number; top:number; bottom:number; label?:string}) {
+  return <path data-contact={label} data-at={at} className="rail-teaching__guide" d={`M${at} ${top}V${bottom}`}/>
+}
+
+function Passage({t,heading,knownLength,sections}: {
+  t:Translate; heading:Direction; knownLength?:string;
+  sections:{name:string; span?:string; time?:string; longer?:boolean}[]
+}) {
+  return <>{sections.map(({name,span,time,longer},index) => {
+    const pole = !span
+    const entry = pole ? t('Голова у отметки','Front reaches the mark') : t('Въезд головы','Front enters')
+    const exit = pole ? t('Хвост минует отметку','Rear clears the mark') : t('Выход хвоста','Rear clears')
+    const half = longer === undefined ? 53 : longer ? 66 : 33
+    const near = pole ? 180 : 180-heading*half
+    const far = 360-near
+    const segment = pole ? undefined : [Math.min(near,far),Math.max(near,far)]
+    const events = [
+      {name:entry, at:near, offset:-66*heading},
+      {name:exit + (time ? ' · ' + time : ''), at:far, offset:66*heading},
+    ]
+    return <Drawing key={index} height={104} label={name + ' · ' + events.map(event => event.name).join(' → ')}>
+      <text x="180" y="12">{name}{span && ' · ' + span}</text>
+      {events.map(({name:event,at,offset},i) => {
+        const tail = at+offset
+        const y = 46+i*43
+        const left = Math.min(at,tail), right = Math.max(at,tail)
+        return <g key={event} data-passage-phase={i === 0 ? 'entry' : 'clearance'}>
+          <path className="rail-teaching__track" d={`M14 ${y+4}H346`}/>
+          <Guide at={at} top={y-14} bottom={y+8} label={i === 0 ? 'front-entry' : 'rear-clearance'}/>
+          {segment ? <path className="rail-teaching__section" d={`M${segment[0]} ${y+7}v-7m0 7H${segment[1]}v-7`}/>
+            : <path d={`M180 ${y-14}v18m-4 -18h8`}/>}
+          <Train left={left} right={right} y={y} heading={heading} unknown={!knownLength}
+            label={!knownLength ? '?' : undefined}/>
+          <text x="180" y={y-17}>{event}</text>
+          <Arrow from={heading > 0 ? 307 : 53} to={heading > 0 ? 337 : 23} y={y+13}/>
+        </g>
+      })}
+    </Drawing>
+  })}</>
+}
+
+function pairDiagram(props: TeachingDiagramProps, t: Translate) {
+  const {lesson} = props
+  const [first,second] = lesson.scene.actors
+  const time = parameter(props,props.premises.catalogId?.startsWith('ege-') ? 'seconds' : 'sec')
+  const firstSpeed = speed(props,first), secondSpeed = speed(props,second)
+  const firstDirection = direction(lesson,first), secondDirection = direction(lesson,second)
+  if (!time || !firstSpeed || !secondSpeed || !firstDirection || !secondDirection) return null
+  const last = trainLength(props,second)
+  if (!last) return null
+  const oncoming = firstDirection !== secondDirection
+  const order = rateOrder(lesson,first,second)
+  if (!order) return null
+  const firstLeft = order > 0
+  const title = oncoming ? t('Разъезд поездов','Trains passing in opposite directions') : t('Полный обгон','Complete overtake')
+  const opening = oncoming ? t('Передние концы поравнялись','Fronts align') : t('Быстрый поезд догнал хвост','Faster train reaches the rear')
+  const closing = oncoming ? t('Хвосты поравнялись','Rears align') : t('Хвост быстрого миновал голову','Faster train’s rear clears the front')
+  const facts: Row[] = [['1 · ' + first.name,firstSpeed + ' · ' + t('длина ?','length ?')],
+    ['2 · ' + second.name,secondSpeed + ' · ' + t('длина ','length ') + last]]
+  return <Panel kind={oncoming ? 'head-on' : 'overtake'} title={title} rows={facts} t={t}>
+    <Drawing height={130} label={opening + ' → ' + time + ' → ' + closing}>
+      {[{label:opening,y:31,firstOnLeft:firstLeft},{label:closing,y:96,firstOnLeft:!firstLeft}].map(({label,y,firstOnLeft},index) =>
+        <g key={label} data-passage-phase={index === 0 ? 'entry' : 'clearance'}>
+          <text x="180" y={y-18}>{label}{index === 1 && ' · ' + time}</text>
+          <Guide at={180} top={y-12} bottom={y+26} label={index === 0 ? 'first-contact' : 'last-contact'}/>
+          {[{left:firstOnLeft,y,heading:firstDirection,unknown:true,label:'1'},
+            {left:!firstOnLeft,y:y+25,heading:secondDirection,unknown:false,label:'2'}].map(train => {
+            const left = train.left ? 109 : 180, right = train.left ? 180 : 251
+            return <g key={train.label}>
+              <path className="rail-teaching__track" d={`M60 ${train.y+4}H300`}/>
+              <Train left={left} right={right} y={train.y} heading={train.heading as Direction} unknown={train.unknown}/>
+              <text x="24" y={train.y}>{train.label}</text>
+              <Arrow from={train.heading > 0 ? 312 : 48} to={train.heading > 0 ? 337 : 35} y={train.y-4}/>
+            </g>
+          })}
+        </g>)}
+    </Drawing>
+  </Panel>
+}
+
+function fixedSections(props: TeachingDiagramProps,t: Translate) {
+  const {lesson} = props
+  const [train] = lesson.scene.actors
+  const id = props.premises.catalogId!
+  const pair = id.startsWith('ege-rail-two-crossings-')
+  const exercise = id.startsWith('exercise-')
+  const pole = id === 'ege-rail-passage-01' || id === 'exercise-train-pole'
+  const planned = pair ? [['firstObstruction','firstSeconds'],['secondObstruction','secondSeconds']]
+    : [[exercise ? 'length' : 'lengthObstruction',exercise ? 'sec' : 'seconds']]
+  const marked = lesson.scene.landmarks[0]?.artwork
+  const [ru,en] = marked && marked in artwork ? artwork[marked as keyof typeof artwork] : artwork.measurementZone
+  const label = marked === 'viaduct' && !pair ? t('Виадук','Viaduct') : t(ru,en)
+  const sections = planned.flatMap(([length,elapsed],index) => {
+    const time = parameter(props,elapsed)
+    const span = pole ? undefined : parameter(props,length)
+    const name = pair ? label + ' ' + (index+1) : label
+    return time && (pole || span) ? [{name,span,time,length}] : []
+  })
+  if (sections.length !== planned.length) return null
+  const widths = pair ? sections.map(({length}) =>
+    resolveQuantity({param:length},lesson.parameters,lesson.scene.unit)) : []
+  const comparison = widths.length === 2 ? widths[0].cmp(widths[1]) : 0
+  const passages = sections.map((section,index) => ({...section,
+    longer:comparison === 0 ? undefined : (index === 0 ? comparison > 0 : comparison < 0)}))
+  const rate = speed(props,train)
+  const knownLength = trainLength(props,train)
+  return <Panel kind={pole ? 'pole' : pair ? 'two-sections' : 'section'} title={t('Проезд поезда','Train passage')} t={t}
+    rows={[[train.name,[rate,t('длина ','length ') + (knownLength ?? '?')].filter(Boolean).join(' · ')]]}>
+    <Passage t={t} heading={1} sections={passages} knownLength={knownLength}/>
+  </Panel>
+}
+
+function routeDiagram(props: TeachingDiagramProps,t:Translate) {
+  const {lesson} = props
+  const [first,second] = lesson.scene.actors
+  const id = props.premises.catalogId!
+  const exercise = id.startsWith('exercise-')
+  const distance = parameter(props,exercise ? 'd' : 'distance')
+  if (!distance) return null
+  const midpoint = id.endsWith('midpoint') || id.endsWith('midpoint-trains')
+  const title = midpoint ? t('Встреча посередине','Meeting halfway') : t('Один перегон, два времени','One route, two travel times')
+  const [origin,destination] = id === 'practice-route-rail-midpoint'
+    ? [lesson.scene.landmarks[0].label,lesson.scene.landmarks.at(-1)!.label]
+    : id === 'exercise-midpoint-trains' ? [t('Город 1','First city'),t('Город 2','Second city')]
+    : [t('Начало маршрута','Route start'),t('Конец маршрута','Route end')]
+  const rows = midpoint ? ['difference','delay','g'].flatMap(id => parameterRow(props,id))
+    : ['difference','saving','g'].flatMap(id => parameterRow(props,id))
+  const gap = parameter(props,exercise ? 'gap' : 'saving')
+  return <Panel kind={midpoint ? 'midpoint' : 'equal-route'} title={title} rows={rows} t={t}>
+    <Drawing height={midpoint ? 79 : 144} label={title + ' · ' + distance}>
+      <path className="rail-teaching__section" d="M25 19v-5H335v5"/>
+      <text x="180" y="11">{distance}</text>
+      <text x="25" y="32" className="rail-teaching__start">{origin}</text>
+      <text x="335" y="32" className="rail-teaching__end">{destination}</text>
+      {[{actor:first,y:50,from:25,to:midpoint ? 180 : 335},{actor:second,y:72,from:midpoint ? 335 : 25,to:midpoint ? 180 : 335}]
+        .map(({actor,y,from,to}) => <g key={actor.id} data-route-lane={actor.id}>
+          <Arrow from={from} to={to} y={y}/>
+          <text x={(from+to)/2} y={y-6}>{actor.name}</text>
+        </g>)}
+      {midpoint ? <g data-route-midpoint="">
+        <Guide at={180} top={35} bottom={77}/>
+        <circle cx="180" cy="50" r="2.5"/><circle cx="180" cy="72" r="2.5"/>
+        <path d="M95 11v6m170-6v6"/>
+        <text x="180" y="30">{t('Место встречи','Meeting point')}</text>
+      </g> : gap && <>
+        <text x="25" y="91" className="rail-teaching__start">{t('Время в пути','Travel time')}</text>
+        <path className="rail-teaching__track" d="M165 97v26"/>
+        <path className="rail-teaching__body" d="M165 98h152v6H165Zm0 16h73v6H165Z"/>
+        <text x="25" y="105" className="rail-teaching__start">{first.name}</text>
+        <text x="25" y="121" className="rail-teaching__start">{second.name}</text>
+        <path className="rail-teaching__section" d="M238 122v4H317v-4"/>
+        <text x="278" y="139">{gap}</text>
+      </>}
+    </Drawing>
+  </Panel>
+}
+
+function nativePassage(props: TeachingDiagramProps,t: Translate) {
+  const {lesson,premises} = props
+  const question = lesson.question
+  if (question.kind !== 'trainPassage') return null
+  const train = lesson.scene.actors.find(actor => actor.id === question.actorId && actor.glyph === 'train')
+  const entry = lesson.scene.landmarks.find(mark => mark.id === question.entryMarkId)
+  const exit = lesson.scene.landmarks.find(mark => mark.id === question.exitMarkId)
+  if (!train || !entry || !exit) return null
+  const knownLength = trainLength(props,train)
+  const rate = speed(props,train)
+  const heading = rate && direction(lesson,train)
+  if (!heading || !knownLength) return null
+  const pole = entry.id === exit.id
+  const span = !pole && entry.at === '0' && entry.role === 'bridgeStart' && exit.role === 'bridgeEnd'
+    ? premises.quantity(exit.at,lesson.scene.unit,{kind:'landmark',markId:exit.id,field:'coordinate'})
+    : undefined
+  if (!pole && (!span || heading !== 1 || train.stages.length !== 1 || train.initial !== '0')) return null
+  const rows: Row[] = [[train.name,knownLength + ' · ' + rate]]
+  if (span) rows.push([t('Длина моста','Bridge length'),span])
+  const after = speed(props,train,1)
+  const slowdown = parameter(props,'slowdown-time')
+  const near = premises.quantity(entry.at,lesson.scene.unit,{kind:'landmark',markId:entry.id,field:'coordinate'})
+  const change = train.stages[1]?.start
+  const approach = pole && near && train.initial === '0' && heading === 1 && after && slowdown &&
+    train.stages.length === 2 && direction(lesson,train,1) === heading &&
+    change?.kind === 'time' && asParameter(change.minutes) === 'slowdown-time'
+  if (pole && !approach) return null
+  const label = pole ? entry.label : t('Мост','Bridge')
+  return <Panel kind={pole ? 'slowdown' : 'bridge'} title={t('Проезд поезда','Train passage')} t={t} rows={rows}>
+    {approach && <Drawing height={49} label={t('Начальное расстояние от головы до столба','Initial distance from the front to the pole') + ' · ' + near}>
+      <text x="180" y="12">{t('До столба','To the pole')} · {near}</text>
+      <path className="rail-teaching__track" d="M14 33H346"/>
+      <Train left={44} right={110} y={29} heading={1}/>
+      <Guide at={250} top={16} bottom={37}/>
+      <path d="M250 17v16m-4-16h8"/>
+      <Arrow from={110} to={250} y={26}/>
+      <text x="180" y="46">{t('Через ','After ') + slowdown + ' · ' + after}</text>
+    </Drawing>}
+    <Passage t={t} sections={[{name:label,span}]} heading={heading} knownLength={knownLength}/>
+  </Panel>
+}
+
+function tailObservation(props: TeachingDiagramProps,t: Translate) {
+  const {lesson,premises} = props
+  const [train] = lesson.scene.actors
+  const point = lesson.observations?.find(reading => reading.quantity.kind === 'leftEnd' && reading.quantity.actorId === train.id)
+  if (!point || !premises.automatic || q(point.value).cmp(0) <= 0) return null
+  const format = (value: string, unit: string) => exact(q(value)) + ' ' + displayQuantityUnit(unit,q(value))
+  const position = format(point.value,lesson.scene.unit)
+  const minutes = q(point.minutes)
+  const shownTimes = [format(point.minutes,'min'),format(minutes.mul(60).toString(),'s')]
+  const time = shownTimes.find(candidate => premises.condition.split(/(?<=[.!?])\s+/u).some(sentence =>
+    !sentence.endsWith('?') && sentence.includes(candidate) && sentence.includes(position)))
+  if (!time) return null
+  const title = t('Положение хвоста','Position of the rear')
+  return <Panel kind="rear-observation" title={title} t={t} rows={[]}>
+    <Drawing height={65} label={title + ' · ' + time + ' · ' + position}>
+      <text x="180" y="12">{t('Через ','After ') + time}</text>
+      <path className="rail-teaching__track" d="M20 40H340"/>
+      <Guide at={34} top={21} bottom={52}/>
+      <Guide at={230} top={21} bottom={52} label="observed-rear"/>
+      <Train left={230} right={302} y={36} heading={1} unknown label="?"/>
+      <path className="rail-teaching__section" d="M34 44v5h196v-5"/>
+      <text x="130" y="59">{position}</text>
+      <text className="rail-teaching__start" x="35" y="28">{lesson.scene.landmarks[0]?.label ?? t('Начало моста','Bridge start')}</text>
+    </Drawing>
+  </Panel>
+}
+
+export function RailTeachingDiagram(props: TeachingDiagramProps) {
+  const {lesson,language} = props
+  const t: Translate = (ru,en) => language === 'ru' ? ru : en
+  return withAppLocale(language, () => {
+    if (lesson.scene.environment !== 'rail') return null
+    if (lesson.question.kind === 'trainPassage') return nativePassage(props,t)
+    const id = props.premises.catalogId
+    if (!id) return null
+    if (id === 'train-length-observation') return tailObservation(props,t)
+    if (id.startsWith('ege-rail-passage-') || id.startsWith('ege-rail-two-crossings-') || id === 'exercise-train-pole' || id === 'exercise-train-wood') return fixedSections(props,t)
+    if (id.startsWith('ege-rail-train-crossing-') || id === 'exercise-train-crossing' || id === 'exercise-train-overtake') return pairDiagram(props,t)
+    if (id === 'practice-route-rail-freight' || id === 'practice-route-rail-midpoint' || id === 'exercise-train-times' || id === 'exercise-midpoint-trains') return routeDiagram(props,t)
+    return null
+  })
+}

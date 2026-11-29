@@ -1,0 +1,13 @@
+.rail-teaching > .rail-teaching__drawing {
+  width: min(100%, 23em);
+  margin-block: .16em;
+}
+.rail-teaching .rail-teaching__drawing text {
+  font-size: 11px;
+}
+.rail-teaching .rail-teaching__drawing text.rail-teaching__start { text-anchor: start; }
+.rail-teaching .rail-teaching__drawing text.rail-teaching__end { text-anchor: end; }
+.rail-teaching .rail-teaching__guide { stroke-dasharray: 3 2; }
+.rail-teaching .rail-teaching__track { stroke: #777; stroke-width: .7; }
+.rail-teaching .rail-teaching__section { stroke-width: 1.7; }
+.rail-teaching .rail-teaching__body { fill: #e3e3e3; }
