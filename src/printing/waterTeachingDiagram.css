@@ -1,0 +1,185 @@
+.water-teaching {
+  --water-ink: #163f4c;
+  --water-light: #edf4f6;
+  --water-gap: #666;
+}
+
+.water-teaching__route,
+.water-teaching__timeline,
+.water-teaching__cargo {
+  margin-block: .26em;
+}
+
+.water-teaching__ends,
+.water-teaching__time-ends {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .6em;
+  text-align: left;
+}
+
+.water-teaching__ends > div {
+  position: relative;
+  border-bottom: 1px solid currentColor;
+  padding: 0 .15em .18em;
+}
+
+.water-teaching__ends > div:last-child,
+.water-teaching__time-ends > span:last-child {
+  text-align: right;
+}
+
+.water-teaching__ends > div::after {
+  content: '';
+  position: absolute;
+  inset: auto auto -3px 0;
+  border: 1px solid currentColor;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: white;
+}
+
+.water-teaching__ends > div:last-child::after {
+  inset: auto 0 -3px auto;
+}
+
+.water-teaching__ends span {
+  display: block;
+}
+
+.water-teaching__lane {
+  margin: .25em 0 .15em;
+  text-align: center;
+}
+
+.water-teaching__lane > [data-slot="left"] {
+  width: 49%;
+}
+
+.water-teaching__lane > [data-slot="right"] {
+  width: 49%;
+  margin-inline-start: auto;
+}
+
+.water-teaching__current {
+  display: flex;
+  align-items: center;
+  gap: .4em;
+  color: var(--water-ink);
+  margin-block: .15em .26em;
+}
+
+.water-teaching__current > svg {
+  width: 3.3em;
+  height: .62em;
+}
+
+.water-teaching__arrow {
+  display: block;
+  width: 100%;
+  height: .65em;
+  stroke: var(--water-ink);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.water-teaching__time-ends {
+  margin: .25em 0 .12em 20%;
+  font-weight: 600;
+}
+
+.water-teaching__time-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 4fr);
+  gap: .35em;
+  align-items: center;
+  margin-block: .23em;
+}
+
+.water-teaching__timeline[data-shared-end] .water-teaching__time-bands {
+  border-inline-end: 1px solid currentColor;
+}
+
+.water-teaching__time-band > strong {
+  line-height: 1.13;
+  overflow-wrap: anywhere;
+}
+
+.water-teaching__time-track {
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+}
+
+.water-teaching__time-track > span {
+  flex: 1 1 0%;
+  padding: .14em .22em;
+  border: 1px solid var(--water-ink);
+  background: var(--water-light);
+  text-align: center;
+  line-height: 1.12;
+}
+
+.water-teaching__time-track > span[data-phase="pause"] {
+  flex: 0 1 auto;
+  border-style: dashed;
+  background: white;
+}
+
+.water-teaching__time-track > span[data-phase="wait"],
+.water-teaching__time-track > span[data-phase="gap"] {
+  flex: 0 1 23%;
+  min-width: max-content;
+  border-style: dashed;
+  border-color: var(--water-gap);
+  background: white;
+}
+
+.water-teaching__note {
+  margin: .24em 0 .16em;
+  font-weight: 600;
+}
+
+.water-teaching__cargo > p {
+  margin: .12em 0;
+}
+
+.water-teaching__cargo > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .58fr) minmax(0, 1fr);
+  gap: .14em;
+  align-items: end;
+  text-align: center;
+  margin-block: .11em .28em;
+}
+
+.water-teaching__hull > strong,
+.water-teaching__hull > span,
+.water-teaching__vessel-gap > span {
+  display: block;
+}
+
+.water-teaching__hull > svg {
+  display: block;
+  width: 100%;
+  height: .74em;
+  fill: var(--water-light);
+  stroke: var(--water-ink);
+  stroke-width: 1;
+}
+
+.water-teaching__vessel-gap {
+  align-self: center;
+}
+
+.water-teaching__vessel-gap > i {
+  display: block;
+  box-sizing: border-box;
+  block-size: .4em;
+  border: 1px solid currentColor;
+  border-block-start: 0;
+  margin-inline: -.18em;
+}

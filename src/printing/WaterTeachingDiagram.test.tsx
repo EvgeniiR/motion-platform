@@ -1,0 +1,88 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { displayDocument, displayLesson } from '../content/builtinLocale'
+import { catalog } from '../content/catalog'
+import { resolveStatement } from '../content/statementBindings'
+import { builtinDocument } from '../content/taskbookMetadata'
+import { type AppLocale, withAppLocale } from '../i18n/locale'
+import { varyLesson } from '../variants/sources'
+import { readPrintPremises } from './printPremises'
+import { WaterTeachingDiagram } from './WaterTeachingDiagram'
+
+const source = (id: string) => structuredClone(catalog.find(lesson => lesson.id === id)!)
+const water = catalog.filter(lesson => ['river','lake'].includes(lesson.scene.environment))
+
+function render(id: string, language: AppLocale = 'en') {
+  return withAppLocale(language, () => {
+    const doc = displayDocument(builtinDocument(source(id)))
+    const statement = resolveStatement(doc).text
+    const premises = readPrintPremises(doc.lesson,statement)!
+    return renderToStaticMarkup(<WaterTeachingDiagram lesson={doc.lesson} premises={premises} language={language}/>)
+  })
+}
+
+describe('printed water figures', () => {
+  it.each(['ru','en'] as const)('provides a purpose-specific figure for every water source except the recorded readings in %s', language => {
+    for (const lesson of water) {
+      const output = render(lesson.id,language)
+      if (lesson.id === 'lake-crossing') expect(output).toBe('')
+      else expect(output, lesson.id).toContain('data-water-diagram=')
+    }
+  })
+
+  it('ties the watch of a raft to the delayed departure and the return event', () => {
+    const output = render('fipi-mr2026-profile-10.8')
+    expect(output).toContain('data-shared-end="true"')
+    expect(output).toContain('Boat returns')
+    expect(output).toContain('Distance 92 km')
+    expect(output).toContain('Delay 3 h')
+    expect(output).toContain('192 km')
+  })
+
+  it('recognizes delay and origin from native scene statements and keeps the stop at its given time', () => {
+    expect(render('river-raft-meeting')).toContain('leaves after 20 min')
+    expect(render('river-turn')).toContain('x = 0')
+    const pause = render('lake-return-stop')
+    expect(pause).toContain('B · Wait until 55 min after departure')
+    expect(pause).not.toContain('70 min')
+  })
+
+  it('matches a simultaneous-arrival variant by checked provenance without using the solution', () => withAppLocale('en', () => {
+    const native = source('practice-route-river-first')
+    const lesson = displayLesson(varyLesson(native, {'parameter:distance':'54','parameter:delay':'90'}))
+    lesson.id = 'variant-moved'
+    for (const parameter of lesson.parameters.filter(p => !p.given))
+      Object.defineProperty(parameter,'value',{get: () => {throw new Error('A private value reached a printed figure')}})
+    const statement = displayDocument(builtinDocument(native)).statement
+    const condition = resolveStatement({lesson,statement}).text
+    const premises = readPrintPremises(lesson,condition,statement,native.id)!
+    const output = renderToStaticMarkup(<WaterTeachingDiagram lesson={lesson} premises={premises} language="en"/>)
+    expect(output).toContain('data-water-diagram="same-arrival"')
+    expect(output).toContain('54 km')
+    expect(output).toContain('Delay 90 min')
+    expect(output).toContain('Beacon')
+    expect(output).not.toContain('72 km')
+  }))
+
+  it('does not show a zero current arrow or a route against a known shore direction', () => withAppLocale('en', () => {
+    const diagram = (flow: string) => {
+      const edited = source('river-turn')
+      edited.parameters.find(parameter => parameter.id === 'flow')!.value = flow
+      const lesson = displayLesson(edited)
+      const statement = resolveStatement({lesson}).text
+      const premises = readPrintPremises(lesson,statement)!
+      expect(premises.catalogId).toBe('river-turn')
+      return renderToStaticMarkup(<WaterTeachingDiagram lesson={lesson} premises={premises} language="en"/>)
+    }
+    expect(diagram('0')).toContain('data-water-diagram="return-trip"')
+    expect(diagram('0')).not.toContain('0 km/h')
+    expect(diagram('-20')).toBe('')
+  }))
+
+  it('shows the bow-to-stern gaps at the right ends of the ships in both snapshots', () => {
+    const output = render('sea-cargo-overtaking')
+    expect(output).toMatch(/Wave.*Wave bow to Beacon stern.*180 m.*Beacon/u)
+    expect(output).toMatch(/Beacon.*Wave stern to Beacon bow.*220 m.*Wave/u)
+    expect(output).not.toContain('640 m')
+  })
+})
