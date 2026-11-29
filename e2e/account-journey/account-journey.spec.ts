@@ -221,6 +221,7 @@ test('shared exit removes only account-derived copies and personal exit keeps th
   const privateTitle = 'Личный урок преподавателя'
   const privateNote = 'Исходный приватный шаг.'
   const revisedNote = 'Локальная правка, которой пока нет в аккаунте.'
+  const secondTabNote = 'Отдельная правка из другой вкладки без свободного места.'
   const privateCopy = 'Именованная локальная копия аккаунта'
   const exit = page.getByRole('dialog', signOutTitle)
   const button = (name: string) => exit.getByRole('button', { name, exact: true })
@@ -250,6 +251,18 @@ test('shared exit removes only account-derived copies and personal exit keeps th
     await library(tab).getByRole('button', { name: 'Обновить', exact: true }).click()
     await library(tab).getByRole('button', { name: 'Просмотреть урок «' + privateTitle + '»', exact: true }).click()
     await assertStoredNote(tab, privateTitle, privateNote)
+  }
+  async function editWithoutStorage(tab: Page, note: string) {
+      await tab.evaluate(() => {
+        const write = Storage.prototype.setItem
+        Storage.prototype.setItem = function (key: string, value: string) {
+          if (key.startsWith('mathplatform.motion.account-device.')) throw new DOMException('Test quota', 'QuotaExceededError')
+          write.call(this, key, value)
+        }
+        window.addEventListener('test-enable-storage', () => { Storage.prototype.setItem = write }, { once: true })
+      })
+      await (await openNotebook(tab)).fill(note)
+
   }
   await openPrivate(page)
   await (await openNotebook(page)).fill(revisedNote)
@@ -295,15 +308,10 @@ test('shared exit removes only account-derived copies and personal exit keeps th
     await library(page).getByRole('button', { name: 'В аккаунте', exact: true }).click()
     await signIn(page, email, password)
     await openPrivate(page)
-    await page.evaluate(() => {
-      const write = Storage.prototype.setItem
-      Storage.prototype.setItem = function (key: string, value: string) {
-        if (key.startsWith('mathplatform.motion.account-device.')) throw new DOMException('Test quota', 'QuotaExceededError')
-        write.call(this, key, value)
-      }
-      window.addEventListener('test-enable-storage', () => { Storage.prototype.setItem = write }, { once: true })
-    })
-    await (await openNotebook(page)).fill(revisedNote)
+    await openAccount(other)
+    await openPrivate(other)
+    await editWithoutStorage(other, secondTabNote)
+    await editWithoutStorage(page, revisedNote)
 
     await openAccount(page)
     await library(page).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
@@ -316,6 +324,27 @@ test('shared exit removes only account-derived copies and personal exit keeps th
     await button('Выйти и оставить копии').click()
     await expect(exit).toBeHidden()
     await expectSignedOut(page, origin)
+    await expect(await openNotebook(other)).toHaveValue(guestNote)
+    const nextTeacher = await page.context().newPage()
+    try {
+      const colleague = 'next-board-teacher@motion.example.test'
+      await beginAtBoard(nextTeacher, origin)
+      await register(nextTeacher, colleague, makeTestPassword())
+      await followLetter(nextTeacher, takeLink(colleague, '/motion/', 'confirm', /Движение: подтвердите адрес/))
+      await accessDialog(nextTeacher).getByRole('button', { name: 'Подтвердить почту', exact: true }).click()
+      await expect(library(nextTeacher).getByText(colleague, { exact: true })).toBeVisible()
+      await openAccount(other)
+      await expect(library(other).getByText(colleague, { exact: true })).toBeVisible()
+      await expect(library(other).getByRole('button', { name: 'Продолжить локальный черновик' })).toHaveCount(0)
+      await library(other).getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
+      await expect(await openNotebook(other)).toHaveValue(guestNote)
+
+      await library(nextTeacher).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
+      const nextExit = nextTeacher.getByRole('dialog', signOutTitle)
+      await nextExit.getByRole('radio', { name: /^Личный компьютер/ }).check()
+      await nextExit.getByRole('button', { name: 'Выйти и оставить копии' }).click()
+      await expect(nextExit).toBeHidden()
+    } finally { await nextTeacher.close() }
     await page.reload()
     await expect(await openNotebook(page)).toHaveValue(guestNote)
     await openAccount(page)
@@ -323,6 +352,24 @@ test('shared exit removes only account-derived copies and personal exit keeps th
     await library(page).getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
     await expect(page.getByRole('heading', { name: privateTitle, exact: true, level: 1 })).toBeVisible()
     await expect(await openNotebook(page)).toHaveValue(revisedNote)
+    await openAccount(other)
+    await expect(library(other).getByText(email, { exact: true })).toBeVisible()
+    await library(other).getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
+    await expect(await openNotebook(other)).toHaveValue(secondTabNote)
+
+    await openAccount(page)
+    await library(page).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
+    await exit.getByRole('checkbox', discardLocal).check()
+    await button('Выйти и удалить копии').click()
+    await expect(exit).toBeHidden()
+    await expect(await openNotebook(other)).toHaveValue(guestNote)
+    await openAccount(page)
+    await signIn(page, email, password)
+    await openAccount(other)
+    await expect(library(other).getByText(email, { exact: true })).toBeVisible()
+    await expect(library(other).getByRole('button', { name: 'Продолжить локальный черновик' })).toHaveCount(0)
+    await library(other).getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
+    await expect(await openNotebook(other)).toHaveValue(guestNote)
   } finally { await other.close() }
 })
 

@@ -124,8 +124,8 @@ export function clearAccountDeviceCopies(scope: AccountDeviceWorkspace): void {
   });
 }
 
-export function announceAccountExit(uid: string, clearedGuest: boolean) {
-  accessStorage(store => store.setItem(ACCOUNT_EXIT_KEY, JSON.stringify({ uid, clearedGuest, nonce: crypto.randomUUID() })));
+export function announceAccountExit(uid: string, clearedGuest: boolean, removeCopies: boolean) {
+  accessStorage(store => store.setItem(ACCOUNT_EXIT_KEY, JSON.stringify({ uid, clearedGuest, removeCopies, nonce: crypto.randomUUID() })));
 }
 
 export function clearGuestDraft(expected: LessonDocument): void {
