@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import type { Actor, EventFact, Stage } from '../domain/model'
 import { minutesPerPeriod } from '../domain/model'
 import { differentRouteTrials } from '../domain/routeTrials'
@@ -126,14 +127,14 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
         format(legs[event.timed.from].start), format(event.timed.elapsed.constant), format(end)),
     },{
       title:tr('Находим общую точку', 'Locate the shared point'),
-      body:tr('По известной скорости строим линию «{{0}}». На вертикали встречи вычисляем её координату. {{1}} {{2}}. Обе линии проходят через эту точку.',
-        'Draw the line for {{0}} using the given velocity. Calculate its position at the meeting time. {{1}} {{2}}. Both lines pass through that point.',
-        source.actor.name, intervalCalculation(number(source.initial), source.rate, end.sub(source.start), period, problem) + ' = ' + format(ordinate), unit),
+      body:tr('По данным о движении строим линию участника «{{0}}». На вертикали встречи вычисляем её координату. {{1}} {{2}}. Обе линии проходят через эту точку.',
+        'Use the motion data to draw the line for {{0}}. Calculate its position at the meeting time. {{1}} {{2}}. Both lines pass through that point.',
+        actorProseName(source.actor), intervalCalculation(number(source.initial), source.rate, end.sub(source.start), period, problem) + ' = ' + format(ordinate), unit),
     },{
       title:tr('Читаем скорость по наклону', 'Read the speed from the slope'),
       body:tr('Соединяем точку старта «{{0}}» ({{1}} мин, {{2}} {{3}}) с точкой встречи. По горизонтали прошло {{4}} {{5}}, по вертикали координата изменилась на {{6}} {{3}}. Скорость равна {{7}} = {{8}} {{9}}.',
         'Join the departure of {{0}} at ({{1}} min, {{2}} {{3}}) to the meeting point. The horizontal interval is {{4}} {{5}} and the change in position is {{6}} {{3}}. The speed is {{7}} = {{8}} {{9}}.',
-        legs[index].actor.name, format(legs[index].start), format(legs[index].initial), unit, format(run.div(period)),
+        actorProseName(legs[index].actor), format(legs[index].start), format(legs[index].initial), unit, format(run.div(period)),
         unitName(period.cmp(1) === 0 ? 'min' : 'h'), format(rise), divisionText(rise.abs(),run.div(period)), format(value), unitName(rawUnit)),
     })
   } else {
@@ -156,7 +157,7 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
       title:tr('Строим две линии движения', 'Draw the two position lines'),
       body:indices.map(i => tr('«{{0}}» начинает движение в {{1}} мин с координаты {{2}} {{3}}. После старта изменение за минуту равно {{4}} {{3}}.',
         '{{0}} starts at {{1}} min from position {{2}} {{3}}. After departure the position changes by {{4}} {{3}} per minute.',
-        legs[i].actor.name, format(legs[i].start), format(legs[i].initial), unit, format(slopes[i]))).join(' '),
+        actorProseName(legs[i].actor,'start'), format(legs[i].start), format(legs[i].initial), unit, format(slopes[i]))).join(' '),
     },{
       title:tr('Находим пересечение', 'Locate the intersection'),
       body:tr('В {{0}} мин координаты равны {{1}} и {{2}} {{3}}. Расстояние между линиями уменьшается на {{4}} {{3}} за минуту. До пересечения остаётся {{5}} = {{6}} мин. На шкале времени это {{7}} мин.',
@@ -164,16 +165,20 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
         format(latest),format(positions[0]),format(positions[1]),unit,format(difference.abs()),divisionText(gap.abs(),difference.abs()),format(remaining),format(end)),
     },kind === 'interval' ? {
       title:tr('Читаем промежуток на оси времени', 'Read the interval on the time axis'),
-      body:tr('От старта «{{0}}» до встречи прошло {{1}} − {{2}} = {{3}} мин.',
+      body:tr('От старта участника «{{0}}» до встречи прошло {{1}} − {{2}} = {{3}} мин.',
         'The interval from the departure of {{0}} to the meeting is {{1}} − {{2}} = {{3}} min.',
-        legs[index].actor.name,format(end),format(legs[index].start),format(value)),
+        actorProseName(legs[index].actor),format(end),format(legs[index].start),format(value)),
     } : {
       title:tr('Читаем координату встречи', 'Read the meeting position'),
       body:tr('От пересечения проводим горизонталь к оси координат. Вычислим эту координату по линии «{{0}}». {{1}} {{2}}.',
         'Trace horizontally from the intersection to the position axis. Calculate the coordinate on the line for {{0}}. {{1}} {{2}}.',
-        legs[0].actor.name, intervalCalculation(number(legs[0].initial), legs[0].rate, end.sub(legs[0].start), period, problem) + ' = ' + format(value), unit),
+        actorProseName(legs[0].actor), intervalCalculation(number(legs[0].initial), legs[0].rate, end.sub(legs[0].start), period, problem) + ' = ' + format(value), unit),
     })
   }
+  // A participant stationary at their own arrival landmark could have
+  // started the next command immediately; the timed fact may name only
+  // the other participant's arrival.
+  if (indices.some(i => legs[i].arrival && slopes[i].cmp(0) === 0)) return
   const conversion = unitConversion(rawUnit, target.unit)
   if (!conversion || value.mul(conversion).cmp(result.answerKey) !== 0) return
   if (conversion.cmp(1) !== 0) steps.at(-1)!.body += ' ' + format(value) + ' ' + unitName(rawUnit) + ' = ' + result.answer + '.'
