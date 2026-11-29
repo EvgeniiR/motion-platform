@@ -27,22 +27,22 @@ async function openForecast(page: Page) {
   await button(page,'График').click()
   await page.getByRole('combobox',{name:'Измеряемая величина'}).selectOption('distance')
   await button(page,'Нарисовать прогноз').click()
-  const editor = page.getByRole('group',{name:'Прогноз · Ира',exact:true})
-  await expect(editor.getByRole('img',{name:'Прогноз · Ира'})).toBeVisible()
+  const editor = page.getByRole('group',{name:'Прогноз пути · Ира',exact:true})
+  await expect(editor.getByRole('img',{name:'Прогноз пути · Ира'})).toBeVisible()
   return editor
 }
 
-async function plotPoint(editor: Locator, x: number, y: number) {
+async function plotPoint(editor: Locator, x: number, y: number, yMax = 10) {
   const paper = editor.locator('.notebook-plot-paper')
   await paper.scrollIntoViewIfNeeded()
   const area = (await paper.boundingBox())!
-  return {x:area.x+1+(area.width-2)*x/60, y:area.y+1+(area.height-2)*(1-y/10)}
+  return {x:area.x+1+(area.width-2)*x/60, y:area.y+1+(area.height-2)*(1-y/yMax)}
 }
 
 test('a learner plots a path, moves it once, and reveals the proven path only on request', async ({page}) => {
   await page.setViewportSize({width:1280,height:800})
   const editor = await openForecast(page)
-  const graph = editor.getByRole('img',{name:'Прогноз · Ира'})
+  const graph = editor.getByRole('img',{name:'Прогноз пути · Ира'})
   await expect(button(page,'График условия')).toHaveAttribute('aria-pressed','true')
   await expect(editor.getByText('x — Время, мин')).toBeVisible()
   await expect(editor.getByText('y — Путь, км')).toBeVisible()
@@ -72,7 +72,7 @@ test('a learner plots a path, moves it once, and reveals the proven path only on
   await expect(graph.locator('.notebook-comparison-line title').last()).toHaveText('Модель: (60; 12)')
   await expect(points.last()).toHaveText('(60; 0)')
   await button(page,'Показать классу').click()
-  const projected = page.getByRole('img',{name:'Прогноз · Ира'})
+  const projected = page.getByRole('img',{name:'Прогноз пути · Ира'})
   await expect(projected.locator('.notebook-comparison-line title').last()).toHaveText('Модель: (60; 12)')
   await button(page,'Скрыть модель').click()
   await expect(projected.locator('.notebook-comparison-line')).toHaveCount(0)
@@ -86,6 +86,8 @@ test('a learner plots a path, moves it once, and reveals the proven path only on
   await coordinate(editor,'y · точка 4').fill('12')
   await expect(points.last()).toHaveText('(60; 12)')
   await editor.getByText('Масштаб и название',{exact:true}).click()
+  await coordinate(editor,'Название графика').fill('Гипотеза Иры')
+  await expect(editor.getByText('Гипотеза Иры',{exact:true})).toBeVisible()
   await coordinate(editor,'Верхняя граница оси y').fill('15')
   await button(page,'Применить масштаб').click()
   await expect(graph.locator('[data-y-tick="15"]')).toHaveCount(1)
@@ -97,6 +99,11 @@ test('a learner plots a path, moves it once, and reveals the proven path only on
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!),DRAFT_STORAGE_KEY) as LessonDocument
   expect(saved.version).toBe(10)
   expect(saved.notes).toHaveLength(1)
+  await expect(editor.getByText('Гипотеза Иры',{exact:true})).toBeVisible()
+  await button(page,'Показать классу').click()
+  const caption = page.locator('.notebook-prediction-caption')
+  await expect(caption).toContainText('Прогноз пути · Ира')
+  await expect(caption).toContainText('Гипотеза Иры')
   await button(page,'График').click()
   await page.getByRole('combobox',{name:'Измеряемая величина'}).selectOption('distance')
   await button(page,'Нарисовать прогноз').click()
@@ -106,6 +113,20 @@ test('a learner plots a path, moves it once, and reveals the proven path only on
 
 test.describe('pupil touch drawing', () => {
   test.use({hasTouch:true,viewport:{width:390,height:844}})
+  test('a board tap expands the neutral scale and allows forecasts above its original range', async ({page}) => {
+    await page.setViewportSize({width:1280,height:800})
+    const editor = await openForecast(page)
+    const plot = editor.getByRole('img',{name:'Прогноз пути · Ира'})
+    await expect(plot.locator('[data-y-tick="10"]')).toHaveCount(1)
+    await button(page,'Расширить шкалу y').tap()
+    await expect(plot.locator('[data-y-tick="20"]')).toHaveCount(1)
+    await expect(plot.locator('.notebook-comparison-line')).toHaveCount(0)
+    for (const [time,height] of [[20,12],[40,13],[60,15]]) {
+      const point = await plotPoint(editor,time,height,20)
+      await page.touchscreen.tap(point.x,point.y)
+    }
+    await expect(plot.locator('.notebook-plot-point title')).toHaveText(['(20; 12)','(40; 13)','(60; 15)'])
+  })
   test('tapping and sliding draw into the same exact editable coordinates', async ({page}) => {
     const editor = await openForecast(page)
     const first = await plotPoint(editor,20,6)

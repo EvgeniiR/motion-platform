@@ -1,4 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import type { Lesson } from '../domain/model';
+import { expandPredictionY, predictionHeading } from './prediction';
 import { Icon } from '../app/ui';
 import { ScrollableTable } from '../app/ScrollableTable';
 import GraphPlot from './GraphPlot';
@@ -143,13 +145,15 @@ function PredictionScale({bounds, apply}: {bounds:PredictionBounds; apply:(bound
   </div>;
 }
 
-export function GraphEditor({graph, onChange, comparison}: {
+export function GraphEditor({graph, lesson, onChange, comparison}: {
   graph: NotebookGraph;
+  lesson: Lesson;
   onChange: (graph: NotebookGraph) => void;
   comparison?: PredictionComparison;
 }) {
   const {editor, newId} = useNewEntryFocus();
   const prediction = graph.prediction;
+  const heading = predictionHeading(graph, lesson);
   const coordinatesId = useId();
   const [coordinatesOpen, setCoordinatesOpen] = useState(false);
   const [selected, setSelected] = useState<string>();
@@ -174,7 +178,7 @@ export function GraphEditor({graph, onChange, comparison}: {
   }
   const title = <label className="notebook-field">
     Название графика
-    <input value={graph.caption} onChange={event => change({...graph, caption:event.target.value})}/>
+    <input value={graph.caption} placeholder={heading?.label} onChange={event => change({...graph, caption:event.target.value})}/>
   </label>;
   const pointEditor = (
     <div className="notebook-point-editor">
@@ -216,11 +220,17 @@ export function GraphEditor({graph, onChange, comparison}: {
       </div>
     </div>
   );
-  if (prediction) return (
+  if (prediction && heading) return (
     <fieldset ref={editor} className="notebook-data notebook-prediction" tabIndex={-1}>
-      <legend>{graph.caption || 'Прогноз'}</legend>
-      <p className="notebook-hint">Коснитесь сетки, чтобы добавить точку. Перетащите точку, чтобы её передвинуть.</p>
-      <GraphPlot graph={graph} onDraw={draw} onPick={setSelected} selected={selected} comparison={comparison?.points}/>
+      <legend>{heading.label}</legend>
+      {heading.caption && <p className="notebook-authored-caption">{heading.caption}</p>}
+      <div className="notebook-draw-options">
+        <p className="notebook-hint">Коснитесь сетки, чтобы добавить точку. Перетащите её, чтобы изменить положение.</p>
+        <button type="button" onClick={() => change({
+          ...graph,prediction:{...prediction,bounds:expandPredictionY(prediction.bounds,graph.points)},
+        })}>Расширить шкалу y</button>
+      </div>
+      <GraphPlot graph={graph} label={heading.label} onDraw={draw} onPick={setSelected} selected={selected} comparison={comparison?.points}/>
       {active && <output className="notebook-point-reading">Точка ({active.x}; {active.y})</output>}
       <div className="notebook-actions notebook-prediction-actions">
         <button type="button" disabled={!history.length} onClick={undo}><Icon name="undo"/>Отменить изменение графика</button>

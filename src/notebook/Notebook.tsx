@@ -141,7 +141,7 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
                   </fieldset>
                 )}
                 {step.kind === 'table' && <TableEditor table={step.table} onChange={(table) => update({ ...step, table })} />}
-                {step.kind === 'graph' && <GraphEditor graph={step.graph} comparison={comparisonFor(step)} onChange={(graph) => update({ ...step, graph })} />}
+                {step.kind === 'graph' && <GraphEditor graph={step.graph} lesson={lesson} comparison={comparisonFor(step)} onChange={(graph) => update({ ...step, graph })} />}
                 {step.observation && onOpenObservation && <ObservationLink step={step} open={onOpenObservation}/>}
                 <Bookmark
                   step={step}

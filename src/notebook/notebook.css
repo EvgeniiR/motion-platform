@@ -406,7 +406,14 @@
 .notebook-model-key { color: var(--terra); font-weight: 650; }
 .notebook-prediction-key { color: var(--teal); font-weight: 650; }
 .notebook .notebook-prediction { padding: 0; border: 0; scroll-margin-block-start: calc(2 * var(--display-control-size) + 12px); }
-.notebook-prediction > legend { padding: 0; color: var(--ink); font-size: 1.08rem; }
+.notebook-prediction > legend, .notebook-prediction-caption {
+  max-inline-size: 100%; padding: 0; color: var(--ink); font-size: 1.2rem;
+  line-height: 1.3; overflow-wrap: anywhere;
+}
+.notebook-authored-caption { display: block; margin: 0; font-size: 1rem; font-weight: 550; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notebook-draw-options { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; }
+.notebook-draw-options .notebook-hint { flex: 1 1 13rem; margin: 0; }
+.notebook-draw-options button { color: var(--teal); min-height: var(--display-control-size); }
 .notebook-prediction summary { min-height: var(--display-control-size); align-content: center; cursor: pointer; color: var(--teal); }
 .notebook-prediction-actions button {
   display: inline-flex; gap: .35rem; align-items: center; min-height: var(--display-control-size);
