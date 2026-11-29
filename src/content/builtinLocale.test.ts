@@ -47,8 +47,8 @@ describe('viewer wording for built-in documents', () => {
     doc.notes = [{id:'teacher-note', text:'Погоня велосипедистов'}]
     const view = displayDocument(doc)
     expect(view.lesson).toMatchObject({title:'Слив'})
-    expect(view.lesson.parameters[0]).toMatchObject({label:'Coordinate of marker M', value:'17'})
-    expect(view.lesson.scene.actors.map(a => a.name)).toEqual(['Поезд', 'Second cyclist'])
+    expect(view.lesson.parameters[0]).toMatchObject({label:'Coordinate of landmark M', value:'17'})
+    expect(view.lesson.scene.actors.map(a => a.name)).toEqual(['Поезд', 'Cyclist 2'])
     expect(view.lesson.scene.landmarks.map(m => m.label)).toEqual(['A', 'M', 'М'])
     expect(view.notes).toBe(doc.notes)
     doc.lesson.parameters[0].value = '21'
