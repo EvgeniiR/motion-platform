@@ -105,6 +105,7 @@ export default function App() {
   const [activeWorkspace,setActiveWorkspace] = useState<AccountDeviceWorkspace>()
   const [deviceEpoch,setDeviceEpoch] = useState(0)
   const priorLocal = useRef<ReturnType<typeof initialDocument>>(undefined)
+  const unsavedAccountEdits = useRef(new Map<string, { workspace: AccountDeviceWorkspace; document: LessonDocument }>())
   const [issue,setIssue] = useState(initial.error)
   const [conflict,setConflict] = useState(initial.conflict)
   const [unreadableDraft,setUnreadableDraft] = useState(initial.unreadableDraft)
@@ -123,7 +124,10 @@ export default function App() {
     try { return accountDeviceWorkspace(signedInUid) } catch { return undefined }
   }, [signedInUid, deviceEpoch])
   const hasDeviceDraft = Boolean(deviceWorkspace && !sameWorkspace(activeWorkspace, deviceWorkspace) && (() => {
-    try { return accountDeviceHasDraft(deviceWorkspace) } catch { return false }
+    try {
+      return accountDeviceHasDraft(deviceWorkspace)
+        || sameWorkspace(deviceWorkspace, unsavedAccountEdits.current.get(deviceWorkspace.uid)?.workspace)
+    } catch { return false }
   })())
   const taskbook = useMemo(() => cloud.connection?.capabilities.taskbook
     ? createTaskbookClient(cloud.connection.client) : undefined, [cloud.connection])
@@ -165,7 +169,8 @@ export default function App() {
     if (!account?.providerReturn || account.outcome || !cloud.session) return
     resumeAccountDestination(account)
   }, [account, cloud.session])
-  const needsUnloadWarning = Boolean(activeWorkspace ? !saved : conflict && !conflict.persisted && (!conflict.copy || conflict.copy === 'file'))
+  const needsUnloadWarning = unsavedAccountEdits.current.size > 0 ||
+    Boolean(activeWorkspace ? !saved : conflict && !conflict.persisted && (!conflict.copy || conflict.copy === 'file'))
   useEffect(() => {
     if (!needsUnloadWarning) return
     function warnAboutUnsavedConflict(event: BeforeUnloadEvent) {
@@ -180,7 +185,10 @@ export default function App() {
     setMessage(text)
     timer.current=setTimeout(() => setMessage(''), 4500)
   }, [])
-  function restoreGuest(clearedDraft = false) {
+  function restoreGuest(clearedDraft = false, keepUnsavedAccountEdits = false) {
+    if (keepUnsavedAccountEdits && activeWorkspace && !saved) {
+      unsavedAccountEdits.current.set(activeWorkspace.uid, { workspace: activeWorkspace, document: latestDoc.current })
+    }
     const previous = priorLocal.current
     const guest = previous && !previous.saved && !clearedDraft ? previous : initialDocument()
     priorLocal.current = undefined
@@ -204,11 +212,16 @@ export default function App() {
 
   function resumeDeviceDraft(workspace: AccountDeviceWorkspace, close = true) {
     try {
-      const next = readDraft(workspace)
+      const retained = unsavedAccountEdits.current.get(workspace.uid)
+      const unsaved = retained && sameWorkspace(retained.workspace, workspace) ? retained.document : undefined
+      if (retained && !unsaved) unsavedAccountEdits.current.delete(workspace.uid)
+      const next = unsaved ?? readDraft(workspace)
       if (!next) return
       priorLocal.current = { doc, saved, error: issue, unreadableDraft, conflict }
       rememberWorkspace(workspace.uid)
-      useDocument(next, workspace, true)
+      useDocument(next, workspace, !unsaved)
+      unsavedAccountEdits.current.delete(workspace.uid)
+      if (unsaved) notify('В этой вкладке остались несохранённые правки. Сохраните версию или скачайте файл урока.')
       resetWorkspace()
       if (close) setModal(undefined)
     } catch (failure) {
@@ -221,7 +234,7 @@ export default function App() {
   useLayoutEffect(() => {
     if (activeWorkspace) {
       if (cloud.paused || (cloud.session !== undefined && signedInUid !== activeWorkspace.uid)) {
-        restoreGuest()
+        restoreGuest(false, true)
       }
     } else if (deviceWorkspace?.uid === storedWorkspace()) {
       resumeDeviceDraft(deviceWorkspace, false)
@@ -232,12 +245,14 @@ export default function App() {
     function receiveExit(event: StorageEvent) {
       try {
         const exit = event.key === ACCOUNT_EXIT_KEY && event.newValue ? JSON.parse(event.newValue) : undefined
+        if (exit?.removeCopies && unsavedAccountEdits.current.delete(exit.uid)) setDeviceEpoch(value => value + 1)
         if (exit && (exit.uid === signedInUid || exit.uid === activeWorkspace?.uid)) {
-          if (activeWorkspace || (exit.clearedGuest && saved)) restoreGuest(exit.clearedGuest)
+          if (activeWorkspace || (exit.clearedGuest && saved)) restoreGuest(exit.clearedGuest, !exit.removeCopies)
           else setModal(undefined)
           cloud.acceptAccount(null)
           setDeviceEpoch(value => value + 1)
         } else if (activeWorkspace && accountWorkspaceInvalidated(event.key, activeWorkspace)) {
+          unsavedAccountEdits.current.delete(activeWorkspace.uid)
           rememberWorkspace()
           restoreGuest()
           setDeviceEpoch(value => value + 1)
@@ -263,7 +278,7 @@ export default function App() {
         } catch { return false }
       }
       if (!await stillVerified()) {
-        if (activeWorkspace) restoreGuest()
+        if (activeWorkspace) restoreGuest(false, true)
         else setModal(undefined)
         setDeviceEpoch(value => value + 1)
       }
@@ -312,8 +327,11 @@ export default function App() {
     } catch (failure) {
       cleanupIssue = 'Вы вышли из аккаунта. Не удалось удалить все выбранные копии. ' + storageErrorMessage(failure)
     }
-    try { announceAccountExit(user.uid, clearedGuest) } catch { /* Other tabs also recheck the shared session on return. */ }
-    if (choice.removeCopies) rememberWorkspace()
+    try { announceAccountExit(user.uid, clearedGuest, choice.removeCopies) } catch { /* Other tabs also recheck the shared session on return. */ }
+    if (choice.removeCopies) {
+      unsavedAccountEdits.current.delete(user.uid)
+      if (storedWorkspace() === user.uid) rememberWorkspace()
+    }
     if (activeWorkspace || clearedGuest) restoreGuest(clearedGuest)
     else setModal(undefined)
     cloud.acceptAccount(null)

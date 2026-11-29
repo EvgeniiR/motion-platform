@@ -50,7 +50,9 @@ asks the teacher to confirm deletion of account-derived copies in this browser. 
 allows downloading the current lesson before confirming. **Личный компьютер** retains the
 copies until the next verified sign-in. In both cases a guest sees the independent device draft.
 Personal-device exit first preserves edits that have yet to reach device storage. A storage
-failure keeps the lesson open for retry or download. If the session cannot be ended, the dialog
+failure keeps the lesson open for retry or download. Other open tabs hold unsaved account edits
+in memory until the same account signs in or a shared-device exit clears its workspace. If the
+session cannot be ended, the dialog
 keeps the editor's work and offers a retry.
 
 Older device data has no reliable account provenance. The shared-device exit offers an
