@@ -1,6 +1,7 @@
+import { tr } from '../i18n/messages'
 import { minutesPerPeriod, type Actor, type Lesson, type Scene, type SoloRun, type WorkComparisonFact, type WorkRun } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
-import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
+import { displayQuantityUnit, displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
 import { validateLesson } from '../domain/validation'
 import { Contradiction, format, project, type Solution, type Step, Unproved } from './facts'
 import { stockAnswerUnit } from '../domain/workRate'
@@ -35,21 +36,21 @@ export interface ComparisonAnalysis {
  */
 export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
   validateLesson(lesson)
-  if (!lesson.workComparison || lesson.question.kind !== 'stockTarget') throw new Unproved('Выберите опыты для сравнения.')
+  if (!lesson.workComparison || lesson.question.kind !== 'stockTarget') throw new Unproved(tr('Выберите опыты для сравнения.', 'Choose trials to compare.'))
   const {facts} = lesson.workComparison
   const {scene} = lesson
   const start = resolveQuantity(scene.initialStock ?? '0', [], scene.unit)
   const target = resolveQuantity(lesson.question.target, [], scene.unit)
   const amount = target.sub(start)
-  if (amount.cmp(0) <= 0) throw new Contradiction('Для опыта с положительной производительностью цель должна быть выше начального количества.')
+  if (amount.cmp(0) <= 0) throw new Contradiction(tr('Для опыта с положительной производительностью цель должна быть выше начального количества.', 'A positive work rate requires a target greater than the initial amount.'))
   if (scene.environment === 'tank' && target.cmp(resolveQuantity(scene.extent, [], scene.unit)) > 0)
-    throw new Contradiction('Целевой объём превышает вместимость бассейна.')
+    throw new Contradiction(tr('Целевой объём превышает вместимость бассейна.', 'The target volume exceeds the capacity of the pool.'))
 
   const participants = actors(lesson)
-  const names = {first: participants.first.name, second: participants.second.name, together: 'Вместе'}
+  const names = {first: participants.first.name, second: participants.second.name, together: tr('Вместе', 'Together')}
   const period = q(minutesPerPeriod(scene.period))
-  const timeUnit = scene.period === 'hour' ? 'ч' : 'мин'
-  const rateUnit = displayUnit(sceneUnits(scene).rate)
+  const timeUnit = displayUnit(scene.period === 'hour' ? 'h' : 'min')
+  const rateUnit = sceneUnits(scene).rate
   const durations: RunValues = {}
   const rates: RunValues = {}
   const steps: Step[] = []
@@ -57,9 +58,9 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
   let limitation: Unproved | undefined
   const rate = (t: Rational) => amount.div(t.div(period))
   function setTime(run: WorkRun, time: Rational) {
-    if (time.cmp(0) <= 0) throw new Contradiction('Время выполнения в каждом опыте должно быть положительным.')
+    if (time.cmp(0) <= 0) throw new Contradiction(tr('Время выполнения в каждом опыте должно быть положительным.', 'Each trial must have a positive completion time.'))
     if (durations[run] && durations[run].cmp(time) !== 0)
-      throw new Contradiction('Указанные времена не согласуются в опыте «' + names[run] + '».')
+      throw new Contradiction(tr('Указанные времена не согласуются в опыте «{{0}}».', 'The given completion times disagree for the trial “{{0}}”.', names[run]))
     durations[run] = time
     rates[run] = rate(time)
   }
@@ -69,16 +70,15 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
     if (fact.kind === 'completion') {
       setTime(fact.run, time)
       const elapsed = time.div(period)
-      const conversion = displayUnit(fact.unit) === timeUnit ? '' :
+      const conversion = fact.unit === (scene.period === 'hour' ? 'h' : 'min') ? '' :
         format(q(fact.value)) + ' ' + displayUnit(fact.unit) + ' = ' + format(elapsed) + ' ' + timeUnit + '. '
-      steps.push({title: 'Опыт «' + names[fact.run] + '»',
-        body: conversion + 'За ' + format(elapsed) + ' ' + timeUnit + ' прибавилось ' + format(amount) + ' ' +
-          displayUnit(scene.unit) + '. Темп равен ' + divisionText(amount, elapsed) + ' = ' + format(rates[fact.run]!) + ' ' + rateUnit + '.',
-        moment: {minutes: time.toString(), workRun: fact.run, caption: 'Окончание опыта «' + names[fact.run] + '»'}})
+      steps.push({title: tr('Опыт «{{0}}»', 'Trial: {{0}}', names[fact.run]),
+        body: conversion + tr('За {{0}} {{1}} прибавилось {{2}} {{3}}. Темп равен {{4}} = {{5}} {{6}}.', 'In {{0}} {{1}} the amount increased by {{2}} {{3}}. The rate is {{4}} = {{5}} {{6}}.', format(elapsed), timeUnit, format(amount), displayQuantityUnit(scene.unit, amount), divisionText(amount, elapsed), format(rates[fact.run]!), displayQuantityUnit(rateUnit, rates[fact.run]!)),
+        moment: {minutes: time.toString(), workRun: fact.run, caption: tr('Окончание опыта «{{0}}»', 'End of trial: {{0}}', names[fact.run])}})
     } else {
-      if (time.cmp(0) < 0) throw new Contradiction('Разность для более долгого опыта должна быть неотрицательной.')
+      if (time.cmp(0) < 0) throw new Contradiction(tr('Разность для более долгого опыта должна быть неотрицательной.', 'The extra time taken by the longer trial must be nonnegative.'))
       const signed = fact.longer === 'second' ? time : time.mul(-1)
-      if (difference && signed.cmp(difference) !== 0) throw new Contradiction('Указаны разные разности времени для одних и тех же опытов.')
+      if (difference && signed.cmp(difference) !== 0) throw new Contradiction(tr('Указаны разные разности времени для одних и тех же опытов.', 'The givens specify different time differences for the same two trials.'))
       difference = signed
     }
   }
@@ -93,8 +93,8 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
       const unknown = shortTime ? longer : shorter
       const inferred = shortTime ? known.add(gap) : known.sub(gap)
       setTime(unknown, inferred)
-      steps.push({title: 'Сравниваем время отдельных опытов', body: names[unknown] + ': ' + format(known) +
-        (shortTime ? ' + ' : ' − ') + format(gap) + ' = ' + format(inferred) + ' мин.'})
+      steps.push({title: tr('Сравниваем время отдельных опытов', 'Compare the individual completion times'), body: names[unknown] + ': ' + format(known) +
+        (shortTime ? ' + ' : ' − ') + format(gap) + ' = ' + format(inferred) + ' ' + displayUnit('min') + '.'})
     } else if (durations.together) {
       const joint = durations.together
       const t = {param: 't'}
@@ -102,22 +102,19 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
       const equation = {op: 'add' as const,
         left: {op: 'div' as const, left: '1', right: t},
         right: {op: 'div' as const, left: '1', right: slow}}
-      steps.push({title: 'Выражаем долю работы за минуту',
-        body: 'Пусть t — время более быстрого участника в минутах. У второго время t + ' + format(gap) +
-          ' мин. Оба времени положительны. Вместе за минуту они выполняют 1/t + 1/(t + ' + format(gap) +
-          ') = 1/' + format(joint) + ' общего объёма.'})
+      steps.push({title: tr('Выражаем долю работы за минуту', 'Find the fraction completed per minute'),
+        body: tr('Пусть t — время более быстрого участника в минутах. У второго время t + {{0}} мин. Оба времени положительны. Вместе за минуту они выполняют 1/t + 1/(t + {{0}}) = 1/{{1}} общего объёма.', 'Let t be the faster participant’s time in minutes. The other takes t + {{0}} min. Both times are positive. Together they complete a fraction 1/t + 1/(t + {{0}}) = 1/{{1}} of the total each minute.', format(gap), format(joint))})
       try {
         const problem = {...project(lesson), parameters: [{id: 't', label: 't', unit: 'min'}]}
         const roots = polynomialRoots(problem, equation, q(1).div(joint).toString())!
-        steps.push({title: 'Решаем уравнение', body: roots.explanation})
+        steps.push({title: tr('Решаем уравнение', 'Solve the equation'), body: roots.explanation})
         for (const root of roots.roots) {
           if (root.cmp(0) <= 0) {
-            steps.push({title: 'Проверяем допустимость корня', body: format(root) + ' мин не подходит, так как время должно быть положительным.'})
+            steps.push({title: tr('Проверяем допустимость корня', 'Check whether the root is admissible'), body: tr('{{0}} мин не подходит, так как время должно быть положительным.', 'Reject {{0}} min because the time must be positive.', format(root))})
           } else {
             setTime(shorter, root)
             setTime(longer, root.add(gap))
-            steps.push({title: 'Время каждого участника', body: names[shorter] + ' — ' + format(root) + ' мин, ' +
-              names[longer] + ' — ' + format(root.add(gap)) + ' мин.'})
+            steps.push({title: tr('Время каждого участника', 'Individual completion times'), body: tr('{{0}} — {{1}} мин, {{2}} — {{3}} мин.', '{{0}} takes {{1}} min and {{2}} takes {{3}} min.', names[shorter], format(root), names[longer], format(root.add(gap)))})
           }
         }
       } catch (error) {
@@ -131,15 +128,15 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
   if (rates.first && rates.second) {
     const joint = rates.first.add(rates.second)
     setTime('together', amount.div(joint).mul(period))
-    steps.push({title: 'Складываем производительности', body: format(rates.first) + ' + ' + format(rates.second) +
-      ' = ' + format(joint) + ' ' + rateUnit + '.'})
+    steps.push({title: tr('Складываем производительности', 'Add the individual rates'), body: format(rates.first) + ' + ' + format(rates.second) +
+      ' = ' + format(joint) + ' ' + displayQuantityUnit(rateUnit, joint) + '.'})
   } else if (rates.together && (rates.first || rates.second)) {
     const known = rates.first ? 'first' : 'second'
     const missing = other(known)
     const single = rates.together.sub(rates[known]!)
-    if (single.cmp(0) <= 0) throw new Contradiction('При двух положительных вкладах совместный опыт заканчивается раньше каждого отдельного.')
-    steps.push({title: 'Находим вклад второго участника', body: names[missing] + ': ' + format(rates.together) + ' − ' +
-      format(rates[known]!) + ' = ' + format(single) + ' ' + rateUnit + '.'})
+    if (single.cmp(0) <= 0) throw new Contradiction(tr('При двух положительных вкладах совместный опыт заканчивается раньше каждого отдельного.', 'With two positive contributions, the joint trial must finish sooner than either individual trial.'))
+    steps.push({title: tr('Находим вклад второго участника', 'Find the missing rate'), body: names[missing] + ': ' + format(rates.together) + ' − ' +
+      format(rates[known]!) + ' = ' + format(single) + ' ' + displayQuantityUnit(rateUnit, single) + '.'})
     setTime(missing, amount.div(single).mul(period))
   }
   return {durations, rates, steps, limitation}
@@ -151,16 +148,17 @@ export function solveWorkComparison(lesson: Lesson): Solution {
   const time = durations[run]
   if (!time) {
     if (limitation) throw limitation
-    return {status: 'underdetermined', answer: 'По указанным данным время опыта неоднозначно.',
-      steps: [...steps, {title: 'Сопоставляем условия', body: 'Можно выбрать разные положительные производительности, при которых выполняются все указанные условия.'}]}
+    return {status: 'underdetermined', answer: tr('По указанным данным время опыта неоднозначно.', 'The givens allow more than one completion time for this trial.'),
+      steps: [...steps, {title: tr('Сопоставляем условия', 'Compare the givens'), body: tr('Можно выбрать разные положительные производительности, при которых выполняются все указанные условия.', 'Different positive rates satisfy all the givens.')}]}
   }
   const period = minutesPerPeriod(lesson.scene.period)
-  const inSceneUnits = format(time.div(period)) + (period === 60 ? ' ч' : ' мин')
-  const answer = stockAnswerUnit(lesson) === 'h' ? format(time.div(60)) + ' ч' : format(time) + ' мин'
-  const moment = {minutes: time.toString(), workRun: run, caption: 'Цель достигнута'}
+  const inSceneUnits = format(time.div(period)) + ' ' + displayUnit(period === 60 ? 'h' : 'min')
+  const answerUnit = stockAnswerUnit(lesson)
+  const answer = format(answerUnit === 'h' ? time.div(60) : time) + ' ' + displayUnit(answerUnit)
+  const moment = {minutes: time.toString(), workRun: run, caption: tr('Цель достигнута', 'Target reached')}
   const amount = rates[run]!.mul(time.div(period))
-  return {status: 'solved', answer, moment, steps: [...steps, {
-    title: 'Определяем время опыта', body: divisionText(amount, rates[run]!) + ' = ' + inSceneUnits + (answer === inSceneUnits ? '' : ' = ' + answer) + '.', moment,
+  return {status: 'solved', answerKey:time.toString(), answer, moment, steps: [...steps, {
+    title: tr('Определяем время опыта', 'Find the completion time'), body: divisionText(amount, rates[run]!) + ' = ' + inSceneUnits + (answer === inSceneUnits ? '' : ' = ' + answer) + '.', moment,
   }]}
 }
 
@@ -187,7 +185,7 @@ export function comparisonScene(lesson: Lesson, run: WorkRun, analysis: Comparis
   let active: Actor[]
   if (run === 'together' && !rates.first) {
     const aggregate = {...participants.first, id: 'combined-contribution',
-      name: lesson.scene.environment === 'tank' ? 'Обе трубы' : 'Оба мастера'}
+      name: lesson.scene.environment === 'tank' ? tr('Обе трубы', 'Both pipes') : tr('Оба мастера', 'Both workers')}
     active = [contributor(aggregate, rates.together!)]
   } else {
     active = (run === 'together' ? solos : [run]).map(solo => contributor(participants[solo], rates[solo]!))

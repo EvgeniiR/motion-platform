@@ -1,37 +1,44 @@
+import { tr } from '../i18n/messages'
 import { graphShoreRate } from '../domain/graphSegment'
 import type { Actor, GraphSegment, Question, Stage } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
 import { Contradiction, format, reader, type Problem, type Solution, type Step, unitName, Unproved } from './facts'
 
+type SolvedSolution = Extract<Solution, {status:'solved'}>
+
 function slopeStep(problem: Problem, actor: Actor, graph: GraphSegment, start: string): Step {
   const {scene} = problem
   const rate = graphShoreRate(graph, start, scene.period)
   const slope = graph.quantity === 'distance' ? rate.abs() : rate
-  const frame = scene.environment === 'river' || scene.environment === 'lake' ? ' относительно берега' : ''
-  const direction = rate.cmp(0) === 0 ? 'Участник стоит' + frame + '.' :
-    (graph.quantity === 'distance' ? 'По заданному направлению координата ' : 'Координата ') +
-    (rate.cmp(0) > 0 ? 'возрастает.' : 'убывает.')
+  const frame = scene.environment === 'river' || scene.environment === 'lake' ? tr(' относительно берега', ' relative to the shore') : ''
+  const direction = rate.cmp(0) === 0 ? tr('Участник стоит{{0}}.', 'The participant is stationary{{0}}.', frame) :
+    (graph.quantity === 'distance' ? tr('По заданному направлению координата ', 'In the given direction of travel, the position ') : tr('Координата ', 'The position ')) +
+    (rate.cmp(0) > 0 ? tr('возрастает.', 'increases.') : tr('убывает.', 'decreases.'))
   const fmt = (value: string) => format(q(value))
   const operand = (value: string) => q(value).cmp(0) < 0 ? '(' + fmt(value) + ')' : fmt(value)
   const formula = '(' + fmt(graph.to) + ' − ' + operand(graph.from) + ') / (' + fmt(graph.endMinutes) + ' − ' +
     operand(start) + ')' + (scene.period === 'hour' ? ' × 60' : '')
-  return {title:'Наклон графика · ' + actor.name + ' · ' + fmt(start) + '–' + fmt(graph.endMinutes) + ' мин',
-    body:(graph.quantity === 'distance' ? 'Изменение пути' : 'Изменение координаты') + ' делим на время. ' +
-      formula + ' = ' + format(slope) + ' ' + unitName(sceneUnits(scene).rate) + '. ' + direction,
-    moment:{minutes:q(start).add(graph.endMinutes).div(2).toString(), caption:'Движение на выбранном участке'}}
+  return {title:tr('Наклон графика · {{0}} · {{1}}–{{2}} мин',
+    'Graph slope · {{0}} · {{1}}–{{2}} min',
+    actor.name, fmt(start), fmt(graph.endMinutes)),
+    body:tr('{{0}} делим на время. {{1}} = {{2}} {{3}}. {{4}}',
+      'Divide {{0}} by the elapsed time. {{1}} = {{2}} {{3}}. {{4}}',
+      (graph.quantity === 'distance' ? tr('Изменение пути', 'the change in distance travelled') : tr('Изменение координаты', 'the change in position')), formula, format(slope), unitName(sceneUnits(scene).rate), direction),
+    moment:{minutes:q(start).add(graph.endMinutes).div(2).toString(), caption:tr('Движение на выбранном участке', 'Motion on the selected leg')}}
 }
 
-export function graphSpeedAnswer(problem: Problem, question: Extract<Question, {kind:'graphSpeed'}>): Solution {
+export function graphSpeedAnswer(problem: Problem, question: Extract<Question, {kind:'graphSpeed'}>): SolvedSolution {
   const actor = problem.scene.actors.find(a => a.id === question.actorId)
   const stage = actor?.stages.find(s => s.id === question.stageId)
   if (!actor || !stage?.graph || stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string')
-    throw new Contradiction('Для вопроса о скорости нужен участок заданной ломаной.')
+    throw new Contradiction(tr('Для вопроса о скорости нужен участок заданной ломаной.',
+      'A graph-speed question requires a segment of the given polyline.'))
   const step = slopeStep(problem, actor, stage.graph, stage.start.minutes)
   const speed = graphShoreRate(stage.graph, stage.start.minutes, problem.scene.period).abs()
   const answer = format(speed) + ' ' + unitName(sceneUnits(problem.scene).rate)
-  if (stage.graph.quantity === 'position') step.body += ' Модуль скорости равен ' + answer + '.'
-  return {status:'solved', answer, steps:[step], moment:step.moment}
+  if (stage.graph.quantity === 'position') step.body += tr(' Модуль скорости равен {{0}}.', ' The speed is the magnitude of the velocity, {{0}}.', answer)
+  return {status:'solved', answerKey:speed.toString(), answer, steps:[step], moment:step.moment}
 }
 
 type GraphStage = Stage & {graph:GraphSegment; start:{kind:'time'; minutes:string}}
@@ -42,7 +49,7 @@ function isGraphStage(stage: Stage): stage is GraphStage {
 
 /** A local reading depends on the two declared endpoints. Their admissibility
  * and that of the rest of the lesson are checked by the regular solver. */
-export function localGraphAnswer(problem: Problem): Solution | undefined {
+export function localGraphAnswer(problem: Problem): SolvedSolution | undefined {
   const question = problem.question
   if (question.kind === 'graphSpeed') return graphSpeedAnswer(problem, question)
   if (question.kind !== 'position' && question.kind !== 'distance') return
@@ -53,21 +60,23 @@ export function localGraphAnswer(problem: Problem): Solution | undefined {
   catch (error) { if (error instanceof Unproved) return; throw error }
   if (time.cmp(0) < 0) return
   const unit = unitName(problem.scene.unit)
-  const moment = {minutes:time.toString(), caption:question.kind === 'distance' ? 'Пройденный путь' : 'Координата'}
+  const moment = {minutes:time.toString(), caption:question.kind === 'distance' ? tr('Пройденный путь', 'Distance travelled') : tr('Координата', 'Position')}
   const stages = actor.stages.filter(isGraphStage)
   const local = stages.find(s => s.graph.quantity === question.kind && q(s.start.minutes).cmp(time) <= 0 && q(s.graph.endMinutes).cmp(time) >= 0)
   if (local) {
     const {graph,start} = local
     const fraction = time.sub(start.minutes).div(q(graph.endMinutes).sub(start.minutes))
     const delta = q(graph.to).sub(graph.from)
-    const answer = format(q(graph.from).add(delta.mul(fraction))) + ' ' + unit
+    const reading = q(graph.from).add(delta.mul(fraction))
+    const answer = format(reading) + ' ' + unit
     const body = fraction.cmp(0) === 0 || fraction.cmp(1) === 0
-      ? 'При t = ' + format(time) + ' мин ордината вершины равна ' + answer + '.'
-      : 'К моменту ' + format(time) + ' мин прошло ' + format(time.sub(start.minutes)) + ' из ' +
-        format(q(graph.endMinutes).sub(start.minutes)) + ' мин участка. Изменение на всём участке равно ' +
-        format(delta) + ' ' + unit + '. Получаем ' + format(q(graph.from)) + ' + (' + format(delta) + ') × ' +
-        format(fraction) + ' = ' + answer + '.'
-    return {status:'solved', answer, moment, steps:[{title:'Читаем отрезок графика', moment, body}]}
+      ? tr('При t = {{0}} мин ордината вершины равна {{1}}.',
+        'At t = {{0}} min, the vertical coordinate of the vertex is {{1}}.',
+        format(time), answer)
+      : tr('К моменту {{0}} мин прошло {{1}} из {{2}} мин участка. Изменение на всём участке равно {{3}} {{4}}. Получаем {{5}} + ({{3}}) × {{6}} = {{7}}.',
+        'At {{0}} min, {{1}} of the segment’s {{2}} min have elapsed. The total change on the segment is {{3}} {{4}}. The reading is {{5}} + ({{3}}) × {{6}} = {{7}}.',
+        format(time), format(time.sub(start.minutes)), format(q(graph.endMinutes).sub(start.minutes)), format(delta), unit, format(q(graph.from)), format(fraction), answer)
+    return {status:'solved', answerKey:reading.toString(), answer, moment, steps:[{title:tr('Читаем отрезок графика', 'Read the line segment'), moment, body}]}
   }
   if (question.kind !== 'distance' || time.cmp(0) === 0) return
   // Along a coordinate polyline cumulative path is the sum of the magnitudes
@@ -86,10 +95,13 @@ export function localGraphAnswer(problem: Problem): Solution | undefined {
     terms.push('|' + format(q(to)) + ' − (' + format(q(from)) + ')|' + (fraction.cmp(1) === 0 ? '' : ' × ' + format(fraction)))
     if (through.cmp(time) === 0) {
       const answer = format(path) + ' ' + unit
-      const partial = fraction.cmp(1) === 0 ? '' : ' На последнем участке прошло ' + format(through.sub(now)) + ' из ' +
-        format(end.sub(now)) + ' мин, поэтому берём ' + format(fraction) + ' его длины.'
-      return {status:'solved', answer, moment, steps:[{title:'Складываем путь по участкам', moment,
-        body:'На каждом отрезке берём модуль изменения координаты.' + partial + ' S = ' + terms.join(' + ') + ' = ' + answer + '.'}]}
+      const partial = fraction.cmp(1) === 0 ? '' : tr(' На последнем участке прошло {{0}} из {{1}} мин, поэтому берём {{2}} его длины.',
+        ' On the last segment, {{0}} of {{1}} min have elapsed, so include {{2}} of its length.',
+        format(through.sub(now)), format(end.sub(now)), format(fraction))
+      return {status:'solved', answerKey:path.toString(), answer, moment, steps:[{title:tr('Складываем путь по участкам', 'Add the distances on the segments'), moment,
+        body:tr('На каждом отрезке берём модуль изменения координаты.{{0}} S = {{1}} = {{2}}.',
+          'On each segment, take the absolute value of the change in position.{{0}} S = {{1}} = {{2}}.',
+          partial, terms.join(' + '), answer)}]}
     }
     now = end
   }
@@ -102,7 +114,7 @@ export function explainGraphRates(problem: Problem, result: Solution): Solution 
   const question = problem.question
   if (question.kind === 'graphSpeed' || question.kind === 'parameter') return result
   const direct = localGraphAnswer(problem)
-  if (direct && direct.answer === result.answer) return {...result, ...direct}
+  if (direct && direct.answerKey === result.answerKey) return {...result, ...direct}
   const ids = 'actorId' in question ? [question.actorId] : 'firstId' in question ? [question.firstId,question.secondId] : []
   const limit = 'minutes' in question ? reader(problem)(question.minutes, sceneUnits(problem.scene).time).exact()
     : result.moment ? q(result.moment.minutes) : undefined

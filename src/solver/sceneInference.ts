@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { validateExperimentInteractions } from '../domain/experimentInteractions'
 import type { Lesson, Scene, WorkRun } from '../domain/model'
 import { illustrationIssues } from '../domain/illustration'
@@ -69,8 +70,8 @@ function rangeFailure(error: unknown) {
   return error instanceof Contradiction || error instanceof DomainError || error instanceof RangeError
 }
 
-const inconsistent = (): SceneResolution => ({kind:'inconsistent', reason:'Заданные условия противоречат друг другу.'})
-const unresolved = (): SceneResolution => ({kind:'unsupported', reason:'По этим условиям пока не удалось доказать, как именно движутся участники.'})
+const inconsistent = (): SceneResolution => ({kind:'inconsistent', reason:tr('Заданные условия противоречат друг другу.', 'The givens contradict one another.')})
+const unresolved = (): SceneResolution => ({kind:'unsupported', reason:tr('По этим условиям пока не удалось доказать, как именно движутся участники.', 'The solver could not determine the motion from these givens.')})
 
 interface SceneResolutionOptions {
   comparisonWindow?: ComparisonWindow
@@ -109,7 +110,7 @@ export function resolveScene(lesson: Lesson, run?: WorkRun, {comparisonWindow = 
         if (fixed || (!rangeFailure(error) && !(error instanceof Unproved))) throw error
       }
     }
-    if (!feasible) throw new Unproved('Не найден допустимый набор значений.')
+    if (!feasible) throw new Unproved(tr('Не найден допустимый набор значений.', 'The solver could not find values that satisfy all the givens.'))
     families.push({absolute, relative, problem, inferred:fixedUnknowns(problem)})
   }
 
@@ -120,7 +121,7 @@ export function resolveScene(lesson: Lesson, run?: WorkRun, {comparisonWindow = 
         examine(reduced.problem)
         return
       }
-      if (depth >= 5) throw new Unproved('Слишком много вариантов корней.')
+      if (depth >= 5) throw new Unproved(tr('Слишком много вариантов корней.', 'There are too many combinations of roots for this method.'))
       for (const root of reduced.roots.roots) {
         visit(bindCandidate(reduced.problem, reduced.roots.id, root), depth + 1)
       }
@@ -138,7 +139,7 @@ export function resolveScene(lesson: Lesson, run?: WorkRun, {comparisonWindow = 
       const analysis = analyzeWorkComparison(lesson)
       const scene = comparisonScene(lesson, run ?? lesson.workComparison.questionRun, analysis, comparisonWindow)
       if (!scene) return analysis.limitation ? {kind: 'unsupported', reason: analysis.limitation.message} :
-        {kind: 'underdetermined', reason: 'Для этого опыта возможны разные производительности.'}
+        {kind: 'underdetermined', reason: tr('Для этого опыта возможны разные производительности.', 'Several rates are possible for this trial.')}
       const display = displayLesson(lesson, scene, true)
       return {kind: 'absolute', lesson: display, simulation: compileScene(display), inferred: {}}
     }
@@ -162,9 +163,9 @@ export function resolveScene(lesson: Lesson, run?: WorkRun, {comparisonWindow = 
         return {kind, ...common, referenceActorId:view.lesson.scene.actors[0].id}
       }
       const workTotal = commonWorkTotal(families.map(family => provedWorkTotal(family.problem)))
-      if (workTotal) return {kind:'underdetermined', workTotal, reason:'Вклады участников могут различаться при одном и том же общем результате.'}
+      if (workTotal) return {kind:'underdetermined', workTotal, reason:tr('Вклады участников могут различаться при одном и том же общем результате.', 'Different individual contributions can produce the same total.')}
     }
-    if (witnessSignatures.size >= 2) return {kind:'underdetermined', reason:'Условия допускают разные положения или скорости участников.'}
+    if (witnessSignatures.size >= 2) return {kind:'underdetermined', reason:tr('Условия допускают разные положения или скорости участников.', 'The givens allow different positions or velocities for the participants.')}
     return !families.length && !uncertainBranch ? inconsistent() : unresolved()
   } catch (error) {
     return rangeFailure(error) ? inconsistent() : unresolved()

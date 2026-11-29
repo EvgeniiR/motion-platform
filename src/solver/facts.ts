@@ -1,6 +1,8 @@
+import { tr } from '../i18n/messages';
+import { appLocale } from '../i18n/locale';
 import { graphAnchorReadings } from '../domain/graphSegment';
 import { parameterDomain, type Lesson, type Parameter, type Scalar } from '../domain/model';
-import { displayUnit, normalizeScalar } from '../domain/units';
+import { displayQuantityUnit, normalizeScalar } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import type { MethodEvidence, ProofMoment } from './evidence';
 
@@ -16,8 +18,12 @@ export interface ProvenCase {
   label:string
   checks:CaseCheck[]
 }
-export interface Step { provenCase?: ProvenCase; title: string; body: string; moment?: ProofMoment; established?: {parameterId:string; value:string} }
-export interface Solution { status: Outcome; answer: string; steps: Step[]; equationSteps?: Step[]; evidence?: MethodEvidence; moment?: ProofMoment }
+export interface Step { role?: 'requestedParameter'; provenCase?: ProvenCase; title: string; body: string; moment?: ProofMoment; established?: {parameterId:string; value:string} }
+/** Compare answers to the same question using exact rationals in scene units.
+ * A compound pursuit answer joins elapsed minutes and position with a comma. */
+export type Solution = {
+  answer: string; steps: Step[]; equationSteps?: Step[]; evidence?: MethodEvidence; moment?: ProofMoment
+} & ({status:'solved'; answerKey:string} | {status:Exclude<Outcome, 'solved'>; answerKey?:never})
 
 export class Unproved extends Error {}
 export class Contradiction extends Error {}
@@ -66,7 +72,7 @@ export class Linear {
   minus(other: Linear): Linear { return this.plus(other.times(q(-1))); }
 
   exact(): Rational {
-    if (this.terms.size) throw new Unproved('В выражении остаются неизвестные величины.');
+    if (this.terms.size) throw new Unproved(tr('В выражении остаются неизвестные величины.', 'The expression still contains unknown quantities.'));
     return this.constant;
   }
 }
@@ -75,7 +81,7 @@ export const number = (x: string | number | Rational) => new Linear(q(x));
 
 export function rawParameter(problem: Problem, id: string): Linear {
   const parameter = problem.parameters.find(p => p.id === id);
-  if (!parameter) throw new Contradiction('В условии есть ссылка на удалённую величину.');
+  if (!parameter) throw new Contradiction(tr('В условии есть ссылка на удалённую величину.', 'The problem refers to a quantity that was removed.'));
   const substitution = problem.substitutions?.get(id);
   if (substitution) return substitution;
   return parameter.value === undefined ? new Linear(q(0), new Map([[id, q(1)]])) : number(parameter.value);
@@ -95,7 +101,7 @@ export function rawReader(problem: Problem) {
         return left.times(right.exact());
       case 'div': {
         const divisor = right.exact();
-        if (divisor.cmp(0) === 0) throw new Contradiction('В исходном выражении знаменатель равен нулю.');
+        if (divisor.cmp(0) === 0) throw new Contradiction(tr('В исходном выражении знаменатель равен нулю.', 'The denominator of the original expression is zero.'));
         return left.times(q(1).div(divisor));
       }
     }
@@ -117,11 +123,11 @@ export function format(x: Rational): string {
     const scale = 10n ** BigInt(digits);
     if (scale % denominator !== 0n) continue;
     const raw = (numerator < 0n ? -numerator : numerator) * scale / denominator;
-    return (numerator < 0n ? '−' : '') + (raw / scale).toString() + ',' + (raw % scale).toString().padStart(digits, '0');
+    return (numerator < 0n ? '−' : '') + (raw / scale).toString() + (appLocale() === 'ru' ? ',' : '.') + (raw % scale).toString().padStart(digits, '0');
   }
   return fraction;
 }
-export const unitName = displayUnit;
+export const unitName = displayQuantityUnit;
 
 export function label(expression: Linear, problem: Problem) {
   const parts = [...expression.terms].map(([id, coefficient]) => {

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import type { Actor, Lesson, Scene, Trigger } from '../domain/model'
 import { q } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
@@ -41,7 +42,7 @@ export function relativeMotion(problem: Problem): Scene {
   const {scene} = problem
   if (scene.actors.length < 2 || (scene.environment !== 'ring' &&
       (scene.environment !== 'lake' || scene.landmarks.length || !scene.actors.every(actor => actor.glyph === 'boat' && actor.length))))
-    throw new Unproved('Для этой сцены подвижная система отсчёта недоступна.')
+    throw new Unproved(tr('Для этой сцены подвижная система отсчёта недоступна.', 'A moving reference frame is unavailable for this scene.'))
   const trace = premises(problem)
   const reference = scene.actors[0].id
   const read = reader(problem)

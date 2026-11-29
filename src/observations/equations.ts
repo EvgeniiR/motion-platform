@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { isMeasuredTrain, trainLeftEnd } from '../domain/train'
 import { sceneUnits } from '../domain/units'
 import type { Observation } from '../domain/model'
@@ -22,7 +23,7 @@ export function impose(difference: Linear, bindings: Map<string, Linear>, descri
   const pivot = row.terms.entries().next()
   if (pivot.done) {
     if (row.constant.cmp(0) !== 0) {
-      throw new Contradiction(description + '. Значение расходится с другими данными задачи.')
+      throw new Contradiction(description + tr('. Значение расходится с другими данными задачи.', '. This value conflicts with the other givens.'))
     }
     return
   }
@@ -39,16 +40,20 @@ export function impose(difference: Linear, bindings: Map<string, Linear>, descri
 
 function readingName(reading: Observation, problem: Problem) {
   const { quantity } = reading
-  const time = 'при t = ' + format(q(reading.minutes)) + ' мин'
+  const time = tr('при t = {{0}} мин', 'at t = {{0}} min', format(q(reading.minutes)))
   if (quantity.kind === 'stock') {
-    return (problem.scene.environment === 'tank' ? 'Объём воды ' : 'Выполненная работа ') + time
+    return (problem.scene.environment === 'tank' ? tr('Объём воды ', 'Water volume ') : tr('Выполненная работа ', 'Work completed ')) + time
   }
   const actor = problem.scene.actors.find(item => item.id === quantity.actorId)
-  if (!actor) throw new Contradiction('Измерение ссылается на отсутствующего участника.')
+  if (!actor) throw new Contradiction(tr('Измерение ссылается на отсутствующего участника.', 'The measurement refers to a missing participant.'))
   if (isMeasuredTrain(problem.scene.environment, actor) && (quantity.kind === 'leftEnd' || quantity.kind === 'position')) {
-    return (quantity.kind === 'leftEnd' ? 'Левый' : 'Правый') + ' конец поезда «' + actor.name + '» ' + time
+    return quantity.kind === 'leftEnd'
+      ? tr('Левый конец поезда «{{0}}» {{1}}', 'Left end of {{0}} {{1}}', actor.name, time)
+      : tr('Правый конец поезда «{{0}}» {{1}}', 'Right end of {{0}} {{1}}', actor.name, time)
   }
-  return (quantity.kind === 'distance' ? 'Путь' : 'Координата') + ' участника «' + actor.name + '» ' + time
+  return quantity.kind === 'distance'
+    ? tr('Путь участника «{{0}}» {{1}}', 'Distance travelled by {{0}} {{1}}', actor.name, time)
+    : tr('Координата участника «{{0}}» {{1}}', 'Position of {{0}} {{1}}', actor.name, time)
 }
 
 function valueAt(problem: Problem, proof: Premises, reading: Observation, time: Rational) {
@@ -56,22 +61,22 @@ function valueAt(problem: Problem, proof: Premises, reading: Observation, time: 
   if (quantity.kind === 'stock') {
     const value = q(reading.value)
     if (problem.scene.environment === 'tank' && (value.cmp(0) < 0 || value.cmp(proof.extent) > 0)) {
-      throw new Contradiction('Заданный объём воды выходит за границы вместимости бака.')
+      throw new Contradiction(tr('Заданный объём воды выходит за границы вместимости бака.', 'The given volume lies outside the range from zero to the tank’s capacity.'))
     }
     return stockAt(problem, proof, time)
   }
   const interval = proof.intervals.find(item => !item.end || item.end.cmp(time) >= 0)!
   const motion = interval.actors.get(quantity.actorId)
-  if (!motion) throw new Contradiction('В измерении указан отсутствующий участник.')
+  if (!motion) throw new Contradiction(tr('В измерении указан отсутствующий участник.', 'The measurement refers to a missing participant.'))
   const elapsed = time.sub(interval.start)
   if (quantity.kind === 'position') return at(motion, elapsed, proof)
   if (quantity.kind === 'leftEnd') {
-    if (!isMeasuredTrain(problem.scene.environment, motion.actor)) throw new Contradiction('Для координаты левого конца нужны поезд и его длина.')
+    if (!isMeasuredTrain(problem.scene.environment, motion.actor)) throw new Contradiction(tr('Для координаты левого конца нужны поезд и его длина.', 'The left-end position requires a train with a specified length.'))
     const length = reader(problem)(motion.actor.length, sceneUnits(problem.scene).quantity)
     return trainLeftEnd(at(motion, elapsed, proof), length)
   }
   if (motion.distance === undefined || (elapsed.cmp(0) !== 0 && motion.rate.terms.size)) {
-    throw new Unproved('Для измерения пути нужно установить модуль скорости на каждом пройденном участке.')
+    throw new Unproved(tr('Для измерения пути нужно установить модуль скорости на каждом пройденном участке.', 'To check a distance measurement, we need the speed on each leg travelled.'))
   }
   return number(motion.distance.add(motion.rate.constant.abs().mul(elapsed).div(proof.period)))
 }
@@ -90,25 +95,29 @@ function trainLengthStep(problem: Problem, proof: Premises, reading: Observation
     if (elapsed.cmp(0) > 0 && !right.terms.size) {
       if (!motion.position.terms.size && !motion.rate.terms.size) {
         const perMinute = motion.rate.constant.div(proof.period)
-        explanation.push('От ' + format(interval.start) + ' до ' + format(end) + ' мин скорость равна '
-          + format(perMinute) + ' ' + unit + '/мин. Координата правого конца: ' + format(motion.position.constant)
-          + ' + (' + format(perMinute) + ') × ' + format(elapsed) + ' = ' + format(right.constant) + ' ' + unit + '.')
+        const calculation = format(motion.position.constant) + ' + (' + format(perMinute) + ') × ' + format(elapsed)
+          + ' = ' + format(right.constant) + ' ' + unit
+        explanation.push(tr('От {{0}} до {{1}} мин скорость равна {{2}} {{3}}/мин. Координата правого конца: {{4}}.',
+          'From {{0}} to {{1}} min, the velocity is {{2}} {{3}}/min. The position of the right end is {{4}}.',
+          format(interval.start), format(end), format(perMinute), unit, calculation))
       } else {
-        explanation.push('В момент ' + format(end) + ' мин координата правого конца равна ('
-          + label(motion.position, problem) + ') + (' + label(motion.rate, problem) + ') × '
-          + format(elapsed.div(proof.period)) + ' = ' + format(right.constant) + ' ' + unit + '.')
+        const calculation = '(' + label(motion.position, problem) + ') + (' + label(motion.rate, problem) + ') × '
+          + format(elapsed.div(proof.period)) + ' = ' + format(right.constant) + ' ' + unit
+        explanation.push(tr('В момент {{0}} мин координата правого конца равна {{1}}.',
+          'At {{0}} min the position of the right end is {{1}}.', format(end), calculation))
       }
     }
     if (end.cmp(time) !== 0) continue
     if (right.terms.size) return
     const left = q(reading.value)
-    explanation.push('Из координаты правого конца вычитаем данную координату левого конца. Длина поезда равна '
-      + format(right.constant) + ' − ' + (left.cmp(0) < 0 ? '(' + format(left) + ')' : format(left))
-      + ' = ' + format(right.constant.sub(left)) + ' ' + unit + '.')
+    const lengthCalculation = format(right.constant) + ' − ' + (left.cmp(0) < 0 ? '(' + format(left) + ')' : format(left))
+      + ' = ' + format(right.constant.sub(left)) + ' ' + unit
+    explanation.push(tr('Из координаты правого конца вычитаем данную координату левого конца. Длина поезда равна {{0}}.',
+      'Subtract the given position of the left end from the position of the right end. The train length is {{0}}.', lengthCalculation))
     const length = motion.actor.length
     const parameter = length && typeof length !== 'string' && 'param' in length ? problem.parameters.find(p => p.id === length.param) : undefined
     const established = parameter && parameter.unit === problem.scene.unit ? {parameterId:parameter.id, value:right.constant.sub(left).toString()} : undefined
-    return {title: 'Длина по координатам концов', body: explanation.join(' '), ...(established && {established})}
+    return {title: tr('Длина по координатам концов', 'Find the length from the two endpoints'), body: explanation.join(' '), ...(established && {established})}
   }
 }
 
@@ -117,13 +126,13 @@ function checkTimes(problem: Problem, observations: Observation[]) {
   const duration = q(problem.scene.duration)
   for (const reading of observations) {
     const time = q(reading.minutes)
-    if (time.cmp(0) < 0 || (time.cmp(duration) > 0 && !problem.graphAnchors?.includes(reading))) throw new Contradiction('Время измерения выходит за пределы сцены.')
+    if (time.cmp(0) < 0 || (time.cmp(duration) > 0 && !problem.graphAnchors?.includes(reading))) throw new Contradiction(tr('Время измерения выходит за пределы сцены.', 'The measurement time lies outside the scene’s time range.'))
     const quantity = reading.quantity
     const key = JSON.stringify([quantity.kind, quantity.kind === 'stock' ? null : quantity.actorId, time.toString()])
     const value = q(reading.value)
     const previous = seen.get(key)
     if (previous && previous.cmp(value) !== 0) {
-      throw new Contradiction(readingName(reading, problem) + '. Для одной величины в один момент заданы разные значения.')
+      throw new Contradiction(readingName(reading, problem) + tr('. Для одной величины в один момент заданы разные значения.', '. The problem gives two different values for the same quantity at the same time.'))
     }
     seen.set(key, value)
   }
@@ -144,11 +153,12 @@ function graphStep(problem: Problem, proof: Premises, observations: Observation[
       const earlier = time.cmp(first.time) > 0 ? first : { time, value }
       const later = time.cmp(first.time) > 0 ? { time, value } : first
       const slope = later.value.sub(earlier.value).div(later.time.sub(earlier.time))
-      return { title: 'Скорость по графику координаты',
-        body: 'На этом этапе скорость участника «' + interval.actors.get(id)!.actor.name
-          + '» постоянна, поэтому график — прямая. По двум заданным точкам её наклон равен ('
-          + format(later.value) + ' − (' + format(earlier.value) + ')) / (' + format(later.time) + ' − '
-          + format(earlier.time) + ') = ' + format(slope) + ' ' + unitName(problem.scene.unit) + '/мин.' }
+      const calculation = '(' + format(later.value) + ' − (' + format(earlier.value) + ')) / (' + format(later.time) + ' − '
+        + format(earlier.time) + ') = ' + format(slope) + ' ' + unitName(problem.scene.unit)
+      return { title: tr('Скорость по графику координаты', 'Find velocity from the position graph'),
+        body: tr('На этом этапе скорость участника «{{0}}» постоянна, поэтому график — прямая. По двум заданным точкам её наклон равен {{1}}/мин.',
+          '{{0}} moves at constant velocity during this stage, so the position graph is a straight line. Its slope from the two given points is {{1}}/min.',
+          interval.actors.get(id)!.actor.name, calculation) }
     }
   }
 }
@@ -186,8 +196,8 @@ export function reduceObservations(problem: Problem): Problem {
       impose(expression.minus(number(value)), bindings, description)
       const lengthStep = trainLengthStep(projected, proof, reading, q(reading.minutes))
       if (lengthStep) steps.push(lengthStep)
-      else steps.push({ title: graphicalAnchor ? 'Вершина заданного графика' : 'Измерение в условии',
-        body: description + (reading.quantity.kind === 'leftEnd' ? '. Из координаты правого конца вычитаем длину поезда. ' : '. Подставляем время в закон этапа. ')
+      else steps.push({ title: graphicalAnchor ? tr('Вершина заданного графика', 'Vertex of the given graph') : tr('Измерение в условии', 'Given measurement'),
+        body: description + (reading.quantity.kind === 'leftEnd' ? tr('. Из координаты правого конца вычитаем длину поезда. ', '. Subtract the train length from the position of the right end. ') : tr('. Подставляем время в закон этапа. ', '. Substitute the time into the equation for this stage. '))
           + label(expression, problem) + ' = ' + format(value) + ' ' + unitName(problem.scene.unit) + '.' })
     }
     if (limitation && previousRank === bindings.size) throw limitation
@@ -197,7 +207,7 @@ export function reduceObservations(problem: Problem): Problem {
     const parameter = problem.parameters.find(item => item.id === id)!
     const established = binding.terms.size ? undefined : {parameterId:id, value:binding.constant.toString()}
     if (established && steps.some(step => step.established?.parameterId === id && step.established.value === established.value)) continue
-    steps.push({ title: 'Из уравнений по измерениям', ...(established && {established}),
+    steps.push({ title: tr('Из уравнений по измерениям', 'Solve the measurement equations'), ...(established && {established}),
       body: parameter.label + ' = ' + label(binding, problem) + (parameter.unit ? ' (' + unitName(parameter.unit) + ')' : '') + '.' })
   }
   const graphical = graphStep(problem, proof, problem.observations ?? [])

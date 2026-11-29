@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { eventFactReading } from '../domain/eventFacts'
 import { riverCurrent, minutesPerPeriod, shoreRate, type Actor, type Lesson, type Stage } from '../domain/model'
 import { compileScene } from '../domain/simulation'
@@ -10,11 +11,11 @@ function cue(lesson: Lesson, actor: Actor, stage: Stage, minutes: string) {
   if (trigger.kind === 'reaches') {
     const mark = lesson.scene.landmarks.find(m => m.id === trigger.markId)!
     const source = lesson.scene.actors.find(a => a.id === trigger.actorId)!
-    return {minutes, markId:mark.id, caption:source.name + ' у отметки «' + mark.label + '»'}
+    return {minutes, markId:mark.id, caption:tr('{{0}} у отметки «{{1}}»', '{{0}} at landmark “{{1}}”', source.name, mark.label)}
   }
   if (lesson.scene.environment === 'tank' && lesson.scene.independentStocks && stage === actor.stages.at(-1))
-    return {minutes, caption:actor.name + ' · ёмкость наполнена'}
-  return {minutes, caption:actor.name + ' начинает этап ' + (actor.stages.indexOf(stage) + 1)}
+    return {minutes, caption:tr('{{0}} · ёмкость наполнена', '{{0}} · tank full', actor.name)}
+  return {minutes, caption:tr('{{0}} начинает этап {{1}}', '{{0}} starts stage {{1}}', actor.name, actor.stages.indexOf(stage) + 1)}
 }
 
 /** On every feasible trajectory the observed stage occurs. Its explicitly
@@ -29,9 +30,10 @@ export function statedMeasurementEnds(problem: Problem): Step[] {
     if (!actor || stage?.start.kind !== 'time') continue
     try {
       const at = read(stage.start.minutes, 'min').exact()
-      steps.push({title:'Конец измерения', body:'Последнее положение участника «' + actor.name +
-        '» в этом измерении зафиксировано через ' + format(at) + ' мин от начала отсчёта.',
-        moment:{minutes:at.toString(), caption:'Конец измерения · ' + actor.name}})
+      steps.push({title:tr('Конец измерения', 'End of the measurement'),
+        body:tr('Последнее положение участника «{{0}}» в этом измерении зафиксировано через {{1}} мин от начала отсчёта.',
+          'The final position of {{0}} in this measurement was recorded at {{1}} min.', actor.name, format(at)),
+        moment:{minutes:at.toString(), caption:tr('Конец измерения · {{0}}', 'End of the measurement · {{0}}', actor.name)}})
     } catch (error) {
       if (!(error instanceof Unproved)) throw error
     }
@@ -49,9 +51,9 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
   const units = sceneUnits(lesson.scene)
   for (const fact of lesson.eventFacts) {
     const {actual, expected, unit} = eventFactReading(lesson, simulation, fact)
-    if (!actual) throw new Contradiction('Указанное в условии событие не наступает при этих значениях.')
-    if (actual.cmp(expected) !== 0) throw new Contradiction('При указанном событии получается '
-      + format(actual) + ' ' + unitName(unit) + ', а в условии дано ' + format(expected) + ' ' + unitName(unit) + '.')
+    if (!actual) throw new Contradiction(tr('Указанное в условии событие не наступает при этих значениях.', 'With these values, the event described in the problem never occurs.'))
+    if (actual.cmp(expected) !== 0) throw new Contradiction(tr('При указанном событии получается {{0}} {{1}}, а в условии дано {{2}} {{1}}.',
+      'At this event the calculated value is {{0}} {{1}}, but the given value is {{2}} {{1}}.', format(actual), unitName(unit), format(expected)))
     const targetId = fact.kind === 'elapsed' ? fact.toStageId : fact.stageId
     const actor = lesson.scene.actors.find(a => a.stages.some(s => s.id === targetId))!
     const end = actor.stages.findIndex(s => s.id === targetId)
@@ -70,8 +72,8 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
         let body: string
         if (previous.docked) {
           if (elapsed.cmp(0) === 0) continue
-          body = 'Стоянка длится ' + format(elapsed) + ' мин. Следующий этап начинается в момент '
-            + format(from) + ' + ' + format(elapsed) + ' = ' + format(to) + ' мин.'
+          body = tr('Стоянка длится {{0}} мин. Следующий этап начинается в момент {{1}} + {{0}} = {{2}} мин.',
+            'The stop lasts {{0}} min. The next stage starts at {{1}} + {{0}} = {{2}} min.', format(elapsed), format(from), format(to))
         } else {
           const own = resolveQuantity(previous.rate, lesson.parameters, units.rate)
           const flow = resolveQuantity(riverCurrent(lesson.scene, actor), lesson.parameters, units.rate)
@@ -79,9 +81,10 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
           if (speed.cmp(0) === 0) continue
           const periods = elapsed.div(minutesPerPeriod(lesson.scene.period))
           const distance = speed.mul(periods)
-          body = 'Скорость относительно берега по модулю равна ' + format(speed) + ' ' + unitName(units.rate)
-            + '. Делим путь на скорость: ' + format(distance) + ' ÷ ' + format(speed) + ' = ' + format(periods)
-            + (lesson.scene.period === 'hour' ? ' ч, или ' + format(elapsed) + ' мин.' : ' мин.')
+          body = tr('Скорость относительно берега по модулю равна {{0}} {{1}}. Делим путь на скорость: {{2}} ÷ {{0}} = {{3}}',
+            'The speed relative to the bank is {{0}} {{1}}. Divide distance by speed to find the time, {{2}} ÷ {{0}} = {{3}}',
+            format(speed), unitName(units.rate), format(distance), format(periods))
+            + (lesson.scene.period === 'hour' ? tr(' ч, или {{0}} мин.', ' h, or {{0}} min.', format(elapsed)) : tr(' мин.', ' min.'))
         }
         described.add(current.id)
         const moment = cue(lesson, actor, current, to.toString())
@@ -91,14 +94,16 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
     let body: string
     if (fact.kind === 'elapsed') {
       const from = simulation.observedFrames!.get(fact.fromStageId)!
-      body = (lesson.scene.independentStocks && lesson.scene.environment === 'tank' ? 'При наполнении ёмкостей' : 'По движению участников') + ' два события наступают на ' + format(from.time) + '-й и ' + format(at.time)
-        + '-й минутах. Разность ' + format(at.time) + ' − ' + format(from.time) + ' = ' + format(actual) + ' мин.'
+      const context = lesson.scene.independentStocks && lesson.scene.environment === 'tank' ? tr('При наполнении ёмкостей', 'As the tanks fill,') : tr('По движению участников', 'As the participants move,')
+      body = tr('{{0}} два события наступают на {{1}}-й и {{2}}-й минутах. Разность {{2}} − {{1}} = {{3}} мин.',
+        '{{0}} the two events occur at {{1}} min and {{2}} min. The elapsed time is {{2}} − {{1}} = {{3}} min.',
+        context, format(from.time), format(at.time), format(actual))
     } else {
       const name = lesson.scene.actors.find(a => a.id === fact.actorId)!.name
-      body = 'По движению участников событие наступает на ' + format(at.time) + '-й минуте. К этому моменту «'
-        + name + '» проходит ' + format(actual) + ' ' + unitName(unit) + '.'
+      body = tr('По движению участников событие наступает на {{0}}-й минуте. К этому моменту «{{1}}» проходит {{2}} {{3}}.',
+        'The event occurs at {{0}} min. By then {{1}} has travelled {{2}} {{3}}.', format(at.time), name, format(actual), unitName(unit))
     }
-    steps.push({title:'Проверяем измерение по этапам', body, moment:cue(lesson, actor, actor.stages[end], at.time.toString())})
+    steps.push({title:tr('Проверяем измерение по этапам', 'Check the measurement against the stages'), body, moment:cue(lesson, actor, actor.stages[end], at.time.toString())})
   }
   return steps
 }

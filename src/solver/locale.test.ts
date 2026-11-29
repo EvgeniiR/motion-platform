@@ -1,0 +1,73 @@
+import { afterEach, expect, it } from 'vitest'
+import { catalog } from '../content/catalog'
+import type { Lesson } from '../domain/model'
+import { setAppLocale } from '../i18n/locale'
+import { solve } from './solve'
+
+afterEach(() => setAppLocale('ru'))
+
+it('changes the language of the pursuit proof while preserving authored labels, positions and exact times', () => {
+  const lesson = structuredClone(catalog.find(item => item.id === 'cyclist-pursuit')!)
+  lesson.scene.actors[0].name = 'Ира {{0}}'
+  const original = structuredClone(lesson)
+  const russian = solve(lesson)
+  setAppLocale('en')
+  const english = solve(lesson)
+  expect(russian.answer).toBe('90 мин от начала, на отметке 18 км')
+  expect(english.answer).toBe('90 min from the start, at 18 km')
+  expect(english.answerKey).toBe('90,18')
+  expect(english.answerKey).toBe(russian.answerKey)
+  expect(english.steps.at(-1)?.body).toContain('Ира {{0}} starts this stage at 6 km')
+  expect(english.steps[1].body).toContain('18 − 12 = 6 km/h')
+  expect(english.steps.map(step => step.moment?.minutes)).toEqual(russian.steps.map(step => step.moment?.minutes))
+  expect(english.evidence?.rows).toEqual(russian.evidence?.rows)
+  setAppLocale('ru')
+  expect(solve(lesson)).toEqual(russian)
+  expect(lesson).toEqual(original)
+})
+
+it('localizes decimal notation, evidence labels and explanations of an unreachable target', () => {
+  const lesson = structuredClone(catalog.find(item => item.id === 'tank-valves')!)
+  setAppLocale('en')
+  const result = solve(lesson)
+  expect(result.answer).toBe('7.5 min from the start')
+  expect(result.evidence).toMatchObject({kind:'stock', series:[{name:'Water volume'}]})
+  expect(result.steps.at(-1)?.body).toContain('4 + 3.5 = 7.5 min')
+  lesson.question = {kind:'stockTarget', target:'61'}
+  expect(solve(lesson)).toMatchObject({status:'unreachable', answer:'The tank cannot hold 61 L.'})
+})
+
+it('retains exact fractions and authored mathematical symbols in English', () => {
+  const lesson = structuredClone(catalog[0])
+  lesson.parameters.push({id:'custom', label:'Я₂', unit:'мерки', given:true, value:'5/7'})
+  lesson.question = {kind:'parameter', paramId:'custom'}
+  setAppLocale('en')
+  const result = solve(lesson)
+  expect(result.answer).toBe('5/7 мерки')
+  expect(result.steps.at(-1)).toMatchObject({title:'Requested quantity', body:'Я₂ = 5/7 мерки.'})
+})
+
+it('explains multiple roots, irrational roots and contradictions with the authored variable', () => {
+  const parameter = {id:'offset', label:'z', given:false, value:'99', unit:'h'}
+  const variable = {param:parameter.id}
+  const lesson: Lesson = {
+    id:'square', title:'Time offset', parameters:[parameter],
+    scene:{environment:'work', unit:'job', period:'hour', extent:'1', duration:'60', landmarks:[], actors:[]},
+    question:{kind:'parameter', paramId:parameter.id},
+    relations:[{id:'square', unit:'h*h', left:{op:'mul', left:variable, right:variable}, right:'1/9'}],
+  }
+  setAppLocale('en')
+  const result = solve(lesson)
+  expect(result.status).toBe('underdetermined')
+  const cases = result.steps.flatMap(step => step.provenCase?.bindings ?? [])
+  expect(cases.map(binding => binding.value).sort()).toEqual(['-1/3', '1/3'])
+  expect(result.steps.map(step => step.body).join(' ')).toContain('z²')
+  lesson.relations![0].right = '2'
+  const unsupported = solve(lesson)
+  expect(unsupported.status).toBe('unsupported')
+  expect(unsupported.steps[0].body).toContain('irrational')
+  lesson.relations![0].right = '-1'
+  const inconsistent = solve(lesson)
+  expect(inconsistent.status).toBe('inconsistent')
+  expect(inconsistent.steps[0].body).toContain('no real roots')
+})
