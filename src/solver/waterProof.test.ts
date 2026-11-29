@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
+import { withAppLocale } from '../i18n/locale'
+import { displayLesson, withCanonicalCatalogWording } from '../content/builtinLocale'
 import { solve } from './solve'
 
 const source = (id:string) => structuredClone(catalog.find(lesson => lesson.id===id)!)
@@ -65,4 +67,30 @@ it('derives the length of an untimed stop from the scheduled departure and check
   expect(proof(roundTrip)).toContain('18 + 3 + 26 = 47 ч')
   const drift = source('fipi-mr2026-profile-10.8')
   expect(proof(drift)).toContain('4 × 23 = 92 км')
+})
+
+it('uses story names for drifting objects while retaining authored names and stored catalog labels', () => {
+  for (const locale of ['ru','en'] as const) withAppLocale(locale,()=>{
+    const lesson=source('ege-river-raft-return-03')
+    const view=displayLesson(lesson)
+    expect(view.scene.actors[1].name).toBe(locale==='ru' ? 'Плавучий маячок' : 'Floating beacon')
+    expect(proof(view)).toContain(locale==='ru' ? 'Плавучий маячок' : 'The floating beacon')
+    expect(withCanonicalCatalogWording(()=>displayLesson(lesson)).scene.actors[1].name).toBe(locale==='ru' ? 'Плот' : 'Raft')
+    expect(lesson.scene.actors[1].name).toBe('Плот')
+    lesson.scene.actors[1].name='Echo'
+    expect(proof(displayLesson(lesson))).toContain('Echo')
+  })
+})
+
+it('compares trip durations only when the departure offsets cancel', () => {
+  const lesson=source('practice-route-lake-service')
+  expect(proof(lesson)).toContain('4 − 3 = 1 ч')
+  expect(proof(lesson)).not.toContain('прибывает раньше')
+  const start=lesson.scene.actors[1].stages[0].start
+  if (start.kind!=='time') throw new Error('Expected a timed departure')
+  start.minutes='60'
+  expect(solve(lesson).answerKey).toBe('14')
+  const edited=proof(lesson)
+  expect(edited).toContain('6 − 5 = 1')
+  expect(edited).not.toContain('Сравним, сколько времени')
 })

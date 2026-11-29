@@ -68,6 +68,14 @@ const riverVessels: Readonly<Record<string, Bilingual>> = {
   'ege-river-return-dwell-05': ['Теплоход', 'Ship'],
 }
 
+const driftingObjects: Readonly<Record<string, Bilingual>> = {
+  'ege-river-raft-return-01': ['Измерительный поплавок', 'Measuring float'],
+  'ege-river-raft-return-02': ['Буй', 'Buoy'],
+  'ege-river-raft-return-03': ['Плавучий маячок', 'Floating beacon'],
+  'ege-river-raft-return-04': ['Исследовательский буй', 'Research buoy'],
+  'ege-river-raft-return-05': ['Поплавок с радиометкой', 'Radio-tagged float'],
+}
+
 const workRates: Readonly<Record<string, Roles>> = {
   'ege-work-rate-compare-01': [['Производительность первого принтера', 'Work rate of the first printer'], ['Производительность второго принтера', 'Work rate of the second printer']],
   'ege-work-rate-compare-02': [['Производительность первой линии', 'Work rate of the first line'], ['Производительность второй линии', 'Work rate of the second line']],
@@ -89,8 +97,9 @@ const quantityWording: Readonly<Record<string, Readonly<Record<string, Bilingual
   firstSpeed, secondSpeed, fasterSpeed:comparedSpeeds, slowerSpeed:comparedSpeeds, constantSpeed, boatSpeed,
 }
 
-export function practiceFieldWording(id: string, path: string, locale: AppLocale): string | undefined {
+export function practiceFieldWording(id: string, path: string, locale: AppLocale, pupil = false): string | undefined {
   const language = locale === 'ru' ? 0 : 1
+  if (pupil && path === 'actor/raft') return driftingObjects[id]?.[language]
   if (path === 'actor/boat') return riverVessels[id]?.[language]
   const roles = comparisonRoles[id]
   if (path === 'actor/faster') return roles?.[0][language]

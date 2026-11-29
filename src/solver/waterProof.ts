@@ -90,8 +90,8 @@ function timedLegs(problem:Problem, result:Solved): Step[] | undefined {
     {title:tr('Скорость по течению относительно берега','Downstream speed relative to shore'),body:shore(t1,a),moment:cue(back.start.markId)},
     {title:tr('Скорость против течения относительно берега','Upstream speed relative to shore'),body:shore(t2,b),moment:cue(end.start.markId)},
     {title:currentTarget ? tr('Скорость течения','Current speed') : tr('Собственная скорость','Still-water speed'),
-      body:currentTarget ? tr('Течение прибавляет свою скорость на пути туда и вычитает её на обратном пути. Разность скоростей относительно берега равна удвоенной скорости течения. ({{0}} − {{1}}) ÷ 2 = {{2}}.',
-        'The current adds its speed on the outward leg and subtracts it on the return. The difference between the two shore speeds is twice the current speed. ({{0}} − {{1}}) ÷ 2 = {{2}}.',f(a),f(b),result.answer)
+      body:currentTarget ? tr('По течению к собственной скорости судна прибавляется скорость течения, а против течения она вычитается. Разность скоростей относительно берега равна удвоенной скорости течения. ({{0}} − {{1}}) ÷ 2 = {{2}}.',
+        'Downstream, the current speed is added to the still-water speed. Upstream, it is subtracted. The difference between the two shore speeds is twice the current speed. ({{0}} − {{1}}) ÷ 2 = {{2}}.',f(a),f(b),result.answer)
         : tr('При сложении скоростей по течению и против течения прибавка от течения и потеря скорости взаимно уничтожаются. Полусумма равна собственной скорости. ({{0}} + {{1}}) ÷ 2 = {{2}}.',
           'Adding the two shore speeds cancels the gain and loss due to the current. Half their sum is the still-water speed. ({{0}} + {{1}}) ÷ 2 = {{2}}.',f(a),f(b),result.answer)},
   ]

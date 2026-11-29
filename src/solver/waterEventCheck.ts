@@ -32,7 +32,7 @@ export function waterEventCheck(lesson: Lesson, fact: EventFact, traveller: Acto
     if (at?.kind !== 'reaches' || at.actorId !== traveller.id) return
     const mark = scene.landmarks.find(m => m.id === at.markId)
     if (!mark) return
-    return {title:drift ? tr('Проверяем путь плота','Check the raft’s distance') : tr('Проверяем пройденный путь','Check the distance travelled'),
+    return {title:drift ? tr('Проверяем путь по течению','Check the distance drifted') : tr('Проверяем пройденный путь','Check the distance travelled'),
       body:tr('{{0}} достигает пункта «{{1}}». {{2}} к этому моменту находится в пути {{3}} {{4}} и проходит {{5}} × {{6}} = {{7}} {{8}}, как в условии.',
         '{{0}} reaches {{1}}. {{2}} has then been travelling for {{3}} {{4}} and covers {{5}} × {{6}} = {{7}} {{8}}, as stated.',
         actorProseName(traveller,'start'),mark.label,actorProseName(actor,'start'),elapsed,timeUnit,f(shore),f(moving),f(actual),unitName(units.quantity))}
@@ -45,6 +45,14 @@ export function waterEventCheck(lesson: Lesson, fact: EventFact, traveller: Acto
   const start = first.stages[i].start, end = traveller.stages[j].start
   if (first.id!==traveller.id && start.kind==='reaches' && start.actorId===first.id && end.kind==='reaches' &&
       end.actorId===traveller.id && end.markId===start.markId) {
+    const departureA=proof.starts.get(first.stages[0].id)?.time, departureB=proof.starts.get(traveller.stages[0].id)?.time
+    if (actual.cmp(0)>0 && departureA && departureB && departureA.cmp(departureB)===0) {
+      const a=f(from.sub(departureA).div(period)), b=f(arrival.sub(departureB).div(period))
+      return {title:tr('Сравниваем длительность рейсов','Compare the journey times'),
+        body:tr('{{0}} проходит маршрут за {{1}} {{4}}. {{2}} тратит {{3}} {{4}}. Разница равна {{3}} − {{1}} = {{5}} {{4}}.',
+          '{{0}} takes {{1}} {{4}} to cover the route. {{2}} takes {{3}} {{4}}. The difference is {{3}} − {{1}} = {{5}} {{4}}.',
+          actorProseName(first,'start'),a,actorProseName(traveller,'start'),b,timeUnit,f(actual.div(period)))}
+    }
     const a = f(from.div(period)), b = f(arrival.div(period))
     const title = tr('Сравниваем время прибытия','Compare the arrival times')
     return actual.cmp(0)===0
@@ -66,9 +74,17 @@ export function waterEventCheck(lesson: Lesson, fact: EventFact, traveller: Acto
     const travel = resolveQuantity(given.left,parameters,'min'), difference = resolveQuantity(given.right,parameters,'min')
     if (back && home && resolveQuantity(home.at,parameters,units.quantity).cmp(resolveQuantity(first.initial,parameters,units.quantity))===0 &&
         back.cmp(travel)===0 && actual.sub(back).cmp(difference)===0) {
+      const far=scene.landmarks.find(m=>m.id===end.markId)
+      const current=resolveQuantity(riverCurrent(scene,first),parameters,units.rate)
+      const downstreamReturn=far && current.mul(resolveQuantity(home.at,parameters,units.quantity).sub(resolveQuantity(far.at,parameters,units.quantity))).cmp(0)>0
+      const times=downstreamReturn
+        ? tr('Против течения судно шло {{0}} {{2}}, по течению — {{1}} {{2}}. ',
+          'The vessel took {{0}} {{2}} upstream and {{1}} {{2}} downstream. ',f(actual.div(period)),f(back.div(period)),timeUnit)
+        : tr('Время в пути составило {{0}} {{2}} в одну сторону и {{1}} {{2}} в другую. ',
+          'The journey took {{0}} {{2}} in one direction and {{1}} {{2}} in the other. ',f(actual.div(period)),f(back.div(period)),timeUnit)
       return {title:tr('Проверяем разницу во времени','Check the difference in travel times'),
-        body:tr('Первый переход занял {{0}} {{2}}, обратный — {{1}} {{2}}. Разница {{0}} − {{1}} = {{3}} {{2}} совпадает с условием.',
-          'The first leg took {{0}} {{2}} and the return took {{1}} {{2}}. The difference of {{0}} − {{1}} = {{3}} {{2}} matches the problem.',
+        body:times+tr('Разница {{0}} − {{1}} = {{3}} {{2}} совпадает с условием.',
+          'The difference of {{0}} − {{1}} = {{3}} {{2}} matches the problem.',
           f(actual.div(period)),f(back.div(period)),timeUnit,f(difference.div(period)))}
     }
   }

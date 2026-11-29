@@ -296,7 +296,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       else reasons.add(tr('События происходят одновременно. Приравняем их моменты на общей шкале времени.', 'The events occur at the same time. Set their times equal on the common time axis.'))
     } else {
       const home = actor?.stages[2]?.start
-      const returnDuration = () => {
+      const returnPassage = (() => {
         if (!actor || scene.environment !== 'river' || fromIndex !== 0 || toIndex !== 1 ||
             end?.kind !== 'reaches' || end.actorId !== actor.id || home?.kind !== 'reaches' || home.actorId !== actor.id) return
         const from = scene.landmarks.find(mark => mark.id === end.markId)
@@ -306,20 +306,34 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
         if (typeof fromPosition !== 'string' || typeof toPosition !== 'string') return
         const gap = q(toPosition).sub(fromPosition)
         if (gap.cmp(0) === 0) return
-        return arithmetic('div',gap.abs().toString(),shore(actor,actor.stages[1],gap.cmp(0)<0))
-      }
-      if (typeof right === 'object' && 'op' in right && right.op === 'add' && typeof right.right === 'string' &&
+        return {duration:arithmetic('div',gap.abs().toString(),shore(actor,actor.stages[1],gap.cmp(0)<0)),
+          direction:gap.cmp(0)*currentDirection(actor)}
+      })()
+      if (returnPassage && typeof right === 'object' && 'op' in right && right.op === 'add' && typeof right.right === 'string' &&
           q(right.right).cmp(0)>0 && typeof right.left==='object' && 'op' in right.left && right.left.op==='div' &&
-          JSON.stringify(right.left) === JSON.stringify(returnDuration())) {
+          JSON.stringify(right.left) === JSON.stringify(returnPassage.duration)) {
         const comparison = right.left
         const extra = right.right
-        reasons.add(tr('На обратном пути скорость относительно берега равна {{3}}, поэтому на то же расстояние уходит {{2}} {{1}}. Первый переход по условию на {{0}} {{1}} дольше. Вычтем время обратного перехода из времени первого.',
-          'On the return the speed relative to shore is {{3}}, so the same distance takes {{2}} {{1}}. The first leg takes {{0}} {{1}} longer. Subtract the return time from the first-leg time.',
-          quantityText(extra), periodUnit, quantityText(comparison),withUnit(comparison.right,units.rate)))
+        const direction = returnPassage.direction
+        const leg = direction>0 ? tr('По течению','Downstream') : direction<0 ? tr('Против течения','Upstream') : tr('На обратном пути','On the return leg')
+        const difference = direction>0
+          ? tr('По условию путь против течения занимает на {{0}} {{1}} больше, чем по течению. Вычтем время по течению из времени против течения.',
+            'The upstream trip takes {{0}} {{1}} longer than the downstream trip. Subtract the downstream time from the upstream time.',quantityText(extra),periodUnit)
+          : tr('Разность времени двух переходов по условию равна {{0}} {{1}}. Из большего времени вычтем меньшее.',
+            'The two travel times differ by {{0}} {{1}}. Subtract the shorter time from the longer one.',quantityText(extra),periodUnit)
+        reasons.add(tr('{{0}} скорость относительно берега равна {{1}}. Тот же путь судно проходит за {{2}} {{3}}. ',
+          '{{0}}, the speed relative to shore is {{1}}. The vessel covers the same distance in {{2}} {{3}}. ',
+          leg,withUnit(comparison.right,units.rate),quantityText(comparison),periodUnit)+difference)
         left = arithmetic('sub', left, comparison)
         right = extra
       } else if (arrivals && typeof right === 'string' && q(right).cmp(0) > 0) {
-        reasons.add(tr('«{{0}}» прибывает раньше, чем «{{1}}», на {{2}} {{3}}. Вычтем более раннее время прибытия из более позднего.',
+        const departureA=actor.stages[0].start, departureB=other.stages[0].start
+        if (departureA.kind==='time' && departureB.kind==='time' &&
+            JSON.stringify(time(departureA.minutes))===JSON.stringify(time(departureB.minutes))) {
+          reasons.add(tr('Сравним, сколько времени каждое судно было в пути. {{0}} тратит на рейс на {{1}} {{2}} меньше. Из большего времени вычтем меньшее.',
+            'Compare the time each vessel spends under way. {{0}} takes {{1}} {{2}} less time to cover the route. Subtract the shorter travel time from the longer one.',
+            actorProseName(actor,'start'),quantityText(right),periodUnit))
+        } else reasons.add(tr('«{{0}}» прибывает раньше, чем «{{1}}», на {{2}} {{3}}. Вычтем более раннее время прибытия из более позднего.',
           '{{0}} arrives {{2}} {{3}} before {{1}}. Subtract the earlier arrival time from the later one.',actor.name,other.name,quantityText(right),periodUnit))
       } else reasons.add(fromIndex >= 0 && toIndex >= fromIndex ? tr('Складываем длительности между указанными событиями.', 'Add the durations of the stages between the two events.') : tr('Вычитаем момент первого события из момента второго.', 'Subtract the time of the first event from the time of the second.'))
     }

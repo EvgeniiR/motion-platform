@@ -180,7 +180,7 @@ export function lessonWithCatalogWording(lesson: Lesson, mode: CatalogWording): 
     if (fields.get(path) !== current) continue
     const pupilLabel = path.startsWith('parameter/') ? pupil?.parameterLabels?.[path.slice('parameter/'.length)] : undefined
     const editedField = editedRussian(mode) || editedEnglish(mode)
-      ? practiceFieldWording(lesson.id, path, editedRussian(mode) ? 'ru' : 'en') : undefined
+      ? practiceFieldWording(lesson.id, path, editedRussian(mode) ? 'ru' : 'en', mode === 'pupilRussian' || mode === 'pupilEnglish') : undefined
     const next = path === 'title' ? localizedTitle(lesson.id, current, mode) : pupilLabel ?? editedField ?? translatedLabel(current, mode)
     if (next !== current) changes.set(path, next)
   }
