@@ -26,7 +26,7 @@ export interface Run {
   start?: string
   capacity?: string
   length?: string
-  stages: [at: string, rate: string][]
+  stages: [at: string, rate: string, motion?: 'docked'][]
   separate?: boolean
 }
 export interface Model {
@@ -115,7 +115,10 @@ export function buildExercise(model: Model, entry: Entry): Exercise {
     labels[run.name[0]] = run.name[1]
     const id = 'actor-' + (i + 1)
     const participant = actor(id,run.name[0],run.glyph,read(run.start ?? '0'),
-      run.stages.map(([at,rate],j) => stage(id + '-stage-' + (j+1),time(read(at)),read(rate))))
+      run.stages.map(([at,rate,motion],j) => ({
+        ...stage(id + '-stage-' + (j+1),time(read(at)),read(rate)),
+        ...(motion === 'docked' && {docked:true}),
+      })))
     participant.color = ['#116b64','#b7583b','#65589b'][i % 3]
     if (run.capacity) participant.stages.at(-1)!.start = {kind:'distance',actorId:id,distance:read(run.capacity)}
     if (run.length) participant.length = read(run.length)

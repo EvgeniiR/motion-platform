@@ -196,6 +196,61 @@ describe('printable problem schematics', () => {
     expect(renderToStaticMarkup(<ProblemSchematic lesson={doc.lesson} statement={statement}/>)).toBe('')
   }))
 
+  it.each([
+    ['exercise-ship-still-water-1', '1 км/ч'],
+    ['exercise-ship-still-water-2', '1 км/ч'],
+  ])('prints a stated current once and leaves unknown boat speeds out for %s', (id, current) => withAppLocale('ru', () => {
+    const doc = entry(id)
+    const statement = resolveStatement(doc).text
+    hideSampleValues(doc.lesson)
+    const markup = renderToStaticMarkup(<ProblemSchematic lesson={doc.lesson} statement={statement}/>)
+    expect(markup.split(current)).toHaveLength(2)
+    expect(markup).not.toContain('отн. воды')
+    expect(markup).not.toContain('против течения')
+  }))
+
+  it('keeps the linked givens of a saved river scene that uses a cancelling speed at the dock', () => withAppLocale('en', () => {
+    const doc = entry('exercise-ship-still-water-2')
+    const stop = doc.lesson.scene.actors[0].stages[1]
+    delete stop.docked
+    stop.rate = {op:'sub', left:'0', right:{param:'u'}}
+    const statement = resolveStatement(doc).text
+    const markup = renderToStaticMarkup(<ProblemSchematic lesson={doc.lesson} statement={statement} verifiedStatement={doc.statement}/>)
+    expect(markup.split('1 km/h')).toHaveLength(2)
+    expect(markup).not.toContain('through water')
+  }))
+
+  it('separates the current, motion and stopped interval on a round trip', () => withAppLocale('en', () => {
+    const markup = render('exercise-voyage-distance')
+    expect(markup).toContain('Trip duration including the stop')
+    expect(markup).toContain('Stop duration')
+    expect(markup).toContain(' · downstream')
+    expect(markup).toContain(' · upstream')
+    expect(markup.match(/25 km\/h through water/gu)).toHaveLength(2)
+    expect(markup).not.toContain('3 km/h through water')
+  }))
+
+  it('keeps the target volume and rate ratio captions from their own conditions', () => withAppLocale('ru', () => {
+    expect(render('practice-flow-aquarium-tests')).toContain('Объём воды для долива</dt><dd>480 л')
+    expect(render('exercise-garden-pumps')).toContain('Общий объём перекачки</dt><dd>25 л')
+    expect(render('exercise-tank-filters')).toContain('Вся работа по очистке')
+    expect(render('tank-valves')).toContain('Вместимость')
+    expect(render('exercise-bear-cookies')).toContain('Отношение скоростей Медведя и Маши')
+  }))
+
+  it('keeps the labelled acceleration and distinct half-route speeds', () => withAppLocale('ru', () => {
+    const acceleration = render('exercise-acceleration-distance')
+    expect(acceleration).toContain('Ускорение</dt><dd>9000')
+    expect(acceleration).not.toContain('problem-schematic__arrow')
+    expect(render('exercise-split-speed')).toContain('Скорость второй машины на первой половине пути')
+    expect(render('exercise-split-speed-threshold')).toContain('Скорость второй машины на второй половине пути')
+  }))
+
+  it('names the measured rear of a train whose motion defines that end', () => withAppLocale('en', () => {
+    const markup = render('train-length-observation')
+    expect(markup).toContain('Train · Rear')
+  }))
+
   it('never reads an unknown value for a catalog story, even if it has a diagram', () => withAppLocale('en', () => {
     const doc = entry('ege-rail-train-crossing-01')
     const statement = resolveStatement(doc).text
