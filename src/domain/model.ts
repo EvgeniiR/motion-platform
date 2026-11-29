@@ -65,6 +65,7 @@ export function vesselStyle(actor: Actor): VesselStyle | undefined {
 }
 export interface Scene {
   environment: Environment
+  repeatRoute?: {stopMarkId:string; returnMinutes:Scalar}
   unit: string
   period: 'hour' | 'minute'
   extent: Scalar
@@ -78,7 +79,7 @@ export interface Scene {
 export type Question =
   | {kind: 'graphSpeed'; actorId: string; stageId: string}
   | ({kind: 'averageSpeed'; actorId: string; fromMinutes: Scalar} & ({toMinutes: Scalar} | {toStageId: string}))
-  | {kind: 'arrival'; actorId: string; markId: string; afterMinutes: Scalar; ordinal?: number}
+  | {kind: 'arrival'; actorId: string; markId: string; afterMinutes: Scalar; ordinal?: number; answerQuantity?: 'cycle'}
   | {kind: 'distance'; actorId: string; minutes: Scalar}
   | {kind: 'separation'; firstId: string; secondId: string; minutes: Scalar}
   | {kind: 'trainPassage'; actorId: string; entryMarkId: string; exitMarkId: string}

@@ -123,6 +123,7 @@ export function resolveScene(lesson: Lesson, run?: WorkRun): SceneResolution {
   }
 
   try {
+    if (lesson.scene.repeatRoute && lesson.parameters.some(p => !p.given)) return unresolved()
     if (lesson.workComparison) {
       const analysis = analyzeWorkComparison(lesson)
       const scene = comparisonScene(lesson, run ?? lesson.workComparison.questionRun, analysis)

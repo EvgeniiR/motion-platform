@@ -101,6 +101,10 @@ function bindings(lesson: Lesson): Binding[] {
     if (parameterIds(value).some(id => !lesson.parameters.some(p => p.id === id && p.given))) return
     return resolveQuantity(value, lesson.parameters, units.quantity)
   }
+  if (scene.repeatRoute) {
+    const repeat = scene.repeatRoute
+    scalar('repeatRoute:returnMinutes','Длительность обратного хода','min',repeat.returnMinutes, value => { repeat.returnMinutes = value })
+  }
   const clock = scene.environment === 'clock'
   const field = clock ? clockStartField(lesson) : undefined
   if (clock) {

@@ -87,6 +87,7 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
     uses.push({section, path, label, actor, direct})
   }
   add(scene.extent, 'Сцена', 'extent', extentName(scene))
+  add(scene.repeatRoute?.returnMinutes, 'Сцена', 'repeatRoute.returnMinutes', 'Длительность обратного хода')
   add(scene.current, 'Сцена', 'current', 'Скорость течения')
   add(scene.initialStock, 'Сцена', 'initialStock', 'Исходное количество')
   for (const mark of scene.landmarks) add(mark.at, 'Отметки', mark.id + '.at', 'Отметка «' + mark.label + '» · координата')

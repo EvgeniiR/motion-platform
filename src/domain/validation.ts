@@ -6,6 +6,7 @@ import { isMeasuredTrain } from './train'
 import { normalizeScalar, resolveQuantity, sceneUnits } from './units'
 
 import { validateIndependentFills } from './fillExperiments'
+import { repeatRouteMotion } from './repeatRoute'
 import { validateGraphSegment } from './graphSegment'
 import { invalidGraphAnchor } from '../solver/graphReadings'
 
@@ -216,6 +217,13 @@ export function validateLesson(input: unknown): asserts input is Lesson {
   }
   const typedLesson = input as Lesson
   validateIndependentFills(typedLesson)
+  if (scene.repeatRoute !== undefined) {
+    const repeat = record(scene.repeatRoute,'repeatRoute')
+    reference(repeat.stopMarkId,'repeatRoute.stopMarkId',marks)
+    scalar(repeat.returnMinutes,'repeatRoute.returnMinutes',units.time)
+    if (actors.length !== 1) fail('repeatRoute','repeatRoute')
+    repeatRouteMotion(typedLesson)
+  }
   for (const actor of typedLesson.scene.actors) {
     actor.stages.forEach((stage, index) => validateGraphSegment(typedLesson.scene, stage, actor.stages[index + 1]))
   }
@@ -318,6 +326,9 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       if (scalar(question.afterMinutes, 'question.afterMinutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.afterMinutes')
       break
     case 'arrival':
+      if (question.answerQuantity !== undefined && (question.answerQuantity !== 'cycle' || !scene.repeatRoute ||
+          question.markId !== typedLesson.scene.repeatRoute?.stopMarkId || (question.ordinal ?? 1) !== 1 ||
+          scalar(question.afterMinutes,'question.afterMinutes',units.time).cmp(0) !== 0)) fail('shape','question.answerQuantity')
       if (!isLinearRoute(env)) fail('medium', 'question.arrival')
       reference(question.actorId, 'question.actorId', actorIds)
       reference(question.markId, 'question.markId', marks)

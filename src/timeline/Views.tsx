@@ -187,7 +187,7 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
     const y = (value: Rational) => bottom - value.sub(scale.min).div(span).toNumber() * (bottom - top)
     const xs = simulation.knots.map(x)
     const strokePaths = values.map(line => line.map((v,i) => {
-      if (i === 0) return 'M ' + xs[i] + ' ' + y(v)
+      if (i === 0 || simulation.graphBreaks?.has(simulation.knots[i].toString())) return 'M ' + xs[i] + ' ' + y(v)
       if (metric === 'rate') return 'H ' + xs[i] + ' V ' + y(v)
       return 'L ' + xs[i] + ' ' + y(v)
     }).join(' '))
@@ -327,7 +327,9 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   const actorEvents = useMemo(() => simulation.events.filter(event => event.actorId === selected?.id).reverse(), [simulation,selected])
   const active = actorEvents.find(event => event.time.cmp(frame.time) <= 0 && (showMeasurements ||
     facts.lines.some(line => line.id === event.stageId && frame.time.cmp(line.end) < 0)))
-  const stageOrdinal = active && lesson.scene.actors.find(a => a.id === active.actorId)?.stages.findIndex(s => s.id === active.stageId)
+  const repeatStage = selected && frame.actors.find(a => a.id === selected.id)?.repeatStageId
+  const activeStage = repeatStage === undefined ? active?.stageId : repeatStage
+  const stageOrdinal = activeStage ? lesson.scene.actors.find(a => a.id === selected?.id)?.stages.findIndex(s => s.id === activeStage) : undefined
   const liveScale = useMemo(() => {
     if (!selected || !showMeasurements) return readingScale(q(1))
     const span = simulation.knots.reduce((largest, time) => {
@@ -354,6 +356,7 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
     {mode === 'graph' ? <Chart unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
       : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />
       : <ReadingsTable playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
+    {mode === 'graph' && showMeasurements && simulation.graphBreaks?.size && <p className="mv-empty">На графике показана выборка циклов. Значения в выбранный момент рассчитаны точно.</p>}
     {points.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>━ Модель</span>}{facts.lines.length > 0 && <span>○ Ломаная из условия</span>}{isolated.length > 0 && <span>◇ Дано</span>}</div>}
     {showMeasurements && <div className="mv-legend" aria-label="Измерения в текущий момент">
       {series.map(item => <button type="button" key={item.id} className="mv-reading" aria-pressed={item.id === selected?.id}
@@ -367,7 +370,7 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
       </button>)}
       {onRecord && selected && <button type="button" className="mv-action mv-record" onClick={record}>Записать наблюдение</button>}
     </div>}
-    {onEditGraph && selected && (metric === 'position' || metric === 'distance') && <div className="mv-author-graph">
+    {onEditGraph && !lesson.scene.repeatRoute && selected && (metric === 'position' || metric === 'distance') && <div className="mv-author-graph">
       {stageOrdinal !== undefined && stageOrdinal >= 0 && <span>{selected.label} · этап {stageOrdinal+1}</span>}
       <button type="button" className="mv-action" onClick={() => onEditGraph({actorId:selected.id,quantity:metric,stageId:active?.stageId})}>Задать ломаной</button>
     </div>}

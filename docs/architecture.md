@@ -160,6 +160,25 @@ one remaining unknown to a polynomial of degree at most two and verify exact rat
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
 
+### Repeated forward and return stages
+
+A road scene can repeat one actor's first two stages until first contact with a named
+landmark ahead of the starting coordinate. `scene.repeatRoute` holds the landmark ID
+and the duration of the return. The forward command starts at zero. The relative
+start of the return gives the forward duration. The actor stops immediately on contact.
+The question can ask for the cycle ordinal or the elapsed minutes.
+
+`src/domain/repeatRoute.ts` computes the first peak and the net displacement per
+cycle. If the target exceeds that peak and the net displacement is positive, dividing
+the excess by the net displacement and rounding up yields the number of complete
+cycles before the final forward stroke. The remaining fraction of a stroke supplies
+the exact arrival and playback cue. The same trajectory gives position and path at
+any selected time, including after arrival. With zero or negative net progress, only
+the first peak can reach a target ahead of the start. At large horizons the graph
+draws a bounded sample of complete cycles with breaks between samples. Stage
+observations refer to the first occurrence of each stage. Private document version
+9 and public snapshot version 7 preserve this repeating rule.
+
 ### Declared linear motion
 
 On a road, railway, river or lake, a teacher can supply a finite straight segment of a

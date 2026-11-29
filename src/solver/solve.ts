@@ -1,5 +1,6 @@
 import type { Lesson } from '../domain/model';
 import { describeDomainError, DomainError } from '../domain/validation';
+import { solveRepeatRoute } from './repeatRoute';
 import { solveWorkComparison } from './workComparison';
 import { graphSpeedAnswer, localGraphAnswer } from './graphProof';
 import { assignments, checkedInstance } from './instances';
@@ -143,6 +144,7 @@ function branch(problem: Problem, depth = 0): Solution {
 
 export function solve(lesson: Lesson): Solution {
   try {
+    if (lesson.scene.repeatRoute) return solveRepeatRoute(lesson);
     if (lesson.workComparison) return solveWorkComparison(lesson);
     const problem = project(lesson);
     if (problem.parameters.every(p => p.value !== undefined)) return evaluate(problem);

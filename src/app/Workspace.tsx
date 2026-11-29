@@ -259,7 +259,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       if (!actor) continue
       const stageIndex = actor.stages.findIndex(s => s.id === event.stageId)
       const rate = simulation.stateAt(event.time).actors.find(a => a.id === actor.id)?.rate
-      const action = stageIndex === 0 && rate && rate.cmp(0) !== 0 ? 'Старт' : 'Этап ' + (stageIndex + 1)
+      const action = stageIndex === 0 && rate && rate.cmp(0) !== 0 && (!display.lesson.scene.repeatRoute || event.time.cmp(0) === 0) ? 'Старт' : 'Этап ' + (stageIndex + 1)
       labels.set(event.id, action + ' · ' + actor.name)
     }
     return {eventLabel: (event: SceneEvent) => labels.get(event.id) ?? 'Начало этапа'}

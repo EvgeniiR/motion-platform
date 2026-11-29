@@ -58,7 +58,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
   }
   const events = simulation.events.filter(event => {
     const stage = scene.actors.find(actor => actor.id === event.actorId)?.stages.find(stage => stage.id === event.stageId)
-    return stage?.start.kind === 'time' && stated(stage.start.minutes)
+    return stage?.start.kind === 'time' && stated(stage.start.minutes) && (!scene.repeatRoute || event.time.cmp(0) === 0)
   })
   const current = quantity(scene.current ?? '0', units.rate)
   const hasCurrent = scene.environment === 'river' && known(scene.current ?? '0', units.rate) !== '0'
@@ -72,14 +72,16 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     return {
       id: actor.id,
       at(time: Rational) {
-        const active = commands.find(command => command.start && command.start.cmp(time) <= 0)
+        const repeated = scene.repeatRoute && simulation.stateAt(time).actors.find(a => a.id === actor.id)?.repeatStageId
+        const active = repeated === undefined ? commands.find(command => command.start && command.start.cmp(time) <= 0)
+          : commands.find(command => command.stage.id === repeated)
         const position = pointValues.get(key({kind:'position', actorId:actor.id}, time.toString())) ?? (time.cmp(0) === 0 ? initial : undefined)
         return {
           position,
-          commandedRate: active?.rate,
+          commandedRate: repeated === null ? quantity('0',units.rate) : active?.rate,
           rateFromGraph: !!active?.stage.graph,
           waterRate: active?.stage.docked ? undefined : active?.rate,
-          shoreRate: active?.stage.docked ? quantity('0', units.rate) : hasCurrent ? undefined : active?.rate,
+          shoreRate: repeated === null || active?.stage.docked ? quantity('0', units.rate) : hasCurrent ? undefined : active?.rate,
         }
       },
     }

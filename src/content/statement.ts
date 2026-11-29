@@ -341,6 +341,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     if (isMeasuredTrain(scene.environment, subject)) {
       facts.push(phrase`Координата поезда${trainNameSuffix(subject)} задаёт положение его правого на схеме конца.`)
     }
+    if (scene.repeatRoute) facts.push(phrase`Возврат длится ${amount(scene.repeatRoute.returnMinutes,units.time)}. Оба этапа повторяются до первого касания отметки ${markName(scene.repeatRoute.stopMarkId,'не указана')}, где участник сразу останавливается.`)
     return join(facts, ' ')
   }
 
@@ -483,6 +484,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         const mark = landmark(question.markId)
         const returns = subject && mark && equals(subject.initial, mark.at, units.quantity)
         const target = markName(question.markId, 'не указана')
+        if (question.answerQuantity === 'cycle') return phrase`В каком по счёту цикле участник ${name(question.actorId)} впервые достигнет отметки ${target}?`
         const action = returns ? phrase`вернётся к отметке ${target}` : phrase`достигнет отметки ${target}`
         const traveller = isMeasuredTrain(scene.environment, subject)
           ? phrase`правый конец поезда${trainNameSuffix(subject)}` : phrase`участник ${name(question.actorId)}`

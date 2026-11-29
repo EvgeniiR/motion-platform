@@ -116,6 +116,10 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
         Object.assign(n.scene, {unit, period, extent})
       }
       n.scene.environment = value
+      if (value !== 'road' && n.scene.repeatRoute) {
+        delete n.scene.repeatRoute
+        if (n.question.kind === 'arrival') delete n.question.answerQuantity
+      }
       if (startPlan) {
         if (value === 'clock') {
           addStandardClock(n)
@@ -235,6 +239,27 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
                 pristineScale.current = false; update(n => { n.scene.extent = v })
               })}
               <ClockStartField lesson={draft} update={update}/>
+              {scene.environment === 'road' && (scene.repeatRoute || (scene.actors.length === 1 &&
+                scene.actors[0].stages.length === 2 && scene.landmarks.length > 0)) &&
+                <label><input type="checkbox" checked={!!scene.repeatRoute} onChange={e => {
+                  const repeat = e.target.checked
+                  update(n => {
+                    if (repeat) n.scene.repeatRoute = {stopMarkId:n.scene.landmarks[0].id,returnMinutes:'1'}
+                    else {
+                      delete n.scene.repeatRoute
+                      if (n.question.kind === 'arrival') delete n.question.answerQuantity
+                    }
+                  })
+                }}/> Повторять ход вперёд и возврат до отметки</label>}
+              {scene.repeatRoute && <>
+                <Choice path="repeatRoute.stopMarkId" label="Повторять два этапа до отметки" value={scene.repeatRoute.stopMarkId}
+                  options={scene.landmarks.map(m => [m.id,m.label])} set={id => update(n => {
+                    n.scene.repeatRoute!.stopMarkId = id
+                    if (n.question.kind === 'arrival' && n.question.answerQuantity === 'cycle') n.question.markId = id
+                  })}/>
+                {scalar('repeatRoute.returnMinutes','Длительность обратного хода, мин', scene.repeatRoute.returnMinutes, 'min',
+                  value => update(n => { n.scene.repeatRoute!.returnMinutes = value }))}
+              </>}
               {scene.environment === 'river' && scalar('current', 'Скорость течения, ' + displayUnit(units.rate), scene.current ?? '0', units.rate, v => update(n => { n.scene.current = v }))}
               {stock && !scene.independentStocks && scalar('initialStock', initialStockName(scene) + ', ' + displayUnit(units.quantity), scene.initialStock ?? '0', units.quantity, v => update(n => { n.scene.initialStock = v }))}
             </div>

@@ -6,12 +6,24 @@ import { resolveQuantity, sceneUnits } from './units'
 import { isMeasuredTrain, trainLeftEnd } from './train'
 import { validateLesson } from './validation'
 
+import { compileRepeatRoute } from './repeatRoute'
+
 export { resolveScalar } from './model'
 
 export interface SceneEvent {id: string; time: Rational; actorId: string; stageId: string}
 export type WaterMotion = 'waiting' | 'moored' | 'afloat'
 export type WorkActivity = 'waiting' | 'paused' | 'adding' | 'removing'
-export interface ActorFrame {workActivity?: WorkActivity; waterMotion?: WaterMotion; id: string; position: Rational; distance: Rational; rate: Rational; leftEnd?: Rational}
+export interface ActorFrame {
+  /** Current phase of a repeating two-stage journey, null after stopping. */
+  repeatStageId?: string | null
+  workActivity?: WorkActivity
+  waterMotion?: WaterMotion
+  id: string
+  position: Rational
+  distance: Rational
+  rate: Rational
+  leftEnd?: Rational
+}
 export function velocityThroughWater(actor: ActorFrame, current: Rational): Rational | undefined {
   return actor.waterMotion && actor.waterMotion !== 'waiting' ? actor.rate.sub(current) : undefined
 }
@@ -28,6 +40,8 @@ export interface Simulation {
   unreached: readonly string[]
   /** Piecewise-linear boundaries, including tank contact with either physical bound. */
   knots: readonly Rational[]
+  /** Restart the plotted line here when cycles exceed the display resolution. */
+  graphBreaks?: ReadonlySet<string>
   stateAt(time: RationalInput): Frame
 }
 
@@ -81,6 +95,7 @@ function candidate(rule: Rule, frame: Frame, period: number, previous: SceneEven
 
 export function compileScene(lesson: Lesson): Simulation {
   validateLesson(lesson)
+  if (lesson.scene.repeatRoute) return compileRepeatRoute(lesson)
   const { scene, parameters } = lesson
   const units = sceneUnits(scene)
   const value = (scalar: Scalar, unit: string) => resolveQuantity(scalar, parameters, unit)

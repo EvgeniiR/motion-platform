@@ -73,7 +73,7 @@ function question(input: Question): Question {
       ...(input.answerQuantity === undefined ? {} : {answerQuantity:input.answerQuantity}) };
     case 'stockTarget': return { kind: input.kind, target: scalar(input.target),
       ...(input.answerUnit !== undefined && { answerUnit: input.answerUnit }) };
-    case 'arrival': return { kind: input.kind, actorId: input.actorId, markId: input.markId, afterMinutes: scalar(input.afterMinutes),
+    case 'arrival': return { kind: input.kind, ...(input.answerQuantity && {answerQuantity:input.answerQuantity}), actorId: input.actorId, markId: input.markId, afterMinutes: scalar(input.afterMinutes),
       ...(input.ordinal === undefined ? {} : { ordinal: input.ordinal }),
     };
     case 'separation': return { kind: input.kind, firstId: input.firstId, secondId: input.secondId, minutes: scalar(input.minutes) };
@@ -136,6 +136,7 @@ function scene(input: Scene): Scene {
     ...(input.independentStocks && {independentStocks:true as const}),
     ...(input.current === undefined ? {} : { current: scalar(input.current) }),
     ...(input.initialStock === undefined ? {} : { initialStock: scalar(input.initialStock) }),
+    ...(input.repeatRoute && {repeatRoute:{stopMarkId:input.repeatRoute.stopMarkId, returnMinutes:scalar(input.repeatRoute.returnMinutes)}}),
     landmarks: input.landmarks.map(({ id, label, at, role, appearance }) => ({
       id, label, at: scalar(at),
       ...(appearance === undefined ? {} : { appearance }),
