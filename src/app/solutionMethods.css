@@ -11,7 +11,7 @@
 .ms-final-row { background: var(--selected); font-weight: 650; }
 .ms-symbols, .ms-axis-names { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.75rem; color: var(--muted); margin: 7px 0; }
 .ms-axis-names { justify-content: space-between; }
-.ms-graph-method svg { width: 100%; height: auto; display: block; overflow: visible; }
+.ms-graph-method svg[role="img"] { width: 100%; height: auto; display: block; overflow: visible; }
 .ms-grid line { stroke: var(--chart-grid); }
 .ms-grid .ms-zero { stroke: var(--chart-axis); }
 .ms-grid text { font: calc(11px * var(--display-label-scale)) system-ui,sans-serif; fill: var(--muted); }
