@@ -678,6 +678,14 @@ and download run in the browser without an account or connection once Motion is 
 `src/cloud/CloudLibrary.tsx` discovers storage and account capabilities independently.
 The workspace and library share the latest verified session. The library revalidates the session
 before showing private records. Each private request names the account the tab expects.
+Opening a verified account record puts its editor draft, automatic archives and device copies in
+a browser workspace scoped to that account. The guest draft and legacy unclassified files use
+the original device keys. Account-local documents become visible after session verification.
+A shared-device sign-out invalidates the old workspace generation before deleting its keys.
+Storage events also close the old editor and private cache in other open tabs. A personal-device
+sign-out keeps that workspace for the next verified session. Browser history restoration
+rechecks the account before showing a cached private view.
+
 `src/cloud/AccountAccess.tsx` owns the account form transitions. It confirms authentication with
 the shared account service before returning to the intended account area.
 `src/cloud/accountLink.ts` removes callback fragments at entry. The live form holds the token

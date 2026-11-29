@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { catalog } from '../../src/content/catalog'
 import { makeTestPassword, oauthTeacher, test } from '../support/shared-account-host'
 
 const initialLesson = 'Погоня велосипедистов'
@@ -12,6 +13,8 @@ const expiredHeading = { name: 'Ссылка недействительна', ex
 const resetHeading = { name: 'Задайте новый пароль', exact: true }
 const saveAccessTitle = { name: 'Сохранение урока в аккаунте', exact: true }
 const saveTitle = { name: 'Сохранить урок', exact: true }
+const signOutTitle = { name: 'Выход из аккаунта', exact: true }
+const discardLocal = { name: 'Подтверждаю удаление локальных копий с правками', exact: true }
 const editorButton = { name: 'Открыть в редакторе на этом устройстве', exact: true }
 
 function library(page: Page) {
@@ -190,7 +193,10 @@ test('confirms a registration in its original browser and recovers the saved dra
 
     await openAccount(recoveryPage)
     await library(recoveryPage).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
-    await expect(accessDialog(recoveryPage).getByRole('heading', signInHeading)).toBeVisible()
+    const exit = recoveryPage.getByRole('dialog', signOutTitle)
+    await exit.getByRole('checkbox', discardLocal).check()
+    await exit.getByRole('button', { name: 'Выйти и удалить копии', exact: true }).click()
+    await expect(exit).toBeHidden()
     await followLetter(recoveryPage, renewal)
     await enterResetPassword(recoveryPage, makeTestPassword())
     await expect(accessDialog(recoveryPage).getByRole('heading', expiredHeading)).toBeVisible()
@@ -203,6 +209,108 @@ test('confirms a registration in its original browser and recovers the saved dra
   } finally {
     await other.close()
   }
+})
+
+test('shared exit removes only account-derived copies and personal exit keeps them for the same account', async ({ page, motionHost }) => {
+  test.setTimeout(120_000)
+  const { origin, takeLink } = motionHost
+  const email = 'shared-device-teacher@motion.example.test'
+  const password = makeTestPassword()
+  const guestNote = 'Независимая гостевая запись.'
+  const guestCopy = 'Гостевая именованная копия'
+  const privateTitle = 'Личный урок преподавателя'
+  const privateNote = 'Исходный приватный шаг.'
+  const revisedNote = 'Локальная правка, которой пока нет в аккаунте.'
+  const privateCopy = 'Именованная локальная копия аккаунта'
+  const exit = page.getByRole('dialog', signOutTitle)
+  const button = (name: string) => exit.getByRole('button', { name, exact: true })
+
+  await page.goto(origin + '/motion/')
+  await page.getByRole('button', { name: 'Решение', exact: true }).click()
+  await page.getByRole('button', { name: 'Добавить шаг', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Шаг 1', exact: true }).fill(guestNote)
+  await page.getByRole('banner').getByRole('button', { name: 'Сохранить', exact: true }).click()
+  const save = page.getByRole('dialog', saveTitle)
+  await save.getByLabel('Название версии', { exact: true }).fill(guestCopy)
+  await save.getByRole('button', { name: 'Сохранить версию', exact: true }).click()
+  await openAccount(page)
+  await register(page, email, password)
+  await followLetter(page, takeLink(email, '/motion/', 'confirm', /Движение: подтвердите адрес/))
+  await accessDialog(page).getByRole('button', { name: 'Подтвердить почту', exact: true }).click()
+  await expect(library(page).getByText(email, { exact: true })).toBeVisible()
+
+  const uid = await accountId(page, origin)
+  const path = origin + '/motion/api/lessons/39393939-0000-4000-8000-000000000000'
+  const seed = await page.request.put(path, {
+    headers: { origin, 'x-expected-account': uid, 'if-none-match': '*' },
+    data: { document: { version: 2, lesson: { ...catalog[0], title: privateTitle }, notes: [{ id: 'test-note', text: privateNote }] } },
+  })
+  expect(seed.ok()).toBe(true)
+  async function openPrivate(tab: Page) {
+    await library(tab).getByRole('button', { name: 'Обновить', exact: true }).click()
+    await library(tab).getByRole('button', { name: 'Просмотреть урок «' + privateTitle + '»', exact: true }).click()
+    await assertStoredNote(tab, privateTitle, privateNote)
+  }
+  await openPrivate(page)
+  await (await openNotebook(page)).fill(revisedNote)
+  await page.getByRole('banner').getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await save.getByLabel('Название версии', { exact: true }).fill(privateCopy)
+  await save.getByRole('button', { name: 'Сохранить версию', exact: true }).click()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: privateTitle, exact: true, level: 1 })).toBeVisible()
+  await expect(await openNotebook(page)).toHaveValue(revisedNote)
+
+  const other = await page.context().newPage()
+  try {
+    await other.goto(origin + '/motion/')
+    await openAccount(other)
+    await openPrivate(other)
+    await openAccount(page)
+    await library(page).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
+    await expect(exit.getByRole('radio', { name: /^Общее устройство/ })).toBeChecked()
+    await expect(button('Выйти и удалить копии')).toBeDisabled()
+    await expect(button('Скачать файл урока')).toBeVisible()
+    await exit.getByRole('checkbox', discardLocal).check()
+
+    const logout = origin + '/motion/api/logout'
+    await page.route(logout, route => route.fulfill({ status: 503, json: { error: { code: 'offline' } } }), { times: 1 })
+    await button('Выйти и удалить копии').click()
+    await expect(exit.getByRole('alert')).toContainText('Выход не подтверждён')
+    expect(await accountId(page, origin)).toBe(uid)
+    await button('Выйти и удалить копии').click()
+    await expect(exit).toBeHidden()
+    await expectSignedOut(page, origin)
+    await expect(other.getByRole('heading', { name: privateTitle, exact: true, level: 1 })).toBeHidden()
+    await expect(page.getByRole('heading', { name: initialLesson, exact: true, level: 1 })).toBeVisible()
+    await expect(await openNotebook(page)).toHaveValue(guestNote)
+    await other.goto('about:blank')
+    await other.goBack()
+    await expect(other.getByRole('heading', { name: initialLesson, exact: true, level: 1 })).toBeVisible()
+    await page.reload()
+    await expect(await openNotebook(page)).toHaveValue(guestNote)
+    await page.getByRole('button', libraryName).click()
+    await library(page).getByRole('button', { name: 'Мои задачи', exact: true }).click()
+    await expect(library(page).getByRole('button', { name: guestCopy, exact: true })).toBeVisible()
+    await expect(library(page).getByRole('button', { name: privateCopy, exact: true })).toBeHidden()
+    await library(page).getByRole('button', { name: 'В аккаунте', exact: true }).click()
+    await signIn(page, email, password)
+    await openPrivate(page)
+    await (await openNotebook(page)).fill(revisedNote)
+
+    await openAccount(page)
+    await library(page).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
+    await exit.getByRole('radio', { name: /^Личный компьютер/ }).check()
+    await button('Выйти и оставить копии').click()
+    await expect(exit).toBeHidden()
+    await expectSignedOut(page, origin)
+    await page.reload()
+    await expect(await openNotebook(page)).toHaveValue(guestNote)
+    await openAccount(page)
+    await signIn(page, email, password)
+    await library(page).getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click()
+    await expect(page.getByRole('heading', { name: privateTitle, exact: true, level: 1 })).toBeVisible()
+    await expect(await openNotebook(page)).toHaveValue(revisedNote)
+  } finally { await other.close() }
 })
 
 test('keeps an interrupted save through registration, email correction and confirmation', async ({ page, motionHost }) => {

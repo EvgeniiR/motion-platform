@@ -8,6 +8,9 @@ import {
   DRAFT_BACKUP_PREFIX,
   DRAFT_STORAGE_KEY,
   SAVED_LESSON_PREFIX,
+  accountDeviceWorkspace,
+  clearAccountDeviceCopies,
+  clearGuestDraft,
   type LessonDocument,
   decodeLessonDocument,
   installLessonFile,
@@ -66,6 +69,46 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('account-derived device copies', () => {
+  it('clears an account generation and rejects stale writes without touching other owners', () => {
+    const guest = document('Guest draft');
+    const teacher = accountDeviceWorkspace('teacher');
+    const other = accountDeviceWorkspace('other');
+    const privateDraft = document('Teacher draft');
+    writeDraft(guest);
+    writeDraft(privateDraft, teacher);
+    const named = saveLesson(privateDraft, undefined, teacher);
+    const otherCopy = saveLesson(document('Other teacher'), undefined, other);
+
+    expect(readDraft()).toEqual(guest);
+    expect(listLessons()).toEqual([]);
+    expect(loadLesson(named, teacher)).toEqual(privateDraft);
+    clearAccountDeviceCopies(teacher);
+    expect(readDraft()).toEqual(guest);
+    expect(loadLesson(otherCopy, other)?.lesson.title).toBe('Other teacher');
+    expect(readDraft(accountDeviceWorkspace(teacher.uid))).toBeUndefined();
+    expect(listLessons(undefined, accountDeviceWorkspace(teacher.uid))).toEqual([]);
+    expect(() => writeDraft(privateDraft, teacher)).toThrow('account-workspace-ended');
+    expect(() => saveLesson(privateDraft, undefined, teacher)).toThrow('account-workspace-ended');
+    expect(() => loadLesson(named, teacher)).toThrow('account-workspace-ended');
+    expect(Array.from({ length: storage.length }, (_, index) => storage.getItem(storage.key(index)!))
+      .some(value => value?.includes('Teacher draft'))).toBe(false);
+  });
+
+  it('clears only the confirmed old active draft and preserves the named device library', () => {
+    const old = document('Old workspace');
+    const newer = document('Another tab');
+    writeDraft(old);
+    const copy = saveLesson(old);
+    writeDraft(newer);
+    expect(() => clearGuestDraft(old)).toThrow('draft-changed');
+    expect(readDraft()).toEqual(newer);
+    clearGuestDraft(newer);
+    expect(readDraft()).toBeUndefined();
+    expect(loadLesson(copy)).toEqual(old);
+  });
 });
 
 describe('draft storage', () => {

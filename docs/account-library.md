@@ -28,9 +28,10 @@ and error. Motion starts provider sign-in with `next=/motion/`.
 
 The account panel opens a private library alongside device saves. A teacher can save the
 current lesson as an account draft or named lesson, open an account version on the device,
-explicitly replace a reviewed version, or delete a named account lesson. Opening a lesson on the
-device creates a device copy of the work already in the editor before switching the draft.
-Automatic device saves use browser storage. To create a named version, choose **Сохранить**
+explicitly replace a reviewed version, or delete a named account lesson. Opening an account lesson uses a device workspace for that verified account and leaves the
+guest draft in place. Account-derived edits, device saves and automatic archives are available
+locally once the same account is verified. To reopen a retained draft from a new tab, choose
+**Продолжить локальный черновик** in the account library. To create a named version, choose **Сохранить**
 and review the destination under **Куда сохранить**. The account destination shows the
 verified email before the teacher confirms the save. The sign-in dialog shows the pending
 version name. Both signing in and going back restore the name and the account destination in
@@ -44,9 +45,17 @@ focus. Writes carry either the revision the teacher reviewed or a create-only co
 
 A host with a scoped logout adapter advertises `scopedLogout: true` in the capability response.
 Its sign-out control sends the verified account ID to `POST /motion/api/logout` so the host can
-validate and end that session in the same request. Without the adapter, the account panel offers
-to pause access in the current tab. The shared Math Platform session stays open, and the user can
-resume access in the tab or reload the page.
+validate and end that session in the same request. **Общее устройство** is preselected and
+asks the teacher to confirm deletion of account-derived copies in this browser. The dialog
+allows downloading the current lesson before confirming. **Личный компьютер** retains the
+copies until the next verified sign-in. In both cases a guest sees the independent device draft.
+If the session cannot be ended, the dialog keeps the editor's work and offers a retry.
+
+Older device data has no reliable account provenance. The shared-device exit offers an
+explicit choice to remove the named active device draft, while retaining the existing
+unclassified library and recovery backups. Downloaded files are managed by the browser.
+Without the scoped adapter, the account panel offers to pause access in the current tab.
+The shared Math Platform session stays open, and access can be resumed in the tab.
 
 When a competing write wins, the account library preserves its newer version and keeps the attempted
 document in the tab. The conflict panel lets the teacher inspect the latest account version,
