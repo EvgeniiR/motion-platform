@@ -145,8 +145,7 @@ function Timeline({bands,start,end,sharedEnd,caption}: {
   bands: TimeBand[]; start?: string; end?: string; sharedEnd?: boolean; caption: string
 }) {
   return <div className="water-teaching__timeline" data-shared-end={sharedEnd || undefined}>
-    <strong>{caption}</strong>
-    {(start || end) && <div className="water-teaching__time-ends"><span>{start}</span><span>{end}</span></div>}
+    <div className="water-teaching__time-ends"><span><Joined values={[caption,start]}/></span><span>{end}</span></div>
     <div className="water-teaching__time-bands">
       {bands.map(({name,segments},i) => <div key={i} className="water-teaching__time-band">
         <strong>{name}</strong>
@@ -339,7 +338,7 @@ function returnTrip(w: Water) {
     <WaterRoute marks={marks} distance={span} lanes={routeLanes} current={w.current} origin={drawCoordinate}
       throughOrigin={throughOrigin} pause={turnPause} language={w.language}/>
     {delay && raft
-      ? <Timeline start={startMark.name} end={tr('Судно вернулось','Boat returns')} sharedEnd caption={schematicTime()}
+      ? <Timeline end={tr('Судно вернулось','Boat returns')} sharedEnd caption={schematicTime()}
         bands={[
           {name:raft.name,segments:[{label:tr('Путь {{0}}','Distance {{0}}',drift!)}]},
           {name:boatName,segments:[
