@@ -178,7 +178,9 @@ export function lessonWithCatalogWording(lesson: Lesson, mode: CatalogWording): 
   const pupil = pupilRecord(lesson.id, mode)
   for (const [path, current] of wording(lesson)) {
     if (fields.get(path) !== current) continue
-    const pupilLabel = path.startsWith('parameter/') ? pupil?.parameterLabels?.[path.slice('parameter/'.length)] : undefined
+    const [field,id] = path.split('/',2)
+    const pupilLabel = field === 'parameter' ? pupil?.parameterLabels?.[id]
+      : field === 'actor' ? pupil?.actorNames?.[id] : undefined
     const editedField = editedRussian(mode) || editedEnglish(mode)
       ? practiceFieldWording(lesson.id, path, editedRussian(mode) ? 'ru' : 'en', mode === 'pupilRussian' || mode === 'pupilEnglish') : undefined
     const next = path === 'title' ? localizedTitle(lesson.id, current, mode) : pupilLabel ?? editedField ?? translatedLabel(current, mode)

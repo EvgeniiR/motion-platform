@@ -57,8 +57,17 @@ function wording(lesson: Lesson): Wording | undefined {
   return index.byLesson.get(lesson.id) ?? (detachedLesson(lesson.id) ? index.detached : undefined)
 }
 
+/** A detached copy may still have the published labels of the previous classroom edition. */
+function releasedDetachedWording(lesson:Lesson): Wording | undefined {
+  if (!detachedLesson(lesson.id)) return
+  const mode = catalogWording()
+  if (mode === 'pupilRussian') return wordingIndex('editedRussian').detached
+  if (mode === 'pupilEnglish') return wordingIndex('editedEnglish').detached
+}
+
 export function statementSubjectName(lesson: Lesson, actor: Actor): string {
-  const original = wording(lesson)?.actors.get(key(actor.id, actor.name))
+  const field = key(actor.id, actor.name)
+  const original = wording(lesson)?.actors.get(field) ?? releasedDetachedWording(lesson)?.actors.get(field)
   if (!original || original.glyph !== actor.glyph) return actor.name
   if (appLocale() === 'en') return actorProseName(original)
   return role.test(actor.name) ? actor.name[0].toLowerCase() + actor.name.slice(1) : actor.name
@@ -66,11 +75,8 @@ export function statementSubjectName(lesson: Lesson, actor: Actor): string {
 
 export function catalogQuantityLabel(lesson: Lesson, id: string, label: string): boolean {
   const field = key(id, label)
-  if (wording(lesson)?.parameters.has(field)) return true
-  // Published copies retain the field labels that were visible when they were shared.
-  const mode = catalogWording()
-  const released = mode === 'pupilRussian' ? 'editedRussian' : mode === 'pupilEnglish' ? 'editedEnglish' : undefined
-  return !!released && detachedLesson(lesson.id) && wordingIndex(released).detached.parameters.has(field)
+  return (wording(lesson)?.parameters.has(field) ?? false) ||
+    (releasedDetachedWording(lesson)?.parameters.has(field) ?? false)
 }
 
 export function catalogLandmarkLabel(lesson: Lesson, mark: Landmark): boolean {

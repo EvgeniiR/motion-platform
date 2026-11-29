@@ -1,11 +1,18 @@
 interface PracticeWording {
   title?: string
   statementTemplate?: string
+  parameterLabels?: Readonly<Record<string,string>>
 }
 
 function problem(statementTemplate: string, title?: string): PracticeWording {
   return title === undefined ? {statementTemplate} : {statementTemplate, title}
 }
+
+
+const ruTrainPassLabel = {seconds:'Время полного разъезда'}
+const ruTrainOvertakeLabel = {seconds:'Время полного обгона'}
+const enTrainPassLabel = {seconds:'Time to pass each other completely'}
+const enTrainOvertakeLabel = {seconds:'Time to complete the overtake'}
 
 function ruTimedDrive(start: string) {
   return `${start} Первые {minutes0} он ехал со скоростью {speeds0}, потом сделал остановку на {stopMinutes}. Дальше он ехал {minutes1} со скоростью {speeds1}, а последние {minutes2} — со скоростью {speeds2}. {question}`
@@ -142,11 +149,11 @@ export const pupilPracticeCopyRussian: Readonly<Record<string, PracticeWording>>
   'ege-rail-two-crossings-03': problem(ruTwoRailSections('первую измерительную зону', 'вторую измерительную зону')),
   'ege-rail-two-crossings-04': problem(ruTwoRailSections('нижнюю галерею', 'верхнюю галерею')),
   'ege-rail-two-crossings-05': problem(ruTwoRailSections('участок вдоль первой платформы', 'участок вдоль второй платформы')),
-  'ege-rail-train-crossing-01': problem('По параллельным путям навстречу друг другу шли туристический и служебный поезда.' + ruTrainSpeeds + ruTrainMeetingTime),
-  'ege-rail-train-crossing-02': problem('По параллельным путям в одном направлении шли экспресс и почтовый поезд. Экспресс обогнал почтовый поезд.' + ruTrainSpeeds + ruTrainPassingTime),
-  'ege-rail-train-crossing-03': problem('По параллельным путям навстречу друг другу шли пригородный и грузовой поезда.' + ruTrainSpeeds + ruTrainMeetingTime),
-  'ege-rail-train-crossing-04': problem('По параллельным путям в одном направлении шли контейнерный и грузовой поезда. Контейнерный поезд обогнал грузовой.' + ruTrainSpeeds + ruTrainPassingTime),
-  'ege-rail-train-crossing-05': problem('По параллельным путям навстречу друг другу шли пассажирский и товарный поезда.' + ruTrainSpeeds + ruTrainMeetingTime),
+  'ege-rail-train-crossing-01': {...problem('По параллельным путям навстречу друг другу шли туристический и служебный поезда.' + ruTrainSpeeds + ruTrainMeetingTime), parameterLabels:ruTrainPassLabel},
+  'ege-rail-train-crossing-02': {...problem('По параллельным путям в одном направлении шли экспресс и почтовый поезд. Экспресс обогнал почтовый поезд.' + ruTrainSpeeds + ruTrainPassingTime), parameterLabels:ruTrainOvertakeLabel},
+  'ege-rail-train-crossing-03': {...problem('По параллельным путям навстречу друг другу шли пригородный и грузовой поезда.' + ruTrainSpeeds + ruTrainMeetingTime), parameterLabels:ruTrainPassLabel},
+  'ege-rail-train-crossing-04': {...problem('По параллельным путям в одном направлении шли контейнерный и грузовой поезда. Контейнерный поезд обогнал грузовой.' + ruTrainSpeeds + ruTrainPassingTime), parameterLabels:ruTrainOvertakeLabel},
+  'ege-rail-train-crossing-05': {...problem('По параллельным путям навстречу друг другу шли пассажирский и товарный поезда.' + ruTrainSpeeds + ruTrainMeetingTime), parameterLabels:ruTrainPassLabel},
   'ege-river-leg-times-01': problem(ruRiverLegTimes('Вахтовый катер')),
   'ege-river-leg-times-02': problem(ruRiverLegTimes('Лодка съёмочной группы')),
   'ege-river-leg-times-03': problem(ruRiverLegTimes('Служебный катер')),
@@ -304,9 +311,11 @@ export const pupilPracticeCopyEnglish: Readonly<Record<string, PracticeWording>>
   'ege-road-equal-arrival-04': problem(enEqualArrival('Two buses', 'the second terminal')),
   'ege-road-equal-arrival-05': problem(enEqualArrival('Two racers', 'the finish line in a nature reserve')),
   'ege-rail-two-crossings-02': problem(enTwoRailSections('the first tunnel', 'the second tunnel')),
-  'ege-rail-train-crossing-01': problem('A sightseeing train and a service train travel towards each other on parallel tracks.' + enTrainSpeeds + enTrainMeetingTime),
-  'ege-rail-train-crossing-03': problem('A commuter train and a freight train travel towards each other on parallel tracks.' + enTrainSpeeds + enTrainMeetingTime),
-  'ege-rail-train-crossing-05': problem('A passenger train and a freight train travel towards each other on parallel tracks.' + enTrainSpeeds + enTrainMeetingTime),
+  'ege-rail-train-crossing-01': {...problem('A sightseeing train and a service train travel towards each other on parallel tracks.' + enTrainSpeeds + enTrainMeetingTime), parameterLabels:enTrainPassLabel},
+  'ege-rail-train-crossing-02': {parameterLabels:enTrainOvertakeLabel},
+  'ege-rail-train-crossing-03': {...problem('A commuter train and a freight train travel towards each other on parallel tracks.' + enTrainSpeeds + enTrainMeetingTime), parameterLabels:enTrainPassLabel},
+  'ege-rail-train-crossing-04': {parameterLabels:enTrainOvertakeLabel},
+  'ege-rail-train-crossing-05': {...problem('A passenger train and a freight train travel towards each other on parallel tracks.' + enTrainSpeeds + enTrainMeetingTime), parameterLabels:enTrainPassLabel},
   'ege-river-leg-times-01': problem(enRiverLegTimes('A crew boat')),
   'ege-river-leg-times-02': problem(enRiverLegTimes('A survey boat')),
   'ege-river-leg-times-03': problem(enRiverLegTimes('A service boat')),
