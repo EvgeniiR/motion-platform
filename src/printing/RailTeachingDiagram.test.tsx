@@ -47,6 +47,18 @@ describe('rail worksheet teaching diagrams', () => {
     expect(bridge).toContain('data-contact="rear-clearance" data-at="233"')
   })
 
+  it.each([
+    ['ru','12','Первые 30 с — 24 км/ч, затем — 12 км/ч'],
+    ['ru','6','Первые 30 с — 24 км/ч, затем — 6 км/ч'],
+    ['en','6','First 30 s at 24 km/h, then 6 km/h'],
+  ] as const)('separates the timed speed schedule from the approach in %s at %s', (language,reduced,caption) => {
+    const markup = render('train-pole-slowdown',language,{'parameter:reduced-speed':reduced})
+    const schedule = markup.slice(markup.lastIndexOf('</svg>')).replaceAll('\u00a0',' ')
+    expect(schedule).toContain(caption)
+    expect(markup.match(/<svg[\s\S]*?<\/svg>/gu)?.join('')).not.toMatch(/30 (?:с|s)|24 (?:км\/ч|km\/h)/u)
+    expect(markup).toContain(language === 'ru' ? 'До столба в начале · 180 м' : 'Initial distance to the pole · 180 m')
+  })
+
   it('draws the right-hand entrance for an authored westbound bridge passage', () => withAppLocale('en', () => {
     const lesson = displayLesson(structuredClone(rail.find(item => item.id === 'train-bridge')!))
     lesson.parameters.find(parameter => parameter.id === 'train-speed')!.value = '-36'

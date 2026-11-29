@@ -290,8 +290,6 @@ function nativePassage(props: TeachingDiagramProps,t: Translate) {
     if (!ascending || heading !== required || nose.sub(entryAt).cmp(0) * heading > 0) return null
   }
   if (!pole && !span) return null
-  const rows: Row[] = [[train.name,knownLength + ' · ' + rate]]
-  if (span) rows.push([t('Длина моста','Bridge length'),span])
   const after = speed(props,train,1)
   const slowdown = parameter(props,'slowdown-time')
   const near = premises.quantity(entry.at,lesson.scene.unit,{kind:'landmark',markId:entry.id,field:'coordinate'})
@@ -300,16 +298,24 @@ function nativePassage(props: TeachingDiagramProps,t: Translate) {
     train.stages.length === 2 && direction(lesson,train,1) === heading &&
     change?.kind === 'time' && asParameter(change.minutes) === 'slowdown-time'
   if (pole && !approach) return null
+  const rows: Row[] = [[train.name,approach ? knownLength : knownLength + ' · ' + rate]]
+  if (span) rows.push([t('Длина моста','Bridge length'),span])
+  if (approach) {
+    const [elapsed,initial,next] = [slowdown,rate,after].map(reading => reading.replaceAll(' ','\u00a0'))
+    rows.push([
+      t('От начала наблюдения','From the start of observation'),
+      t(`Первые ${elapsed} — ${initial}, затем — ${next}`, `First ${elapsed} at ${initial}, then ${next}`),
+    ])
+  }
   const label = pole ? entry.label : t('Мост','Bridge')
   return <Panel kind={pole ? 'slowdown' : 'bridge'} title={t('Проезд поезда','Train passage')} t={t} rows={rows}>
-    {approach && <Drawing height={49} label={t('Начальное расстояние от головы до столба','Initial distance from the front to the pole') + ' · ' + near}>
-      <text x="180" y="12">{t('До столба','To the pole')} · {near}</text>
+    {approach && <Drawing height={40} label={t('Начальное расстояние от головы до столба','Initial distance from the front to the pole') + ' · ' + near}>
+      <text x="180" y="12">{t('До столба в начале','Initial distance to the pole')} · {near}</text>
       <path className="rail-teaching__track" d="M14 33H346"/>
       <Train left={44} right={110} y={29} heading={1}/>
       <Guide at={250} top={16} bottom={37}/>
       <path d="M250 17v16m-4-16h8"/>
       <Arrow from={110} to={250} y={26}/>
-      <text x="180" y="46">{t('Через ','After ') + slowdown + ' · ' + after}</text>
     </Drawing>}
     <Passage t={t} sections={[{name:label,span,art:pole ? 'pole' : 'bridge'}]} heading={heading} knownLength={knownLength}/>
   </Panel>
