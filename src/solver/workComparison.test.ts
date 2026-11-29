@@ -38,6 +38,20 @@ describe('independent constant-rate experiments with a common quantity', () => {
     expect(solve(lesson).answer).toBe('48 мин')
   })
 
+  it('stops a completed order inside an authored display window', () => {
+    const lesson = example([completion('first','6'), completion('second','3')], 'together', false)
+    lesson.scene.initialStock = '30'
+    const display = resolveScene(lesson, 'together', 'stated')
+    if (display.kind !== 'absolute') throw new Error(display.kind)
+    const {simulation} = display
+    expect(simulation.duration.toString()).toBe('10')
+    expect(simulation.stateAt(1).stock?.toString()).toBe('60')
+    expect(simulation.stateAt(2).stock?.toString()).toBe('90')
+    const end = simulation.stateAt(10)
+    expect(end.stock?.toString()).toBe('90')
+    expect(end.actors.map(a => a.workActivity)).toEqual(['paused','paused'])
+  })
+
   it('uses named participants after reordering the base actors', () => {
     const lesson = inverse()
     lesson.scene.actors.reverse()

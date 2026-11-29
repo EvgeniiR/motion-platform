@@ -164,15 +164,25 @@ export function solveWorkComparison(lesson: Lesson): Solution {
   }]}
 }
 
+export type ComparisonWindow = 'stated' | 'completion'
+
 /** Give each run a fresh local clock and stop at the first completion. Retain
  * only proved contributions: a known sum may be drawn without a known split.
  */
-export function comparisonScene(lesson: Lesson, run: WorkRun, analysis: ComparisonAnalysis): Scene | undefined {
+export function comparisonScene(lesson: Lesson, run: WorkRun, analysis: ComparisonAnalysis, window: ComparisonWindow): Scene | undefined {
   const {durations, rates} = analysis
-  if (!durations[run]) return
+  const completion = durations[run]
+  if (!completion) return
+  const hasStatedEnd = lesson.workComparison!.facts.some(fact => fact.kind === 'completion' && fact.run === run)
+  const duration = window === 'stated' && !hasStatedEnd ? lesson.scene.duration : completion.toString()
+  const stopAt = completion.cmp(duration) < 0 ? completion.toString() : undefined
   const participants = actors(lesson)
   function contributor(actor: Actor, value: Rational): Actor {
-    return {...actor, stages: [{id: 'comparison-rate-' + actor.id, rate: value.toString(), start: {kind: 'time', minutes: '0'}}]}
+    const stages: Actor['stages'] = [{id: 'comparison-rate-' + actor.id, rate: value.toString(), start: {kind: 'time', minutes: '0'}}]
+    if (stopAt) {
+      stages.push({id:'comparison-end-' + actor.id, rate:'0', start:{kind:'time', minutes:stopAt}})
+    }
+    return {...actor, stages}
   }
   let active: Actor[]
   if (run === 'together' && !rates.first) {
@@ -182,5 +192,5 @@ export function comparisonScene(lesson: Lesson, run: WorkRun, analysis: Comparis
   } else {
     active = (run === 'together' ? solos : [run]).map(solo => contributor(participants[solo], rates[solo]!))
   }
-  return {...lesson.scene, actors: active, duration: durations[run].toString()}
+  return {...lesson.scene, actors: active, duration}
 }
