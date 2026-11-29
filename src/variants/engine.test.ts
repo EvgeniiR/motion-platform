@@ -247,6 +247,40 @@ describe('variant languages', () => {
     expect((await runVariants(linked, {kind:'check', existing:[]})).status).toBe('unavailable')
   })
 
+  it('rechecks released linked wording on an independently named teacher lesson', async () => {
+    const {lesson} = subject('road-graph-cyclist')
+    lesson.id = 'teacher-graph-class-7'
+    lesson.title = 'Teacher’s graph  #7'
+    lesson.scene.actors[0].name = 'Mira'
+    const statement: NonNullable<StatementSource['statement']> = {version:1, nodes:[
+      {id:'generated-1', kind:'text', text:'On a straight road, '},
+      {id:'generated-2', kind:'reference', reference:{kind:'actor', actorId:'rider'}, form:'indefinite'},
+      {id:'generated-3', kind:'text', text:' travels as shown on the graph and then stops.\n\n'},
+      {id:'generated-4', kind:'reference', reference:{kind:'stage', actorId:'rider', stageId:'out', field:'graph', untilStageId:'finish'}},
+      {id:'generated-5', kind:'text', text:'\n\n'},
+      {id:'generated-6', kind:'reference', reference:{kind:'question'}},
+    ]}
+    const doc = {lesson,statement}
+    const saved = newVariantSet(variantBasis(doc), defaultVariantSettings, [
+      {source:'generated', values:{'graph:out:minutes':'5', 'graph:out:to':'5/2'}},
+      {source:'generated', values:{'graph:out:minutes':'9'}},
+    ])
+    const authored = JSON.stringify(doc)
+    for (const locale of ['ru', 'en'] as const) {
+      setAppLocale(locale)
+      const checked = await runVariants(doc, {kind:'check', existing:saved.variants})
+      expect(checked.status).toBe('ok')
+      expect(checked.invalid).toEqual([])
+      expect(checked.entries.map(row => row.solution.answerKey)).toEqual(['6', '20'])
+      expect(checked.entries.every(row => row.statement.startsWith('On a straight road, Mira'))).toBe(true)
+      expect(variantBasis(doc)).toBe(saved.basis)
+      expect(JSON.stringify(doc)).toBe(authored)
+    }
+
+    statement.nodes[2] = {id:'generated-3', kind:'text', text:' stays still throughout.\n\n'}
+    expect((await runVariants(doc, {kind:'check', existing:saved.variants})).status).toBe('unavailable')
+  })
+
   it('rechecks a saved linked graph condition from the previous release', async () => {
     const doc = subject('road-graph-cyclist')
     doc.lesson.id = 'a-teachers-graph'

@@ -3,7 +3,7 @@ import { displayLesson, withCanonicalCatalogWording } from '../content/builtinLo
 import { tr } from '../i18n/messages'
 import { generateStatement, generateStatementQuestion } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
-import { withPreviousStatementWording } from '../content/statementWording'
+import { withPreviousStatementWording, withReleasedStatementWording, type StatementEdition } from '../content/statementWording'
 import { isAccumulation, type Lesson } from '../domain/model'
 import { describeDomainError, DomainError } from '../domain/errors'
 import { q, Rational } from '../domain/rational'
@@ -173,30 +173,42 @@ function normalizeCondition(text:string):string {
   return text.normalize('NFC').replace(/\s+/gu, ' ').replace(/[−–]/gu, '-').trim()
 }
 
-function verificationWording<T>(locale:AppLocale, previous:boolean, render:() => T):T {
-  return withAppLocale(locale, () => previous
-    ? withCanonicalCatalogWording(() => withPreviousStatementWording(render))
-    : render())
+function verificationWording<T>(locale:AppLocale, edition:StatementEdition, render:() => T):T {
+  return withAppLocale(locale, () => {
+    if (edition === 'original') return withCanonicalCatalogWording(() => withPreviousStatementWording(render))
+    if (edition === 'released') return withReleasedStatementWording(render)
+    return render()
+  })
 }
 
-function inspectStatement(doc:StatementSource, prior?:boolean) {
-  const previous = prior ?? false
-  const rendered = verificationWording('ru', previous, () => resolveStatement(doc))
+type StatementRendering = {edition:StatementEdition; locale:AppLocale}
+const statementRenderings = (['current', 'released', 'original'] as const).flatMap(edition =>
+  (['ru', 'en'] as const).map(locale => ({edition, locale})))
+
+function unverifiedStatement() {
+  return new VariantValueError(tr('Не удалось проверить, что ваше условие совпадает с данными сцены. Для карточек можно использовать условие по сцене.', 'Couldn’t verify that your statement matches the scene data. You can use the statement from the scene for the cards.'))
+}
+
+function displayedStatementForCheck(doc:StatementSource):string {
+  const rendered = verificationWording('ru', 'current', () => resolveStatement(doc))
   if (rendered.mode === 'plain') throw new VariantValueError(tr('Числа в вашем условии не связаны с данными сцены. Используйте условие по сцене или вставьте в свой текст ссылки на данные.', 'The numbers in your statement aren’t linked to the scene data. Use the statement from the scene or insert links to the givens in your text.'))
   if (rendered.missing) throw new VariantValueError(tr('В условии есть ссылки на данные, которых уже нет. Исправьте ссылки, чтобы подготовить варианты.', 'Your statement refers to data that’s no longer available. Fix those references to prepare variants.'))
-  if (!doc.statement) return {text:rendered.text, previous}
+  return rendered.text
+}
 
-  // Check full agreement for each substitution. References can be attached to
-  // the wrong sentence or combined with an extra claim in the stored prose.
-  const agrees = (old:boolean) => (['ru', 'en'] as const).some(locale =>
-    verificationWording(locale, old, () => normalizeCondition(resolveStatement(doc).text) === normalizeCondition(generateStatement(doc.lesson))))
-  if (doc.statement.nodes.some(node => node.kind === 'reference')) {
-    if (agrees(previous)) return {text:rendered.text, previous}
-    if (prior === undefined && agrees(true)) {
-      return {text:verificationWording('ru', true, () => resolveStatement(doc).text), previous:true}
-    }
-  }
-  throw new VariantValueError(tr('Не удалось проверить, что ваше условие совпадает с данными сцены. Для карточек можно использовать условие по сцене.', 'Couldn’t verify that your statement matches the scene data. You can use the statement from the scene for the cards.'))
+function matchesGeneratedStatement(doc:StatementSource, {locale, edition}:StatementRendering):boolean {
+  return verificationWording(locale, edition, () => {
+    const actual = resolveStatement(doc)
+    return !actual.missing && normalizeCondition(actual.text) === normalizeCondition(generateStatement(doc.lesson))
+  })
+}
+
+function approvedRenderings(doc:StatementSource):StatementRendering[] {
+  if (!doc.statement) return []
+  if (!doc.statement.nodes.some(node => node.kind === 'reference')) throw unverifiedStatement()
+  const matches = statementRenderings.filter(rendering => matchesGeneratedStatement(doc, rendering))
+  if (!matches.length) throw unverifiedStatement()
+  return matches
 }
 
 interface Basis {
@@ -204,7 +216,7 @@ interface Basis {
   inputs:VariantInput[]
   original:VariantValues
   statement:string
-  previous:boolean
+  renderings:readonly StatementRendering[]
   solution:Solution
   method:string
   answerForm:ReturnType<typeof answerProfile>
@@ -212,16 +224,17 @@ interface Basis {
 }
 
 function prepare(doc:StatementSource):Basis {
-  const {text:statement, previous} = inspectStatement(doc)
-  const solution = verificationWording('ru', true, () => solve(doc.lesson))
+  const statement = displayedStatementForCheck(doc)
+  const renderings = approvedRenderings(doc)
+  const solution = verificationWording('ru', 'original', () => solve(doc.lesson))
   if (solution.status !== 'solved') throw new VariantValueError(proofFailure()[solution.status])
   const inputs = variantInputs(doc.lesson)
   if (!inputs.length) throw new VariantValueError(tr('В условии нет числовых данных, которые можно менять в вариантах.', 'The statement has no numerical givens that can vary.'))
   const original = Object.fromEntries(inputs.map(i => [i.id, i.value]))
   if (variantBasis(doc).length > variantStorageLimits.basisLength)
     throw new VariantValueError(tr('В условии слишком много изменяемых величин для сохранения набора.', 'The problem has too many editable quantities to save a set of variants.'))
-  return {doc, inputs, original, statement, previous, solution,
-    method:verificationWording('ru', true, () => methodProfile(solution, doc.lesson)), answerForm:answerProfile(solution.answer),
+  return {doc, inputs, original, statement, renderings, solution,
+    method:verificationWording('ru', 'original', () => methodProfile(solution, doc.lesson)), answerForm:answerProfile(solution.answer),
     warnings:doc.statement?.nodes.some(n => n.kind === 'text' && /\d/u.test(n.text)) ? [fixedNumberWarning()] : []}
 }
 
@@ -249,20 +262,24 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   if (used.numbers.has(variantValuesKey(values))) throw new VariantValueError(sameNumbers())
   const lesson = varyLesson(base.doc.lesson, values)
   const doc = {...base.doc, lesson}
-  const {text:statement} = inspectStatement(doc, base.previous)
+  const statement = displayedStatementForCheck(doc)
+  // A candidate must agree in the same complete edition and language as the source.
+  if (doc.statement && !base.renderings.some(rendering => matchesGeneratedStatement(doc, rendering))) {
+    throw unverifiedStatement()
+  }
   if (used.statements.has(statement)) throw new VariantValueError(tr('При этих числах условие на карточке совпадает с уже имеющимся.', 'These numbers produce a problem statement already in the set.'))
   if (Object.keys(values).length > 1) {
     // Simultaneous edits must not hide a changed premise behind another visible edit.
     for (const id of Object.keys(values)) {
       const without = varyLesson(base.doc.lesson, {...values, [id]:base.original[id]})
-      if (verificationWording('ru', base.previous, () => resolveStatement({...base.doc, lesson:without}).text) === statement)
+      if (verificationWording('ru', 'current', () => resolveStatement({...base.doc, lesson:without}).text) === statement)
         throw new VariantValueError(tr('Одно из изменённых чисел не отражается в условии на карточке.', 'One of the changed numbers has no effect on the printed problem.'))
     }
   }
-  const solution = verificationWording('ru', true, () => solve(lesson))
+  const solution = verificationWording('ru', 'original', () => solve(lesson))
   if (solution.status !== 'solved') throw new VariantValueError(proofFailure()[solution.status])
   if (used.answers.has(solution.answer)) throw new VariantValueError(sameAnswer())
-  const changedMethod = verificationWording('ru', true, () => methodProfile(solution, lesson)) !== base.method
+  const changedMethod = verificationWording('ru', 'original', () => methodProfile(solution, lesson)) !== base.method
   const changedForm = !balancedAnswer(base.answerForm, solution.answer)
   if (stored.source === 'generated' && (changedMethod || changedForm))
     throw new VariantValueError(tr('Способ решения или сложность точного ответа отличается от исходной задачи.', 'The solution method or the complexity of the exact answer differs from the source problem.'))
