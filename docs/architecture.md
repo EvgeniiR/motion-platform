@@ -65,6 +65,12 @@ selects labels from the original commands, parameters, measured points and graph
 The graph and table show the stated samples until the teacher enables calculated values.
 This switches readings for all three views at their current time. A worked answer or an
 explicit proof cue opens the calculated readings for checking that result. Reading choices
+also apply to a moving frame when its relative readings require solving the givens.
+The frame stays in motion. Differences already present in the authored commands, such
+as a common pace plus a stated advantage, keep their given-source labels. Absolute
+samples are never passed off as moving-frame coordinates. The two hulls can show
+their initial clearance when subtracting their authored ends yields a named given;
+an elapsed-time observation alone supplies no later clearance measurement. Reading choices
 belong to the current lesson session and do not change the problem, its private sample
 values, the notebook or the solver's premises.
 

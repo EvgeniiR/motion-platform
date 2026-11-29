@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type
 import { IllustrationNotice } from '../app/RelationFields';
 import { ReadingChoice } from '../app/ReadingChoice';
 import { SceneBasis } from '../app/SceneBasis';
+import { relativeSource } from '../scene/relativeReadings';
 import { offersReadingChoice, statedReadings } from '../scene/statedReadings';
 import { presentScene } from '../app/scenePresentation';
 import { resolveStatement, type ResolvedStatement } from '../content/statementBindings';
@@ -84,8 +85,9 @@ function PublicScene({ lesson }: { lesson: TaskSnapshot['lesson'] }) {
   const proof = useMemo(() => resolveScene(lesson), [lesson]);
   const display = useMemo(() => presentScene(lesson, proof, trial), [lesson, proof, trial]);
   const { basis, simulation } = display;
-  const canChoose = !trial && offersReadingChoice(lesson, proof);
-  const givens = useMemo(() => canChoose && !measured ? statedReadings(lesson,simulation) : undefined, [canChoose, measured, lesson, simulation]);
+  const relative = useMemo(() => proof.kind === 'relative' ? relativeSource(lesson,proof.referenceActorId) : undefined, [lesson,proof]);
+  const canChoose = !trial && offersReadingChoice(lesson, proof, relative);
+  const givens = useMemo(() => canChoose && !measured ? statedReadings(lesson,simulation,undefined,true,relative) : undefined, [canChoose, measured, lesson, simulation, relative]);
   const frame = simulation.stateAt(0);
   const shown = basis === 'absolute' || basis === 'relative' || basis === 'trial';
   return (
