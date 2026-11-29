@@ -13,7 +13,7 @@ import './variantWorkbench.css'
 type Workbench = ReturnType<typeof useVariantWorkbench>
 
 function printModes() {
-  return {cards:tr('Только карточки', 'Cards only'),answers:tr('Только ответы для учителя', 'Answer key only'),both:tr('Карточки и ответы для учителя', 'Cards and answer key')}
+  return {cards:tr('Только карточки', 'Cards only'),answers:tr('Только ответы', 'Answer key only'),both:tr('Карточки и ответы', 'Cards and answer key')}
 }
 
 function valueLabel(input: VariantInput, value: string) {
