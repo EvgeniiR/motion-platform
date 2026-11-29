@@ -118,7 +118,19 @@ function fullCardPages(root:HTMLElement, source:HTMLElement) {
     card.append(figureStart)
     if (!fits(card)) {
       figureStart.remove()
-      for (const child of [...figureStart.children] as HTMLElement[]) putText(child)
+      for (const child of [...figureStart.children]) {
+        if (child instanceof SVGElement) {
+          const graphic = figure.cloneNode(false) as HTMLElement
+          graphic.append(child)
+          card.append(graphic)
+          if (!fits(card)) {
+            card = next()
+            card.append(graphic)
+          }
+        } else if (child instanceof HTMLElement) {
+          putText(child)
+        }
+      }
     }
     for (const part of parts.filter(section)) {
       if (part.classList.contains('paper-graph-vertices')) putText(part)
