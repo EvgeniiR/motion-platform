@@ -1,4 +1,4 @@
-import type { Actor, Landmark, Lesson, Question, Scalar, Stage } from '../../domain/model'
+import type { Actor, Landmark, Lesson, Question, Scalar, Stage, Trigger } from '../../domain/model'
 import { q } from '../../domain/rational'
 import { resolveQuantity } from '../../domain/units'
 import { SceneBuilder, actor, add, after, div, mul, neg, reaches, stage, sub, time, type TaskRow } from './builder'
@@ -24,32 +24,27 @@ function averageRoad(b: SceneBuilder): Lesson {
   let travelled: Scalar | undefined
   const stages: Stage[] = []
   const landmarks: Landmark[] = [start]
+  let nextStart: Trigger = time()
   for (let i = 0; i < quantities.length; i++) {
     const section = String(i + 1)
     const speed = b.known('speeds' + i, 'Скорость на участке ' + section, givens.speeds[i], speedUnit)
     const size = b.known((byTime ? 'minutes' : 'distances') + i, (byTime ? 'Длительность' : 'Длина') + ' участка ' + section, quantities[i], byTime ? 'min' : 'km')
     const duration = byTime ? size : div(size, speed)
     const distance = byTime ? mul(size, speed) : size
-    const legStart = i === 0 ? time() : byTime ? time(elapsed!) : reaches('traveller', 'end-' + i)
-    stages.push(stage('leg-' + section, legStart, speed))
+    stages.push(stage('leg-' + section, nextStart, speed))
     elapsed = elapsed ? add(elapsed, duration) : duration
     travelled = travelled ? add(travelled, distance) : distance
     landmarks.push(mark('end-' + section, i === quantities.length - 1 ? 'Финиш' : 'Пункт ' + section, travelled))
+    nextStart = byTime ? time(elapsed) : reaches('traveller', 'end-' + section)
     if (i === 0 && q(String(givens.stopMinutes ?? 0)).cmp(0) > 0) {
       const pause = b.given('stopMinutes', 'Продолжительность остановки', 'min')
-      stages.push(stage('pause', byTime ? time(elapsed) : reaches('traveller', 'end-1'), '0'))
-      stages.push(stage('resume', after(pause), '0'))
+      stages.push(stage('pause', nextStart, '0'))
+      nextStart = after(pause)
       elapsed = add(elapsed, pause)
     }
   }
-  // After a stop the following leg starts when the break finishes, at the same landmark.
-  const resume = stages.findIndex(s => s.id === 'resume')
-  if (resume >= 0) {
-    stages[resume + 1].start = stages[resume].start
-    stages.splice(resume, 1)
-  }
   const end = 'journey-end'
-  stages.push(stage(end, byTime ? time(elapsed!) : reaches('traveller', landmarks.at(-1)!.id), '0'))
+  stages.push(stage(end, nextStart, '0'))
   const question: Question = {kind:'averageSpeed', actorId:'traveller', fromMinutes:'0', toStageId:end}
   return roadLesson(b, travelled!, elapsed!, [actor('traveller', 'Путешественник', 'car', '0', stages)], landmarks, question)
 }
