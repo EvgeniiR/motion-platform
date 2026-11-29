@@ -7,7 +7,7 @@ const speedUnit = 'km/h'
 const mark = (id: string, label: string, at: Scalar): Landmark => ({id, label, at})
 const finish = (who: string): Stage => stage(who + '-arrives', reaches(who, 'finish'), '0')
 const asked = (paramId: string): Question => ({kind:'parameter', paramId})
-const start = mark('start', 'Старт', '0')
+const start = () => mark('start', 'Старт', '0')
 
 function roadLesson(b: SceneBuilder, extent: Scalar, elapsed: Scalar, actors: Actor[], landmarks: Landmark[], question: Question): Lesson {
   const duration = resolveQuantity(elapsed, b.parameters, 'min').toString()
@@ -37,7 +37,7 @@ function averageRoad(b: SceneBuilder): Lesson {
   let elapsed: Scalar | undefined
   let travelled: Scalar | undefined
   const stages: Stage[] = []
-  const landmarks: Landmark[] = [start]
+  const landmarks: Landmark[] = [start()]
   let nextStart: Trigger = time()
   for (let i = 0; i < quantities.length; i++) {
     const section = String(i + 1)
@@ -91,7 +91,7 @@ function encounterRoad(b: SceneBuilder): Lesson {
   const actors = [actor('first', 'Первый участник', 'cyclist', '0', [stage('first-departs', time(), first),
     stage('meeting', reaches('first', 'meeting-point'), first)]),
     actor('second', 'Второй участник', 'cyclist', opposite ? distance : '0', [stage('second-departs', time(delay), opposite ? neg(second) : second)])]
-  const landmarks = [start, mark('meeting-point', 'Место встречи', meetingPoint)]
+  const landmarks = [start(), mark('meeting-point', 'Место встречи', meetingPoint)]
   if (opposite) landmarks.push(mark('other', 'Второй старт', distance))
   const lesson = roadLesson(b, distance, elapsed, actors, landmarks, asked(b.row.question))
   lesson.eventFacts = [{id:'until-encounter', kind:'elapsed', fromStageId:'second-departs', toStageId:'meeting', minutes:interval}]
@@ -109,7 +109,7 @@ function durationGap(b: SceneBuilder): Lesson {
   b.eq(sub(div(d, slow), div(d, fast)), gap, 'h')
   const riders = [actor('slow', 'Медленный участник', 'cyclist', '0', [stage('slow-start', time(), slow), finish('slow')]),
     actor('fast', 'Быстрый участник', 'cyclist', '0', [stage('fast-start', time(), fast), finish('fast')])]
-  return roadLesson(b, d, div(d, slow), riders, [start, mark('finish', 'Финиш', d)], asked(b.row.question))
+  return roadLesson(b, d, div(d, slow), riders, [start(), mark('finish', 'Финиш', d)], asked(b.row.question))
 }
 
 function recoverDelay(b: SceneBuilder): Lesson {
@@ -121,7 +121,7 @@ function recoverDelay(b: SceneBuilder): Lesson {
   b.eq(add(delay, div(distance, speed)), planned, 'min')
   const riders = [actor('plan', 'По расписанию', 'car', '0', [stage('plan-start', time(), usual), finish('plan')]),
     actor('actual', 'Фактически', 'car', '0', [stage('actual-start', time(delay), speed), finish('actual')])]
-  return roadLesson(b, distance, planned, riders, [start, mark('finish', 'Пункт назначения', distance)], asked(b.row.question))
+  return roadLesson(b, distance, planned, riders, [start(), mark('finish', 'Пункт назначения', distance)], asked(b.row.question))
 }
 
 function equalArrival(b: SceneBuilder): Lesson {
@@ -137,7 +137,7 @@ function equalArrival(b: SceneBuilder): Lesson {
     actor('second', 'Второй участник', 'car', '0', [stage('second-departs', time(), firstSpeed),
       stage('changes-speed', reaches('second', 'checkpoint'), nextSpeed), finish('second')])]
   return roadLesson(b, total, div(total, constant), actors,
-    [start, mark('checkpoint', 'Контрольный пункт', firstLeg), mark('finish', 'Финиш', total)], asked(b.row.question))
+    [start(), mark('checkpoint', 'Контрольный пункт', firstLeg), mark('finish', 'Финиш', total)], asked(b.row.question))
 }
 
 export function road(row: TaskRow): Lesson {
