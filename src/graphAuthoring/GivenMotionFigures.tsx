@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { useId, type ReactNode } from 'react'
 import type { Actor, GraphQuantity, Lesson } from '../domain/model'
 import { declaredGraphSegments } from '../domain/graphMotion'
@@ -40,17 +41,17 @@ function GivenMotionFigure({lesson,actor,quantity,cursor,paper}:{
   }
   const unit = displayUnit(lesson.scene.unit)
   return <figure className="gm-figure gm-given">
-    <figcaption id={id}><strong>{actor.name} · {quantity === 'position' ? 'Координата x' : 'Путь s'}, {unit}</strong><span>{cursor ? 'Время t, мин · выберите кадр' : 'Время t, мин'}</span></figcaption>
+    <figcaption id={id}><strong>{actor.name} · {quantity === 'position' ? tr('Координата x', 'Position x') : tr('Путь s', 'Distance s')}, {unit}</strong><span>{cursor ? tr('Время t, мин · выберите кадр', 'Time t, min · select a time') : tr('Время t, мин', 'Time t, min')}</span></figcaption>
     <div ref={wrapper} className="gm-plot"><svg viewBox={`0 0 ${axis.width} ${axis.height}`} aria-labelledby={id} role="img">
-      <desc>{segments.map(({minutes,graph}) => `От ${minutes} до ${graph.endMinutes} мин: ${graph.from}–${graph.to} ${unit}.`).join(' ')}</desc>
+      <desc>{segments.map(({minutes,graph}) => tr('От {{0}} до {{1}} мин: {{2}}–{{3}} {{4}}.', 'From {{0}} to {{1}} min, the value goes from {{2}} to {{3}} {{4}}.', minutes, graph.endMinutes, graph.from, graph.to, unit)).join(' ')}</desc>
       <GraphGrid axis={axis} labelScale={labelScale}/>
       {segments.map(({stageId,minutes,graph}) => <path key={stageId} className="gm-line" fill="none"
         d={`M${axis.x(q(minutes))} ${axis.y(q(graph.from))} L${axis.x(q(graph.endMinutes))} ${axis.y(q(graph.to))}`}/>)}
       {vertices.map(v => <circle key={v.minutes} cx={axis.x(q(v.minutes))} cy={axis.y(q(v.value))} r={4*labelScale} fill="var(--teal)">
-        <title>{v.minutes} мин · {v.value} {unit}</title></circle>)}
-    </svg>{cursor?.(axis,segments.map(({minutes,graph}) => ({start:minutes,end:graph.endMinutes})),actor.name + ' · ' + (quantity === 'position' ? 'Координата' : 'Путь'))}</div>
-    {paper && <p className="gm-vertices">Вершины {vertices.map(({minutes,value}) =>
-      `(${exact(q(minutes))} мин, ${exact(q(value))} ${unit})`).join(', ')}.</p>}
+        <title>{v.minutes} {tr('мин ·', 'min ·')} {v.value} {unit}</title></circle>)}
+    </svg>{cursor?.(axis,segments.map(({minutes,graph}) => ({start:minutes,end:graph.endMinutes})),actor.name + ' · ' + (quantity === 'position' ? tr('Координата', 'Position') : tr('Путь', 'Distance travelled')))}</div>
+    {paper && <p className="gm-vertices">{tr('Вершины', 'Vertices')} {vertices.map(({minutes,value}) =>
+      tr('({{0}} мин, {{1}} {{2}})', '({{0}} min, {{1}} {{2}})', exact(q(minutes)), exact(q(value)), unit)).join(', ')}.</p>}
   </figure>
 }
 

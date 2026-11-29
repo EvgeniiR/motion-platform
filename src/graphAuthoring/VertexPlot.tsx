@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import type { GraphVertex } from '../domain/graphMotion'
@@ -80,16 +81,16 @@ export function VertexPlot({vertices, selected, quantity, unit, lockStartValue, 
     change(i,{[field]:value.toString()})
   }
   return <figure className="gm-figure">
-    <figcaption id={diagram}>{quantity === 'position' ? 'Координата x' : 'Путь s'}, {unit} <span>Время t, мин</span></figcaption>
+    <figcaption id={diagram}>{quantity === 'position' ? tr('Координата x', 'Position x') : tr('Путь s', 'Distance s')}, {unit} <span>{tr('Время t, мин', 'Time t, min')}</span></figcaption>
     <div ref={wrapper} className="gm-plot">
-      {!points.some(Boolean) && <p className="gm-interval-note">Введите координаты вершин, чтобы построить график.</p>}
+      {!points.some(Boolean) && <p className="gm-interval-note">{tr('Введите координаты вершин, чтобы построить график.', 'Enter the vertex coordinates to plot the graph.')}</p>}
       {points.some(Boolean) && <svg viewBox={`0 0 ${axis.width} ${axis.height}`} aria-labelledby={diagram} role="img">
         <GraphGrid axis={axis} labelScale={labelScale}/>
         <path className="gm-line" fill="none" d={line}/>
       </svg>}
       {points.map((point,i) => point && <button key={vertices[i].stageId ?? i} type="button" className="gm-handle"
         style={{left:point.x/axis.width*100+'%',top:point.y/axis.height*100+'%'}}
-        aria-label={`Вершина ${i+1}, ${vertices[i].minutes} мин, ${vertices[i].value} ${unit}`}
+        aria-label={tr('Вершина {{0}}, {{1}} мин, {{2}} {{3}}', 'Vertex {{0}}, {{1}} min, {{2}} {{3}}', i+1, vertices[i].minutes, vertices[i].value, unit)}
         aria-pressed={selected === i} onFocus={() => select(i)} onClick={() => select(i)}
         onKeyDown={e => key(e,i)}
         onPointerDown={e => {
