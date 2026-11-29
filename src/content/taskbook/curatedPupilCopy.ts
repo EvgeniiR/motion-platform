@@ -1,3 +1,5 @@
+import { exercisePupilWording } from '../exercises/pupilCopy'
+
 // The pupil handout projects these catalogue edits onto the unchanged source templates.
 type PupilWording = Readonly<Partial<Record<string, {
   title?: string
@@ -7,6 +9,7 @@ type PupilWording = Readonly<Partial<Record<string, {
 }>>>
 
 export const curatedPupilCopyRussian: PupilWording = {
+  ...exercisePupilWording('ru'),
   "road-courier-rider-duration": {
     "statementTemplate": "Курьер выехал на машине от станции к мельнице. Одновременно с ним от мельницы к станции выехала велосипедистка. Они ехали без остановок с постоянными скоростями и встретились через {meeting} после выезда. Курьер добрался до мельницы на {lead} раньше, чем велосипедистка до станции. {question}"
   },
@@ -142,6 +145,7 @@ export const curatedPupilCopyRussian: PupilWording = {
 }
 
 export const curatedPupilCopyEnglish: PupilWording = {
+  ...exercisePupilWording('en'),
   "road-courier-rider-duration": {
     "statementTemplate": "A delivery driver set out from the station for the mill. At the same time a cyclist set out from the mill for the station. They travelled at constant speeds without stopping and met after {meeting}. The driver reached the mill {lead} before the cyclist reached the station. {question}"
   },

@@ -213,7 +213,9 @@ previously available models. Each family defines its equations, motion stages an
 statement, with separate editable data for each exercise. Arithmetic expressions compile to
 the same scalar trees as the editor. The answer key initializes private illustration values
 and tests check the solution against the key. Four special scenes model a circular road map,
-a discrete walk, a repeating climb and a speed graph. Descriptive lesson URLs also resolve
+a discrete walk, a repeating climb and a speed graph. In the discrete walk, the two trials
+show the extreme paths. The proof uses the disclosed number of jumps and counts the distinct
+endpoints by the number of rightward jumps. Descriptive lesson URLs also resolve
 the twelve previously distributed lesson identities.
 
 A ready task uses its classroom setting for catalogue display, search and filtering
