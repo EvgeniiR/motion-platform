@@ -27,12 +27,26 @@ export function Field({ label, children, path }: { label: string; children: Reac
   return <label className="wb-field" data-field={path}><span>{label}</span>{children}<FieldIssueMessage issue={issue}/></label>
 }
 
-export function TextField({ label, value, set, required = true, path }: {
-  label: string; value: string; set: (value: string) => void; required?: boolean; path?: string
+export function TextField({ label, value, set, required = true, path, onBlur }: {
+  label: string; value: string; set: (value: string) => void; required?: boolean; path?: string; onBlur?: () => void
 }) {
   const describedBy = useFieldIssue(path)?.id
   return <Field label={label} path={path}><input aria-label={label} aria-invalid={describedBy ? true : undefined}
-    aria-describedby={describedBy} value={value} required={required} onChange={e => set(e.target.value)}/></Field>
+    aria-describedby={describedBy} value={value} required={required} onChange={e => set(e.target.value)} onBlur={onBlur}/></Field>
+}
+
+function unitInputText(unit: string): string {
+  return displayUnit(unit, 'en') === 'job' ? 'работа' : displayUnit(unit)
+}
+
+export function UnitField({ value, set, onBlur, ...props }: Parameters<typeof TextField>[0]) {
+  const [edit, setEdit] = useState<{ original: string; text: string }>()
+  return <TextField {...props} value={edit?.text ?? unitInputText(value)} onBlur={() => { setEdit(undefined); onBlur?.() }}
+    set={text => {
+      const original = edit?.original ?? value
+      setEdit({ original, text })
+      set(text === unitInputText(original) ? original : text)
+    }}/>
 }
 
 // A native select owns keyboard, touch and accessibility. Its closed value

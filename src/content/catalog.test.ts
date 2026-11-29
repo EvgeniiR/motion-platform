@@ -146,7 +146,7 @@ describe('the classroom problem book', () => {
     expect(statement).toContain('Координата отметки «Поворот» — 9 км')
     expect(statement).toContain('«Лена» достигнет отметки «Поворот»')
     expect(statement).toContain('21 км/ч')
-    expect(statement).toContain('впервые встретятся после начала этапа')
+    expect(statement).toContain('впервые встретятся после начала движения второго участника')
     const event = compileScene(task).events.find(entry => entry.stageId === 'second-departure')
     expect(event?.time.toString()).toBe('45')
   })

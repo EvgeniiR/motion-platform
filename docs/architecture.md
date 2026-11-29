@@ -132,6 +132,11 @@ external record and the direct handout name the source. Other bank records can p
 related original exercise, or open the publisher's page when no classroom model is available.
 
 Editing generated text preserves its semantic references. Existing authored strings retain their wording.
+The generated question keeps its link when it names the pursuit stage or asks for the whole order
+at a target of one normalized job. A landmark coordinate whose hidden parameter label repeats
+the name of the field is displayed as a question mark. The quantity name is still available
+through the parameter's own label reference. Unit inputs show recognized units in Russian and
+preserve the stored spelling until the author edits the input.
 
 `src/solver/solve.ts` derives answers from the known premises and question. Its event arithmetic
 uses exact numbers. `src/observations/equations.ts` and `src/solver/relations.ts` share affine

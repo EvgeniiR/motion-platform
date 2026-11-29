@@ -92,6 +92,25 @@ test('a teacher builds a new tank with a stop and a target in litres', async ({p
   ])
 })
 
+test('a new workshop uses a whole-order question and accepts a custom unit', async ({page}) => {
+  await page.goto('/motion/')
+  await page.getByRole('button', {name:'Новый урок', exact:true}).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', {name:/Мастерская/}).click()
+  const preview = dialog.getByRole('region', {name:'Предпросмотр условия'})
+  await expect(preview).toContainText('выполнить весь заказ?')
+  await dialog.getByText('Окружение, единицы и время показа', {exact:true}).click()
+  const unit = dialog.getByRole('textbox', {name:'Единица измерения', exact:true})
+  await expect(unit).toHaveValue('работа')
+  await unit.fill('партия')
+  await expect(preview).toContainText('1 партия/ч')
+  await dialog.getByRole('button', {name:'Применить', exact:true}).click()
+  await expect(dialog).toBeHidden()
+  expect((await saved(page)).lesson.scene.unit).toBe('партия')
+  await page.reload()
+  await expect(page.getByTestId('statement')).toContainText('1 партия/ч')
+})
+
 test('the compact editor takes a teacher to an invalid field in another section', async ({page}) => {
   await page.setViewportSize({width:390, height:844})
   await page.goto('/motion/?lesson=track-lap')

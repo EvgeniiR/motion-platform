@@ -188,6 +188,10 @@ function symbol(label: string): string {
   return /\s/u.test(label) ? '«' + label + '»' : label
 }
 
+function coordinateLabel(label: string): string {
+  return label.replace(/[«»“”„"]/gu, '').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ru')
+}
+
 function resolved(text: string): ResolvedReference {
   return { text, status: 'resolved' }
 }
@@ -415,7 +419,17 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
     case 'landmark': {
       const mark = lesson.scene.landmarks.find((entry) => entry.id === ref.markId)
       if (!mark) return missing
-      return ref.field === 'name' ? resolved(mark.label) : resolveStatementQuantity(lesson, mark.at, lesson.scene.unit)
+      if (ref.field === 'name') return resolved(mark.label)
+      const coordinate = resolveStatementQuantity(lesson, mark.at, lesson.scene.unit)
+      if (coordinate.status === 'unknown' && typeof mark.at === 'object' && 'param' in mark.at) {
+        const id = mark.at.param
+        const parameter = lesson.parameters.find(entry => entry.id === id)!
+        // A descriptive label can simply repeat the name of the field.
+        if (coordinateLabel(parameter.label) === coordinateLabel('Координата отметки ' + mark.label)) {
+          return { ...coordinate, text: withUnit('?', parameter.unit || lesson.scene.unit) }
+        }
+      }
+      return coordinate
     }
     case 'stage': {
       const actor = lesson.scene.actors.find((entry) => entry.id === ref.actorId)

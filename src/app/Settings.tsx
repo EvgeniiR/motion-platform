@@ -7,7 +7,7 @@ import { storageErrorMessage } from '../library/storageMessages'
 import { compileScene } from '../domain/simulation'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { describeDomainError, DomainError, validateLesson } from '../domain/validation'
-import { Choice, FieldIssueContext, formulaText, QuantityContext, ScalarField, TextField } from './Fields'
+import { Choice, FieldIssueContext, formulaText, QuantityContext, ScalarField, TextField, UnitField } from './Fields'
 import { ActorPlan, createActor, participantHeading } from './ActorPlan'
 import { EnvironmentPicker } from './EnvironmentPicker'
 import { newWorkComparison, WorkComparisonEditor } from './WorkComparisonEditor'
@@ -247,7 +247,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
               <div className="wb-fields">
                 <Choice path="environment" label="Окружение" value={scene.environment} options={Object.entries(environmentLabels)} set={v => environment(v as Environment)}/>
                 <TextField path="duration" label="Длительность показа, мин" value={scene.duration} set={v => update(n => { n.scene.duration = v })}/>
-                <TextField path="unit" label="Единица измерения" value={scene.unit} set={v => { pristineScale.current = false; update(n => { n.scene.unit = v }) }}/>
+                <UnitField path="unit" label="Единица измерения" value={scene.unit} set={v => { pristineScale.current = false; update(n => { n.scene.unit = v }) }}/>
                 <Choice path="period" label="Период скорости / темпа" value={scene.period} options={[['hour','Час'],['minute','Минута']]}
                   set={v => { pristineScale.current = false; update(n => { n.scene.period = v as 'hour' | 'minute' }) }}/>
                 {scene.environment === 'lake' && scalar('current', 'Скорость течения, ' + displayUnit(units.rate), scene.current ?? '0', units.rate, v => update(n => { n.scene.current = v }))}
@@ -294,7 +294,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
             return <fieldset key={p.id} data-testid={'parameter-'+p.id} className="wb-group"><legend>{focusedQuantity ? (p.given ? 'Значение' : 'Пробное значение для сцены') + (p.unit ? ' · ' + displayUnit(p.unit) : '') : 'Настройки величины'}</legend>
               <div className="wb-fields">
                 <TextField path={p.id+'.value'} label={p.given ? 'Значение' : 'Пробное значение для сцены'} value={p.value} set={v => update(n => { n.parameters[i].value=v })}/>
-                {!focusedQuantity && <TextField path={p.id+'.unit'} label="Единица" required={false} value={p.unit} set={v => update(n => { n.parameters[i].unit=v })}/>}
+                {!focusedQuantity && <UnitField path={p.id+'.unit'} label="Единица" required={false} value={p.unit} set={v => update(n => { n.parameters[i].unit=v })}/>}
               </div>
               <label className="wb-check"><input type="checkbox" checked={p.given} onChange={e => update(n => { n.parameters[i].given=e.target.checked })}/>Дано в условии</label>
               {uses.length > 0 && <div className="aw-uses"><strong>Где используется</strong>

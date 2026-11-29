@@ -1,6 +1,6 @@
 import { stockAnswerUnit } from '../domain/workRate'
 import { workRuns, type Lesson, type WorkRun, type WorkComparisonFact } from '../domain/model'
-import { q } from '../domain/rational'
+import { q, type Rational } from '../domain/rational'
 import { exact } from '../timeline/labels'
 import { displayUnit } from '../domain/units'
 
@@ -22,6 +22,14 @@ function amount(value: string, unit: string) {
   return exact(q(value)) + (unit === '%' ? '' : ' ') + displayUnit(unit)
 }
 
+function sentence(text: string): string {
+  return text.endsWith('.') ? text : text + '.'
+}
+
+export function isWholeOrder(unit: string, target?: Rational, extent?: Rational): boolean {
+  return displayUnit(unit, 'en') === 'job' && target?.cmp(1) === 0 && extent?.cmp(1) === 0
+}
+
 export function comparisonSetupText(lesson: Lesson): string {
   const {scene, question} = lesson
   if (!lesson.workComparison || typeof scene.extent !== 'string' || question.kind !== 'stockTarget' || typeof question.target !== 'string') return ''
@@ -31,10 +39,12 @@ export function comparisonSetupText(lesson: Lesson): string {
   const context = pool ? 'Две трубы ' + names + ' наполняют один бассейн с постоянными расходами.'
     : workRunLabel(lesson, 'first') + ' и ' + workRunLabel(lesson, 'second') + ' выполняют одинаковые заказы. Производительность каждого мастера постоянна.'
   const initial = q(start).cmp(0) === 0 ? pool ? 'В начале каждого опыта бассейн пуст.' : 'Каждый раз работу начинают с нуля.'
-    : (pool ? 'В начале каждого опыта в бассейне ' : 'К началу каждого опыта уже выполнено ') + amount(start, scene.unit) + '.'
-  const target = (pool ? 'Время измеряют до достижения объёма ' : 'Время измеряют до выполнения ') + amount(question.target, scene.unit) + '.'
+    : sentence((pool ? 'В начале каждого опыта в бассейне ' : 'К началу каждого опыта уже выполнено ') + amount(start, scene.unit))
+  const target = pool ? sentence('Время измеряют до достижения объёма ' + amount(question.target, scene.unit))
+    : isWholeOrder(scene.unit, q(question.target), q(scene.extent)) ? 'Время измеряют до выполнения всего заказа.'
+    : sentence('Время измеряют до выполнения ' + amount(question.target, scene.unit))
   const total = q(scene.extent).cmp(q(question.target)) === 0 ? ''
-    : (pool ? 'Вместимость бассейна — ' : 'Размер заказа — ') + amount(scene.extent, scene.unit) + '.'
+    : sentence((pool ? 'Вместимость бассейна — ' : 'Размер заказа — ') + amount(scene.extent, scene.unit))
   return [context, total, initial, target].filter(Boolean).join(' ')
 }
 

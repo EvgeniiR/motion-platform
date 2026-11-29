@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { join } from 'node:path'
+import { DRAFT_STORAGE_KEY } from '../src/library/storage'
 
 const button = (page: Page, name: string) => page.getByRole('button', {name,exact:true})
 
@@ -84,6 +85,13 @@ test('a new pool lesson shares its nonzero starting stock and preserves linked f
   await button(page,'Новый урок').click()
   const form = page.getByRole('dialog')
   await form.getByRole('region',{name:'По отдельности и вместе'}).getByRole('button',{name:'Две трубы',exact:true}).click()
+  const unit = form.getByRole('textbox', {name:'Единица количества'})
+  await expect(unit).toHaveValue('л')
+  await unit.fill('')
+  await unit.pressSequentially('Lots')
+  await expect(unit).toHaveValue('Lots')
+  await expect(form.getByRole('textbox', {name:'Вместимость бассейна, Lots'})).toHaveValue('60')
+  await unit.fill('л')
   await form.getByRole('textbox',{name:'Название урока'}).fill('Опыты с баком')
   await form.getByRole('textbox',{name:'Труба 1',exact:true}).fill('Левая')
   await form.getByRole('textbox',{name:'Труба 2',exact:true}).fill('Правая')
@@ -103,6 +111,8 @@ test('a new pool lesson shares its nonzero starting stock and preserves linked f
   const statement = page.getByTestId('statement')
   await expect(statement).toContainText('Вместимость бассейна — 60 л.')
   await expect(statement).toContainText('12 л.')
+  await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').lesson?.scene.unit, DRAFT_STORAGE_KEY))
+    .toBe('L')
   await button(page,'Редактировать условие').click()
   const input = form.getByRole('textbox',{name:'Текст условия'})
   await input.focus()

@@ -1,5 +1,5 @@
 import { eventActorName } from './eventStage'
-import { comparisonQuestionText } from './workComparisonText'
+import { comparisonQuestionText, isWholeOrder } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
 import { meetingOrdinal } from '../domain/meeting'
 import {
@@ -138,7 +138,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     return phrase`${coordinate}${amount(at, units.quantity)}`
   }
 
-  function trigger(stage: Stage, subject: Actor, ownStage = false): Phrase {
+  function trigger(stage: Stage, subject: Actor): Phrase {
     const { start } = stage
     function bindStart(original: Phrase): Phrase {
       const field = bind({ kind: 'stage', actorId: subject.id, stageId: stage.id, field: 'start' }, text(original))
@@ -153,9 +153,9 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       return bindStart(phrase`в момент, когда участник ${name(start.actorId)} пройдёт суммарно ${amount(start.distance, units.quantity)}`)
     }
     const mark = markName(start.markId, 'не указана')
-    if (ownStage && start.actorId === subject.id) return phrase`по достижении отметки ${mark}`
+    if (start.actorId === subject.id) return phrase`по достижении отметки ${mark}`
     const dependency = actor(start.actorId)
-    if (ownStage && hasSameDirectionCyclists && dependency === first && dependency?.name === 'Первый велосипедист') {
+    if (hasSameDirectionCyclists && dependency === first && dependency?.name === 'Первый велосипедист') {
       return phrase`когда первый велосипедист достигнет отметки ${mark}`
     }
     return phrase`в момент, когда участник ${name(start.actorId)} достигнет отметки ${mark}`
@@ -192,7 +192,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     const points = scene.landmarks.map(point => {
       const mark = markName(point.id, 'не указана')
       if (point === origin) return phrase`Начало отсчёта — отметка ${mark}.`
-      const coordinate = amount(point.at, units.quantity, false, { kind: 'landmark', markId: point.id, field: 'coordinate' })
+      const coordinate = bind({ kind: 'landmark', markId: point.id, field: 'coordinate' })
       return line(phrase`Координата отметки ${mark} — ${coordinate}`)
     })
     const data = join(points, ' ')
@@ -321,7 +321,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         ? accumulationAction(subject, stage, index === 0)
         : motionAction(subject, stage, index === 0)
       const startsAtZero = stage.start.kind === 'time' && known(stage.start.minutes, units.time)?.cmp(0) === 0
-      const when = startsAtZero ? '' : trigger(stage, subject, true)
+      const when = startsAtZero ? '' : trigger(stage, subject)
       const separator = !when ? '' : text(when).startsWith('когда ') ? ', ' : ' '
       facts.push(line(phrase`${actorName(subject)} ${action}${separator}${when}`))
     }
@@ -417,21 +417,34 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
             return 'Через сколько минут от старта первого велосипедиста второй впервые догонит его после своего выезда? Где это произойдёт?'
           }
         }
-        const bound = selected
-          ? phrase`начала этапа ${quote(actorName(selected.subject))}, который наступает ${trigger(selected.stage, selected.subject)}`
-          : 'начала выбранного этапа'
+        let bound: Phrase = 'начала выбранного этапа'
+        if (selected) {
+          const { subject, stage } = selected
+          const index = subject.stages.indexOf(stage)
+          const participant = subject === leader ? 'первого участника'
+            : subject === follower ? 'второго участника' : phrase`участника ${quote(actorName(subject))}`
+          const rate = known(stage.rate, units.rate)
+          const current = scene.environment === 'river' ? known(scene.current ?? '0', units.rate) : q(0)
+          const moves = rate && current && rate.add(current).cmp(0) !== 0
+          const departs = index === 0 && !stage.docked && isLinearRoute(scene.environment) && moves
+          bound = departs ? phrase`начала движения ${participant}` : phrase`начала этапа № ${String(index + 1)} ${participant}`
+        }
         return phrase`Когда и где участники ${name(question.firstId)} и ${name(question.secondId)} впервые встретятся после ${bound}? Время укажите от начала отсчёта.`
       }
       case 'stockTarget': {
         const duration = question.answerUnit === 'h' ? 'часов' : question.answerUnit === 'min' ? 'минут' : 'времени'
+        const target = known(question.target, units.quantity)
         if (scene.environment === 'tank') {
-          if (known(question.target, units.quantity)?.cmp(0) === 0) return phrase`Через сколько ${duration} от начала ёмкость опустеет?`
+          if (target?.cmp(0) === 0) return phrase`Через сколько ${duration} от начала ёмкость опустеет?`
           return equals(question.target, scene.extent, units.quantity)
             ? phrase`Через сколько ${duration} от начала ёмкость заполнится полностью?`
             : phrase`Через сколько ${duration} от начала объём воды впервые достигнет ${amount(question.target, units.quantity)}?`
         }
-        const wholeJob = displayUnit(scene.unit, 'en') === 'job' && known(question.target, units.quantity)?.cmp(1) === 0
-        return phrase`Сколько ${duration} от начала потребуется, чтобы выполнить ${wholeJob ? 'весь заказ' : amount(question.target, units.quantity)}?`
+        if (scene.environment === 'work' &&
+            isWholeOrder(units.quantity, target, known(scene.extent, units.quantity))) {
+          return [{ reference: { kind: 'question' }, text: `Сколько ${duration} от начала потребуется, чтобы выполнить весь заказ?` }]
+        }
+        return phrase`Сколько ${duration} от начала потребуется, чтобы выполнить ${amount(question.target, units.quantity)}?`
       }
       case 'parameter': {
         const entry = param(question.paramId)
@@ -563,12 +576,14 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   const sceneFacts = clock
     ? [phrase`В начале отсчёта часы показывают ${bind({ kind: 'clockStart' }, clock)}. Стрелки движутся равномерно.`]
     : [context(), join(scene.actors.map(actorFacts), ' ')]
-  // Keeping a route question together preserves its ordinal, cutoff, pair and target
+  // Keeping a generated question together preserves its ordinal, cutoff, pair and target
   // when the teacher edits the surrounding prose and later changes the question.
-  const linkedRouteQuestion = (question.kind === 'stockTarget' && question.answerUnit !== undefined) || question.kind === 'averageSpeed' || question.kind === 'graphSpeed' || question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
+  const linkedQuestion = (question.kind === 'stockTarget' && question.answerUnit !== undefined) ||
+    question.kind === 'averageSpeed' || question.kind === 'catch' || question.kind === 'graphSpeed' ||
+    question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
     (question.kind === 'parameter' && Boolean(lesson.eventFacts?.length)) ||
     (question.kind === 'firstCoincidence' && question.separation !== undefined && isLinearRoute(scene.environment))
   const wording = ask()
-  const finalQuestion: Phrase = linkedRouteQuestion ? [{ reference: { kind: 'question' }, text: text(wording) }] : wording
+  const finalQuestion: Phrase = linkedQuestion ? [{ reference: { kind: 'question' }, text: text(wording) }] : wording
   return join([...sceneFacts, observations, eventFacts, bounds, relations, finalQuestion], '\n\n')
 }
