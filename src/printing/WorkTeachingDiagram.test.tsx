@@ -74,14 +74,17 @@ describe('print teaching diagrams for work', () => {
             const condition = resolveStatement(doc).text
             const premises = readPrintPremises(lesson,condition,doc.statement,entry.verifiedCatalogId)!
             const number = (paramId:string) => premises.valueOf({kind:'parameter',paramId,field:'value'})
-            return {time:number('joint'),total:number(id === 'work-equal-contributions' ? 'batch' : 'job')}
+            const isBatch = id === 'work-equal-contributions'
+            return {first:number(isBatch ? 'firstTime' : 'one'),second:number(isBatch ? 'secondTime' : 'two'),
+              joint:number('joint'),total:number(isBatch ? 'batch' : 'job')}
           })
-          expect(html).toContain(language === 'ru'
-            ? 'Во сколько раз изменится объём при переходе к общему времени?'
-            : 'By what factor does output change from trial time to shared time?')
-          expect(html.match(/work-teaching__matching-bar/gu)).toHaveLength(2)
-          expect(html).toContain((language === 'ru' ? 'Вклад за ' : 'Contribution in ') + expected.time)
-          expect(html).toContain('work-teaching__matching-merge')
+          expect(html).toContain(language === 'ru' ? 'В каждой пробе выполнен одинаковый объём' : 'Equal output in both trials')
+          expect(html).toContain(language === 'ru' ? 'Множитель' : 'Multiplier')
+          for (const time of [expected.first,expected.second]) {
+            expect(html).toContain('work-teaching__scaling-time">' + time + ' → ' + expected.joint + '</td>')
+          }
+          expect(html.match(/× <span class="work-teaching__scaling-blank"><\/span> →/gu)).toHaveLength(2)
+          expect(html.match(/work-teaching__scaling-blank/gu)).toHaveLength(4)
           expect(html).toContain('<strong>' + expected.total + '</strong>')
         }
       }

@@ -87,19 +87,31 @@ function JointResult({total}: Pick<JointWork,'total'>) {
   </div>
 }
 
-function MatchingOutput({runs,equalAmountLabel,together}: EqualOutput) {
-  return <div className="work-teaching__matching">
-    <span className="work-teaching__matching-equal">{equalAmountLabel}</span>
-    <span className="work-teaching__matching-time">{together.timeLabel}</span>
-    {runs.map(({label,time},i) => <div key={i} className="work-teaching__matching-row">
-      <span className="work-teaching__label">{label}</span>
-      <span className="work-teaching__matching-trial">
-        <span>{time}</span>
-        <span className="work-teaching__matching-bar" aria-hidden="true"/>
-      </span>
-    </div>)}
-    <JointResult total={together.total}/>
-  </div>
+function EqualOutputTable({runs,jointTime,contributionLabel,total,language}: EqualOutput & Pick<TeachingDiagramProps,'language'>) {
+  const {worker,timing,multiplier,sum,unknown} = withAppLocale(language,() => ({
+    worker:tr('Кто','Worker'),
+    timing:tr('Проба → вдвоём','Trial → together'),
+    multiplier:tr('Множитель','Multiplier'),
+    sum:tr('Сумма вкладов','Combined output'),
+    unknown:tr('неизвестно','unknown'),
+  }))
+  return <table className="work-teaching__scaling">
+    <thead><tr>
+      <th scope="col">{worker}</th>
+      <th scope="col">{timing}</th>
+      <th scope="col">{multiplier}</th>
+      <th scope="col">{contributionLabel}</th>
+    </tr></thead>
+    <tbody>{runs.map(({label,time},i) => <tr key={i}>
+      <th scope="row">{label}</th>
+      <td className="work-teaching__scaling-time">{time} → {jointTime}</td>
+      <td className="work-teaching__scaling-factor" aria-label={unknown}>
+        × <span className="work-teaching__scaling-blank"/> →
+      </td>
+      <td aria-label={unknown}><span className="work-teaching__scaling-blank"/></td>
+    </tr>)}</tbody>
+    <tfoot><tr><th scope="row" colSpan={3}>{sum}</th><td><strong>{total}</strong></td></tr></tfoot>
+  </table>
 }
 
 export function WorkTeachingDiagram(props: TeachingDiagramProps): ReactElement | null {
@@ -112,7 +124,7 @@ export function WorkTeachingDiagram(props: TeachingDiagramProps): ReactElement |
     {diagram.kind === 'trials' && <TrialRoster {...diagram}/>}
     {diagram.kind === 'durations' && <DurationComparison {...diagram} language={props.language}/>}
     {diagram.kind === 'phases' && <PhaseTimeline {...diagram}/>}
-    {diagram.kind === 'equal-output' && <MatchingOutput {...diagram}/>}
+    {diagram.kind === 'equal-output' && <EqualOutputTable {...diagram} language={props.language}/>}
     {diagram.notes?.map((line,i) => <p className="work-teaching__note" key={i}>{line}</p>)}
   </figure>
 }
