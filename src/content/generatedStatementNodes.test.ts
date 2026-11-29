@@ -159,7 +159,7 @@ describe('editing an automatic statement', () => {
     task.parameters.find(entry => entry.id === 'second-speed')!.value = '21'
     const result = resolveStatement({ lesson: task, statement })
     expect(result.text).toContain('Саша выезжает из пункта А по прямой дороге со скоростью 13 км/ч.')
-    expect(result.text).toContain('Когда Саша достигнет отметки «Старый дуб»,')
+    expect(result.text).toContain('Когда Саша окажется в пункте «Старый дуб»,')
     expect(result.text).toContain('второй велосипедист со скоростью 21 км/ч.')
   })
 
@@ -414,7 +414,7 @@ it('reads the pursuit with live names and landmarks without changing its stored 
     const statement = linked(task)
     const read = () => resolveStatement({lesson:task, statement}).text
     expect(read()).toContain('Cyclist 1 sets off from point A along a straight road at 12 km/h.')
-    expect(read()).toContain('When Cyclist 1 reaches landmark M')
+    expect(read()).toContain('When Cyclist 1 reaches point M')
     expect(read()).toContain('after Cyclist 1 sets off does Cyclist 2 first catch up')
     expect(JSON.stringify(doc)).toBe(raw)
     expect(JSON.stringify(createTaskSnapshot(doc))).toBe(publicCopy)
@@ -423,7 +423,7 @@ it('reads the pursuit with live names and landmarks without changing its stored 
     edited.lesson.scene.landmarks[0].label = 'A · Один'
     const text = resolveStatement(edited).text
     expect(text).toContain('rIVER {{0}} sets off from point “A · Один”')
-    expect(text).toContain('When rIVER {{0}} reaches landmark M')
+    expect(text).toContain('When rIVER {{0}} reaches point M')
     expect(text).toContain('after rIVER {{0}} sets off does Cyclist 2 first catch up')
     expect(openTaskCopy(createTaskSnapshot(edited)).statement).toEqual(edited.statement)
   })

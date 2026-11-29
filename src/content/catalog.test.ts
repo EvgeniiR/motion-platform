@@ -145,7 +145,7 @@ describe('the classroom problem book', () => {
     task.scene.actors[0].name = 'Лена'
     const statement = generateStatement(task)
     expect(statement).toContain('Пункт «Поворот» находится на отметке 9 км')
-    expect(statement).toContain('Когда Лена достигнет отметки «Поворот»')
+    expect(statement).toContain('Когда Лена окажется в пункте «Поворот»')
     expect(statement).toContain('21 км/ч')
     expect(statement).toContain('впервые встретятся после начала движения второго участника')
     const event = compileScene(task).events.find(entry => entry.stageId === 'second-departure')

@@ -559,9 +559,19 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: 
       if (form !== 'opening' || onset.status === 'missing') return onset
       if (stage.start.kind === 'time') {
         const time = resolveStatementQuantity(lesson, stage.start.minutes, sceneUnits(lesson.scene).time)
+        if (time.status === 'resolved' && resolveQuantity(stage.start.minutes,lesson.parameters,sceneUnits(lesson.scene).time).cmp(0) === 0)
+          return resolved(tr('В начале пути','At the start,'))
         return {...time, text:tr('Через {{0}} после старта', '{{0}} after the start,', time.text)}
       }
-      return {...onset, text:onset.text.slice(0,1).toUpperCase() + onset.text.slice(1) + ','}
+      if (stage.start.kind === 'reaches') {
+        const start = stage.start
+        const traveller = lesson.scene.actors.find(candidate => candidate.id === start.actorId)
+        const place = resolveStatementAtom(lesson,{kind:'landmark',markId:start.markId,field:'name'},'place')
+        if (traveller && place.status === 'resolved') return resolved(tr('Когда {{0}} окажется в пункте {{1}},', 'When {{0}} reaches point {{1}},',
+          statementSubjectName(lesson,traveller),place.text))
+      }
+      const comma = stage.start.kind === 'afterPrevious' ? tr('', ',') : ','
+      return {...onset, text:onset.text.slice(0,1).toUpperCase() + onset.text.slice(1) + comma}
     }
   }
 }
