@@ -1,3 +1,5 @@
+import { displayLesson, displayTrialName } from './builtinLocale'
+import { tr } from '../i18n/messages'
 import { routeTrialGroups } from '../domain/routeTrials'
 import { questionInteractionIssue } from '../domain/experimentInteractions'
 import { eventActorName } from './eventStage'
@@ -39,6 +41,20 @@ function phrase(template: TemplateStringsArray, ...values: Phrase[]): Part[] {
   return result
 }
 
+/** Place typed references in the order required by each language. Only the
+ * message template is scanned; an author's text can contain any characters. */
+function localPhrase(ru: string, en: string, ...values: Phrase[]): Part[] {
+  const template = tr(ru, en)
+  const result: Part[] = []
+  let end = 0
+  for (const slot of template.matchAll(/\{\{(\d+)\}\}/g)) {
+    result.push(template.slice(end, slot.index), ...parts(values[Number(slot[1])]))
+    end = slot.index + slot[0].length
+  }
+  result.push(template.slice(end))
+  return result
+}
+
 function join(phrases: Phrase[], separator: string): Part[] {
   const result: Part[] = []
   for (const value of phrases) {
@@ -50,7 +66,7 @@ function join(phrases: Phrase[], separator: string): Part[] {
 }
 
 function quote(value: Phrase): Phrase {
-  return phrase`«${value}»`
+  return localPhrase('«{{0}}»', '“{{0}}”', value)
 }
 
 function line(value: Phrase): Phrase {
@@ -83,7 +99,8 @@ export function generatedStatementNodes(lesson: Lesson): StatementNode[] {
 
 /** Compose the condition from problem data. Values chosen to illustrate an unknown
  * are available to the scene, but never read by this presentation path. */
-function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
+function composeStatement(source: Lesson, questionOnly = false): Phrase {
+  const lesson = displayLesson(source)
   const { scene, parameters, question } = lesson
   const units = sceneUnits(scene)
   const param = (id: string) => parameters.find(entry => entry.id === id)
@@ -102,9 +119,9 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   const actorName = (subject: Actor) => bind({ kind: 'actor', actorId: subject.id }, subject.name)
   const name = (id: string) => {
     const subject = actor(id)
-    return quote(subject ? actorName(subject) : 'участник не указан')
+    return quote(subject ? actorName(subject) : tr('участник не указан', 'unspecified participant'))
   }
-  const markName = (id: string, fallback: string) => {
+  const markName = (id: string, fallback = tr('не указана', 'unspecified')) => {
     const mark = landmark(id)
     return quote(mark ? bind({ kind: 'landmark', markId: id, field: 'name' }, mark.label) : fallback)
   }
@@ -136,8 +153,8 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
 
   function location(at: Scalar, departure = false): Phrase {
     const mark = scene.landmarks.find(point => equals(at, point.at, units.quantity))
-    if (mark) return phrase`${departure ? 'от' : 'у'} отметки ${markName(mark.id, 'не указана')}`
-    const coordinate = scene.environment === 'clock' ? 'на угле ' : 'в точке с координатой '
+    if (mark) return localPhrase('{{0}} отметки {{1}}', '{{0}} marker {{1}}', departure ? tr('от', 'from') : tr('у', 'at'), markName(mark.id))
+    const coordinate = scene.environment === 'clock' ? tr('на угле ', 'at an angle of ') : tr('в точке с координатой ', 'at coordinate ')
     return phrase`${coordinate}${amount(at, units.quantity)}`
   }
 
@@ -149,19 +166,22 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     }
     if (start.kind === 'afterPrevious') return bind({kind:'stage', actorId:subject.id, stageId:stage.id, field:'start'})
     if (start.kind === 'time') {
-      if (known(start.minutes, units.time)?.cmp(0) === 0) return 'в начале отсчёта'
-      return bindStart(phrase`через ${amount(start.minutes, units.time)} от начала отсчёта`)
+      if (known(start.minutes, units.time)?.cmp(0) === 0) return tr('в начале отсчёта', 'at the start')
+      return bindStart(localPhrase('через {{0}} от начала отсчёта', '{{0}} after the start', amount(start.minutes, units.time)))
     }
     if (start.kind === 'distance') {
-      return bindStart(phrase`в момент, когда участник ${name(start.actorId)} пройдёт суммарно ${amount(start.distance, units.quantity)}`)
+      return bindStart(localPhrase(
+        'в момент, когда участник {{0}} пройдёт суммарно {{1}}',
+        'when {{0}} has travelled a total of {{1}}',
+        name(start.actorId), amount(start.distance, units.quantity)))
     }
-    const mark = markName(start.markId, 'не указана')
-    if (start.actorId === subject.id) return phrase`по достижении отметки ${mark}`
+    const mark = markName(start.markId)
+    if (start.actorId === subject.id) return localPhrase('по достижении отметки {{0}}', 'on reaching marker {{0}}', mark)
     const dependency = actor(start.actorId)
-    if (hasSameDirectionCyclists && dependency === first && dependency?.name === 'Первый велосипедист') {
-      return phrase`когда первый велосипедист достигнет отметки ${mark}`
+    if (hasSameDirectionCyclists && dependency === first && dependency?.name === tr('Первый велосипедист', 'First cyclist')) {
+      return localPhrase('когда первый велосипедист достигнет отметки {{0}}', 'when the first cyclist reaches marker {{0}}', mark)
     }
-    return phrase`в момент, когда участник ${name(start.actorId)} достигнет отметки ${mark}`
+    return localPhrase('в момент, когда участник {{0}} достигнет отметки {{1}}', 'when {{0}} reaches marker {{1}}', name(start.actorId), mark)
   }
 
   function sameDirectionCyclists(first: Actor, second: Actor): boolean {
@@ -177,8 +197,8 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   const hasSameDirectionCyclists = twoCyclists && sameDirectionCyclists(first, second)
 
   function isConventionalHand(subject: Actor): boolean {
-    return (subject.glyph === 'hourHand' && subject.name === 'Часовая стрелка') ||
-      (subject.glyph === 'minuteHand' && subject.name === 'Минутная стрелка')
+    return (subject.glyph === 'hourHand' && subject.name === tr('Часовая стрелка', 'Hour hand')) ||
+      (subject.glyph === 'minuteHand' && subject.name === tr('Минутная стрелка', 'Minute hand'))
   }
 
   function trainMovesForward(subject: Actor): boolean {
@@ -187,62 +207,79 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   }
 
   function trainNameSuffix(subject: Actor): Phrase {
-    return subject.name === 'Поезд' ? '' : phrase` ${quote(actorName(subject))}`
+    return subject.name === tr('Поезд', 'Train') ? '' : phrase` ${quote(actorName(subject))}`
   }
 
   function context(): Phrase {
     const origin = scene.landmarks.find(point => known(point.at, units.quantity)?.cmp(0) === 0)
     const points = scene.landmarks.map(point => {
-      const mark = markName(point.id, 'не указана')
-      if (point === origin) return phrase`Начало отсчёта — отметка ${mark}.`
+      const mark = markName(point.id)
+      if (point === origin) return localPhrase('Начало отсчёта — отметка {{0}}.', 'Marker {{0}} is the origin.', mark)
       const coordinate = bind({ kind: 'landmark', markId: point.id, field: 'coordinate' })
-      return line(phrase`Координата отметки ${mark} — ${coordinate}`)
+      return line(localPhrase('Координата отметки {{0}} — {{1}}', 'The coordinate of marker {{0}} is {{1}}', mark, coordinate))
     })
     const data = join(points, ' ')
     switch (scene.environment) {
       case 'road': {
-        const intro = hasSameDirectionCyclists ? 'Велосипедисты едут по прямой дороге в одном направлении.'
-          : twoCyclists ? 'Два велосипедиста движутся по прямой дороге.' : 'Движение происходит по прямой дороге.'
+        const intro = hasSameDirectionCyclists ? tr('Велосипедисты едут по прямой дороге в одном направлении.', 'Two cyclists ride in the same direction along a straight road.')
+          : twoCyclists ? tr('Два велосипедиста движутся по прямой дороге.', 'Two cyclists ride along a straight road.') : tr('Движение происходит по прямой дороге.', 'The route follows a straight road.')
         return join([intro, data], ' ')
       }
       case 'rail':
-        return data.length ? data : 'Движение происходит по прямому железнодорожному пути.'
+        return data.length ? data : tr('Движение происходит по прямому железнодорожному пути.', 'The route follows a straight railway track.')
       case 'river': {
         if (scene.actors.some(actor => actor.current !== undefined)) {
           const currents = routeTrialGroups(scene).map(group => {
             const [first] = group
-            const label = first.current !== undefined ? quote(actorName(first)) : first.trialId ? quote(first.trialId)
-              : phrase`участников ${join(group.map(actorName), ', ')}`
-            return line(phrase`В опыте ${label} направленная скорость течения — ${amount(riverCurrent(scene, first), units.rate)}`)
+            const trial = displayTrialName(lesson, first)
+            const label = first.current !== undefined ? quote(actorName(first)) : trial ? quote(trial)
+              : localPhrase('участников {{0}}', 'with {{0}}', join(group.map(actorName), ', '))
+            return line(localPhrase(
+              'В опыте {{0}} направленная скорость течения — {{1}}',
+              'In the trial {{0}}, the signed velocity of the current is {{1}}',
+              label, amount(riverCurrent(scene, first), units.rate)))
           })
           return join([data, ...currents], ' ')
         }
         const flow = scene.current ?? '0'
         const sign = statementDirection(lesson, flow, units.rate)
-        const direction = sign === 1 ? ' в сторону роста координаты' : sign === -1 ? ' в сторону уменьшения координаты' : ''
-        const quantity = sign === undefined ? 'Проекция скорости течения на ось' : 'Скорость течения'
-        const current = sign === 0 ? 'Скорость течения равна нулю.'
-          : line(phrase`${quantity}${direction} — ${amount(flow, units.rate, sign !== undefined, {
-            kind: 'scene', field: 'current', ...(sign !== undefined && { absolute: true as const }),
-          })}`)
+        const direction = sign === 1 ? tr(' в сторону роста координаты', ' in the positive direction') : sign === -1 ? tr(' в сторону уменьшения координаты', ' in the negative direction') : ''
+        const quantity = sign === undefined ? tr('Проекция скорости течения на ось', 'The signed velocity of the current') : tr('Скорость течения', 'The speed of the current')
+        const current = sign === 0 ? tr('Скорость течения равна нулю.', 'There is no current.')
+          : line(localPhrase('{{0}}{{1}} — {{2}}', '{{0}}{{1}} is {{2}}', quantity, direction,
+            amount(flow, units.rate, sign !== undefined, {
+              kind: 'scene', field: 'current', ...(sign !== undefined && { absolute: true as const }),
+            })))
         return join([data, current], ' ')
       }
       case 'lake':
-        return join(['На озере вода неподвижна.', data], ' ')
+        return join([tr('На озере вода неподвижна.', 'The lake water is still.'), data], ' ')
       case 'ring':
-        return join([line(phrase`Длина круговой трассы — ${amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })}`), data], ' ')
+        return join([line(localPhrase(
+          'Длина круговой трассы — {{0}}',
+          'The circular track is {{0}} long',
+          amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' }))), data], ' ')
       case 'clock':
-        return join(['Углы отсчитываются от отметки «12» по часовой стрелке.', line(phrase`Полный оборот — ${amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })}`), data], ' ')
+        return join([tr('Углы отсчитываются от отметки «12» по часовой стрелке.', 'Angles are measured clockwise from 12 o’clock.'), line(localPhrase(
+          'Полный оборот — {{0}}',
+          'One full turn is {{0}}',
+          amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' }))), data], ' ')
       case 'work':
-        if (scene.independentStocks) return 'Объём выполненной работы учитывают отдельно для каждого заказа.'
+        if (scene.independentStocks) return tr('Объём выполненной работы учитывают отдельно для каждого заказа.', 'Work is recorded separately for each job.')
         return known(scene.initialStock ?? '0', units.quantity)?.cmp(0) === 0
-          ? 'Работу начинают с нуля.'
-          : line(phrase`К началу выполнено ${amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })}`)
+          ? tr('Работу начинают с нуля.', 'No work has been completed at the start.')
+          : line(localPhrase(
+            'К началу выполнено {{0}}',
+            'The amount of work already completed at the start is {{0}}',
+            amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })))
       case 'tank': {
-        if (scene.independentStocks) return 'В каждом опыте отдельная труба наполняет свою пустую ёмкость. Время отсчитывают от открытия каждой трубы.'
+        if (scene.independentStocks) return tr('В каждом опыте отдельная труба наполняет свою пустую ёмкость. Время отсчитывают от открытия каждой трубы.', 'In each trial a separate pipe fills an empty tank. Time is measured from the moment that pipe opens.')
         const capacity = amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })
         const stock = amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })
-        return phrase`${line(phrase`Вместимость — ${capacity}. В начале в ёмкости ${stock} воды`)} При переполнении лишняя вода переливается через край.`
+        return localPhrase(
+          '{{0}} При переполнении лишняя вода переливается через край.',
+          '{{0}} Any excess water spills over the rim.',
+          line(localPhrase('Вместимость — {{0}}. В начале в ёмкости {{1}} воды', 'The tank holds {{0}}. It initially contains {{1}} of water', capacity, stock)))
       }
     }
   }
@@ -263,18 +300,21 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   function accumulationAction(subject: Actor, stage: Stage, isFirst: boolean): Phrase {
     const sign = known(stage.rate, units.rate)?.cmp(0)
     if (sign === 0) {
-      if (scene.environment === 'tank' && (subject.glyph === 'inlet' || subject.glyph === 'outlet')) return 'закрывается'
-      return isFirst ? 'не работает' : 'прекращает работу'
+      if (scene.environment === 'tank' && (subject.glyph === 'inlet' || subject.glyph === 'outlet')) return tr('закрывается', 'closes')
+      return isFirst ? tr('не работает', 'is idle') : tr('прекращает работу', 'stops working')
     }
     if (scene.environment === 'tank') {
-      if (sign === 1) return phrase`подаёт воду с расходом ${stageRate(subject, stage, true)}`
-      if (sign === -1) return phrase`отводит воду с расходом ${stageRate(subject, stage, true)}`
-      return describeStageRate(subject, stage, false, 'работает с расходом', 'работает с неизвестным расходом',
-        ' (положительный знак означает приток)')
+      if (sign === 1) return localPhrase('подаёт воду с расходом {{0}}', 'supplies water at {{0}}', stageRate(subject, stage, true))
+      if (sign === -1) return localPhrase('отводит воду с расходом {{0}}', 'removes water at {{0}}', stageRate(subject, stage, true))
+      return describeStageRate(subject, stage, false, tr('работает с расходом', 'has a flow rate of'), tr('работает с неизвестным расходом', 'has an unknown flow rate'),
+        tr(' (положительный знак означает приток)', ' (positive values indicate inflow)'))
     }
-    if (sign === -1) return phrase`уменьшает выполненный объём с темпом ${stageRate(subject, stage, true)}`
-    const action = isFirst ? 'приступает к работе' : 'работает'
-    const productivity = describeStageRate(subject, stage, sign !== undefined, 'с производительностью', 'с неизвестной производительностью')
+    if (sign === -1) return localPhrase(
+      'уменьшает выполненный объём с темпом {{0}}',
+      'reduces the amount of completed work at a rate of {{0}}',
+      stageRate(subject, stage, true))
+    const action = isFirst ? tr('приступает к работе', 'starts work') : tr('работает', 'works')
+    const productivity = describeStageRate(subject, stage, sign !== undefined, tr('с производительностью', 'at a rate of'), tr('с неизвестной производительностью', 'at an unknown rate'))
     return phrase`${action} ${productivity}`
   }
 
@@ -289,9 +329,9 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         ? landmark(anchor.markId)?.at : undefined
       const from = origin !== undefined ? known(origin, units.quantity) : undefined
       const to = target && known(target.at, units.quantity)
-      if (from && to && to.cmp(from) === sign) return phrase`к отметке ${markName(next.markId, 'не указана')}`
+      if (from && to && to.cmp(from) === sign) return localPhrase('к отметке {{0}}', 'towards marker {{0}}', markName(next.markId))
     }
-    return sign === 1 ? 'в сторону роста координаты' : 'в сторону уменьшения координаты'
+    return sign === 1 ? tr('в сторону роста координаты', 'in the positive direction') : tr('в сторону уменьшения координаты', 'in the negative direction')
   }
 
   function routeDirection(stage: Stage): -1 | 0 | 1 | undefined {
@@ -304,31 +344,31 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     const sign = river ? statementDirection(lesson, stage.rate, units.rate) : known(stage.rate, units.rate)?.cmp(0)
     const flow = river ? statementDirection(lesson, riverCurrent(scene, subject), units.rate) : undefined
     const initial = isFirst ? phrase` ${location(subject.initial)}` : ''
-    if (stage.docked) return isFirst ? phrase`остаётся${initial} без движения относительно берега` : 'останавливается относительно берега'
+    if (stage.docked) return isFirst ? localPhrase('остаётся{{0}} без движения относительно берега', 'remains stationary relative to the bank{{0}}', initial) : tr('останавливается относительно берега', 'comes to rest relative to the bank')
     if (sign === 0 && (!river || flow === 0)) {
-      return isFirst ? phrase`находится${initial} без движения` : 'останавливается'
+      return isFirst ? localPhrase('находится{{0}} без движения', 'remains stationary{{0}}', initial) : tr('останавливается', 'stops')
     }
-    const verb = subject.glyph === 'cyclist' && isFirst ? 'выезжает' : isFirst ? 'начинает движение' : 'движется'
+    const verb = subject.glyph === 'cyclist' && isFirst ? tr('выезжает', 'sets off') : isFirst ? tr('начинает движение', 'starts moving') : tr('движется', 'moves')
     const departure = isFirst ? phrase` ${location(subject.initial, true)}` : ''
     const base = phrase`${verb}${departure}`
     if (scene.environment === 'river') {
-      if (sign === 0) return phrase`дрейфует${departure} вместе с водой`
+      if (sign === 0) return localPhrase('дрейфует{{0}} вместе с водой', 'drifts with the current{{0}}', departure)
       if (sign === undefined) {
         const speed = describeStageRate(subject, stage, false,
-          'с направленной скоростью относительно воды', 'с неизвестной скоростью относительно воды')
+          tr('с направленной скоростью относительно воды', 'with a signed velocity relative to the water of'), tr('с неизвестной скоростью относительно воды', 'at an unknown speed relative to the water'))
         return phrase`${base} ${speed}`
       }
-      const speed = describeStageRate(subject, stage, true, 'с собственной скоростью', 'с неизвестной собственной скоростью')
+      const speed = describeStageRate(subject, stage, true, tr('с собственной скоростью', 'at a still-water speed of'), tr('с неизвестной собственной скоростью', 'at an unknown still-water speed'))
       if (flow) {
-        const direction = sign === flow ? ' по течению' : ' курсом против течения'
+        const direction = sign === flow ? tr(' по течению', ' downstream') : tr(' курсом против течения', ' on an upstream heading')
         return phrase`${base}${direction} ${speed}`
       }
-      return phrase`берёт курс${departure} ${riverCourse(subject, stage, sign)} ${speed}`
+      return localPhrase('берёт курс{{0}} {{1}} {{2}}', 'sets off{{0}} {{1}} {{2}}', departure, riverCourse(subject, stage, sign), speed)
     }
     if (scene.environment === 'clock') {
-      const direction = sign === -1 ? ' против часовой стрелки' : sign === 1 ? ' по часовой стрелке' : ''
-      const starts = isFirst ? phrase`в начале находится${initial} и движется` : 'движется'
-      const speed = describeStageRate(subject, stage, sign !== undefined, 'с угловой скоростью', 'с неизвестной угловой скоростью')
+      const direction = sign === -1 ? tr(' против часовой стрелки', ' counterclockwise') : sign === 1 ? tr(' по часовой стрелке', ' clockwise') : ''
+      const starts = isFirst ? localPhrase('в начале находится{{0}} и движется', 'starts{{0}} and moves', initial) : tr('движется', 'moves')
+      const speed = describeStageRate(subject, stage, sign !== undefined, tr('с угловой скоростью', 'at an angular speed of'), tr('с неизвестной угловой скоростью', 'at an unknown angular speed'))
       return phrase`${starts}${direction} ${speed}`
     }
     const previous = subject.stages[index - 1]
@@ -337,21 +377,22 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       const direction = routeDirection(earlier)
       return direction === 1 || direction === -1
     })
-    const restart = previousSign === 0 ? (hadMotion ? 'возобновляет движение' : 'начинает движение') : undefined
+    const restart = previousSign === 0 ? (hadMotion ? tr('возобновляет движение', 'resumes moving') : tr('начинает движение', 'starts moving')) : undefined
     if (sign === undefined) {
-      const speed = describeStageRate(subject, stage, false, 'с направленной скоростью', 'с неизвестной скоростью')
+      const speed = describeStageRate(subject, stage, false, tr('с направленной скоростью', 'with velocity'), tr('с неизвестной скоростью', 'at an unknown speed'))
       return phrase`${restart ?? base} ${speed}`
     }
     const speed = stageRate(subject, stage, true)
-    if (sign === 1 && previousSign === 1 && isMeasuredTrain(scene.environment, subject)) return phrase`переходит на скорость ${speed}`
-    const movement = restart ?? (previousSign === -sign ? 'разворачивается и движется'
-      : previousSign === sign ? 'продолжает движение' : base)
-    const direction = sign === -1 ? ' в сторону уменьшения координаты' : isFirst ? '' : ' в сторону роста координаты'
-    return phrase`${movement}${direction} со скоростью ${speed}`
+    if (sign === 1 && previousSign === 1 && isMeasuredTrain(scene.environment, subject)) return localPhrase('переходит на скорость {{0}}', 'changes speed to {{0}}', speed)
+    const movement = restart ?? (previousSign === -sign ? tr('разворачивается и движется', 'turns back and moves')
+      : previousSign === sign ? tr('продолжает движение', 'continues') : base)
+    const direction = sign === -1 ? tr(' в сторону уменьшения координаты', ' in the negative direction') : isFirst ? '' : tr(' в сторону роста координаты', ' in the positive direction')
+    return localPhrase('{{0}}{{1}} со скоростью {{2}}', '{{0}}{{1}} at {{2}}', movement, direction, speed)
   }
 
   function actorFacts(subject: Actor): Phrase {
     const facts:Phrase[] = []
+    const subjectLabel = localPhrase('{{0}}', '“{{0}}”', actorName(subject))
     for (let index=0; index<subject.stages.length; index++) {
       const stage = subject.stages[index]
       if (stage.graph) {
@@ -365,24 +406,34 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         : motionAction(subject, stage, index)
       const startsAtZero = stage.start.kind === 'time' && known(stage.start.minutes, units.time)?.cmp(0) === 0
       const when = startsAtZero ? '' : trigger(stage, subject)
-      const separator = !when ? '' : text(when).startsWith('когда ') ? ', ' : ' '
-      facts.push(line(phrase`${actorName(subject)} ${action}${separator}${when}`))
+      if (when && stage.start.kind === 'time') {
+        facts.push(line(localPhrase('{{0}} {{1}} {{2}}', 'At {{2}}, {{0}} {{1}}', subjectLabel, action, when)))
+      } else {
+        const separator = !when ? '' : text(when).startsWith(tr('когда ', 'when ')) ? tr(', ', ' ') : ' '
+        facts.push(line(phrase`${subjectLabel} ${action}${separator}${when}`))
+      }
     }
     if (subject.stages[0]?.graph?.quantity === 'distance') {
-      facts.unshift(line(phrase`В начале отсчёта ${actorName(subject)} находится ${location(subject.initial)}`))
+      facts.unshift(line(localPhrase('В начале отсчёта {{0}} находится {{1}}', 'At the start, {{0}} is {{1}}', subjectLabel, location(subject.initial))))
     }
     if (subject.stages.length === 0 && !isAccumulation(scene.environment)) {
-      facts.push(line(phrase`${actorName(subject)} находится ${location(subject.initial)}`))
+      facts.push(line(localPhrase('{{0}} находится {{1}}', '{{0}} is {{1}}', subjectLabel, location(subject.initial))))
     }
     if (subject.length !== undefined) {
-      const kind = subject.glyph === 'train' ? 'поезда ' : 'участника '
-      const label = subject.name === 'Поезд' && subject.glyph === 'train' ? '' : phrase`${quote(actorName(subject))} `
-      facts.push(line(phrase`Длина ${kind}${label}— ${amount(subject.length, units.quantity)}`))
+      const kind = subject.glyph === 'train' ? tr('поезда ', 'the train ') : tr('участника ', 'the participant ')
+      const label = subject.name === tr('Поезд', 'Train') && subject.glyph === 'train' ? '' : phrase`${quote(actorName(subject))} `
+      facts.push(line(localPhrase('Длина {{0}}{{1}}— {{2}}', 'The length of {{0}}{{1}}is {{2}}', kind, label, amount(subject.length, units.quantity))))
     }
     if (isMeasuredTrain(scene.environment, subject)) {
-      facts.push(phrase`Координата поезда${trainNameSuffix(subject)} задаёт положение его правого на схеме конца.`)
+      facts.push(localPhrase(
+        'Координата поезда{{0}} задаёт положение его правого на схеме конца.',
+        'The coordinate of the train{{0}} gives the position of its right-hand end in the diagram.',
+        trainNameSuffix(subject)))
     }
-    if (scene.repeatRoute) facts.push(phrase`Возврат длится ${amount(scene.repeatRoute.returnMinutes,units.time)}. Оба этапа повторяются до первого касания отметки ${markName(scene.repeatRoute.stopMarkId,'не указана')}, где участник сразу останавливается.`)
+    if (scene.repeatRoute) facts.push(localPhrase(
+      'Возврат длится {{0}}. Оба этапа повторяются до первого касания отметки {{1}}, где участник сразу останавливается.',
+      'The return leg takes {{0}}. Both stages repeat until the participant first reaches marker {{1}} and stops immediately.',
+      amount(scene.repeatRoute.returnMinutes,units.time), markName(scene.repeatRoute.stopMarkId)))
     return join(facts, ' ')
   }
 
@@ -391,26 +442,32 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     let what: Phrase
     switch (quantity.kind) {
       case 'stock':
-        what = scene.environment === 'tank' ? 'объём воды в ёмкости' : 'выполненный объём работы'
+        what = scene.environment === 'tank' ? tr('объём воды в ёмкости', 'the volume of water in the tank') : tr('выполненный объём работы', 'the amount of work completed')
         break
       case 'position': {
         const subject = actor(quantity.actorId)
         what = scene.independentStocks ? (scene.environment === 'work'
-          ? phrase`выполненная работа для «${name(quantity.actorId)}»` : phrase`объём в отдельном опыте ${name(quantity.actorId)}`) : isMeasuredTrain(scene.environment, subject)
-          ? phrase`координата правого конца поезда${trainNameSuffix(subject)}`
-          : phrase`координата участника ${name(quantity.actorId)}`
+          ? localPhrase('выполненная работа для «{{0}}»', 'the amount of work completed for {{0}}', name(quantity.actorId)) : localPhrase('объём в отдельном опыте {{0}}', 'the volume in the separate trial for {{0}}', name(quantity.actorId))) : isMeasuredTrain(scene.environment, subject)
+          ? localPhrase('координата правого конца поезда{{0}}', 'the coordinate of the right-hand end of the train{{0}}', trainNameSuffix(subject))
+          : localPhrase('координата участника {{0}}', 'the coordinate of {{0}}', name(quantity.actorId))
         break
       }
       case 'leftEnd': {
         const subject = actor(quantity.actorId)
-        what = phrase`координата левого конца поезда${subject ? trainNameSuffix(subject) : ''}`
+        what = localPhrase(
+          'координата левого конца поезда{{0}}',
+          'the coordinate of the left-hand end of the train{{0}}',
+          subject ? trainNameSuffix(subject) : '')
         break
       }
       case 'distance':
-        what = phrase`путь, пройденный участником ${name(quantity.actorId)}`
+        what = localPhrase('путь, пройденный участником {{0}}', 'the distance travelled by {{0}}', name(quantity.actorId))
         break
     }
-    return line(phrase`Через ${amount(minutes, units.time)} от начала ${what} — ${amount(value, units.quantity)}`)
+    return line(localPhrase(
+      'Через {{0}} от начала {{1}} — {{2}}',
+      'At {{0}} after the start, {{1}} is {{2}}',
+      amount(minutes, units.time), what, amount(value, units.quantity)))
   }
 
   function domainText(entry: Parameter): Phrase {
@@ -431,20 +488,24 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     const point = (id: string) => {
       const subject = actor(id)
       return isMeasuredTrain(scene.environment, subject)
-        ? phrase`правым концом поезда${trainNameSuffix(subject)}` : phrase`участником ${name(id)}`
+        ? localPhrase('правым концом поезда{{0}}', 'the right-hand end of the train{{0}}', trainNameSuffix(subject)) : localPhrase('участником {{0}}', '{{0}}', name(id))
     }
     return [firstId, secondId].some(id => isMeasuredTrain(scene.environment, actor(id)))
-      ? phrase`между ${point(firstId)} и ${point(secondId)}`
-      : phrase`между участниками ${name(firstId)} и ${name(secondId)}`
+      ? localPhrase('между {{0}} и {{1}}', 'between {{0}} and {{1}}', point(firstId), point(secondId))
+      : localPhrase('между участниками {{0}} и {{1}}', 'between {{0}} and {{1}}', name(firstId), name(secondId))
   }
 
   function occurrenceLabel(value?: number): string {
     const ordinal = meetingOrdinal(value)
-    return ['впервые', 'во второй раз', 'в третий раз'][ordinal - 1] ?? 'в ' + ordinal + '-й раз'
+    const firstThree = [tr('впервые', 'for the first time'), tr('во второй раз', 'for the second time'), tr('в третий раз', 'for the third time')]
+    if (ordinal <= 3) return firstThree[ordinal - 1]
+    const suffix = new Intl.PluralRules('en', { type: 'ordinal' }).select(ordinal)
+    const ending = suffix === 'one' ? 'st' : suffix === 'two' ? 'nd' : suffix === 'few' ? 'rd' : 'th'
+    return tr('в {{0}}-й раз', 'for the {{0}}{{1}} time', ordinal, ending)
   }
 
   function ask(): Phrase {
-    if (questionInteractionIssue(lesson)) return 'Выберите участников и этап одного опыта для вопроса об их взаимном положении.'
+    if (questionInteractionIssue(lesson)) return tr('Выберите участников и этап одного опыта для вопроса об их взаимном положении.', 'Select participants and a stage from the same trial to ask about their relative positions.')
     switch (question.kind) {
       case 'custom':
         return question.text
@@ -457,9 +518,15 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         if (question.answerQuantity === 'position') {
           const anchor = selected?.stage.start
           const fromStart = anchor?.kind === 'time' && known(anchor.minutes, units.time)?.cmp(0) === 0
-          const from = fromStart ? 'после старта' : selected
-            ? phrase`после начала этапа, который наступает ${trigger(selected.stage, selected.subject)}` : 'после начала выбранного этапа'
-          return phrase`На какой отметке участники ${name(question.firstId)} и ${name(question.secondId)} впервые встретятся ${from}? Ответ дайте в ${displayUnit(units.quantity)}.`
+          const from = fromStart ? tr('после старта', 'after the start') : selected
+            ? localPhrase(
+              'после начала этапа, который наступает {{0}}',
+              'after the start of the stage that begins {{0}}',
+              trigger(selected.stage, selected.subject)) : tr('после начала выбранного этапа', 'after the selected stage begins')
+          return localPhrase(
+            'На какой отметке участники {{0}} и {{1}} впервые встретятся {{2}}? Ответ дайте в {{3}}.',
+            'At what coordinate do {{0}} and {{1}} first meet {{2}}? Give your answer in {{3}}.',
+            name(question.firstId), name(question.secondId), from, displayUnit(units.quantity))
         }
         if (hasSameDirectionCyclists && leader === first && follower === second && selected?.subject === follower) {
           const leaderStage = leader?.stages[0]
@@ -467,42 +534,51 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
           const start = selected?.stage.start
           const isChase = leaderStartsAtZero && start?.kind === 'reaches' && start.actorId === leader.id &&
             equals(leader.initial, follower.initial, units.quantity)
-          if (isChase && leader.name === 'Первый велосипедист' && follower.name === 'Второй велосипедист') {
-            return 'Через сколько минут от старта первого велосипедиста второй впервые догонит его после своего выезда? Где это произойдёт?'
+          if (isChase && leader.name === tr('Первый велосипедист', 'First cyclist') && follower.name === tr('Второй велосипедист', 'Second cyclist')) {
+            return tr('Через сколько минут от старта первого велосипедиста второй впервые догонит его после своего выезда? Где это произойдёт?', 'How many minutes after the first cyclist sets off does the second cyclist first catch up? Where does this happen?')
           }
         }
-        let bound: Phrase = 'начала выбранного этапа'
+        let bound: Phrase = tr('начала выбранного этапа', 'the selected stage begins')
         if (selected) {
           const { subject, stage } = selected
           const index = subject.stages.indexOf(stage)
-          const participant = subject === leader ? 'первого участника'
-            : subject === follower ? 'второго участника' : phrase`участника ${quote(actorName(subject))}`
+          const participant = subject === leader ? tr('первого участника', 'the first participant')
+            : subject === follower ? tr('второго участника', 'the second participant') : localPhrase('участника {{0}}', '{{0}}', quote(actorName(subject)))
           const rate = known(stage.rate, units.rate)
           const current = scene.environment === 'river' ? known(riverCurrent(scene, subject), units.rate) : q(0)
           const moves = rate && current && rate.add(current).cmp(0) !== 0
           const departs = index === 0 && !stage.docked && isLinearRoute(scene.environment) && moves
-          bound = departs ? phrase`начала движения ${participant}` : phrase`начала этапа № ${String(index + 1)} ${participant}`
+          bound = departs ? localPhrase('начала движения {{0}}', '{{0}} starts moving', participant) : localPhrase('начала этапа № {{0}} {{1}}', '{{1}} begins stage {{0}}', String(index + 1), participant)
         }
-        return phrase`Когда и где участники ${name(question.firstId)} и ${name(question.secondId)} впервые встретятся после ${bound}? Время укажите от начала отсчёта.`
+        return localPhrase(
+          'Когда и где участники {{0}} и {{1}} впервые встретятся после {{2}}? Время укажите от начала отсчёта.',
+          'When and where do {{0}} and {{1}} first meet after {{2}}? Measure time from the start.',
+          name(question.firstId), name(question.secondId), bound)
       }
       case 'stockTarget': {
-        const duration = question.answerUnit === 'h' ? 'часов' : question.answerUnit === 'min' ? 'минут' : 'времени'
+        const duration = question.answerUnit === 'h' ? tr('часов', 'many hours') : question.answerUnit === 'min' ? tr('минут', 'many minutes') : tr('времени', 'long')
         const target = known(question.target, units.quantity)
         if (scene.environment === 'tank') {
-          if (target?.cmp(0) === 0) return phrase`Через сколько ${duration} от начала ёмкость опустеет?`
+          if (target?.cmp(0) === 0) return localPhrase('Через сколько {{0}} от начала ёмкость опустеет?', 'How {{0}} after the start will the tank be empty?', duration)
           return equals(question.target, scene.extent, units.quantity)
-            ? phrase`Через сколько ${duration} от начала ёмкость заполнится полностью?`
-            : phrase`Через сколько ${duration} от начала объём воды впервые достигнет ${amount(question.target, units.quantity)}?`
+            ? localPhrase('Через сколько {{0}} от начала ёмкость заполнится полностью?', 'How {{0}} after the start will the tank be full?', duration)
+            : localPhrase(
+              'Через сколько {{0}} от начала объём воды впервые достигнет {{1}}?',
+              'How {{0}} after the start will the volume of water first reach {{1}}?',
+              duration, amount(question.target, units.quantity))
         }
         if (scene.environment === 'work' &&
             isWholeOrder(units.quantity, target, known(scene.extent, units.quantity))) {
-          return [{ reference: { kind: 'question' }, text: `Сколько ${duration} от начала потребуется, чтобы выполнить весь заказ?` }]
+          return [{ reference: { kind: 'question' }, text: tr('Сколько {{0}} от начала потребуется, чтобы выполнить весь заказ?', 'How {{0}} will it take to complete the whole job?', duration) }]
         }
-        return phrase`Сколько ${duration} от начала потребуется, чтобы выполнить ${amount(question.target, units.quantity)}?`
+        return localPhrase(
+          'Сколько {{0}} от начала потребуется, чтобы выполнить {{1}}?',
+          'How {{0}} will it take to complete {{1}}?',
+          duration, amount(question.target, units.quantity))
       }
       case 'parameter': {
         const entry = param(question.paramId)
-        if (!entry) return 'Найдите значение выбранной величины.'
+        if (!entry) return tr('Найдите значение выбранной величины.', 'Find the value of the selected quantity.')
         const unit = displayUnit(entry.unit)
         const unitSuffix = unit ? phrase` (${bind({ kind: 'parameter', paramId: entry.id, field: 'unit' }, unit)})` : ''
         if (scene.environment === 'river' && lesson.eventFacts?.length) {
@@ -510,76 +586,127 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
           const lower = parameterDomain(entry)?.min
           const magnitude = entry.given ? q(entry.value).cmp(0) >= 0 : lower !== undefined && q(lower).cmp(0) >= 0
           if (usesTarget(scene.current)) {
-            const quantity = magnitude ? 'скорость течения' : 'направленную скорость течения'
-            return phrase`Найдите ${quantity} ${parameterLabel(entry)}${unitSuffix}.`
+            const quantity = magnitude ? tr('скорость течения', 'current speed') : tr('направленную скорость течения', 'signed velocity of the current')
+            return localPhrase('Найдите {{0}} {{1}}{{2}}.', 'Find the {{0}} {{1}}{{2}}.', quantity, parameterLabel(entry), unitSuffix)
           }
           const boats = scene.actors.filter(a => a.glyph === 'boat' && a.stages.some(stage => usesTarget(stage.rate)))
-          if (magnitude && boats.length === 1) return phrase`Найдите собственную скорость ${eventActorName(boats[0])} ${parameterLabel(entry)}${unitSuffix}.`
+          if (magnitude && boats.length === 1) return localPhrase(
+            'Найдите собственную скорость {{0}} {{1}}{{2}}.',
+            'Find the still-water speed of {{0}}, {{1}}{{2}}.',
+            eventActorName(boats[0]), parameterLabel(entry), unitSuffix)
         }
         const train = scene.actors.find(subject => subject.glyph === 'train' &&
           subject.length && typeof subject.length === 'object' && 'param' in subject.length && subject.length.param === entry.id)
-        if (train) return phrase`Найдите длину поезда${trainNameSuffix(train)}${unitSuffix}.`
-        const quantity = entry.role === 'duration' ? 'время ' : ''
-        return phrase`Найдите ${quantity}${parameterLabel(entry)}${unitSuffix}.`
+        if (train) return localPhrase('Найдите длину поезда{{0}}{{1}}.', 'Find the length of the train{{0}}{{1}}.', trainNameSuffix(train), unitSuffix)
+        const quantity = entry.role === 'duration' ? tr('время ', 'time ') : ''
+        return localPhrase('Найдите {{0}}{{1}}{{2}}.', 'Find {{0}}{{1}}{{2}}.', quantity, parameterLabel(entry), unitSuffix)
       }
       case 'arrival': {
         const subject = actor(question.actorId)
         const mark = landmark(question.markId)
         const returns = subject && mark && equals(subject.initial, mark.at, units.quantity)
-        const target = markName(question.markId, 'не указана')
-        if (question.answerQuantity === 'cycle') return phrase`В каком по счёту цикле участник ${name(question.actorId)} впервые достигнет отметки ${target}?`
-        const action = returns ? phrase`вернётся к отметке ${target}` : phrase`достигнет отметки ${target}`
+        const target = markName(question.markId)
+        if (question.answerQuantity === 'cycle') return localPhrase(
+          'В каком по счёту цикле участник {{0}} впервые достигнет отметки {{1}}?',
+          'During which cycle does {{0}} first reach marker {{1}}?',
+          name(question.actorId), target)
+        const action = returns ? localPhrase('вернётся к отметке {{0}}', 'return to marker {{0}}', target) : localPhrase('достигнет отметки {{0}}', 'reach marker {{0}}', target)
         const traveller = isMeasuredTrain(scene.environment, subject)
-          ? phrase`правый конец поезда${trainNameSuffix(subject)}` : phrase`участник ${name(question.actorId)}`
+          ? localPhrase('правый конец поезда{{0}}', 'the right-hand end of the train{{0}}', trainNameSuffix(subject)) : localPhrase('участник {{0}}', '{{0}}', name(question.actorId))
         const occurrence = occurrenceLabel(question.ordinal)
         const cutoff = known(question.afterMinutes, units.time)?.cmp(0) === 0 ? ''
-          : phrase` Учитывайте только прибытия строго после момента ${amount(question.afterMinutes, units.time)}.`
-        return phrase`Через сколько минут от начала отсчёта ${traveller} ${occurrence} ${action}?${cutoff}`
+          : localPhrase(
+            ' Учитывайте только прибытия строго после момента {{0}}.',
+            ' Count only arrivals strictly after {{0}}.',
+            amount(question.afterMinutes, units.time))
+        return localPhrase(
+          'Через сколько минут от начала отсчёта {{0}} {{1}} {{2}}?{{3}}',
+          'How many minutes after the start does {{0}} {{2}} {{1}}?{{3}}',
+          traveller, occurrence, action, cutoff)
       }
       case 'averageSpeed': {
         const subject = actor(question.actorId)
         const stage = 'toStageId' in question ? subject?.stages.find(s => s.id === question.toStageId) : undefined
-        const from = known(question.fromMinutes, units.time)?.cmp(0) === 0 ? 'с начала отсчёта' : phrase`с момента ${amount(question.fromMinutes, units.time)}`
+        const from = known(question.fromMinutes, units.time)?.cmp(0) === 0 ? tr('с начала отсчёта', 'from the start') : localPhrase('с момента {{0}}', 'from time {{0}}', amount(question.fromMinutes, units.time))
         const finalStop = stage && subject?.stages.at(-1) === stage && (stage.docked ||
           (scene.environment !== 'river' && known(stage.rate, units.rate)?.cmp(0) === 0))
-        const end = 'toMinutes' in question ? phrase`до момента ${amount(question.toMinutes, units.time)}`
-          : finalStop ? (stage.start.kind === 'reaches' ? phrase`до конечной остановки у отметки ${markName(stage.start.markId, 'финиш')}` : 'до конечной остановки')
-          : subject && stage ? phrase`до начала этапа ${String(subject.stages.indexOf(stage) + 1)} (${trigger(stage, subject)})` : 'до начала выбранного этапа'
-        const frame = scene.environment === 'river' || scene.environment === 'lake' ? ' относительно берега' : ''
-        return phrase`Найдите среднюю скорость участника ${name(question.actorId)}${frame} ${from} ${end}. Ответ дайте в ${displayUnit(units.rate)}.`
+        const end = 'toMinutes' in question ? localPhrase('до момента {{0}}', 'to time {{0}}', amount(question.toMinutes, units.time))
+          : finalStop ? (stage.start.kind === 'reaches' ? localPhrase(
+            'до конечной остановки у отметки {{0}}',
+            'until the final stop at marker {{0}}',
+            markName(stage.start.markId, tr('финиш', 'finish'))) : tr('до конечной остановки', 'until the final stop'))
+          : subject && stage ? localPhrase(
+            'до начала этапа {{0}} ({{1}})',
+            'until the start of stage {{0}} ({{1}})',
+            String(subject.stages.indexOf(stage) + 1), trigger(stage, subject)) : tr('до начала выбранного этапа', 'until the selected stage begins')
+        const frame = scene.environment === 'river' || scene.environment === 'lake' ? tr(' относительно берега', ' relative to the bank') : ''
+        return localPhrase(
+          'Найдите среднюю скорость участника {{0}}{{1}} {{2}} {{3}}. Ответ дайте в {{4}}.',
+          'Find the average speed of {{0}}{{1}} {{2}} {{3}}. Give your answer in {{4}}.',
+          name(question.actorId), frame, from, end, displayUnit(units.rate))
       }
       case 'distance':
-        return phrase`Какой путь пройдёт участник ${name(question.actorId)} с начала отсчёта до момента ${amount(question.minutes, units.time)}?`
+        return localPhrase(
+          'Какой путь пройдёт участник {{0}} с начала отсчёта до момента {{1}}?',
+          'How far does {{0}} travel in the first {{1}}?',
+          name(question.actorId), amount(question.minutes, units.time))
       case 'separation':
-        return phrase`Каким будет расстояние ${separationOf(question.firstId, question.secondId)} через ${amount(question.minutes, units.time)} от начала отсчёта?`
+        return localPhrase(
+          'Каким будет расстояние {{0}} через {{1}} от начала отсчёта?',
+          'What is the distance {{0}} at {{1}} after the start?',
+          separationOf(question.firstId, question.secondId), amount(question.minutes, units.time))
       case 'graphSpeed': {
         const stage = actor(question.actorId)?.stages.find(s => s.id === question.stageId)
         const span = stage?.graph && stage.start.kind === 'time'
-          ? phrase` от ${amount(stage.start.minutes, units.time)} до ${amount(stage.graph.endMinutes, units.time)}` : ''
-        const frame = scene.environment === 'river' || scene.environment === 'lake' ? ' относительно берега' : ''
-        return phrase`Чему равен модуль скорости участника ${name(question.actorId)}${frame} на участке графика${span}? Ответ дайте в ${displayUnit(units.rate)}.`
+          ? localPhrase(
+            ' от {{0}} до {{1}}',
+            ' from {{0}} to {{1}}',
+            amount(stage.start.minutes, units.time), amount(stage.graph.endMinutes, units.time)) : ''
+        const frame = scene.environment === 'river' || scene.environment === 'lake' ? tr(' относительно берега', ' relative to the bank') : ''
+        return localPhrase(
+          'Чему равен модуль скорости участника {{0}}{{1}} на участке графика{{2}}? Ответ дайте в {{3}}.',
+          'What is the speed of {{0}}{{1}} on the graph segment{{2}}? Give your answer in {{3}}.',
+          name(question.actorId), frame, span, displayUnit(units.rate))
       }
       case 'position': {
         const subject = actor(question.actorId)
         const time = amount(question.minutes, units.time)
-        if (scene.independentStocks) return phrase`Какое количество накопится в опыте ${name(question.actorId)} через ${time}?`
-        if (subject?.glyph === 'boat' && (subject.name === 'Катер' || subject.name === 'Лодка')) {
-          return phrase`Где окажется ${subject.name.toLowerCase()} через ${time} от начала отсчёта?`
+        if (scene.independentStocks) return localPhrase(
+          'Какое количество накопится в опыте {{0}} через {{1}}?',
+          'How much has accumulated in the trial for {{0}} after {{1}}?',
+          name(question.actorId), time)
+        if (subject?.glyph === 'boat' && (subject.name === tr('Катер', 'Motorboat') || subject.name === tr('Лодка', 'Boat'))) {
+          return localPhrase(
+            'Где окажется {{0}} через {{1}} от начала отсчёта?',
+            'Where will the {{0}} be {{1}} after the start?',
+            subject.name.toLowerCase(), time)
         }
         const reference = isMeasuredTrain(scene.environment, subject)
-          ? phrase`${trainMovesForward(subject) ? 'переднего' : 'правого'} конца поезда${trainNameSuffix(subject)}`
-          : phrase`участника ${name(question.actorId)}`
-        return phrase`Какой будет координата ${reference} через ${time} от начала отсчёта?`
+          ? localPhrase(
+            '{{0}} конца поезда{{1}}',
+            'the {{0}} end of the train{{1}}',
+            trainMovesForward(subject) ? tr('переднего', 'front') : tr('правого', 'right-hand'), trainNameSuffix(subject))
+          : localPhrase('участника {{0}}', '{{0}}', name(question.actorId))
+        return localPhrase(
+          'Какой будет координата {{0}} через {{1}} от начала отсчёта?',
+          'What is the coordinate of {{0}} at {{1}} after the start?',
+          reference, time)
       }
       case 'trainPassage': {
         const subject = actor(question.actorId)
-        const entry = markName(question.entryMarkId, 'не указана')
-        const exit = markName(question.exitMarkId, 'не указана')
-        const train = phrase`поезда${subject ? trainNameSuffix(subject) : ''}`
+        const entry = markName(question.entryMarkId)
+        const exit = markName(question.exitMarkId)
+        const train = localPhrase('поезда{{0}}', 'the train{{0}}', subject ? trainNameSuffix(subject) : '')
         if (question.entryMarkId === question.exitMarkId) {
-          return phrase`Сколько времени займёт первый полный проход ${train} мимо отметки ${entry}? Считайте от прохождения отметки передним по ходу концом до её прохождения задним.`
+          return localPhrase(
+            'Сколько времени займёт первый полный проход {{0}} мимо отметки {{1}}? Считайте от прохождения отметки передним по ходу концом до её прохождения задним.',
+            'How long does it take {{0}} to pass marker {{1}} completely for the first time? Time the passage from when the front reaches the marker until the rear passes it.',
+            train, entry)
         }
-        return phrase`Сколько времени займёт первый полный проход ${train} от отметки ${entry} до отметки ${exit}? Считайте от достижения первой отметки передним по ходу концом до достижения второй задним.`
+        return localPhrase(
+          'Сколько времени займёт первый полный проход {{0}} от отметки {{1}} до отметки {{2}}? Считайте от достижения первой отметки передним по ходу концом до достижения второй задним.',
+          'How long does it take {{0}} to pass from marker {{1}} to marker {{2}} completely for the first time? Time the passage from when the front reaches the first marker until the rear reaches the second.',
+          train, entry, exit)
       }
       case 'firstCoincidence': {
         const ordinal = meetingOrdinal(question.ordinal)
@@ -588,30 +715,42 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         const distance = known(separation, units.quantity)?.cmp(0) === 0 ? undefined : amount(separation, units.quantity)
         const extended = ordinal > 1 || distance !== undefined
         const bound = known(question.afterMinutes, units.time)?.cmp(0) === 0
-          ? 'начала отсчёта'
-          : phrase`момента ${amount(question.afterMinutes, units.time)} от начала отсчёта`
-        const after = phrase`${extended ? ' строго после ' : ' после '}${bound}?${extended ? ' Время укажите в минутах от начала отсчёта.' : ''}`
-        const subjects = phrase`${name(question.firstId)} и ${name(question.secondId)}`
+          ? tr('начала отсчёта', 'the start')
+          : localPhrase('момента {{0}} от начала отсчёта', '{{0}} from the start', amount(question.afterMinutes, units.time))
+        const after = phrase`${extended ? tr(' строго после ', ' strictly after ') : tr(' после ', ' after ')}${bound}?${extended ? tr(' Время укажите в минутах от начала отсчёта.', ' Give the time in minutes from the start.') : ''}`
+        const subjects = localPhrase('{{0}} и {{1}}', '{{0}} and {{1}}', name(question.firstId), name(question.secondId))
         if (scene.environment === 'clock') {
           const hands = [actor(question.firstId), actor(question.secondId)]
           const conventionalNames = hands.every(hand => hand && isConventionalHand(hand)) && hands[0]?.glyph !== hands[1]?.glyph
           if (distance !== undefined) {
-            const angle = conventionalNames ? 'часовой и минутной стрелками' : phrase`стрелками ${subjects}`
-            return phrase`Когда меньший угол между ${angle} ${occurrence} будет равен ${distance}${after}`
+            const angle = conventionalNames ? tr('часовой и минутной стрелками', 'the hour and minute hands') : localPhrase('стрелками {{0}}', 'the hands {{0}}', subjects)
+            return localPhrase(
+              'Когда меньший угол между {{0}} {{1}} будет равен {{2}}{{3}}',
+              'When will the smaller angle between {{0}} equal {{2}} {{1}}{{3}}',
+              angle, occurrence, distance, after)
           }
-          const labels = conventionalNames ? 'часовая и минутная стрелки' : phrase`стрелки ${subjects}`
-          return phrase`Когда ${labels} ${occurrence} совпадут${after}`
+          const labels = conventionalNames ? tr('часовая и минутная стрелки', 'the hour and minute hands') : localPhrase('стрелки {{0}}', 'the hands {{0}}', subjects)
+          return localPhrase('Когда {{0}} {{1}} совпадут{{2}}', 'When will {{0}} coincide {{1}}{{2}}', labels, occurrence, after)
         }
         if (scene.environment === 'ring') {
           if (distance !== undefined) {
-            return phrase`Когда длина меньшей дуги между участниками ${subjects} ${occurrence} будет равна ${distance}${after}`
+            return localPhrase(
+              'Когда длина меньшей дуги между участниками {{0}} {{1}} будет равна {{2}}{{3}}',
+              'When will the shorter arc between {{0}} have length {{2}} {{1}}{{3}}',
+              subjects, occurrence, distance, after)
           }
-          return phrase`Когда участники ${subjects} ${occurrence} окажутся в одной точке трассы${after}`
+          return localPhrase(
+            'Когда участники {{0}} {{1}} окажутся в одной точке трассы{{2}}',
+            'When will {{0}} be at the same point on the track {{1}}{{2}}',
+            subjects, occurrence, after)
         }
         if (isLinearRoute(scene.environment) && distance !== undefined) {
-          return phrase`Когда расстояние ${separationOf(question.firstId, question.secondId)} ${occurrence} будет равно ${distance}${after}`
+          return localPhrase(
+            'Когда расстояние {{0}} {{1}} будет равно {{2}}{{3}}',
+            'When will the distance {{0}} equal {{2}} {{1}}{{3}}',
+            separationOf(question.firstId, question.secondId), occurrence, distance, after)
         }
-        return phrase`Когда участники ${subjects} ${occurrence} встретятся${after}`
+        return localPhrase('Когда участники {{0}} {{1}} встретятся{{2}}', 'When will {{0}} meet {{1}}{{2}}', subjects, occurrence, after)
       }
     }
   }
@@ -631,17 +770,24 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   const clock = !scene.landmarks.length && scene.actors.every(isConventionalHand) && conventionalClockStart(lesson)
   const trials = scene.actors.some(actor => actor.trialId !== undefined) ? routeTrialGroups(scene) : []
   const runSetup = trials.length > 1 ? join([
-    'Время в каждом опыте отсчитывают от его собственного начала.',
+    tr('Время в каждом опыте отсчитывают от его собственного начала.', 'Time is measured from the start of each trial.'),
     ...trials.map(group => {
       const [first] = group
-      if (group.length === 1 && (!first.trialId || first.trialId === first.name))
-        return line(phrase`В отдельном опыте движется ${quote(actorName(first))}`)
-      const label = first.trialId ? quote(first.trialId) : 'с общим стартом отсчёта'
-      return line(phrase`Состав опыта ${label} — ${join(group.map(actor => quote(actorName(actor))), ', ')}`)
+      const trial = displayTrialName(lesson, first)
+      if (group.length === 1 && (!trial || trial === first.name))
+        return line(localPhrase('В отдельном опыте движется {{0}}', '{{0}} moves in a separate trial', quote(actorName(first))))
+      const label = trial ? quote(trial) : tr('с общим стартом отсчёта', 'with a common start time')
+      return line(localPhrase(
+        'Состав опыта {{0}} — {{1}}',
+        'The trial {{0}} includes {{1}}',
+        label, join(group.map(actor => quote(actorName(actor))), ', ')))
     }),
   ], ' ') : ''
   const sceneFacts = clock
-    ? [phrase`В начале отсчёта часы показывают ${bind({ kind: 'clockStart' }, clock)}. Стрелки движутся равномерно.`]
+    ? [localPhrase(
+      'В начале отсчёта часы показывают {{0}}. Стрелки движутся равномерно.',
+      'At the start the clock reads {{0}}. Both hands move at constant speeds.',
+      bind({ kind: 'clockStart' }, clock))]
     : [context(), join(scene.actors.map(actorFacts), ' ')]
   // Keeping a generated question together preserves its ordinal, cutoff, pair and target
   // when the teacher edits the surrounding prose and later changes the question.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { withAppLocale } from '../i18n/locale'
 import type { Lesson } from '../domain/model'
 import { createTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
 import { solve } from '../solver/solve'
@@ -382,5 +383,17 @@ describe('river headings from disclosed speeds and bounds', () => {
     expect(reflected).toContain('Проекция скорости течения на ось — −c км/ч')
     expect(reflected).toContain('берёт курс к отметке «Набережная» с собственной скоростью 15 км/ч')
     expect(reflected).not.toContain('против течения')
+  })
+})
+
+it('keeps the English wording and reference values when any built-in condition is opened for editing', () => {
+  withAppLocale('en', () => {
+    for (const task of catalog) {
+      const original = JSON.stringify(task)
+      const automatic = generateStatement(task)
+      const resolved = resolveStatement({lesson:task, statement:linked(task)})
+      expect(resolved, task.id).toMatchObject({mode:'linked', missing:0, text:automatic})
+      expect(JSON.stringify(task), task.id).toBe(original)
+    }
   })
 })
