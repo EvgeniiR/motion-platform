@@ -281,6 +281,17 @@ describe('printable problem schematics', () => {
       expect(crews).toContain(transfer)
     }))
 
+  it('does not infer a recorded measurement from numbers repeated in authored wording', () => withAppLocale('ru', () => {
+    const {lesson} = entry('lake-crossing')
+    const statement = {version:1,nodes:[
+      {id:'unrelated',kind:'text',text:'Другой участник пробегает 3 км за 10 мин. Сравните способы рассуждения.'},
+    ]} as const
+    const authored = {version:statement.version,nodes:[...statement.nodes]}
+    const condition = resolveStatement({lesson,statement:authored}).text
+    const markup = renderToStaticMarkup(<ProblemSchematic lesson={lesson} statement={condition} verifiedStatement={authored}/>)
+    expect(markup).toBe('')
+  }))
+
   it('keeps a stated speed magnitude in the givens of an independent route', () => withAppLocale('ru', () => {
     const {lesson} = entry('lake-paddling-distance')
     lesson.id = 'independent-route'

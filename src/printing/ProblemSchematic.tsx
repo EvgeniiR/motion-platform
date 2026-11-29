@@ -35,10 +35,9 @@ export function ProblemSchematic({lesson: source, statement, verifiedStatement, 
 
   // Independently authored prose can bind givens without establishing the
   // topology, timing or roles a teaching diagram needs.
-  if (premises.automatic || premises.catalogId) {
-    const diagram = diagrams[lesson.scene.environment](props)
-    if (diagram) return diagram
-  }
+  if (!premises.automatic && !premises.catalogId) return BoundGivens(props)
+  const diagram = diagrams[lesson.scene.environment](props)
+  if (diagram) return diagram
 
   premises.usedParameters.clear()
   const measurements = RecordedMeasurements(props)
