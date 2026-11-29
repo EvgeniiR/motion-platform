@@ -41,7 +41,7 @@ describe('independent constant-rate experiments with a common quantity', () => {
   it('stops a completed order inside an authored display window', () => {
     const lesson = example([completion('first','6'), completion('second','3')], 'together', false)
     lesson.scene.initialStock = '30'
-    const display = resolveScene(lesson, 'together', 'stated')
+    const display = resolveScene(lesson, 'together', {comparisonWindow:'stated'})
     if (display.kind !== 'absolute') throw new Error(display.kind)
     const {simulation} = display
     expect(simulation.duration.toString()).toBe('10')

@@ -3,8 +3,9 @@ import type { Lesson, Scene, WorkRun } from '../domain/model'
 import { illustrationIssues } from '../domain/illustration'
 import { compileScene, type Simulation } from '../domain/simulation'
 import { DomainError } from '../domain/validation'
-import { Contradiction, project, rawParameter, type Problem, Unproved } from './facts'
+import { Contradiction, project, rawParameter, type CaseBinding, type Problem, Unproved } from './facts'
 import { analyzeWorkComparison, comparisonScene, type ComparisonWindow } from './workComparison'
+import { q } from '../domain/rational'
 import { premises } from './intervals'
 import { assignments, checkedInstance } from './instances'
 import { bindCandidate, reduceGivens } from './relations'
@@ -75,7 +76,12 @@ const unresolved = (): SceneResolution => ({kind:'unsupported', reason:'По э�
  * assignments establish existence or disprove uniqueness; only a symbolic
  * projection shared by every admissible branch may be shown automatically.
  */
-export function resolveScene(lesson: Lesson, run?: WorkRun, comparisonWindow: ComparisonWindow = 'completion'): SceneResolution {
+interface SceneResolutionOptions {
+  comparisonWindow?: ComparisonWindow
+  bindings?: readonly CaseBinding[]
+}
+
+export function resolveScene(lesson: Lesson, run?: WorkRun, {comparisonWindow = 'completion', bindings = []}: SceneResolutionOptions = {}): SceneResolution {
   const families: Family[] = []
   const witnessSignatures = new Set<string>()
   let uncertainBranch = false
@@ -141,7 +147,9 @@ export function resolveScene(lesson: Lesson, run?: WorkRun, comparisonWindow: Co
       return illustrationIssues(lesson, simulation).length ? inconsistent() :
         {kind:'absolute', lesson, simulation, inferred:{}}
     }
-    visit({...project(lesson), question:{kind:'custom',text:''}}, 0)
+    let problem = project(lesson)
+    for (const binding of bindings) problem = bindCandidate(problem, binding.parameterId, q(binding.value))
+    visit({...problem, question:{kind:'custom',text:''}}, 0)
     if (families.length && !uncertainBranch) {
       for (const kind of ['absolute', 'relative'] as const) {
         const view = families[0][kind]

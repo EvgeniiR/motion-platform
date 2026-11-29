@@ -158,3 +158,20 @@
 .cp-equations summary { min-height:44px; align-content:center; cursor:pointer; color:var(--teal); font-weight:650; }
 .cp-equations ol { padding-inline-start:1.7rem; line-height:1.45; }
 .cp-equations li p { margin:.25rem 0 .75rem; }
+
+.cp-case-check { display:grid; gap:.6rem; margin-block:.55rem .2rem; justify-items:start; }
+.cp-case-check dl { display:flex; flex-wrap:wrap; gap:.35rem 1.2rem; margin:0 0 .3rem; }
+.cp-case-check dl div { display:flex; align-items:baseline; gap:.4rem; }
+.cp-case-check dt { color:var(--muted); }
+.cp-case-check dd { margin:0; font-weight:650; }
+.cp-case-check .cp-case-limitation { font-size:1rem; color:var(--muted); }
+.cp-case-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; padding:.65rem 1rem; color:var(--teal); background:var(--selected); border-block:1px solid var(--line); }
+.cp-case-toolbar label { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; font-weight:620; }
+.cp-case-toolbar select { max-width:100%; min-height:var(--display-control-size,44px); padding:.25rem .45rem; background:var(--surface); font:inherit; color:var(--ink); border:1px solid var(--control-line); border-radius:7px; }
+
+.cp-case-check .cp-solo-times { color:var(--muted); font-size:.94rem; margin-bottom:.2rem; }
+.cp-case-check [aria-pressed=true] { border-color:var(--teal); background:var(--selected); }
+
+.cp-case-times { display:flex; flex:1 0 100%; align-items:center; gap:.35rem .55rem; flex-wrap:wrap; }
+.cp-case-times > span { color:var(--muted); }
+.cp-case-times .cp-replay { padding:.35rem .58rem; }

@@ -373,7 +373,15 @@ endpoints are the same actor coordinates used in the proof, including the right 
 of a measured train. A coincidence has no separation bracket. An evidence control explicitly moves the
 scene to that time. A route table and its graph share the same exact rows of cumulative path,
 signed offset from a landmark, or absolute separation. Evidence from distinct admissible
-roots is available for replay only when they agree. The editable notebook and answer-only view
+roots is available for unconditional replay only when they agree. For a verified alternative,
+the proof step carries exact parameter bindings through the algebraic branch and checks
+that follow from them. Workspace resolves the scene again from those bindings and the
+disclosed premises. A unique absolute projection enables a temporary case preview. A work
+case can seek an individual batch completion when its proved duration, stage start and
+simulated production agree within the lesson window. A
+partially determined case retains its numerical checks, while numerical counterexamples
+used to establish ambiguity carry no branch preview. Closing the proof or editing the lesson
+releases the preview without writing to the lesson, notebook, or sample values. The editable notebook and answer-only view
 remain available independently of solver status and retain the learner's work. A proved
 event can move the cursor to its exact time and mark the corresponding location. When the
 event is beyond the lesson horizon, playback temporarily extends the authored scene and
