@@ -614,6 +614,14 @@ model for both the private writer and public snapshot projection.
 Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Playback and automatic solution disclosure are kept in memory.
 
+If another tab has saved a different device draft, subsequent edits stay in the current tab's
+session storage and survive its reload. The conflict stays visible while the teacher works.
+Saving a device copy adds an independent named lesson, reusing an equivalent version on retry.
+Downloading uses the current tab's editable document. After either action, the teacher can
+open the shared device draft without overwriting it. When tab storage cannot keep the latest
+edits, the page requests a native unload confirmation until a named copy is saved or the
+teacher explicitly opens the shared draft. Account workspaces use their own persistence.
+
 When Motion cannot read or compile the browser draft, the workspace opens the first ready
 lesson and offers a download of the untouched text. Continuing saves that text under a separate
 device backup key before replacing the active draft with the open lesson. Recovery checks that

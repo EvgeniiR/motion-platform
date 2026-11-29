@@ -67,3 +67,7 @@
   color: var(--muted);
   font-size: .875rem;
 }
+
+.draft-conflict .draft-recovery__actions button {
+  white-space: normal;
+}

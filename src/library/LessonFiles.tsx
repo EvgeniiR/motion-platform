@@ -6,7 +6,9 @@ import './lessonFiles.css';
 const personalFileContents =
   'Личный файл содержит условие, сцену с пробными значениями и все записи в тетради.';
 
-export function LessonFileDownload({ doc, className }: { doc: LessonDocument; className?: string }) {
+export function LessonFileDownload({ doc, className, onDownload }: {
+  doc: LessonDocument; className?: string; onDownload?: () => void;
+}) {
   const hint = useId();
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -19,6 +21,7 @@ export function LessonFileDownload({ doc, className }: { doc: LessonDocument; cl
         try {
           downloadLessonFile(doc);
           setStatus('Файл передан браузеру для скачивания.');
+          onDownload?.();
         } catch (err) {
           setError(lessonFileErrorMessage(err));
         }

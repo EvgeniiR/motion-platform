@@ -53,15 +53,18 @@ export class UnreadableDraftError extends LessonStorageError {
 }
 
 export const DRAFT_STORAGE_KEY = 'mathplatform.motion.draft';
+export const CONFLICTING_DRAFT_KEY = 'mathplatform.motion.conflicting-draft';
 export const SAVED_LESSON_PREFIX = 'mathplatform.motion.lesson.';
 export const DRAFT_BACKUP_PREFIX = 'mathplatform.motion.draft-backup.';
 
 // Remember our tab's last draft read or write so stale tabs can detect intervening changes.
 let observedDraft: { store: Storage; text: string | null; error?: UnreadableDraftError } | undefined;
 
-function accessStorage<T>(action: (store: Storage) => T): T {
+function accessStorage<T>(
+  action: (store: Storage) => T, scope: 'localStorage' | 'sessionStorage' = 'localStorage',
+): T {
   try {
-    return action(window.localStorage);
+    return action(window[scope]);
   } catch (error) {
     if (error instanceof LessonStorageError) throw error;
     if (error instanceof Error && error.name === 'QuotaExceededError') {
@@ -216,6 +219,19 @@ export function readDraft(): LessonDocument | undefined {
       throw error;
     }
   });
+}
+
+export function readConflictingDraft(): LessonDocument | undefined {
+  return accessStorage(store => parseDraft(store.getItem(CONFLICTING_DRAFT_KEY)), 'sessionStorage');
+}
+
+export function writeConflictingDraft(doc: LessonDocument): void {
+  const text = encodeDocument(doc);
+  accessStorage(store => store.setItem(CONFLICTING_DRAFT_KEY, text), 'sessionStorage');
+}
+
+export function clearConflictingDraft(): void {
+  accessStorage(store => store.removeItem(CONFLICTING_DRAFT_KEY), 'sessionStorage');
 }
 
 function checkDraftConflict(store: Storage, current: string | null, retry?: string): void {
@@ -379,20 +395,22 @@ export function saveLesson(doc: LessonDocument, id?: string): string {
   });
 }
 
-/** Add a portable lesson to the device library. Exact repeats select the existing version. */
-export async function installLessonFile(doc: LessonDocument): Promise<{ id: string; added: boolean }> {
+/** Keep an independent device copy. Exact repeats reuse the existing version. */
+export async function saveLessonCopy(doc: LessonDocument): Promise<{ id: string; added: boolean }> {
   const text = encodeDocument(doc);
   const canonical = canonicalDocument(text);
-  const install = () => accessStorage((store) => {
+  const install = async () => accessStorage((store) => {
     const existing = findSavedVersion(store, canonical);
     return existing === undefined
       ? { id: storeSavedLesson(store, text), added: true }
       : { id: existing, added: false };
   });
-  // Serialize imports across tabs when available so concurrent installs reuse one entry.
+  // File imports and recovery saves share a lock so exact concurrent copies reuse one entry.
   const locks = globalThis.navigator?.locks;
   return locks ? locks.request('mathplatform.motion.lesson-file-install', install) : install();
 }
+
+export const installLessonFile = saveLessonCopy;
 
 export function loadLesson(id: string): LessonDocument | undefined {
   return accessStorage((store) => {
