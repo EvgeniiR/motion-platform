@@ -474,7 +474,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       <button type="button" className="wb-text" aria-label={tr('Показать своё решение по шагам', 'Present your solution step by step')}
         onClick={() => openOwnWork({mode:'steps'})}>{tr('По шагам', 'Step by step')}</button>
     </>}
-  </div> : <div className="cp-entry-actions"><button type="button" className="wb-primary" data-open-proof onClick={() => openAnalysis('whole')}><Icon name="bulb"/>{tr('Разобрать задачу', 'Work through the problem')}</button>
+  </div> : <div className="cp-entry-actions"><button type="button" className="wb-primary" data-open-proof onClick={() => openAnalysis('whole')}><Icon name="bulb"/>{tr('Разобрать задачу', 'Show solution')}</button>
     <button type="button" className="wb-text" onClick={() => openAnalysis('steps')}>{tr('По шагам', 'Step by step')}</button></div>
   const solo = reading && (reading.method === 'table' || reading.method === 'graph' || (!canSeekProof && !hasGraph))
   const proofOnScreen = expanded ? undefined : reading
