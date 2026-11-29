@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import type { Lesson } from '../domain/model'
 import { resolveStatementReference, statementTextNode, type StatementNode } from '../content/statementBindings'
 
@@ -12,7 +13,7 @@ function chip(lesson: Lesson, node: ReferenceNode) {
   element.dataset.referenceId = node.id
   element.dataset.status = resolved.status
   element.setAttribute('role','button')
-  element.setAttribute('aria-label','Связь «' + resolved.text + '»')
+  element.setAttribute('aria-label',tr('Связь «{{0}}»', 'Linked value “{{0}}”', resolved.text))
   element.tabIndex = 0
   element.textContent = resolved.text
   return element

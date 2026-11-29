@@ -1,8 +1,10 @@
+import { tr } from '../i18n/messages'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { generatedStatementNodes } from '../content/generatedStatementNodes'
 import { resolveStatementReference, statementReferenceNode, statementReferenceOptions, statementTextNode,
   type StatementNode, type StatementReference } from '../content/statementBindings'
 import type { Lesson } from '../domain/model'
+import { displayDocument } from '../content/builtinLocale'
 import type { LessonDocument } from '../library/storage'
 import { caretAfterChip, currentRange, findChip, insertAtRange, insertReference, paintEditor, readEditor, replaceChip, type ReferenceMap } from './statementEditorDom'
 import { statementSourceDestination, type Destination } from './authoringNavigation'
@@ -14,7 +16,11 @@ type AuthoredFields = Pick<LessonDocument, 'statementOverride' | 'statement'>
 export function StatementDialog({doc, onClose, apply}: {
   doc: LessonDocument; onClose: () => void; apply: (fields: AuthoredFields, lesson: Lesson) => void
 }) {
-  const [initial] = useState(() => doc.statement?.nodes ?? (doc.statementOverride === undefined ? generatedStatementNodes(doc.lesson) : [statementTextNode(doc.statementOverride)]))
+  const [initial] = useState(() => {
+    const displayed = displayDocument(doc)
+    return displayed.statement?.nodes ?? (displayed.statementOverride === undefined
+      ? generatedStatementNodes(doc.lesson) : [statementTextNode(displayed.statementOverride)])
+  })
   const [lesson,setLesson] = useState(doc.lesson)
   const [editSource,setEditSource] = useState<Destination>()
   const [nodes,setNodes] = useState<StatementNode[]>(initial)
@@ -101,6 +107,10 @@ export function StatementDialog({doc, onClose, apply}: {
   }
   function save() {
     if (automatic) { apply({}, lesson); return }
+    if (JSON.stringify(nodes) === JSON.stringify(initial)) {
+      apply({statement:doc.statement, statementOverride:doc.statementOverride}, lesson)
+      return
+    }
     if (nodes.some(n => n.kind === 'reference')) apply({statement:{version:1,nodes}}, lesson)
     else apply({statementOverride:nodes.map(n => n.kind === 'text' ? n.text : '').join('')}, lesson)
   }
@@ -125,10 +135,10 @@ export function StatementDialog({doc, onClose, apply}: {
     })
   }
 
-  return <Dialog wide className="sa-dialog" title="Редактировать условие" onClose={onClose}>
+  return <Dialog wide className="sa-dialog" title={tr('Редактировать условие', 'Edit statement')} onClose={onClose}>
     <div className="wb-dialog-form sa-dialog-body">
-      <div className="sa-editor-top"><strong id="sa-text-label">Текст условия</strong>
-        <span>{automatic ? 'Из сцены' : 'Авторское условие'}</span></div>
+      <div className="sa-editor-top"><strong id="sa-text-label">{tr('Текст условия', 'Statement text')}</strong>
+        <span>{automatic ? tr('Из сцены', 'From the scene') : tr('Авторское условие', 'Authored statement')}</span></div>
       <div ref={host} className="sa-editor" role="textbox" aria-labelledby="sa-text-label" aria-multiline="true"
         contentEditable suppressContentEditableWarning spellCheck
         onBeforeInput={e => {
@@ -156,31 +166,31 @@ export function StatementDialog({doc, onClose, apply}: {
           if (e.key === 'Enter') { e.preventDefault(); insertText('\n') }
         }}/>
       {activePart && <div className="sa-source">
-        <span>{activePart.status === 'missing' ? 'Исправление связи' : 'Из настроек сцены'}
+        <span>{activePart.status === 'missing' ? tr('Исправление связи', 'Repair linked value') : tr('Из настроек сцены', 'From scene settings')}
           <strong>{activePart.text}</strong></span>
         {sourceDestination && selectedReference && <button type="button" className="wb-secondary" aria-haspopup="dialog"
           onClick={() => setEditSource(sourceDestination)}><Icon name="edit" size={16}/>
           {sourceEditLabel(selectedReference)}</button>}
       </div>}
       <div className="sa-insert">
-        <label><span>Значение из настроек</span>
-          <select aria-label="Значение из настроек" value={sourceKey} onChange={e => setSourceKey(e.target.value)}>
-            <option value="">Выберите источник</option>
+        <label><span>{tr('Значение из настроек', 'Value from settings')}</span>
+          <select aria-label={tr('Значение из настроек', 'Value from settings')} value={sourceKey} onChange={e => setSourceKey(e.target.value)}>
+            <option value="">{tr('Выберите источник', 'Choose a source')}</option>
             {groups.map(group => <optgroup key={group} label={group}>{sources.filter(s => s.group === group).map(s =>
               <option key={s.key} value={s.key}>{s.label}</option>)}</optgroup>)}
           </select>
         </label>
         {activePart ? <div className="sa-insert-actions">
-          <button type="button" className="wb-secondary" disabled={!option} onClick={() => option && replace(option.reference)}>Заменить связь</button>
-          <button type="button" className="wb-text" onClick={() => replace()}>Удалить связь</button>
+          <button type="button" className="wb-secondary" disabled={!option} onClick={() => option && replace(option.reference)}>{tr('Заменить связь', 'Replace linked value')}</button>
+          <button type="button" className="wb-text" onClick={() => replace()}>{tr('Удалить связь', 'Remove linked value')}</button>
         </div> : <button type="button" className="wb-secondary" disabled={!option} onClick={() => option && insert(option.reference)}>
-          <Icon name="plus" size={16}/>Вставить в текст</button>}
-        {!activePart && <p>Поставьте курсор в текст или выделите фрагмент для замены.</p>}
+          <Icon name="plus" size={16}/>{tr('Вставить в текст', 'Insert into statement')}</button>}
+        {!activePart && <p>{tr('Поставьте курсор в текст или выделите фрагмент для замены.', 'Place the cursor in the text or select the text to replace.')}</p>}
       </div>
-      {!automatic && <button type="button" className="wb-text sa-restore" onClick={restore}><Icon name="undo"/>Вернуть текст из сцены</button>}
+      {!automatic && <button type="button" className="wb-text sa-restore" onClick={restore}><Icon name="undo"/>{tr('Вернуть текст из сцены', 'Restore statement from the scene')}</button>}
     </div>
-    <div className="wb-dialog-actions sa-footer"><button className="wb-secondary" type="button" onClick={onClose}>Отмена</button>
-      <button type="button" className="wb-primary" onClick={save}>Применить</button></div>
+    <div className="wb-dialog-actions sa-footer"><button className="wb-secondary" type="button" onClick={onClose}>{tr('Отмена', 'Cancel')}</button>
+      <button type="button" className="wb-primary" onClick={save}>{tr('Применить', 'Apply')}</button></div>
     {editSource && <Settings lesson={lesson} initialDestination={editSource}
       initialParameter={editSource.path?.endsWith('.value') ? editSource.parameter : undefined}
       authoredStatement={automatic ? undefined : {statement:{version:1,nodes}}}
@@ -189,10 +199,10 @@ export function StatementDialog({doc, onClose, apply}: {
 }
 
 function sourceEditLabel(ref: StatementReference) {
-  if (ref.kind === 'question') return 'Изменить вопрос'
+  if (ref.kind === 'question') return tr('Изменить вопрос', 'Edit question')
   if (ref.kind === 'actor' || (ref.kind === 'landmark' && ref.field === 'name') ||
-      (ref.kind === 'parameter' && ref.field === 'label')) return 'Изменить название'
+      (ref.kind === 'parameter' && ref.field === 'label')) return tr('Изменить название', 'Edit name')
   if (ref.kind === 'parameter' || ref.kind === 'scene' || ref.kind === 'landmark' ||
-      (ref.kind === 'stage' && ref.field === 'rate') || ref.kind === 'clockStart') return 'Изменить значение'
-  return 'Изменить в настройках'
+      (ref.kind === 'stage' && ref.field === 'rate') || ref.kind === 'clockStart') return tr('Изменить значение', 'Edit value')
+  return tr('Изменить в настройках', 'Edit in settings')
 }

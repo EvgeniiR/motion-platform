@@ -1,19 +1,41 @@
+import { tr } from '../i18n/messages'
 import type { Environment, Glyph, LandmarkAppearance, VesselStyle } from '../domain/model'
 
 export const environmentLabels: Record<Environment, string> = {
-  road: 'Дорога', rail: 'Железная дорога', river: 'Река', lake: 'Озеро',
-  ring: 'Круговая трасса', clock: 'Циферблат', work: 'Мастерская', tank: 'Бассейн',
+  get road() { return tr('Дорога', 'Road') },
+  get rail() { return tr('Железная дорога', 'Railway') },
+  get river() { return tr('Река', 'River') },
+  get lake() { return tr('Озеро', 'Lake') },
+  get ring() { return tr('Круговая трасса', 'Circular track') },
+  get clock() { return tr('Циферблат', 'Clock face') },
+  get work() { return tr('Мастерская', 'Workshop') },
+  get tank() { return tr('Бассейн', 'Tank') },
 }
 
 export const glyphLabels: Record<Glyph, string> = {
-  cyclist: 'Велосипедист', car: 'Автомобиль', train: 'Поезд', boat: 'Лодка',
-  raft: 'Плот', runner: 'Бегун', hourHand: 'Часовая стрелка',
-  minuteHand: 'Минутная стрелка', inlet: 'Приток', outlet: 'Сток', worker: 'Исполнитель', marker: 'Точка маршрута',
+  get cyclist() { return tr('Велосипедист', 'Cyclist') },
+  get car() { return tr('Автомобиль', 'Car') },
+  get train() { return tr('Поезд', 'Train') },
+  get boat() { return tr('Лодка', 'Boat') },
+  get raft() { return tr('Плот', 'Raft') },
+  get runner() { return tr('Бегун', 'Runner') },
+  get hourHand() { return tr('Часовая стрелка', 'Hour hand') },
+  get minuteHand() { return tr('Минутная стрелка', 'Minute hand') },
+  get inlet() { return tr('Приток', 'Inlet') },
+  get outlet() { return tr('Сток', 'Outlet') },
+  get worker() { return tr('Исполнитель', 'Worker') },
+  get marker() { return tr('Точка маршрута', 'Route marker') },
 }
 
-export const vesselLabels: Record<VesselStyle, string> = { barge: 'Баржа', ship: 'Корабль' }
+export const vesselLabels: Record<VesselStyle, string> = {
+  get barge() { return tr('Баржа', 'Barge') },
+  get ship() { return tr('Корабль', 'Ship') },
+}
+
 export const landmarkAppearanceLabels: Record<LandmarkAppearance, string> = {
-  pier: 'Причал', station: 'Станция', sign: 'Знак',
+  get pier() { return tr('Причал', 'Pier') },
+  get station() { return tr('Станция', 'Station') },
+  get sign() { return tr('Знак', 'Sign') },
 }
 
 export const defaultGlyph: Record<Environment, Glyph> = {

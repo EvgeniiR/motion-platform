@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { useState } from 'react'
 import { generateStatementQuestion } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
@@ -40,18 +41,18 @@ export function PreparationPreview({draft, authored, locate}: {
     if (error instanceof DomainError && errorDestination(error,draft)) incompleteField = error
   }
   const invalidField = incompleteField
-  return <section className="aw-preview" aria-label="Предпросмотр условия">
-    <h3><Icon name="statement"/>{readingAuthored ? 'Авторское условие' : 'Условие по сцене'}</h3>
+  return <section className="aw-preview" aria-label={tr('Предпросмотр условия', 'Statement preview')}>
+    <h3><Icon name="statement"/>{readingAuthored ? tr('Авторское условие', 'Authored statement') : tr('Условие по сцене', 'Statement from the scene')}</h3>
     {contradiction && <p role="status" className="wb-error">{contradiction}</p>}
     {incomplete ? <>
-      <p>{invalidField ? fieldErrorSummary(invalidField) : 'Проверьте данные для условия.'}</p>
-      {invalidField && locate && <button className="aw-link" type="button" onClick={() => locate(invalidField)}>Перейти к полю</button>}
+      <p>{invalidField ? fieldErrorSummary(invalidField) : tr('Проверьте данные для условия.', 'Check the values supplied for the statement.')}</p>
+      {invalidField && locate && <button className="aw-link" type="button" onClick={() => locate(invalidField)}>{tr('Перейти к полю', 'Go to field')}</button>}
     </> : <>
       {paragraphs.map((part, index) => <p key={index}>{part}</p>)}
       {question && <p className="aw-preview-question">{question}</p>}
-      {missing > 0 && <small>Связи для исправления в редакторе условия: {missing}.</small>}
+      {missing > 0 && <small>{tr('Связи для исправления в редакторе условия: {{0}}.', 'Linked values to repair in the statement editor: {{0}}.', missing)}</small>}
     </>}
     {hasAuthored && <button className="aw-link" type="button" onClick={() => setShowGenerated(!showGenerated)}>
-      {readingAuthored ? 'Сравнить с условием по сцене' : 'Показать авторское условие'}</button>}
+      {readingAuthored ? tr('Сравнить с условием по сцене', 'Compare with the statement from the scene') : tr('Показать авторское условие', 'Show the authored statement')}</button>}
   </section>
 }

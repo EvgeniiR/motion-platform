@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { clockStartField, clockTimePattern, setClockStart } from '../domain/clock'
 import type { Lesson } from '../domain/model'
 import { Field } from './Fields'
@@ -19,14 +20,14 @@ export function addStandardClock({scene}: Lesson) {
 export function ClockStartField({ lesson, update }: { lesson: Lesson; update: Change }) {
   if (lesson.scene.environment !== 'clock') return null
   if (!lesson.scene.actors.length && !lesson.scene.landmarks.length) {
-    return <div><button type="button" className="wb-secondary" onClick={() => update(addStandardClock)}>Добавить обычные часы</button></div>
+    return <div><button type="button" className="wb-secondary" onClick={() => update(addStandardClock)}>{tr('Добавить обычные часы', 'Add a standard clock')}</button></div>
   }
   const clock = clockStartField(lesson)
   if (!clock) return null
-  return <Field path="clockStart" label="Начальное время на часах">
+  return <Field path="clockStart" label={tr('Начальное время на часах', 'Initial clock time')}>
     <input data-transient defaultValue={clock.time} readOnly={!clock.editable} required placeholder="3:25"
-      pattern={clockTimePattern} aria-label="Начальное время на часах"
+      pattern={clockTimePattern} aria-label={tr('Начальное время на часах', 'Initial clock time')}
       onChange={e => { const value = e.target.value; if (e.currentTarget.validity.valid) update(n => { setClockStart(n,value) }) }}/>
-    <small>{clock.editable ? 'Часы и минуты, например 3:25.' : 'Начальные положения заданы величинами или формулами. Их можно изменить в разделе «Участники».'}</small>
+    <small>{clock.editable ? tr('Часы и минуты, например 3:25.', 'Enter hours and minutes, for example 3:25.') : tr('Начальные положения заданы величинами или формулами. Их можно изменить в разделе «Участники».', 'To change starting positions defined by quantities or formulas, open Participants.')}</small>
   </Field>
 }
