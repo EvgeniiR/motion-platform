@@ -1,3 +1,4 @@
+import { catalog } from '../content/catalog'
 import { describe, expect, it } from 'vitest'
 import type { Lesson, Scalar, Stage } from '../domain/model'
 import { illustrationIssues } from '../domain/illustration'
@@ -162,4 +163,16 @@ describe('exact inverse trips from named events', () => {
     Object.assign(lesson.eventFacts![0],{toStageId:'removed'})
     expect(() => compileScene(lesson)).toThrow()
   })
+})
+
+it('checks both independent volumes against actual filling times after the teacher edits the givens',() => {
+  const lesson = structuredClone(catalog.find(l => l.id === 'practice-flow-reservoir-inspection')!)
+  lesson.parameters.find(p => p.id === 'firstVolume')!.value = '180'
+  lesson.parameters.find(p => p.id === 'secondVolume')!.value = '90'
+  lesson.parameters.find(p => p.id === 'timeGap')!.value = '10'
+  const proof = solve(lesson)
+  const text = proof.steps.map(s => s.body).join(' ')
+  expect(proof.answerKey).toBe('12')
+  expect(text).toContain('180 ÷ 12 = 15 мин')
+  expect(text).not.toContain('18 = 18')
 })

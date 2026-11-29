@@ -127,7 +127,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     const sum = contributions.length > 0 && contributions.every(c => !c.terms.size && c.constant.cmp(0) > 0)
       ? contributions.map(c => rateNumber(rateUnit,c.constant)).join(' + ') : rateSumText(contributions, problem);
     const rateValue = rateNumber(rateUnit,rate);
-    const calculation = (sum === rateValue ? '' : sum + ' = ') + rateValue + ' ' + rateUnitInProse(rateUnit, rate) + '.';
+    const calculation = (sum.replace(/−/g,'-') === rateValue.replace(/−/g,'-') ? '' : sum + ' = ') + rateValue + ' ' + rateUnitInProse(rateUnit, rate) + '.';
     steps.push({
       title: tank ? tr('Как меняется объём воды с {{0}} {{1}}', 'Net flow from {{0}} {{1}}', clock(interval.start), clockUnit)
         : tr('Производительность с {{0}} {{1}}', 'Work rate from {{0}} {{1}}', clock(interval.start), clockUnit),
@@ -135,8 +135,8 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
       body: tank ? (active.some(m => m.rate.terms.size || m.rate.constant.cmp(0) < 0) ?
         tr('Приток учитываем со знаком плюс, отток — со знаком минус. Изменение за единицу времени равно {{0}}', 'Count inflow as positive and outflow as negative. The net flow is {{0}}', calculation)
         : tr('Суммарный приток воды равен {{0}}', 'The total inflow is {{0}}', calculation))
-        : (active.length === 1 ? tr('На этом этапе работает один участник ({{0}}). ', 'One participant is working during this stage ({{0}}). ', active[0].actor.name) : '') +
-          tr('Общая производительность равна {{0}}', 'The combined work rate is {{0}}', calculation),
+        : active.length === 1 ? tr('{{0}} · производительность {{1}}', '{{0}} works at {{1}}',active[0].actor.name,calculation)
+          : tr('Складываем производительности работающих участников. Получаем {{0}}', 'Add the rates of the contributors working in this stage. Their combined rate is {{0}}',calculation),
     });
     if (wait && wait.cmp(0) >= 0 && (!duration || wait.cmp(duration) <= 0)) {
       const result = interval.start.add(wait);
@@ -155,7 +155,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
             ' The elapsed time from the start is {{0}} + {{1}} = {{2}} {{3}}.', clock(interval.start), clock(wait), clock(result), clockUnit)),
       });
       const evidence: MethodEvidence = {
-        kind: 'stock', unit, timeUnit:periodUnit, target: target.toString(), segmentStart: interval.start.toString(),
+        kind: 'stock', water:tank, rateUnit, unit, timeUnit:periodUnit, target: target.toString(), segmentStart: interval.start.toString(),
         rows: [...rows, proofRow(result, [target], 'answer')],
         series: [{name: tank ? tr('Объём воды', 'Water volume') : tr('Выполненная работа', 'Work completed'), intercept: amount.toString(), perMinute: rate.div(proof.period).toString()}],
       };
@@ -175,10 +175,14 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
           rate.cmp(0) >= 0 ? tr('поступит', 'supply') : tr('могло бы уйти', 'remove'), format(added), unitName(scene.unit, added), format(amount)) + bounds
         : tr('Умножаем темп на длительность этапа. ', 'Multiply the rate by the duration of the stage. ') +
           sentence(initial + contribution + ' = ' + format(end) + ' ' + unitName(scene.unit, end));
+      const contact = end.cmp(unconstrained) !== 0 && amount.cmp(end) !== 0
+        ? interval.start.add(end.sub(amount).div(rate).mul(proof.period)) : undefined;
+      const plateau = contact ? tr(' Уровень {{0}} {{1}} достигнут через {{2}} = {{3}} {{4}} от начала этапа. До {{5}} {{4}} от начала отсчёта уровень остаётся таким же.',
+        'The water reaches {{0}} {{1}} after {{2}} = {{3}} {{4}} of this stage. It stays at that level until {{5}} {{4}} from the start.',
+        format(end),unitName(scene.unit,end),divisionText(end.sub(amount).abs(),rate.abs()),clock(contact.sub(interval.start)),clockUnit,clock(interval.end!)) : '';
       steps.push({ title: tank ? tr('Объём воды через {{0}} {{1}}', 'Volume of water at {{0}} {{1}}', clock(interval.end!), clockUnit)
-        : tr('Сколько выполнено за {{0}} {{1}}', 'Work completed by {{0}} {{1}}', clock(interval.end!), clockUnit), moment:{minutes:interval.end!.toString(), caption:tr('Конец этапа', 'End of the stage')}, body: quantity });
-      if (end.cmp(unconstrained) !== 0 && amount.cmp(end) !== 0) {
-        const contact = interval.start.add(end.sub(amount).div(rate).mul(proof.period));
+        : tr('Сколько выполнено за {{0}} {{1}}', 'Work completed by {{0}} {{1}}', clock(interval.end!), clockUnit), moment:{minutes:interval.end!.toString(), caption:tr('Конец этапа', 'End of the stage')}, body: quantity + plateau });
+      if (contact) {
         rows.push(proofRow(contact, [end], 'bound'));
       }
       rows.push(proofRow(interval.end!, [end], 'stage'));

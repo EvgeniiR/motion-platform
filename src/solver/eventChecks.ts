@@ -1,6 +1,8 @@
 import { waterEventCheck } from './waterEventCheck'
 import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
+import { fillExperimentCapacity } from '../domain/fillExperiments'
+import { divisionText } from './notation'
 import { eventFactReading } from '../domain/eventFacts'
 import { riverCurrent, minutesPerPeriod, shoreRate, type Actor, type Lesson, type Stage } from '../domain/model'
 import { compileScene } from '../domain/simulation'
@@ -114,10 +116,16 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
       if (lesson.scene.environment === 'tank' && lesson.scene.independentStocks) {
         const first = lesson.scene.actors.find(a => a.stages.some(s => s.id === fact.fromStageId))!
         const firstStage = first.stages.find(s => s.id === fact.fromStageId)!
-        if (firstStage === first.stages.at(-1) && end === actor.stages.length-1)
-          body = tr('В опыте «{{0}}» ёмкость наполнилась за {{1}} мин, в опыте «{{2}}» — за {{3}} мин. Разность равна {{3}} − {{1}} = {{4}} мин.',
-            'The filling time for “{{0}}” is {{1}} min and for “{{2}}” it is {{3}} min. The difference is {{3}} − {{1}} = {{4}} min.',
-            first.name,format(from.time),actor.name,format(at.time),format(actual))
+        if (firstStage === first.stages.at(-1) && end === actor.stages.length-1) {
+          const time = (pipe:Actor) => {
+            const volume = resolveQuantity(fillExperimentCapacity(pipe)!,lesson.parameters,units.quantity)
+            const rate = resolveQuantity(pipe.stages[0].rate,lesson.parameters,units.rate)
+            return divisionText(volume,rate) + (lesson.scene.period === 'hour' ? ' × 60' : '')
+          }
+          body = tr('Проверим время наполнения каждого бака. {{0}}: {{1}} = {{2}} мин. {{3}}: {{4}} = {{5}} мин. Разность {{5}} − {{2}} = {{6}} мин совпадает с условием.',
+            'Check the filling time for each tank. {{0}}: {{1}} = {{2}} min. {{3}}: {{4}} = {{5}} min. The difference of {{5}} − {{2}} = {{6}} min agrees with the given time difference.',
+            first.name,time(first),format(from.time),actor.name,time(actor),format(at.time),format(actual))
+        }
       }
     } else {
       const observed = lesson.scene.actors.find(a => a.id === fact.actorId)!

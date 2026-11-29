@@ -93,17 +93,17 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       const rate = normalizeScalar(actor.stages[0].rate, problem.parameters, units.rate)
       return arithmetic('mul', arithmetic('div', volume, rate), String(minutesPerPeriod(scene.period)))
     }
-    const endpoint = (id:string) => {
-      const actor = scene.actors.find(a => a.stages.some(s => s.id === id))!
-      return actor.stages[0].id === id ? tr('начало опыта «{{0}}»', 'the start of the “{{0}}” trial', actor.name) :
-        tr('конец опыта «{{0}}»', 'the end of the “{{0}}” trial', actor.name)
-    }
+    const source = scene.actors.find(a => a.stages.some(s => s.id === fact.fromStageId))!
+    const destination = scene.actors.find(a => a.stages.some(s => s.id === fact.toStageId))!
+    const completions = source.stages.at(-1)?.id === fact.fromStageId && destination.stages.at(-1)?.id === fact.toStageId
     const from = elapsed(fact.fromStageId), to = elapsed(fact.toStageId)
     return {left:arithmetic('sub',to,from),
       right:normalizeScalar(fact.minutes,problem.parameters,'min'),towardMark:[],
       method:{title:tr('Сравниваем время двух наполнений', 'Compare the two filling times'),
-        body:tr('Для каждой трубы делим объём её ёмкости на расход. Границы измеренного промежутка — {{0}} и {{1}}. Из более позднего времени вычитаем более раннее.',
-          'Find each filling time by dividing that container’s volume by its own pipe’s flow rate. The measured interval runs from {{0}} to {{1}}. Subtract the earlier time from the later time.',endpoint(fact.fromStageId),endpoint(fact.toStageId))}}
+        body:completions ? tr('Для каждого бака разделим его объём на расход воды. Сначала запишем время более долгого наполнения ({{0}}), затем вычтем время второго наполнения ({{1}}).',
+          'Divide each tank’s volume by the flow rate of its pipe. Write the longer filling time ({{0}}), then subtract the other filling time ({{1}}).',destination.name,source.name)
+          : tr('Время наполнения равно объёму бака, делённому на расход. Отсчитываем время каждого указанного события от начала наполнения и находим разность.',
+            'Filling time is volume divided by flow rate. Measure both stated events from the start of filling, then take the difference.')}}
   }
   if (!isLinearRoute(scene.environment)) throw new Unproved(tr('Вывод неизвестных по этапам поддерживается для прямого маршрута.', 'This method uses stage times to find unknowns on a straight route.'))
   const units = sceneUnits(scene)

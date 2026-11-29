@@ -131,6 +131,12 @@ window continues. Calculated readings and proof cues use the proved completion t
 An explicit stock-target answer unit controls the displayed elapsed time in both staged and
 comparison lessons. Playback and proof cues always use minutes. Without an explicit unit, staged
 stock targets use minutes and comparisons follow the scene period.
+For two measured completion times, the solution graph uses increases over a common elapsed
+time to construct the unmeasured line. With only a joint completion time J and a solo-time
+gap d, the table and graph use J/t + J/(t+d) for the fraction completed during J, where t
+is the shorter solo time. The target fraction is one. Displayed sample times come from J,
+and the exact root is verified separately. Staged stock graphs use proved rates and stage
+boundaries, including any period a tank remains full or empty.
 When only the joint rate is proved, its aggregate curve is available without a split.
 Proof moments include the run identifier. Existing staged lessons continue to model
 signed flows, staggered starts, and changes in productivity on one clock.

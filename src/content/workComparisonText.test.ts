@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { withReleasedStatementWording } from './statementWording'
 import { catalog } from './catalog'
 import { generatedStatementNodes } from './statement'
 import { decodeLinkedStatement, resolveStatement, statementTextNode } from './statementBindings'
@@ -42,4 +43,14 @@ it('keeps typed comparison data and the requested run live while preserving auth
   lesson.workComparison!.facts.pop()
   expect(resolveStatement({lesson,statement}).missing).toBe(1)
   expect(solve(lesson).status).toBe('underdetermined')
+})
+
+it('keeps the previous classroom wording and describes a nonzero start after an edit',() => {
+  const lesson = structuredClone(catalog.find(l => l.id === 'ege-work-together-difference-01')!)
+  expect(withReleasedStatementWording(() => resolveStatement({lesson}).text)).toContain('В каждом случае работу начинают с нуля.')
+  lesson.scene.initialStock = '1/4'
+  const text = resolveStatement({lesson}).text
+  expect(text).toContain('Перед началом работы уже выполнено 0,25')
+  expect(text).toContain('оставшуюся работу')
+  expect(text).not.toContain('с нуля')
 })

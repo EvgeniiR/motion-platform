@@ -53,11 +53,30 @@ export function checkDomains(problem: Problem) {
 export function checkRelations(problem: Problem): Step[] {
   checkDomains(problem);
   const read = reader(problem);
-  return (problem.relations ?? []).map(relation => {
+  return (problem.relations ?? []).flatMap(relation => {
     const left = read(relation.left, relation.unit).exact();
     const right = read(relation.right, relation.unit).exact();
     if (left.cmp(right) !== 0) throw new Contradiction(tr('В заданном равенстве получаются разные значения: {{0}} и {{1}} {{2}}.',
       'The two sides of the given equation have different values, {{0}} and {{1}} {{2}}.', format(left), format(right), unitName(relation.unit)));
+    // The two measured filling times check the candidate physically. A direct definition
+    // of one pipe's rate has already been used when substituting that rate.
+    if (problem.scene.environment === 'tank' && problem.scene.independentStocks && problem.eventFacts?.some(f => {
+      if (f.kind !== 'elapsed') return false;
+      const rates = [f.fromStageId,f.toStageId].map(id => problem.scene.actors.find(a => a.stages.at(-1)?.id === id)?.stages[0].rate);
+      if (!rates.every(r => r && typeof r === 'object' && 'param' in r)) return false;
+      const isRate = (term:Scalar, index:number) => typeof term === 'object' && 'param' in term && (rates[index] as {param:string}).param === term.param;
+      return [[relation.left,relation.right],[relation.right,relation.left]].some(([rate,sum]) =>
+        typeof sum === 'object' && 'op' in sum && (sum.op === 'add' || sum.op === 'sub') &&
+        [0,1].some(i => isRate(rate,i) && (isRate(sum.left,1-i) || (sum.op === 'add' && isRate(sum.right,1-i)))));
+    })) return [];
+    const measured = typeof relation.left === 'object' && 'op' in relation.left && relation.left.op === 'sub' ? relation.left : undefined;
+    const duration = (term:Scalar) => typeof term === 'object' && 'op' in term && term.op === 'div';
+    if ((problem.scene.environment === 'work' || problem.scene.environment === 'tank') && measured && duration(measured.left) && duration(measured.right) && ['h','min'].includes(relation.unit)) {
+      const before = read(measured.left,relation.unit).exact(), after = read(measured.right,relation.unit).exact();
+      const calculation = (term:Scalar) => expressionText(normalizeScalar(term,problem.parameters,relation.unit),problem);
+      return {title:tr('Проверяем разность времён','Check the time difference'),body:tr('Первое время равно {{0}} = {{1}} {{5}}, второе равно {{2}} = {{3}} {{5}}. Разность {{1}} − {{3}} = {{4}} {{5}} совпадает с условием.',
+        'The first time is {{0}} = {{1}} {{5}}, and the second is {{2}} = {{3}} {{5}}. Their difference, {{1}} − {{3}} = {{4}} {{5}}, agrees with the problem.',calculation(measured.left),format(before),calculation(measured.right),format(after),format(right),unitName(relation.unit))};
+    }
     return { title: tr('Проверка в исходном равенстве', 'Check the original equation'), body: expressionText(normalizeScalar(relation.left, problem.parameters, relation.unit), problem) + ' = ' + expressionText(normalizeScalar(relation.right, problem.parameters, relation.unit), problem)
       + tr('. После вычисления получаем ', '. Evaluating both sides gives ') + format(left) + ' = ' + format(right) + '.' };
   });

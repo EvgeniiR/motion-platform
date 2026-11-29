@@ -137,13 +137,15 @@ function equalContributions(problem:Problem, result:Solution): Step[] | undefine
   const answerUnit = question.answerUnit ?? 'min'
   const requested = answerUnit === 'h' ? q(result.answerKey).div(60) : q(result.answerKey)
   const conversion = timeUnit === answerUnit ? '' : ' ' + format(elapsed) + ' ' + period + ' = ' + format(requested) + ' ' + unitName(answerUnit) + '.'
+  const named = actor.name === tr('Анна одна','Anna alone') && joint.get('other') && problem.parameters.some(p => p.label === tr('Производительность Веры','Vera’s work rate') && JSON.stringify({param:p.id}) === JSON.stringify(joint.get('other')))
   return [
     {title:tr('Как делится общая выработка', 'How to split the combined rate'),
-      body:tr('В опыте «{{3}}» за {{0}} {{2}} выполняют столько же работы, сколько второй участник за {{1}} {{2}}. При равных объёмах производительности обратно пропорциональны времени. Поэтому их выработки относятся как {{1}} к {{0}}.',
-        'The person working alone in the question does as much in {{0}} {{2}} as the partner does in {{1}} {{2}}. For equal amounts of work the rates are inversely proportional to the times, so their rates are in the ratio {{1}} to {{0}}.',format(a),format(b),period,actor.name)},
+      body:named ? tr('Анна за {{0}} {{2}} выполняет столько же, сколько Вера за {{1}} {{2}}. При равном объёме работы производительности обратно пропорциональны времени. Производительность Анны относится к производительности Веры как {{1}} к {{0}}.',
+        'Anna does as much in {{0}} {{2}} as Vera does in {{1}} {{2}}. For equal amounts of work, rates are inversely proportional to times. The ratio of Anna’s rate to Vera’s is {{1}} to {{0}}.',format(a),format(b),period) : tr('При равном объёме работы производительности обратно пропорциональны времени. Если один выполняет свою часть за {{0}} {{2}}, а другой такую же часть за {{1}} {{2}}, их производительности относятся как {{1}} к {{0}}.',
+        'For equal amounts of work the rates are inversely proportional to the times. If one person does a share in {{0}} {{2}} and the other does the same share in {{1}} {{2}}, their rates are in the ratio {{1}} to {{0}}.',format(a),format(b),period)},
     {title:tr('Производительность при самостоятельной работе', 'Work rate when working alone'),
-      body:tr('Вместе они выполняют {{0}} = {{1}} {{2}}. Доля участника из вопроса равна {{3}} частям из {{3}} + {{4}}. На него приходится {{1}} × {{3}} ÷ ({{3}} + {{4}}) = {{5}} {{2}}.',
-        'Their combined rate is {{0}} = {{1}} {{2}}. The person asked about contributes {{3}} of the {{3}} + {{4}} parts. Their rate is {{1}} × {{3}} ÷ ({{3}} + {{4}}) = {{5}} {{2}}.',
+      body:tr('Вместе они выполняют {{0}} = {{1}} {{2}}. Первая из двух производительностей составляет {{3}}/({{3}} + {{4}}) общей и равна {{1}} × {{3}} ÷ ({{3}} + {{4}}) = {{5}} {{2}}.',
+        'Their combined rate is {{0}} = {{1}} {{2}}. The first work rate is {{3}}/({{3}} + {{4}}) of the total, giving {{1}} × {{3}} ÷ ({{3}} + {{4}}) = {{5}} {{2}}.',
         divisionText(batch,together),format(rate),rateUnit,format(b),format(a),format(solo))},
     {title:tr('Время на заказ', 'Time for the order'),
       body:tr('Делим объём заказа на найденную производительность. {{0}} = {{1}} {{2}}.',
@@ -168,6 +170,13 @@ function equalPrintRuns(problem:Problem, result:Solution): Step[] | undefined {
   const slowTime = q(60).div(slow), fastTime = q(60).div(fast), saving = slowTime.sub(fastTime)
   const gap = read(eq.get('gap')!,'min').exact()
   if (gap.cmp(0) <= 0 || gap.div(saving).cmp(result.answerKey) !== 0) return
+  const print = parameter.label === tr('Число листов в одном тираже','Sheets in one print run')
+  if (print) return [
+    {title:tr('Время печати одного листа','Time to print one sheet'),body:tr('В часе 60 мин. На более быстрой машине лист печатается за 60 ÷ {{0}} = {{1}} мин, на другой — за 60 ÷ {{2}} = {{3}} мин.',
+      'An hour is 60 min. On the faster machine a sheet takes 60 ÷ {{0}} = {{1}} min, and on the slower machine it takes 60 ÷ {{2}} = {{3}} min.',format(fast),format(fastTime),format(slow),format(slowTime))},
+    {title:parameter.label,body:tr('На каждом листе более быстрая машина экономит {{0}} − {{1}} = {{2}} мин. На всём тираже экономия составила {{3}} мин. Число листов в каждом тираже равно {{4}} = {{5}}.',
+      'The faster machine saves {{0}} − {{1}} = {{2}} min on every sheet. It saves {{3}} min over the whole run. Each run therefore contains {{4}} = {{5}} sheets.',format(slowTime),format(fastTime),format(saving),format(gap),divisionText(gap,saving),format(q(result.answerKey)))}
+  ]
   return [
     {title:tr('Время на одно изделие', 'Time per item'),
       body:tr('В часе 60 мин. При выработке {{0}} {{4}} на одно изделие уходит 60 ÷ {{0}} = {{1}} мин, а при выработке {{2}} {{4}} — 60 ÷ {{2}} = {{3}} мин.',

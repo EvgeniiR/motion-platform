@@ -513,6 +513,11 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: 
       if (ref.field === 'value') return resolveStatementQuantity(lesson, { param: ref.paramId }, param.unit, ref.absolute)
       if (ref.field === 'integer') {
         if (!param.domain?.integer) return resolved('')
+        if (usesCurrentStatementWording() && lesson.scene.environment === 'work' && displayUnit(param.unit,'en') === 'item/h') {
+          const actor = lesson.scene.actors.find(a => a.stages.some(stage => typeof stage.rate === 'object' && 'param' in stage.rate && stage.rate.param === param.id))
+          if (actor?.name === tr('Лада одна','Lada alone') && param.label === tr('Производительность Лады','Lada’s hourly output'))
+            return resolved(tr('За час Лада изготавливает целое число деталей.', 'Lada makes a whole number of parts per hour.'))
+        }
         const unit = param.unit && param.unit !== '1' ? tr(...statementWording([' в {{0}}', ' in {{0}}'], [' (в {{0}})', ' (in {{0}})']), displayUnit(param.unit)) : ''
         if (usesPreviousStatementWording()) return resolved(tr('{{0}} принимает целые значения{{1}}.',
           '{{0}} takes integer values{{1}}.', param.label, unit))

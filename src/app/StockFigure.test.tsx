@@ -14,7 +14,8 @@ function figure(id:string, method:'table'|'graph') {
 it('shows the amount to remove when the target is an empty tank',() => {
   const table = figure('tank-fill-and-drain','table')
   expect(table).toContain('<td>40</td><td>40</td>')
-  expect(table).toContain('убрать ещё 40 л')
+  expect(table).toContain('Осталось слить 40 л.')
+  expect(table).toContain('24 ÷ 8 = 3 мин')
   expect(table).not.toContain('<td>-40</td>')
 })
 
@@ -24,4 +25,12 @@ it('reads the workshop chart in hours while keeping timeline row IDs in minutes'
   const graph = figure(id,'graph')
   expect(graph).toContain('Время, ч')
   expect(graph).toContain('0,5 + 2 = 2,5 ч')
+})
+
+it('constructs the final workshop line from an independent rate before reading off the answer',() => {
+  const graph = figure('shared-order','graph')
+  expect(graph).toContain('через (3; 22)')
+  expect(graph.indexOf('6 + 4 = 10')).toBeLessThan(graph.indexOf('<svg'))
+  expect(graph).not.toContain('шт..')
+  expect(figure('shared-order','table')).toContain('Осталось выполнить, шт.')
 })

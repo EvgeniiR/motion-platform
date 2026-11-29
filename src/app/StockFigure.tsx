@@ -3,7 +3,7 @@ import { displayQuantityUnit, displayUnit } from '../domain/units'
 import { tr } from '../i18n/messages'
 import type { PiecewiseEvidence, ProofMoment, ProofRow } from '../solver/evidence'
 import type { Step } from '../solver/solve'
-import { divisionText } from '../solver/notation'
+import { rateNumber, rateUnitInProse, timeAtRate } from '../solver/notation'
 import { exact } from '../timeline/labels'
 import { EvidencePlot } from './EvidencePlot'
 
@@ -48,11 +48,26 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
   const description = tr('Уровень {{0}} впервые достигнут через {{1}}.', 'The amount first reaches {{0}} at {{1}}.', targetText, answerTime)
   // Include rate derivations when they precede the final division, including inferred and pair rates.
   const finish = steps.findIndex(s => s.moment?.minutes === last.minutes)
-  const setup = finish > 0 ? steps.slice(0,finish) : []
-  return <div className={'cp-evidence-grid ' + (method === 'graph' ? 'ms-graph-method' : 'ms-table-method')}>
+  const setup = steps.slice(0, finish >= 0 ? finish : -1)
+  const rising = q(target).cmp(line.intercept) >= 0
+  const remainingLabel = evidence.water ? (rising ? tr('Осталось долить','Water still to add') : tr('Осталось слить','Water still to drain'))
+    : rising ? tr('Осталось выполнить','Work remaining') : tr('Осталось убрать','Amount still to remove')
+  const stepTime = gap.cmp(rate.mul(2)) >= 0 ? q(1) : gap.div(rate.mul(2))
+  const delta = q(line.perMinute).mul(period).mul(stepTime)
+  plotRows.splice(-1,0,{minutes:start.add(stepTime).toString(),values:[q(line.intercept).add(delta).toString()],reason:'stage'})
+  const rateUnit = evidence.rateUnit ?? unit + '/' + (evidence.timeUnit ?? 'min')
+  const gapLabel = exact(gap)+' '+displayQuantityUnit(unit,gap)
+  const action = evidence.water ? (rising ? tr('долить','added') : tr('слить','drained')) : (rising ? tr('выполнить','completed') : tr('убрать','removed'))
+  return <div className="wc-proof">
+    {setup.length > 0 && <ol>{setup.map((s,i) => <li key={i}><strong>{s.title}</strong><p>{s.body}</p></li>)}</ol>}
+    {method === 'graph' ? <p>{tr('Отметим время и количество в начале каждого этапа. На последнем этапе начнём в точке ({{0}}; {{1}}). За {{5}} {{6}} количество меняется на {{2}}, значит, прямая проходит также через ({{3}}; {{4}}). Проведём её до горизонтали {{7}} и прочитаем время пересечения.',
+      'Plot the time and amount at the start of each stage. The last line starts at ({{0}}, {{1}}). In {{5}} {{6}} the change is {{2}}, so the same straight line passes through ({{3}}, {{4}}). Draw it to the horizontal line at {{7}} and read the time where they meet.',
+      exact(start),exact(q(line.intercept)),exact(delta),exact(start.add(stepTime)),exact(q(line.intercept).add(delta)),exact(stepTime),timeUnit,exact(q(target)))}</p>
+      : <p>{tr('В начале этапа запишем время и количество. В столбце «{{0}}» запишем, сколько ещё нужно до цели.', 'For each stage, enter the time and amount at its start. In the “{{0}}” column, enter the amount still needed to reach the target.',remainingLabel)}</p>}
+    <div className={'cp-evidence-grid ' + (method === 'graph' ? 'ms-graph-method' : 'ms-table-method')}>
     {method === 'table' ? <div className="ms-table-scroll"><table aria-label={tr('Табличное решение', 'Solution table')}>
       <thead><tr><th scope="col">{tr('Время', 'Time')}, {timeUnit}</th><th scope="col">{line.name}, {unit}</th>
-        <th scope="col">{tr('На сколько нужно изменить количество', 'Change still needed')}, {unit}</th></tr></thead>
+        <th scope="col">{remainingLabel}, {unit}</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.minutes} data-time={row.minutes} className={row.reason === 'answer' ? 'ms-final-row' : undefined}>
         <th scope="row">{point(row,false)}<small>{phase(row)}</small></th>
         <td>{exact(q(row.values[0]))}</td><td>{exact(distance(row.values[0]))}</td></tr>)}</tbody>
@@ -63,14 +78,10 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
       <div className="ms-knots">{rows.slice(1).map(row => point(row,true))}</div>
     </div>}
     <div className="cp-evidence-reading">
-      {method === 'table' ? <p>{tr('Сравниваем количество в каждой строке с целью {{0}}. В последнем столбце записываем, сколько нужно добавить или убрать.', 'Compare each amount with the target of {{0}}. The last column shows how much still has to be added or removed.', targetText)}</p> :
-        <p>{tr('Наносим начальное количество и точки, в которых меняется темп. Между этими точками темп постоянен, поэтому график состоит из отрезков. Находим первое пересечение с горизонталью {{0}} и читаем время по нижней оси.', 'Plot the initial amount and the points where the rate changes. The rate is constant between those points, so join them with straight segments. Find the first crossing of the target line at {{0}} and read the time on the horizontal axis.',targetText)}</p>}
-      <p>{tr('К началу последнего этапа нужно {{0}} ещё {{1}} {{2}}. При темпе {{3}} {{2}}/{{4}} это займёт {{5}} = {{6}} {{4}}.',
-        'At the start of the final stage, {{1}} {{2}} must still be {{0}}. At {{3}} {{2}}/{{4}}, this takes {{5}} = {{6}} {{4}}.',
-        q(target).cmp(line.intercept) >= 0 ? tr('добавить','added') : tr('убрать','removed'),exact(gap),displayQuantityUnit(unit,gap),exact(rate),timeUnit,divisionText(gap,rate),exact(wait))}
+      <p>{tr('Осталось {{0}} {{1}}', '{{1}} remains to be {{0}}',action,gapLabel).replace(/\.?$/,'.')}{' '}
+        {tr('При темпе {{0}} {{1}} понадобится {{2}} = {{3}} {{4}}.', 'At a rate of {{0}} {{1}}, this takes {{2}} = {{3}} {{4}}.',
+          rateNumber(rateUnit,rate),rateUnitInProse(rateUnit,rate),timeAtRate(gap,rate,rateUnit),exact(wait),timeUnit)}
         {start.cmp(0) > 0 && ' ' + tr('От начала прошло {{0}} + {{1}} = {{2}}.', 'The elapsed time from the start is {{0}} + {{1}} = {{2}}.',exact(start),exact(wait),answerTime)}</p>
-      {setup.length > 0 && <details><summary>{tr('Откуда взяты значения на этапах', 'How to calculate the values for each stage')}</summary>
-        <ol>{setup.map((s,i) => <li key={i}><strong>{s.title}</strong><p>{s.body}</p></li>)}</ol></details>}
     </div>
-  </div>
+  </div></div>
 }

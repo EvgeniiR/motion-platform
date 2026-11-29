@@ -1,4 +1,4 @@
-import { statementWording, usesPreviousStatementWording } from './statementWording'
+import { statementWording, usesCurrentStatementWording, usesPreviousStatementWording } from './statementWording'
 import { stockAnswerUnit } from '../domain/workRate'
 import { workRuns, type Lesson, type WorkRun, type WorkComparisonFact } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -53,6 +53,10 @@ function comparisonSubject(lesson: Lesson, run: 'first' | 'second', sentenceStar
   return sentenceStart && name !== actor.name ? name[0].toUpperCase() + name.slice(1) : name
 }
 
+export function comparisonSoloSubject(lesson:Lesson, run:'first'|'second', start=false):string {
+  return lesson.scene.environment === 'tank' ? pipeLabel(workRunLabel(lesson,run),start) : comparisonSubject(lesson,run,start)
+}
+
 function amount(value: string, unit: string) {
   const quantity = q(value)
   return exact(quantity) + (unit === '%' ? '' : ' ') + displayQuantityUnit(unit, quantity)
@@ -87,6 +91,12 @@ export function comparisonSetupText(lesson: Lesson): string {
     return sentence(tr('{{0}} и {{1}} изготавливают одинаковые изделия, каждый с постоянной производительностью. Размер партии — {{2}}',
       '{{0}} and {{1}} make identical items, each at a constant rate. A batch contains {{2}}',
       first,second,amount(scene.extent,scene.unit))) + initial
+  }
+  if (usesCurrentStatementWording() && !pool && isWholeOrder(scene.unit,q(question.target),q(scene.extent))) {
+    const namedRoles = /^(Первая|Первый|First) /u.test(first) && /^(Вторая|Второй|Second) /u.test(second)
+    const sameRate = namedRoles ? tr('При совместной работе каждый сохраняет свою производительность.', 'Each works at the same rate alone and together.')
+      : tr('{{0}} и {{1}} работают с той же производительностью, что и по отдельности.', '{{0}} and {{1}} each work at the same rate together as when working alone.',first,second)
+    return q(start).cmp(0) === 0 ? sameRate : sentence(tr('Перед началом работы уже выполнено {{0}}', 'The amount already completed is {{0}}', amount(start,scene.unit))) + ' ' + sameRate
   }
   const context = pool
     ? tr(...statementWording(
@@ -159,6 +169,11 @@ export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): st
   if (usesPreviousStatementWording()) {
     return tr('Опыт «{{0}}» длится на {{1}} дольше, чем опыт «{{2}}».', 'The trial for “{{0}}” takes {{1}} longer than the trial for “{{2}}”.',
       longer, duration, shorter)
+  }
+  if (usesCurrentStatementWording() && lesson.scene.environment === 'tank') {
+    const action = targetsFullAmount(lesson) ? tr('наполняет {{0}}', 'fill the {{0}}', waterContainer(lesson)) : tr('подаёт нужный объём воды', 'supply the required volume')
+    return tr('{{0}} {{1}} на {{2}} дольше, чем {{3}}.', '{{0}} takes {{2}} longer to {{1}} than {{3}}.',
+      pipeLabel(longer,true),action,duration,pipeLabel(shorter))
   }
   return lesson.scene.environment === 'tank'
     ? tr('{{0}} наполняет тот же объём на {{1}} дольше, чем {{2}}.',
