@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
+import { documentForIndependentCopy } from '../content/builtinLocale'
+import { builtinDocument } from '../content/taskbookMetadata'
+import { openVariantDocument } from '../library/storage'
+import { isDetachedCatalogVariantCondition } from './catalogVariantStatement'
 import { generatedStatementNodes } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
 import { q } from '../domain/rational'
@@ -335,5 +339,44 @@ describe('variant languages', () => {
     expect(changed.status).toBe('unavailable')
     expect(changed.message).toContain('matches the scene data')
     expect(doc.statement.nodes.at(-1)).toMatchObject({text:' Это моё уточнение.'})
+  })
+})
+
+
+describe('editorial catalogue variants', () => {
+  it.each(['ru','en'] as const)('prints and reopens the catalog wording in %s', async locale => {
+    setAppLocale(locale)
+    const lesson = subject('fipi-mr2026-basic-20.1').lesson
+    const doc = builtinDocument(lesson)
+    const result = await runVariants(doc, {kind:'search',count:4})
+    expect(result.added).toHaveLength(4)
+    for (const row of result.added) {
+      const varied = {...doc,lesson:row.lesson}
+      expect(row.statement).toBe(resolveStatement(varied).text)
+      expect(row.statement).toMatch(locale === 'ru' ? /яхт.*самол[её]т/iu : /yacht.*plane/iu)
+      const view = documentForIndependentCopy(varied)
+      const independent = openVariantDocument(view,view.lesson)
+      expect(resolveStatement(independent).text).toBe(row.statement)
+      expect(isDetachedCatalogVariantCondition(independent)).toBe(true)
+      const modified = structuredClone(independent)
+      modified.statement!.nodes.unshift({id:'added',kind:'text',text:'The yacht stops.'})
+      expect(isDetachedCatalogVariantCondition(modified)).toBe(false)
+      const modifiedScene = structuredClone(independent)
+      modifiedScene.lesson.scene.actors[0].stages[0].rate = '25000'
+      expect(isDetachedCatalogVariantCondition(modifiedScene)).toBe(false)
+    }
+  })
+
+  it('holds quantities that are absent from the written condition fixed', async () => {
+    const doc = builtinDocument(subject('ege-road-average-time-01').lesson)
+    const scene = await runVariants({lesson:doc.lesson}, {kind:'search',count:4})
+    expect(scene.added.some(row => Object.hasOwn(row.values,'relation:equation-1:right'))).toBe(true)
+    expect((await runVariants(doc,{kind:'check',existing:scene.added})).invalid).not.toHaveLength(0)
+    const authored = await runVariants(doc, {kind:'search',count:4})
+    expect(authored.added).toHaveLength(4)
+    expect(authored.added.every(row => !Object.hasOwn(row.values,'relation:equation-1:right'))).toBe(true)
+    const changedSource = structuredClone(doc)
+    changedSource.lesson.scene.actors[0].stages[0].rate = '100'
+    expect((await runVariants(changedSource,{kind:'search',count:4})).status).toBe('unavailable')
   })
 })

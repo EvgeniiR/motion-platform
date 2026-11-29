@@ -15,6 +15,7 @@ import { premises } from '../solver/intervals'
 import { analyzeWorkComparison } from '../solver/workComparison'
 import { solve, type Solution } from '../solver/solve'
 import { VariantValueError, variantInputs, varyLesson, type VariantInput } from './sources'
+import { catalogStatementLocales, catalogWordingInputs, isCatalogVariantStatement } from './catalogVariantStatement'
 import { fitsVariantValues, variantBasis, variantCount, variantStorageLimits, variantValuesKey, type StoredVariant, type VariantValues } from './model'
 import type { CheckedVariant, VariantProgress, VariantRequest, VariantResult } from './engine'
 
@@ -217,6 +218,7 @@ interface Basis {
   original:VariantValues
   statement:string
   renderings:readonly StatementRendering[]
+  catalogWording:boolean
   solution:Solution
   method:string
   answerForm:ReturnType<typeof answerProfile>
@@ -225,17 +227,18 @@ interface Basis {
 
 function prepare(doc:StatementSource):Basis {
   const statement = displayedStatementForCheck(doc)
-  const renderings = approvedRenderings(doc)
+  const catalogWording = isCatalogVariantStatement(doc)
+  const renderings = catalogWording ? [] : approvedRenderings(doc)
   const solution = verificationWording('ru', 'original', () => solve(doc.lesson))
   if (solution.status !== 'solved') throw new VariantValueError(proofFailure()[solution.status])
-  const inputs = variantInputs(doc.lesson)
+  const inputs = catalogWording ? catalogWordingInputs(doc) : variantInputs(doc.lesson)
   if (!inputs.length) throw new VariantValueError(tr('В условии нет числовых данных, которые можно менять в вариантах.', 'The statement has no numerical givens that can vary.'))
   const original = Object.fromEntries(inputs.map(i => [i.id, i.value]))
   if (variantBasis(doc).length > variantStorageLimits.basisLength)
     throw new VariantValueError(tr('В условии слишком много изменяемых величин для сохранения набора.', 'The problem has too many editable quantities to save a set of variants.'))
-  return {doc, inputs, original, statement, renderings, solution,
+  return {doc, inputs, original, statement, renderings, catalogWording, solution,
     method:verificationWording('ru', 'original', () => methodProfile(solution, doc.lesson)), answerForm:answerProfile(solution.answer),
-    warnings:doc.statement?.nodes.some(n => n.kind === 'text' && /\d/u.test(n.text)) ? [fixedNumberWarning()] : []}
+    warnings:!catalogWording && doc.statement?.nodes.some(n => n.kind === 'text' && /\d/u.test(n.text)) ? [fixedNumberWarning()] : []}
 }
 
 function canonical(base:Basis, patch:VariantValues):VariantValues {
@@ -263,16 +266,20 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   const lesson = varyLesson(base.doc.lesson, values)
   const doc = {...base.doc, lesson}
   const statement = displayedStatementForCheck(doc)
-  // A candidate must agree in the same complete edition and language as the source.
-  if (doc.statement && !base.renderings.some(rendering => matchesGeneratedStatement(doc, rendering))) {
+  // Teacher-authored prose must still match a complete generated condition.
+  if (doc.statement && !base.catalogWording && !base.renderings.some(rendering => matchesGeneratedStatement(doc, rendering))) {
     throw unverifiedStatement()
   }
   if (used.statements.has(statement)) throw new VariantValueError(tr('При этих числах условие на карточке совпадает с уже имеющимся.', 'These numbers produce a problem statement already in the set.'))
-  if (Object.keys(values).length > 1) {
+  const locales: readonly AppLocale[] = base.catalogWording ? catalogStatementLocales : ['ru']
+  const rendered = locales.map(locale => withAppLocale(locale, () => resolveStatement(doc)))
+  if (base.catalogWording && rendered.some(condition => condition.missing || condition.unknown)) throw unverifiedStatement()
+  if (base.catalogWording || Object.keys(values).length > 1) {
     // Simultaneous edits must not hide a changed premise behind another visible edit.
     for (const id of Object.keys(values)) {
       const without = varyLesson(base.doc.lesson, {...values, [id]:base.original[id]})
-      if (verificationWording('ru', 'current', () => resolveStatement({...base.doc, lesson:without}).text) === statement)
+      if (locales.some((locale, i) => withAppLocale(locale, () =>
+        resolveStatement({...base.doc, lesson:without}).text === rendered[i].text)))
         throw new VariantValueError(tr('Одно из изменённых чисел не отражается в условии на карточке.', 'One of the changed numbers has no effect on the printed problem.'))
     }
   }

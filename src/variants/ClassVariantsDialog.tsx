@@ -6,6 +6,7 @@ import { displayUnit } from '../domain/units'
 import { approximateVariantAnswer, type CheckedVariant } from './engine'
 import { cardPlan, hasVariantRoom, variantCount, variantShortfall, variantValuesKey, type ClassVariantSet, type VariantSettings, type VariantValues } from './model'
 import { VariantCard, VariantSheets } from './sheets'
+import { catalogWordingInputs } from './catalogVariantStatement'
 import { variantInputs, type VariantInput } from './sources'
 import { useVariantWorkbench, type VariantWorkbenchProps } from './useVariantWorkbench'
 import './variantWorkbench.css'
@@ -198,7 +199,9 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
   const countHelp = useId()
   const printControlsId = useId()
   const lesson = useMemo(() => displayLesson(doc.lesson), [doc.lesson])
-  const inputs = useMemo(() => variantInputs(doc.lesson), [doc.lesson])
+  const inputs = useMemo(() => wb.usesCatalogWording && !wb.sceneMode
+    ? catalogWordingInputs(doc) : variantInputs(doc.lesson),
+  [doc.lesson, doc.statement, wb.usesCatalogWording, wb.sceneMode])
   const set = current?.set
   const adding = !!set && editing === set
   const found = current?.entries.length ?? 0
@@ -304,6 +307,14 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
           wb.prepareScene()
           setTarget('count')
         }}>{tr('Подготовить по сцене', 'Use scene data')}</button>
+      </div>}
+      {!printing && wb.usesCatalogWording && wb.sceneMode && current && <div className="cv-scene-fallback">
+        <p>{tr('В наборе есть числа, которые нельзя подставить в условие урока. Можно подобрать новый набор с его формулировкой.',
+          'Some numbers in this set cannot be substituted into the lesson statement. You can find a new set using its wording.')}</p>
+        <button type="button" className="wb-secondary" disabled={blocked} onClick={() => {
+          wb.rebuildWithCatalogWording()
+          setTarget('count')
+        }}>{tr('Пересобрать по тексту урока', 'Rebuild using the lesson wording')}</button>
       </div>}
       {wb.error && <p className="cv-error" role="alert">{wb.error}</p>}
       {wb.saveError && <p className="cv-error" role="alert">{tr('Набор пока доступен в этой вкладке.', 'The set is still available in this tab.')} {wb.saveError}</p>}

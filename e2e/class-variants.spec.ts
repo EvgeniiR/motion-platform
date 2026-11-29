@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { displayBuiltinTitle } from '../src/content/builtinLocale'
+import { defaultVariantSettings, newVariantSet, variantBasis } from '../src/variants/model'
 import { catalog } from '../src/content/catalog'
 import { generatedStatementNodes } from '../src/content/statement'
 import { q } from '../src/domain/rational'
@@ -705,14 +706,21 @@ test('opening a FIPI variant keeps both named trials visible in the independent 
   const source = await draft(page)
   await page.locator('.wb-statement-variants').click()
   const dialog = page.getByRole('dialog', {name:'Problem variants'})
-  await button(dialog, 'Use scene data').click()
   await expect(rows(dialog)).toHaveCount(4)
-  await button(rows(dialog).first(), 'Variant 1').click()
-  await button(rows(dialog).first(), 'Open in sandbox').click()
+  await expect(button(dialog, 'Use scene data')).toHaveCount(0)
+  const first = rows(dialog).first()
+  await button(first, 'Variant 1').click()
+  await first.getByText('Show problem statement',{exact:true}).click()
+  const wording = await first.locator('.variant-statement').innerText()
+  expect(wording).toMatch(/On the first day, a cyclist/u)
+  await button(first, 'Open in sandbox').click()
   await expect(dialog).toBeHidden()
 
   const copy = await draft(page)
   expect(copy.lesson.id).not.toBe(id)
+  expect(copy.statement).toBeDefined()
+  await expect(page.getByTestId('statement')).toHaveText(wording)
+  await expect(page.getByTestId('statement-origin')).toHaveCount(0)
   await button(page, 'Show trial scene').click()
   await expect(trials.getByRole('button')).toHaveText(days)
   await button(trials, days[1]).click()
@@ -725,4 +733,38 @@ test('opening a FIPI variant keeps both named trials visible in the independent 
   const archived = (await deviceSaves(page)).find(doc => doc.lesson.id === id)
   expect(archived?.lesson).toEqual(source.lesson)
   expect(archived?.classVariants?.variants).toHaveLength(4)
+})
+
+
+test('a compatible saved scene set picks up the edited Russian condition with the same choices', async ({page}) => {
+  await page.goto('/motion/?lesson=ege-river-return-dwell-01')
+  await button(page.getByRole('dialog'),'Открыть урок').click()
+  const source = await draft(page)
+  const rowsFromScene = [
+    {source:'generated' as const,values:{'parameter:distance':'12','parameter:current':'1'}},
+    {source:'generated' as const,values:{'parameter:distance':'48','parameter:current':'4'}},
+  ]
+  const legacy = newVariantSet(variantBasis({lesson:source.lesson},'scene'),
+    {...defaultVariantSettings,count:2,perPage:4,nameLine:false}, rowsFromScene)
+  await page.evaluate(({key,doc}) => localStorage.setItem(key,JSON.stringify(doc)),
+    {key:DRAFT_STORAGE_KEY,doc:{...source,version:7,classVariants:legacy}})
+  await page.goto('/motion/')
+  const dialog = await variants(page, 2)
+  await expect(dialog.getByText('Формулировки обновлены. Числа и настройки печати сохранены.')).toBeVisible()
+  const first = rows(dialog).first()
+  await button(first,'Вариант № 1').click()
+  await first.getByText('Показать условие',{exact:true}).click()
+  const wording = await first.locator('.variant-statement').innerText()
+  expect(wording).toContain('Пассажирский катер')
+  await closeVariants(dialog)
+  const updated = (await draft(page)).classVariants!
+  expect(updated.basis).toBe(variantBasis(source))
+  expect(updated.variants).toEqual(legacy.variants)
+  expect(updated.perPage).toBe(4)
+  expect(updated.nameLine).toBe(false)
+  const reopened = await variants(page, 2)
+  await button(rows(reopened).first(),'Вариант № 1').click()
+  await button(rows(reopened).first(),'Открыть в песочнице').click()
+  await expect(page.getByTestId('statement')).toHaveText(wording)
+  await expect(page.getByTestId('statement-origin')).toHaveCount(0)
 })
