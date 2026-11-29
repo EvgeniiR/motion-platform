@@ -152,7 +152,7 @@ test.describe('route questions on a touch screen', () => {
 test('the meeting editor can select a coordinate-only answer and restore both readings', async ({page}) => {
   await page.goto('/motion/')
   const dialog = await editQuestion(page)
-  await dialog.getByRole('combobox', {name:'Что найти', exact:true,exact:true}).selectOption('catch')
+  await dialog.getByRole('combobox', {name:'Что найти', exact:true}).selectOption('catch')
   const output = dialog.getByRole('combobox', {name:'Что найти при встрече',exact:true})
   await output.selectOption('position')
   await dialog.getByRole('button', {name:'Применить',exact:true}).click()

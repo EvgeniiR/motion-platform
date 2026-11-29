@@ -124,7 +124,7 @@ test('the account library stores authored lessons and protects conflicting and s
     await conflict.getByRole('button', { name: 'Посмотреть версию в аккаунте' }).click()
     await expect(library.getByRole('heading', { name: concurrent, exact: true })).toBeVisible()
     await conflict.getByRole('button', { name: 'Сохранить отдельным уроком в аккаунте' }).click()
-    await expect(preview(original)).toBeVisible()
+    await expect(preview('Погоня велосипедистов')).toBeVisible()
     await preview(concurrent).click()
     await expect(replace).toBeEnabled()
 
