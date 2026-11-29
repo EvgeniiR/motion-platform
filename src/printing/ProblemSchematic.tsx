@@ -469,7 +469,7 @@ function WorkComparison({lesson, premises}: Props) {
   return rows.length > 0 ? <Panel title={tr('Время выполнения','Completion times')} type="work-comparison" rows={rows}/> : null
 }
 
-function TankSketch({lesson,premises, initialStated, capacityStated}: Props & {initialStated: boolean; capacityStated: boolean}) {
+function tankSketch({lesson,premises,initialStated,capacityStated}: Props & {initialStated: boolean; capacityStated: boolean}) {
   const {scene} = lesson
   const units = sceneUnits(scene)
   const stock = scene.initialStock ?? '0'
@@ -489,6 +489,7 @@ function TankSketch({lesson,premises, initialStated, capacityStated}: Props & {i
   }
   const inlet = pipe('inlet',1)
   const outlet = pipe('outlet',-1)
+  if (!capacityStated && !inlet && !outlet) return null
   return <svg className="problem-schematic__tank" viewBox="0 0 192 62" aria-hidden="true">
     {waterHeight > 0 && <>
       <rect x="68" y={47 - waterHeight} width="60" height={waterHeight} className="problem-schematic__water"/>
@@ -532,14 +533,14 @@ function Accumulation(props: Props) {
   if (!rows.length) return null
   const commonTank = tank && !scene.independentStocks
   const twoTanks = tank && scene.independentStocks && scene.actors.length === 2
-  const graphic = commonTank ? <TankSketch {...props} initialStated={Boolean(initial)} capacityStated={Boolean(capacity)}/> : twoTanks ? <svg className="problem-schematic__separate-tanks" viewBox="0 0 170 35" aria-hidden="true">
+  const graphic = commonTank ? tankSketch({...props,initialStated:Boolean(initial),capacityStated:Boolean(capacity)}) : twoTanks ? <svg className="problem-schematic__separate-tanks" viewBox="0 0 170 35" aria-hidden="true">
     <path d="M21 3v18h41V3M108 3v18h41V3"/>
     <text x="41.5" y="32">{tr('Ёмкость 1','Tank 1')}</text><text x="128.5" y="32">{tr('Ёмкость 2','Tank 2')}</text>
   </svg> : undefined
   const hasStages = scene.actors.some(actor => actor.stages.length > 1) || rows.some(row => /присоединяется|joins/iu.test(row.label))
   const title = scene.independentStocks ? (tank ? tr('Отдельные ёмкости','Separate tanks') : tr('Отдельные заказы','Separate jobs'))
     : tank ? tr('Расход и объём воды','Water flow and volume') : hasStages ? tr('Работа по этапам','Work stages') : tr('Данные о работе','Work givens')
-  return <Panel title={title} unscaled={commonTank || twoTanks}
+  return <Panel title={title} unscaled={Boolean(graphic)}
     type={scene.environment} graphic={graphic} rows={rows}/>
 }
 

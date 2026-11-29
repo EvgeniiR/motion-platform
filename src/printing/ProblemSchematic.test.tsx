@@ -242,7 +242,9 @@ describe('printable problem schematics', () => {
   }))
 
   it('keeps the target volume and rate ratio captions from their own conditions', () => withAppLocale('ru', () => {
-    expect(render('practice-flow-aquarium-tests')).toContain('Объём воды для долива</dt><dd>480 л')
+    const aquarium = render('practice-flow-aquarium-tests')
+    expect(aquarium).toContain('Объём воды для долива</dt><dd>480 л')
+    expect(aquarium).not.toContain('problem-schematic__tank')
     expect(render('exercise-garden-pumps')).toContain('Общий объём перекачки</dt><dd>25 л')
     expect(render('exercise-tank-filters')).toContain('Вся работа по очистке')
     expect(render('tank-valves')).toContain('Вместимость')
