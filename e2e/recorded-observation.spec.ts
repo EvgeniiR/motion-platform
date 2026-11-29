@@ -67,8 +67,15 @@ test('a pupil returns from Ira’s recorded path to the edited graph and back to
   expect(step.observation).toMatchObject({view:'graph',actorName:'Ира',metric:'distance',value:'12',time:'60',unit:'km'})
   await page.reload()
   await button(page,'Решение').click()
+  const notebook = page.getByRole('region',{name:'Своё решение'})
+  await notebook.getByRole('button',{name:'По шагам',exact:true}).click()
+  const stepPicker = notebook.getByRole('combobox',{name:'Перейти к шагу своего решения'})
+  await stepPicker.selectOption('1')
   await button(page,'Сверить с графиком · 60 мин').click()
   await expect(review(page)).toContainText('16 км')
+  await button(page,'К шагу 2').click()
+  await expect(stepPicker).toHaveValue('1')
+  await expect(button(page,'Сверить с графиком · 60 мин')).toBeFocused()
 })
 
 test('an unavailable table reading keeps the recorded participant and value without substituting another actor', async ({page}) => {

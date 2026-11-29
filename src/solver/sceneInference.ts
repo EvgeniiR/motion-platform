@@ -72,15 +72,15 @@ function rangeFailure(error: unknown) {
 const inconsistent = (): SceneResolution => ({kind:'inconsistent', reason:'Заданные условия противоречат друг другу.'})
 const unresolved = (): SceneResolution => ({kind:'unsupported', reason:'По этим условиям пока не удалось доказать, как именно движутся участники.'})
 
-/** Classify the projected physical scene using only the givens. Candidate
- * assignments establish existence or disprove uniqueness; only a symbolic
- * projection shared by every admissible branch may be shown automatically.
- */
 interface SceneResolutionOptions {
   comparisonWindow?: ComparisonWindow
   bindings?: readonly CaseBinding[]
 }
 
+/** Classify the physical scene from the givens and any selected proved bindings.
+ * Candidate assignments establish existence or disprove uniqueness. Only a
+ * symbolic projection shared by all admissible branches may show automatically.
+ */
 export function resolveScene(lesson: Lesson, run?: WorkRun, {comparisonWindow = 'completion', bindings = []}: SceneResolutionOptions = {}): SceneResolution {
   const families: Family[] = []
   const witnessSignatures = new Set<string>()

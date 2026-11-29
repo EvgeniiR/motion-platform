@@ -153,7 +153,10 @@ uses private version 5. Public version 5 carries a grouped authored graph refere
 artwork, or both. Route artwork uses `actor.vessel` and `landmark.appearance`. Public version 6 carries average-speed questions, explicit stock-target answer units, and the neutral route marker glyph. The recipient
 copy uses the private version required by the teaching content. The
 private variant set and its answer key stay outside snapshots and recipient copies. Public
-notebook material excludes private time and work-run bookmarks.
+notebook material excludes private time and work-run bookmarks. Private lesson version 10
+stores pupil graph predictions and structured notebook observations. The public projection omits
+predictions and removes structured observation metadata from the selected authored steps. That
+projection keeps the public snapshot version required by the remaining teaching content.
 The request limit is 1 MiB.
 
 Private lesson version 9 and public snapshot version 7 carry independent accumulation experiments,

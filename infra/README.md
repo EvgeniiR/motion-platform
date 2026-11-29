@@ -49,7 +49,10 @@ version 5 and retains the private document version required by the teaching data
 variants use private version 7. Average-speed questions, explicit stock-target answer units,
 and neutral route markers use private version 8 and public version 6. Independent quantities,
 per-participant currents, named trials, coordinate-only encounter answers, repeated route rules,
-whole-number domains and named equalities use private version 9 and public version 7. Keep a compatible API available to read
+whole-number domains and named equalities use private version 9 and public version 7. Local lesson
+files and the private account library use version 10 for pupil graph predictions and structured
+notebook observations. Public snapshots omit predictions and structured observation metadata,
+with their version determined by the remaining content. Keep a compatible API available to read
 each format after teachers save it. Existing records and links keep their stored formats.
 
 The taskbook and unlisted copy links read immutable snapshots through the Motion API.
