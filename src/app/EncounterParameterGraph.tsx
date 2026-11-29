@@ -5,6 +5,7 @@ import { exact } from '../timeline/labels'
 import type { ProofMoment } from '../solver/evidence'
 import { Icon } from './ui'
 import { EvidencePlot } from './EvidencePlot'
+import { proofPositionLabel } from './proofPositionLabel'
 
 interface Props {
   evidence:EncounterParameterEvidence
@@ -27,7 +28,7 @@ export function EncounterParameterGraph({evidence,duration,onReplayProof,onSeek}
     'The lines intersect at ({{0}} min, {{1}} {{2}}).', exact(q(end.minutes)), exact(q(end.values[0])), unit)
   return <div className="ms-graph-method cp-evidence-grid">
     <div className="cp-evidence-figure">
-      <div className="ms-axis-names"><span>{tr('Координата', 'Position')}, {unit}</span><span>{tr('Время, мин', 'Time, min')}</span></div>
+      <div className="ms-axis-names"><span>{proofPositionLabel(evidence)}</span><span>{tr('Время, мин', 'Time, min')}</span></div>
       <EvidencePlot rows={rows} series={series} unit={unit} description={description} givenSpan={givenSpan}
         intervalFrom={reading.kind === 'interval' ? reading.fromMinutes : undefined}
         target={reading.kind === 'position' ? end.values[0] : undefined}

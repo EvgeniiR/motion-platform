@@ -1,11 +1,12 @@
 import { actorProseName } from '../content/actorProseName'
 import { minutesPerPeriod, type Observation, type Question, type Scene } from '../domain/model'
 import { sceneUnits } from '../domain/units'
-import { unitName } from './facts'
+import { unitName, type Problem } from './facts'
 import { q, type Rational } from '../domain/rational'
 import { tr } from '../i18n/messages'
 import { proofRow, type PiecewiseEvidence, type ProofRow, type ProofSeries, type RouteEvidence } from './evidence'
 import { at, participant, type Interval, type Motion, type Premises } from './intervals'
+import { sceneCoordinateOrigin } from './coordinateLandmarks'
 
 type Meeting = Extract<Question, {kind:'catch' | 'firstCoincidence'}>
 type Knot = {time:Rational; reason:ProofRow['reason']}
@@ -62,7 +63,8 @@ export function positionFigure(proof: Premises, id: string, time: Rational, unit
 }
 
 export function meetingFigure(proof: Premises, question: Meeting, final: Interval, after: Rational, time: Rational,
-  earlierMeetings: Rational[], unit: string, scene: Scene): PiecewiseEvidence | undefined {
+  earlierMeetings: Rational[], unit: string, problem: Problem): PiecewiseEvidence | undefined {
+  const {scene} = problem
   const ids = [question.firstId, question.secondId]
   const first = participant(final, question.firstId), second = participant(final, question.secondId)
   if ([first,second].some(actor => actor.rate.terms.size || actor.position.terms.size)) return
@@ -88,7 +90,8 @@ export function meetingFigure(proof: Premises, question: Meeting, final: Interva
   const continuation = end.cmp(time) > 0
     ? {minutes:end.toString(), values:[next(first),next(second)] as [string,string]} : undefined
   const series: [ProofSeries, ProofSeries] = [line(first), line(second)]
-  const common = {unit, rows, rateUnit:unitName(sceneUnits(scene).rate), period:minutesPerPeriod(scene.period), segmentStart:final.start.toString(), after:after.toString(), series, ...(continuation && {continuation})}
+  const common = {unit, rows, coordinateOrigin:sceneCoordinateOrigin(problem), rateUnit:unitName(sceneUnits(scene).rate),
+    period:minutesPerPeriod(scene.period), segmentStart:final.start.toString(), after:after.toString(), series, ...(continuation && {continuation})}
   const switches = ids.flatMap(id => participant(final,id).actor.stages.flatMap(stage => {
     const event = proof.starts.get(stage.id)
     return event?.reason && event.time.cmp(time)<0 ? [{time:event.time, body:event.reason.body}] : []

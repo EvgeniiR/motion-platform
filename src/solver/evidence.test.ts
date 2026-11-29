@@ -42,7 +42,7 @@ describe('proofs presented as tables and graphs', () => {
 
   it('plots the stop before the meeting and keeps the encounter at a turning point only once', () => {
     const lesson = example('road-meeting-stop')
-    expect(solve(lesson)).toMatchObject({answerKey:'30', evidence:{kind:'meeting', rows:[
+    expect(solve(lesson)).toMatchObject({answerKey:'30', evidence:{kind:'meeting', coordinateOrigin:'А', rows:[
       {minutes:'0',values:['0','10']}, {minutes:'10',values:['2','10']}, {minutes:'20',values:['4','7']},
       {minutes:'30',values:['4','4']},
     ]}})
@@ -70,6 +70,23 @@ describe('proofs presented as tables and graphs', () => {
     runner.stages = []
     expect(solve(lesson)).toMatchObject({status:'unreachable'})
     expect(solve(lesson).evidence).toBeUndefined()
+  })
+
+  it('uses the scene coordinates after translation and labels only a disclosed zero landmark', () => {
+    const lesson = example('road-meeting-stop')
+    lesson.scene.actors[0].initial = '-5'
+    lesson.scene.actors[1].initial = '5'
+    lesson.scene.landmarks[0].at = '-5'
+    lesson.scene.landmarks[1].at = '5'
+    lesson.parameters.push({id:'origin',label:'Reference position',unit:'m',given:false,value:'0'})
+    lesson.scene.landmarks.push({id:'origin',label:'Crossing',at:{param:'origin'}})
+    const result = solve(lesson)
+    expect(result).toMatchObject({answerKey:'30',evidence:{kind:'meeting',rows:[
+      {values:['-5','5']},{values:['-3','5']},{values:['-1','2']},{values:['-1','-1']},
+    ]}})
+    expect(result.evidence).not.toHaveProperty('coordinateOrigin','Crossing')
+    lesson.parameters.at(-1)!.given = true
+    expect(solve(lesson).evidence).toMatchObject({coordinateOrigin:'Crossing'})
   })
 
   it('preserves a relative meeting time when the initial coordinate is free', () => {

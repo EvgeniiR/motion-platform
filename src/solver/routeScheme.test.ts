@@ -53,8 +53,11 @@ describe('school route constructions from independent givens', () => {
     expect(result.panels[0].spans[0].label).toBe('Через 30 мин отрыв — 6 км')
     expect(result.panels[1].spans[0].label).toBe(result.panels[0].spans[0].label)
     expect(result.panels[1].marks).toContainEqual({at:'18',label:expect.stringContaining('x = ?')})
+    expect(result.panels[1].coordinates).toEqual(['6','0'])
     expect(arithmetic(lesson)).toMatch(/6 ÷ 12.*18 − 12 = 6.*30 \+ 60 = 90.*6 \+ 12 = 18/)
     const road = scheme(fixture('road-meeting-stop'))!
+    expect(road.coordinateAxis).toEqual({unit:'км',coordinateOrigin:'А'})
+    expect(road.panels.map(panel=>panel.coordinates)).toEqual([['0','10','2'],['2','10','4','7'],['4','7']])
     expect(road.panels[1].spans).toContainEqual({from:'10',to:'7',label:'Илья · путь 18 × 1/6 = 3 км'})
     expect(road.panels[1].spans).toContainEqual(expect.objectContaining({from:'4',to:'7',label:expect.stringContaining('3 км'),carried:true}))
     expect(road.panels.at(-1)?.arrows[0].label).toContain('стоит')

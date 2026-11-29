@@ -7,6 +7,7 @@ import { constructionInterval } from './proofGraphLabels'
 import { chartScale } from '../timeline/chart'
 import { compact, exact } from '../timeline/labels'
 import { Icon } from './ui'
+import { proofPositionLabel } from './proofPositionLabel'
 import './meetingFigure.css'
 
 type Meeting = Extract<PiecewiseEvidence, {kind:'meeting'|'catch'}>
@@ -49,11 +50,11 @@ function MeetingPlot({evidence}: {evidence:Meeting}) {
     if (timeTicks.every(other => Math.abs(x(other)-x(tick)) > (labelWidth(axisLabel(other))+labelWidth(axisLabel(tick)))/2+6)) timeTicks.push(tick)
   }
   const xTitle = tr('Время t, мин', 'Time t, min')
-  const yTitle = tr('Координата x, {{0}}', 'Position x, {{0}}', evidence.unit)
+  const yTitle = proofPositionLabel(evidence)
   return <div className="mf-plot">
     <div className="mf-axis-name">{yTitle}</div>
     <svg ref={container} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={tr('Графическое решение', 'Solution graph')} style={{fontSize}}>
-      <desc>{tr('По горизонтали — время в минутах, по вертикали — координата в {{0}}. Линии пересекаются при t = {{1}} мин и x = {{2}} {{0}}.', 'The horizontal axis shows time in minutes and the vertical axis shows position in {{0}}. The lines meet at t = {{1}} min, x = {{2}} {{0}}.', evidence.unit,n(answer.minutes),n(answer.values[0]))}</desc>
+      <desc>{yTitle}. {tr('По горизонтали — время в минутах. Линии пересекаются при t = {{0}} мин и x = {{1}} {{2}}.', 'The horizontal axis shows time in minutes. The lines meet at t = {{0}} min, x = {{1}} {{2}}.',n(answer.minutes),n(answer.values[0]),evidence.unit)}</desc>
       {scale.ticks.map(tick => <g className="mf-tick" key={tick.toString()}>
         <line x1={left} x2={right} y1={y(tick)} y2={y(tick)}/>
         {Math.abs(y(tick)-cy)>fontSize*1.2 && <text textAnchor="end" x={left-7} y={y(tick)} dy=".34em">{compact(tick)}</text>}

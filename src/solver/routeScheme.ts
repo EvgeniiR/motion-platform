@@ -1,4 +1,5 @@
 import { generateStatementQuestion } from '../content/statement'
+import { statedCoordinateLandmarks } from './coordinateLandmarks'
 import { isLinearRoute, minutesPerPeriod, type Actor, type Lesson, type Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { sceneUnits, unitConversion } from '../domain/units'
@@ -20,6 +21,8 @@ export interface SchemePanel {
   moment: ProofMoment
   /** Exact positions on one spatial line. No time axis. */
   marks: {at:string; label:string}[]
+  /** Coordinates to read from this stage, excluding a position to be found. */
+  coordinates?: string[]
   arrows: {actorId:string; from:string; to:string; label:string}[]
   spans: {from:string; to:string; label:string; carried?:boolean}[]
 }
@@ -28,6 +31,7 @@ export interface RouteScheme {
   title: string
   question: string
   panels: SchemePanel[]
+  coordinateAxis?: {unit:string; coordinateOrigin?:string}
   conclusion?: Reading
   answer: string
 }
@@ -120,14 +124,9 @@ function stageSpeed(proof: Premises | undefined, actor: Actor, start: Rational, 
 }
 
 function landingMarks(panel: SchemePanel, lesson: Lesson) {
-  const stated = (value: Scalar): boolean => typeof value === 'string' || ('param' in value
-    ? lesson.parameters.some(p=>p.id===value.param && p.given) : stated(value.left) && stated(value.right))
-  const read = reader(project(lesson))
   const coordinates = new Set([...panel.arrows,...panel.spans].flatMap(segment => [segment.from,segment.to]))
-  for (const mark of lesson.scene.landmarks) {
-    if (!stated(mark.at)) continue
-    const value = read(mark.at,lesson.scene.unit)
-    if (!value.terms.size && coordinates.has(value.constant.toString())) addMark(panel,value.constant,mark.label)
+  for (const {mark, coordinate} of statedCoordinateLandmarks(project(lesson))) {
+    if (coordinates.has(coordinate.toString())) addMark(panel,coordinate,mark.label)
   }
 }
 
@@ -178,6 +177,7 @@ function meetingPanels(lesson: Lesson, result: Solution, evidence: Meeting, acto
     }
     const panel = panelAt(title,a.minutes)
     actors.forEach((actor,i) => arrow(panel,actor,from[i],to[i],stageSpeed(proof,actor,start,rates[i],units)))
+    panel.coordinates = [...new Set([...a.values, ...b.values])].filter(at => !final || !asksPosition || at !== b.values[0])
     if (gap.cmp(0)) panel.spans.push({
       ...span(from[0],from[1],gapLabel(start,measured(gap.abs(),units.length),sameDirection(a,b))),
       carried:panels.length > 0,
@@ -265,7 +265,8 @@ function meetingPanels(lesson: Lesson, result: Solution, evidence: Meeting, acto
     }
     panels.push(panel)
   }
-  return {kind:'meeting',title:tr('Движение до встречи','Journey to the meeting'),question:generateStatementQuestion(lesson),panels,answer:result.answer}
+  return {kind:'meeting',title:tr('Движение до встречи','Journey to the meeting'),question:generateStatementQuestion(lesson),
+    coordinateAxis:{unit:units.length, coordinateOrigin:evidence.coordinateOrigin},panels,answer:result.answer}
 }
 
 /** A whole-route length and one participant's travel establish the other's

@@ -91,6 +91,29 @@ test('a tank proof offers its own methods and omits the route diagram', async ({
   await expect(methods.getByRole('button',{name:'По схеме',exact:true})).toHaveCount(0)
 })
 
+test('the road stages share their coordinate origin and readings with the table and graph', async ({page}) => {
+  await page.setViewportSize({width:1440,height:1080})
+  await openVariant(page,'road-meeting-stop',{})
+  await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
+  const proof = page.getByRole('region',{name:'Автоматический разбор'})
+  await proof.getByRole('button',{name:'Развернуть разбор',exact:true}).click()
+  await proof.getByRole('button',{name:'По схеме',exact:true}).click()
+  const diagram = proof.getByRole('region',{name:'Решение по схеме'})
+  const origin = 'Координата x от «А», км'
+  await expect(diagram.getByText(origin,{exact:true})).toBeVisible()
+  const panels = diagram.getByRole('figure')
+  await expect(panels.nth(1).locator('.rs-coordinate')).toHaveText(['2','4','7','10'])
+  await expect(panels.nth(2).locator('.rs-coordinate')).toHaveText(['4','7'])
+  await proof.getByRole('button',{name:'Таблица',exact:true}).click()
+  const table = proof.getByRole('table')
+  await expect(table.getByRole('columnheader',{name:origin,exact:true})).toHaveAttribute('scope','colgroup')
+  await expect(table.getByRole('columnheader',{name:'Расстояние между ними, км',exact:true})).toBeVisible()
+  await expect(table.locator('tr[data-time="20"] td')).toHaveText(['4','7','3'])
+  await proof.getByRole('button',{name:'График',exact:true}).click()
+  await expect(proof.getByText(origin,{exact:true})).toBeVisible()
+  await expect(proof.locator('[data-knot-time="30"][data-position="4"]')).toBeVisible()
+})
+
 
 test('the paddling distance solution opens and shows its route diagram through the stop and return', async ({page}) => {
   await page.goto('/motion/?lesson=lake-paddling-distance')
@@ -124,7 +147,11 @@ test('the close meeting and turnaround marks each have a readable name in large 
     height:label.getBoundingClientRect().height, line:parseFloat(getComputedStyle(label).lineHeight),
   }))
   expect(bounds.height).toBeLessThanOrEqual(bounds.line + 1)
-  await expect(last.locator('.rs-mark-guide')).toHaveCount(1)
+  const meeting = last.getByText('x = ?', {exact:true})
+  await expect(meeting).toBeVisible()
+  const meetingBox = (await meeting.boundingBox())!, turnaroundBox = (await turnaround.boundingBox())!
+  expect(meetingBox.y + meetingBox.height).toBeLessThanOrEqual(turnaroundBox.y)
+  await expect(last.locator('.rs-coordinate')).toHaveText(['7','9'])
 })
 
 test('the two distance bands divide the route at the meeting mark in the inverse speed lesson', async ({page}) => {

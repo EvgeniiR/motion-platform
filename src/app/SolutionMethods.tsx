@@ -9,6 +9,7 @@ import { EncounterParameterGraph } from './EncounterParameterGraph'
 import { PositionConstruction } from './PositionConstruction'
 import { StockFigure } from './StockFigure'
 import { MeetingConstruction, MeetingFigure, MeetingIntersection } from './MeetingFigure'
+import { proofPositionLabel } from './proofPositionLabel'
 import './solutionMethods.css'
 
 interface Props { result: Solution; duration: string; onSeek?: (minutes: string) => void; onReplayProof?: (moment: ProofMoment) => void }
@@ -20,8 +21,24 @@ function proofReason(reason: ProofRow['reason']) {
   }[reason]
 }
 const n = (value: string) => exact(q(value))
+function PositionColumns({evidence, names, separation = false}: {
+  evidence:{unit:string; coordinateOrigin?:string}; names:string[]; separation?:boolean
+}) {
+  return <>
+    <colgroup span={1}/><colgroup className="ms-position-columns" span={names.length}/>{separation && <colgroup span={1}/>}
+    <thead>
+      <tr>
+        <th scope="col" rowSpan={2}>{tr('Время, мин', 'Time, min')}</th>
+        <th className="ms-coordinate-group" scope="colgroup" colSpan={names.length}>{proofPositionLabel(evidence)}</th>
+        {separation && <th scope="col" rowSpan={2}>{tr('Расстояние между ними', 'Separation')}, {evidence.unit}</th>}
+      </tr>
+      <tr>{names.map((name,i) => <th scope="col" key={i}>{name}</th>)}</tr>
+    </thead>
+  </>
+}
+
 function MeetingTable({evidence, duration, onSeek, onReplayProof}: {evidence:Extract<PiecewiseEvidence,{kind:'catch'|'meeting'}>} & Pick<Props,'duration'|'onSeek'|'onReplayProof'>) {
-  const {rows,series,unit} = evidence
+  const {rows,series} = evidence
   function rowCaption(row:ProofRow) {
     if (row.reason === 'pursuit' && row.minutes === '0') {
       return row.values[0] === row.values[1] ? tr('В одной точке','At the same point') : proofReason('start')
@@ -30,8 +47,7 @@ function MeetingTable({evidence, duration, onSeek, onReplayProof}: {evidence:Ext
   }
   return <div className="ms-table-method cp-evidence-grid">
     <div className="cp-evidence-figure"><div className="ms-table-scroll"><table aria-label={tr('Табличное решение', 'Solution table')}>
-      <thead><tr><th scope="col">{tr('Время, мин', 'Time, min')}</th>{series.map((line,i) =>
-        <th scope="col" key={i}>{line.name}, {unit}</th>)}<th scope="col">{tr('Расстояние между ними', 'Separation')}, {unit}</th></tr></thead>
+      <PositionColumns evidence={evidence} names={series.map(line => line.name)} separation/>
       <tbody>{rows.map(row => <tr key={row.minutes} data-time={row.minutes} className={row.reason === 'answer' ? 'ms-final-row' : ''}>
         <th scope="row">
           {onReplayProof || (onSeek && q(row.minutes).cmp(duration) <= 0) ? <button type="button" aria-label={tr('Показать на шкале {{0}} мин', 'Go to {{0}} min on the timeline', n(row.minutes))}
@@ -60,7 +76,7 @@ function TrainTable({evidence, duration, onSeek, onReplayProof}: {evidence: Trai
   }
   return <div className="ms-table-method cp-evidence-grid">
     <div className="ms-table-scroll"><table aria-label={tr('Прохождение поезда', 'Train passage')}>
-      <thead><tr><th scope="col">{tr('Время, мин', 'Time, min')}</th><th scope="col">{tr('Левый конец, {{0}}', 'Left end, {{0}}', evidence.unit)}</th><th scope="col">{tr('Правый конец, {{0}}', 'Right end, {{0}}', evidence.unit)}</th></tr></thead>
+      <PositionColumns evidence={evidence} names={[tr('Левый конец', 'Left end'), tr('Правый конец', 'Right end')]}/>
       <tbody>{evidence.rows.map(row => <tr key={row.minutes} data-time={row.minutes} className={row.reason === 'exit' ? 'ms-final-row' : undefined}>
         <th scope="row">{onReplayProof || (onSeek && q(row.minutes).cmp(duration) <= 0)
           ? <button type="button" aria-label={row.reason === 'stage' ? tr('Показать смену этапа в {{0}} мин', 'Show the stage change at {{0}} min', n(row.minutes)) :

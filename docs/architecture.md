@@ -434,8 +434,9 @@ pursuit marks the equal path once. For a meeting inside the initial interval, an
 speed diagram can partition the whole distance into the two journeys. A stationary solo
 phase shows the stop, its duration and its location. The route reader keeps the same spatial
 reference across phases and presents any total path or unit conversion below them.
-The diagram uses the proved coordinates only for its geometry and labels its requested
-quantity according to the question. An unproved trajectory supplies no diagram.
+A stage-by-stage encounter diagram labels the proved positions at its arrow endpoints,
+including a stationary participant's location. A position the class is asked to find
+keeps its question mark. An unproved trajectory supplies no diagram.
 
 `src/solver/evidence.ts` carries the coordinates, rates and units established by each proof.
 For straight-route meetings and fixed-time position questions, `src/solver/coordinateEvidence.ts`
@@ -449,6 +450,11 @@ interval and the playback horizon. The answer itself is independent of that hori
 Train evidence carries the landmark levels, the fixed length between the two ends and the
 right endpoint's signed velocity through clearance. A graph-speed proof uses the two
 authored vertices of the selected segment and the scene's rate period.
+The coordinate methods derive their spatial reference from a disclosed landmark at zero
+or use the scene axis when there is no named origin. A passage proof constructed relative
+to an unknown entry coordinate uses the entry landmark as its zero. The table groups
+the coordinate columns under the same axis label used on the graph, with an independent
+column for absolute separation where applicable.
 `src/app/SolutionMethods.tsx` presents these figures and the proved accumulation curves. For a position
 at a given time, the reader constructs each constant-velocity segment using the proved stage origin
 and velocity or a pair of stated position observations. The class can compute a second point from
