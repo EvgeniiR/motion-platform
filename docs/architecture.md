@@ -664,9 +664,12 @@ For automatically generated graph-speed questions, a standalone coordinate parag
 represented by the plot itself. The graph prioritizes exact axis labels at the selected endpoints,
 and its accessible description supplies the exact coordinates when the axis labels fit. Closely
 spaced or long values have a visible exact list below the plot. Authored conditions and any
-stated travel directions stay in the print text. Bridge sketches distinguish the train from the
-bridge deck at entry and exit. Shared tanks show disclosed levels and a floor outlet, with
-flow rates and valve times identified separately.
+stated travel directions stay in the print text. Rail sketches place the stated front or rear
+contact at the reference point. When the train length is unknown, a visibly broken silhouette
+shows only the end at that point. A return route places its pause at the turnaround before
+the return arrow. Event cards name the anchors of given time intervals. Independent travel
+sequences retain event order while omitting a shared time scale. Shared tanks show disclosed
+levels and a floor outlet, with flow rates and valve times identified separately.
 
 ## Scene, transport and views
 

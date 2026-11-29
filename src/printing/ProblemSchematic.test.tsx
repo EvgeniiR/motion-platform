@@ -245,9 +245,7 @@ describe('printable problem schematics', () => {
   it('separates the current, motion and stopped interval on a round trip', () => withAppLocale('en', () => {
     const markup = render('exercise-voyage-distance')
     expect(markup).toContain('Trip duration including the stop')
-    expect(markup).toContain('data-phase="pause">Stop 5 h')
-    expect(markup).toContain(' · downstream')
-    expect(markup).toContain(' · upstream')
+    expect(markup).toMatch(/Outward · downstream.*data-side="right">Downstream dock · Stop 5 h.*Return · upstream/u)
     expect(markup.match(/25 km\/h through water/gu)).toHaveLength(2)
     expect(markup).not.toContain('3 km/h through water')
   }))
