@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Actor, Environment, Lesson, Question, Scalar, Stage } from '../domain/model';
+import { withAppLocale } from '../i18n/locale';
 import { solve } from './solve';
 
 const time = (id: string, minutes: Scalar, rate: Scalar): Stage => ({ id, rate, start: { kind: 'time', minutes } });
@@ -131,13 +132,17 @@ describe('stage equations from stated facts', () => {
     Object.assign(problem.scene,{unit:'item',period:'minute',extent:'5',initialStock:'1',finiteWork:true});
     problem.parameters = [{id:'rate',label:'Rate',unit:'item/min',given:false,value:'3',domain:{min:'0',minExclusive:true}}];
 
-    expect(solve(problem)).toMatchObject({status:'solved',answerKey:'0',answer:'0 мин от начала'});
+    const starting = solve(problem);
+    expect(starting).toMatchObject({status:'solved',answerKey:'0',answer:'0 мин от начала'});
+    expect(starting.steps.at(-1)?.body).toContain('1 шт. Цель');
+    expect(withAppLocale('en', () => solve(problem).steps.at(-1)?.body)).toContain('1 item. The target');
     problem.question = {kind:'stockTarget',target:'1',answerUnit:'h'};
     expect(solve(problem)).toMatchObject({status:'solved',answerKey:'0',answer:'0 ч от начала'});
     problem.question = {kind:'stockTarget',target:'6'};
     const impossible = solve(problem);
     expect(impossible).toMatchObject({status:'unreachable',answer:'Заданное количество выходит за пределы заказа.'});
-    expect(impossible.steps.at(-1)?.body).toContain('между 0 и 5 шт.');
+    expect(impossible.steps.at(-1)?.body).toContain('между 0 и 5 шт. Цель');
+    expect(withAppLocale('en', () => solve(problem).steps.at(-1)?.body)).toContain('between 0 and 5 items. The target');
     problem.question = {kind:'stockTarget',target:'2'};
     expect(solve(problem).status).toBe('underdetermined');
 

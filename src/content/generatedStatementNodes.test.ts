@@ -8,6 +8,7 @@ import { documentForIndependentCopy } from './builtinLocale'
 import { catalog, generateStatement } from './catalog'
 import { generatedStatementNodes } from './generatedStatementNodes'
 import { generateStatementQuestion } from './statement'
+import { withClassroomStatementWording } from './statementWording'
 import { decodeLinkedStatement, resolveStatement, resolveStatementReference, statementReferenceNode, statementTextNode } from './statementBindings'
 
 function lesson(id: string) {
@@ -148,6 +149,27 @@ describe('editing an automatic statement', () => {
     expect(resolveStatement({ lesson: task, statement }).text).toBe(generateStatement(task))
     expect(generateStatementQuestion(task)).toContain('объём выполненной работы достигнет 1/2 работы?')
   })
+
+  it.each([
+    ['ru','5/2 шт. в пересчёте на целые изделия','будет готово 5 шт.'],
+    ['en','the equivalent of 5/2 items','will 5 items be ready'],
+  ] as const)('words fractional continuous work as an equivalent amount in %s', (locale,fractional,whole) => withAppLocale(locale, () => {
+    const task = lesson('shared-order')
+    delete task.scene.finiteWork
+    task.question = {kind:'stockTarget',target:'5/2'}
+    expect(generateStatementQuestion(task)).toContain(fractional)
+    const oldQuestion = withClassroomStatementWording(() => generateStatementQuestion(task))
+    expect(oldQuestion).not.toContain(fractional)
+    const statement = linked(task)
+    expect(resolveStatement({lesson:task,statement}).text).toContain(fractional)
+    const authored = 'Measure partial progress however you prefer.'
+    expect(resolveStatement({lesson:task,statementOverride:authored}).text).toBe(authored)
+    expect(solve(task)).toMatchObject({status:'solved',answerKey:'25'})
+
+    task.question.target = '5'
+    expect(generateStatementQuestion(task)).toContain(whole)
+    expect(resolveStatement({lesson:task,statement}).text).toContain(whole)
+  }))
 
   it('tracks actor and landmark names as well as both authored stage rates', () => {
     const task = lesson('cyclist-pursuit')
