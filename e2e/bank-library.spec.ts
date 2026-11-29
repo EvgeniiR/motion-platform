@@ -58,6 +58,9 @@ test('bank filters identify outside sources and keep their search when browsing 
   })).toBe(true);
   await library.getByRole('button', { name: copy.ru.ready, exact: true }).click();
   await expect(bank).toBeHidden();
+  const practiceLesson = catalog.find(lesson => lesson.id === relatedSource.relatedLessonId)!;
+  await library.getByRole('searchbox').fill(practiceLesson.title);
+  await expect(library.getByRole('button', { name: practiceLesson.title, exact: true })).toBeVisible();
   await bankTab.click();
   await expect(search).toHaveValue(sourceOnly.title);
   await expect(source).toHaveCount(1);
