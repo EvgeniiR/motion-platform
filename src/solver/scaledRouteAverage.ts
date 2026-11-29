@@ -62,7 +62,17 @@ export function scaledRouteAverage(problem: Problem): Solution | undefined {
     actor.stages.slice(1).every(s => s.start.kind === 'reaches' || s.start.kind === 'distance') &&
     legs.every(leg => leg.distance.cmp(0) > 0)
   const timeLegs = actor.stages.every(s => s.start.kind === 'time' || s.start.kind === 'afterPrevious')
-  if (distanceLegs) {
+  if (distanceLegs && legs.length > 1 && legs.every(leg => leg.distance.cmp(legs[0].distance) === 0)) {
+    const count = legs.length
+    const times = legs.map(leg => divisionText(q(1), leg.speed))
+    const perLeg = legs.reduce((sum,leg) => sum.add(q(1).div(leg.speed)),q(0))
+    steps.push({title:tr('Равные участки','Equal legs'),body:tr('Обозначим длину одного участка через d. Таких участков {{0}}, значит, весь путь равен {{0}}d.',
+      'Let d be the length of one leg. There are {{0}} equal legs, so the total distance is {{0}}d.',count)})
+    steps.push({title:tr('Время в пути','Travel time'),body:tr('Время на каждом участке равно его длине, делённой на скорость. Складываем времена. t = d·({{0}}) = d·({{1}}).',
+      'Each leg takes its length divided by its speed. Adding these times gives t = d·({{0}}) = d·({{1}}).',times.join(' + '),perLeg.toString())})
+    steps.push({title:tr('Средняя скорость','Average speed'),body:tr('Делим весь путь {{0}}d на время t. Сокращаем d и получаем {{1}} = {{2}}.',
+      'Divide the total distance {{0}}d by t. Cancel d to get {{1}} = {{2}}.',count,divisionText(q(count),perLeg),result.answer)})
+  } else if (distanceLegs) {
     steps.push({title:tr('Обозначаем весь путь', 'Define the total distance'), body:tr('Пусть S — весь пройденный путь. Чтобы найти время движения на каждом участке, разделим его длину на скорость.',
       'Let S be the total distance travelled. Divide the length of each leg by its speed to find its duration.')})
     const times = legs.map(({distance, speed}, i) => {

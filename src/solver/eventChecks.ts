@@ -97,7 +97,12 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
     let body: string
     if (fact.kind === 'elapsed') {
       const from = simulation.observedFrames!.get(fact.fromStageId)!
-      body = tr('Первое событие происходит при t = {{0}} мин, второе — при t = {{1}} мин. Между ними проходит {{1}} − {{0}} = {{2}} мин.',
+      if ((lesson.scene.environment === 'river' || lesson.scene.environment === 'lake') && actual.cmp(0)===0)
+        body = tr('Оба события произошли через {{0}} мин от начала отсчёта, как и требовало условие одновременности.',
+          'Both events occur {{0}} min after the start, satisfying the simultaneous-arrival condition.',format(at.time))
+      else if ((lesson.scene.environment === 'river' || lesson.scene.environment === 'lake') && from.time.cmp(0)===0) {
+        body = tr('От начала движения до указанного события прошло {{0}} мин. Это совпадает с измерением.', 'The event occurs {{0}} min after time zero, in agreement with the measurement.',format(actual))
+      } else body = tr('Первое событие происходит при t = {{0}} мин, второе — при t = {{1}} мин. Между ними проходит {{1}} − {{0}} = {{2}} мин.',
         'The first event occurs at t = {{0}} min and the second at t = {{1}} min. The time between them is {{1}} − {{0}} = {{2}} min.',
         format(from.time), format(at.time), format(actual))
       if (lesson.scene.environment === 'tank' && lesson.scene.independentStocks) {

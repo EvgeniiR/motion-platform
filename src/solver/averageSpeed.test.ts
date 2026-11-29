@@ -74,7 +74,7 @@ describe('average speed along the ground', () => {
     expect(answer).toMatchObject({status:'solved',answer:'88 км/ч'})
     expect(answer.evidence).toBeUndefined()
     expect(answer.steps.every(s => !s.moment)).toBe(true)
-    expect(answer.steps.at(-1)?.body).toContain('Сокращаем S')
+    expect(answer.steps.at(-1)?.body).toContain('Сокращаем d')
     lesson.scene.landmarks[0].at = '1/4'
     expect(solve(lesson).status).toBe('underdetermined')
   })

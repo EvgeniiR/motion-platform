@@ -95,6 +95,13 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
         'the shorter arc between the participants has length {{0}}',
         measure(shorter));
     if (shorter.cmp(0) === 0) configuration = hands ? tr('стрелки совпадают', 'the hands overlap') : tr('участники находятся в одной точке', 'the participants are at the same point');
+    if (hands && start.cmp(0) === 0 && !first.position.terms.size && !second.position.terms.size && shorter.cmp(0) !== 0) {
+      const firstAngle = measure(first.position.constant.mod(circle));
+      const secondAngle = measure(second.position.constant.mod(circle));
+      configuration += tr('. Отсчитывая по часовой стрелке от 12, получаем {{0}} ({{1}}) и {{2}} ({{3}})',
+        '. Measured clockwise from 12, the positions are {{0}} ({{1}}) and {{2}} ({{3}})',
+        firstAngle, actorProseName(first.actor), secondAngle, actorProseName(second.actor));
+    }
     const excluded = start.cmp(after) === 0 && shorter.cmp(separation) === 0
       ? tr(' Этот момент не входит в счёт, потому что в вопросе сказано «после».',
         ' This instant is excluded because the question says “after”.') : '';
@@ -109,6 +116,13 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
       body: sense + tr('{{1}} за {{0}} {{2}} на {{3}}{{4}}. {{5}} за то же время — на {{6}}{{4}}. Разность скоростей равна {{7}} = {{8}}{{9}}.',
         'In one {{0}}, {{1}} {{2}} {{3}}{{4}} and {{5}} {{2}} {{6}}{{4}}. Their relative velocity is {{7}} = {{8}}{{9}}.',
         (perHour ? tr('час', 'hour') : tr('минуту', 'minute')), actorProseName(second.actor), verb, secondRate, unit, actorProseName(first.actor), firstRate, differenceText(second.rate.times(scale), first.rate.times(scale), problem), magnitude(speed), rateUnit) });
+    if (hands && !perHour && second.actor.glyph === 'minuteHand' && first.actor.glyph === 'hourHand' &&
+        !second.rate.terms.size && !first.rate.terms.size && second.rate.constant.mul(scale).cmp(6) === 0 &&
+        first.rate.constant.mul(scale).cmp('1/2') === 0) {
+      const step = steps[steps.length - 1];
+      step.body = tr('Полный оборот минутной стрелки занимает 60 мин, часовой — 12 × 60 = 720 мин. ',
+        'A full turn takes the minute hand 60 min and the hour hand 12 × 60 = 720 min. ') + step.body;
+    }
     if (speed.cmp(0) === 0) {
       if (residues.some(residue => residue.cmp(phase) === 0)) return continuousMatch(start, steps);
       steps.push({ title: tr('Постоянное расстояние', 'Constant separation'), body: tr('При равных скоростях расстояние между участниками сохраняется. На этом промежутке нужное положение не возникнет.',
@@ -146,6 +160,17 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
       reasoning = tr('До {{0}} требуется {{1}} на {{2}}.',
         'To reach {{0}}, the required {{1}} is {{2}}.',
         nextEvent, movement, measure(offsets[0]));
+      if (hands && overlap) {
+        const explanation = phase.cmp(0) === 0 ? tr(' В начале стрелки уже совпадают. Для следующего совпадения более быстрая стрелка должна обогнать другую на полный оборот.',
+          ' The hands already overlap at this instant. To overlap again, the faster hand must gain one full turn on the other.')
+          : tr(' Если смотреть со стороны более медленной стрелки, до совмещения нужно пройти по часовой стрелке дугу от положения «{{0}}» до положения «{{1}}».',
+            ' Relative to the slower hand, the closing arc runs clockwise from the position of {{0}} to that of {{1}}.',
+            actorProseName(speed.cmp(0)>0 ? second.actor : first.actor), actorProseName(speed.cmp(0)>0 ? first.actor : second.actor));
+        reasoning += explanation;
+      }
+      if (hands && quarter && shorter.cmp(separation) === 0)
+        reasoning += tr(' При следующем прямом угле одна стрелка окажется с другой стороны от второй.',
+          ' At the next right angle one hand will be on the opposite side of the other.');
       if (remaining > 1n) {
         const repeats = remaining - 1n;
         const additional = (repeats === 1n ? '' : repeats + '·') + magnitude(recurrence);

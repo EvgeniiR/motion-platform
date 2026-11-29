@@ -172,7 +172,9 @@ export function solve(lesson: Lesson): Solution {
     const problem = project(lesson);
     if (problem.parameters.every(p => p.value !== undefined)) {
       const result = evaluate(problem);
-      return problem.scene.environment === 'ring' ? shortProof(problem, result) : result;
+      const environment = problem.scene.environment;
+      return environment === 'ring' || environment === 'river' || environment === 'lake'
+        ? shortProof(problem, result) : result;
     }
     const result = branch(problem);
     // A local graph answer can be independent of which prior inverse root is

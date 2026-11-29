@@ -327,6 +327,14 @@ scalar values. Inverse route equations in `src/solver/eventEquations.ts` trace a
 from a timed departure through its own landmark contacts and docked waits. Each moving leg
 contributes the directed displacement divided by its signed shore speed. A positive path
 reading from a single constant-rate actor includes only the time since that actor's release.
+A positive distance reading at a known drift speed gives time since release. The proof
+shifts that time to the traveller's departure and subtracts any stop to obtain time under way.
+For an observed difference between two legs, the proof matches the return route and shore
+speed before subtracting its travel time. Two measured equal-distance legs in opposite
+directions give the half-sum and half-difference of their shore speeds. The water proof also
+uses two position readings on one uniform leg, complete vessel clearances, or two identified
+current trials when the original premises establish those quantities. All shorter derivations
+retain the exact answer and the table or graph evidence supplied by the verified solution.
 Distances, rates and times are normalized before entering the same affine and rational
 equation reduction used for authored equalities. Every concrete candidate must also realize
 the named events and the stated measurement in the physical scene.
