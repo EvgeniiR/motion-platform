@@ -100,7 +100,7 @@ export const classroomCopyRussian: ClassroomWording = {
   "work-equal-contributions": {
     title: "Анна и Вера собирают партию деталей",
     family: "Одинаковый объём работы за разное время",
-    statementTemplate: "Анна и Вера вместе собирают партию из {batch} за {joint}. За {firstTime} Анна выполняет столько же работы, сколько Вера за {secondTime}. На схеме показано, как Анна собирает такую же партию одна. {question}",
+    statementTemplate: "Анна и Вера вместе собирают партию из {batch} за {joint}. За {firstTime} Анна выполняет столько же работы, сколько Вера за {secondTime}. Анна собирает такую же партию одна. {question}",
   },
   "work-unknown-print-run": {
     family: "Объём работы по разнице во времени",
@@ -116,7 +116,7 @@ export const classroomCopyRussian: ClassroomWording = {
     statementTemplate: "Двум бригадам одной мастерской поручили одинаковые заказы. Первый заказ выполняла бригада из {first}, второй — бригада из {second} той же мастерской. У всех переплётчиков одинаковая производительность. Через {before} в первую бригаду перевели {moved} из второй. Обе бригады начали работу и закончили её в одно время. На графике работа каждой бригады измерена в человеко-часах. {question}",
   },
   "work-simultaneous-swap": {
-    statementTemplate: "Для выставки нужно оформить комплект из {sheets} и разметить ленту. Ира начала с карточек, а Лена — с ленты. В ходе работы они поменялись заданиями. Они начали и закончили одновременно, и каждая разметила половину ленты. Отношение производительности Иры к производительности Лены равно {factor} на каждом задании. Каждая линия графика показывает, на сколько процентов выполнено одно задание. {question}",
+    statementTemplate: "Для выставки нужно оформить карточки ({sheets}) и разметить ленту. Ира начала с карточек, а Лена — с ленты. В ходе работы они поменялись заданиями. Они начали и закончили одновременно, и каждая разметила половину ленты. Отношение производительности Иры к производительности Лены равно {factor} на каждом задании. Каждая линия графика показывает, на сколько процентов выполнено одно задание. {question}",
   },
   "practice-flow-matching-cisterns": {
     family: "Сравнение расходов при наполнении ёмкостей",
@@ -165,7 +165,7 @@ export const classroomCopyRussian: ClassroomWording = {
   "practice-flow-cistern-time-gap": {
     title: "Две трубы водонапорной башни",
     family: "Совместное наполнение ёмкости",
-    statementTemplate: "На водонапорной башне сравнили две трубы. {setup} {fact-joint} {fact-gap} {question}",
+    statementTemplate: "На водонапорной башне поставили опыт. {setup} {fact-joint} {fact-gap} {question}",
   },
   "ring-finish-gap": {
     family: "Обгон на круг и время финиша",
@@ -203,7 +203,7 @@ export const classroomCopyRussian: ClassroomWording = {
   },
   "fipi-mr2026-profile-10.1": {
     title: "Два рабочих выполняют одинаковые заказы",
-    statementTemplate: "Два рабочих по отдельности выполнили заказы объёмом {amount} каждый. Производительность первого рабочего на {difference} выше, чем у второго. Первый закончил на {gap} раньше второго. {question}",
+    statementTemplate: "Два рабочих по отдельности выполнили заказы объёмом {amount} каждый. Производительность первого рабочего на {difference} выше, чем у второго. Первый потратил на свой заказ на {gap} меньше времени, чем второй. {question}",
   },
   "fipi-mr2026-profile-10.2": {
     title: "Две машины приезжают одновременно",
@@ -299,6 +299,10 @@ export const classroomCopyEnglish: ClassroomWording = {
   },
   "work-solo-joint-time-gap": {
     family: "Working alone and together",
+    statementTemplate: "{integer-slow} Yura’s work rate is {difference} higher than Lada’s. Together they finish a test batch of {batch} in {gap} less time than Yura takes alone. Lada now works alone on a new order of {target}. {question}",
+  },
+  "work-simultaneous-swap": {
+    statementTemplate: "The exhibition needs cards ({sheets}) and a marked length of ribbon. Ira starts on the cards and Lena starts on the ribbon. They start together, swap jobs once and finish at the same time. The ratio of Ira’s rate to Lena’s is {factor} for either job. Each marks half the ribbon. Each line shows the percentage of one job completed. {question}",
   },
   "practice-flow-matching-cisterns": {
     family: "Comparing flow rates when filling tanks",
@@ -338,6 +342,7 @@ export const classroomCopyEnglish: ClassroomWording = {
   "practice-flow-cistern-time-gap": {
     title: "Two pipes at the water tower",
     family: "Filling a tank together",
+    statementTemplate: "A water tower is used for this test. {setup} {fact-joint} {fact-gap} {question}",
   },
   "ring-finish-gap": {
     family: "Gaining a lap and finishing times",
@@ -357,6 +362,9 @@ export const classroomCopyEnglish: ClassroomWording = {
   "fipi-mr2026-basic-20.3": {
     title: "Two cars set out towards each other",
   },
+  "fipi-mr2026-profile-10.1": {
+    statementTemplate: "Two workers each complete an order of {amount} on their own. Worker 1 works at a rate {difference} higher than Worker 2’s and takes {gap} less to finish the order. {question}",
+  },
   "fipi-mr2026-profile-10.2": {
     title: "Two cars arrive together",
   },
@@ -375,6 +383,7 @@ export const classroomCopyEnglish: ClassroomWording = {
 }
 
 export const classroomLabelsRussian: Readonly<Partial<Record<string, string>>> = {
+  "Скорость Тимура на тренировке": "Скорость Тимура до изменений",
   "Расход подачи": "Расход воды в подающей трубе",
   "Расход слива": "Расход воды через слив",
   "Размер заказа": "Объём заказа",
@@ -456,6 +465,7 @@ export const classroomLabelsRussian: Readonly<Partial<Record<string, string>>> =
 }
 
 export const classroomLabelsEnglish: Readonly<Partial<Record<string, string>>> = {
+  "Скорость Тимура на тренировке": "Timur’s original speed",
   "Расход подачи": "Inlet flow rate",
   "Время подключения Нины": "When Nina starts work",
   "Время остановки Нади": "When Nadya stops",

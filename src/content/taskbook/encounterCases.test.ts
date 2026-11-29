@@ -97,7 +97,7 @@ describe('compound encounters', () => {
     const fromShare = openTaskCopy(snapshot)
     for (const copy of [fromFile,fromShare]) {
       expect(copy.lesson.question).toEqual(lesson.question)
-      expect(generateStatementQuestion(copy.lesson)).toContain('На какой отметке')
+      expect(generateStatementQuestion(copy.lesson)).toContain('На каком расстоянии от места старта пешеходы впервые встретятся?')
       expect(solve(copy.lesson).answer).toBe('8 км')
     }
     if (lesson.question.kind !== 'catch') throw new Error('Expected meeting')

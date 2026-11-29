@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { withAppLocale } from '../../i18n/locale'
 import { catalog } from '../catalog'
+import { documentForIndependentCopy } from '../builtinLocale'
+import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../../sharing/snapshot'
 import { mathTopicsFor } from '../catalogTopics'
 import { resolveStatement } from '../statementBindings'
 import { bankProblems, builtinDocument, taskbookMetadataFor } from '../taskbookMetadata'
@@ -65,6 +67,21 @@ describe('the editable models of official methodological examples', () => {
     expect(setting('fipi-mr2026-basic-20.1')).toBe('sea-air')
     expect(setting('reshu-profile-99604')).toBe('sea-air')
     expect(setting('reshu-basic-506731')).toBeUndefined()
+  })
+
+  it.each(['fipi-mr2026-basic-20.1', 'fipi-mr2026-basic-20.2'])('asks for the whole-trip average in %s, including in a shared copy', id => {
+    const doc = builtinDocument(catalog.find(lesson => lesson.id === id)!)
+    for (const [locale, question] of [
+      ['ru', 'Найдите среднюю скорость за весь путь. Ответ дайте в км/ч.'],
+      ['en', 'Find the average speed for the whole trip. Give your answer in km/h.'],
+    ] as const) withAppLocale(locale, () => {
+      const full = resolveStatement(doc).text
+      expect(full.endsWith(question)).toBe(true)
+      const copy = documentForIndependentCopy(doc)
+      const publicIllustrations = Object.fromEntries(copy.lesson.parameters.filter(p => !p.given).map(p => [p.id, p.value]))
+      const shared = openTaskCopy(decodeTaskSnapshot(createTaskSnapshot(copy, {publicIllustrations})))
+      expect(resolveStatement(shared).text).toBe(full)
+    })
   })
 
   it('only offers an exact model for a source that has an editable classroom lesson', () => {

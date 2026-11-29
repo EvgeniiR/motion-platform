@@ -334,7 +334,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99598",
-    "title": "Разность скоростей при обгоне на целый круг · № 99598",
+    "title": "Скорость второй машины при обгоне на круг · № 99598",
     "url": "https://math-ege.sdamgia.ru/problem?id=99598",
     "level": "Профильный",
     "family": "Движение вдогонку по кругу",
@@ -473,7 +473,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99601",
-    "title": "Расстояние между пристанями при рейсе со стоянкой · № 99601",
+    "title": "Какой путь пройдёт судно за рейс туда и обратно? · № 99601",
     "url": "https://math-ege.sdamgia.ru/problem?id=99601",
     "level": "Профильный",
     "family": "Рейс по реке со стоянкой",
@@ -663,7 +663,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99616",
-    "title": "Три маляра работают вместе. Известно время каждой пары · № 99616",
+    "title": "За сколько времени трое ребят покрасят забор вместе? · № 99616",
     "url": "https://math-ege.sdamgia.ru/problem?id=99616",
     "level": "Профильный",
     "family": "Совместная работа",
@@ -674,7 +674,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99617",
-    "title": "Время работы одного рабочего по времени совместной и отдельной работы · № 99617",
+    "title": "За сколько времени Даша прополет грядку сама? · № 99617",
     "url": "https://math-ege.sdamgia.ru/problem?id=99617",
     "level": "Профильный",
     "family": "Совместная работа",
@@ -737,7 +737,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-323852",
-    "title": "Трубы открывают попарно, а затем все вместе · № 323852",
+    "title": "Три насоса наполняют бассейн. Известно время каждой пары · № 323852",
     "url": "https://math-ege.sdamgia.ru/problem?id=323852",
     "level": "Профильный",
     "family": "Трубы и насосы по отдельности и вместе",
@@ -1261,7 +1261,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-506731",
-    "title": "Сколько точек доступны кузнечику за шесть прыжков? · № 506731",
+    "title": "В скольких точках может оказаться кузнечик за шесть прыжков? · № 506731",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=506731",
     "level": "Базовый",
     "family": "Движение по координатной прямой",
@@ -1270,7 +1270,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-514916",
-    "title": "Два исполнителя меняются заданиями · № 514916",
+    "title": "Сколько печений съел Медведь? · № 514916",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=514916",
     "level": "Базовый",
     "family": "Перераспределение работы",
