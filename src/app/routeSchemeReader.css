@@ -20,7 +20,8 @@
   transform:translateX(clamp(0px,calc(var(--rs-at) - 50%),calc(100cqi - 100%))); }
 .rs-span { margin-top:.2rem; font-size:1.05rem; line-height:1.25; }
 .rs-span svg { height:17px; stroke-width:1.7px; }
-.rs-cue.cp-replay { margin:0 .65rem .45rem; max-width:calc(100% - 1.3rem); font-size:.92rem; padding:.3rem .6rem; }
+.rs-cue.cp-replay { margin:0 .65rem .45rem; max-width:calc(100% - 1.3rem); font-size:1rem; padding:.35rem .6rem; flex-wrap:nowrap; text-align:start; }
+.rs-cue svg { flex:none; }
 .rs-steps { margin:1rem 0 0; padding-inline-start:1.65rem; }
 .rs-steps li { padding-inline-start:.25rem; }
 .rs-steps li+li { margin-top:.7rem; }

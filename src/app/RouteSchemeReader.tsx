@@ -110,7 +110,7 @@ function DiagramPanel({panel, x, secondActor, onSeekMoment}: {
       })}
     </div>
     {onSeekMoment && panel.moment && <button type="button" className="rs-cue cp-replay" onClick={() => onSeekMoment(panel.moment)}>
-      <Icon name="compass" size={16}/>{tr('Показать на сцене · {{0}} мин', 'Show in the scene · {{0}} min', exact(q(panel.moment.minutes)))}
+      <Icon name="compass" size={16}/><span>{tr('К началу этапа на сцене · {{0}} мин', 'Show scene at stage start · {{0}} min', exact(q(panel.moment.minutes)))}</span>
     </button>}
   </figure>
 }
