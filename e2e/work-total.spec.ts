@@ -72,6 +72,7 @@ test('explore the proved joint output without revealing the answer or the exampl
 
 test('the class can scrub beyond a proved work interval without extrapolating it', async ({page}) => {
   await start(page,true)
+  await expect(page.locator('.wb-disclosure strong')).toHaveText('Общий результат определён до 60 мин включительно')
   await button(page,'График').click()
   await page.getByRole('checkbox',{name:'Показать вычисленные значения'}).check()
   const graph = page.getByRole('slider',{name:'График движения'})

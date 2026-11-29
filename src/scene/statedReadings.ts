@@ -4,12 +4,14 @@ import { fillExperimentCapacity } from '../domain/fillExperiments'
 import { isLinearRoute, riverCurrent, type Lesson, type Observation, type Scalar, type WorkRun } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import type { Simulation } from '../domain/simulation'
-import { sceneUnits } from '../domain/units'
+import { displayUnit, sameGivenQuantity, sceneUnits } from '../domain/units'
 import { statedQuantity, statedStageEvents } from './statedEvents'
 import { isMeasuredTrain } from '../domain/train'
+import type { RelativeSource } from './relativeReadings'
 import type { SceneResolution } from '../solver/sceneInference'
 
-export function offersReadingChoice(lesson: Lesson, proof: SceneResolution) {
+export function offersReadingChoice(lesson: Lesson, proof: SceneResolution, relative?:RelativeSource) {
+  if (proof.kind === 'relative') return !!relative?.needsDisclosure || Object.keys(proof.inferred).length > 0
   return proof.kind === 'absolute' && (
     Object.keys(proof.inferred).length > 0 || !!lesson.workComparison ||
     lesson.scene.actors.some(actor => actor.stages.some(stage => stage.graph))
@@ -18,7 +20,7 @@ export function offersReadingChoice(lesson: Lesson, proof: SceneResolution) {
 
 // Keep authored expressions and observations separate from the numeric display lesson.
 // Simulation events select the active command; their computed times and values are not givens.
-export function statedReadings(lesson: Lesson, simulation: Simulation, run: WorkRun | undefined = lesson.workComparison?.questionRun, hasTrajectory = true) {
+export function statedReadings(lesson: Lesson, simulation: Simulation, run: WorkRun | undefined = lesson.workComparison?.questionRun, hasTrajectory = true, relative?:RelativeSource) {
   const {scene} = lesson
   const units = sceneUnits(scene)
   const quantity = (value: Scalar, unit: string) => resolveStatementQuantity(lesson, value, unit).text
@@ -62,7 +64,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
       }
     }
   }
-  const events = statedStageEvents(lesson,simulation,hasTrajectory)
+  const events = statedStageEvents(lesson,simulation,hasTrajectory && !relative)
   const byStage = new Map(events.map(event => [event.stageId,event]))
   const eventLabels = new Map<string,string>()
   const marks = scene.landmarks.flatMap(mark => {
@@ -100,8 +102,13 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
         if (event) add({kind:'distance',actorId:fact.actorId},value.toString(),event.time.toString())
       }
     }
+    if (relative && fact.kind === 'elapsed') {
+      const end = byStage.get(fact.toStageId)
+      if (end) eventLabels.set(end.id,'Конец измерения · ' + scene.actors.find(actor => actor.id === end.actorId)!.name)
+    }
     eventNotes.push(resolveStatementAtom(lesson,{kind:'eventFact',factId:fact.id}).text)
   }
+  const sourceQuantities = relative ? lesson.parameters.filter(p => p.given).map(p => p.label + ' · ' + quantity({param:p.id},p.unit)) : []
   const current = quantity(scene.current ?? '0', units.rate)
   const hasCurrent = scene.environment === 'river' && scene.actors.some(actor => known(riverCurrent(scene, actor), units.rate) !== '0')
   const actors = scene.actors.map(actor => {
@@ -130,12 +137,28 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     }
   })
   return {
-    events, points, marks, statedDistances, eventNotes, eventLabels, current, hasCurrent,
-    actor: (id: string, time: Rational) => actors.find(actor => actor.id === id)?.at(time),
+    events, points:relative?.points ?? points, marks:relative ? [] : marks, statedDistances:relative ? [] : statedDistances,
+    eventNotes:sourceQuantities.length ? [...sourceQuantities, ...eventNotes] : eventNotes, sourceQuantities,
+    openingClearance:relative?.openingClearance, eventLabels, current, hasCurrent,
+    actor: (id: string, time: Rational) => {
+      const absolute = actors.find(actor => actor.id === id)?.at(time)
+      if (!relative || !absolute) return absolute
+      const position = time.cmp(0) === 0 ? relative.initial.get(id) : undefined
+      const rate = relative.rate(id,time)
+      return {...absolute, position: position && position.toString()+' '+displayUnit(units.quantity),
+        commandedRate: (rate?.toString() ?? '?')+' '+displayUnit(units.rate),
+        rateFromGraph:false, waterRate:undefined, shoreRate:undefined}
+    },
     stock: (time: Rational) => pointValues.get(key({kind:'stock'}, time.toString())),
     mark: (id: string) => {
       const mark = scene.landmarks.find(m => m.id === id)
-      return mark && quantity(mark.at, units.quantity)
+      if (!mark) return
+      if (relative) {
+        const actor = scene.actors.find(actor => sameGivenQuantity(actor.initial,mark.at,lesson.parameters,units.quantity))
+        const coordinate = actor && relative.initial.get(actor.id)
+        return (coordinate?.toString() ?? '?') + ' ' + displayUnit(units.quantity)
+      }
+      return quantity(mark.at, units.quantity)
     },
     capacityGiven: (id: string) => {
       const actor = scene.actors.find(actor => actor.id === id)

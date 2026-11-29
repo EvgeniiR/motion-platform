@@ -290,3 +290,7 @@
 .mp-river-experiments { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .4rem; }
 .mp-river-experiments button[aria-pressed="true"] { background: var(--teal); color: var(--on-accent); font-weight: 700; }
 .mp-river-experiments span { margin-inline-start: .4rem; }
+
+.mp-source-quantities { padding: 5px 14px; font-size: .9rem; }
+.mp-source-quantities summary { cursor: pointer; padding-block: 6px; }
+.mp-source-quantities ul { margin-block: 4px 8px; padding-inline-start: 20px; }

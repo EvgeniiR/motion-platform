@@ -27,6 +27,7 @@ import { ClassroomProof } from './ClassroomProof'
 import { ReadingChoice } from './ReadingChoice'
 import { SceneBasis } from './SceneBasis'
 import { statedStageEvents } from '../scene/statedEvents'
+import { relativeSource } from '../scene/relativeReadings'
 import { offersReadingChoice, statedReadings, type StatedReadings } from '../scene/statedReadings'
 import { presentScene } from './scenePresentation'
 import { extendForProof, useProofPlayback } from './proofPlayback'
@@ -210,15 +211,16 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const canSeekProof = basis === 'absolute' || relative
   const inferred = disclosed && !selectedCase && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
     ? proof.inferred : undefined
-  const canChooseReadings = !selectedCase && !trial && (!!totalThrough || offersReadingChoice(lesson, proof))
+  const relativeData = useMemo(() => referenceActorId ? relativeSource(lesson,referenceActorId) : undefined, [lesson,referenceActorId])
+  const canChooseReadings = !selectedCase && !trial && (!!totalThrough || offersReadingChoice(lesson, proof, relativeData))
   const hasUnresolvedEvents = !shown && basis !== 'inconsistent' && !!lesson.eventFacts?.length
   const stated = useMemo(() => canChooseReadings || hasUnresolvedEvents
-    ? statedReadings(lesson, simulation, run, shown) : undefined,
-    [canChooseReadings, hasUnresolvedEvents, lesson, simulation, run, shown])
+    ? statedReadings(lesson, simulation, run, shown, relativeData) : undefined,
+    [canChooseReadings, hasUnresolvedEvents, lesson, simulation, run, shown, relativeData])
   const givens = measured && !hasUnresolvedEvents ? undefined : stated
   const readingSwitch = canChooseReadings && <ReadingChoice measured={measured}
     change={value => setReadingChoice({lesson, proofOpen, measured:value})}/>
-  const events = useMemo(() => relative ? [] : (totalThrough ? stated : givens)?.events ?? simulation.events, [relative, simulation, givens, totalThrough, stated])
+  const events = useMemo(() => relative ? stated?.events ?? [] : (totalThrough ? stated : givens)?.events ?? simulation.events, [relative, simulation, givens, totalThrough, stated])
   const [eventChoice, setEventChoice] = useState<{lesson:Lesson; enabled:boolean}>()
   const guidedStep = automatic.visible?.mode === 'proof' && automatic.visible.method === 'steps' && !automatic.visible.answerVisible
     ? automatic.visible.step : undefined
@@ -575,7 +577,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       </>}
       {toolPane && !expanded && <>{caseControls}{runSwitch}</>}
       {(pane === 'graph' || pane === 'table') && <div className="wb-view">
-        {!reviewing && readingSwitch}
+        {(!reviewing || relative) && readingSwitch}
         {trial && <p className="wb-reading-basis">Измерения при пробной подстановке</p>}
         {reference && <p className="wb-reading-basis">В системе отсчёта участника «{reference}»</p>}
         {totalThrough && <p className="wb-reading-basis">Данных достаточно для расчёта общей работы{totalThrough.cmp(simulation.duration) < 0
@@ -584,7 +586,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
           comparison={reviewing ? {snapshot:reviewing,stepNumber:reviewIndex + 1,basis,run,back:returnToObservation} : undefined}
           store={store} onSeek={seek} onStep={dir => timeline.current?.stepBy(dir)} onRecord={record} referenceActorId={referenceActorId} seedMeasurements={!trial}
           onPredict={!selectedCase && !reviewing && !run && !relative && !lesson.scene.repeatRoute ? openPrediction : undefined}
-          onEditGraph={!selectedCase && !isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
+          onEditGraph={!selectedCase && !relative && !isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
             seek(store.get().time)
             setGraphEditor(choice)
           } : undefined}

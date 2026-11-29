@@ -380,7 +380,7 @@ function GivenTable({points, series, frame, unit, onSeek, onSelect}:
   </table></ScrollableTable>
 }
 
-function compareObservation({snapshot, basis, run}:ObservationComparison, {lesson, simulation, referenceActorId, stated, totalThrough}:Props) {
+function compareObservation({snapshot, basis, run}:ObservationComparison, {lesson, simulation, referenceActorId, stated, totalThrough, showMeasurements}:Props) {
   const at = q(snapshot.time)
   const actor = lesson.scene.actors.find(actor => actor.id === snapshot.actorId)
   if (snapshot.actorId && !actor) return {reason:'Участника больше нет в сцене.'}
@@ -395,6 +395,8 @@ function compareObservation({snapshot, basis, run}:ObservationComparison, {lesso
   if (!availableMetrics(lesson,true).includes(metric) || metric === 'leftEnd' && !isMeasuredTrain(lesson.scene.environment, actor)) {
     return {reason:'Эта величина больше не измеряется для выбранного участника.'}
   }
+  if (basis === 'relative' && snapshot.basis === basis && showMeasurements === false)
+    return {reason:'Для сверки включите вычисленные значения.'}
   const provenTotal = metric === 'stock' && snapshot.basis === 'absolute' && totalThrough && at.cmp(totalThrough) <= 0
   if (basis === snapshot.basis || provenTotal) {
     const frame = simulation.stateAt(at)
@@ -430,7 +432,7 @@ function ComparisonView(props:Props & {comparison:ObservationComparison}) {
   const {comparison, lesson, frame, simulation, referenceActorId, stated, mode, totalThrough} = props
   const {snapshot, stepNumber, back} = comparison
   const outcome = useMemo(() => compareObservation(comparison,props),
-    [comparison,lesson,simulation,referenceActorId,stated,totalThrough])
+    [comparison,lesson,simulation,referenceActorId,stated,totalThrough,props.showMeasurements])
   const recordedUnit = displayUnit(snapshot.unit)
   const unit = metricUnit(snapshot.metric,lesson)
   const actor = lesson.scene.actors.find(actor => actor.id === snapshot.actorId)

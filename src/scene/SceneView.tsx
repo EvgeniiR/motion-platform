@@ -129,6 +129,9 @@ function SceneDisplay(props: SceneViewProps) {
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} proofMoment={cue} width={plateWidth} unit={unit} rateUnit={rateUnit}/>}
     {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current && !props.relative ? <WaterSpeeds key={lesson.id} alwaysOpen={props.alwaysShowWaterSpeeds} givens={props.givens} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
+    {props.relative && !!props.givens?.sourceQuantities.length && <details className="mp-source-quantities">
+      <summary>Величины из условия</summary><ul>{props.givens.sourceQuantities.map((text,i) => <li key={i}>{text}</li>)}</ul>
+    </details>}
     {frame.tankFlow && !lesson.scene.independentStocks && !props.givens && <TankBalance flow={frame.tankFlow} unit={rateUnit}/>}
   </div>;
 }

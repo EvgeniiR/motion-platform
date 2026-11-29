@@ -214,7 +214,8 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     return {x,marks,horizon,lanes,floor,axis,actors,bridge,left,right,rowHeight,markTop,scale:span.div(width-margin*2-12),ticks};
   }, [lesson,authoredLesson,givens,simulation,width,schematic,unit,editing,labelScale,glyphWidth,markHeight]);
   const {x,marks,horizon,lanes,floor,axis,actors,ticks} = layout;
-  const clearance = !givens && !editing ? vesselClearance(lesson, frame) : undefined;
+  const hullGap = !editing && (!givens || frame.time.cmp(0) === 0 && givens.openingClearance) ? vesselClearance(lesson, frame) : undefined;
+  const clearance = !givens || hullGap && givens.openingClearance?.cmp(hullGap.distance) === 0 ? hullGap : undefined;
   const gap = (!givens && !playing && !editing ? proofGap(frame,proofMoment) : undefined) ?? clearance;
   const bracketY = axis + 33*labelScale;
   const height = axis + (gap ? 61 : 34)*labelScale;
