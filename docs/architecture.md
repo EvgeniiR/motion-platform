@@ -238,7 +238,7 @@ Validation checks the projected stage command, consecutive times and absolute jo
 `graphAnchorReadings` projects the first ordinate of each graphical run into an equation for
 the solver. An incoming value already fixed by other givens must agree. An unknown incoming
 value can be inferred by the existing affine observation solver. For cumulative path, one
-unknown signed displacement permits two candidates. `src/solver/graphPath.ts` derives both
+unknown signed displacement permits two candidates. `src/solver/pathReadings.ts` derives both
 signs and the solver checks the full case, including parameter domains, facts and stage
 reachability. Free or unsupported trajectories keep the scene's existing solvability status.
 Illustration diagnostics identify a private trial whose incoming position or path misses a
@@ -451,6 +451,13 @@ the exact linear-segment intersection. Dense ranges show a labeled stride betwee
 The table and paused cursor also show the corresponding wrapped coordinate when it differs.
 Teachers can enter, edit and remove stated coordinates, train left endpoints,
 distances or stock values through `src/observations/ObservationEditor.tsx`.
+For an odometer reading or a cumulative-path graph vertex, one uniform leg with an
+unknown affine displacement can be traversed in either direction. The solver subtracts
+the path on the other known legs from the measured total. A positive remainder gives two
+signed displacements, and a zero remainder gives one. It checks every resulting parameter
+value against the original readings, relations, domains and stage events. River paths use
+velocity relative to the bank. The stored illustration does not select the sign.
+
 `src/observations/equations.ts` feeds supported givens into the solver's affine equations.
 
 The normal graph and table open `src/graphAuthoring/GraphStageEditor.tsx` for the selected
