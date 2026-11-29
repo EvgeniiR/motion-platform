@@ -17,6 +17,19 @@ function hasEquality(problem:Problem, a:Scalar, b:Scalar) {
   return problem.relations?.some(r => (sameScalar(a,r.left) && sameScalar(b,r.right)) || (sameScalar(a,r.right) && sameScalar(b,r.left)))
 }
 
+// Match the stated fractional-lap bound independently of a particular set of
+// numbers. A coincidentally short distance is insufficient for this argument.
+function statesLeadBelowOneLap(problem:Problem, lead:Scalar) {
+  return problem.parameters.some(p => {
+    if (p.unit !== '1' || p.domain?.max === undefined) return false
+    const upper = q(p.domain.max).cmp(1)
+    if (upper > 0 || (upper === 0 && !p.domain.maxExclusive)) return false
+    const fraction:Scalar = {param:p.id}
+    return hasEquality(problem,expr('mul',fraction,problem.scene.extent),lead) ||
+      hasEquality(problem,expr('mul',problem.scene.extent,fraction),lead)
+  })
+}
+
 type Solved = Extract<Solution,{status:'solved'}>
 
 /** The initial advantage equals both the early starter's distance before the
@@ -35,7 +48,7 @@ function observedPasses(problem:Problem, result:Solved, late:Actor, early:Actor)
   for (const r of problem.relations ?? []) {
     for (const [headStart,catchUp] of [[r.left,r.right],[r.right,r.left]]) {
       const delayTerm = otherFactor(headStart, a.rate), timeTerm = otherFactor(catchUp, advantage)
-      if (!delayTerm || !sameScalar(delayTerm,b.start.minutes) || !timeTerm) continue
+      if (!delayTerm || !sameScalar(delayTerm,b.start.minutes) || !timeTerm || !statesLeadBelowOneLap(problem,catchUp)) continue
       const first = read(timeTerm,'min').exact(), lead = gain.mul(first)
       if (lead.cmp(0) <= 0 || lead.cmp(lap) >= 0) continue
       const slower = lead.div(delay), faster = slower.add(gain)
@@ -45,8 +58,8 @@ function observedPasses(problem:Problem, result:Solved, late:Actor, early:Actor)
           'Between consecutive overtakes the second participant gains exactly one lap on the first. The speed difference is {{0}} = {{1}} {{2}}.',
           divisionText(lap,interval), format(gain), rateUnit)},
         {title:tr('Фора к старту второго участника', 'Lead at the second start'),
-          body:tr('До первого обгона второй участник отыграл всю фору за {{0}} мин. Значит, первый успел пройти {{1}} × {{0}} = {{2}} {{3}} до старта второго.',
-            'The second participant closes the entire head start in {{0}} min. The first participant therefore covered {{1}} × {{0}} = {{2}} {{3}} before the second started.',
+          body:tr('К старту второго участника первый ещё не прошёл целый круг. Поэтому весь пройденный им путь равен отрыву, который второй отыграл за {{0}} мин до первого обгона. Этот путь равен {{1}} × {{0}} = {{2}} {{3}}.',
+            'When the second participant started, the first had yet to complete a lap. The entire distance the first had covered was therefore the lead that the second closed in {{0}} min before the first pass. That distance was {{1}} × {{0}} = {{2}} {{3}}.',
             format(first),format(gain),format(lead),unitName(scene.unit)),moment:{minutes:delay.add(first).toString(),caption:tr('Первый обгон','First overtake')}},
         {title:tr('Скорости участников', 'The two speeds'),
           body:tr('Первый участник прошёл это расстояние за {{0}} мин. Его скорость равна {{1}} = {{2}} {{3}}. Скорость второго равна {{2}} + {{4}} = {{5}} {{3}}.',

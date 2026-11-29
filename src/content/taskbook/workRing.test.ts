@@ -49,7 +49,14 @@ describe('editable work and circular taskbook scenes', () => {
       lapLength:480, delayMinutes:4, firstOvertakeMinutes:4, nextOvertakeMinutes:6,
     }, {value:'160',unit:'m/min'}))
     lesson.parameters.find(p => p.id === 'secondSpeed')!.value = '400'
-    expect(solve(lesson).answer).toBe('160 м/мин')
+    const original = solve(lesson)
+    expect(original.answer).toBe('160 м/мин')
+    expect(original.steps[1].body).toContain('первый ещё не прошёл целый круг')
+    const edited = structuredClone(lesson)
+    delete edited.parameters.find(p => p.id === 'leadFraction')!.domain
+    const withoutBound = solve(edited)
+    expect(withoutBound.answerKey).toBe('160')
+    expect(withoutBound.steps.map(s => s.body).join(' ')).not.toContain('ещё не прошёл целый круг')
     lesson.parameters.find(p => p.id === 'firstOvertakeMinutes')!.value = '2'
     expect(solve(lesson).answer).toBe('120 м/мин')
     const view = resolveScene(lesson)
