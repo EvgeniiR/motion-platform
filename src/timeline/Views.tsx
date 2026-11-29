@@ -502,7 +502,6 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
     if (!onPredict || !selected || metric === 'rate') return
     onPredict({
       quantity: metric === 'stock' ? {kind:'stock'} : {kind:metric,actorId:selected.id},
-      name: metric === 'stock' ? metricLabel(metric, lesson, false) : selected.label,
       yAxis:{label:metricLabel(metric, lesson, false), unit},
       duration:lesson.scene.duration,
       statedValues:points.filter(point => point.seriesId === selected.id).map(point => point.value.toString()),

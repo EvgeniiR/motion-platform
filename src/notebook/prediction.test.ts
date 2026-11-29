@@ -3,16 +3,20 @@ import { catalog } from '../content/catalog'
 import { decodeLessonFile, encodeLessonFile } from '../library/lessonFile'
 import { decodeLessonDocument, serializeLessonDocument, type LessonDocument } from '../library/storage'
 import { createTaskSnapshot, decodeTaskSnapshot } from '../sharing/snapshot'
-import { newPrediction } from './prediction'
+import { newPrediction, predictionHeading } from './prediction'
 
 it('retains prediction data in private lesson documents and omits only private predictions from public copies', async () => {
   const lesson = catalog[0]
   const prediction = newPrediction({
-    quantity:{kind:'distance',actorId:lesson.scene.actors[0].id}, name:'Ученик',
+    quantity:{kind:'distance',actorId:lesson.scene.actors[0].id},
     yAxis:{label:'Путь',unit:'км'}, duration:'60', statedValues:[],
   })
   prediction.text = 'Личная гипотеза'
   prediction.graph.points.push({id:'point-1',x:'20',y:'6'})
+  prediction.graph.caption = 'Вариант ученика'
+  expect(predictionHeading(prediction.graph,lesson)).toEqual({
+    label:'Прогноз пути · '+lesson.scene.actors[0].name, caption:'Вариант ученика',
+  })
   const privateDocument: LessonDocument = {version:2,lesson,notes:[{id:'old',text:'Обычная запись'},prediction]}
   const serialized = serializeLessonDocument(privateDocument)
   expect(serialized.version).toBe(10)

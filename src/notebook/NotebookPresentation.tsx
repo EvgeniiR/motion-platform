@@ -3,6 +3,7 @@ import { ScrollableTable } from '../app/ScrollableTable';
 import { workRunLabel } from '../content/workComparisonText';
 import type { Lesson, WorkRun } from '../domain/model';
 import GraphPlot from './GraphPlot';
+import { predictionHeading } from './prediction';
 import { ComparePredictionButton, PredictionComparisonStatus, type PredictionComparison } from './PredictionComparison';
 import type { NotebookStep, NotebookTable } from './model';
 
@@ -46,6 +47,7 @@ function ReadingStep({ step, number, lesson, onSeek, onOpenObservation, comparis
   comparisonFor?: (step:Extract<NotebookStep,{kind:'graph'}>) => PredictionComparison | undefined;
 }) {
   const comparison = step.kind === 'graph' ? comparisonFor?.(step) : undefined;
+  const heading = step.kind === 'graph' ? predictionHeading(step.graph, lesson) : undefined;
   return <li className="notebook-reading-step" data-note-id={step.id}>
     <h3 className="notebook-visually-hidden">Шаг {number}</h3>
     <span className="notebook-reading-number" aria-hidden="true">{number}</span>
@@ -54,8 +56,11 @@ function ReadingStep({ step, number, lesson, onSeek, onOpenObservation, comparis
       {step.kind === 'formula' && step.formula.trim() && <div className="notebook-formula">{formulaPreview(step.formula)}</div>}
       {step.kind === 'table' && <ReadingTable table={step.table} />}
       {step.kind === 'graph' && <figure className="notebook-reading-graph">
-        {step.graph.caption && <figcaption>{step.graph.caption}</figcaption>}
-        <GraphPlot graph={step.graph} comparison={comparison?.points}/>
+        {heading ? <figcaption className="notebook-prediction-caption">
+          {heading.label}
+          {heading.caption && <span className="notebook-authored-caption">{heading.caption}</span>}
+        </figcaption> : step.graph.caption && <figcaption>{step.graph.caption}</figcaption>}
+        <GraphPlot graph={step.graph} label={heading?.label} comparison={comparison?.points}/>
         {comparison && <div className="notebook-actions notebook-presentation-compare">
           <ComparePredictionButton graph={step.graph} comparison={comparison}/>
         </div>}

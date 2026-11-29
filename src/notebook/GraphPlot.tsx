@@ -75,8 +75,9 @@ interface Gesture {
   existing: boolean;
 }
 
-export default function GraphPlot({graph, onDraw, onPick, selected, comparison}: {
+export default function GraphPlot({graph, label, onDraw, onPick, selected, comparison}: {
   graph: NotebookGraph;
+  label?: string;
   onDraw?: (point:GraphPoint) => void;
   onPick?: (id:string) => void;
   selected?: string;
@@ -208,7 +209,7 @@ export default function GraphPlot({graph, onDraw, onPick, selected, comparison}:
         className={onDraw ? 'notebook-draw-plot' : undefined} onPointerDown={startDraw} onPointerMove={moveDraw}
         onPointerUp={event => finishDraw(event,true)} onPointerCancel={event => finishDraw(event,false)}
         onLostPointerCapture={event => finishDraw(event,false)}>
-        <title id={labelId}>{graph.caption || 'График по точкам'}</title>
+        <title id={labelId}>{label ?? (graph.caption || 'График по точкам')}</title>
         <desc>{`${xLabel}. ${yLabel}. ${readings(complete)}${comparison ? '. Модель по условию: ' + readings(comparison) : ''}`}</desc>
         <rect className="notebook-plot-paper" x={left} y={top} width={right - left} height={plotHeight} />
         {xDomain.ticks.map((tick, index) => (
