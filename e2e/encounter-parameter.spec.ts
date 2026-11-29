@@ -2,11 +2,11 @@ import { expect, test } from '@playwright/test'
 
 for (const lang of ['ru','en']) {
   const ru = lang === 'ru'
-  for (const [lesson, end, title] of [
-    ['ege-road-delayed-catch-01','30',ru ? 'Читаем промежуток на оси времени' : 'Read the interval on the time axis'],
-    ['ege-road-opposite-delay-02','45',ru ? 'Читаем скорость по наклону' : 'Read the speed from the slope'],
-    ['fipi-mr2026-basic-20.3','120',ru ? 'Читаем скорость по наклону' : 'Read the speed from the slope'],
-    ['fipi-mr2026-basic-20.4','300',ru ? 'Читаем координату встречи' : 'Read the meeting position'],
+  for (const [lesson, end, position, title] of [
+    ['ege-road-delayed-catch-01','30','6',ru ? 'Читаем промежуток на оси времени' : 'Read the interval on the time axis'],
+    ['ege-road-opposite-delay-02','45','18',ru ? 'Читаем скорость по наклону' : 'Read the speed from the slope'],
+    ['fipi-mr2026-basic-20.3','120','150',ru ? 'Читаем скорость по наклону' : 'Read the speed from the slope'],
+    ['fipi-mr2026-basic-20.4','300','250',ru ? 'Читаем координату встречи' : 'Read the meeting position'],
   ]) {
     test(lesson + ' reads the requested graph quantity in ' + lang, async ({page}) => {
       await page.setViewportSize(ru ? {width:1366,height:800} : {width:390,height:844})
@@ -43,7 +43,6 @@ for (const lang of ['ru','en']) {
       await expect(page.getByRole('slider',{name:ru ? 'Шкала времени' : 'Timeline',exact:true})).toHaveAttribute('aria-valuetext',end + (ru ? ' мин' : ' min'))
       const scene = page.getByTestId('scene-view')
       const fipi = lesson.startsWith('fipi-')
-      const position = fipi ? '250' : lesson.endsWith('-01') ? '6' : '18'
       for (const actor of fipi ? ['a-car','b-car'] : ['first','second'])
         await expect(scene.locator('[data-actor-id="' + actor + '"]').first()).toHaveAttribute('data-position',position)
       await expect(scene.locator('[data-proof-landmark="' + (fipi ? 'meet' : 'meeting-point') + '"]')).toBeVisible()

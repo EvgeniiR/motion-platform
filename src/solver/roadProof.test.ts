@@ -101,5 +101,10 @@ describe('road proofs from the disclosed journey',() => {
     if (average?.kind !== 'route') throw new Error('Expected the route graph')
     expect(average.construction?.join(' ')).toContain('0 + 0,6 × 20 = 12 км')
     expect(average.construction?.at(-1)).toContain('93 ÷ (5/3) = 55,8 км/ч')
+    const legs = solve(copy('ege-road-average-distance-01')).evidence
+    if (legs?.kind !== 'route') throw new Error('Expected the route table')
+    expect(legs.construction?.[0]).toContain('16 ÷ 24 × 60 = 40 мин')
+    expect(legs.construction?.[1]).toContain('16 + 16 = 32 км')
+    expect(legs.construction?.join(' ')).not.toContain('0,4 × 40')
   })
 })

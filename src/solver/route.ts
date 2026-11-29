@@ -81,6 +81,20 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
     const next = motion.actor.stages[motion.next]
     const event = next && proof.starts.get(next.id)
     const timedByTravel = average && event?.reason && event.time.cmp(end) === 0 && (next.start.kind === 'reaches' || next.start.kind === 'distance')
+    // A traveller reaching their own landmark gives both the distance of this leg and its duration.
+    // Clipped intervals and events triggered by somebody else still need the displacement calculation below.
+    const fullLeg = timedByTravel && 'actorId' in next.start && next.start.actorId === motion.actor.id && start.cmp(interval.start) === 0
+    if (fullLeg) {
+      const calculation = divisionText(increment,speed.abs())+(proof.period.cmp(1) === 0 ? '' : ' × 60')
+      let body = tr('На участок длиной {{0}} {{1}} при скорости {{2}} {{3}} ушло {{4}} = {{5}} мин.',
+        'At {{2}} {{3}}, the {{0}} {{1}} leg takes {{4}} = {{5}} min.',format(increment),unit,format(speed.abs()),unitName(sceneUnits(problem.scene).rate),calculation,format(elapsed))
+      if (start.cmp(0) !== 0) body += tr(' От начала отсчёта прошло {{0}} + {{1}} = {{2}} мин.', ' The time from the start is {{0}} + {{1}} = {{2}} min.',format(start),format(elapsed),format(end))
+      if (previous.cmp(0) !== 0) body += tr(' Всего пройдено {{0}} + {{1}} = {{2}} {{3}}.', ' The total distance is {{0}} + {{1}} = {{2}} {{3}}.',format(previous),format(increment),format(total),unit)
+      steps.push({...event.reason!,body})
+      figure.construction?.push(body)
+      append(figure.rows,end,total,endMoment.caption)
+      continue
+    }
     if (timedByTravel) steps.push(event.reason!)
     if (figure.construction) {
       const perMinute = speed.abs().div(proof.period)
@@ -91,10 +105,7 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
           'The {{0}}–{{1}} min leg starts at {{2}} {{3}} of distance travelled.{{4}} Over {{5}} min the distance rises to {{2}} + {{6}} × {{5}} = {{7}} {{3}}.',format(start),format(end),format(previous),unit,conversion,format(elapsed),format(perMinute),format(total))
       figure.construction.push((timedByTravel ? event.reason!.body+' ' : '')+segment)
     }
-    // The preceding arrival calculation already gives this entire leg's distance and time.
-    // A partial observation window or a different actor's trigger still needs a distance calculation.
-    const fullLeg = timedByTravel && 'actorId' in next.start && next.start.actorId === motion.actor.id && start.cmp(interval.start) === 0
-    if (!fullLeg) steps.push({title:stageTitle(start, end), moment:endMoment, body:speed.cmp(0) === 0
+    steps.push({title:stageTitle(start, end), moment:endMoment, body:speed.cmp(0) === 0
       ? tr('Участник стоит. Пройденный путь остаётся равным {{0}} {{1}}.',
         'The participant is stationary. The distance travelled remains {{0}} {{1}}.',
         format(total), unit)
@@ -105,7 +116,6 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
         + (previous.cmp(0) === 0 ? '' : tr(' Всего пройдено {{0}} + {{1}} = {{2}} {{3}}.',
           ' The total distance is {{0}} + {{1}} = {{2}} {{3}}.',
           format(previous), format(increment), format(total), unit))})
-    if (fullLeg && previous.cmp(0) !== 0) steps.at(-1)!.body += tr(' Всего пройдено {{0}} + {{1}} = {{2}} {{3}}.', 'The total distance is {{0}} + {{1}} = {{2}} {{3}}.',format(previous),format(increment),format(total),unit)
     append(figure.rows, end, total, endMoment.caption)
     if (end.cmp(time) === 0) break
   }

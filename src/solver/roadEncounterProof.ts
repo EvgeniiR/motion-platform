@@ -4,7 +4,7 @@ import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { encounterParameterEvidence } from './encounterParameter'
 import { format as f, type Problem, type Solution, type Step, unitName } from './facts'
-import { divisionText, expressionText } from './notation'
+import { divisionText } from './notation'
 
 /** The graph and the arithmetic use the same independent reconstruction of the encounter. */
 export function roadEncounterProof(problem: Problem, result: Solution): Step[] | undefined {
@@ -37,14 +37,9 @@ export function roadEncounterProof(problem: Problem, result: Solution): Step[] |
         'The later starter travelled for {{0}} before the meeting. The earlier starter travelled for another {{1}}, giving {{2}} + {{3}} = {{4}}.',
         duration(times[late]), inMinutes(delay), f(times[late]), f(delay), duration(times[early])))
     }
-    const mark = problem.scene.actors[asked].stages[1]?.start
-    const at = mark?.kind === 'reaches' && problem.scene.landmarks.find(m => m.id === mark.markId)?.at
-    // A marked coordinate can state the distance directly, for example the total route minus the approach from its far end.
-    if (at && typeof at === 'object' && 'op' in at && at.op === 'sub' && origins[asked].cmp(0) === 0 &&
-        point.cmp(0) > 0 && v[asked].cmp(0) > 0 && delay.cmp(0) === 0 &&
-        [at.left,at.right].every(s => typeof s === 'object' && 'param' in s && problem.parameters.some(p => p.id === s.param && p.value && p.unit === problem.scene.unit))) {
-      step(tr('Расстояние до места встречи','Distance to the meeting'), tr('Из длины всей дороги вычитаем расстояние от другого конца до места встречи: {{0}} = {{1}} {{2}}.',
-        'Subtract the distance from the far end to the meeting point from the full route length: {{0}} = {{1}} {{2}}.', expressionText(at,problem),f(distance),unit))
+    if (encounter.givenMeetingPosition && origins[asked].cmp(0) === 0 && point.cmp(0)>0 && v[asked].cmp(0)>0 && delay.cmp(0) === 0) {
+      step(tr('Расстояние до места встречи','Distance to the meeting'), tr('От места старта до встречи пройдено {{0}}.',
+        'The distance from the starting point to the meeting is {{0}}.',encounter.givenMeetingPosition))
     } else {
       if (initialGap.cmp(0) !== 0 && (!opposite || distance.add(givenDistance).cmp(initialGap) !== 0)) return
       const calc = f(v[given].abs()) + ' × ' + f(times[given].div(period)) + ' = ' + f(givenDistance) + ' ' + unit

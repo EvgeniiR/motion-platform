@@ -74,7 +74,7 @@ function routeReading(quantity: RouteEvidence['quantity']) {
     landmarkOffset:tr('Вычитаем координату отметки из координаты участника. Ноль означает, что участник находится у отметки.', 'Subtract the landmark position from the participant’s position. Zero means the participant is at the landmark.'),
     averageSpeed:tr('Делим пройденный за промежуток путь на его длительность. Время остановок входит в эту длительность.', 'Divide the distance traveled during the interval by its duration, including any stops.'),
     path:tr('Складываем длины участков пути. При развороте пройденный путь продолжает расти, во время остановки остаётся прежним.', 'Add the distances traveled on each segment. The total keeps growing after a turn and stays constant during a stop.'),
-    separation:tr('Берём модуль разности координат. В момент встречи оно равно нулю.', 'Take the absolute difference of the two positions. Their separation is zero when they meet.'),
+    separation:tr('Расстояние между участниками равно модулю разности их координат.', 'Take the absolute difference of the two positions. Their separation is zero when they meet.'),
   }[quantity]
 }
 
