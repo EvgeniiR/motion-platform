@@ -118,7 +118,7 @@ describe('viewer wording for built-in documents', () => {
     expect(detached.lesson.scene.actors.map(a => a.trialId)).toEqual(['Day one (3)', 'План', 'Day one', 'Day one (2)'])
     expect(doc.lesson.scene.actors.map(a => displayTrialName(doc.lesson, a))).toEqual(
       detached.lesson.scene.actors.map(a => a.trialId))
-    added.trialId = dayOne.trialId
+    added.trialId = dayOne.trialId!
     expect(documentForIndependentCopy(doc).lesson.scene.actors.map(a => a.trialId)).toEqual([
       'Первый день', 'План', 'Первый день', 'Day one (2)',
     ])
