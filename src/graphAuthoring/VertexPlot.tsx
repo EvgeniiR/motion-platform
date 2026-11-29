@@ -3,13 +3,13 @@ import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import type { GraphVertex } from '../domain/graphMotion'
 import { q } from '../domain/rational'
 import { dragIncrement, dragPosition } from '../scene/landmarkEditing'
-import { coordinate, graphAxes, GraphGrid, usePlotWidth, type Axes } from './GraphPaper'
+import { coordinate, graphAxes, GraphGrid, usePlotSize, type Axes } from './GraphPaper'
 
 export function VertexPlot({vertices, selected, quantity, unit, lockStartValue, lockEndValue, select, change, focusRow}: {
   vertices: readonly GraphVertex[]; selected:number; quantity:'position'|'distance'; unit:string; lockStartValue:boolean; lockEndValue:boolean
   select:(index:number) => void; change:(index:number, edit:Partial<GraphVertex>) => void; focusRow:(index:number) => void
 }) {
-  const {wrapper,width} = usePlotWidth()
+  const {wrapper,width} = usePlotSize()
   const labelScale = useDisplayLabelScale()
   const diagram = useId()
   const gesture = useRef<{pointer:number, index:number, x:number, y:number, start:GraphVertex, axes:Axes, moved:boolean} | undefined>(undefined)

@@ -6,7 +6,8 @@ import { PrintLessonButton } from '../printing/PrintLessonButton'
 import { Icon } from './ui'
 import './statementAuthoring.css'
 
-export function Statement({doc, edit, variants}: {
+export function Statement({doc, edit, variants, projectGraph}: {
+  projectGraph?: (source:HTMLButtonElement) => void
   doc: LessonDocument; edit: () => void; variants?: MouseEventHandler<HTMLButtonElement>
 }) {
   const result = resolveStatement(doc)
@@ -44,6 +45,9 @@ export function Statement({doc, edit, variants}: {
           title={part.status === 'missing' ? 'Источник отсутствует' : part.status === 'unknown' ? 'Значение не задано в условии' : 'Связано с настройками сцены'}>{part.text}</span>
       })}</p> : paragraphs.map((p,i) => <p key={i}>{p}</p>)}
       <GivenMotionFigures lesson={doc.lesson}/>
+      {projectGraph && <button type="button" className="wb-secondary" onClick={event => projectGraph(event.currentTarget)}>
+        <Icon name="expand"/>Развернуть график
+      </button>}
       {question && <div className="wb-question"><strong>Вопрос</strong><p>{question}</p></div>}
     </div>
     {variants && <button type="button" className="wb-secondary wb-statement-variants" aria-haspopup="dialog" onClick={variants}>

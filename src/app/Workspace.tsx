@@ -1,7 +1,11 @@
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEventHandler } from 'react'
+import { Fragment, memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEventHandler } from 'react'
 import { isAccumulation, isCyclic, type Lesson, type Observation, type WorkRun } from '../domain/model'
 import { workRunChoices, workRunLabel } from '../content/workComparisonText'
 import { Statement } from './Statement'
+import { GivenMotionFigures, hasGivenMotionGraph } from '../graphAuthoring/GivenMotionFigures'
+import type { Axes } from '../graphAuthoring/GraphPaper'
+import { generateStatementQuestion } from '../content/statement'
+import { resolveStatement } from '../content/statementBindings'
 import { isMeasuredTrain } from '../domain/train'
 import { displayUnit } from '../domain/units'
 import { q, type Rational } from '../domain/rational'
@@ -43,19 +47,29 @@ function frameStore(simulation: Simulation) {
 }
 type Store = ReturnType<typeof frameStore>
 
-const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, onSelectActor, landmarkEdit, relative, departures, proofMoment, speedExercise}: {
-  lesson: Lesson; simulation: Simulation; store: Store; schematic: boolean; onSelectActor: (id: string) => void
+const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, projected, onSelectActor, landmarkEdit, relative, departures, proofMoment, speedExercise}: {
+  lesson: Lesson; simulation: Simulation; store: Store; schematic: boolean; projected: boolean; onSelectActor: (id: string) => void
   speedExercise?: ReturnType<typeof graphSpeedMask>
   relative: boolean; departures?: ComponentProps<typeof SceneView>['departures']; proofMoment?: ProofMoment; landmarkEdit?: ComponentProps<typeof SceneView>['landmarkEdit']
 }) {
   const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
   const hiddenRateActor = speedExercise?.(frame.time)
-  return <SceneView departures={departures} hiddenRateActor={hiddenRateActor} lesson={lesson} simulation={simulation} frame={frame} playing={frame.playing} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
+  return <SceneView projected={projected} departures={departures} hiddenRateActor={hiddenRateActor} lesson={lesson} simulation={simulation} frame={frame} playing={frame.playing} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
 })
 
 function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}) {
   const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
   return <Views {...props} frame={frame} playing={frame.playing}/>
+}
+
+function ProjectedGraphCursor({store, axis, proofMoment}: {store:Store; axis:Axes; proofMoment?: ProofMoment}) {
+  const {time} = useSyncExternalStore(store.subscribe, store.get, store.get)
+  if (time.cmp(axis.time.min) < 0 || time.cmp(axis.time.max) > 0) return null
+  const x = axis.x(time)
+  return <g data-proof-time={proofMoment && time.cmp(proofMoment.minutes) === 0 ? proofMoment.minutes : undefined}>
+    <line className="wb-graph-cursor" x1={x} x2={x} y1={axis.top} y2={axis.bottom}/>
+    <path d={`M${x-6} ${axis.top-8}h12l-6 8Z`} fill="var(--terra)"/>
+  </g>
 }
 
 export function Workspace({doc, paused, editActor, editStatement, openVariants, editValues, editSource, changeNotes, changeObservations, changeLesson, notify}: {
@@ -66,21 +80,26 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   changeNotes: (value:NotebookStep[]) => void; changeObservations: (value:Observation[]) => void; notify: (message:string) => void
 }) {
   const { lesson } = doc
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 600px)').matches)
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 600px)')
-    const update = () => setNarrow(media.matches)
+  const [transportLayout, setTransportLayout] = useState<'phone'|'shortDesktop'|'regular'>('regular')
+  useLayoutEffect(() => {
+    const phone = window.matchMedia('(max-width:600px)')
+    const desktop = window.matchMedia('(min-width:1101px) and (max-height:820px)')
+    const update = () => setTransportLayout(phone.matches ? 'phone' : desktop.matches ? 'shortDesktop' : 'regular')
     update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
+    for (const match of [phone,desktop]) match.addEventListener('change', update)
+    return () => { for (const match of [phone,desktop]) match.removeEventListener('change', update) }
   }, [])
   const [pane, setPane] = useState<Pane>('statement')
   const [graphEditor,setGraphEditor] = useState<GraphChoice>()
-  const [schematic, setSchematic] = useState(false)
+  const [stageView, setStageView] = useState<'illustration'|'schematic'|'graph'>('illustration')
+  const hasGraph = hasGivenMotionGraph(lesson)
+  const graphOnStage = hasGraph && stageView === 'graph'
+  const preProjectionView = useRef<typeof stageView>(undefined)
+  const preProofView = useRef<typeof stageView>(undefined)
   const [expanded,setExpanded] = useState(false)
   const stageRef = useRef<HTMLElement>(null)
   const inspector = useRef<HTMLElement>(null)
-  const sceneShortcut = useRef<HTMLButtonElement>(null)
+  const sceneShortcut = useRef<HTMLButtonElement | null>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
   const returnScroll = useRef<number | undefined>(undefined)
   const previousPane = useRef(pane)
@@ -90,6 +109,10 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         expandButton.current?.focus({preventScroll:true})
         window.scrollTo(0, 0)
       } else {
+        if (preProjectionView.current) {
+          setStageView(preProjectionView.current)
+          preProjectionView.current = undefined
+        }
         sceneShortcut.current?.focus({preventScroll:true})
         window.scrollTo(0, returnScroll.current)
         returnScroll.current = undefined
@@ -142,6 +165,18 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const reading = automatic.visible?.mode === 'proof' ? automatic.visible : undefined
   const origin = useRef<Pane>('statement')
   const workspace = useRef<HTMLDivElement>(null)
+  const autoMoment = reading?.method === 'steps' ? reading.result.steps[reading.step] : undefined
+  const scrollToMoment = useRef(false)
+  const followStep = useEffectEvent((moment?:ProofMoment) => {
+    if (moment && (canSeekProof || moment.workRun)) {
+      scrollToMoment.current = false
+      if (moment.workRun && questionRun) setRunChoice({question:questionRun, selected:moment.workRun})
+      playback.replay(moment)
+    } else playback.reset()
+  })
+  useLayoutEffect(() => {
+    if (autoMoment) followStep(autoMoment.moment)
+  }, [autoMoment])
   function returnToProof() {
     analysisHeading.current?.focus({preventScroll:true})
     workspace.current?.scrollIntoView({block:'start'})
@@ -149,18 +184,26 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   function openAnalysis(method?: 'steps'|'whole') {
     origin.current = pane
     setExpanded(false)
+    if (hasGraph) {
+      preProofView.current = stageView
+      setStageView('graph')
+    }
     setEditingLesson(undefined)
     timeline.current?.seek(store.get().time)
     automatic.reveal(true, method)
     requestAnimationFrame(returnToProof)
   }
   function leaveProof(notes = false) {
+    if (preProofView.current) {
+      setStageView(preProofView.current)
+      preProofView.current = undefined
+    }
     if (notes) automatic.leaveForNotes()
     else automatic.hide()
     const destination = notes ? 'notes' : origin.current
     setPane(destination)
     requestAnimationFrame(() => {
-      const selector = notes ? '.notebook-heading button' : destination === 'notes' ? '[data-notebook-proof]' : '[data-open-proof]'
+      const selector = notes ? (workspace.current?.querySelector('[data-note-entry]') ? '[data-note-entry]' : '.notebook-heading button') : destination === 'notes' ? '[data-notebook-proof]' : '[data-open-proof]'
       const controls = workspace.current?.querySelectorAll<HTMLButtonElement>(selector)
       const target = controls && Array.from(controls).find(button => button.getClientRects().length)
       target?.focus()
@@ -213,7 +256,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       timeline.current?.seek(target.minutes)
       const stage = stageRef.current
       const bounds = stage?.getBoundingClientRect()
-      if (bounds && (bounds.bottom < window.innerHeight / 4 || bounds.top > window.innerHeight * 3 / 4)) {
+      if (scrollToMoment.current && bounds && (bounds.bottom < window.innerHeight / 4 || bounds.top > window.innerHeight * 3 / 4)) {
         stage?.scrollIntoView({block: 'start'})
       }
     } else {
@@ -224,6 +267,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const time = () => store.get().time.toString()
   const seek = useCallback((at: string | number | Rational) => timeline.current?.seek(at), [])
   function replayProof(moment: ProofMoment) {
+    scrollToMoment.current = true
     if (run && moment.workRun) setSelectedRun(moment.workRun)
     playback.replay(moment)
   }
@@ -247,20 +291,36 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const custom = doc.statementOverride !== undefined || ('statement' in doc && doc.statement !== undefined)
   const entry = <div className="cp-entry-actions"><button type="button" className="wb-primary" data-open-proof onClick={() => openAnalysis('whole')}><Icon name="bulb"/>Разобрать задачу</button>
     <button type="button" className="wb-text" onClick={() => openAnalysis('steps')}>По шагам</button></div>
-  const solo = reading && (reading.wide || reading.method !== 'steps' || !canSeekProof)
+  const solo = reading && (reading.method === 'table' || reading.method === 'graph' || (!canSeekProof && !hasGraph))
+  const proofOnScreen = expanded ? undefined : reading
+  const condition = graphOnStage && resolveStatement(doc)
+  const graphPrompt = condition && (condition.mode === 'automatic' ? generateStatementQuestion(lesson) : condition.text)
+  function projectGraph(source: HTMLButtonElement) {
+    preProjectionView.current = stageView
+    sceneShortcut.current = source
+    returnScroll.current = window.scrollY
+    setEditingLesson(undefined)
+    setStageView('graph')
+    setExpanded(true)
+  }
   const toolPane = pane !== 'statement' && !reading
   const returnLabel = pane === 'notes' ? 'К решению' : pane === 'graph' ? 'К графику' : 'К таблице'
-  const sceneAction = expanded ? toolPane ? returnLabel : 'Свернуть сцену' : 'Развернуть сцену'
+  const sceneAction = expanded && reading ? 'К разбору' : expanded ? toolPane ? returnLabel : 'Свернуть сцену' : graphOnStage ? 'Развернуть график условия' : 'Развернуть сцену'
   const runSwitch = run && <div className="wc-runs" role="group" aria-label="Выбрать опыт"><strong>Опыт</strong>
         {workRunChoices.map(value => <button type="button" key={value} aria-pressed={run === value} onClick={() => {
           if (value !== run) { playback.reset(); setSelectedRun(value) }
         }}>{workRunLabel(lesson, value)}</button>)}
       </div>
+  const controlsFirst = isCyclic(lesson.scene.environment) && (transportLayout === 'phone' ||
+    (transportLayout === 'shortDesktop' && pane === 'statement' && !expanded && !reading))
   const transport = <div key="transport" className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}/></div>
   const picture = <Fragment key="picture">
-    {shown && <>
+    {graphOnStage ? <div className="wb-projected-graph">
+      {graphPrompt && <p className="wb-graph-question">{graphPrompt}</p>}
+      <GivenMotionFigures lesson={lesson} cursor={axis => <ProjectedGraphCursor axis={axis} store={store} proofMoment={playback.moment}/>}/>
+    </div> : shown && <>
       {trial && <IllustrationNotice lesson={lesson} simulation={simulation}/>}
-      <SceneFrame departures={display.departures} speedExercise={speedExercise} relative={relative} proofMoment={canSeekProof ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}
+      <SceneFrame projected={expanded} departures={display.departures} speedExercise={speedExercise} relative={relative} proofMoment={canSeekProof ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={stageView === 'schematic'} onSelectActor={editActor}
         landmarkEdit={editing ? {authoredLesson: lesson, apply: changeLesson, close: closeLandmarks} : undefined}/>
       {!relative && simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
         <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?
@@ -270,33 +330,41 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     {extended && <div className="wb-proof-window" role="status"><span>Шкала продлена до {simulation.duration.toString()} мин для разбора.</span>
       <button type="button" className="wb-text" onClick={playback.reset}>Вернуть шкалу урока</button></div>}
   </Fragment>
-  return <div ref={workspace} className={'wb-workspace' + (toolPane && !expanded ? ' wb-tools-open' : '') + (expanded ? ' wb-expanded' : '') + (reading ? ' cp-open' : '') + (solo ? ' cp-solo' : '')}>
+  return <div ref={workspace} className={'wb-workspace' + (toolPane && !expanded ? ' wb-tools-open' : '') + (expanded ? ' wb-expanded' : '') + (proofOnScreen ? ' cp-open' : '') + (proofOnScreen && solo ? ' cp-solo' : '') + (proofOnScreen?.wide ? ' cp-wide' : '')}>
     {!reading && !expanded && pane === 'statement' && <div className="cp-mobile-entry">{entry}</div>}
-    {reading && <ClassroomProof reading={reading} read={automatic.read} headingRef={analysisHeading} duration={lesson.scene.duration}
+    {proofOnScreen && <ClassroomProof reading={proofOnScreen} read={automatic.read} headingRef={analysisHeading} duration={lesson.scene.duration}
       custom={custom} onClose={() => leaveProof()} onNotes={() => leaveProof(true)} onSeekMoment={canSeekProof || run ? replayProof : undefined}/>}
     <section ref={stageRef} className="wb-card wb-stage" data-scene-basis={basis} aria-label="Модель и шкала времени">
       <header className="wb-stage-header"><div className="wb-section-title"><span className="wb-heading-icon"><Icon name="compass" size={21}/></span><h2>Сцена</h2></div>
         <div className="wb-stage-tools">
-          {reading && <button type="button" className="cp-back" onClick={returnToProof}>К разбору</button>}
-          {canEditMarks && !reading && <button className="mp-landmark-mode" ref={modeButton} type="button" aria-label="Редактировать отметки"
+          {proofOnScreen && <button type="button" className="cp-back" onClick={returnToProof}>К разбору</button>}
+          {canEditMarks && !reading && !graphOnStage && <button className="mp-landmark-mode" ref={modeButton} type="button" aria-label="Редактировать отметки"
             title="Редактировать отметки" aria-pressed={editing} onClick={() => setEditingLesson(editing ? undefined : lesson)}>
             <Icon name="edit" size={16}/>Отметки</button>}
           <div className="wb-toggle" aria-label="Вид сцены">
-            <button type="button" aria-pressed={!schematic} onClick={() => setSchematic(false)}><Icon name="landscape"/>Иллюстрация</button>
-            <button type="button" aria-pressed={schematic} onClick={() => setSchematic(true)}><Icon name="diagram"/>Схема</button>
+            <button type="button" aria-pressed={stageView !== 'schematic' && !graphOnStage} onClick={() => setStageView('illustration')}><Icon name="landscape"/>Иллюстрация</button>
+            <button type="button" aria-pressed={stageView === 'schematic'} onClick={() => setStageView('schematic')}><Icon name="diagram"/>Схема</button>
+            {hasGraph && <button type="button" aria-pressed={graphOnStage} onClick={() => {setEditingLesson(undefined); setStageView('graph')}}><Icon name="graph"/>График условия</button>}
           </div>
-          <button ref={expandButton} hidden={!!reading} type="button" className={expanded && toolPane ? 'wb-secondary' : 'wb-icon'}
-            aria-label={sceneAction} title={sceneAction} onClick={() => setExpanded(v => !v)}>
+          <button ref={expandButton} hidden={!!proofOnScreen && !graphOnStage} type="button" className={expanded && toolPane ? 'wb-secondary' : 'wb-icon'}
+            aria-label={sceneAction} title={sceneAction} onClick={event => {
+              if (!expanded) {
+                sceneShortcut.current = event.currentTarget
+                returnScroll.current = window.scrollY
+              }
+              setExpanded(v => !v)
+            }}>
             <Icon name={expanded ? 'collapse' : 'expand'}/>{expanded && toolPane && returnLabel}</button>
         </div>
       </header>
       {(!toolPane || expanded) && runSwitch}
-      <SceneBasis lesson={lesson} proof={proof} trial={trial} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>
-      {narrow && isCyclic(lesson.scene.environment) ? [transport, picture] : [picture, transport]}
+      {!graphOnStage && <SceneBasis lesson={lesson} proof={proof} trial={trial} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>}
+      {controlsFirst ? [transport, picture] : [picture, transport]}
     </section>
     <section ref={inspector} hidden={expanded || !!reading} className="wb-card wb-inspector" aria-label="Инструменты урока">
       <nav className="wb-pane-nav" aria-label="Виды урока">
-        {toolPane && <button type="button" ref={sceneShortcut} className="wb-to-stage" onClick={() => {
+        {toolPane && <button type="button" className="wb-to-stage" onClick={event => {
+          sceneShortcut.current = event.currentTarget
           returnScroll.current = window.scrollY
           setExpanded(true)
         }}><Icon name="compass" size={18}/>К сцене</button>}
@@ -304,7 +372,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         onClick={() => setPane(p)}><Icon name={p} size={18}/>{panes[p]}</button>)}</nav>
       {pane === 'statement' && !reading && <>
         <div className="wb-analysis-entry">{entry}</div>
-        <Statement doc={doc} edit={editStatement} variants={openVariants}/>
+        <Statement doc={doc} edit={editStatement} variants={openVariants} projectGraph={hasGraph ? projectGraph : undefined}/>
       </>}
       {toolPane && !expanded && runSwitch}
       {(pane === 'graph' || pane === 'table') && <div className="wb-view">

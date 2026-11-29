@@ -340,8 +340,8 @@ export default function App() {
         else delete next.classVariants
         return commit(next)
       }}/>}
-    {modal?.kind === 'statement' && <StatementDialog doc={doc} onClose={() => setModal(undefined)} apply={fields => {
-      const next = {...doc}
+    {modal?.kind === 'statement' && <StatementDialog doc={doc} onClose={() => setModal(undefined)} apply={(fields,lesson = doc.lesson) => {
+      const next = {...doc,lesson}
       delete next.statementOverride
       delete next.statement
       commit({...next,...fields,version:fields.statement ? 3 : 2}); setModal(undefined)

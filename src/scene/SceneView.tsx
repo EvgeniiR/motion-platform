@@ -26,6 +26,7 @@ interface SceneViewProps {
   frame: Frame;
   playing?: boolean;
   schematic: boolean;
+  projected?: boolean;
   landmarkEdit?: EditLandmarks;
   relative?: boolean;
   departures?: RingDeparture[];
@@ -57,6 +58,10 @@ export default function SceneView(props: SceneViewProps) {
   }, [lesson.scene]);
   const cyclic = isCyclic(env);
   const stock = isAccumulation(env);
+  // A projected route needs larger figures and axis labels while keeping their
+  // measured positions on the same SVG coordinate system.
+  const projectPlate = props.projected && !cyclic && !props.landmarkEdit && width > 760;
+  const plateWidth = projectPlate ? Math.max(760, Math.round(width * .54)) : width;
   const Plate = cyclic ? CyclicPlate : stock ? StockPlate : LinearPlate;
 
   const cue = !props.landmarkEdit && props.proofMoment && frame.time.cmp(props.proofMoment.minutes) === 0 ? props.proofMoment : undefined;
@@ -77,11 +82,11 @@ export default function SceneView(props: SceneViewProps) {
         return onSelectActor ? <button type="button" key={actor.id} {...metadata} aria-label={'Выбрать: '+actor.name} className="mp-scene-legend-item" onClick={() => onSelectActor(actor.id)}>{content}</button> : <span key={actor.id} {...metadata} className="mp-scene-legend-item">{content}</span>;
       })}
     </div>;
-  return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-round={cyclic || undefined} data-wide-round={cyclic && width >= 556 || undefined} data-relative={props.relative || undefined} data-playing={props.playing || undefined} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
+  return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-projected-plate={projectPlate || undefined} data-round={cyclic || undefined} data-wide-round={cyclic && width >= 556 || undefined} data-relative={props.relative || undefined} data-playing={props.playing || undefined} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
     {cue && <div className="mp-proof-cue" role="status" data-proof-time={cue.minutes}>{cue.caption} · {exact(frame.time)} мин</div>}
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
-      <Plate {...props} proofMoment={cue} width={width} unit={unit} rateUnit={rateUnit}/>}
+      <Plate {...props} proofMoment={cue} width={plateWidth} unit={unit} rateUnit={rateUnit}/>}
     {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current ? <WaterSpeeds key={lesson.id} hiddenRateActor={props.hiddenRateActor} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
     {frame.tankFlow && <TankBalance flow={frame.tankFlow} unit={rateUnit}/>}
   </div>;
