@@ -101,6 +101,17 @@ describe('classroom journey narratives', () => {
     })
   })
 
+  it('treats a checkpoint as a direction marker when the teacher asks for a return to camp', () => {
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      const lesson = example('road-second-checkpoint')
+      const statement = {version:1 as const,nodes:generatedStatementNodes(lesson)}
+      lesson.question = {kind:'arrival',actorId:'rider',markId:'camp',afterMinutes:'15'}
+      expect(resolveStatement({lesson,statement}).text).toContain(locale === 'ru'
+        ? 'в сторону контрольного пункта' : 'in the direction of the checkpoint')
+      expect(solve(lesson)).toMatchObject({status:'solved',answerKey:'60'})
+    })
+  })
+
   it('removes the terminal-stop premise when a cyclist starts riding again', () => {
     for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
       const lesson = example('road-meeting-stop')
