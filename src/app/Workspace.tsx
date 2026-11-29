@@ -177,8 +177,11 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const canChooseReadings = !trial && offersReadingChoice(lesson, proof)
   const measured = readingChoice?.lesson === lesson && readingChoice.proofOpen === proofOpen
     ? readingChoice.measured : proofOpen
-  const givens = useMemo(() => canChooseReadings && !measured ? statedReadings(lesson, simulation, run) : undefined,
-    [canChooseReadings, measured, lesson, simulation, run])
+  const hasUnresolvedEvents = !shown && basis !== 'inconsistent' && !!lesson.eventFacts?.length
+  const stated = useMemo(() => canChooseReadings || hasUnresolvedEvents
+    ? statedReadings(lesson, simulation, run, shown) : undefined,
+    [canChooseReadings, hasUnresolvedEvents, lesson, simulation, run, shown])
+  const givens = measured && !hasUnresolvedEvents ? undefined : stated
   const readingSwitch = canChooseReadings && <ReadingChoice measured={measured}
     change={value => setReadingChoice({lesson, proofOpen, measured:value})}/>
   const events = useMemo(() => relative ? [] : givens?.events ?? simulation.events, [relative, simulation, givens])
@@ -262,8 +265,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       const action = stageIndex === 0 && rate && rate.cmp(0) !== 0 ? 'Старт' : 'Этап ' + (stageIndex + 1)
       labels.set(event.id, action + ' · ' + actor.name)
     }
-    return {eventLabel: (event: SceneEvent) => labels.get(event.id) ?? 'Начало этапа'}
-  }, [events, simulation, display.lesson.scene.actors])
+    return {eventLabel: (event: SceneEvent) => stated?.eventLabels.get(event.id) ?? labels.get(event.id) ?? 'Начало этапа'}
+  }, [events, simulation, display.lesson.scene.actors, stated])
   const previousStore = useRef(store)
   const previousRun = useRef(run)
   useLayoutEffect(() => {
@@ -426,7 +429,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         {readingSwitch}
         {trial && <p className="wb-reading-basis">Измерения при пробной подстановке</p>}
         {reference && <p className="wb-reading-basis">В системе отсчёта участника «{reference}»</p>}
-        <LinkedView showMeasurements={shown && !givens} statedPoints={givens?.points} mode={pane} lesson={relative || run ? display.lesson : lesson} simulation={simulation}
+        <LinkedView showMeasurements={shown && !givens} stated={stated} mode={pane} lesson={relative || run ? display.lesson : lesson} simulation={simulation}
           store={store} onSeek={seek} onStep={dir => timeline.current?.stepBy(dir)} onRecord={record} relative={relative} seedMeasurements={!trial}
           onEditGraph={!isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
             seek(store.get().time)
