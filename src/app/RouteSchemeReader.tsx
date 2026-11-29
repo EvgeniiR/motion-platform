@@ -5,6 +5,7 @@ import type { ProofMoment } from '../solver/evidence'
 import type { RouteScheme, SchemePanel } from '../solver/routeScheme'
 import { exact } from '../timeline/labels'
 import { Icon } from './ui'
+import { proofPositionLabel } from './proofPositionLabel'
 import './routeSchemeReader.css'
 
 // Keep the same spatial reference across phases. Give an unusually short
@@ -41,18 +42,22 @@ function diagramText(text: string) {
   return tokens.map((part,i) => i % 2 ? <span className="rs-quantity" key={i}>{part}</span> : part)
 }
 
-function NamedMarks({marks, x}: {marks: SchemePanel['marks']; x: (at: string) => number}) {
-  const names = new Map<string,string[]>()
-  for (const mark of marks) names.set(mark.at, [...names.get(mark.at) ?? [], mark.label])
-  const ordered = [...names.entries()].sort(([a], [b]) => q(a).cmp(b))
+interface StageMark {at:string; label?:string; coordinate?:string}
+
+const captionLength = (mark: StageMark) => Math.max(mark.label?.length ?? 0, mark.coordinate?.length ?? 0, 1)
+
+function StageMarks({marks, coordinates, x}: Pick<SchemePanel,'marks'|'coordinates'> & {x:(at:string) => number}) {
+  const byPosition = new Map<string,StageMark>(coordinates?.map(at => [at,{at,coordinate:exact(q(at))}]))
+  for (const mark of marks) byPosition.set(mark.at, {...byPosition.get(mark.at), ...mark})
+  const ordered = [...byPosition.values()].sort((a,b) => q(a.at).cmp(b.at))
   // A short physical interval can leave less room than a point's name.
   // Stagger those names and extend their ticks down to the appropriate row.
   const rows: (typeof ordered)[] = []
   for (const point of ordered) {
     const row = rows.find(lane => {
       const previous = lane.at(-1)!
-      const long = Math.max(previous[1].join(' · ').length,point[1].join(' · ').length)
-      return x(point[0]) - x(previous[0]) >= Math.min(35, Math.max(6, long * 2.3))
+      const long = Math.max(captionLength(previous),captionLength(point))
+      return x(point.at) - x(previous.at) >= Math.min(35, Math.max(6, long * 2.3))
     })
     if (row) row.push(point)
     else rows.push([point])
@@ -61,19 +66,19 @@ function NamedMarks({marks, x}: {marks: SchemePanel['marks']; x: (at: string) =>
     <MarkRow key={i} ordered={row} later={rows.slice(i+1).flat()} x={x}/>)}</div>
 }
 
-function MarkRow({ordered, later, x}: {ordered:[string,string[]][]; later:[string,string[]][]; x: (at:string) => number}) {
-  const positions = ordered.map(([at]) => x(at))
+function MarkRow({ordered, later, x}: {ordered:StageMark[]; later:StageMark[]; x: (at:string) => number}) {
+  const positions = ordered.map(mark => x(mark.at))
   // Short point names can lend the space between adjacent ticks to a longer
   // name. End labels need the full word on the inside of the route.
-  const lengths = ordered.map(([,labels], i) => (labels.join(' · ').length || 1) *
+  const lengths = ordered.map((mark, i) => captionLength(mark) *
     (i === 0 || i === ordered.length - 1 ? 1 : .5))
   const boundaries = [0, ...positions.slice(1).map((at, i) => {
     const share = Math.max(.15, Math.min(.85, lengths[i] / (lengths[i] + lengths[i+1])))
     return positions[i] + (at - positions[i]) * share
   }), 100]
   return <div className="rs-marks">
-    {later.map(([at]) => <i className="rs-mark-guide" style={{left:x(at)+'%'}} aria-hidden="true" key={at}/>)}
-    {ordered.map(([at, labels], i) => {
+    {later.map(({at}) => <i className="rs-mark-guide" style={{left:x(at)+'%'}} aria-hidden="true" key={at}/>)}
+    {ordered.map(({at,label,coordinate}, i) => {
       const position = positions[i]
       // A label near the edge of its cell grows inward into the available space.
       const width = boundaries[i+1] - boundaries[i]
@@ -81,7 +86,8 @@ function MarkRow({ordered, later, x}: {ordered:[string,string[]][]; later:[strin
       const anchor = offset / width
       return <div key={at} className="rs-mark" style={{width: width + '%', ...captionAt(100 * anchor)}}>
         <svg aria-hidden="true" focusable="false"><line x1={100 * anchor + '%'} x2={100 * anchor + '%'} y1="0" y2="9"/></svg>
-        <span className="rs-caption">{diagramText(labels.join(' · '))}</span>
+        {coordinate !== undefined && <span className="rs-caption rs-coordinate">{coordinate}</span>}
+        {label && <span className="rs-caption">{diagramText(label)}</span>}
       </div>
     })}
   </div>
@@ -145,7 +151,7 @@ function DiagramPanel({panel, x, secondActor, onSeekMoment}: {
           {Array.from(new Set(endpoints)).map(at => <line key={at} x1={at + '%'} x2={at + '%'} y1="7" y2="17"/>)}
         </svg>
       </div>
-      {panel.marks.length > 0 && <NamedMarks marks={panel.marks} x={x}/>}
+      {(panel.marks.length > 0 || Boolean(panel.coordinates?.length)) && <StageMarks marks={panel.marks} coordinates={panel.coordinates} x={x}/>}
       {panel.partition ? <RoutePartition panel={panel} x={x}/> : panel.spans.map((span,i) => {
         const from = x(span.from) + '%', to = x(span.to) + '%'
         const middle = (x(span.from) + x(span.to)) / 2
@@ -169,6 +175,7 @@ export function RouteSchemeReader({scheme, onSeekMoment}: {scheme: RouteScheme; 
   const actorIds = [...new Set(scheme.panels.flatMap(panel => panel.arrows.map(arrow => arrow.actorId)))]
   return <section className="rs-reader" aria-label={tr('Решение по схеме', 'Diagram solution')}>
     <header><h3 className="rs-question">{diagramText(scheme.question || scheme.title)}</h3></header>
+    {scheme.coordinateAxis && <p className="rs-axis-name">{proofPositionLabel(scheme.coordinateAxis)}</p>}
     {layout.schematic && <p className="rs-scale">{tr('Длины показаны не в масштабе.', 'Lengths are not drawn to scale.')}</p>}
     <div className="rs-panels">{scheme.panels.map((panel,i) => <DiagramPanel key={i} panel={panel}
       x={layout.x} secondActor={actorIds[1]} onSeekMoment={onSeekMoment}/>)}</div>

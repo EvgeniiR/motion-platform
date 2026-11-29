@@ -60,6 +60,8 @@ interface PiecewiseProof {
 }
 
 interface MeetingProof {
+  /** Name of a disclosed landmark at x = 0, when there is one. */
+  coordinateOrigin?: string
   rateUnit: string
   period: 1 | 60
   after: string
@@ -88,6 +90,7 @@ export interface TrainEvidence {
   /** The geometric right endpoint and its signed velocity at each change through clearance. */
   segments: { minutes: string; right: string; perMinute: string; speedReading?: string }[]
   origin: 'scene' | 'entry'
+  coordinateOrigin?: string
   entry: string
   exit: string
   elapsed: string

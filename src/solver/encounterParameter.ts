@@ -8,6 +8,7 @@ import { tr } from '../i18n/messages'
 import type { ProofMoment, ProofRow } from './evidence'
 import { format, type Linear, number, type Problem, reader, type Solution, type Step, unitName } from './facts'
 import { differenceText, divisionText, intervalCalculation } from './notation'
+import { sceneCoordinateOrigin } from './coordinateLandmarks'
 
 type Index = 0 | 1
 export interface EncounterParameterEvidence {
@@ -15,6 +16,7 @@ export interface EncounterParameterEvidence {
   /** Meeting coordinate explicitly specified by the difference of two disclosed lengths. */
   givenMeetingPosition?:{calculation:string; origin:string; distance:string}
   unit: string
+  coordinateOrigin?: string
   series: [EncounterSeries, EncounterSeries]
   /** Departure from which the stated travel time to the meeting is measured. */
   timedDeparture?: Index
@@ -227,7 +229,7 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
     startMinutes:legs[i].start.toString(), initial:legs[i].initial.toString(), perMinute:slopes[i].toString()})
   const mark = problem.scene.landmarks.find(item => item.id === event.markId)!
   const moment = {minutes:end.toString(), markId:mark.id, caption:tr('Встреча · {{0}}', 'Meeting · {{0}}', mark.label)}
-  return {kind:'encounterParameter', unit, rows, series:[series(0),series(1)], moment,
+  return {kind:'encounterParameter', unit, rows, coordinateOrigin:sceneCoordinateOrigin(problem), series:[series(0),series(1)], moment,
     ...(givenMeetingPosition && {givenMeetingPosition}),
     ...(kind === 'slope' && event.timed && {timedDeparture:event.timed.from}),
     reading:{kind, seriesIndex:index, fromMinutes:legs[index].start.toString(), toMinutes:end.toString()}, steps}

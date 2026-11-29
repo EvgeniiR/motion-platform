@@ -3,6 +3,7 @@ import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import { q, Rational, type RationalInput } from '../domain/rational'
 import { graphAxes, GraphGrid, usePlotSize, type Axes } from '../graphAuthoring/GraphPaper'
 import { tr } from '../i18n/messages'
+import { proofPositionLabel } from './proofPositionLabel'
 import type { GraphSpeedEvidence, ProofMoment, TrainEvidence } from '../solver/evidence'
 import { chartScale } from '../timeline/chart'
 import { compact, exact } from '../timeline/labels'
@@ -194,7 +195,7 @@ export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence
   const levels = oneMark ? [{name:entryName, value:entryLevel}] : [{name:entryName,value:entryLevel},{name:exitName,value:exitLevel}]
   return <div className="ms-graph-method cp-evidence-grid">
     <div className="cp-evidence-figure">
-      <Paper points={[...left,...right,entry,exit]} readings={[entry,exit]} ordinate={tr('Координата x, {{0}}', 'Position x, {{0}}', unit)}
+      <Paper points={[...left,...right,entry,exit]} readings={[entry,exit]} ordinate={proofPositionLabel(evidence)}
         description={tr('A — первый конец у отметки «{{0}}», B — последний конец у отметки «{{1}}».',
           'At A the leading end reaches “{{0}}”. At B the trailing end clears “{{1}}”.',entryName,exitName)}
         draw={axis => <>

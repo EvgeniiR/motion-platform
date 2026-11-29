@@ -121,6 +121,18 @@ and can expand to the full board. A single-step automatic presentation hid earli
 and required repeated navigation to compare them. A long derivation can require scrolling.
 The notebook retains its separate authored step-by-step presentation for classroom discussion.
 
+## Label the coordinates that a route stage uses
+
+Use the same signed coordinate scale across the encounter's stage diagrams, graph and table.
+Name the disclosed zero landmark in the axis label. Show the positions of each participant at
+the ends of the stage under their ticks. The table groups those positions by the shared axis
+and gives absolute separation its own column.
+
+Drawing a full route ruler in every stage would make the reference points visible but would
+compete with short arrows, stops and distance calculations. Endpoint labels keep the drawing
+focused on the current stage. A reader may need to look at the shared axis label when its
+origin lies outside the part of the route drawn in a panel.
+
 ## Store classroom appearance on the device
 
 Keep light or dark and the reading size under the same device-wide view control. Start in light

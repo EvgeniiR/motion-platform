@@ -40,6 +40,8 @@ test('the bridge graph times the leading and trailing ends; reversing changes wh
   await expect(page.getByRole('slider',{name:'Шкала времени'})).toHaveAttribute('aria-valuetext','1,3 мин')
   await reader.getByRole('button',{name:'Таблица',exact:true}).click()
   await expect(reader.getByRole('table',{name:'Прохождение поезда'})).toBeVisible()
+  await expect(reader.getByRole('columnheader',{name:'Координата x от «Начало моста», м',exact:true})).toBeVisible()
+  await expect(reader.locator('tr[data-time="1/10"] td')).toHaveText(['540','720'])
   await expect(reader.locator('.cp-evidence-reading')).toContainText('780 − 180 = 600 м')
   await expect(reader.locator('.cp-evidence-reading')).toContainText('1,3 − 0,1 = 1,2 мин = 72 с')
 })

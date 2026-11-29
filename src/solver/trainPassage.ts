@@ -7,6 +7,7 @@ import type { Premises } from './intervals'
 import type { TrainEvidence } from './evidence'
 import { sceneUnits } from '../domain/units'
 import { trainMeasurement, trainTimingSteps } from './trainTimingSteps'
+import { sceneCoordinateOrigin } from './coordinateLandmarks'
 
 type Passage = Extract<Question, {kind:'trainPassage'}>
 type Direction = 1 | -1
@@ -54,6 +55,7 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
   const entryMoment = {minutes:entry.toString(), markId:passage.entryMarkId, caption:tr('Поезд достиг отметки «{{0}}»', 'The train reaches landmark {{0}}', entryName)}
   const exitMoment = {minutes:exit.toString(), markId:passage.exitMarkId, caption:tr('Поезд освободил отметку «{{0}}»', 'The train clears landmark {{0}}', exitName)}
   const origin = mark.terms.size ? 'entry' : 'scene'
+  const coordinateOrigin = origin === 'entry' ? entryName : sceneCoordinateOrigin(problem)
   const entryLevel = origin === 'entry' ? q(0) : mark.exact()
   const segments: TrainEvidence['segments'] = []
   const rows: TrainEvidence['rows'] = []
@@ -119,7 +121,7 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
     'The rear of the train reaches “{{0}}” at {{1}} min. Subtract the entry time to get {{1}} − {{2}} = {{3}} min = {{4}} s.',
     exitName, format(exit), format(entry), format(elapsed), format(seconds))})
   return {status:'solved', answerKey:elapsed.toString(), answer, steps, moment:exitMoment, evidence: {
-    kind:'trainPassage', unit, origin, direction, length:length.toString(), entryName, exitName, segments,
+    kind:'trainPassage', unit, origin, coordinateOrigin, direction, length:length.toString(), entryName, exitName, segments,
     entryLevel:entryLevel.toString(), exitLevel:entryLevel.add(span.mul(direction)).toString(), entry:entry.toString(), exit:exit.toString(), elapsed:elapsed.toString(), entryMoment, exitMoment, rows,
   }}
 }

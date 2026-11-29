@@ -320,7 +320,7 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     const calculation = timeFromAmount(gap, rate, proof.period) + ' = ' + format(wait) + ' ' + unitName('min') + '.';
     steps.push({ title: tr('Время встречи', 'Meeting time'), moment, body: tr('До встречи пройдёт {{0}}', 'Time until they meet: {{0}}', calculation) + (start.cmp(0) === 0 ? '' : tr(' От начала отсчёта {{0}} + {{1}} = {{2}} мин.', ' From the start this is {{0}} + {{1}} = {{2}} min.', format(start), format(wait), format(time))) });
     let answer = tr('{{0}} мин от начала', '{{0}} min from the start', format(time));
-    const evidence = meetingFigure(proof, question, interval, after, time, earlierMeetings, unit, problem.scene);
+    const evidence = meetingFigure(proof, question, interval, after, time, earlierMeetings, unit, problem);
     if (question.kind === 'catch') {
       const location = at(left, time.sub(interval.start), proof).exact();
       steps.push({ title: tr('Место встречи', 'Meeting point'), moment, body: tr('{{0}} начинает этот участок на отметке {{1}} {{2}}. ', '{{0}} starts this stage at {{1}} {{2}}. ', actorProseName(left.actor, 'start'), label(left.position, problem), unit) + intervalCalculation(left.position, left.rate, time.sub(interval.start), proof.period, problem) + ' = ' + format(location) + ' ' + unit + '.' });

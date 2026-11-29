@@ -5,7 +5,11 @@
 .ms-table-scroll { max-width: 100%; overflow-x: auto; }
 .ms-table-scroll table { width: 100%; border-collapse: collapse; text-align: right; font-size: 0.8125rem; }
 .ms-table-scroll :is(td,th) { padding: 7px 8px; border-bottom: 1px solid var(--line); }
-.ms-table-scroll th:first-child { text-align: left; }
+.ms-table-scroll :is(thead tr:first-child, tbody tr) > th:first-child { text-align: left; }
+.ms-table-scroll th.ms-coordinate-group { text-align:center; }
+@container proof-reading (min-width:70rem) {
+  .ms-table-scroll .ms-position-columns { width:25%; }
+}
 .ms-table-scroll th small { display: block; font-size: 0.6875rem; font-weight: 500; color: var(--muted); }
 .ms-table-scroll th button { min-height: 36px; padding: 0 4px; border: 0; font: inherit; color: var(--teal); text-decoration: underline; text-underline-offset: 2px; background: transparent; cursor: pointer; }
 .ms-final-row { background: var(--selected); font-weight: 650; }
