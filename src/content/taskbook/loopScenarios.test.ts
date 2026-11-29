@@ -38,6 +38,10 @@ describe('a fixed-lap race with a recorded first overtake and finish gap', () =>
     expect(simulation.events.find(e => e.id === 'lap-ahead')?.time.toString()).toBe(observed)
     expect(result.steps.some(s => s.moment?.minutes === slow)).toBe(true)
   })
+  it('checks the bound on the actual time variable when rejecting the negative root', () => {
+    const rejection = solve(build(race)).steps.find(step => step.title === 'Исключаем корень -70')
+    expect(rejection?.body).toContain('Требуется t ≥ 0 мин.')
+  })
   it('distinguishes a physically impossible overtake from an admissible irrational speed', () => {
     for (const values of [{overtake:'221'}, {laps:'2',gap:'1'}, {laps:'3',gap:'4'}]) {
       const impossible = build(race,values)
@@ -53,7 +57,7 @@ describe('a fixed-lap race with a recorded first overtake and finish gap', () =>
   it('checks whole lap counts, a positive time gap, and that the first overtake can occur during racing', () => {
     for (const change of [{laps:'5/2'}, {gap:'0'}, {laps:'1'}]) expect(solve(build(race,change)).status).toBe('inconsistent')
     const oneLap = build(race,{laps:'1'})
-    expect(solve(oneLap).steps[0].body).toContain('≥ 2')
+    expect(solve(oneLap).steps[0].body).toBe('Количество кругов = 1. По условию это значение должно быть не меньше 2.')
     expect(resolveScene(oneLap).kind).toBe('inconsistent')
   })
 })

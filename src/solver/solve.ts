@@ -108,7 +108,7 @@ function branch(problem: Problem, path: CaseBinding[] = []): Solution {
     for (const root of roots.roots) {
       const candidate = bindCandidate(reduced.problem, roots.id, root);
       const bindings = [...path, {parameterId:roots.id, value:root.toString()}];
-      const result = branch(candidate, bindings);
+      const result = branch({...candidate, equationVariable:{id:roots.id, symbol:roots.symbol}}, bindings);
       const assignment = bindings.map(({parameterId, value}) => {
         const parameter = problem.parameters.find(p => p.id === parameterId)!;
         const symbol = bindings.length === 1 ? roots.symbol : parameter.label || symbolFor(parameter);

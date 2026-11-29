@@ -12,10 +12,10 @@ import { polynomialRoots, type RootSet } from './polynomial';
 
 type Relation = NonNullable<Problem['relations']>[number];
 
-function intervalText(symbol: string, domain: NonNullable<Parameter['domain']>) {
+function intervalText(symbol: string, domain: NonNullable<Parameter['domain']>, suffix = '') {
   const {min, max, minExclusive, maxExclusive} = domain;
-  const low = min === undefined ? '' : format(q(min)).replace(/^-/, '−');
-  const high = max === undefined ? '' : format(q(max)).replace(/^-/, '−');
+  const low = min === undefined ? '' : format(q(min)).replace(/^-/, '−') + suffix;
+  const high = max === undefined ? '' : format(q(max)).replace(/^-/, '−') + suffix;
   if (!high) return symbol + (minExclusive ? ' > ' : ' ≥ ') + low;
   if (!low) return symbol + (maxExclusive ? ' < ' : ' ≤ ') + high;
   if (minExclusive === maxExclusive && q(min!).cmp(0) < 0 && q(min!).add(max!).cmp(0) === 0)
@@ -29,16 +29,20 @@ export function checkDomains(problem: Problem) {
     const value = rawParameter(problem, parameter.id);
     if (value.terms.size || containsParameterValue(parameter.domain, value.constant)) continue;
     const bound = parameter.domain;
+    const suffix = parameter.unit && parameter.unit !== '1' ? ' ' + unitName(parameter.unit) : '';
+    const period = suffix.endsWith('.') ? '' : '.';
+    const quantity = parameter.label + ' = ' + format(value.constant) + suffix + period + ' ';
     if (bound.integer && value.constant.denominator !== 1n)
-      throw new Contradiction(parameter.label + ' = ' + format(value.constant) + (parameter.unit ? ' ' + unitName(parameter.unit) : '') + '. По условию значение в этой единице должно быть целым.');
-    const limits: string[] = [];
-    const symbol = symbolFor(parameter);
-    if (bound.min !== undefined) limits.push(symbol + ' ' + (bound.minExclusive ? '> ' : '≥ ') + format(q(bound.min)));
-    if (bound.max !== undefined) limits.push(symbol + ' ' + (bound.maxExclusive ? '< ' : '≤ ') + format(q(bound.max)));
-    const quantity = parameter.label + ' = ' + format(value.constant) + (parameter.unit ? ' ' + unitName(parameter.unit) : '');
+      throw new Contradiction(quantity + 'По условию значение в этой единице должно быть целым.');
     const why = parameter.role === 'duration' && value.constant.cmp(0) < 0
-      ? 'Длительность не может быть отрицательной.' : 'Значение выходит за заданные границы.';
-    throw new Contradiction(quantity + '. ' + why + ' Требуется ' + limits.join(', ') + '.');
+      ? 'Длительность не может быть отрицательной. ' : '';
+    const variable = problem.equationVariable;
+    if (variable?.id === parameter.id)
+      throw new Contradiction(quantity + why + 'Требуется ' + intervalText(variable.symbol, bound, suffix) + period);
+    const limits: string[] = [];
+    if (bound.min !== undefined) limits.push((bound.minExclusive ? 'больше ' : 'не меньше ') + format(q(bound.min)) + suffix);
+    if (bound.max !== undefined) limits.push((bound.maxExclusive ? 'меньше ' : 'не больше ') + format(q(bound.max)) + suffix);
+    throw new Contradiction(quantity + why + 'По условию это значение должно быть ' + limits.join(' и ') + period);
   }
 }
 
