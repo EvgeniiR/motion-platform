@@ -362,7 +362,7 @@ test('a left-end observation determines the length independently of the trial tr
   await seek(page, '3/4')
   await expect(actor(page, 'train')).toHaveAttribute('data-position', '675')
   await shot(page, 'after-train-inferred-225')
-  await button(page, 'Скрыть').click()
+  await button(page, 'Вернуться к своему решению').click()
 
   await button(page, 'График').click()
   const chart = page.getByRole('region', { name: 'График', exact: true })
@@ -386,7 +386,7 @@ test('a left-end observation determines the length independently of the trial tr
   await seek(page, '2/3')
   await expect(actor(page, 'train')).toHaveAttribute('data-position', '600')
   await shot(page, 'after-train-inferred-150')
-  await button(page, 'Скрыть').click()
+  await button(page, 'Вернуться к своему решению').click()
   await button(page, 'График').click()
   await page.getByRole('checkbox', {name:'Показать вычисленные значения'}).check()
   await expect(leftEnd).toContainText(/450\s*м/)

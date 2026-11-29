@@ -65,10 +65,10 @@ function CaseCheck({evidence, lesson, canShow, selected, show}: {
   </div>
 }
 
-export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, read, headingRef, duration, custom, onClose, onNotes, onSeekMoment}: {
-  selectedCase?:ProvenCase; canShowCase:(value:ProvenCase) => boolean; onShowCase:(value:ProvenCase) => void
+export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, reading, read, headingRef, duration, custom, closeLabel, onClose, onNotes, onSeekMoment}: {
+  hidden?:boolean; selectedCase?:ProvenCase; canShowCase:(value:ProvenCase) => boolean; onShowCase:(value:ProvenCase) => void
   reading: NonNullable<Automatic['visible']>; read: Automatic['read']; headingRef: Ref<HTMLHeadingElement>
-  duration: string; custom: boolean; onClose: () => void; onNotes: () => void; onSeekMoment?: (moment: ProofMoment) => void
+  duration: string; custom: boolean; closeLabel: string; onClose: () => void; onNotes: () => void; onSeekMoment?: (moment: ProofMoment) => void
 }) {
   const {result,step,method,wide,answerVisible} = reading
   const methodNames: Record<ProofMethod,string> = {
@@ -105,7 +105,8 @@ export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, 
     if ((event.target as HTMLElement).closest('[role=dialog],dialog,[popover]')) return
     if (event.key === 'Escape' && !event.defaultPrevented) {
       event.preventDefault()
-      onClose()
+      if (wide) read({wide:false})
+      else onClose()
       return
     }
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented ||
@@ -119,7 +120,7 @@ export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, 
     event.preventDefault()
     showStep(target)
   }
-  return <section className="wb-card wb-analysis wb-proof-classroom" aria-label={tr('Автоматический разбор', 'Automatic solution')} onKeyDown={keydown}>
+  return <section hidden={hidden} className="wb-card wb-analysis wb-proof-classroom" aria-label={tr('Автоматический разбор', 'Automatic solution')} onKeyDown={keydown}>
     <header className="cp-header"><div className="cp-heading"><Icon name="bulb" size={24}/><h2 ref={headingRef} tabIndex={-1}>{tr('Разбор задачи', 'Worked solution')}</h2></div>
       <div className="cp-methods" role="group" aria-label={tr('Способ решения', 'Solution method')}>{(Object.keys(methodNames) as ProofMethod[])
         .filter(id => id === 'whole' || (id === 'steps' && (steps.length > 1 || guided)) || (id === 'table' && (available.table || comparison)) ||
@@ -129,9 +130,9 @@ export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, 
       {custom && guided && <details className="cp-source">
         <summary>{tr('Решение по данным сцены', 'Solution based on scene settings')}</summary><AuthoredTextNotice/>
       </details>}
-      <div className="cp-utilities"><DisplayPreferencesButton/>{(guided || method === 'whole') && <button type="button" className="wb-icon cp-width" aria-label={wide ? tr('Вернуть обычный вид разбора', 'Restore solution width') : tr('Развернуть разбор', 'Expand the worked solution')} title={wide ? tr('Вернуть обычный вид разбора', 'Restore solution width') : tr('Развернуть разбор', 'Expand the worked solution')} aria-pressed={wide}
-        onClick={() => read({wide:!wide})}><Icon name={wide ? 'collapse' : 'expand'}/></button>}
-      <button type="button" className="cp-hide" onClick={onClose}>{tr('Скрыть', 'Hide')}</button></div>
+      <div className="cp-utilities"><DisplayPreferencesButton/><button type="button" className="wb-icon cp-width" aria-label={wide ? tr('Вернуть обычный вид разбора', 'Restore solution width') : tr('Развернуть разбор', 'Expand the worked solution')} title={wide ? tr('Вернуть обычный вид разбора', 'Restore solution width') : tr('Развернуть разбор', 'Expand the worked solution')} aria-pressed={wide}
+        onClick={() => read({wide:!wide})}><Icon name={wide ? 'collapse' : 'expand'}/></button>
+      <button type="button" className="cp-hide" onClick={onClose}>{closeLabel}</button></div>
     </header>
     {custom && !guided && <AuthoredTextNotice/>}
     {method === 'whole' && <ol className="cp-whole" aria-label={tr('Все шаги решения', 'All solution steps')}>{steps.map((entry,i) =>

@@ -104,6 +104,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     return () => { for (const match of [phone,desktop]) match.removeEventListener('change', update) }
   }, [])
   const [pane, setPane] = useState<Pane>('statement')
+  const [readingStatement, setReadingStatement] = useState(false)
   const [reviewId, setReviewId] = useState<string>()
   const reviewIndex = reviewId === undefined ? -1 : doc.notes.findIndex(note => note.id === reviewId)
   const snapshot = doc.notes[reviewIndex]?.observation
@@ -131,7 +132,9 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const sceneShortcut = useRef<HTMLButtonElement | null>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
   const returnScroll = useRef<number | undefined>(undefined)
-  const previousPane = useRef(pane)
+  const [wideTool, setWideTool] = useState(false)
+  const toolWidthButton = useRef<HTMLButtonElement>(null)
+  const toolScroll = useRef(0)
   const collapseStage = useCallback(() => {
     if (preProjectionView.current) {
       setStageView(preProjectionView.current)
@@ -145,26 +148,20 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         expandButton.current?.focus({preventScroll:true})
         window.scrollTo(0, 0)
       } else {
-        sceneShortcut.current?.focus({preventScroll:true})
+        if (sceneShortcut.current?.isConnected) sceneShortcut.current.focus({preventScroll:true})
+        else analysisHeading.current?.focus({preventScroll:true})
         window.scrollTo(0, returnScroll.current)
         returnScroll.current = undefined
       }
-    } else if (previousPane.current !== pane) {
-      const bounds = inspector.current?.getBoundingClientRect()
-      if (bounds && (bounds.top < 0 || bounds.top > window.innerHeight / 2)) {
-        inspector.current?.scrollIntoView({block:'start'})
-      }
     }
-    previousPane.current = pane
-  }, [pane, expanded])
-  useEffect(() => {
-    if (!expanded || paused) return
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !event.defaultPrevented) collapseStage()
-    }
-    document.addEventListener('keydown', escape)
-    return () => document.removeEventListener('keydown', escape)
-  }, [expanded, paused, collapseStage])
+  }, [expanded])
+  const restoreToolWidth = useCallback(() => {
+    setWideTool(false)
+    requestAnimationFrame(() => {
+      toolWidthButton.current?.focus({preventScroll:true})
+      window.scrollTo(0, toolScroll.current)
+    })
+  }, [])
   const [illustration, setIllustration] = useState<Lesson>()
   const questionRun = lesson.workComparison?.questionRun
   const [runChoice, setRunChoice] = useState<{question:WorkRun; selected:WorkRun}>()
@@ -246,7 +243,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const notebookEvents = useMemo(() => basis === 'absolute'
     ? simulation.events.filter(event => event.time.cmp(lesson.scene.duration) <= 0) : undefined, [basis, simulation, lesson.scene.duration])
   const analysisHeading = useRef<HTMLHeadingElement>(null)
-  const origin = useRef<Pane>('statement')
+  const proofEntry = useRef<'whole'|'steps'|'notes'>('whole')
   const workspace = useRef<HTMLDivElement>(null)
   const autoMoment = reading?.method === 'steps' ? reading.result.steps[reading.step] : undefined
   const scrollToMoment = useRef(false)
@@ -275,7 +272,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     })
   }
   function openAnalysis(method?: 'steps'|'whole') {
-    origin.current = pane
+    proofEntry.current = method ?? 'notes'
     setExpanded(false)
     if (hasGraph && !selectedCase) {
       preProofView.current = stageView
@@ -290,12 +287,22 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     automatic.reveal(true, method)
     requestAnimationFrame(returnToProof)
   }
+  function projectSceneFromProof() {
+    const stage = stageRef.current?.getBoundingClientRect()
+    const reader = analysisHeading.current?.closest('section')?.getBoundingClientRect()
+    if (reading?.wide || (stage && reader && stage.left < reader.right && reader.left < stage.right)) {
+      sceneShortcut.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null
+      returnScroll.current = window.scrollY
+      setExpanded(true)
+    }
+  }
   function showCase(evidence: ProvenCase, focusScene = false) {
     playback.reset()
     setIllustration(undefined)
     selectPlate(lastPlate.current)
     setRequestedCase({source:lesson,evidence})
     if (!focusScene) return
+    projectSceneFromProof()
     requestAnimationFrame(() => {
       stageRef.current?.querySelector<HTMLElement>('[data-case-picker]')?.focus({preventScroll:true})
       stageRef.current?.scrollIntoView({block:'start'})
@@ -311,14 +318,16 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       if (!selectedCase || releaseCase) setStageView(preProofView.current)
       preProofView.current = undefined
     }
-    if (notes || selectedCase && !releaseCase) automatic.fold()
-    else automatic.hide()
-    const destination = notes ? 'notes' : origin.current
+    if (releaseCase) automatic.hide()
+    else automatic.fold()
+    const destination = notes || proofEntry.current === 'notes' ? 'notes' : 'statement'
+    setReadingStatement(destination === 'statement')
     setPane(destination)
     requestAnimationFrame(() => {
-      const selector = notes ? (workspace.current?.querySelector('[data-note-entry]') ? '[data-note-entry]' : '.notebook-heading button') : destination === 'notes' ? '[data-notebook-proof]' : '[data-open-proof]'
+      const selector = notes ? (workspace.current?.querySelector('[data-note-entry]') ? '[data-note-entry]' : '.notebook-heading button') : destination === 'notes' ? '[data-notebook-proof]' : `[data-open-proof="${proofEntry.current}"]`
       const controls = workspace.current?.querySelectorAll<HTMLButtonElement>(selector)
       const target = controls && Array.from(controls).find(button => button.getClientRects().length)
+      if (destination === 'statement') inspector.current?.scrollIntoView({block:'nearest'})
       target?.focus()
     })
   }
@@ -474,13 +483,13 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       <button type="button" className="wb-text" aria-label={tr('Показать своё решение по шагам', 'Present your solution step by step')}
         onClick={() => openOwnWork({mode:'steps'})}>{tr('По шагам', 'Step by step')}</button>
     </>}
-  </div> : <div className="cp-entry-actions"><button type="button" className="wb-primary" data-open-proof onClick={() => openAnalysis('whole')}><Icon name="bulb"/>{tr('Разобрать задачу', 'Show solution')}</button>
-    <button type="button" className="wb-text" onClick={() => openAnalysis('steps')}>{tr('По шагам', 'Step by step')}</button></div>
-  const solo = reading && (reading.method === 'table' || reading.method === 'graph' || (!canSeekProof && !hasGraph))
+  </div> : <div className="cp-entry-actions"><button type="button" className="wb-primary" data-open-proof="whole" onClick={() => openAnalysis('whole')}><Icon name="bulb"/>{tr('Разобрать задачу', 'Show solution')}</button>
+    <button type="button" className="wb-text" data-open-proof="steps" onClick={() => openAnalysis('steps')}>{tr('По шагам', 'Step by step')}</button></div>
   const proofOnScreen = expanded ? undefined : reading
-  const graphBesideStatement = graphOnStage && pane === 'statement' && !expanded && !reading
+  const graphOnWorkbench = graphOnStage && !expanded && !reading
+  const graphBesideStatement = graphOnWorkbench && pane === 'statement'
   const condition = graphOnStage && resolveStatement(doc)
-  const graphPrompt = condition && (!graphBesideStatement || condition.mode === 'automatic') && (condition.mode === 'automatic' ? generateStatementQuestion(lesson) : condition.text)
+  const graphPrompt = condition && (condition.mode === 'automatic' ? generateStatementQuestion(lesson) : !graphOnWorkbench && condition.text)
   function projectGraph(source: HTMLButtonElement) {
     preProjectionView.current = stageView
     sceneShortcut.current = source
@@ -492,17 +501,40 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const toolPane = pane !== 'statement' && !reading
   const caseControls = selectedCase && <CaseSceneControls selected={selectedCase}
     choices={reading?.method === 'steps' ? [selectedCase] : caseOptions} select={showCase}
-    close={() => { origin.current = 'statement'; leaveProof(false,true) }}
+    close={() => { proofEntry.current = 'whole'; setWideTool(false); leaveProof(false,true) }}
     source={lesson} replay={playback.replay}/>
   const returnLabel = pane === 'notes' ? tr('К решению', 'Back to solution') : pane === 'graph' ? tr('К графику', 'Back to graph') : tr('К таблице', 'Back to table')
+  const toolOnly = toolPane && wideTool && !expanded
+  useEffect(() => {
+    if ((!expanded && !toolOnly) || paused) return
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return
+      if (expanded) collapseStage()
+      else restoreToolWidth()
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [expanded, toolOnly, paused, collapseStage, restoreToolWidth])
+  function toggleToolWidth() {
+    if (wideTool) return restoreToolWidth()
+    toolScroll.current = window.scrollY
+    setWideTool(true)
+    requestAnimationFrame(() => {
+      toolWidthButton.current?.focus({preventScroll:true})
+      inspector.current?.scrollIntoView({block:'start'})
+    })
+  }
+  const toolWidthLabel = wideTool ? tr('Показать вместе со сценой', 'Show alongside the scene')
+    : pane === 'graph' ? tr('Развернуть график', 'Expand graph')
+    : pane === 'table' ? tr('Развернуть таблицу', 'Expand table') : tr('Развернуть своё решение', 'Expand my solution')
   const sceneAction = expanded && reading ? tr('К разбору', 'Back to the worked solution') : expanded ? toolPane ? returnLabel : tr('Свернуть сцену', 'Collapse scene') : graphOnStage ? tr('Развернуть график условия', 'Expand the given graph') : tr('Развернуть сцену', 'Expand scene')
   const runSwitch = run && <div className="wc-runs" role="group" aria-label={tr('Выбрать опыт', 'Choose a trial')}><strong>{tr('Опыт', 'Trial')}</strong>
         {workRunChoices.map(value => <button type="button" key={value} aria-pressed={run === value} onClick={() => {
           if (value !== run) { playback.reset(); setSelectedRun(value) }
         }}>{workRunLabel(visibleLesson, value)}</button>)}
       </div>
-  const controlsFirst = isCyclic(lesson.scene.environment) && (transportLayout === 'phone' ||
-    (transportLayout === 'shortDesktop' && pane === 'statement' && !expanded && !reading))
+  const controlsFirst = !graphOnStage && (transportLayout === 'phone' ||
+    (transportLayout === 'shortDesktop' && isCyclic(lesson.scene.environment) && !expanded))
   const transport = <div key="transport" className="wb-transport" hidden={editing}><Timeline graphTimeControl={graphOnStage} {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}
     stageOrigin={event => statedEventIds.has(event.id) ? tr('Из условия', 'Given in the problem') : trial ? tr('Пробная сцена', 'Trial scene') : tr('По расчёту', 'Calculated')}
     proofMoments={timelineMoments} onMoment={replayProof}
@@ -531,9 +563,13 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     {extended && <div className="wb-proof-window" role="status"><span>{tr('Для разбора шкала продлена до {{0}} мин.', 'The timeline is extended to {{0}} min for the worked solution.', simulation.duration.toString())}</span>
       <button type="button" className="wb-text" onClick={playback.reset}>{tr('Вернуть шкалу урока', 'Restore lesson timeline')}</button></div>}
   </Fragment>
-  return <div ref={workspace} className={'wb-workspace' + (toolPane && !expanded ? ' wb-tools-open' : '') + (expanded ? ' wb-expanded' : '') + (proofOnScreen ? ' cp-open' : '') + (proofOnScreen && solo ? ' cp-solo' : '') + (proofOnScreen?.wide ? ' cp-wide' : '')}>
-    {!reading && !expanded && pane === 'statement' && <div className="cp-mobile-entry">{entry}</div>}
-    {proofOnScreen && <ClassroomProof reading={proofOnScreen} read={update => {
+  return <div ref={workspace} className={'wb-workspace' + (toolPane && !expanded ? ' wb-tools-open' : '') + (expanded ? ' wb-expanded' : '') + (readingStatement ? ' wb-reading-statement' : '') + (proofOnScreen ? ' cp-open' : '') + (toolOnly ? ' wb-tool-only' : '') + (proofOnScreen?.wide ? ' cp-wide' : '')}>
+    {!reading && !expanded && !toolOnly && <div className="cp-mobile-entry">{pane === 'statement' && !readingStatement ? entry :
+      <div className="cp-entry-actions"><button type="button" className="wb-secondary" onClick={() => {
+        inspector.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true})
+        inspector.current?.scrollIntoView({block:'start'})
+      }}><Icon name={pane}/>{pane === 'statement' ? tr('Перейти к условию', 'Go to the problem') : pane === 'graph' ? tr('Перейти к графику', 'Go to graph') : pane === 'table' ? tr('Перейти к таблице', 'Go to table') : tr('Перейти к своему решению', 'Go to my solution')}</button></div>}</div>}
+    {reading && <ClassroomProof hidden={expanded} reading={reading} read={update => {
       if (selectedCase && update.method === 'steps' && (update.step ?? reading?.step) !== selectedCase.index) {
         setRequestedCase(undefined)
         playback.reset()
@@ -541,15 +577,18 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       automatic.read(update)
     }} headingRef={analysisHeading} duration={lesson.scene.duration}
       custom={custom} selectedCase={selectedCase?.evidence} canShowCase={value => caseOptions.some(option => option.evidence === value)} onShowCase={evidence => showCase(evidence,true)}
-      onClose={() => leaveProof()} onNotes={() => leaveProof(true)} onSeekMoment={canSeekProof || run ? replayProof : undefined}/>}
-    <section ref={stageRef} className="wb-card wb-stage" data-scene-basis={selectedCase ? 'case' : basis} aria-label={tr('Сцена и шкала времени', 'Scene and timeline')}>
-      <header className="wb-stage-header"><div className="wb-section-title"><span className="wb-heading-icon"><Icon name={graphBesideStatement ? 'graph' : 'compass'} size={21}/></span><h2>{graphBesideStatement ? tr('График условия', 'Given graph') : tr('Сцена', 'Scene')}</h2></div>
+      closeLabel={proofEntry.current === 'notes' ? tr('Вернуться к своему решению', 'Back to my solution') : tr('Вернуться к условию', 'Back to the problem')}
+      onClose={() => leaveProof()} onNotes={() => leaveProof(true)} onSeekMoment={canSeekProof || run ? moment => {
+        projectSceneFromProof()
+        replayProof(moment)
+      } : undefined}/>}
+    <section ref={stageRef} hidden={toolOnly} className="wb-card wb-stage" data-scene-basis={selectedCase ? 'case' : basis} aria-label={tr('Сцена и шкала времени', 'Scene and timeline')}>
+      <header className="wb-stage-header"><div className="wb-section-title"><span className="wb-heading-icon"><Icon name={graphOnWorkbench ? 'graph' : 'compass'} size={21}/></span><h2>{graphOnWorkbench ? tr('График условия', 'Given graph') : tr('Сцена', 'Scene')}</h2></div>
         <div className="wb-stage-tools">
-          {proofOnScreen && <button type="button" className="cp-back" onClick={returnToProof}>{tr('К разбору', 'Back to the worked solution')}</button>}
           {canEditMarks && !reading && !graphOnStage && <button className="mp-landmark-mode" ref={modeButton} type="button" aria-label={tr('Редактировать отметки', 'Edit landmarks')}
             title={tr('Редактировать отметки', 'Edit landmarks')} aria-pressed={editing} onClick={() => setEditingLesson(editing ? undefined : lesson)}>
             <Icon name="edit" size={16}/>{tr('Отметки', 'Landmarks')}</button>}
-          {graphBesideStatement ? <button ref={graphSwitch} type="button" className="wb-secondary" onClick={() => {
+          {graphOnWorkbench ? <button ref={graphSwitch} type="button" className="wb-secondary" onClick={() => {
             selectPlate(lastPlate.current)
             requestAnimationFrame(() => graphSwitch.current?.focus({preventScroll:true}))
           }}>
@@ -563,7 +602,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
               requestAnimationFrame(() => graphSwitch.current?.focus({preventScroll:true}))
             }}><Icon name="graph"/>{tr('График условия', 'Given graph')}</button>}
           </div>}
-          <button ref={expandButton} hidden={!!proofOnScreen && !graphOnStage} type="button" className={expanded && toolPane ? 'wb-secondary' : 'wb-icon'}
+          <button ref={expandButton} type="button" className={expanded && (reading || toolPane) ? 'wb-secondary' : 'wb-icon'}
             aria-label={sceneAction} title={sceneAction} onClick={event => {
               if (expanded) collapseStage()
               else {
@@ -572,30 +611,42 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
                 setExpanded(true)
               }
             }}>
-            <Icon name={expanded ? 'collapse' : 'expand'}/>{expanded && toolPane && returnLabel}</button>
+            <Icon name={expanded ? 'collapse' : 'expand'}/>{expanded && (reading || toolPane) && sceneAction}</button>
         </div>
       </header>
-      {(!toolPane || expanded) && runSwitch}
-      {(!toolPane || expanded) && caseControls}
-      {!selectedCase && !graphOnStage && <SceneBasis readingChoice={(!toolPane || expanded || pane === 'notes') && readingSwitch} lesson={lesson} proof={proof} trial={trial} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>}
+      {!toolOnly && runSwitch}
+      {!toolOnly && caseControls}
+      {!selectedCase && !graphOnStage && <SceneBasis readingChoice={(!reviewing || relative) && readingSwitch} lesson={lesson} proof={proof} trial={trial} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>}
       {controlsFirst ? [transport, picture] : [picture, transport]}
     </section>
     <section ref={inspector} hidden={expanded || !!reading} className="wb-card wb-inspector" aria-label={tr('Инструменты урока', 'Lesson tools')}>
-      <nav className="wb-pane-nav" aria-label={tr('Разделы урока', 'Lesson views')}>
-        {toolPane && <button type="button" className="wb-to-stage" onClick={event => {
-          sceneShortcut.current = event.currentTarget
-          returnScroll.current = window.scrollY
-          setExpanded(true)
-        }}><Icon name="compass" size={18}/>{tr('К сцене', 'Back to scene')}</button>}
-        {(Object.keys(panes) as Pane[]).map(p => <button key={p} type="button" aria-pressed={p === pane}
-        onClick={() => {setReviewId(undefined); setPane(p)}}><Icon name={p} size={18}/>{panes[p]}</button>)}</nav>
+      <div className="wb-pane-navigation">
+        <nav className="wb-pane-nav" aria-label={tr('Разделы урока', 'Lesson views')}>
+          {(Object.keys(panes) as Pane[]).map(p => <button key={p} type="button" aria-pressed={p === pane} onClick={() => {
+            setReviewId(undefined)
+            if (p === 'statement') {
+              setWideTool(false)
+              setReadingStatement(true)
+            }
+            setPane(p)
+          }}><Icon name={p} size={18}/>{panes[p]}</button>)}
+        </nav>
+        {toolPane && <div className="wb-tool-width">
+          <button type="button" className="wb-text wb-to-stage" onClick={event => {
+            sceneShortcut.current = event.currentTarget
+            returnScroll.current = window.scrollY
+            setExpanded(true)
+          }}><Icon name="compass" size={18}/>{graphOnStage ? tr('К графику условия', 'Go to the given graph') : tr('К сцене', 'Back to scene')}</button>
+          <button type="button" ref={toolWidthButton} className="wb-text" aria-pressed={wideTool}
+          onClick={toggleToolWidth}><Icon name={wideTool ? 'collapse' : 'expand'}/>{toolWidthLabel}</button></div>}
+      </div>
       {pane === 'statement' && !reading && <>
         <div className="wb-analysis-entry">{entry}</div>
         <Statement doc={doc} edit={editStatement} variants={openVariants} graphProjected={graphBesideStatement} projectGraph={hasGraph && !selectedCase ? projectGraph : undefined}/>
       </>}
-      {toolPane && !expanded && <>{caseControls}{runSwitch}</>}
+      {toolOnly && <>{caseControls}{runSwitch}</>}
       {(pane === 'graph' || pane === 'table') && <div className="wb-view">
-        {(!reviewing || relative) && readingSwitch}
+        {(toolOnly || graphOnStage) && (!reviewing || relative) && readingSwitch}
         {trial && <p className="wb-reading-basis">{tr('Измерения при пробной подстановке', 'Measurements with trial values')}</p>}
         {reference && <p className="wb-reading-basis">{tr('В системе отсчёта участника «{{0}}»', 'In the frame of reference of “{{0}}”', reference)}</p>}
         {totalThrough && <p className="wb-reading-basis">
@@ -624,7 +675,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     {graphEditor && <GraphStageEditor lesson={lesson} initial={graphEditor} close={() => setGraphEditor(undefined)}
       apply={next => {changeLesson(next,tr('График движения сохранён', 'Motion graph saved')); setGraphEditor(undefined)}}
       openSource={source => {setGraphEditor(undefined); editSource(source)}}/>}
-    {!expanded && lesson.parameters.length > 0 && <section className="wb-card wb-quantities" aria-label={tr('Величины задачи', 'Problem quantities')}>
+    {!expanded && !toolOnly && lesson.parameters.length > 0 && <section className="wb-card wb-quantities" aria-label={tr('Величины задачи', 'Problem quantities')}>
       <div className="wb-pane-title"><h2>{tr('Величины задачи', 'Problem quantities')}</h2>
         <button type="button" className="wb-text" onClick={() => editValues()}><Icon name="sliders" size={15}/>{tr('Изменить', 'Edit')}</button>
       </div>

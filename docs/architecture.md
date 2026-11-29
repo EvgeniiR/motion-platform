@@ -556,7 +556,7 @@ without the terminal boundary continues to describe its single authored stage.
 
 `src/app/App.tsx` connects document edits, workspace views, transport, solution and library.
 `src/app/Workspace.tsx` publishes exact frame changes to the active scene and measurement view.
-The active graph, measurement table or student notebook takes the main working area. Large boards keep the scene alongside it. Opening the scene from a tool keeps the same mounted editor and transport, including the current selection and exact cursor. Wide tables scroll inside their labeled region.
+On boards, the scene keeps the left column while the problem, measurements, notebook and worked solution share the right column. A phone keeps the scene above the ordinary lesson views. An explicitly expanded tool or scene retains the mounted editor, selected quantity and exact cursor. Wide tables scroll inside their labeled region. Returning from the worked solution restores focus to the action that opened it.
 The statement editor and device storage consume document updates.
 `src/notebook/` implements student-authored text, formulas, tables and graphs. Steps can keep a
 fixed time or name a stage with its recorded time. The classroom presentation renders the same

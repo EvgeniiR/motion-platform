@@ -55,10 +55,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: var(--ink); background: var(--surface); box-shadow: 0 4px 20px #10191524;
   font-size: .875rem; line-height: 1.45;
 }
-.wb-workspace { display: grid; grid-template-columns: minmax(0,1.87fr) minmax(360px,1fr); align-items: start; gap: clamp(14px,1.6vw,28px); }
+.wb-workspace { display: grid; grid-template-columns: minmax(0,1.04fr) minmax(0,.96fr); align-items: start; gap: clamp(14px,1.6vw,28px); }
 .wb-expanded { grid-template-columns: minmax(0,1fr); }
 .wb-card { background: var(--surface); border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 3px 10px #34493607; min-width: 0; }
 .wb-stage { overflow: clip; }
+.wb-stage-header, .wb-stage-tools { flex-wrap: wrap; }
 .wb-stage-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px 12px 21px; gap: 10px; border-bottom: 1px solid var(--line); }
 .wb-section-title { gap: 9px; }
 .wb-app :is(.wb-section-title,.wb-pane-body,.wb-dialog-title) :is(h2,h3) { margin: 0; color: var(--ink); line-height: 1.22; letter-spacing: -.035em; }
@@ -154,7 +155,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .wb-pane-nav { padding-inline: 4px; }
 }
 @media (max-width: 1080px) {
-  .wb-workspace { grid-template-columns: minmax(0,1.65fr) minmax(325px,1fr); }
   .wb-expanded { grid-template-columns: minmax(0,1fr); }
   .wb-pane-nav button { flex-direction: column; gap: 4px; font-size: 0.75rem; }
   .wb-stage-tools { gap: 2px; }
@@ -260,16 +260,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .wb-expanded .mp-round-viewport { block-size: min(98cqw,48dvh); }
 }
 
-/* A diagram and short statement can share the first row, with the givens
-   immediately after the statement in the reading column. */
+/* The scene stays in the first column while the class changes its reading material. */
 @media (min-width: 851px) {
-  .wb-workspace:has(.mp-scene[data-round]):has(.wb-statement):has(.wb-quantities) > .wb-stage { grid-column: 1; grid-row: 1 / 3; }
-  .wb-workspace:has(.mp-scene[data-round]):has(.wb-statement):has(.wb-quantities) > .wb-inspector { grid-column: 2; grid-row: 1; }
-  .wb-workspace:has(.mp-scene[data-round]):has(.wb-statement) > .wb-quantities { grid-column: 2; grid-row: 2; }
+  .wb-workspace:not(.wb-expanded):not(.wb-tool-only):not(.cp-open) > .wb-stage { grid-area:1 / 1 / span 2; position:sticky; top:8px; }
+  .wb-workspace:not(.wb-expanded):not(.wb-tool-only) > .wb-inspector { grid-area:1 / 2; }
+  .wb-workspace:not(.wb-expanded):not(.cp-open) > .wb-quantities { grid-area:2 / 2; }
 }
 @media (min-width: 851px) and (max-width: 1024px) {
-  :root[data-display-size="large"] .wb-workspace:has(.mp-scene[data-round]):has(.wb-statement) > :is(.wb-stage,.wb-inspector,.wb-quantities) {
-    grid-area: auto / 1;
+  :root[data-display-size="large"] .wb-workspace:not(.wb-expanded):not(.cp-open):not(.wb-tool-only) > :is(.wb-stage,.wb-inspector,.wb-quantities) {
+    grid-area:auto / 1; position:static;
   }
 }
 .wb-stage:has(.mp-scene[data-wide-round]) .mt-transport { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: clamp(8px,1.3vw,20px); }
@@ -327,4 +326,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     white-space: normal;
     line-height: 1.2;
   }
+}
+
+@media (min-width:851px) and (max-width:1100px) {
+  .wb-stage-header { padding-inline:10px; gap:6px; }
+  .wb-stage-header .wb-heading-icon { display:none; }
 }

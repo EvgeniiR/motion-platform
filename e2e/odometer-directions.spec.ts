@@ -22,7 +22,7 @@ test('the lesson reader distinguishes two eligible currents and a coordinate tha
   await expect(proof).toContainText('|c − 5| = 2')
   await expect(proof).toContainText('7 км/ч')
   await expect(proof).toContainText('3 км/ч')
-  await page.getByRole('button',{name:'Скрыть',exact:true}).click()
+  await page.getByRole('button',{name:'Вернуться к условию',exact:true}).click()
   await page.getByRole('button',{name:'Таблица',exact:true}).click()
   const givens = page.getByRole('region',{name:'Измерения в условии'})
   await givens.getByRole('button',{name:'Добавить значение из таблицы в условие'}).click()

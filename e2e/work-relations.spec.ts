@@ -22,7 +22,7 @@ test('an editable integer premise rules out a second positive rate', async ({pag
   await button(page,'Разобрать задачу').click()
   await expect(page.getByTestId('solver-answer')).toHaveText('2,5 ч от начала')
   await expect(page.getByText(/должно быть целым/)).toBeVisible()
-  await button(page,'Скрыть').click()
+  await button(page,'Вернуться к условию').click()
   await button(page,'Настроить сцену').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button',{name:'Величины',exact:true}).click()

@@ -106,7 +106,7 @@ test.describe('touch proof controls', () => {
     await analysis.getByRole('button', { name: 'Перейти к ответу на шкале', exact: true }).tap()
     await expect(timeline).toHaveAttribute('aria-valuetext', '7,5 мин')
 
-    await analysis.getByRole('button', { name: 'Скрыть', exact: true }).click()
+    await analysis.getByRole('button', { name: 'Вернуться к своему решению', exact: true }).click()
     await expect(answer).toBeHidden()
     await expect(table).toBeHidden()
     await expect(graph).toBeHidden()

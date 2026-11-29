@@ -140,7 +140,7 @@ test('the compact desktop keeps ring playback with the question and all tools cl
     await quantities.scrollIntoViewIfNeeded()
     const stage = await page.getByRole('region',{name:'Сцена и шкала времени'}).boundingBox()
     const givens = await quantities.boundingBox()
-    expect(givens!.x + givens!.width).toBeLessThan(stage!.x)
+    expect(stage!.x + stage!.width).toBeLessThan(givens!.x)
   }
 })
 
