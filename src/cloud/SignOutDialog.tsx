@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Dialog } from '../app/ui';
 import { LessonFileDownload } from '../library/LessonFiles';
-import type { LessonDocument } from '../library/storage';
+import { LessonStorageError, type LessonDocument } from '../library/storage';
+import { storageErrorMessage } from '../library/storageMessages';
 import { cloudErrorMessage } from './CloudLibrary';
 import type { Account } from './client';
 
@@ -10,9 +11,10 @@ export interface SignOutChoice {
   removeGuest: boolean;
 }
 
-export function SignOutDialog({ account, current, legacy, onClose, onConfirm }: {
+export function SignOutDialog({ account, current, currentSaved, legacy, onClose, onConfirm }: {
   account: Account;
   current?: LessonDocument;
+  currentSaved: boolean;
   legacy?: LessonDocument;
   onClose: () => void;
   onConfirm: (choice: SignOutChoice) => Promise<void>;
@@ -32,7 +34,9 @@ export function SignOutDialog({ account, current, legacy, onClose, onConfirm }: 
     try {
       await onConfirm({ removeCopies, removeGuest: removeCopies && removeGuest });
     } catch (failure) {
-      setError('Выход не подтверждён. ' + cloudErrorMessage(failure));
+      setError(failure instanceof LessonStorageError
+        ? 'Не удалось оставить последние правки. ' + storageErrorMessage(failure)
+        : 'Выход не подтверждён. ' + cloudErrorMessage(failure));
       setBusy(false);
     }
   }
@@ -55,11 +59,11 @@ export function SignOutDialog({ account, current, legacy, onClose, onConfirm }: 
         setRemoveGuest(event.target.checked);
         setConfirmed(false);
       }}/>Убрать также открытый локальный черновик «{legacy.lesson.title}»</label>}
+      {current && (needsConfirmation || !currentSaved) && <div role="group" aria-label={'Локальный черновик аккаунта «' + current.lesson.title + '»'}>
+        <LessonFileDownload doc={current}/>
+      </div>}
       {needsConfirmation && <>
         <p>Перед выходом сохраните нужные правки в аккаунте или скачайте урок на личный носитель. Проверьте открытые вкладки.</p>
-        {current && <div role="group" aria-label={'Локальный черновик аккаунта «' + current.lesson.title + '»'}>
-          <LessonFileDownload doc={current}/>
-        </div>}
         {removeGuest && legacy && <div role="group" aria-label={'Локальный черновик «' + legacy.lesson.title + '»'}>
           <LessonFileDownload doc={legacy}/>
         </div>}

@@ -496,13 +496,14 @@ export function saveLesson(doc: LessonDocument, id?: string, scope?: AccountDevi
 }
 
 /** Keep an independent device copy. Exact repeats reuse the existing version. */
-export async function saveLessonCopy(doc: LessonDocument): Promise<{ id: string; added: boolean }> {
+export async function saveLessonCopy(doc: LessonDocument, scope?: AccountDeviceWorkspace): Promise<{ id: string; added: boolean }> {
   const text = encodeDocument(doc);
   const canonical = canonicalDocument(text);
   const install = async () => accessStorage((store) => {
-    const existing = findSavedVersion(store, canonical);
+    assertScope(store, scope);
+    const existing = findSavedVersion(store, canonical, scopePrefix(scope) + SAVED_LESSON_PREFIX);
     return existing === undefined
-      ? { id: storeSavedLesson(store, text), added: true }
+      ? { id: storeSavedLesson(store, text, scope), added: true }
       : { id: existing, added: false };
   });
   // File imports and recovery saves share a lock so exact concurrent copies reuse one entry.

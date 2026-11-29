@@ -295,11 +295,24 @@ test('shared exit removes only account-derived copies and personal exit keeps th
     await library(page).getByRole('button', { name: 'В аккаунте', exact: true }).click()
     await signIn(page, email, password)
     await openPrivate(page)
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key.startsWith('mathplatform.motion.account-device.')) throw new DOMException('Test quota', 'QuotaExceededError')
+        write.call(this, key, value)
+      }
+      window.addEventListener('test-enable-storage', () => { Storage.prototype.setItem = write }, { once: true })
+    })
     await (await openNotebook(page)).fill(revisedNote)
 
     await openAccount(page)
     await library(page).getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click()
     await exit.getByRole('radio', { name: /^Личный компьютер/ }).check()
+    await button('Выйти и оставить копии').click()
+    await expect(exit.getByRole('alert')).toContainText('Не удалось оставить последние правки')
+    await expect(button('Скачать файл урока')).toBeVisible()
+    expect(await accountId(page, origin)).toBe(uid)
+    await page.evaluate(() => window.dispatchEvent(new Event('test-enable-storage')))
     await button('Выйти и оставить копии').click()
     await expect(exit).toBeHidden()
     await expectSignedOut(page, origin)
