@@ -107,3 +107,30 @@ test('a measured return supplies a table row and timeline event while the untime
   await expect(graph.locator('.mv-reading')).toContainText('0 км')
   await expect(graph.locator('[data-given]')).toHaveCount(2)
 })
+
+test('a changing unknown train length keeps its geometry without introducing tail-specific ruler labels', async ({page}) => {
+  await open(page,'train-length-observation')
+  await button(page,'Таблица').click()
+  const plate = page.getByTestId('scene-plate')
+  const ticks = plate.locator('.mp-plate-axis text')
+  const train = plate.locator('[data-scene-actor="train"]')
+  const observations = page.getByRole('region',{name:'Измерения в условии'})
+  for (const [observation, length] of [['450','225'],['502','173']]) {
+    if (observation !== '450') {
+      await observations.getByRole('button',{name:/Изменить измерение/}).click()
+      await observations.getByRole('textbox',{name:'Значение, м',exact:true}).fill(observation)
+      await button(page,'Сохранить измерение').click()
+    }
+    await expect(page.getByRole('table',{name:'Данные из условия'}).locator('tbody td')).toHaveText(observation)
+    await expect(reveal(page)).not.toBeChecked()
+    await expect(ticks).not.toContainText(['-'+length])
+    await expect(plate.locator('[data-landmark-id="exit"] text')).toHaveText('Конец моста · 450 м')
+    await expect(plate.locator('[data-landmark-id="entry"] text')).toHaveText('Начало моста · 0 м')
+    const geometry = await train.innerHTML()
+    await capture(page,'train-stated-ruler-'+length)
+    await reveal(page).check()
+    await expect(ticks).toContainText(['-'+length])
+    expect(await train.innerHTML()).toBe(geometry)
+    await reveal(page).uncheck()
+  }
+})

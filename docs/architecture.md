@@ -69,7 +69,11 @@ before adding or subtracting. The timeline, scene readings and linked graph/tabl
 same anchored events. At a known contact the reached landmark gives the observed actor's
 coordinate. A stated path at that event remains a path of its named actor. Measurements
 without a clock anchor keep their event wording. Named route marks set the coordinate
-graph's scale without asserting an arrival time or drawing a trajectory.
+graph's scale without asserting an arrival time or drawing a trajectory. In the stated
+view a linear scene keeps the full solved geometry in its viewport, including both train
+ends, while coordinate ticks use regular grid multiples. A tank with inferred capacity
+also labels regular volume levels. Actor extrema and inferred capacities do not supply
+extra numerical tick labels.
 
 The compiled water frame carries the signed current and each actor's state before departure,
 while moored or afloat. The optional velocity comparison derives motion through the water from
