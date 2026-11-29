@@ -1,5 +1,6 @@
 import { tr } from '../i18n/messages'
-import { differentRouteTrials } from '../domain/routeTrials'
+import { displayTrialName } from '../content/builtinLocale'
+import { differentRouteTrials, routeTrialGroups } from '../domain/routeTrials'
 import type { GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { useState } from 'react'
 import type { Actor, Environment, Glyph, Lesson, Scalar, Stage, Trigger } from '../domain/model'
@@ -110,14 +111,7 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
       </div>
       <details className="aw-details"><summary>{stock ? tr('Другие настройки', 'More settings') : tr('Оформление и удаление', 'Appearance and removal')}</summary>
         <div className="wb-fields">
-          {isLinearRoute(env) && actor.current === undefined && <Field path={actor.id + '.trialId'} label={tr('Заезд или опыт участника', 'Participant trial')}>
-            <input aria-label={tr('Заезд или опыт участника', 'Participant trial')} value={actor.trialId ?? ''} placeholder={tr('Общий заезд', 'Shared trial')} list="route-trial-names"
-              onChange={event => edit(a => { const name = event.target.value; if (name.trim()) a.trialId = name; else delete a.trialId })}
-              onBlur={() => edit(a => { if (a.trialId) a.trialId = a.trialId.trim() })}/>
-            <datalist id="route-trial-names">{[...new Set(scene.actors.flatMap(a => a.trialId ? [a.trialId] : []))]
-              .map(name => <option key={name} value={name}/>)}</datalist>
-            <small>{tr('Участники одного заезда могут встретиться. Для нового заезда введите другое название.', 'Participants in the same trial can meet. Enter a different name to create a new trial.')}</small>
-          </Field>}
+          {isLinearRoute(env) && actor.current === undefined && <ParticipantTrialField {...{draft, actor, edit}}/>}
           <Choice label={tr('Значок', 'Icon')} value={vesselStyle(actor) ?? actor.glyph}
             options={Object.entries(water || actor.vessel ? {...glyphLabels, ...vesselLabels} : glyphLabels)}
             set={v => edit(a => {
@@ -133,6 +127,41 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
   </div>
 }
 
+
+function ParticipantTrialField({draft, actor, edit}: {
+  draft: Lesson; actor: Actor; edit: ActorPlanProps['edit']
+}) {
+  const [typedName, setTypedName] = useState<string>()
+  // A visible caption can equal a teacher's new name. Select existing groups by their stored IDs.
+  const trials = routeTrialGroups(draft.scene).flatMap(([member]) => member.trialId === undefined ? []
+    : [[member.trialId, displayTrialName(draft, member) ?? member.trialId] as const])
+  const hasNamedPeers = draft.scene.actors.some(peer => peer.id !== actor.id && peer.trialId !== undefined)
+  const caption = trials.find(([id]) => id === actor.trialId)?.[1]
+  const label = tr('Заезд или опыт участника', 'Participant trial')
+
+  function assignTrial(name: string) {
+    edit(a => {
+      if (name.trim()) a.trialId = name
+      else delete a.trialId
+    })
+  }
+
+  return <div>
+    <Field path={actor.id + '.trialId'} label={label}>
+      <input aria-label={label} value={typedName ?? caption ?? ''} placeholder={tr('Общий заезд', 'Shared trial')}
+        onChange={event => {
+          const name = event.target.value
+          setTypedName(name)
+          assignTrial(name)
+        }}
+        onBlur={() => setTypedName(undefined)}/>
+      <small>{tr('Участники одного заезда могут встретиться. Чтобы вернуться в общий заезд, очистите название.',
+        'Participants in the same trial can meet. Clear the name to use the shared trial.')}</small>
+    </Field>
+    {hasNamedPeers && <Choice label={tr('Существующий заезд', 'Existing trial')}
+      value={actor.trialId ?? ''} options={trials} set={assignTrial}/>}
+  </div>
+}
 
 function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimedStop, editGraph}: {
   editGraph:ActorPlanProps['editGraph']; s: Stage; i: number; actor: Actor; draft: Lesson; edit: ActorPlanProps['edit']; rateName: string; changeAction: string; addTimedStop: (index: number) => void

@@ -652,6 +652,8 @@ the same URL to rebuild the catalog and generated explanations. A blocked prefer
 the URL. The workbench checks the current draft and pending edits before reloading. Device language
 applies to the HTML language and page title. Authored lesson text, participant names, notebook
 entries and document formats retain their stored values.
+A catalog trial can have a translated caption in the scene and editor. Selecting an existing
+trial uses its stored group identifier. Typing a trial name stores the entered name directly.
 
 ## Device storage
 
