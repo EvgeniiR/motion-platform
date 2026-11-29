@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
+import { withAppLocale } from '../i18n/locale'
 import { q } from '../domain/rational'
 import type { Simulation } from '../domain/simulation'
 import Timeline from './Timeline'
@@ -28,6 +29,7 @@ it('shows the cursor event, the next or earlier visible group, and the boundary 
   }
   expect(render('0')).toContain('<span>Сейчас · Выезд</span>')
   expect(render('1')).toContain('<span>Далее · 10/3 мин · Привал Нади +1</span>')
+  expect(withAppLocale('en', () => render('1'))).toContain('<span>Next · 10/3 min · Привал Нади +1</span>')
   const simultaneous = render('10/3')
   expect(simultaneous).toContain('<span>События сейчас (2)</span>')
   expect(simultaneous).toContain('aria-current="time">10/3 мин · Привал Нади, Выезд Ильи')

@@ -6,6 +6,8 @@ import { catalog } from '../content/catalog'
 import { q } from '../domain/rational'
 import SceneView from '../scene/SceneView'
 import Views from './Views'
+import { withAppLocale } from '../i18n/locale'
+import { exact, parseTime } from './labels'
 import { pausedReading, readingScale } from './readings'
 
 describe('current classroom measurements', () => {
@@ -18,6 +20,16 @@ describe('current classroom measurements', () => {
     expect(pausedReading(q('1/3'))).toBe('1/3')
     expect(pausedReading(q('5/4'))).toBe('1,25')
     expect(pausedReading(q('0.333333'))).toBe('0,333333')
+  })
+
+  it('uses English decimal and thousands separators without changing exact measurements', () => {
+    withAppLocale('en', () => {
+      expect(exact(q('1234.5'))).toBe('1,234.5')
+      expect(parseTime('1,234.5').cmp('1234.5')).toBe(0)
+      expect(exact(q('1/3'))).toBe('1/3')
+      expect(pausedReading(q('0.333333'))).toBe('0.333333')
+      expect(readingScale(q(150)).live(q('22.125'))).toBe('≈22.13')
+    })
   })
 
   const chase = catalog.find(lesson => lesson.id === 'cyclist-pursuit')!

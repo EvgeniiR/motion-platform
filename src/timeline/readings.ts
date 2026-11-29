@@ -1,3 +1,4 @@
+import { appLocale } from '../i18n/locale'
 import { q, type Rational } from '../domain/rational'
 import { decimalMagnitude } from './chart'
 import { compact, exact } from './labels'
@@ -17,7 +18,7 @@ export function readingScale(span: Rational) {
     const rounded = (2n * magnitude + scaled.denominator) / (2n * scaled.denominator)
     const sign = scaled.numerator < 0n && rounded !== 0n ? '−' : ''
     const fraction = (rounded % decimalPlaces).toString().padStart(digits, '0')
-    return '≈' + sign + rounded / decimalPlaces + ',' + fraction + (scientific ? '·10^' + exponent : '')
+    return '≈' + sign + rounded / decimalPlaces + (appLocale() === 'en' ? '.' : ',') + fraction + (scientific ? '·10^' + exponent : '')
   }
   return {live, width: live(span.abs()).length + 1}
 }
@@ -31,7 +32,7 @@ export function pausedReading(value: Rational): string {
   const millionths = value.mul(1000000)
   if (millionths.denominator === 1n) {
     const magnitude = millionths.numerator < 0n ? -millionths.numerator : millionths.numerator
-    const decimal = (millionths.numerator < 0n ? '−' : '') + magnitude / 1000000n + ',' +
+    const decimal = (millionths.numerator < 0n ? '−' : '') + magnitude / 1000000n + (appLocale() === 'en' ? '.' : ',') +
       (magnitude % 1000000n).toString().padStart(6, '0').replace(/0+$/, '')
     if (decimal.length <= 12) return decimal
   }

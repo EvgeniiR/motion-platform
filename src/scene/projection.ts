@@ -1,3 +1,4 @@
+import { appLocale } from '../i18n/locale';
 import { resolveQuantity } from '../domain/units';
 import { type Lesson } from '../domain/model';
 import { trainLeftEnd } from '../domain/train';
@@ -50,13 +51,16 @@ export function scaleTicks(low: Rational, high: Rational, pixels: number): Ratio
   return [low,...interior,high];
 }
 
-const labels = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const labels = {
+  ru: new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }),
+  en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }),
+};
 export function measure(value: Rational): string {
   if (value.denominator === 1n) return value.toString();
   const printable = value.toNumber();
   if (!Number.isFinite(printable)) return value.toString();
   const rounded = Number(printable.toFixed(2));
-  const text = labels.format(rounded);
+  const text = labels[appLocale()].format(rounded);
   return value.cmp(q(rounded)) === 0 ? text : '≈' + text;
 }
 

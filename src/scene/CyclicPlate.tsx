@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { RingCourse } from './RingCourse';
 import { RingMeetingMark } from './RingMeetingMark';
 import { CompactRingLabels, WideRingLabels } from './WideRingLabels';
@@ -75,15 +76,15 @@ const RoundBase = memo(function RoundBase({ clock, asphalt, lanes, schematic, re
         {Array.from({length:12},(_,i) => {const p=point(i*30,80);return <text key={i} x={p.x} y={p.y+5.8*labelScale} className="mp-dial-number" textAnchor="middle">{i||12}</text>;})}
       </> : <>
         <RingCourse schematic={schematic} asphalt={asphalt} lanes={lanes}/>
-        <text textAnchor="middle" y={meetingText ? -14 : -7 - 3*(labelScale-1)} className="mp-track-caption">{meetingText ? (atStart ? 'Общий старт' : 'В одной точке') : 'Длина круга'}</text>
+        <text textAnchor="middle" y={meetingText ? -14 : -7 - 3*(labelScale-1)} className="mp-track-caption">{meetingText ? (atStart ? tr('Общий старт', 'Shared start') : tr('В одной точке', 'At the same point')) : tr('Длина круга', 'Lap length')}</text>
         <text textAnchor="middle" y={meetingText ? 7 : 17} className="mp-track-length" style={(meetingText ?? extentText).length>11?{fontSize:Math.max(8,170/(meetingText ?? extentText).length)}:undefined}>{meetingText ?? extentText}</text>
-        {meetingText && <text textAnchor="middle" y="22" className="mp-track-caption">Круг · {extentText}</text>}
+        {meetingText && <text textAnchor="middle" y="22" className="mp-track-caption">{tr('Круг ·', 'Lap ·')} {extentText}</text>}
         {!relative && <g data-track-start="" aria-hidden="true">
           <path d="M0-74v-4m0-34v-4" stroke="var(--plate-card, #faf6e5)" strokeWidth="5"/>
           <path d="M0-74v-4m0-34v-4" stroke="var(--plate-axis, #4d6556)" strokeWidth="2.6"/>
         </g>}
         <g data-positive-axis="" transform="translate(0 43)" fill="none" stroke="var(--plate-axis, #425a4c)" strokeWidth="1.8" strokeLinecap="round">
-          <title>Положительное направление координаты — по часовой стрелке</title>
+          <title>{tr('Положительное направление координаты — по часовой стрелке', 'Position increases clockwise')}</title>
           <path d="M22-4a40 40 0 0 1-44 0m3 7-3-7 8-.6M31-8v8m-4-4h8"/>
         </g>
       </>}
@@ -195,7 +196,7 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
         const direction = state.rate.cmp(0);
         const jointSymbol = schematic && placement && occupied.get(placement.position)!.length > 1;
         return <g key={actor.id} data-scene-actor={actor.id} transform={`rotate(${degrees})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} className={onSelectActor ? 'mp-plate-pick' : undefined} onClick={() => onSelectActor?.(actor.id)}>
-          <title>{clock ? actor.name : actor.name+' · '+(direction > 0 ? 'по часовой стрелке' : direction < 0 ? 'против часовой стрелки' : 'без движения')}</title>
+          <title>{clock ? actor.name : actor.name+' · '+(direction > 0 ? tr('по часовой стрелке', 'clockwise') : direction < 0 ? tr('против часовой стрелки', 'counterclockwise') : tr('без движения', 'stationary'))}</title>
           {clock ? <>
             <path d={actor.glyph==='hourHand' ? 'M-2 11-5-16-2-38 0-47 2-38 5-16 2 11Z' : 'M-2 14-3-26-1-61 0-68 1-61 3-26 2 14Z'} fill="currentColor" stroke="var(--plate-paper, #f9efda)" strokeWidth="1"/>
             <path d={actor.glyph==='hourHand' ? 'M0-47V9' : 'M0-68V11'} stroke="transparent" strokeWidth={Math.max(19,44*labelScale/scale)}/>
@@ -222,7 +223,7 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
       {[...occupied].filter(([, group]) => group.length > 1).map(([coordinate, members]) => {
         const pin = point(angle(q(coordinate), simulation.extent), radius);
         return <g key={coordinate} data-ring-meeting={coordinate} transform={`translate(${pin.x} ${pin.y})`} pointerEvents="none">
-          <title>{givens ? 'В одной точке' : `В одной точке · ${measure(q(coordinate))} ${unit}`}</title>
+          <title>{givens ? tr('В одной точке', 'At the same point') : tr('В одной точке · {{0}} {{1}}', 'At the same point · {{0}} {{1}}', measure(q(coordinate)), unit)}</title>
           {schematic ? <RingMeetingMark members={members} participants={lesson.scene.actors} onSelectActor={onSelectActor}/> : <>
             <circle r="4" fill="var(--plate-card, #fffcf0)" stroke="var(--plate-axis, #253f42)" strokeWidth="1.6"/>
             <circle r="1.5" fill="var(--plate-axis, #253f42)"/>
@@ -233,6 +234,6 @@ export function CyclicPlate({ lesson, simulation, frame, givens, playing, schema
     </g>
   </svg></div>
     {pair && !givens && <ClockAngleControl playing={playing} enabled={measureAngle} set={setMeasureAngle} sweep={measurement?.sweep}
-      names={actors.length>2 ? lesson.scene.actors[pair.first].name+' и '+lesson.scene.actors[pair.second].name : undefined}/>}
+      names={actors.length>2 ? tr('{{0}} и {{1}}', '{{0}} and {{1}}', lesson.scene.actors[pair.first].name, lesson.scene.actors[pair.second].name) : undefined}/>}
   </>;
 }
