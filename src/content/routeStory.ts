@@ -1,0 +1,312 @@
+import { conventionalClockStart } from '../domain/clock'
+import { minutesPerPeriod, parameterDomain, type Actor, type Landmark, type Stage } from '../domain/model'
+import { q } from '../domain/rational'
+import { displayUnit } from '../domain/units'
+import { tr } from '../i18n/messages'
+import { graphRunEnd, isUndisclosedDescription, statementDirection } from './statementNodes'
+import { statementSubjectName } from './statementNames'
+import { join, localPhrase as say, type Phrase, type StatementStory, type StoryContext } from './statementStory'
+
+function markName(ctx: StoryContext, mark: Landmark): Phrase {
+  return ctx.bind({kind:'landmark', markId:mark.id, field:'name'}, undefined, 'place')
+}
+
+function subject(ctx: StoryContext, actor: Actor): Phrase {
+  return ctx.bind({kind:'actor', actorId:actor.id}, undefined, 'subject')
+}
+
+function coordinate(ctx: StoryContext, mark: Landmark): Phrase {
+  return ctx.bind({kind:'landmark', markId:mark.id, field:'coordinate'})
+}
+
+function startsAtZero(ctx: StoryContext, stage: Stage): boolean {
+  return stage.start.kind === 'time' && ctx.known(stage.start.minutes, ctx.units.time)?.cmp(0) === 0
+}
+
+function occurrence(ordinal = 1): string | undefined {
+  return [
+    tr('впервые', 'for the first time'),
+    tr('во второй раз', 'for the second time'),
+    tr('в третий раз', 'for the third time'),
+  ][ordinal - 1]
+}
+
+function clock(ctx: StoryContext): StatementStory | undefined {
+  const {scene, question} = ctx.lesson
+  if (scene.environment !== 'clock' || scene.landmarks.length || question.kind !== 'firstCoincidence') return
+  const reading = conventionalClockStart(ctx.lesson)
+  const nth = occurrence(question.ordinal)
+  if (!reading || !nth || question.firstId === question.secondId || !scene.actors.every(hand =>
+    [question.firstId, question.secondId].includes(hand.id) && hand.name === (hand.glyph === 'hourHand'
+      ? tr('Часовая стрелка', 'Hour hand') : tr('Минутная стрелка', 'Minute hand')))) return
+  const time = ctx.bind({kind:'clockStart'}, reading)
+  const appliesFromStart = ctx.known(question.afterMinutes, ctx.units.time)?.cmp(0) === 0
+  if (!appliesFromStart) return
+  const angle = question.separation
+  const angleValue = angle === undefined ? undefined : ctx.known(angle,ctx.units.quantity)
+  const askingAngle = angle !== undefined && angleValue?.cmp(0) !== 0
+  const quarter = angleValue && ctx.known(scene.extent,ctx.units.quantity)?.cmp(angleValue.mul(4)) === 0
+  return {
+    facts:[say('На часах {{0}}.', 'The clock shows {{0}}.', time)],
+    question:quarter
+      ? say('Через сколько минут стрелки {{1}} образуют прямой угол? Начальный момент {{0}} не учитывайте.',
+        'How many minutes later will the hands form a right angle {{1}}? Exclude the initial position at {{0}}.', time,nth)
+      : askingAngle
+      ? say('Через сколько минут стрелки {{1}} образуют меньший угол, равный {{2}}? Начальное положение в {{0}} не учитывайте.',
+        'How many minutes later will the smaller angle between the hands be {{2}} {{1}}? Exclude the initial position at {{0}}.',
+        time, nth, ctx.amount(angle, ctx.units.quantity))
+      : say('Через сколько минут часовая и минутная стрелки {{1}} совпадут?',
+        'How many minutes later will the hour and minute hands coincide {{1}}?', time, nth),
+  }
+}
+
+function ring(ctx: StoryContext): StatementStory | undefined {
+  const {scene, question} = ctx.lesson
+  if (scene.environment !== 'ring' || question.kind !== 'firstCoincidence' || scene.actors.length !== 2 ||
+      question.firstId === question.secondId || question.separation !== undefined ||
+      !scene.actors.every(a => [question.firstId, question.secondId].includes(a.id) && a.stages.length === 1 && !a.stages[0].docked && startsAtZero(ctx, a.stages[0]))) return
+  const [a,b] = scene.actors
+  const start = scene.landmarks.find(mark => ctx.equals(mark.at, a.initial, ctx.units.quantity))
+  const second = scene.landmarks.find(mark => ctx.equals(mark.at, b.initial, ctx.units.quantity))
+  if (!start || !second || scene.landmarks.some(m => m !== start && m !== second)) return
+  const facts: Phrase[] = []
+  const lap = ctx.amount(scene.extent, ctx.units.quantity, false, {kind:'scene', field:'extent'})
+  const speed = (actor: Actor, absolute: boolean) => ctx.stageRate(actor, actor.stages[0], absolute)
+  if (start === second) {
+    const sa = statementDirection(ctx.lesson, a.stages[0].rate, ctx.units.rate)
+    const sb = statementDirection(ctx.lesson, b.stages[0].rate, ctx.units.rate)
+    if (!sa || !sb) return
+    const runners = a.glyph === 'runner' && b.glyph === 'runner'
+    facts.push(say(runners ? 'Два бегуна одновременно стартуют от отметки {{1}} на круговой дорожке длиной {{0}} и бегут {{2}}.' : 'Два участника одновременно стартуют от отметки {{1}} на круговой трассе длиной {{0}} и движутся {{2}}.',
+      runners ? 'Two runners start together at {{1}} on a {{0}} track and run {{2}}.' : 'Both participants start together at {{1}} on a {{0}} track and travel {{2}}.', lap, markName(ctx, start),
+      sa === sb ? tr('в одну сторону', 'in the same direction') : tr('в противоположные стороны', 'in opposite directions')),
+      say('{{0}} движется со скоростью {{1}}, а {{2}} — со скоростью {{3}}.',
+        '{{0}} travels at {{1}}, and {{2}} at {{3}}.', ctx.actorName(a), speed(a, true), subject(ctx,b), speed(b, true)))
+  } else {
+    const offset = ctx.known(second.at, ctx.units.quantity)
+    const length = ctx.known(scene.extent, ctx.units.quantity)
+    if (ctx.known(start.at, ctx.units.quantity)?.cmp(0) !== 0 || !offset || !length || offset.cmp(0) <= 0 || offset.cmp(length) >= 0) return
+    facts.push(say('Длина круговой трассы — {{0}}. Если идти от {{1}} в выбранном направлении, до {{2}} нужно пройти {{3}}.',
+      'The circuit is {{0}} long. Following the chosen direction from {{1}}, it is {{3}} to {{2}}.', lap, markName(ctx,start), markName(ctx,second), coordinate(ctx,second)),
+      say('{{0}} стартует из {{1}}, а {{2}} в тот же момент — из {{3}}. Их скорости в выбранном направлении с учётом знака равны {{4}} и {{5}} соответственно.',
+        '{{0}} starts at {{1}} and {{2}} starts at {{3}} at the same time. Their signed velocities in the chosen direction are {{4}} and {{5}}, respectively.',
+        ctx.actorName(a), markName(ctx,start), subject(ctx,b), markName(ctx,second), speed(a, false), speed(b, false)))
+  }
+  const nth = occurrence(question.ordinal)
+  if (!nth) return
+  const cutoff = ctx.known(question.afterMinutes, ctx.units.time)
+  const count = [tr('первой', 'first'), tr('второй', 'second'), tr('третьей', 'third')][(question.ordinal ?? 1) - 1]
+  const ask = cutoff?.cmp(0) === 0 ? say('Через сколько минут после старта они {{0}} встретятся?', 'How many minutes after the start will they meet {{0}}?', nth)
+    : say('Считайте только встречи, которые произойдут позже чем через {{0}} после старта. Сколько минут пройдёт от старта до {{1}} из этих встреч?',
+      'Count only meetings that occur more than {{0}} after the start. How many minutes will have passed since the start at the {{1}} of those meetings?',
+      ctx.amount(question.afterMinutes,ctx.units.time), count)
+  return {facts, question:ask}
+}
+
+function graph(ctx: StoryContext, actor: Actor): StatementStory | undefined {
+  const {scene, question} = ctx.lesson
+  if (scene.environment !== 'road' || scene.landmarks.length || question.kind !== 'graphSpeed' || question.actorId !== actor.id ||
+      actor.stages[0]?.graph?.quantity !== 'position') return
+  const last = graphRunEnd(actor.stages,0)
+  const terminal = actor.stages[last+1]
+  const listed = actor.stages.slice(0,last+1)
+  const selected = listed.find(stage => stage.id === question.stageId)
+  if (!selected?.graph || selected.start.kind !== 'time' || !terminal || actor.stages.length !== last+2 || terminal.graph ||
+      terminal.start.kind !== 'time' || ctx.known(terminal.rate,ctx.units.rate)?.cmp(0) !== 0 ||
+      !ctx.equals(terminal.start.minutes, listed[last].graph!.endMinutes, ctx.units.time) ||
+      !startsAtZero(ctx, listed[0]) || !ctx.equals(actor.initial, listed[0].graph!.from, ctx.units.quantity)) return
+  const end = ctx.amount(selected.graph.endMinutes,ctx.units.time)
+  const unit = displayUnit(ctx.units.rate)
+  const first = startsAtZero(ctx,selected)
+  const cyclist = actor.glyph === 'cyclist' && statementSubjectName(ctx.lesson,actor) === tr('велосипедист', 'the cyclist')
+  const ask = first ? say(cyclist ? 'С какой скоростью ехал велосипедист в первые {{0}}? Ответ дайте в {{1}}.' : 'По графику определите скорость в первые {{0}}. Ответ дайте в {{1}}.',
+    cyclist ? 'How fast was the cyclist travelling in the first {{0}}? Give your answer in {{1}}.' : 'Use the graph to find the speed in the first {{0}}. Give your answer in {{1}}.', end, unit)
+    : say('По графику определите скорость на участке от {{0}} до {{1}}. Ответ дайте в {{2}}.',
+      'Use the graph to find the speed from {{0}} to {{1}}. Give your answer in {{2}}.',
+      ctx.amount(selected.start.minutes,ctx.units.time), end, unit)
+  return {facts:[
+    say('По прямой дороге движется {{0}}. В конце показанного участка движение прекращается.',
+      'On a straight road, {{0}} travels as shown on the graph and then stops.', ctx.bind({kind:'actor',actorId:actor.id},undefined,'indefinite')),
+    ctx.bind({kind:'stage', actorId:actor.id, stageId:listed[0].id, field:'graph', untilStageId:terminal.id}),
+  ], question:ask}
+}
+
+function sightings(ctx: StoryContext, actor: Actor): StatementStory | undefined {
+  const {scene, question, observations} = ctx.lesson
+  const [stage] = actor.stages
+  if (ctx.lesson.relations?.length || ctx.lesson.eventFacts?.length || ctx.lesson.parameters.some(p => !p.given && parameterDomain(p)) ||
+      scene.environment !== 'lake' || scene.landmarks.length || question.kind !== 'position' || question.actorId !== actor.id ||
+      actor.stages.length !== 1 || stage.graph || stage.docked || !startsAtZero(ctx,stage) ||
+      typeof actor.initial !== 'object' || !('param' in actor.initial) || typeof stage.rate !== 'object' || !('param' in stage.rate) ||
+      actor.initial.param === stage.rate.param || ctx.known(actor.initial,ctx.units.quantity) || ctx.known(stage.rate,ctx.units.rate) ||
+      !observations?.length || !observations.every(o => o.quantity.kind === 'position' && o.quantity.actorId === actor.id)) return
+  const facts: Phrase[] = [say('По озеру равномерно, без разворотов, движется {{0}}. Положение отмечают по шкале на карте.',
+    'On a lake, {{0}} travels in a straight line at a constant velocity. A scale on the map shows positions along the route.', ctx.bind({kind:'actor',actorId:actor.id},undefined,'indefinite'))]
+  for (const observation of observations) {
+    facts.push(say('Через {{0}} после старта положение на шкале — {{1}}.',
+      '{{0}} after the start, the reading on the scale is {{1}}.',
+      ctx.amount(observation.minutes,ctx.units.time), ctx.amount(observation.value,ctx.units.quantity)))
+  }
+  return {facts, includesObservations:true, question:say('На какой отметке окажется лодка через {{0}} после старта?',
+    'What will the reading be {{0}} after the start?', ctx.amount(question.minutes,ctx.units.time))}
+}
+
+function arrivalAt(stage: Stage, actor: Actor, mark: Landmark): boolean {
+  return stage.start.kind === 'reaches' && stage.start.actorId === actor.id && stage.start.markId === mark.id
+}
+
+function returnJourney(ctx: StoryContext): StatementStory | undefined {
+  const {scene, question} = ctx.lesson
+  const water = scene.environment === 'river' || scene.environment === 'lake'
+  if (!water && scene.environment !== 'road') return
+  const raft = scene.actors.find(a => a.glyph === 'raft')
+  const subject = scene.actors.find(a => a !== raft)
+  if (!subject || scene.actors.length !== (raft ? 2 : 1) || scene.landmarks.length !== 2 ||
+      !(water ? subject.glyph === 'boat' : subject.glyph === 'cyclist') ||
+      !['arrival','position','distance','parameter'].includes(question.kind) ||
+      ('actorId' in question && question.actorId !== subject.id)) return
+  const home = scene.landmarks.find(mark => ctx.equals(mark.at, subject.initial, ctx.units.quantity))
+  const away = scene.landmarks.find(mark => mark !== home)
+  if (!home || !away) return
+  const from = ctx.known(home.at, ctx.units.quantity)
+  const to = ctx.known(away.at, ctx.units.quantity)
+  if (!from || !to) return
+  const direction = to.cmp(from)
+  const stages = subject.stages
+  const outward = stages[0]
+  const change = stages[1]
+  if (!direction || !outward || !change || outward.start.kind !== 'time' || stages.some(s => s.graph) || outward.docked ||
+      (!raft && !startsAtZero(ctx,outward)) || statementDirection(ctx.lesson,outward.rate,ctx.units.rate) !== direction) return
+  const river = scene.environment === 'river'
+  const pause = change.docked || (!river && ctx.known(change.rate,ctx.units.rate)?.cmp(0) === 0) ? change : undefined
+  const back = stages[pause ? 2 : 1]
+  const finish = stages[pause ? 3 : 2]
+  if (!back || back.docked || stages.length > (pause ? 4 : 3) || statementDirection(ctx.lesson,back.rate,ctx.units.rate) !== -direction ||
+      [outward, back].some(s => isUndisclosedDescription(ctx.lesson,s.rate)) ||
+      (finish && (!arrivalAt(finish,subject,home) || !(finish.docked || (!river && ctx.known(finish.rate,ctx.units.rate)?.cmp(0) === 0))))) return
+  if (raft && (!river || !ctx.equals(raft.initial,subject.initial,ctx.units.quantity) || raft.stages.length !== 1 ||
+      !startsAtZero(ctx,raft.stages[0]) || raft.stages[0].docked || raft.stages[0].graph || ctx.known(raft.stages[0].rate,ctx.units.rate)?.cmp(0) !== 0)) return
+  if (!water && (!pause || raft || finish || question.kind !== 'arrival')) return
+  const timedRest = pause && !river && pause.start.kind === 'time' && back.start.kind === 'time'
+  if (timedRest && pause?.start.kind === 'time' && back.start.kind === 'time') {
+    const rest = ctx.known(pause.start.minutes,ctx.units.time)
+    const restart = ctx.known(back.start.minutes,ctx.units.time)
+    if (!rest || !restart || rest.cmp(0) <= 0 || restart.cmp(rest) <= 0) return
+  } else if (!arrivalAt(change,subject,away) || (pause && back.start.kind !== 'afterPrevious' && back.start.kind !== 'time')) return
+  const current = scene.current ?? '0'
+  const flow = river ? ctx.known(current,ctx.units.rate) : q(0)
+  let flowSign = flow?.cmp(0)
+  if (river && flowSign === undefined && typeof current === 'object' && 'param' in current) {
+    const entry = ctx.lesson.parameters.find(p => p.id === current.param)
+    const lower = entry && parameterDomain(entry)?.min
+    if (lower !== undefined && q(lower).cmp(0) >= 0) flowSign = 1
+  }
+  if (flowSign === undefined) return
+  if (flow && [outward,back].some((s,i) => {
+    const rate = ctx.known(s.rate,ctx.units.rate)
+    return rate && rate.add(flow).cmp(0) !== (i ? -direction : direction)
+  })) return
+
+  // A scheduled restart after reaching a landmark must allow enough time to
+  // get there. An impossible or undetermined schedule needs the general rules.
+  if (pause && !timedRest && back.start.kind === 'time') {
+    const engine = ctx.known(outward.rate,ctx.units.rate)
+    const restart = ctx.known(back.start.minutes,ctx.units.time)
+    const groundSpeed = engine && flow && engine.add(flow).abs()
+    if (!restart || !groundSpeed || groundSpeed.cmp(0) === 0 ||
+        to.sub(from).abs().mul(minutesPerPeriod(scene.period)).div(groundSpeed).cmp(restart) >= 0) return
+  }
+  const a = markName(ctx,home), b = markName(ctx,away)
+  const location = (mark: Landmark, form: 'fromPlace' | 'towardsPlace' | 'atPlace') =>
+    ctx.bind({kind:'landmark',markId:mark.id,field:'name'},undefined,form)
+  const fromHome = location(home,'fromPlace'), toAway = location(away,'towardsPlace'), atAway = location(away,'atPlace')
+  const name = ctx.bind({kind:'actor',actorId:subject.id},undefined,'indefinite')
+  const firstRate = ctx.stageRate(subject,outward,true), secondRate = ctx.stageRate(subject,back,true)
+  const frame = river ? tr(' относительно воды',' relative to the water') : ''
+  const verb = water ? tr('идёт', 'travels') : tr('едет', 'rides')
+  const downstream = flowSign !== 0 && flow && direction === flowSign
+  const upstream = flowSign !== 0 && flow && direction !== flowSign
+  const course = downstream ? tr(' по течению',' downstream') : upstream ? tr(' против течения',' upstream') : ''
+  const facts: Phrase[] = []
+  // A zero-based landmark reading is itself the distance. Otherwise retain
+  // both live readings so an edit to either mark still reaches this sentence.
+  const originIsFixedZero = typeof home.at === 'string' && from.cmp(0) === 0 && direction === 1
+  if (raft) {
+    if (!flow || !flowSign || ctx.known(outward.start.minutes,ctx.units.time)?.cmp(0) !== 1) return
+    facts.push(say('Сначала {{0}} плывёт по течению {{1}}. Через {{2}} из того же пункта отправляется {{3}}.',
+      'First, {{0}} starts drifting {{1}}. After {{2}}, {{3}} leaves the same point.',
+      ctx.bind({kind:'actor',actorId:raft.id},undefined,'indefinite'),fromHome,ctx.amount(outward.start.minutes,ctx.units.time),name))
+  }
+  if (originIsFixedZero) {
+    facts.push(raft
+      ? say('До пункта {{0}} по реке {{1}}. Судно идёт туда{{2}} со скоростью {{3}}{{4}}.',
+        'The destination, {{0}}, is {{1}} away along the river. The boat heads there{{2}} at {{3}}{{4}}.',
+        b,coordinate(ctx,away),course,firstRate,frame)
+      : say('В начале пути {{0}} {{1}}{{2}} {{3}} {{4}} со скоростью {{5}}{{6}}. Расстояние между ними — {{7}}.',
+        'On the outward leg, {{0}} {{1}}{{2}} {{3}} {{4}} at {{5}}{{6}}. The two points are {{7}} apart.',
+        name,verb,course,fromHome,toAway,firstRate,frame,coordinate(ctx,away)))
+  } else {
+    facts.push(say('Сначала {{0}} {{1}}{{2}} {{3}} (отметка {{4}}) {{5}} (отметка {{6}}) со скоростью {{7}}{{8}}.',
+      'First, {{0}} {{1}}{{2}} {{3}} ({{4}} on the route map) {{5}} ({{6}}) at {{7}}{{8}}.',
+      name,verb,course,fromHome,coordinate(ctx,home),toAway,coordinate(ctx,away),firstRate,frame))
+  }
+  if (river && flowSign) {
+    const magnitude = ctx.amount(current,ctx.units.rate,true,{kind:'scene',field:'current',absolute:true})
+    facts.push(flow ? say('Скорость течения — {{0}}.', 'The current flows at {{0}}.',magnitude)
+      : say('Если течение есть, вода идёт {{0}} {{1}}. Скорость течения — {{2}}.',
+        'Any current flows {{0}} {{1}}. Its speed is {{2}}.',
+        direction === flowSign ? fromHome : location(away,'fromPlace'), direction === flowSign ? toAway : location(home,'towardsPlace'), magnitude))
+  } else if (water) facts.push(tr('Течения нет.', 'There is no current.'))
+  if (pause) {
+    if (pause.start.kind === 'time' && back.start.kind === 'time') {
+      facts.push(say('Через {{0}} после старта начинается привал. Обратный путь начинается через {{1}} после старта. Скорость на обратном пути — {{2}}.',
+        'The rider stops for a rest {{0}} after setting off, then starts back {{1}} after the original departure at {{2}}.',
+        ctx.amount(pause.start.minutes,ctx.units.time),ctx.amount(back.start.minutes,ctx.units.time),secondRate))
+    } else if (back.start.kind === 'afterPrevious') {
+      facts.push(say('Судно стоит {{0}} {{1}}, а затем отправляется обратно со скоростью {{2}}{{3}}.',
+        'The boat stops {{0}} for {{1}}, then sets off back at {{2}}{{3}}.',
+        atAway,ctx.amount(back.start.minutes,ctx.units.time),secondRate,frame))
+    } else if (back.start.kind === 'time') {
+      facts.push(say('Судно останавливается {{0}}. Через {{1}} после отправления оно начинает обратный путь со скоростью {{2}}{{3}}.',
+        'The boat stops {{0}} and sets off back {{1}} after its original departure. Its return speed is {{2}}{{3}}.',
+        atAway,ctx.amount(back.start.minutes,ctx.units.time),secondRate,frame))
+    }
+  } else facts.push(say('Судно разворачивается {{0}} и идёт обратно со скоростью {{2}}{{1}}.',
+    'The boat turns back {{0}}. Its speed{{1}} on the return leg is {{2}}.', atAway,frame,secondRate))
+  if (finish) facts.push(tr('По возвращении в исходный пункт судно останавливается.', 'The boat stops on returning to its starting point.'))
+  if (originIsFixedZero && question.kind === 'position') facts.push(say('Положение отсчитывайте от {{0}} в сторону {{1}}.',
+    'Measure position from {{0}} towards {{1}}.', a,b))
+  const allBoundsKnown = ctx.lesson.parameters.every(p => {
+    const domain = parameterDomain(p)
+    if (!domain) return true
+    if (!p.given) return false
+    const value = q(p.value)
+    return (!domain.integer || value.denominator === 1n) &&
+      (domain.min === undefined || value.cmp(domain.min) >= (domain.minExclusive ? 1 : 0)) &&
+      (domain.max === undefined || value.cmp(domain.max) <= (domain.maxExclusive ? -1 : 0))
+  })
+  const firstReturn = question.kind === 'arrival' && question.markId === home.id &&
+    (question.ordinal ?? 1) === 1 && question.answerQuantity !== 'cycle' && ctx.known(question.afterMinutes,ctx.units.time)?.cmp(0) === 0
+  const secondPass = scene.environment === 'road' && question.kind === 'arrival' && question.ordinal === 2 &&
+    question.markId === away.id && ctx.known(question.afterMinutes,ctx.units.time)?.cmp(0) === 0 && question.answerQuantity !== 'cycle'
+  const ask = secondPass ? say('Через сколько минут после старта {{0}} во второй раз окажется {{1}}?',
+    'How many minutes after setting off will {{0}} be {{1}} for the second time?', ctx.bind({kind:'actor',actorId:subject.id},undefined,'subject'),atAway)
+    : firstReturn ? say('Через сколько минут после отправления {{0}} впервые вернётся {{1}}?',
+      'How many minutes after setting off will {{0}} first return to the starting point?',
+      ctx.bind({kind:'actor',actorId:subject.id},undefined,'subject'),location(home,'towardsPlace')) : undefined
+  return {facts:[join(facts, ' ')], includesBounds:allBoundsKnown, question:ask}
+}
+
+export function routeStory(ctx: StoryContext): StatementStory | undefined {
+  const {scene} = ctx.lesson
+  if (scene.repeatRoute || scene.actors.some(a => a.trialId !== undefined || a.current !== undefined || a.length !== undefined)) return
+  if (scene.actors.some(a => a.stages.some(s => s.graph && scene.environment !== 'road'))) return
+  if (scene.environment === 'clock') return clock(ctx)
+  if (scene.environment === 'ring') return ring(ctx)
+  if (scene.actors.length === 1) {
+    const [actor] = scene.actors
+    const single = graph(ctx,actor) ?? sightings(ctx,actor)
+    if (single) return single
+  }
+  return returnJourney(ctx)
+}

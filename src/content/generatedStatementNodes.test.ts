@@ -268,7 +268,7 @@ describe('editing an automatic statement', () => {
     expect(statement.nodes).toContainEqual(expect.objectContaining({
       kind: 'reference', reference: { kind: 'scene', field: 'current', absolute: true },
     }))
-    expect(resolveStatement({ lesson: task, statement }).text).toContain('в сторону уменьшения координаты — 6 км/ч.')
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('Скорость течения — 6 км/ч.')
     flow.given = false
     flow.value = '-923'
     const { text } = resolveStatement({ lesson: task, statement })
@@ -283,7 +283,7 @@ describe('editing an automatic statement', () => {
     const opening = { id: 'opening-angle', label: 'α', value: '90', unit: 'deg', given: true }
     task.parameters.push(opening)
     const statement = linked(task)
-    expect(resolveStatement({ lesson: task, statement }).text).toContain('часы показывают 3:00')
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('На часах 3:00')
     opening.given = false
     opening.value = '199'
     const result = resolveStatement({ lesson: task, statement })
@@ -343,13 +343,13 @@ describe('river headings from disclosed speeds and bounds', () => {
     Object.defineProperty(engine, 'value', {get() {throw Error('Private speed accessed')}, configurable:true})
     const text = generateStatement(task)
     expect(text).toContain('по течению со скоростью v км/ч относительно воды')
-    expect(text).toContain('курс против течения со скоростью v км/ч относительно воды')
+    expect(text).toContain('идёт обратно со скоростью v км/ч относительно воды')
     const statement = linked(task)
     expect(resolveStatement({lesson:task,statement}).text).toBe(text)
     expect(statement.nodes).toContainEqual(expect.objectContaining({kind:'reference',
       reference:{kind:'stage',actorId:'boat',stageId:'turn',field:'rate',absolute:true}}))
     engine.label = 'u'
-    expect(resolveStatement({lesson:task,statement}).text).toContain('курс против течения со скоростью u км/ч относительно воды')
+    expect(resolveStatement({lesson:task,statement}).text).toContain('идёт обратно со скоростью u км/ч относительно воды')
     expect(resolveStatement({lesson:task,statementOverride:'Условие учителя: 0 − v'}).text).toBe('Условие учителя: 0 − v')
   })
 
@@ -362,9 +362,9 @@ describe('river headings from disclosed speeds and bounds', () => {
     task.parameters.find(p => p.id === 'current')!.value = '-2'
     task.scene.landmarks[1].at = '-24'
     const reflected = generateStatement(task)
-    expect(reflected).toContain('течения в сторону уменьшения координаты')
-    expect(reflected).toContain('по течению со скоростью v км/ч относительно воды')
-    expect(reflected).toContain('курс против течения со скоростью v км/ч относительно воды')
+    expect(reflected).toContain('к парому (отметка −24 км)')
+    expect(reflected).toContain('идёт по течению от лесной пристани')
+    expect(reflected).toContain('идёт обратно со скоростью v км/ч относительно воды')
     const engine = task.parameters.find(p => p.id === 'engine')!
     delete engine.domain
     const text = generateStatement(task)
@@ -377,8 +377,8 @@ describe('river headings from disclosed speeds and bounds', () => {
   it('names the destination of each heading when the current may be zero', () => {
     const task = lesson('river-current-from-return')
     const text = generateStatement(task)
-    expect(text).toContain('берёт курс от отметки «Набережная» к отметке «Мельница» со скоростью 15 км/ч относительно воды')
-    expect(text).toContain('берёт курс к отметке «Набережная» со скоростью 15 км/ч относительно воды')
+    expect(text).toContain('от набережной к мельнице со скоростью 15 км/ч относительно воды')
+    expect(text).toContain('отправляется обратно со скоростью 15 км/ч относительно воды')
     expect(text).not.toContain('курс против течения')
     expect(resolveStatement({lesson:task,statement:linked(task)}).text).toBe(text)
     task.scene.current = {op:'sub',left:'0',right:{param:'current'}}

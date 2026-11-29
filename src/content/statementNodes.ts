@@ -1,13 +1,13 @@
 import { soloOrderRelationText } from './soloOrderStory'
 import { statementWording, usesPreviousStatementWording } from './statementWording'
 import { appLocale, tr } from '../i18n/messages'
-import { statementSubjectName } from './statementNames'
+import { landmarkPhrase, statementSubjectName, type LandmarkPhrase } from './statementNames'
 import { eventActorName, eventStages } from './eventStage'
 import { comparisonFactText, comparisonSetupText } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
 import { isAccumulation, parameterDomain, parameterIds, type Actor, type GraphSegment, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
-import { displayQuantityUnit, displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
+import { sameGivenQuantity, displayQuantityUnit, displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../domain/units'
 
 export type StatementReference =
   | { kind: 'parameter'; paramId: string; field: 'value'; absolute?: true }
@@ -30,7 +30,7 @@ export type StatementAtom = Exclude<StatementReference, { kind: 'question' }>
 
 // A grammatical form is display-only. The source identity stays identical to a
 // manually inserted reference. Documents with a form require a newer reader.
-export type StatementForm = 'subject' | 'indefinite' | 'genitive' | 'dative' | 'opening' | 'place'
+export type StatementForm = 'subject' | 'indefinite' | 'genitive' | 'dative' | 'opening' | LandmarkPhrase
 
 export type StatementNode =
   | { id: string; kind: 'text'; text: string }
@@ -179,7 +179,7 @@ export function decodeLinkedStatement(input: unknown): LinkedStatement {
       if (form === undefined) return {id, kind:'reference', reference}
       if (reference.kind === 'actor' && (form === 'subject' || form === 'indefinite' || form === 'genitive' || form === 'dative' || form === 'opening') ||
         reference.kind === 'stage' && reference.field === 'start' && form === 'opening' ||
-        reference.kind === 'landmark' && reference.field === 'name' && form === 'place')
+        reference.kind === 'landmark' && reference.field === 'name' && (form === 'place' || form === 'fromPlace' || form === 'towardsPlace' || form === 'atPlace'))
         return {id, kind:'reference', reference, form}
       return formatError()
     }
@@ -396,6 +396,27 @@ function graphRunText(lesson:Lesson, actor:Actor, first:number, untilStageId:str
   return resolved([text,...directions].join(' '))
 }
 
+// A return is a later visit to the original location after a stated visit elsewhere.
+function returningBoat(lesson: Lesson, stageId: string) {
+  const {scene, parameters} = lesson
+  if (scene.environment !== 'river') return
+  for (const boat of scene.actors.filter(a => a.glyph === 'boat')) {
+    const index = boat.stages.findIndex(stage => stage.id === stageId)
+    const start = boat.stages[index]?.start
+    if (index < 2 || start?.kind !== 'reaches' || start.actorId !== boat.id) continue
+    const home = scene.landmarks.find(mark => mark.id === start.markId)
+    if (!home || !sameGivenQuantity(home.at, boat.initial, parameters, scene.unit)) continue
+    const given = (at: Scalar) => parameterIds(at).every(id => parameters.some(p => p.id === id && p.given))
+    if (!given(home.at)) continue
+    const from = resolveQuantity(home.at, parameters, scene.unit)
+    if (boat.stages.slice(1,index).some(({start}) => {
+      if (start.kind !== 'reaches' || start.actorId !== boat.id) return false
+      const mark = scene.landmarks.find(mark => mark.id === start.markId)
+      return mark && given(mark.at) && resolveQuantity(mark.at, parameters, scene.unit).cmp(from) !== 0
+    })) return {boat, home}
+  }
+}
+
 export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: StatementForm): ResolvedReference {
   switch (ref.kind) {
     case 'scene': {
@@ -425,12 +446,20 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: 
         const to = onset(fact.toStageId)
         const amount = resolveStatementQuantity(lesson, fact.minutes, 'min')
         if (!from || !to || amount.status === 'missing') return missing()
+        const boat = !usesPreviousStatementWording() && lesson.scene.actors.length === 1 && returningBoat(lesson, fact.toStageId)
+        if (boat && boat.boat.stages[0].id === fact.fromStageId) return {...amount, text:tr(
+          'Весь рейс от отправления до возвращения в исходный пункт занял {{0}}.',
+          'The whole round trip, from departure to arrival back at the starting point, took {{0}}.', amount.text)}
         return {...amount, text: tr('От {{0}} до {{1}} прошло {{2}}.', 'The time from {{0}} to {{1}} is {{2}}.', from, to, amount.text)}
       }
       const to = onset(fact.stageId)
       const actor = lesson.scene.actors.find(actor => actor.id === fact.actorId)
       const amount = resolveStatementQuantity(lesson, fact.distance, lesson.scene.unit)
       if (!to || !actor || amount.status === 'missing') return missing()
+      const boat = !usesPreviousStatementWording() && actor.glyph === 'raft' && returningBoat(lesson, fact.stageId)
+      if (boat) return {...amount, text:tr('К моменту возвращения {{0}} {{3}} путь {{1}} составил {{2}}.',
+        'By the time {{0}} returned to {{4}}, {{1}} had travelled {{2}}.',
+        eventActorName(boat.boat, lesson), eventActorName(actor, lesson), amount.text, landmarkPhrase(lesson,boat.home,'towardsPlace'), boat.home.label)}
       return {...amount, text: tr('К моменту {{0}} путь {{1}} составил {{2}}.', 'By {{0}}, {{1}} has travelled {{2}}.', to, eventActorName(actor, lesson), amount.text)}
     }
     case 'workComparisonSetup':
@@ -491,6 +520,7 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: 
     case 'landmark': {
       const mark = lesson.scene.landmarks.find((entry) => entry.id === ref.markId)
       if (!mark) return missing()
+      if (ref.field === 'name' && (form === 'fromPlace' || form === 'towardsPlace' || form === 'atPlace')) return resolved(landmarkPhrase(lesson,mark,form))
       if (ref.field === 'name') return resolved(form === 'place' && !/^[\p{L}\d]$/u.test(mark.label)
         ? tr('«{{0}}»', '“{{0}}”', mark.label) : mark.label)
       const coordinate = resolveStatementQuantity(lesson, mark.at, lesson.scene.unit)

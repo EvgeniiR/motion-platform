@@ -51,7 +51,7 @@ describe('observed river return lessons', () => {
     const factValue = doc.lesson.parameters.find(p => p.id === 'path')!
     factValue.value = '8500'
     factValue.unit = 'm'
-    expect(resolveStatement(doc).text).toContain('к отметке «Старая пристань» путь участника «Первый плот» составил 8500 м.')
+    expect(resolveStatement(doc).text).toContain('к пункту «Старая пристань» путь участника «Первый плот» составил 8500 м.')
     factValue.given = false
     expect(resolveStatementReference(doc.lesson, ref)).toMatchObject({status:'unknown'})
     expect(resolveStatement(doc).text).not.toContain('8500')

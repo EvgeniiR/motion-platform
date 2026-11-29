@@ -164,13 +164,12 @@ describe('the classroom problem book', () => {
 
   it('states observations as givens while leaving hidden samples untouched by edits', () => {
     const task = lesson('lake-crossing')
-    expect(generateStatement(task)).toContain('Через 30 мин после начала отсчёта координата лодки — 7 км')
+    expect(generateStatement(task)).toContain('Через 30 мин после старта положение на шкале — 7 км')
     task.observations![1].value = '8'
     const statement = generateStatement(task)
-    expect(statement).toContain('Через 30 мин после начала отсчёта координата лодки — 8 км')
-    expect(statement).toContain('x₀ км')
-    expect(statement).toContain('v км/ч')
-    expect(statement).not.toContain('12')
+    expect(statement).toContain('Через 30 мин после старта положение на шкале — 8 км')
+    expect(statement).toContain('равномерно, без разворотов')
+    expect(statement).not.toContain('12 км/ч')
     expect(solve(task).answer).toBe('13 км')
   })
 
@@ -223,7 +222,7 @@ describe('the classroom problem book', () => {
 
   it('generates the ordinal, smaller angle and strict cutoff from the clock question', () => {
     const task = lesson('clock-right-angle')
-    expect(generateStatement(task)).toContain('меньший угол между часовой и минутной стрелками во второй раз будет равен 90°? Учитывайте только моменты после начала отсчёта')
+    expect(generateStatement(task)).toContain('во второй раз образуют прямой угол? Начальный момент 3:00 не учитывайте')
     task.parameters.push({ id: 'angle', label: 'α', value: '135', unit: 'deg', given: false })
     task.question = {
       kind: 'firstCoincidence', firstId: 'hour-hand', secondId: 'minute-hand',
@@ -238,7 +237,7 @@ describe('the classroom problem book', () => {
 
   it('distinguishes encounter count from a shorter arc between runners', () => {
     const task = lesson('ring-repeated-meetings')
-    expect(generateStatement(task)).toContain('в третий раз встретятся на трассе? Учитывайте только моменты после 3 мин')
+    expect(generateStatement(task)).toContain('позже чем через 3 мин после старта. Сколько минут пройдёт от старта до третьей из этих встреч')
     task.question = {
       kind: 'firstCoincidence', firstId: 'first', secondId: 'second',
       afterMinutes: '3', ordinal: 3, separation: '375',
@@ -288,7 +287,7 @@ describe('the classroom problem book', () => {
 
   it('states standard clock readings from known hands only', () => {
     const task = lesson('clock-hands')
-    expect(generateStatement(task)).toContain('часы показывают 3:00')
+    expect(generateStatement(task)).toContain('На часах 3:00')
     expect(generateStatement(task)).toContain('часовая и минутная стрелки впервые совпадут')
     task.parameters.push({ id: 'hidden-angle', label: 'α', value: '90', unit: 'deg', given: false })
     task.scene.actors[0].initial = { param: 'hidden-angle' }
@@ -332,7 +331,7 @@ describe('the classroom problem book', () => {
     expect(simulation.events.find(event => event.stageId === 'boat-stop')?.time.toString()).toBe('40')
     expect(simulation.stateAt(50).actors[0].position.toString()).toBe('8')
     expect(simulation.stateAt(70).actors[0].position.toString()).toBe('7/2')
-    expect(generateStatement(task)).toContain('Лодка у отметки «Б» останавливается')
+    expect(generateStatement(task)).toContain('Судно останавливается в Б.')
 
     task.parameters.find(entry => entry.id === 'return-start')!.value = '60'
     expect(solve(task).answer).toBe('5 км')
