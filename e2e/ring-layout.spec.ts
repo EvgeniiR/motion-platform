@@ -45,8 +45,12 @@ test('at a relative encounter both lane glyphs point to the same measured track 
   await page.getByRole('dialog').getByRole('button', {name:'Открыть урок', exact:true}).click()
   const plate = page.getByTestId('scene-plate')
   await expect(plate.locator('[data-ring-surface]')).toHaveAttribute('data-ring-surface','asphalt')
-  await expect(plate.locator('[data-local-label="first"]')).toContainText('0 км/ч')
-  await expect(plate.locator('[data-local-label="second"]')).toContainText('+21 км/ч')
+  const scene = page.getByTestId('scene-view')
+  for (const [actor, rate] of [['first', '0 км/ч'], ['second', '+21 км/ч']]) {
+    const label = scene.locator('[data-local-label="' + actor + '"]')
+    await expect(label).toContainText(rate)
+    await expect(label).toBeInViewport({ratio:1})
+  }
   for (const [id, actor, name] of [['a','first','А · 0 км'], ['b','second','Б · 7 км']]) {
     const mark = plate.locator('[data-ring-mark="departure-'+id+'"]')
     await expect(mark).toContainText(name)

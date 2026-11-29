@@ -96,11 +96,23 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
         measure(shorter));
     if (shorter.cmp(0) === 0) configuration = hands ? tr('стрелки совпадают', 'the hands overlap') : tr('участники находятся в одной точке', 'the participants are at the same point');
     if (hands && start.cmp(0) === 0 && !first.position.terms.size && !second.position.terms.size && shorter.cmp(0) !== 0) {
-      const firstAngle = measure(first.position.constant.mod(circle));
-      const secondAngle = measure(second.position.constant.mod(circle));
-      configuration += tr('. Отсчитывая по часовой стрелке от 12, получаем {{0}} ({{1}}) и {{2}} ({{3}})',
-        '. Measured clockwise from 12, the positions are {{0}} ({{1}}) and {{2}} ({{3}})',
-        firstAngle, actorProseName(first.actor), secondAngle, actorProseName(second.actor));
+      const clockMark = (at: Rational) => {
+        const mark = at.mod(circle).mul(12).div(circle);
+        return mark.denominator === 1n ? (mark.numerator || 12n).toString() : undefined;
+      };
+      const firstMark = clockMark(first.position.constant);
+      const secondMark = clockMark(second.position.constant);
+      if (firstMark && secondMark && first.actor.glyph !== second.actor.glyph) {
+        const hourFirst = first.actor.glyph === 'hourHand';
+        configuration = tr('часовая стрелка у отметки {{0}}, минутная — у отметки {{1}}. Между ними {{2}}',
+          'the hour hand points to {{0}} and the minute hand to {{1}}. They are {{2}} apart',
+          hourFirst ? firstMark : secondMark, hourFirst ? secondMark : firstMark, measure(shorter));
+      } else {
+        configuration = tr('положения по часовой стрелке от 12 равны {{0}} ({{1}}) и {{2}} ({{3}}). Между стрелками {{4}}',
+          'the clockwise positions from 12 are {{0}} ({{1}}) and {{2}} ({{3}}). The hands are {{4}} apart',
+          measure(first.position.constant.mod(circle)), actorProseName(first.actor),
+          measure(second.position.constant.mod(circle)), actorProseName(second.actor), measure(shorter));
+      }
     }
     const excluded = start.cmp(after) === 0 && shorter.cmp(separation) === 0
       ? tr(' Этот момент не входит в счёт, потому что в вопросе сказано «после».',
@@ -112,17 +124,17 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     const secondRate = label(second.rate.times(scale), problem);
     const sense = tr('Положительное направление — по часовой стрелке. ', 'Take clockwise as positive. ');
     const verb = hands ? tr('поворачивается', 'turns') : tr('смещается', 'moves');
-    steps.push({ title: hands ? tr('Скорость относительного поворота', 'Relative angular velocity') : tr('Относительная скорость', 'Relative velocity'),
-      body: sense + tr('{{1}} за {{0}} {{2}} на {{3}}{{4}}. {{5}} за то же время — на {{6}}{{4}}. Разность скоростей равна {{7}} = {{8}}{{9}}.',
+    const usualHandRates = hands && !perHour && second.actor.glyph === 'minuteHand' && first.actor.glyph === 'hourHand' &&
+      !second.rate.terms.size && !first.rate.terms.size && second.rate.constant.mul(scale).cmp(6) === 0 &&
+      first.rate.constant.mul(scale).cmp('1/2') === 0;
+    const rateBody = usualHandRates
+      ? tr('За минуту минутная стрелка проходит 360° ÷ 60 = 6°, часовая — 360° ÷ 720 = 0,5°. Минутная выигрывает 6 − 0,5 = 5,5°/мин.',
+        'In one minute the minute hand turns 360° ÷ 60 = 6° and the hour hand turns 360° ÷ 720 = 0.5°. The minute hand gains 6 − 0.5 = 5.5°/min.')
+      : sense + tr('{{1}} за {{0}} {{2}} на {{3}}{{4}}. {{5}} за то же время — на {{6}}{{4}}. Разность скоростей равна {{7}} = {{8}}{{9}}.',
         'In one {{0}}, {{1}} {{2}} {{3}}{{4}} and {{5}} {{2}} {{6}}{{4}}. Their relative velocity is {{7}} = {{8}}{{9}}.',
-        (perHour ? tr('час', 'hour') : tr('минуту', 'minute')), actorProseName(second.actor), verb, secondRate, unit, actorProseName(first.actor), firstRate, differenceText(second.rate.times(scale), first.rate.times(scale), problem), magnitude(speed), rateUnit) });
-    if (hands && !perHour && second.actor.glyph === 'minuteHand' && first.actor.glyph === 'hourHand' &&
-        !second.rate.terms.size && !first.rate.terms.size && second.rate.constant.mul(scale).cmp(6) === 0 &&
-        first.rate.constant.mul(scale).cmp('1/2') === 0) {
-      const step = steps[steps.length - 1];
-      step.body = tr('Полный оборот минутной стрелки занимает 60 мин, часовой — 12 × 60 = 720 мин. ',
-        'A full turn takes the minute hand 60 min and the hour hand 12 × 60 = 720 min. ') + step.body;
-    }
+        (perHour ? tr('час', 'hour') : tr('минуту', 'minute')), actorProseName(second.actor), verb, secondRate, unit,
+        actorProseName(first.actor), firstRate, differenceText(second.rate.times(scale), first.rate.times(scale), problem), magnitude(speed), rateUnit);
+    steps.push({title:hands ? tr('Скорость относительного поворота', 'Relative angular velocity') : tr('Относительная скорость', 'Relative velocity'), body:rateBody});
     if (speed.cmp(0) === 0) {
       if (residues.some(residue => residue.cmp(phase) === 0)) return continuousMatch(start, steps);
       steps.push({ title: tr('Постоянное расстояние', 'Constant separation'), body: tr('При равных скоростях расстояние между участниками сохраняется. На этом промежутке нужное положение не возникнет.',
@@ -161,12 +173,17 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
         'To reach {{0}}, the required {{1}} is {{2}}.',
         nextEvent, movement, measure(offsets[0]));
       if (hands && overlap) {
-        const explanation = phase.cmp(0) === 0 ? tr(' В начале стрелки уже совпадают. Для следующего совпадения более быстрая стрелка должна обогнать другую на полный оборот.',
-          ' The hands already overlap at this instant. To overlap again, the faster hand must gain one full turn on the other.')
-          : tr(' Если смотреть со стороны более медленной стрелки, до совмещения нужно пройти по часовой стрелке дугу от положения «{{0}}» до положения «{{1}}».',
-            ' Relative to the slower hand, the closing arc runs clockwise from the position of {{0}} to that of {{1}}.',
-            actorProseName(speed.cmp(0)>0 ? second.actor : first.actor), actorProseName(speed.cmp(0)>0 ? first.actor : second.actor));
-        reasoning += explanation;
+        if (phase.cmp(0) === 0) {
+          reasoning = tr('Стрелки уже совпадают. До следующего совпадения одна должна обойти другую на полный оборот ({{0}}).',
+            'The hands already overlap. They next meet after one full turn of relative motion ({{0}}).', measure(offsets[0]));
+        } else if (usualHandRates) {
+          reasoning = tr('Чтобы догнать часовую стрелку, минутной осталось отыграть {{0}}.',
+            'The minute hand must gain {{0}} to catch the hour hand.', measure(offsets[0]));
+        } else {
+          reasoning = tr('Если считать стрелку «{{0}}» неподвижной, стрелке «{{1}}» до совпадения осталось пройти {{2}} по часовой стрелке.',
+            'With {{0}} held fixed, {{1}} must turn {{2}} clockwise to meet it.',
+            actorProseName(speed.cmp(0)>0 ? first.actor : second.actor), actorProseName(speed.cmp(0)>0 ? second.actor : first.actor), measure(offsets[0]));
+        }
       }
       if (hands && quarter && shorter.cmp(separation) === 0)
         reasoning += tr(' При следующем прямом угле одна стрелка окажется с другой стороны от второй.',

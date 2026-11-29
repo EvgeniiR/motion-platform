@@ -155,7 +155,7 @@
 }
 
 @media (min-width:851px) and (max-height:820px) {
-  .cp-open:not(.cp-wide) .cp-whole li { padding-block:.4rem; }
+  .cp-open:not(.cp-wide) .cp-whole li { padding-block:.32rem; }
 }
 
 .cp-whole article { display:flow-root; }

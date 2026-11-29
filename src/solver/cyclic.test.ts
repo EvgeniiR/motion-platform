@@ -30,12 +30,25 @@ describe('numbered instants on exact stage intervals', () => {
     problem.parameters = [{ id: 'angle', label: 'Угол', value: '1/4', given: true, unit: 'turn' }];
     time(problem, '720/11');
     const proof = solve(problem).steps.map(step => step.body).join(' ');
-    expect(proof).toContain('В начале отсчёта угол между стрелками равен 90°');
-    expect(proof).toContain('Минутная стрелка за минуту поворачивается на 6°. Часовая стрелка за то же время — на 0,5°');
+    expect(proof).toContain('часовая стрелка у отметки 3, минутная — у отметки 12. Между ними 90°');
+    expect(proof).toContain('360° ÷ 60 = 6°, часовая — 360° ÷ 720 = 0,5°');
     expect(proof).toContain('5,5°/мин');
     expect(proof).toContain('До следующего прямого угла требуется относительный поворот на 180°');
     expect(proof).toContain('180 + 180 = 360°');
     expect(proof).not.toMatch(/остаток|0·360|Прибавляем к 0 мин/);
+  });
+
+  it('reads edited hand positions and opposite directions from the scene', () => {
+    const clock: Lesson = race('1/2','-6');
+    Object.assign(clock.scene, {environment:'clock', unit:'deg', extent:'360'});
+    Object.assign(clock.scene.actors[0], {initial:'47.5', glyph:'hourHand', name:'Часовая стрелка'});
+    Object.assign(clock.scene.actors[1], {initial:'210', glyph:'minuteHand', name:'Минутная стрелка'});
+    const result = solve(clock);
+    expect(result.answerKey).toBe('25');
+    expect(result.steps[0].body).toContain('47,5°');
+    expect(result.steps[0].body).toContain('210°');
+    expect(result.steps[1].body).toContain('−6,5°/мин');
+    expect(result.steps[2].body).toContain('162,5° по часовой стрелке');
   });
 
   it('explains a full relative turn between successive coincidences and both uneven gaps for a general angle', () => {

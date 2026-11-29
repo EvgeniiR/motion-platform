@@ -22,7 +22,7 @@ export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicP
   } else if (proof.kind === 'relative') {
     const reference = displayLesson(lesson).scene.actors.find(actor => actor.id === proof.referenceActorId)!
     title = tr('Движение относительно участника «{{0}}»', 'Motion relative to {{0}}', reference.name)
-    description = tr('Этот участник задаёт нулевую точку. Остальные показаны относительно него.', 'This participant marks zero. The positions of the others are measured from that point.')
+    description = tr('Положение этого участника принято за ноль.', 'This participant’s position is zero in this frame.')
   } else if (proof.kind === 'underdetermined' && proof.workTotal) {
     const through = proof.workTotal[proof.workTotal.length - 1].end
     title = through.cmp(lesson.scene.duration) < 0 ? tr('Общий результат определён до {{0}} мин включительно', 'Combined output is known through {{0}} min', exact(through)) : tr('Можно определить, сколько сделано вместе', 'Combined output can be determined')

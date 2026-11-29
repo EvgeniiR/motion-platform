@@ -86,7 +86,7 @@ it('uses role names in sentences while keeping legend labels and authored names 
   expect(proof.steps.at(-1)?.body).toMatch(/^(?:The first cyclist|Cyclist 1) starts this stage at 6 km\./)
   expect(proof.evidence).toMatchObject({series:[{name:first}, {name:second}]})
   const clock = displayLesson(catalog.find(lesson => lesson.id === 'clock-hands')!)
-  expect(solve(clock).steps[1].body).toContain('the minute hand turns 6° and the hour hand turns 0.5°')
+  expect(solve(clock).steps[1].body).toContain('the minute hand turns 360° ÷ 60 = 6° and the hour hand turns 360° ÷ 720 = 0.5°')
   const authored = structuredClone(chase)
   authored.scene.actors[0].name = 'Boat'
   expect(solve(displayLesson(authored)).steps[0].body).toMatch(/^Boat travels 6 km/)
