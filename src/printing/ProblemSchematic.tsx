@@ -2,8 +2,8 @@ import { type ReactNode } from 'react'
 import { displayLesson } from '../content/builtinLocale'
 import { statementDirection, type LinkedStatement } from '../content/statementNodes'
 import { workRunLabel } from '../content/workComparisonText'
-import { sameGivenQuantity, sceneUnits, displayQuantityUnit, resolveQuantity } from '../domain/units'
-import { sameScalar, type Actor, type Landmark, type Lesson, type Observation, type Scalar, type Stage } from '../domain/model'
+import { sameGivenQuantity, sceneUnits, displayQuantityUnit, resolveQuantity, unitConversion } from '../domain/units'
+import { riverCurrent, sameScalar, type Actor, type Landmark, type Lesson, type Observation, type Scalar, type Stage } from '../domain/model'
 import { conventionalClockStart } from '../domain/clock'
 import { q, type Rational } from '../domain/rational'
 import { exact } from '../timeline/labels'
@@ -89,13 +89,13 @@ function stageRows({lesson, premises}: Props, actor: Actor): Row[] {
     if (!accumulation && previous && !previous.graph && !stage.graph && !stageStart && !named &&
         previous.docked === stage.docked && sameScalar(previous.rate,stage.rate) &&
         !premises.has({...stageRef,field:'rate'})) return []
-    const direction = rate && !stage.docked ? statementDirection(lesson, stage.rate, units.rate) : undefined
+    const direction = rate ? motionDirection(lesson, actor, stage) : undefined
     const waterDirection = water && direction ? riverDirection(lesson,premises) : undefined
     const closure = accumulation && !rate && direction === undefined && stageStart &&
       zeroLiteral(stage.rate) && index > 0
     const routeStop = !accumulation && !stage.graph && stageStart && index > 0 &&
       (stage.docked || (!water && zeroLiteral(stage.rate)))
-    const routeDeparture = !accumulation && (resolvedStart || (elapsed && rate)) && index === 0
+    const routeDeparture = !accumulation && (resolvedStart || elapsed) && index === 0
     const routeReach = !accumulation && resolvedStart && start.kind === 'reaches'
     const joins = environment === 'work' && !lesson.scene.independentStocks && index === 0 && elapsed &&
       /присоединяется|\bjoins\b/iu.test(premises.condition)
@@ -115,16 +115,38 @@ function stageRows({lesson, premises}: Props, actor: Actor): Row[] {
     }
     const value = closure
       ? tr('{{0}} прекращает работу', 'stops {{0}}', stageStart)
-      : [rate && waterDirection ? tr('{{0}} отн. воды','{{0}} through water',rate) : rate, addsStage].filter(Boolean).join(' · ')
+      : [rate && water ? tr('{{0}} отн. воды','{{0}} through water',rate) : rate, addsStage].filter(Boolean).join(' · ')
     if (!value) return []
     return [{key:stage.id, label, value, graphic:!accumulation && direction ? <Arrow direction={direction}/> : undefined}]
   })
 }
 
+function motionDirection(lesson: Lesson, actor: Actor, stage: Stage) {
+  const {scene} = lesson
+  const {rate} = sceneUnits(scene)
+  const relative = statementDirection(lesson, stage.rate, rate)
+  if (scene.environment !== 'river') return relative
+  const current = riverCurrent(scene, actor)
+  const drift = statementDirection(lesson, current, rate)
+  if (drift === 0 || relative === drift) return relative
+  if (relative === 0) return drift
+  return statementDirection(lesson, {op:'add', left:stage.rate, right:current}, rate)
+}
+
 function stageRate(lesson: Lesson, premises: PrintPremises, actor: Actor, stage: Stage) {
+  if (stage.docked || stage.graph) return
   const rate = sceneUnits(lesson.scene).rate
   const ref = {kind:'stage', actorId:actor.id, stageId:stage.id, field:'rate'} as const
-  return premises.quantity(stage.rate, rate, {...ref, absolute:true}, true) ??
+  const absoluteRef = {...ref, absolute:true} as const
+  const explicitRate = premises.has(ref) || premises.has(absoluteRef)
+  // An older scene may hold a vessel in place by cancelling the current. A
+  // statement that gives the current alone does not describe that command.
+  if (!explicitRate && lesson.scene.environment === 'river' &&
+      sameScalar(stage.rate, {op:'sub', left:'0', right:riverCurrent(lesson.scene, actor)})) return
+  // In a bound word problem, keep the declared leg-specific parameter label.
+  if (!explicitRate && lesson.scene.environment === 'road' && lesson.question.kind === 'parameter' &&
+      actor.stages.filter(item => !zeroLiteral(item.rate)).length > 1) return
+  return premises.quantity(stage.rate, rate, absoluteRef, true) ??
     (premises.has(ref) ? premises.quantity(stage.rate, rate, ref, true) : undefined)
 }
 
@@ -241,7 +263,9 @@ function Route(props: Props) {
   if (!marks.length && road && same && /из одной точки|from the same (point|place)/iu.test(premises.condition)) {
     marks = [{label:tr('Общий старт','Shared starting point'), value:undefined}]
   }
-  let rows = scene.actors.flatMap(actor => stageRows(props,actor))
+  // A road model can use its coordinate to illustrate a different quantity,
+  // such as the evolving speed of a car. Its rate is not a route speed.
+  let rows = unitConversion(units.quantity, 'm') ? scene.actors.flatMap(actor => stageRows(props,actor)) : []
   if (scene.actors.length === 1 && /яхт[еы]|yacht/iu.test(premises.condition) && /самолёт|самолет|plane/iu.test(premises.condition) && rows.length === 2) {
     rows = [{...rows[0],label:tr('Туда · яхта','Outward · yacht')}, {...rows[1],label:tr('Обратно · самолёт','Return · plane')}]
   }
@@ -445,14 +469,12 @@ function WorkComparison({lesson, premises}: Props) {
   return rows.length > 0 ? <Panel title={tr('Время выполнения','Completion times')} type="work-comparison" rows={rows}/> : null
 }
 
-function TankSketch({lesson,premises}: Props) {
+function TankSketch({lesson,premises, initialStated, capacityStated}: Props & {initialStated: boolean; capacityStated: boolean}) {
   const {scene} = lesson
   const units = sceneUnits(scene)
   const stock = scene.initialStock ?? '0'
-  const knownVolume = premises.quantity(stock,units.quantity,{kind:'scene',field:'initialStock'})
-  const knownCapacity = premises.quantity(scene.extent,units.quantity,{kind:'scene',field:'extent'})
-  const volume = knownVolume && resolveQuantity(stock,lesson.parameters,units.quantity)
-  const capacity = knownCapacity && resolveQuantity(scene.extent,lesson.parameters,units.quantity)
+  const volume = initialStated && resolveQuantity(stock,lesson.parameters,units.quantity)
+  const capacity = capacityStated && resolveQuantity(scene.extent,lesson.parameters,units.quantity)
   const fraction = volume && capacity && capacity.cmp(0) > 0 ? volume.div(capacity) : undefined
   const waterHeight = fraction && fraction.cmp(0) > 0 && fraction.cmp(1) <= 0 ? fraction.toNumber() * 29 : 0
   function pipe(glyph: 'inlet'|'outlet', sign: 1|-1) {
@@ -491,8 +513,14 @@ function Accumulation(props: Props) {
   const {scene} = lesson
   const tank = scene.environment === 'tank'
   const rows = scene.actors.flatMap(actor => stageRows(props,actor))
-  const capacity = premises.quantity(scene.extent,scene.unit,{kind:'scene',field:'extent'})
-  const initial = premises.quantity(scene.initialStock ?? '0',scene.unit,{kind:'scene',field:'initialStock'})
+  // Scene extent may be an exercise's target volume or another illustrative
+  // bound. Only the generated stock description asserts its physical meaning.
+  const extentRef = {kind:'scene',field:'extent'} as const
+  const initialRef = {kind:'scene',field:'initialStock'} as const
+  const capacity = premises.automatic && premises.has(extentRef)
+    ? premises.quantity(scene.extent,scene.unit,extentRef) : undefined
+  const initial = premises.automatic && premises.has(initialRef)
+    ? premises.quantity(scene.initialStock ?? '0',scene.unit,initialRef) : undefined
   if (capacity) rows.unshift({key:'capacity',label:tank ? tr('Вместимость','Capacity') : tr('Весь заказ','Whole job'),value:capacity})
   if (initial) rows.unshift({key:'initial',label:tank ? tr('В начале','Initial volume') : tr('Готово к началу','Completed at the start'),value:initial})
   const extra = remainingParameters(props)
@@ -504,7 +532,7 @@ function Accumulation(props: Props) {
   if (!rows.length) return null
   const commonTank = tank && !scene.independentStocks
   const twoTanks = tank && scene.independentStocks && scene.actors.length === 2
-  const graphic = commonTank ? <TankSketch {...props}/> : twoTanks ? <svg className="problem-schematic__separate-tanks" viewBox="0 0 170 35" aria-hidden="true">
+  const graphic = commonTank ? <TankSketch {...props} initialStated={Boolean(initial)} capacityStated={Boolean(capacity)}/> : twoTanks ? <svg className="problem-schematic__separate-tanks" viewBox="0 0 170 35" aria-hidden="true">
     <path d="M21 3v18h41V3M108 3v18h41V3"/>
     <text x="41.5" y="32">{tr('Ёмкость 1','Tank 1')}</text><text x="128.5" y="32">{tr('Ёмкость 2','Tank 2')}</text>
   </svg> : undefined
@@ -515,13 +543,17 @@ function Accumulation(props: Props) {
     type={scene.environment} graphic={graphic} rows={rows}/>
 }
 
-function observedName({lesson}: Props, quantity: Observation['quantity']) {
+function observedName({lesson,premises}: Props, quantity: Observation['quantity']) {
   const {scene} = lesson
   if (quantity.kind === 'stock') return scene.environment === 'tank' ? tr('Объём воды','Water volume') : tr('Объём работы','Work completed')
   const actor = scene.actors.find(item => item.id === quantity.actorId)
   const name = actor?.name
-  const label = quantity.kind === 'leftEnd' ? tr('Левый конец','Left end') : quantity.kind === 'distance' ? tr('Путь','Distance')
-    : actor?.glyph === 'train' && actor.length ? tr('Правый конец','Right end') : tr('Координата','Position')
+  const trainEnd = actor?.glyph === 'train' && actor.length && quantity.kind !== 'distance'
+  const stage = trainEnd && actor.stages.length === 1 ? actor.stages[0] : undefined
+  const direction = actor && stage && stageRate(lesson,premises,actor,stage) ? motionDirection(lesson,actor,stage) : undefined
+  const label = quantity.kind === 'distance' ? tr('Путь','Distance') :
+    direction ? ((quantity.kind === 'leftEnd') === (direction > 0) ? tr('Хвост','Rear') : tr('Голова','Front')) :
+    quantity.kind === 'leftEnd' ? tr('Левый конец','Left end') : trainEnd ? tr('Правый конец','Right end') : tr('Координата','Position')
   return name ? name + ' · ' + label : label
 }
 
@@ -529,14 +561,16 @@ function Observations(props: Props) {
   const {lesson,premises} = props
   const units = sceneUnits(lesson.scene)
   const records = (lesson.observations ?? []).flatMap(observation => {
-    const time = amount(q(observation.minutes),units.time)
+    const minutes = q(observation.minutes)
+    const seconds = minutes.mul(60)
+    const timeLabels = [amount(minutes,units.time)]
+    if (premises.automatic && observation.quantity.kind === 'leftEnd' && seconds.denominator === 1n)
+      timeLabels.push(amount(seconds, 's'))
     const value = amount(q(observation.value),units.quantity)
-    // Observations have no standalone statement reference. Match both readings
-    // within one declarative sentence of the verified condition.
-    const sentence = premises.condition.split(/(?<=[.!?])\s+/u).find(line => {
-      return !line.trim().endsWith('?') && includesTerm(line,time) && includesTerm(line,value)
-    })
-    return sentence ? [{observation,time,value}] : []
+    // Match the time and reading within one declarative sentence of the condition.
+    const time = timeLabels.find(label => premises.condition.split(/(?<=[.!?])\s+/u).some(line =>
+      !line.trim().endsWith('?') && includesTerm(line,label) && includesTerm(line,value)))
+    return time ? [{observation,time,value}] : []
   })
   if (!records.length) return null
   return <figure className="problem-schematic" data-schematic="observations">

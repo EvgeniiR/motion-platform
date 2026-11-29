@@ -35,9 +35,9 @@ function verifiedNodes(lesson: Lesson, condition: string, verifiedStatement?: Li
   if (statement) {
     const doc = {lesson, statement}
     const rendered = resolveStatement(doc)
-    if (!rendered.missing && rendered.text === condition) return displayDocument(doc).statement.nodes
+    if (!rendered.missing && rendered.text === condition) return {nodes:displayDocument(doc).statement.nodes, automatic:false}
   }
-  if (resolveStatement({lesson}).text === condition) return generatedStatementNodes(lesson)
+  if (resolveStatement({lesson}).text === condition) return {nodes:generatedStatementNodes(lesson), automatic:true}
 }
 
 function parameterId(value: Scalar, absolute: boolean): string | undefined {
@@ -54,8 +54,9 @@ function matchesReference(node: StatementNode, atom: StatementAtom) {
 }
 
 export function readPrintPremises(lesson: Lesson, condition: string, verifiedStatement?: LinkedStatement) {
-  const nodes = verifiedNodes(lesson, condition, verifiedStatement)
-  if (!nodes) return
+  const proof = verifiedNodes(lesson, condition, verifiedStatement)
+  if (!proof) return
+  const {nodes, automatic} = proof
   const usedParameters = new Set<string>()
   const has = (atom: StatementAtom) => nodes.some(node => matchesReference(node, atom))
   const valueOf = (atom: StatementAtom) => {
@@ -75,7 +76,7 @@ export function readPrintPremises(lesson: Lesson, condition: string, verifiedSta
       return value.text
     }
   }
-  return {has, valueOf, quantity, condition, usedParameters}
+  return {has, valueOf, quantity, condition, usedParameters, automatic}
 }
 
 export type PrintPremises = NonNullable<ReturnType<typeof readPrintPremises>>

@@ -2193,7 +2193,7 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
       extent: "d",
       duration: "t",
       runs: [
-        {"name": ["Судно 1", "Vessel 1"], "glyph": "boat", "start": "0", "stages": [["0", "own"], ["d/down", "-flow"], ["d/down+p", "-own"]]},
+        {"name": ["Судно 1", "Vessel 1"], "glyph": "boat", "start": "0", "stages": [["0", "own"], ["d/down", "0", "docked"], ["d/down+p", "-own"]]},
       ],
       current: "flow",
       definitions: {
@@ -2248,7 +2248,7 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
       extent: "d",
       duration: "t",
       runs: [
-        {"name": ["Судно 1", "Vessel 1"], "glyph": "boat", "start": "0", "stages": [["0", "own"], ["d/down", "-flow"], ["d/down+p", "-own"]]},
+        {"name": ["Судно 1", "Vessel 1"], "glyph": "boat", "start": "0", "stages": [["0", "own"], ["d/down", "0", "docked"], ["d/down+p", "-own"]]},
       ],
       current: "flow",
       definitions: {
@@ -2293,7 +2293,7 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
       extent: "d",
       duration: "t",
       runs: [
-        {"name": ["Судно 1", "Vessel 1"], "glyph": "boat", "start": "0", "stages": [["0", "own"], ["d/down", "-flow"], ["d/down+p", "-own"]]},
+        {"name": ["Судно 1", "Vessel 1"], "glyph": "boat", "start": "0", "stages": [["0", "own"], ["d/down", "0", "docked"], ["d/down+p", "-own"]]},
       ],
       current: "flow",
       definitions: {
@@ -2339,7 +2339,7 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
       extent: "d",
       duration: "t",
       runs: [
-        {"name": ["Судно 1", "Vessel 1"], "glyph": "boat", "start": "0", "stages": [["0", "own"], ["d/down", "-flow"], ["d/down+p", "-own"]]},
+        {"name": ["Судно 1", "Vessel 1"], "glyph": "boat", "start": "0", "stages": [["0", "own"], ["d/down", "0", "docked"], ["d/down+p", "-own"]]},
       ],
       current: "flow",
       definitions: {
@@ -2419,7 +2419,7 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
       extent: "x/2",
       duration: "t",
       runs: [
-        {"name": ["Судно 1", "Vessel 1"], "glyph": "boat", "start": "0", "stages": [["0", "v"], ["x/(2*(v+u))", "-u"], ["x/(2*(v+u))+p", "-v"]]},
+        {"name": ["Судно 1", "Vessel 1"], "glyph": "boat", "start": "0", "stages": [["0", "v"], ["x/(2*(v+u))", "0", "docked"], ["x/(2*(v+u))+p", "-v"]]},
       ],
       current: "u",
     },

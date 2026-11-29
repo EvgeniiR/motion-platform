@@ -93,6 +93,72 @@ const comparisonRoles: Readonly<Record<string, Roles>> = {
   'ege-work-together-difference-05': [['Первая мастерская', 'First workshop'], ['Вторая мастерская', 'Second workshop']],
 }
 
+const wholeRiverTrip: Bilingual = ['Время рейса со стоянкой', 'Trip duration including the stop']
+const riverTripTime: Readonly<Record<string, Bilingual>> = {
+  'exercise-ship-current-1': wholeRiverTrip,
+  'exercise-ship-current-3': wholeRiverTrip,
+  'exercise-ship-still-water-2': wholeRiverTrip,
+  'exercise-voyage-distance': wholeRiverTrip,
+}
+
+const fillVolume: Readonly<Record<string, Bilingual>> = {
+  'practice-flow-aquarium-tests': ['Объём воды для долива', 'Water to add'],
+  'practice-flow-orchard-pumps': ['Объём воды для полива', 'Volume of water needed for irrigation'],
+  'practice-flow-paired-pump-tests': ['Объём воды в каждом опыте', 'Volume of water in each trial'],
+  'practice-flow-rock-pool': ['Целевой объём воды', 'Target water volume'],
+}
+
+const driftPath: Readonly<Record<string, Bilingual>> = {
+  'ege-river-raft-return-01': ['Путь поплавка к возвращению катера', 'Distance travelled by the float before the boat returns'],
+  'ege-river-raft-return-02': ['Путь буя к возвращению катера', 'Distance travelled by the buoy before the boat returns'],
+  'ege-river-raft-return-03': ['Путь плавучего маячка к возвращению катера', 'Distance travelled by the beacon before the boat returns'],
+  'ege-river-raft-return-04': ['Путь исследовательского буя к возвращению катера', 'Distance travelled by the research buoy before the boat returns'],
+  'ege-river-raft-return-05': ['Путь поплавка к возвращению катера', 'Distance travelled by the float before the boat returns'],
+}
+
+const firstSectionSpeed: Bilingual = ['Скорость второго участника на первом участке', 'Second traveller’s speed on the first leg']
+const secondSectionGain: Bilingual = ['На сколько второй участник быстрее первого на втором участке', 'Second traveller’s speed advantage over the first on the second leg']
+const equalArrivalFields: Readonly<Record<string, Bilingual>> = {
+  firstSegmentSpeed:firstSectionSpeed,
+  secondSpeedAdvantage:secondSectionGain,
+}
+const exercisePremises: Readonly<Record<string, Readonly<Record<string, Bilingual>>>> = {
+  'ege-road-equal-arrival-01': equalArrivalFields,
+  'ege-road-equal-arrival-02': equalArrivalFields,
+  'ege-road-equal-arrival-03': equalArrivalFields,
+  'ege-road-equal-arrival-04': equalArrivalFields,
+  'ege-road-equal-arrival-05': equalArrivalFields,
+  'ege-road-recover-delay-01': {remainingDistance:['Расстояние до вокзала', 'Distance to the station']},
+  'exercise-split-speed': {
+    v:['Скорость второй машины на первой половине пути', 'Second car’s speed on the first half'],
+    g:['Преимущество второй машины в скорости на второй половине пути', 'Second car’s speed advantage on the second half'],
+  },
+  'exercise-split-speed-threshold': {
+    v:['Скорость второй машины на второй половине пути', 'Second car’s speed on the second half'],
+    g:['На сколько вторая машина медленнее первой на первой половине пути', 'How much slower the second car is on the first half'],
+    low:['Нижняя граница скорости первой машины', 'Lower bound on the first car’s speed'],
+  },
+  'exercise-acceleration-distance': {v:['Скорость к концу разгона','Speed at the end of acceleration']},
+  'exercise-bear-cookies': {
+    total:['Всего печений','Total cookies'],
+    ratio:['Отношение скоростей Медведя и Маши','Ratio of Bear’s eating rate to Masha’s'],
+  },
+  'exercise-tank-filters': {job:['Вся работа по очистке','Whole cleaning job']},
+  'exercise-garden-pumps': {
+    sample:['Объём воды в отдельной пробе','Volume pumped in each individual test'],
+    target:['Общий объём перекачки','Total volume to pump'],
+  },
+  'exercise-pump-pair-times-1': {
+    A:['Время насосов 1 и 2','Time for pumps 1 and 2'],
+    B:['Время насосов 2 и 3','Time for pumps 2 and 3'],
+    C:['Время насосов 1 и 3','Time for pumps 1 and 3'],
+  },
+  'exercise-yacht-raft': {
+    d:['Путь яхты в одну сторону','One-way distance of the yacht'],
+    s:['Путь плота к возвращению яхты','Distance travelled by the raft before the yacht returns'],
+  },
+}
+
 const quantityWording: Readonly<Record<string, Readonly<Record<string, Bilingual>>>> = {
   firstSpeed, secondSpeed, fasterSpeed:comparedSpeeds, slowerSpeed:comparedSpeeds, constantSpeed, boatSpeed,
 }
@@ -106,5 +172,14 @@ export function practiceFieldWording(id: string, path: string, locale: AppLocale
   if (path === 'actor/slower') return roles?.[1][language]
   if (path === 'parameter/firstRate') return workRates[id]?.[0][language]
   if (path === 'parameter/secondRate') return workRates[id]?.[1][language]
-  if (path.startsWith('parameter/')) return quantityWording[path.slice('parameter/'.length)]?.[id]?.[language]
+  if (!path.startsWith('parameter/')) return
+  const parameter = path.slice('parameter/'.length)
+  if (pupil) {
+    if (parameter === 't' && riverTripTime[id]) return riverTripTime[id][language]
+    if (parameter === 'volume' && fillVolume[id]) return fillVolume[id][language]
+    if (parameter === 'raftDistance' && driftPath[id]) return driftPath[id][language]
+    const declared = exercisePremises[id]?.[parameter]
+    if (declared) return declared[language]
+  }
+  return quantityWording[parameter]?.[id]?.[language]
 }

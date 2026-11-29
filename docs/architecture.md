@@ -633,6 +633,11 @@ they fit on one page. Printing an individual lesson is independent of the solver
 cards. Declared motion graphs always print, with labeled axes and exact vertex values. A
 schematic can organize stated route, current, passage, starting position, work or flow facts, or
 show the recorded observations as a table. It uses only facts disclosed by the verified condition.
+The renderer distinguishes directly stated scene properties from linked numbers used to drive
+animation. A vessel's docked stage does not supply a speed row. River motion arrows describe
+movement relative to the shore, and displayed stage speeds retain their water-relative frame.
+A stock goal shown as the scene extent does not establish vessel capacity, so a linked catalog
+condition retains the given's own label.
 When a schematic's data cannot be established from the condition, the reader gets the condition
 and its declared graphs.
 
