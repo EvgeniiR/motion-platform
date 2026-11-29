@@ -595,8 +595,8 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
           if (!previousWording && fromStart && leader?.glyph === 'runner' && follower?.glyph === 'runner' &&
               leader.name === tr('Первый пешеход', 'Walker 1') && follower.name === tr('Второй пешеход', 'Walker 2') &&
               equals(leader.initial, '0', units.quantity) && equals(follower.initial, '0', units.quantity))
-            return localPhrase('На каком расстоянии от места старта пешеходы впервые встретятся? Ответ дайте в {{0}}.',
-              'How far from the starting point do the walkers first meet? Give your answer in {{0}}.', displayUnit(units.quantity))
+            return localPhrase('На каком расстоянии от места старта пешеходы встретятся снова? Ответ дайте в {{0}}.',
+              'How far from the starting point do the walkers next meet? Give your answer in {{0}}.', displayUnit(units.quantity))
           const from = fromStart ? tr('после старта', 'after the start') : selected && previousWording
             ? localPhrase('после начала этапа, который наступает {{0}}', 'after the start of the stage that begins {{0}}',
               trigger(selected.stage, selected.subject)) : selected
@@ -645,11 +645,16 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
       case 'stockTarget': {
         const duration = question.answerUnit === 'h' ? tr('часов', 'many hours') : question.answerUnit === 'min' ? tr('минут', 'many minutes') : tr('времени', 'long')
         const target = known(question.target, units.quantity)
+        const allStartTogether = (glyph: Actor['glyph']) => scene.actors.every(subject => {
+          const start = subject.stages[0]?.start
+          return subject.glyph === glyph && subject.stages.length === 1 &&
+            start?.kind === 'time' && known(start.minutes, units.time)?.cmp(0) === 0
+        })
         if (scene.environment === 'tank') {
           if (!previousWording && question.answerUnit === 'min' && target?.cmp(0) === 1 &&
               typeof question.target === 'object' && 'param' in question.target && question.target.param === 'volume' &&
-              param('volume')?.given && equals(scene.initialStock ?? '0', '0', units.quantity) &&
-              scene.actors.length > 1 && scene.actors.every(subject => subject.glyph === 'inlet'))
+              !scene.independentStocks && equals(scene.initialStock ?? '0', '0', units.quantity) &&
+              scene.actors.length > 1 && allStartTogether('inlet'))
             return localPhrase('За сколько минут они вместе подадут {{0}} воды?',
               'How many minutes will they take to supply {{0}} of water together?', amount(question.target, units.quantity))
           if (target?.cmp(0) === 0) return localPhrase(...statementWording(
@@ -670,9 +675,7 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
         }
         if (scene.environment === 'work' &&
             isWholeOrder(units.quantity, target, known(scene.extent, units.quantity))) {
-          if (!previousWording && scene.actors.length === 3 && scene.actors.every(subject =>
-              subject.glyph === 'worker' && subject.stages[0]?.start.kind === 'time' &&
-              known(subject.stages[0].start.minutes, units.time)?.cmp(0) === 0))
+          if (!previousWording && scene.actors.length === 3 && allStartTogether('worker'))
             return [{ reference: { kind: 'question' }, text: tr('За сколько {{0}} они выполнят всю работу втроём?',
               'How {{0}} will all three take to finish the job together?', duration) }]
           return [{ reference: { kind: 'question' }, text: tr(...statementWording(
