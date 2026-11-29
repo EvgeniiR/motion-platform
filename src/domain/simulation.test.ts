@@ -163,6 +163,32 @@ describe('piecewise processes', () => {
     })).toEqual([['0','8',false],['-3','0',false],['0','0',true],['5','0',false],['8','0',false],['0','8',false]])
     expect(sim.knots.map(String)).toEqual(['0','4','15/2','10','30','40','50'])
     expect(sim.events.some(e => e.time.cmp('15/2') === 0)).toBe(false)
+    expect(sim.stockBoundaries?.map(({time,kind}) => [String(time),kind])).toEqual([['15/2','tank-full'],['30','tank-empty']])
+  })
+  it('stops a finite shared order exactly and leaves tied or later commands inactive', () => {
+    const doc = lesson([
+      actor('A',[at('start','0','8'),at('speedup','5','12'),at('late','12','20')]),
+      actor('B',[at('joined','5','4')]),
+      actor('C',[at('too-late','17/2','20')]),
+    ], 'work')
+    Object.assign(doc.scene,{unit:'item',finiteWork:true,period:'minute',extent:'100',initialStock:'4',duration:'20'})
+    const sim = compileScene(doc)
+    expect(sim.events.map(event => event.id)).toEqual(['start','speedup','joined'])
+    expect(sim.unreached).toEqual(['late','too-late'])
+    expect(sim.knots.map(String)).toEqual(['0','5','17/2','20'])
+    expect(sim.stateAt('849/100').orderComplete).toBeUndefined()
+    for (const time of ['17/2','12','20']) {
+      const frame = sim.stateAt(time)
+      expect(frame.orderComplete).toBe(true)
+      expect(String(frame.stock)).toBe('100')
+      expect(frame.actors.map(actor => [String(actor.rate),String(actor.position)])).toEqual([['0','82'],['0','14'],['0','0']])
+    }
+    doc.scene.initialStock = '101'
+    expect(() => compileScene(doc)).toThrow(/order size/)
+    doc.scene.initialStock = '100'
+    expect(compileScene(doc).stateAt(0).orderComplete).toBe(true)
+    delete doc.scene.finiteWork
+    expect(String(compileScene(doc).stateAt(20).stock)).toBe('674')
   })
   it('accumulates each worker contribution independently of the initial coordinate or target', () => {
     const doc = lesson([actor('A',[at('a','0','5')],'10'), actor('B',[at('b','30','2')])], 'work')

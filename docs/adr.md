@@ -165,6 +165,15 @@ Reusing the event-fact version would also leave those readers unable to distingu
 from a regular set of rate stages. Reserving a later version limits these differences to upgraded
 clients while keeping stored event and ordinary publications stable.
 
+## Version the finite shared order rule
+
+A finite work scene uses its extent as the size of one order and stops every contributor
+at the exact first completion. Keep the plateau on the shared playback clock so the scene,
+graph and table can show completed quantities at any later selected time. Inferring this
+rule from a target question or applying it to every work scene would change continuous
+production comparisons and saved signed processes. The author explicitly selects the
+finite model, and its documents require private version 13 and public version 10.
+
 ## Keep problem variant choices in the private lesson
 
 Persist changed numerical source values, their origin, excluded rows, print choices and an exact

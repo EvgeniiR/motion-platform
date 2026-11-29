@@ -264,7 +264,10 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
             'К началу выполнено {{0}}',
             'The amount of work already completed at the start is {{0}}',
             amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })))
-        return join([batch, initial], ' ')
+        const stop = scene.finiteWork && !previousWording
+          ? line(localPhrase('Работа прекращается, когда выполнено {{0}}', 'Work stops after completing {{0}}',
+            amount(scene.extent, units.quantity, false, {kind:'scene', field:'extent'}))) : ''
+        return join([batch, initial, stop], ' ')
       }
       case 'tank': {
         if (scene.independentStocks) return tr('В каждом опыте отдельная труба наполняет свою пустую ёмкость. Время отсчитывают от открытия каждой трубы.', 'In each trial a separate pipe fills an empty tank. Time is measured from the moment that pipe opens.')

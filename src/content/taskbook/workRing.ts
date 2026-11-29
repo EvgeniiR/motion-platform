@@ -117,7 +117,7 @@ function staggeredWork(b: SceneBuilder): Lesson {
   const soloTime = div(order, first)
   const finishedBeforeJoin = resolveQuantity(soloTime, b.parameters, 'h').cmp(resolveQuantity(delay, b.parameters, 'h')) <= 0
   const finish = finishedBeforeJoin ? soloTime : add(delay, div(sub(order, mul(first, delay)), add(first, second)))
-  const scene = accumulation(b, 'work', 'item', order, finish, [worker(0, first), worker(1, second, delay)])
+  const scene = {...accumulation(b, 'work', 'item', order, finish, [worker(0, first), worker(1, second, delay)]), finiteWork:true as const}
   return b.lesson(scene, {kind:'stockTarget', target:order, answerUnit:'h'})
 }
 

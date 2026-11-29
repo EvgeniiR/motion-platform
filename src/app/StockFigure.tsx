@@ -17,7 +17,7 @@ interface Props {
 }
 
 export function StockFigure({evidence, steps, method, duration, onReplayProof, onSeek}: Props) {
-  const {rows, series:[line], target, unit} = evidence
+  const {rows, series:[line], target, unit, trialCaption} = evidence
   const period = evidence.timeUnit === 'h' ? 60 : 1
   const timeUnit = displayUnit(evidence.timeUnit ?? 'min')
   const elapsed = (minutes: string) => exact(q(minutes).div(period))
@@ -46,8 +46,9 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
   }
   const targetText = exact(q(target)) + ' ' + displayQuantityUnit(unit,q(target))
   const answerTime = elapsed(last.minutes) + ' ' + timeUnit
-  const conversion = evidence.answerUnit && evidence.answerUnit !== evidence.timeUnit
-    ? answerTime+' = '+exact(q(last.minutes).div(evidence.answerUnit === 'h' ? 60 : 1))+' '+displayUnit(evidence.answerUnit)+'.' : undefined
+  const linkedTimeUnit = trialCaption && evidence.timeUnit === 'h' ? 'min' : evidence.answerUnit
+  const conversion = linkedTimeUnit && linkedTimeUnit !== evidence.timeUnit
+    ? answerTime+' = '+exact(q(last.minutes).div(linkedTimeUnit === 'h' ? 60 : 1))+' '+displayUnit(linkedTimeUnit)+'.' : undefined
   const description = tr('Уровень {{0}} впервые достигнут через {{1}}.', 'The amount first reaches {{0}} at {{1}}.', targetText, answerTime)
   // Include rate derivations when they precede the final division, including inferred and pair rates.
   const finish = steps.findIndex(s => s.moment?.minutes === last.minutes)
@@ -63,10 +64,13 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
   const action = evidence.water ? (rising ? tr('долить','added') : tr('слить','drained')) : (rising ? tr('выполнить','completed') : tr('убрать','removed'))
   return <div className="wc-proof">
     {setup.length > 0 && <ol>{setup.map((s,i) => <li key={i}><strong>{s.title}</strong><p>{s.body}</p></li>)}</ol>}
-    {method === 'graph' ? <p>{tr('Отметим время и количество в начале каждого этапа. На последнем этапе начнём в точке ({{0}}; {{1}}). За {{5}} {{6}} количество меняется на {{2}}, значит, прямая проходит также через ({{3}}; {{4}}). Проведём её до горизонтали {{7}} и прочитаем время пересечения.',
+    {trialCaption && <p><strong>{trialCaption}</strong>. {tr('Время отсчитываем от начала этого опыта.', 'Measure elapsed time from the start of this trial.')}</p>}
+    {method === 'graph' ? <p>{trialCaption ? tr('Нанесём начальную точку ({{0}}; {{1}}). За {{5}} {{6}} количество увеличивается на {{2}}. Через точку ({{3}}; {{4}}) проводим прямую до горизонтали {{7}}.',
+      'Plot the starting point ({{0}}, {{1}}). In {{5}} {{6}} the amount increases by {{2}}. Draw the line through ({{3}}, {{4}}) to the horizontal level {{7}}.',
+      exact(start),exact(q(line.intercept)),exact(delta),exact(start.add(stepTime)),exact(q(line.intercept).add(delta)),exact(stepTime),timeUnit,exact(q(target))) : tr('Отметим время и количество в начале каждого этапа. На последнем этапе начнём в точке ({{0}}; {{1}}). За {{5}} {{6}} количество меняется на {{2}}, значит, прямая проходит также через ({{3}}; {{4}}). Проведём её до горизонтали {{7}} и прочитаем время пересечения.',
       'Plot the time and amount at the start of each stage. The last line starts at ({{0}}, {{1}}). In {{5}} {{6}} the change is {{2}}, so the same straight line passes through ({{3}}, {{4}}). Draw it to the horizontal line at {{7}} and read the time where they meet.',
       exact(start),exact(q(line.intercept)),exact(delta),exact(start.add(stepTime)),exact(q(line.intercept).add(delta)),exact(stepTime),timeUnit,exact(q(target)))}</p>
-      : <p>{tr('В начале этапа запишем время и количество. В столбце «{{0}}» запишем, сколько ещё нужно до цели.', 'For each stage, enter the time and amount at its start. In the “{{0}}” column, enter the amount still needed to reach the target.',remainingLabel)}</p>}
+      : <p>{trialCaption ? tr('Запишем начальное количество и момент достижения цели.', 'Record the starting amount and the time when the target is reached.') : tr('В начале этапа запишем время и количество. В столбце «{{0}}» запишем, сколько ещё нужно до цели.', 'For each stage, enter the time and amount at its start. In the “{{0}}” column, enter the amount still needed to reach the target.',remainingLabel)}</p>}
     <div className={'cp-evidence-grid ' + (method === 'graph' ? 'ms-graph-method' : 'ms-table-method')}>
     {method === 'table' ? <div className="ms-table-scroll"><table aria-label={tr('Табличное решение', 'Solution table')}>
       <thead><tr><th scope="col">{tr('Время', 'Time')}, {timeUnit}</th><th scope="col">{line.name}, {unit}</th>
@@ -81,7 +85,9 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
       <div className="ms-knots">{rows.slice(1).map(row => point(row,true))}</div>
     </div>}
     <div className="cp-evidence-reading">
-      <p>{tr('Осталось {{0}} {{1}}', '{{2}}: {{1}}',action,gapLabel,remainingLabel).replace(/\.?$/,'.')}{' '}
+      <p>{trialCaption
+        ? tr('В начале совместного опыта нужно {{0}} {{1}}.', 'At the start of the joint trial, {{1}} still needs to be {{0}}.', action,gapLabel)
+        : tr('Осталось {{0}} {{1}}', '{{2}}: {{1}}',action,gapLabel,remainingLabel).replace(/\.?$/,'.')}{' '}
         {tr('При темпе {{0}} {{1}} понадобится {{2}} = {{3}} {{4}}.', 'At a rate of {{0}} {{1}}, this takes {{2}} = {{3}} {{4}}.',
           rateNumber(rateUnit,rate),rateUnitInProse(rateUnit,rate),timeAtRate(gap,rate,rateUnit),exact(wait),timeUnit)}
         {start.cmp(0) > 0 && ' ' + tr('От начала прошло {{0}} + {{1}} = {{2}}.', 'The elapsed time from the start is {{0}} + {{1}} = {{2}}.',exact(start),exact(wait),answerTime)}

@@ -112,7 +112,7 @@ export const catalog: readonly Lesson[] = [
       parameter('join-time', 'Время подключения Нины', '2', 'h'),
     ],
     scene: {
-      environment: 'work', unit: 'item', period: 'hour', extent: ref('order-size'), duration: '360',
+      environment: 'work', finiteWork:true, unit: 'item', period: 'hour', extent: ref('order-size'), duration: '360',
       initialStock: '0', landmarks: [],
       actors: [
         {
@@ -286,7 +286,7 @@ export const catalog: readonly Lesson[] = [
       parameter('together-time', 'Время совместной работы', '6', 'h'),
     ],
     scene: {
-      environment: 'work', unit: 'job', period: 'hour', extent: wholeOrder, duration: '360',
+      environment: 'work', finiteWork:true, unit: 'job', period: 'hour', extent: wholeOrder, duration: '360',
       initialStock: '0', landmarks: [],
       actors: [
         {

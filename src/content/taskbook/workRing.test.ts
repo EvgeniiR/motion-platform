@@ -44,6 +44,20 @@ describe('editable work and circular taskbook scenes', () => {
     expect(solve(lesson).answer).toBe('180 мин от начала')
   })
 
+  it('preserves finite-work completion in the private and public formats', () => {
+    const lesson = workRing(row('work-stagger', 'completionHours', {
+      target:130, firstRate:20, secondRate:10, delayHours:2,
+    }, {value:'5', unit:'h'}))
+    const doc = {version:13 as const, lesson, notes:[]}
+    expect(requiredLessonDocumentVersion(doc)).toBe(13)
+    expect(decodeLessonDocument(doc).lesson.scene.finiteWork).toBe(true)
+    expect(() => decodeLessonDocument({...doc,version:12})).toThrow('requires document version 13')
+    const snapshot = createTaskSnapshot(doc)
+    expect(snapshot.version).toBe(10)
+    expect(decodeTaskSnapshot(snapshot).lesson.scene.finiteWork).toBe(true)
+    expect(() => decodeTaskSnapshot({...snapshot,version:9})).toThrow()
+  })
+
   it('changes rate after either observed ring overtake is moved', () => {
     const lesson = workRing(row('ring-observed-overtakes', 'secondSpeed', {
       lapLength:480, delayMinutes:4, firstOvertakeMinutes:4, nextOvertakeMinutes:6,

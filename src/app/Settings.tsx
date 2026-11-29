@@ -139,6 +139,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
             : {kind:'position', actorId:first.id, minutes:'30'}
         }
       }
+      if (value !== 'work') delete n.scene.finiteWork
       if (value !== 'tank' && value !== 'work') delete n.scene.independentStocks
       if (value !== 'river') n.scene.actors.forEach(a => delete a.current)
       if (value !== 'rail') n.scene.landmarks.forEach(mark => delete mark.role)
@@ -285,13 +286,17 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
             <details className="aw-details"><summary>{tr('Место действия, единицы и время показа', 'Setting, units, and playback time')}</summary>
               <div className="wb-fields">
                 <Choice path="environment" label={tr('Место действия', 'Setting')} value={scene.environment} options={Object.entries(environmentLabels)} set={v => environment(v as Environment)}/>
-                {stock && <Choice path="independentStocks" label={scene.environment === 'tank' ? tr('Подключение труб', 'Pipe connections') : tr('Распределение заказов', 'Work assignments')} value={scene.independentStocks ? 'separate' : 'shared'}
+                {stock && <Choice path="independentStocks" label={scene.environment === 'tank' ? tr('Подключение труб', 'Pipe connections') : tr('Распределение заказов', 'Work assignments')} value={scene.independentStocks ? 'separate' : scene.finiteWork ? 'finite' : 'shared'}
                   options={scene.environment === 'tank' ? [['shared',tr('Один общий бак', 'One shared tank')],['separate',tr('Отдельная ёмкость для каждой трубы', 'Separate tank for each pipe')]]
-                    : [['shared',tr('Один общий заказ', 'One shared job')],['separate',tr('У каждого заказа отдельный объём', 'A separate amount for each job')]]}
-                  set={v => update(n => { if (v === 'separate') {
-                    n.scene.independentStocks = true
-                    if (n.question.kind === 'stockTarget') n.question = {kind:'custom',text:tr('Как сравнить результаты отдельных опытов?', 'How do the results of the separate trials compare?')}
-                  } else delete n.scene.independentStocks })}/>}
+                    : [['shared',tr('Непрерывная работа', 'Continuous production')],['finite',tr('Один заказ с остановкой при завершении', 'One job that stops at completion')],['separate',tr('У каждого заказа отдельный объём', 'A separate amount for each job')]]}
+                  set={v => update(n => {
+                    if (v === 'finite') n.scene.finiteWork = true
+                    else delete n.scene.finiteWork
+                    if (v === 'separate') {
+                      n.scene.independentStocks = true
+                      if (n.question.kind === 'stockTarget') n.question = {kind:'custom',text:tr('Как сравнить результаты отдельных опытов?', 'How do the results of the separate trials compare?')}
+                    } else delete n.scene.independentStocks
+                  })}/>}
                 <TextField path="duration" label={tr('Длительность показа, {{0}}', 'Scene duration, {{0}}', displayUnit('min'))} value={scene.duration} set={v => update(n => { n.scene.duration = v })}/>
                 <UnitField path="unit" label={tr('Единица измерения', 'Unit of measure')} value={scene.unit} set={v => { pristineScale.current = false; update(n => { n.scene.unit = v }) }}/>
                 <Choice path="period" label={tr('Единица времени для скорости или производительности', 'Time unit for speed or rate')} value={scene.period} options={[['hour',tr('Час', 'Hour')],['minute',tr('Минута', 'Minute')]]}

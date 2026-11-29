@@ -150,11 +150,16 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     const current = scalar(scene.current, 'current', units.rate)
     if (env !== 'river' && current.cmp(0) !== 0) fail('medium', 'current')
   }
+  if (scene.finiteWork !== undefined && (scene.finiteWork !== true || env !== 'work' || scene.independentStocks || lesson.workComparison !== undefined))
+    fail('medium', 'finiteWork')
   if (scene.initialStock !== undefined) {
     const stock = scalar(scene.initialStock, 'initialStock', units.quantity)
     if (!isAccumulation(env)) fail('medium', 'initialStock')
     if (stock.cmp(0) < 0) fail('nonnegative', 'initialStock')
-    if (env === 'tank' && stock.cmp(extent) > 0) fail('stock', 'initialStock')
+    if (stock.cmp(extent) > 0) {
+      if (env === 'tank') fail('stock', 'initialStock')
+      if (scene.finiteWork) fail('orderStock', 'initialStock')
+    }
   }
   const marks = new Set<string>()
   const coordinates = new Map<string, ReturnType<typeof q>>()
@@ -203,7 +208,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       const stage = record(item, id + '.stage')
       const sid = unique(stage.id, 'stage.id', stages)
       const rate = scalar(stage.rate, sid + '.rate', units.rate)
-      if (env === 'work' && scene.independentStocks && rate.cmp(0) < 0) fail('nonnegative', sid + '.rate')
+      if (env === 'work' && (scene.independentStocks || scene.finiteWork) && rate.cmp(0) < 0) fail('nonnegative', sid + '.rate')
       if (stage.docked !== undefined && typeof stage.docked !== 'boolean') fail('shape', sid + '.docked')
       if (stage.docked && ((env !== 'lake' && env !== 'river') || rate.cmp(0) !== 0)) fail('medium', sid + '.docked')
       const trigger = record(stage.start, sid + '.start')

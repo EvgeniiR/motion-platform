@@ -38,6 +38,15 @@ it('constructs the final workshop line from an independent rate before reading o
   expect(figure('shared-order','table')).toContain('Осталось выполнить, шт.')
 })
 
+it.each(['graph','table'] as const)('labels the joint clock in the paired-trial %s',method => {
+  const tank = figure('practice-flow-paired-pump-tests',method)
+  expect(tank).toContain('Все три трубы открыты одновременно')
+  expect(tank).toContain('Время отсчитываем от начала этого опыта.')
+  const work = figure('ege-work-pairs-01',method)
+  expect(work).toContain('В трёх отдельных опытах')
+  expect(work).toContain('9,6 ч = 576 мин')
+})
+
 afterEach(() => setAppLocale('ru'))
 it.each(['table','graph'] as const)('connects chart hours to elapsed minutes in the %s conclusion',method => {
   expect(figure('shared-order',method)).toContain('5,6 ч = 336 мин')

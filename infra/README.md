@@ -89,7 +89,7 @@ files and the private account library use version 10 for pupil graph predictions
 notebook observations. Public snapshots omit predictions and structured observation metadata,
 with their version determined by the remaining content. Keep a compatible API available to read
 each format after teachers save it. A linked statement that uses grammatical forms for names or
-stage openings requires private version 11 and public version 8. Hourly speed-graph matching uses private version 12 and public version 9. Existing records and links keep their stored formats.
+stage openings requires private version 11 and public version 8. Hourly speed-graph matching uses private version 12 and public version 9. Finite shared work uses private version 13 and public version 10. Existing records and links keep their stored formats.
 
 The taskbook and unlisted copy links read immutable snapshots through the Motion API.
 The application sets a no-referrer policy. Keep unlisted tokens out of shared access

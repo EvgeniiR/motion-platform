@@ -187,5 +187,5 @@ export function errorDestination(error: unknown, draft: Lesson): Destination | u
     if (error.code === 'outside') return {section: 'Сцена', path: 'duration'}
     if (error.code === 'medium') return {section: 'Сцена', path: 'environment'}
   }
-  if (['extent','duration','current','initialStock','environment','unit','lesson.title','period'].includes(path)) return {section: 'Сцена', path}
+  if (['extent','duration','current','initialStock','environment','unit','lesson.title','period','finiteWork'].includes(path)) return {section: 'Сцена', path}
 }

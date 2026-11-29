@@ -77,6 +77,8 @@ export interface Scene {
   landmarks: Landmark[]
   actors: Actor[]
   current?: Scalar
+  /** Stop all contributors when a single finite order reaches extent. */
+  finiteWork?: true
   independentStocks?: true
   initialStock?: Scalar
 }
