@@ -88,3 +88,24 @@ test('a verified schematic with many schedule rows retains all of its givens acr
   const pdf = await page.pdf({preferCSSPageSize:true})
   expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/gu)).toHaveLength(await print.locator('.variant-page').count())
 })
+
+test('a graphical condition with a very long actor name keeps every required plot', async ({page}) => {
+  const lesson = structuredClone(catalog.find(lesson => lesson.id === 'road-graph-cyclist')!)
+  lesson.title = 'График с длинной авторской подписью'
+  lesson.scene.actors[0].name = 'Гонщик ' + 'из школьной команды в жёлтой форме '.repeat(240)
+  const document: LessonDocument = {version:5,lesson,notes:[]}
+  await page.addInitScript(({key,document}) => localStorage.setItem(key,JSON.stringify(document)), {key:DRAFT_STORAGE_KEY,document})
+  await page.goto('/motion/')
+  await expect(page.getByRole('heading',{name:lesson.title,exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Варианты задачи',exact:true}).click()
+  const dialog = page.getByRole('dialog',{name:'Варианты задачи'})
+  const previewButton = dialog.getByRole('button',{name:'Настроить печать'})
+  await expect(previewButton).toBeEnabled({timeout:20_000})
+  await previewButton.click()
+  const preview = dialog.getByRole('region',{name:'Предпросмотр печати на A4'})
+  await expect(preview.locator('.paper-graph-plot')).toHaveCount(4)
+  await page.emulateMedia({media:'print'})
+  const printedCards = page.locator('body > .variant-print-root .variant-card')
+  const overflow = await printedCards.evaluateAll(cards => cards.filter(card => card.scrollHeight > card.clientHeight + 1).map(card => [card.clientHeight,card.scrollHeight,card.className]))
+  expect(overflow).toEqual([])
+})
