@@ -31,7 +31,9 @@ illustrate(['exercise-cycle-duration'], {actors:{'actor-1':'motorcycle'}})
 illustrate(['exercise-motorcycle-turn', 'exercise-motorcycle-stop', 'exercise-two-passes-1', 'exercise-two-passes-2'], {actors:{'actor-2':'motorcycle'}})
 illustrate(['exercise-relative-lap'], {setting:'motorCircuit', actors:'motorcycle'})
 illustrate(['exercise-two-passes-1','exercise-two-passes-2'], {setting:'motorCircuit'})
-illustrate(['road-repeated-inspection'], {actors:'inspectionCart', marks:'signal'})
+illustrate(['exercise-motorcycle-stop'], {setting:'sharedDestination'})
+illustrate(['exercise-meeting-appointment'], {setting:'sharedDestination',actors:{'actor-2':'car'}})
+illustrate(['road-repeated-inspection'], {setting:'seam',actors:'inspectionCart', marks:'signal'})
 illustrate(['track-lap','exercise-race-finishes-1','exercise-race-finishes-2','ege-road-equal-arrival-05'], {actors:'raceCar'})
 illustrate(['ege-ring-opposite-02','ege-ring-pursuit-05','ege-ring-observed-overtakes-04'], {setting:'ice',actors:'iceSkater'})
 illustrate(['ege-ring-opposite-05','ege-ring-pursuit-02','ege-ring-observed-overtakes-01'], {actors:'rollerSkater'})
@@ -43,7 +45,8 @@ illustrate(['practice-encounter-ridge'], {setting:'hillside',actors:'hiker',mark
 illustrate(['road-saddle-descent'], {setting:'hillside',actors:'hiker',marks:{shelter:'house'}})
 illustrate(['exercise-hillside-1','exercise-hillside-2'], {setting:'hillside',actors:'hiker'})
 illustrate(['practice-encounter-lighthouse'], {setting:'trail',actors:'walker',marks:{origin:'pier',turn:'lighthouse'}})
-illustrate(['practice-encounter-lookout-stop','exercise-walk-to-woods-1','exercise-walk-to-woods-2',
+illustrate(['practice-encounter-lookout-stop'], {setting:'trail',actors:'walker',marks:{origin:'station',turn:'lookout'}})
+illustrate(['exercise-walk-to-woods-1','exercise-walk-to-woods-2',
   'exercise-walk-to-woods-3'], {setting:'trail',actors:'walker'})
 illustrate(['road-second-checkpoint'], {marks:{camp:'camp'}})
 illustrate(['road-courier-rider-duration'], {marks:{station:'station', mill:'mill'}})
@@ -110,7 +113,16 @@ illustrate(['exercise-worker-pair-times-1','exercise-worker-pair-times-2'], {set
 illustrate(['exercise-test-questions','exercise-gosha-problems'], {setting:'study',actors:'student'})
 illustrate(['exercise-tiling'], {setting:'tiling'})
 illustrate(['exercise-bear-cookies'], {setting:'bakery',actors:{'actor-1':'bear','actor-2':'studentJam'},stages:{'actor-1-stage-2':'bearJam','actor-2-stage-1':'studentCookies'}})
-illustrate(['work-simultaneous-swap'], {actors:{cards:'cardWork',ribbon:'ribbonWork'}})
+illustrate(['work-simultaneous-swap'], {actors:{cards:'cardWork',ribbon:'ribbonWork'}, stages:{
+  'cards-switch':'cardWorkSecond','cards-end':'cardWorkSecond','ribbon-switch':'ribbonWorkSecond','ribbon-end':'ribbonWorkSecond',
+}})
+illustrate(['work-transfer-between-teams'], {actors:{first:'firstTeam',second:'secondTeam'}, stages:{
+  'first-switch':'gainingTeam', 'first-end':'gainingTeam', 'second-switch':'losingTeam', 'second-end':'losingTeam',
+}})
+illustrate(['exercise-team-transfer'], {actors:{'actor-1':'firstTeam','actor-2':'secondTeam'}, stages:{
+  'actor-1-stage-2':'gainingTeam','actor-2-stage-2':'losingTeam',
+}})
+illustrate(['exercise-apprentice'], {setting:'lathe'})
 illustrate(['ege-work-solo-to-together-01'], {setting:'leafCleanup'})
 illustrate(['ege-work-solo-to-together-03'], {setting:'greenhouseInspection'})
 illustrate(['ege-work-solo-to-together-05'], {setting:'scanning'})
@@ -123,7 +135,7 @@ illustrate(['practice-flow-rock-pool'], {setting:'pond'})
 illustrate(['practice-flow-aquarium-tests'], {setting:'aquarium'})
 illustrate(['practice-flow-matching-cisterns','practice-flow-orchard-pumps','practice-flow-cistern-time-gap',
   'exercise-tank-filters'], {setting:'cistern'})
-illustrate(['practice-flow-calibrated-pumps'], {setting:'canister'})
+illustrate(['practice-flow-calibrated-pumps'], {setting:'barrel'})
 const pumps = ['practice-flow-orchard-pumps','practice-flow-rock-pool','practice-flow-calibrated-pumps','exercise-pump-solo-times-1',
   'exercise-pump-solo-times-2','exercise-pump-pair-times-1','exercise-pump-pair-times-2','exercise-garden-pumps']
 illustrate(pumps, {actors:'pump'})

@@ -12,6 +12,7 @@ import { serializeLessonDocument } from '../library/storage'
 import { ProblemSchematic } from '../printing/ProblemSchematic'
 import { createTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
 import { variantBasis } from '../variants/model'
+import { resolveScene } from '../solver/sceneInference'
 import { actorArtworkAt } from './actorArtworkAt'
 
 function lesson(id: string) {
@@ -26,6 +27,14 @@ describe('catalogue artwork', () => {
     const turn = simulation.events.find(event => event.stageId === actor.stages[1].id)!.time
     expect(actorArtworkAt(actor, simulation.events, turn.sub('1/60'))).toBe('yacht')
     expect(actorArtworkAt(actor, simulation.events, turn)).toBe('airplane')
+  })
+
+  it('keeps the motor circuit in the ordinarily opened relative motorcycle scene', () => {
+    const shown = resolveScene(lesson('exercise-relative-lap'))
+    expect(shown.kind).toBe('relative')
+    if (shown.kind !== 'relative') throw new Error('The relative scene is unavailable')
+    expect(shown.lesson.scene.artwork).toBe('motorCircuit')
+    expect(shown.lesson.scene.actors.map(actor => actor.artwork)).toEqual(['motorcycle','motorcycle'])
   })
 
   it('preserves artwork in files and public copies, and verifies earlier copies of the condition', () => {

@@ -17,6 +17,7 @@ import { landmarkSource } from './landmarkEditing';
 import { Figure, LandmarkFigure, TrainBody } from './Figures';
 import { LandmarkArt, RailStructure, RouteSetting, TreePlate } from './RouteArtwork';
 import { actorArtworkAt } from './actorArtworkAt';
+import { participantCaption } from './participantCaption';
 import type { ActorArtwork, LandmarkArtwork, SettingArtwork } from '../domain/sceneArtwork';
 import { coordinate, faceLandmarks, fitLandmarkCaption, measure, routeBounds, scaleTicks, spreadLabels, travellerLabelLeft } from './projection';
 import foothills from './art/foothills.svg';
@@ -108,7 +109,8 @@ function Traveller({ actor, artwork, at, state, current, lane, axis, index, leng
   const heading = motion?.course ?? state.rate.cmp(0);
   const tieSide = at < width / 2 ? 1 : -1;
   const limit = Math.max(1,Math.min(width < 400 ? 24 : 32, Math.floor((width-24)/(7.6*labelScale))));
-  const name = actor.name.length > limit ? actor.name.slice(0,limit-1)+'…' : actor.name;
+  const caption = participantCaption(actor);
+  const name = caption.length > limit ? caption.slice(0,limit-1)+'…' : caption;
   const labelWidth = Math.min(width-12, (Math.max(name.length, motion?.caption.length ?? 0)*7.6+14)*labelScale);
   const hullGap = state.waterMotion === 'moored' ? 55 : 38;
   const air = artwork === 'airplane' && !schematic;
@@ -189,8 +191,8 @@ function proofGap(frame: Frame, cue?: ProofMoment) {
   return {a,b,distance};
 }
 
-function railMarkName(id: string, art?: LandmarkArtwork) {
-  if (!railStructure(art)) return undefined;
+function railMarkName(id: string, label: string, art?: LandmarkArtwork) {
+  if (!railStructure(art) || !/^(П(?:ервый)|Второй) участок · (начало|конец)$|^(First|Second) section · (start|end)$/iu.test(label)) return undefined;
   const ordinal = id.startsWith('first-') ? '1' : id.startsWith('second-') ? '2' : undefined;
   if (!ordinal) return undefined;
   return id.endsWith('-entry') ? tr('Начало {{0}}', 'Start {{0}}', ordinal) : tr('Конец {{0}}', 'End {{0}}', ordinal);
@@ -220,7 +222,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const text = detail ? mark.label + ' · ' + detail : mark.label;
       const inset = (source?.editable ? 32 : 16)*labelScale;
       const maxWidth = Math.min(238*labelScale, width-12);
-      const compactLabel = railMarkName(mark.id, mark.artwork) ?? mark.label;
+      const compactLabel = railMarkName(mark.id, mark.label, mark.artwork) ?? mark.label;
       const display = fitLandmarkCaption(compactLabel, reading, Math.max(1, Math.floor((maxWidth-inset)/glyphWidth)));
       return { id: mark.id, inset, label:mark.label, compactLabel, at, origin:at, editable:source?.editable ?? false, role:mark.role, appearance:mark.role ? undefined : mark.artwork ?? mark.appearance, baseAppearance:mark.role ? undefined : mark.appearance, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*glyphWidth+inset)) };
     }),width);
@@ -310,6 +312,10 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     return [{id:mark.id, art, entry, exit}];
   }) : [];
   const railContext = railArtwork.find(({entry,exit}) => !entry || !exit);
+  const travelled = lesson.scene.artwork === 'sharedDestination' && lesson.scene.actors.length === 1 && !schematic && !editing
+    ? authoredLesson.parameters.find(parameter => parameter.given && parameter.id === (lesson.scene.actors[0].id === 'actor-1' ? 'd' : 'e'))
+    : undefined;
+  const destination = travelled && x(resolveQuantity({param:travelled.id},authoredLesson.parameters,lesson.scene.unit));
   const symbolicCaption = symbolicTrain ? tr('Неизвестные длины поездов показаны условно', 'Unknown train lengths are shown schematically') : undefined;
   if (!schematic && !relative && !editing && lesson.scene.artwork === 'tree' &&
     lesson.scene.actors.length === 1 && lesson.scene.actors[0].artwork === 'snail' && lesson.scene.landmarks.length === 1) {
@@ -327,6 +333,11 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       <text x={width/2} y="64" textAnchor="middle" style={{fontSize:11}}>{tr('Без масштаба','Not to scale')}</text>
     </g>}
     {landmarkArt}
+    {destination !== undefined && <g data-shared-destination="" className="mp-plate-mark" transform={`translate(${destination} ${horizon})`}>
+      <path d={`M0 0v${axis-horizon}`} fill="none" stroke="var(--plate-axis, #52685b)" strokeDasharray="3 4"/>
+      <g transform={`scale(${destination > width/2 ? -1 : 1} 1)`}><LandmarkArt art="house"/></g>
+      <text x={destination > width/2 ? -4 : 4} y="-35" textAnchor={destination > width/2 ? 'end' : 'start'}>{tr('Общий финиш','Shared destination')}</text>
+    </g>}
     {symbolicCaption ? <g className="mp-plate-axis">
       <text x={width/2} y={axis+23*labelScale} textAnchor="middle">{symbolicCaption}</text>
     </g> : <Ordinate ticks={ticks} x={x} y={axis} width={width} unit={unit} labelScale={labelScale}/>}

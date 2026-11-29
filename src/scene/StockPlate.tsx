@@ -9,14 +9,14 @@ import { fillExperimentCapacity } from '../domain/fillExperiments';
 import { displayUnit, resolveQuantity } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import type { Frame, Simulation, WorkActivity } from '../domain/simulation';
-import { TankSetting, WaterEquipment, WorkMachine, WorkPerson, WorkProps } from './StockArtwork';
+import { hasWorkSite, TankSetting, TeamFigure, WaterEquipment, WorkMachine, WorkPerson, WorkProps, WorkSite } from './StockArtwork';
 import { actorArtworkAt } from './actorArtworkAt';
 import type { ActorArtwork, SettingArtwork } from '../domain/sceneArtwork';
 import { quantityReading, workContributionReading } from '../timeline/readings';
 import type { StatedReadings } from './statedReadings';
 import { measure } from './projection';
 
-type Props = { givens?: StatedReadings; playing?: boolean; lesson: Lesson; simulation: Simulation; frame: Frame; width: number; schematic: boolean; unit: string; onSelectActor?: (id: string) => void };
+type Props = { authoredLesson?: Lesson; givens?: StatedReadings; playing?: boolean; lesson: Lesson; simulation: Simulation; frame: Frame; width: number; schematic: boolean; unit: string; onSelectActor?: (id: string) => void };
 
 const Room = memo(function Room({width,height,schematic,tank}: {width:number;height:number;schematic:boolean;tank:boolean}) {
   const id = useId();
@@ -153,9 +153,11 @@ function activityLabel(activity: WorkActivity) {
 function Workbench({activity,art,setting}: {activity:WorkActivity;art?:ActorArtwork;setting?:SettingArtwork}) {
   const working = activity === 'adding' || activity === 'removing';
   if (art === 'printer' || art === 'packingLine' || art === 'testBench') return <WorkMachine art={art} active={working}/>;
+  const site = hasWorkSite(setting);
   return <>
     <ellipse cx="0" cy="3" rx="49" ry="4" fill="#9fa38a" opacity=".65"/>
-    {working || art ? <g transform="translate(-23 0) scale(1.18)">
+    {site && <WorkSite setting={setting}/>}
+    {working || art || site ? <g transform={`translate(${site ? -31 : -23} 0) scale(${site ? 1 : 1.18})`}>
       <WorkPerson art={art} active={working} activity={activity} contextual={!!setting}/>
     </g> : <g transform="translate(-32)" strokeLinecap="round" strokeLinejoin="round">
       <path d="M-9-18h20v3H-9Zm2 3h3v16h-3Zm13 0h3v16H6Z" fill="#8c785c" stroke="#665f4c"/>
@@ -165,13 +167,35 @@ function Workbench({activity,art,setting}: {activity:WorkActivity;art?:ActorArtw
       <circle cx="-2" cy="-47" r="5.4" fill="#c68860"/>
       <path d="M-8-47q0-9 9-7l3 5 3 1Z" fill="#d7a24f" stroke="#856f48"/>
     </g>}
-    <path d="M-11-23h49v5h-49Zm4 5h4v19h-4Zm36 0h4v19h-4Z" fill="#968466" stroke="#6f705c" strokeWidth="1.3"/>
-    <WorkProps art={art} setting={setting}/>
+    {!site && <>
+      <path d="M-11-23h49v5h-49Zm4 5h4v19h-4Zm36 0h4v19h-4Z" fill="#968466" stroke="#6f705c" strokeWidth="1.3"/>
+      <WorkProps art={art} setting={setting}/>
+    </>}
     {activity === 'removing' && <path d="M24-41H3m6-5-6 5 6 5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/>}
   </>;
 }
 
-function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,onSelectActor}:Props) {
+function teamInfo(art:ActorArtwork | undefined, lesson:Lesson) {
+  if (art !== 'firstTeam' && art !== 'secondTeam' && art !== 'gainingTeam' && art !== 'losingTeam') return;
+  const first = art === 'firstTeam' || art === 'gainingTeam';
+  const base = lesson.parameters.find(p => p.given && (first ? p.id === 'first' || p.id === 'one' : p.id === 'second' || p.id === 'two'));
+  const moved = lesson.parameters.find(p => p.given && (p.id === 'moved' || p.id === 'move'));
+  const count = !base ? undefined : moved && (art === 'gainingTeam' || art === 'losingTeam')
+    ? (art === 'gainingTeam' ? q(base.value).add(moved.value) : q(base.value).sub(moved.value)).toString()
+    : base.value;
+  return {art,count};
+}
+
+function workCaption(name:string, art?:ActorArtwork) {
+  if (art !== 'cardWork' && art !== 'ribbonWork' && art !== 'cardWorkSecond' && art !== 'ribbonWorkSecond') return name;
+  const [task, people] = name.split(' · ');
+  const pair = people?.split(' → ');
+  if (pair?.length !== 2) return name;
+  const active = art === 'cardWorkSecond' || art === 'ribbonWorkSecond' ? pair[1] : pair[0];
+  return task + ' · ' + active;
+}
+
+function Workshop({lesson,authoredLesson,simulation,frame,givens,playing,width,schematic,unit,onSelectActor}:Props) {
   const labelScale = useDisplayLabelScale();
   const cols = Math.max(1, Math.min(lesson.scene.actors.length, Math.floor(width/(135*labelScale))));
   const cell = (width-26)/cols;
@@ -187,7 +211,9 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
     ? workContributionReading(value,unit) : progress(value);
   const full = Math.min(1, Math.max(0,amount.div(simulation.extent).toNumber()));
   return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
-    <Room width={width} height={height} schematic={schematic} tank={false}/>
+    {!schematic && (lesson.scene.artwork === 'garden' || lesson.scene.artwork === 'leafCleanup')
+      ? <g aria-hidden="true"><rect width={width} height={height} fill="#d8dfc3"/><path d={`M0 95q${width*.21} -34 ${width*.46} -7t${width*.54} 0v${height-88}H0Z`} fill="#b8c69d"/></g>
+      : <Room width={width} height={height} schematic={schematic} tank={false}/>}
     {lesson.scene.actors.map((actor,i) => {
       const px = 13+cell*(i%cols+.5);
       const py = 117+rowHeight*Math.floor(i/cols);
@@ -195,17 +221,21 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
       const activity = state.workActivity!;
       const art = actorArtworkAt(actor,simulation.events,frame.time);
       const inKitchen = art === 'bearJam' || art === 'studentJam';
+      const eating = inKitchen || art === 'bear' || art === 'studentCookies';
+      const team = teamInfo(art,authoredLesson ?? lesson);
       const amountText = !playing && (givens ? givens.actor(actor.id,frame.time)?.position : contribution(state.position));
       return <g key={actor.id} data-work-activity={activity} data-scene-actor={actor.id} transform={`translate(${px} ${py})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
-        {!schematic ? <Workbench activity={activity} art={art} setting={lesson.scene.artwork}/> : <g fill="currentColor" transform="translate(0 -22)">
+        {!schematic ? team ? <TeamFigure {...team}/> : <Workbench activity={activity} art={art} setting={lesson.scene.artwork}/> : <g fill="currentColor" transform="translate(0 -22)">
           <ActorMark index={i} radius={11}/>
           <path d={activity === 'adding' ? 'M-5 0H5M0-5V5' : activity === 'removing' ? 'M-5 0H5' : 'M-3-4v8m6-8v8'}
             fill="none" stroke="var(--plate-card)" strokeWidth="2.6"/>
         </g>}
         <foreignObject x={-cell/2+2} y={schematic ? -5 : 8} width={cell-4} height={45*labelScale}>
           <div className="mp-work-caption">
-            <strong>{actor.name}</strong>
-            <span>{inKitchen ? tr('Варенье', 'Jam') : activityLabel(activity)}{amountText && ' · '+amountText}</span>
+            <strong>{workCaption(actor.name,art)}</strong>
+            <span>{eating ? (inKitchen ? tr('Сейчас варенье', 'Eating jam') : tr('Сейчас печенье', 'Eating cookies')) : activityLabel(activity)}
+              {!eating && amountText && ' · '+amountText}</span>
+            {eating && amountText && <span>{tr('Печенья съедено · {{0}}', 'Cookies eaten · {{0}}',amountText)}</span>}
           </div>
         </foreignObject>
         {independent && <g data-work-progress={actor.id} transform={`translate(${-cell*.39} ${55*labelScale})`}>
