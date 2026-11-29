@@ -378,7 +378,8 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     const max = domain.max !== undefined
       ? line(phrase`${label}${domain.maxExclusive ? ' < ' : ' ≤ '}${amount(domain.max, entry.unit)}`)
       : ''
-    return join([min, max], ' ')
+    const integer = domain.integer ? line(phrase`${label} принимает целые значения в выбранной единице`) : ''
+    return join([min, max, integer], ' ')
   }
 
   function separationOf(firstId: string, secondId: string): Phrase {

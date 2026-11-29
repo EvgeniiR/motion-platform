@@ -10,6 +10,8 @@ export const landmarkAppearances = ['pier', 'station', 'sign'] as const
 export type LandmarkAppearance = typeof landmarkAppearances[number]
 export type Scalar = string | {param: string} | {op: 'add'|'sub'|'mul'|'div'; left: Scalar; right: Scalar}
 export interface ParameterDomain {
+  /** Requires a whole number in the authored unit. */
+  integer?: true
   min?: string
   max?: string
   minExclusive?: boolean
@@ -127,8 +129,22 @@ export function parameterDomain(parameter: Pick<Parameter, 'role' | 'domain'>): 
   return {...domain, min: '0', minExclusive: false}
 }
 
+/** Tighten an integer interval to inclusive whole endpoints, exactly. */
+export function integralBounds(domain: ParameterDomain): ParameterDomain {
+  if (!domain.integer) return domain
+  const {min, max, minExclusive, maxExclusive} = domain
+  const low = min === undefined ? undefined : q(min)
+  const high = max === undefined ? undefined : q(max)
+  return {
+    integer:true,
+    ...(low && {min:String(low.floor() + (low.denominator !== 1n || minExclusive ? 1n : 0n))}),
+    ...(high && {max:String(high.floor() - (high.denominator === 1n && maxExclusive ? 1n : 0n))}),
+  }
+}
+
 /** Bounds and candidate are expressed in the original authored parameter unit. */
 export function containsParameterValue(domain: ParameterDomain | undefined, value: Rational): boolean {
+  if (domain?.integer && value.denominator !== 1n) return false
   if (domain?.min !== undefined) {
     const comparison = value.cmp(domain.min)
     if (comparison < 0 || (comparison === 0 && domain.minExclusive)) return false

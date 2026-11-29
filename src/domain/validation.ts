@@ -69,6 +69,7 @@ function inspectScalar(value: unknown, path: string, ids: Set<string>, depth = 0
 
 function validateBounds(value: unknown, id: string): void {
   const domain = record(value, id + '.domain')
+  if (domain.integer !== undefined && domain.integer !== true) fail('shape', id + '.integer')
   const min = domain.min === undefined ? undefined : literal(domain.min, id + '.min')
   const max = domain.max === undefined ? undefined : literal(domain.max, id + '.max')
   for (const [exclusive, bound] of [['minExclusive', min], ['maxExclusive', max]] as const) {

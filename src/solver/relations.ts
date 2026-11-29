@@ -1,4 +1,4 @@
-import { containsParameterValue, type Parameter, type Scalar } from '../domain/model';
+import { containsParameterValue, integralBounds, type Parameter, type Scalar } from '../domain/model';
 import { workerForOrderRate } from '../domain/workRate';
 import { normalizeScalar } from '../domain/units';
 import { q } from '../domain/rational';
@@ -29,6 +29,8 @@ export function checkDomains(problem: Problem) {
     const value = rawParameter(problem, parameter.id);
     if (value.terms.size || containsParameterValue(parameter.domain, value.constant)) continue;
     const bound = parameter.domain;
+    if (bound.integer && value.constant.denominator !== 1n)
+      throw new Contradiction(parameter.label + ' = ' + format(value.constant) + (parameter.unit ? ' ' + unitName(parameter.unit) : '') + '. По условию значение в этой единице должно быть целым.');
     const limits: string[] = [];
     const symbol = symbolFor(parameter);
     if (bound.min !== undefined) limits.push(symbol + ' ' + (bound.minExclusive ? '> ' : '≥ ') + format(q(bound.min)));
@@ -86,7 +88,8 @@ function narrowBounds(problem: Problem, bindings: Map<string, Linear>, steps: St
     }
   }
   for (const p of parameters) {
-    const d: Parameter['domain'] = p.domain;
+    const d = integralBounds(p.domain);
+    p.domain = d;
     if (d.min === undefined || d.max === undefined) continue;
     const order = q(d.min).cmp(d.max);
     if (order > 0 || (order === 0 && (d.minExclusive || d.maxExclusive))) {
@@ -226,7 +229,7 @@ export function reduceGivens(problem: Problem): Reduction {
         const preparation = hasDenominators ? 'Умножаем обе части на общий знаменатель и приводим подобные слагаемые. '
           : 'Переносим всё в одну часть и приводим подобные слагаемые. ';
         let explanation = roots.explanation;
-        if (roots.square && roots.roots.length === 2) {
+        if (roots.square && roots.roots.length === 2 && !param.domain?.integer) {
           const bounds = domain ?? param.domain;
           const allowed = roots.roots.filter(root => containsParameterValue(bounds, root));
           if (bounds && allowed.length === 1) {

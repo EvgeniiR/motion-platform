@@ -19,7 +19,7 @@ export function ParameterDomainFields({parameter, set}: {
       delete next[side]
       delete next[side === 'min' ? 'minExclusive' : 'maxExclusive']
     }
-    set(next.min !== undefined || next.max !== undefined ? next : undefined)
+    set(next.min !== undefined || next.max !== undefined || next.integer ? next : undefined)
   }
   return <fieldset className="wb-group"><legend>Допустимые значения{unit && ' (' + unit + ')'}</legend>
     <div className="wb-fields">{(['min', 'max'] as const).map(side => {
@@ -32,6 +32,12 @@ export function ParameterDomainFields({parameter, set}: {
           {lower ? 'Строго больше' : 'Строго меньше'}</label>
       </div>
     })}</div>
+    <label className="wb-check"><input type="checkbox" checked={!!domain.integer} onChange={e => {
+      const next = {...domain}
+      if (e.target.checked) next.integer = true
+      else delete next.integer
+      set(Object.keys(next).length ? next : undefined)
+    }}/>Только целые значения</label>
   </fieldset>
 }
 

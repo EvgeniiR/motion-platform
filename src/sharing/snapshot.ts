@@ -116,6 +116,7 @@ function parameter({ id, label, value, unit, given, role, domain }: Parameter): 
     ...(role === undefined ? {} : { role }),
     ...(domain === undefined ? {} : {
       domain: {
+        ...(domain.integer && {integer:true as const}),
         ...(domain.min === undefined ? {} : { min: domain.min }),
         ...(domain.max === undefined ? {} : { max: domain.max }),
         ...(domain.minExclusive === undefined ? {} : { minExclusive: domain.minExclusive }),
