@@ -19,6 +19,7 @@ describe('the editable models of official methodological examples', () => {
     const doc = serializeLessonDocument(structuredClone(builtinDocument(link.lesson)))
     const statement = resolveStatement(doc)
     expect(statement).toMatchObject({missing:0, unknown:0, mode:'linked'})
+    expect(statement.text).not.toContain('..')
     expect(doc.statement?.nodes.some(node => node.kind === 'reference' && node.reference.kind === 'question')).toBe(true)
     for (const p of doc.lesson.parameters.filter(p => !p.given)) p.value = '123'
     expect(resolveStatement(doc)).toEqual(statement)
