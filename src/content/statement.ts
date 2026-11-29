@@ -519,6 +519,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       case 'position': {
         const subject = actor(question.actorId)
         const time = amount(question.minutes, units.time)
+        if (scene.independentStocks) return phrase`Какое количество накопится в опыте ${name(question.actorId)} через ${time}?`
         if (subject?.glyph === 'boat' && (subject.name === 'Катер' || subject.name === 'Лодка')) {
           return phrase`Где окажется ${subject.name.toLowerCase()} через ${time} от начала отсчёта?`
         }

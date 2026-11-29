@@ -6,18 +6,21 @@ import { validateLesson } from '../../domain/validation'
 import { displayUnit } from '../../domain/units'
 import { solve } from '../../solver/solve'
 import { resolveScene } from '../../solver/sceneInference'
+import { encodeLessonFile, decodeLessonFile } from '../../library/lessonFile'
 import { requiredLessonDocumentVersion, serializeLessonDocument, decodeLessonDocument } from '../../library/storage'
 import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../../sharing/snapshot'
 import { flowCases } from './flowCases'
 
 describe('measured and joint pump experiments', () => {
-  it.each(flowCases)('$id derives the exact answer from the givens and carries them in a public copy', item => {
+  it.each(flowCases)('$id derives the exact answer from the givens and carries them in a public copy', async item => {
     const lesson = item.build()
     const proof = solve(lesson)
     expect(proof.status, proof.steps.map(step => step.body).join(' ')).toBe('solved')
     expect(proof.answer.replace(' от начала','')).toBe(format(q(item.expected.value)) + ' ' + displayUnit(item.expected.unit))
     const version = requiredLessonDocumentVersion({lesson,notes:[]})
     const doc = serializeLessonDocument({lesson,version,notes:[]})
+    const portable = decodeLessonFile(JSON.parse(await encodeLessonFile(doc).text()))
+    expect(solve(portable.lesson).answer).toBe(proof.answer)
     const publicIllustrations = Object.fromEntries(lesson.parameters.filter(p => !p.given).map(p => [p.id,p.value]))
     const snapshot = createTaskSnapshot(doc,{publicIllustrations})
     expect(solve(openTaskCopy(snapshot).lesson).answer).toBe(proof.answer)
