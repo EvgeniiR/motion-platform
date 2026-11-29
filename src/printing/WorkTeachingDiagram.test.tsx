@@ -77,6 +77,15 @@ describe('print teaching diagrams for work', () => {
     edited.lesson.id = 'my-workshop'
     edited.lesson.scene.actors[0].name = 'Леонид'
     expect(render(edited,'ru')).toContain('Леонид')
+    edited.lesson.scene.initialStock = '10'
+    edited.lesson.question = {kind:'stockTarget',target:'6'}
+    expect(render(edited,'ru')).toBe('')
+    edited.lesson.question = {kind:'stockTarget',target:'12'}
+    expect(render(edited,'ru')).toBe('')
+    edited.lesson.scene.extent = '12'
+    expect(render(edited,'ru')).toBe('')
+    edited.lesson.scene.initialStock = '12'
+    expect(render(edited,'ru')).toBe('')
     const authored = source('exercise-bear-cookies')
     authored.statement!.nodes[0] = {id:'teacher-note',kind:'text',text:'Другая работа на печатной карточке. '}
     expect(render(authored,'ru')).toBe('')

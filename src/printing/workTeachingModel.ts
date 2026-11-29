@@ -1,8 +1,8 @@
 import { workRunLabel } from '../content/workComparisonText'
 import { resolveStatementQuantity, statementDirection, type StatementAtom } from '../content/statementNodes'
-import { sameScalar, type Scalar, type WorkRun } from '../domain/model'
+import { minutesPerPeriod, parameterIds, type Scalar, type WorkRun } from '../domain/model'
 import { q } from '../domain/rational'
-import { displayQuantityUnit, sceneUnits } from '../domain/units'
+import { displayQuantityUnit, resolveQuantity, sameGivenQuantity, sceneUnits } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { exact } from '../timeline/labels'
 import type { TeachingDiagramProps } from './teachingDiagramTypes'
@@ -168,35 +168,48 @@ function scheduledWork(props: TeachingDiagramProps) {
   if ((!premises.catalogId && !premises.automatic) || question.kind !== 'stockTarget' || scene.independentStocks ||
       !scene.finiteWork || ![1,2,3].includes(scene.actors.length)) return
   const units = sceneUnits(scene)
+  const initial = scene.initialStock ?? '0'
+  if (!sameGivenQuantity(question.target,scene.extent,lesson.parameters,units.quantity) ||
+      sameGivenQuantity(initial,scene.extent,lesson.parameters,units.quantity)) return
   const runs = scene.actors.flatMap(actor => {
     const [stage] = actor.stages
     if (actor.stages.length !== 1 || stage.start.kind !== 'time' || stage.graph) return []
     const rate = premises.quantity(stage.rate, units.rate, {kind:'stage',actorId:actor.id,stageId:stage.id,field:'rate'})
     if (!rate || statementDirection(lesson,stage.rate,units.rate) !== 1) return []
     const start = stage.start.minutes
-    if (typeof start === 'string' && q(start).cmp(0) === 0) return [{actor,rate,delay:''}]
+    if (typeof start === 'string' && q(start).cmp(0) === 0) return [{actor,start,rate,delay:''}]
     const delay = premises.quantity(start,units.time,{kind:'stage',actorId:actor.id,stageId:stage.id,field:'start'})
-    return delay ? [{actor,rate,delay}] : []
+    return delay ? [{actor,start,rate,delay}] : []
   })
   if (runs.length !== scene.actors.length) return
   const delays = [...new Set(runs.flatMap(run => run.delay ? [run.delay] : []))]
   if (!runs.some(run => !run.delay) || delays.length > 1) return
+  const initialRef = {kind:'scene',field:'initialStock'} as const
+  const extentRef = {kind:'scene',field:'extent'} as const
   const declaredTarget = premises.quantity(question.target,units.quantity)
-    ?? (typeof question.target === 'string' && premises.has({kind:'scene',field:'extent'})
-      ? literalInStatement(props,question.target,units.quantity,{kind:'scene',field:'extent'}) : undefined)
-    ?? (premises.automatic && sameScalar(question.target,scene.extent)
-      ? premises.quantity(scene.extent,units.quantity,{kind:'scene',field:'extent'}) : undefined)
+    ?? (premises.automatic && premises.has(extentRef) ? premises.quantity(scene.extent,units.quantity,extentRef) : undefined)
   const notes = note(tr('Цель','Target'),declaredTarget)
+  if (premises.automatic && premises.has(initialRef) && statementDirection(lesson,initial,units.quantity) === 1)
+    notes.push(...note(tr('Уже готово','Already complete'),premises.quantity(initial,units.quantity,initialRef)))
   const [delay] = delays
-  const wholeJob = sameScalar(question.target,scene.extent)
-  const targetFinish = (schedule: Phases): Phases =>
-    wholeJob ? schedule : {...schedule,finish:tr('Цель','Target')}
-  if (!delay) return targetFinish(phases(runs.length > 1 ? tr('Работают вместе','Working together') : tr('Работа над заказом','Work on the order'),
-    '',runs.map(({actor,rate}) => ({label:actor.name,after:rate})),notes))
-  return targetFinish(phases(tr('Подключение к общей работе','Joining the shared job'),
+  if (!delay) return phases(runs.length > 1 ? tr('Работают вместе','Working together') : tr('Работа над заказом','Work on the order'),
+    '',runs.map(({actor,rate}) => ({label:actor.name,after:rate})),notes)
+  // For authored schedules, the selected target can already be reached
+  // before a scheduled second phase. Keep the stated data without a misleading endpoint.
+  const available = (value:Scalar) => parameterIds(value).every(id => lesson.parameters.some(p => p.id === id && p.given))
+  const secondStart = runs.find(run => run.delay)!.start
+  if (!premises.catalogId && [initial,scene.extent,secondStart].every(available)) {
+    const start = resolveQuantity(initial,lesson.parameters,units.quantity)
+    const finish = resolveQuantity(scene.extent,lesson.parameters,units.quantity)
+    const time = resolveQuantity(secondStart,lesson.parameters,units.time).div(minutesPerPeriod(scene.period))
+    const atJoin = runs.filter(run => !run.delay).reduce((volume,{actor}) =>
+      volume.add(resolveQuantity(actor.stages[0].rate,lesson.parameters,units.rate).mul(time)),start)
+    if (atJoin.cmp(finish) >= 0) return
+  }
+  return phases(tr('Подключение к общей работе','Joining the shared job'),
     tr('Через {{0}}','After {{0}}',delay),
     runs.map(({actor,rate,delay:wait}) => ({label:actor.name,before:wait ? undefined : rate,after:rate})),
-    [...notes,tr('Второй этап, если заказ ещё не готов.','Second phase if the job is still unfinished.')],true))
+    [...notes,tr('Второй этап, если заказ ещё не готов.','Second phase if the job is still unfinished.')],true)
 }
 
 function knownTransfer(props: TeachingDiagramProps, keys: [string,string,string,string]) {
