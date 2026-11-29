@@ -156,23 +156,26 @@ function pairDiagram(props: TeachingDiagramProps, t: Translate) {
   const facts: Row[] = [['1 · ' + first.name,firstSpeed + ' · ' + t('длина ?','length ?')],
     ['2 · ' + second.name,secondSpeed + ' · ' + t('длина ','length ') + last]]
   return <Panel kind={oncoming ? 'head-on' : 'overtake'} title={title} rows={facts} t={t}>
-    <Drawing height={130} label={opening + ' → ' + time + ' → ' + closing}>
-      {[{label:opening,y:31,firstOnLeft:firstLeft},{label:closing,y:96,firstOnLeft:!firstLeft}].map(({label,y,firstOnLeft},index) =>
-        <g key={label} data-passage-phase={index === 0 ? 'entry' : 'clearance'}>
-          <text x="180" y={y-18}>{label}{index === 1 && ' · ' + time}</text>
-          <Guide at={180} top={y-12} bottom={y+26} label={index === 0 ? 'first-contact' : 'last-contact'}/>
-          {[{left:firstOnLeft,y,heading:firstDirection,unknown:true,label:'1'},
-            {left:!firstOnLeft,y:y+25,heading:secondDirection,unknown:false,label:'2'}].map(train => {
-            const left = train.left ? 109 : 180, right = train.left ? 180 : 251
-            return <g key={train.label}>
-              <path className="rail-teaching__track" d={`M60 ${train.y+4}H300`}/>
-              <Train left={left} right={right} y={train.y} heading={train.heading as Direction} unknown={train.unknown}/>
-              <text x="24" y={train.y}>{train.label}</text>
-              <Arrow from={train.heading > 0 ? 312 : 48} to={train.heading > 0 ? 337 : 35} y={train.y-4}/>
-            </g>
-          })}
-        </g>)}
-    </Drawing>
+    <div className="rail-teaching__snapshots">
+      {[{label:opening,firstOnLeft:firstLeft},{label:closing + ' · ' + time,firstOnLeft:!firstLeft}].map(({label,firstOnLeft},index) =>
+        <div className="rail-teaching__snapshot" key={label} data-passage-phase={index === 0 ? 'entry' : 'clearance'}>
+          <div className="rail-teaching__snapshot-label">{label}</div>
+          <svg className="rail-teaching__drawing" viewBox="0 0 180 57" role="img" aria-label={label}>
+            <Guide at={90} top={3} bottom={51} label={index === 0 ? 'first-contact' : 'last-contact'}/>
+            {([
+              {left:firstOnLeft,y:18,heading:firstDirection,unknown:true,label:'1'},
+              {left:!firstOnLeft,y:43,heading:secondDirection,unknown:false,label:'2'},
+            ] as const).map(train => <g key={train.label}>
+              <path className="rail-teaching__track" d={`M38 ${train.y+4}H143`}/>
+              <Train left={train.left ? 45 : 90} right={train.left ? 90 : 135} y={train.y}
+                heading={train.heading} unknown={train.unknown}/>
+              <text x="11" y={train.y}>{train.label}</text>
+              <Arrow from={train.heading > 0 ? 148 : 34} to={train.heading > 0 ? 170 : 20} y={train.y-4}/>
+            </g>)}
+          </svg>
+        </div>)}
+    </div>
+    <p className="rail-teaching__snapshot-note">{t('У каждой схемы своя точка отсчёта.','Each snapshot has its own reference point.')}</p>
   </Panel>
 }
 

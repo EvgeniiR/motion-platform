@@ -11,3 +11,35 @@
 .rail-teaching .rail-teaching__track { stroke: #777; stroke-width: .7; }
 .rail-teaching .rail-teaching__section { stroke-width: 1.7; }
 .rail-teaching .rail-teaching__body { fill: #e3e3e3; }
+
+.rail-teaching__snapshots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .45em;
+  width: min(100%, 25em);
+  margin: .25em auto 0;
+}
+.rail-teaching__snapshot {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: .2em;
+  border: 1px solid #b8b8b8;
+  text-align: center;
+}
+.rail-teaching__snapshot-label { font-size: .85em; line-height: 1.2; }
+.rail-teaching__snapshot .rail-teaching__drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rail-teaching__snapshot-note {
+  margin: .25em 0;
+  text-align: center;
+  font-size: .85em;
+}
