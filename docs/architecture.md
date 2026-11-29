@@ -179,7 +179,10 @@ equality captions use private document version 9 and public snapshot version 7.
 ## Statement, solver and measurement
 
 `src/content/catalog.ts` supplies built-in lessons. `src/content/statement.ts` generates Russian and English
-statements from current facts, stages and questions. An authored statement can keep literal
+statements from current facts, stages and questions. The condition, worked solution and
+notebook share the same notice for authored wording. The notice is unnecessary when the
+stored scene, question and linked condition match the original catalogue record. Notebook
+notes and saved class variants do not affect this match. An authored statement can keep literal
 prose and references to parameters, actors, landmarks, stages, scene settings, equalities and
 the question. `src/content/statementBindings.ts` resolves these references for the board, library
 and publication views. Typed nodes retain their IDs through edits. Removed targets show a

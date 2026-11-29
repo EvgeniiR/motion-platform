@@ -162,3 +162,31 @@ for (const wording of ['generated','linked','plain']) {
     await expect(prompt).toContainText(question)
   })
 }
+
+test('warns about an unchanged written claim when an original departure is edited', async ({page}) => {
+  const button = (name:string) => page.getByRole('button',{name,exact:true})
+  const notice = page.locator('.wb-proof-notice')
+  await page.goto('/motion/?lesson=fipi-mr2026-basic-20.3')
+  await button('Открыть урок').click()
+  await expect(page.getByTestId('statement-origin')).toHaveCount(0)
+  await button('Разобрать задачу').click()
+  await expect(page.getByTestId('solver-answer')).toContainText('75 км/ч')
+  await expect(notice).toHaveCount(0)
+  await button('Своё решение').click()
+  await button('Добавить шаг').click()
+  await page.getByRole('textbox',{name:'Шаг 1',exact:true}).fill('Мой способ решения.')
+  await expect(notice).toHaveCount(0)
+  await page.evaluate(key => {
+    const draft = JSON.parse(localStorage.getItem(key)!)
+    draft.lesson.scene.actors[1].stages[0].start = {kind:'time',minutes:'15'}
+    localStorage.setItem(key, JSON.stringify(draft))
+  }, DRAFT_STORAGE_KEY)
+  await page.goto('/motion/')
+  await expect(page.getByTestId('statement')).toContainText('одновременно')
+  await expect(page.getByTestId('statement-origin')).toBeVisible()
+  await button('Разобрать задачу').click()
+  await expect(notice).toBeVisible()
+  await button('Своё решение').click()
+  await expect(notice).toBeVisible()
+  await expect(page.getByRole('textbox',{name:'Шаг 1',exact:true})).toHaveValue('Мой способ решения.')
+})

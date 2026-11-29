@@ -1,5 +1,7 @@
 import { tr } from '../i18n/messages'
 import { displayLesson } from '../content/builtinLocale'
+import { catalog } from '../content/catalog'
+import { isOriginalBuiltinCondition } from '../library/builtinLinks'
 import { appLocale } from '../i18n/locale'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEventHandler } from 'react'
 import { isAccumulation, isCyclic, type Lesson, type Observation, type WorkRun } from '../domain/model'
@@ -92,7 +94,11 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   changeLesson: (lesson: Lesson, message?: string) => void
   changeNotes: (value:NotebookStep[]) => void; changeObservations: (value:Observation[]) => void; notify: (message:string) => void
 }) {
-  const { lesson } = doc
+  const { lesson, statement, statementOverride } = doc
+  const warnAboutAuthoredCondition = useMemo(() =>
+    (statement !== undefined || statementOverride !== undefined) &&
+    !isOriginalBuiltinCondition({lesson, statement, statementOverride}, catalog),
+  [lesson, statement, statementOverride])
   const visibleLesson = useMemo(() => displayLesson(lesson), [lesson])
   const [transportLayout, setTransportLayout] = useState<'phone'|'shortDesktop'|'regular'>('regular')
   useLayoutEffect(() => {
@@ -457,7 +463,6 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     changeNotes([...doc.notes, { id: crypto.randomUUID(), ...anchor, text, ...(!selectedCase && {observation}) }])
     notify(tr('Наблюдение записано в решение', 'Observation added to your solution'))
   }
-  const custom = doc.statementOverride !== undefined || ('statement' in doc && doc.statement !== undefined)
   const entry = lesson.question.kind === 'custom' ? <div className="cp-entry-actions">
     <button type="button" className="wb-primary" onClick={() => openOwnWork()}><Icon name="notes"/>{tr('Открыть своё решение', 'Open my solution')}</button>
     {doc.notes.length > 0 && <>
@@ -551,7 +556,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         inspector.current?.scrollIntoView({block:'start'})
       }}><Icon name={pane}/>{pane === 'statement' ? tr('Перейти к условию', 'Go to the problem') : pane === 'graph' ? tr('Перейти к графику', 'Go to graph') : pane === 'table' ? tr('Перейти к таблице', 'Go to table') : tr('Перейти к своему решению', 'Go to my solution')}</button></div>}</div>}
     {reading && <ClassroomProof hidden={expanded} reading={reading} read={automatic.read} headingRef={analysisHeading} duration={lesson.scene.duration}
-      custom={custom} selectedCase={selectedCase?.evidence} canShowCase={value => caseOptions.some(option => option.evidence === value)} onShowCase={evidence => showCase(evidence,true)}
+      custom={warnAboutAuthoredCondition} selectedCase={selectedCase?.evidence} canShowCase={value => caseOptions.some(option => option.evidence === value)} onShowCase={evidence => showCase(evidence,true)}
       closeLabel={proofEntry.current === 'notes' ? tr('Вернуться к своему решению', 'Back to my solution') : tr('Вернуться к условию', 'Back to the problem')}
       onClose={() => leaveProof()} onNotes={() => leaveProof(true)} onSeekMoment={canSeekProof || run ? moment => {
         projectSceneFromProof()
@@ -617,7 +622,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       </div>
       {pane === 'statement' && !reading && <>
         <div className="wb-analysis-entry">{entry}</div>
-        <Statement doc={doc} edit={editStatement} variants={openVariants} graphProjected={graphBesideStatement} projectGraph={hasGraph && !selectedCase ? projectGraph : undefined}/>
+        <Statement doc={doc} warnAboutAuthoredCondition={warnAboutAuthoredCondition} edit={editStatement} variants={openVariants} graphProjected={graphBesideStatement} projectGraph={hasGraph && !selectedCase ? projectGraph : undefined}/>
       </>}
       {toolOnly && <>{caseControls}{runSwitch}</>}
       {(pane === 'graph' || pane === 'table') && <div className="wb-view">
@@ -645,7 +650,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         {pane === 'notes' && <CustomQuestionPrompt doc={doc}/>}
         <Notebook presentation={notePresentation} onPresentationChange={setNotePresentation} lesson={run ? {...lesson,scene:{...lesson.scene,duration:simulation.duration.toString()}} : lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seekBookmark} openObservation={openObservation} run={run}
         events={selectedCase || run ? undefined : notebookEvents} automatic={automatic} openProof={() => openAnalysis('notes')} reading={!!reading}
-        loadComparison={graph => selectedCase ? undefined : comparePrediction(graph, lesson, proof)} custom={custom}/></div>
+        loadComparison={graph => selectedCase ? undefined : comparePrediction(graph, lesson, proof)} custom={warnAboutAuthoredCondition}/></div>
     </section>
     {graphEditor && <GraphStageEditor lesson={lesson} initial={graphEditor} close={() => setGraphEditor(undefined)}
       apply={next => {changeLesson(next,tr('График движения сохранён', 'Motion graph saved')); setGraphEditor(undefined)}}

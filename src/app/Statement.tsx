@@ -23,7 +23,8 @@ export function CustomQuestionPrompt({doc:source}: {doc:LessonDocument}) {
   </section>
 }
 
-export function Statement({doc:source, edit, variants, projectGraph, graphProjected}: {
+export function Statement({doc:source, edit, variants, projectGraph, graphProjected, warnAboutAuthoredCondition}: {
+  warnAboutAuthoredCondition: boolean
   graphProjected?: boolean
   projectGraph?: (source:HTMLButtonElement) => void
   doc: LessonDocument; edit: () => void; variants?: MouseEventHandler<HTMLButtonElement>
@@ -51,7 +52,7 @@ export function Statement({doc:source, edit, variants, projectGraph, graphProjec
         <button type="button" className="wb-icon" aria-label={tr('Редактировать условие', 'Edit statement')} onClick={edit}><Icon name="edit"/></button>
       </div>
     </div>
-    {authored && <div className="sa-origin" data-testid="statement-origin"><strong>{tr('Авторское условие', 'Written statement')}</strong>
+    {warnAboutAuthoredCondition && <div className="sa-origin" data-testid="statement-origin"><strong>{tr('Авторское условие', 'Written statement')}</strong>
       <p>{result.mode === 'linked' ? tr('Связанные величины обновляются из настроек сцены. Сверьте остальной текст с указанными там данными.', 'Linked values update with the scene settings. Check the surrounding text against those settings.') :
         tr('Сверьте текст с данными и вопросом из настроек сцены.', 'Check the written statement against the givens and question in the scene settings.')}</p>
       {result.missing > 0 && <button type="button" className="wb-text" onClick={edit}>{tr('Исправить связи ({{0}})', 'Fix links ({{0}})', result.missing)}</button>}

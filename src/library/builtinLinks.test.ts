@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { lessonLinkUrl, withoutLessonLink } from '../app/lessonLinks'
 import { catalog } from '../content/catalog'
+import { builtinDocument } from '../content/taskbookMetadata'
+import { resolveStatement } from '../content/statementBindings'
 import { parseTaskLink } from '../taskbook/links'
-import { isOriginalBuiltin, parseBuiltinLink } from './builtinLinks'
+import { isOriginalBuiltin, isOriginalBuiltinCondition, parseBuiltinLink } from './builtinLinks'
 
 const origin = 'https://mathplatform.test'
 const builtIn = catalog[0]
@@ -49,4 +51,23 @@ it('distinguishes a pristine old catalog document from teacher changes', () => {
   expect(isOriginalBuiltin({...previous, statementOverride:''}, catalog)).toBe(false)
   expect(isOriginalBuiltin({...previous, notes:[{id:'first', text:'My solution'}]}, catalog)).toBe(false)
   expect(isOriginalBuiltin({...previous, lesson:{...builtIn, title:'My lesson'}}, catalog)).toBe(false)
+})
+
+it('checks the whole catalogue condition and scene independently of notebook edits', () => {
+  const lesson = catalog.find(item => item.id === 'fipi-mr2026-basic-20.3')!
+  const original = builtinDocument(lesson)
+  const withNotes = {...original, notes:[{id:'first',text:'My solution'}]}
+  expect(isOriginalBuiltinCondition(withNotes, catalog)).toBe(true)
+  expect(isOriginalBuiltin(withNotes, catalog)).toBe(false)
+
+  const edited = structuredClone(withNotes)
+  edited.lesson.scene.actors[1].stages[0].start = {kind:'time',minutes:'15'}
+  expect(resolveStatement(edited).text).toContain('одновременно')
+  expect(isOriginalBuiltinCondition(edited, catalog)).toBe(false)
+
+  const rewritten = structuredClone(original)
+  rewritten.statement!.nodes.unshift({id:'my-opening',kind:'text',text:'Мой  текст.'})
+  expect(isOriginalBuiltinCondition(rewritten, catalog)).toBe(false)
+  expect(isOriginalBuiltinCondition({...original, statementOverride:''}, catalog)).toBe(false)
+  expect(isOriginalBuiltinCondition({...original, lesson:{...lesson,id:'copy-1-2-3-4'}}, catalog)).toBe(false)
 })
