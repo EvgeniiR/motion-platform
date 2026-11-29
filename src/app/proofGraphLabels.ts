@@ -13,7 +13,7 @@ export function proofGraphLabels(rows: ProofRow[], x: (time: string) => number, 
   const occupiedTicks: Rect[] = []
   const occupiedValues: Rect[] = []
   const values: {minutes: string; value: string; label: string; x: number; y: number}[] = []
-  const priority = {answer:0, pursuit:1, bound:2, stage:3, start:4}
+  const priority = {answer:0, meeting:1, pursuit:1, bound:2, after:2, stage:3, start:4}
   const ordered = [...rows].sort((a,b) => priority[a.reason] - priority[b.reason])
   for (const row of ordered) {
     const cx = x(row.minutes)
