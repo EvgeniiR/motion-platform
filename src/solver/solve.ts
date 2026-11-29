@@ -9,7 +9,7 @@ import { solveWorkComparison } from './workComparison';
 import { graphSpeedAnswer, localGraphAnswer } from './graphProof';
 import { statedMeasurementEnds } from './eventChecks';
 import { assignments, checkedInstance } from './instances';
-import { answer, parameterAnswer } from './answers';
+import { answer, finiteStockTargetAnswer, parameterAnswer } from './answers';
 import { Contradiction, format, type CaseBinding, type Problem, project, type Solution, type Step, unitName, Unproved } from './facts';
 import { scaledRouteAverage } from './scaledRouteAverage';
 import { symbolFor } from './notation';
@@ -30,7 +30,7 @@ function prove(problem: Problem): Solution {
     return answer(problem, premises(problem));
   } catch (error) {
     if (error instanceof Unproved) {
-      const direct = scaledRouteAverage(problem) ?? localGraphAnswer(problem);
+      const direct = finiteStockTargetAnswer(problem) ?? scaledRouteAverage(problem) ?? localGraphAnswer(problem);
       if (direct) return direct;
     }
     throw error;
