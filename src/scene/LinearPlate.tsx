@@ -7,7 +7,8 @@ import { pausedReading } from '../timeline/readings';
 import { memo, useId, useMemo } from 'react';
 import { vesselStyle, type Actor, type Environment, type Lesson } from '../domain/model';
 import type { Rational } from '../domain/rational';
-import { velocityThroughWater, type Frame, type Simulation } from '../domain/simulation';
+import { waterMotion } from './waterMotion';
+import type { Frame, Simulation } from '../domain/simulation';
 import { LandmarkHandle, type LandmarkControls } from './LandmarkHandle';
 import { landmarkSource } from './landmarkEditing';
 import { Figure, LandmarkFigure, TrainBody } from './Figures';
@@ -95,15 +96,14 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
   const vessel = vesselStyle(actor);
   const hasLength = length !== undefined;
   const span = length ?? 0;
-  const afloat = state.waterMotion === 'afloat';
-  const throughWater = current && velocityThroughWater(state, current);
-  const heading = state.waterMotion ? (afloat ? throughWater?.cmp(0) : 0) : state.rate.cmp(0);
+  const motion = state.waterMotion && current ? waterMotion(state, current) : undefined;
+  const heading = motion?.course ?? state.rate.cmp(0);
   const tieSide = at < width / 2 ? 1 : -1;
   const limit = Math.max(1,Math.min(width < 400 ? 24 : 32, Math.floor((width-24)/(7.6*labelScale))));
   const name = actor.name.length > limit ? actor.name.slice(0,limit-1)+'…' : actor.name;
-  const labelWidth = Math.min(width-12, (name.length*7.6+14)*labelScale);
+  const labelWidth = Math.min(width-12, (Math.max(name.length, motion?.caption.length ?? 0)*7.6+14)*labelScale);
   const hullGap = state.waterMotion === 'moored' ? 55 : 38;
-  const labelGap = !schematic && vessel ? hullGap : 29;
+  const labelGap = !schematic && (vessel || state.waterMotion) ? hullGap : 29;
   const hitRadius = vessel && !schematic ? 36 : 24;
   const endGap = hasLength && actor.glyph === 'train' ? 6 : undefined;
   const labelX = travellerLabelLeft(at, span, labelGap, labelWidth, width, guides, endGap) - at;
@@ -123,11 +123,21 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
         <path d={`M${-span} -4v9M0 -4v9`} stroke="currentColor" strokeWidth={schematic ? 3 : 2}/>
       </> : schematic ? <g fill="currentColor" stroke="var(--plate-paper, #fff9e8)" strokeWidth="1.5"><ActorMark radius={7*labelScale} index={index}/></g> : <>
         <ellipse cy="1" rx="23" ry="2.3" fill="#53634e" opacity=".18"/>
-        <g transform={`scale(${heading === -1 ? -.87 : .87} .87)`}><Figure glyph={actor.glyph} vessel={vessel} touring={index%2===0} wake={afloat && !!heading}/></g>
+        <g transform={`scale(${heading === -1 ? -.87 : .87} .87)`}><Figure glyph={actor.glyph} vessel={vessel} touring={index%2===0} wake={state.waterMotion === 'afloat' && !!heading}/></g>
       </>}
-      <g className="mp-plate-traveller-label" transform={`translate(${labelX} ${-20*labelScale})`}>
-        <rect width={labelWidth} height={20*labelScale} rx="4" fill="var(--plate-card, #f9f7e9)" fillOpacity="var(--plate-label-opacity, .93)" stroke="var(--plate-axis, #aeb9a8)" strokeWidth=".8"/>
+      {motion && motion.shore !== 0 && <g data-shore-direction={motion.shore}
+        transform={`translate(0 ${schematic ? 12*labelScale : 8}) scale(${motion.shore} 1)`}
+        fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
+        <title>Движение относительно берега</title>
+        <path d="M-11 0h22m-5-4 5 4-5 4" stroke="var(--plate-paper, #fffaf0)" strokeWidth="5.2"/>
+        <path d="M-11 0h22m-5-4 5 4-5 4" stroke="currentColor" strokeWidth="2.6"/>
+      </g>}
+      <g className="mp-plate-traveller-label" transform={`translate(${labelX} ${(motion ? -31 : -20)*labelScale})`}>
+        <rect width={labelWidth} height={(motion ? 33 : 20)*labelScale} rx="4" fill="var(--plate-card, #f9f7e9)" fillOpacity="var(--plate-label-opacity, .93)" stroke="var(--plate-axis, #aeb9a8)" strokeWidth=".8"/>
         <text x={7*labelScale} y={14*labelScale}>{name}</text>
+        {motion && <text data-water-motion={state.waterMotion} x={7*labelScale} y={27*labelScale}
+          style={{fontSize:10.5*labelScale, fontWeight:650}}>{motion.caption}</text>}
+        {motion && <title>Курс относительно воды, ход относительно берега</title>}
       </g>
       <rect x={hasLength ? -span-10 : -hitRadius*labelScale} y={-40*labelScale} width={hasLength ? span+20 : 2*hitRadius*labelScale} height={48*labelScale} fill="transparent"/>
     </g>
@@ -166,8 +176,9 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     }),width);
     const rows = marks.reduce((n,m) => Math.max(n,m.row+1),0);
     const rowHeight = (editing ? 50 : 24)*labelScale;
-    const markTop = schematic ? (editing ? 15 : 7) : 81;
-    const horizon = (schematic ? (editing ? 62 : 54) : 143) + Math.max(0, rows-1)*rowHeight + (markHeight-21);
+    const currentHeader = schematic && lesson.scene.environment === 'river' ? 29*labelScale : 0;
+    const markTop = (schematic ? (editing ? 15 : 7) : 81) + currentHeader;
+    const horizon = currentHeader + (schematic ? (editing ? 62 : 54) : 143) + Math.max(0, rows-1)*rowHeight + (markHeight-21);
     // A helmet and both wheels must remain separate even at a shared coordinate.
     const laneSpacing = !schematic && lesson.scene.actors.some(actor => actor.glyph === 'cyclist') ? 62 : 43;
     const shoreClearance = !schematic && lesson.scene.actors.some(vesselStyle) ? 44 : 24;
@@ -175,8 +186,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const start = marks.find(m => m.role==='bridgeStart');
     const end = marks.find(m => m.role==='bridgeEnd');
     const bridge = start && end ? [start.x,end.x] as const : undefined;
-    const currentBand = lesson.scene.environment === 'river' ? 24 * labelScale : 0;
-    const floor = (lanes.at(-1) ?? horizon+20)+(bridge && !schematic ? 39 : 14)+currentBand;
+    const floor = (lanes.at(-1) ?? horizon+20)+(bridge && !schematic ? 39 : (lesson.scene.environment === 'river' || lesson.scene.environment === 'lake') ? 17*labelScale : 14);
     const axis = floor + 9;
     const span = right.sub(left);
     const actors = lesson.scene.actors.map(actor => ({
@@ -234,9 +244,10 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       </g>;
     })}
     {lesson.scene.environment === 'river' && current && <g className="mp-plate-mark" data-current={current.toString()}
-      transform={`translate(${width-10} ${floor-9*labelScale}) scale(${labelScale})`}>
-      <rect x="-112" y="-15" width="112" height="21" rx="10" fill="var(--plate-card, #e2efe4)" stroke="var(--plate-axis, #7d9b8d)"/>
-      <text x="-55" textAnchor="middle" style={{fontSize:12}}>{current.cmp(0) > 0 ? 'Течение →' : current.cmp(0) < 0 ? '← Течение' : 'Без течения'}</text>
+      transform={`translate(8 5) scale(${labelScale})`}>
+      <rect width="119" height="23" rx="5" fill="var(--plate-card, #eef6f2)" stroke="var(--plate-axis, #7a958f)"/>
+      <path d="M7 10q3-3 6 0t6 0m-12 5q3-3 6 0t6 0" fill="none" stroke="var(--plate-waterline, #427e84)" strokeWidth="1.7"/>
+      <text x="69" y="16" textAnchor="middle" style={{fontSize:12}}>{current.cmp(0) > 0 ? 'Течение →' : current.cmp(0) < 0 ? '← Течение' : 'Без течения'}</text>
     </g>}
     {actors.map(({actor,length},i) => {
       const state = frame.actors[i];

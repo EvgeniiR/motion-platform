@@ -268,3 +268,19 @@
   line-height:1.25;
   font-variant-numeric:tabular-nums;
 }
+
+.mp-work-caption {
+  display:grid;
+  justify-items:center;
+  color:var(--plate-label, #263e35);
+  font-size:calc(12px * var(--display-label-scale));
+  font-weight:560;
+  line-height:1.3;
+  text-align:center;
+}
+.mp-work-caption > * {
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}

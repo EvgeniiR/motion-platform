@@ -31,6 +31,8 @@ test('boat and raft compare both frames before departure, in motion and at a sha
   const boat = scene.locator('[data-actor-id="boat"]')
   const raft = scene.locator('[data-actor-id="raft"]')
   await expect(boat).toContainText('До старта')
+  await expect(scene.locator('[data-scene-actor="boat"] [data-shore-direction]')).toHaveCount(0)
+  await expect(scene.locator('[data-scene-actor="raft"] [data-shore-direction]')).toHaveAttribute('data-shore-direction','1')
   await expect(boat.locator('.mp-water-cell strong')).toHaveText(['—','+3','0'])
   await expect(raft).toContainText('Дрейфует')
   await expect(raft.locator('.mp-water-cell strong')).toHaveText(['0','+3','+3'])
@@ -50,6 +52,7 @@ test('adverse current, mooring and reversal keep the hull and velocities in the 
     {id:'tied',start:{kind:'time',minutes:'0'},rate:'0',docked:true},
     {id:'push',start:{kind:'time',minutes:'2'},rate:'5'},
     {id:'turn',start:{kind:'time',minutes:'3'},rate:'-2'},
+    {id:'hold',start:{kind:'time',minutes:'4'},rate:'7'},
   ]
   await open(page, source)
   await page.getByRole('button',{name:'Скорости',exact:true}).click()
@@ -60,13 +63,19 @@ test('adverse current, mooring and reversal keep the hull and velocities in the 
   await expect(boat).toContainText('У причала')
   await expect(boat.locator('.mp-water-cell strong')).toHaveText(['+7','−7','0'])
   await expect(hull.locator('[data-mooring]')).toBeVisible()
+  await expect(hull.locator('[data-shore-direction]')).toHaveCount(0)
   await seek(page,'2')
   await expect(hull.locator('[data-mooring]')).toHaveCount(0)
   await expect(boat.locator('.mp-water-cell strong')).toHaveText(['+5','−7','−2'])
   await expect(hull.locator('g[transform="scale(0.87 .87)"]')).toBeVisible()
+  await expect(hull.locator('[data-shore-direction]')).toHaveAttribute('data-shore-direction','-1')
+  await expect(hull.locator('[data-water-motion]')).toHaveText('Курс → · ход ←')
   await seek(page,'3')
   await expect(boat.locator('.mp-water-cell strong')).toHaveText(['−2','−7','−9'])
   await expect(hull.locator('g[transform="scale(-0.87 .87)"]')).toBeVisible()
+  await seek(page,'4')
+  await expect(hull.locator('[data-water-motion]')).toHaveText('Курс → · на месте')
+  await expect(hull.locator('[data-shore-direction]')).toHaveCount(0)
 })
 
 test('the tank spills exactly at capacity, spills again during reverse playback and has no dry discharge', async ({page}) => {
@@ -94,6 +103,7 @@ test('the tank spills exactly at capacity, spills again during reverse playback 
   await expect(balance).toHaveText('Изменение объёма 0 л/минБак пуст')
   await expect(scene.locator('[data-actor-id="outlet"]')).toContainText('кран открыт')
   await expect(scene.locator('[data-flow-direction]')).toHaveCount(0)
+  await expect(scene.locator('[data-tank-water], .mp-waterline')).toHaveCount(0)
 })
 
 test('a hidden current needs an explicit trial or a scene proved from observations', async ({page}) => {
