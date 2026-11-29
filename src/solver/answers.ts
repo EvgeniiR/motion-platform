@@ -78,9 +78,40 @@ export function stockAt(problem: Problem, proof: Premises, time: Rational): Line
   }
   return amount;
 }
+/** A finite order can answer from its bounds or initial state alone. */
+export function finiteStockTargetAnswer(problem: Problem): Solution | undefined {
+  const {scene, question} = problem;
+  if (!scene.finiteWork || question.kind !== 'stockTarget') return;
+  const read = reader(problem);
+  const unit = sceneUnits(scene).quantity;
+  const extent = read(scene.extent, unit).exact();
+  const target = read(question.target, unit).exact();
+  if (target.cmp(0) < 0 || target.cmp(extent) > 0) {
+    return {status:'unreachable', answer:tr('Заданное количество выходит за пределы заказа.', 'The target amount is outside the order size.'), steps:[{
+      title:tr('Границы заказа', 'Order limits'),
+      body:tr('Выполненное количество лежит между 0 и {{0}} {{1}}. Цель {{2}} {{3}} за этими пределами.',
+        'The amount completed lies between 0 and {{0}} {{1}}. The target of {{2}} {{3}} lies outside those bounds.',
+        format(extent), unitName(unit, extent), format(target), unitName(unit, target)),
+    }]};
+  }
+  const initial = read(scene.initialStock ?? '0', unit).exact();
+  if (initial.cmp(target) !== 0) return;
+  const answerUnit = unitName(question.answerUnit ?? 'min');
+  const amount = format(initial) + ' ' + unitName(unit, initial);
+  const caption = initial.cmp(extent) === 0 ? tr('Заказ готов', 'Order complete')
+    : tr('Выполнено {{0}}', 'Work completed: {{0}}', amount);
+  return {status:'solved', answerKey:'0', answer:tr('0 {{0}} от начала', '0 {{0}} from the start', answerUnit), steps:[{
+    title:tr('Проверяем начальное количество', 'Check the starting amount'),
+    body:tr('К началу уже выполнено {{0}}. Цель достигнута при t = 0.', 'At the start, {{0}} is already complete. The target is reached at t = 0.', amount),
+    moment:{minutes:'0',caption},
+  }]};
+}
+
 function stock(problem: Problem, proof: Premises, question: Extract<Question, { kind: 'stockTarget' }>): Solution {
   const { scene } = problem;
   if (!isAccumulation(scene.environment)) throw new Unproved(tr('Вопрос об объёме или работе требует сцены накопления.', 'A question about volume or work requires an accumulation scene.'));
+  const direct = finiteStockTargetAnswer(problem);
+  if (direct) return direct;
   const read = reader(problem);
   let amount = read(scene.initialStock ?? '0', sceneUnits(scene).quantity).exact();
   const target = read(question.target, sceneUnits(scene).quantity).exact();
@@ -112,8 +143,6 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     return { status: 'unreachable', answer: tr('Бак не может содержать {{0}} {{1}}.', 'The tank cannot hold {{0}} {{1}}.', format(target), unitName(scene.unit, target)), steps: [
       { title: tr('Границы объёма', 'Volume limits'), body: tr('Объём воды в баке лежит между 0 и {{0}} {{1}}.', 'The tank can hold between 0 and {{0}} {{1}} of water.', format(proof.extent), unitName(scene.unit, proof.extent)) },
     ] };
-  if (scene.finiteWork && (target.cmp(0) < 0 || target.cmp(proof.extent) > 0))
-    return {status:'unreachable', answer:tr('Заданное количество выходит за пределы заказа.', 'The target amount is outside the order size.'), steps};
   let previous:Interval | undefined;
   for (const interval of proof.intervals) {
     const remaining = target.sub(amount);

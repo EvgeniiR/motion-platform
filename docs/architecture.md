@@ -90,10 +90,11 @@ same anchored events. At a known contact a stated landmark gives the observed ac
 coordinate. A stated path at that event remains a path of its named actor. Measurements
 without a clock anchor keep their event wording. Named route marks set the coordinate
 graph's scale without asserting an arrival time or drawing a trajectory. In the stated
-view a linear scene keeps the full solved geometry in its viewport, including both train
-ends, while coordinate ticks use regular grid multiples. A tank with inferred capacity
-also labels regular volume levels. Actor extrema and inferred capacities do not supply
-extra numerical tick labels.
+view a linear scene uses regular coordinate ticks for disclosed geometry. When a train's
+length is unstated, a schematic marker follows its leading end and the coordinate ruler is
+hidden. Given lengths, directions and landmarks remain available. Calculated readings
+restore the ruler and both projected endpoints. A tank with inferred capacity labels
+regular volume levels.
 
 `src/scene/calculatedReadings.ts` identifies route coordinates computed from motion or concealed
 answers and route speeds computed from separate givens. The opening scene and coordinate graph omit
