@@ -237,7 +237,9 @@ function meetingDuration(props: Props): ReactElement | null {
       <div className="road-journey-arrow" data-direction="left"/>
       <span className="road-journey-meet-label">{text(language,['Встреча','Meeting'])}</span>
     </div>
-    <p>{text(language,['На весь путь мотоциклист тратит на','For the full route, the motorcyclist takes'])} {gap} {text(language,['меньше','less'])}</p>
+    <DataTable columns={[text(language,['Участник','Traveller']),text(language,['Время на всю дорогу','Time for the full route'])]}
+      rows={[[left,'T₁'],[right,'T₂']]}/>
+    <p>{text(language,['Разность полных времён','Difference in full-route times'])} · <strong>T₂ − T₁ = {gap}</strong></p>
   </Panel>
 }
 

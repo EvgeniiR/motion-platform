@@ -71,6 +71,24 @@ describe('printed road journey diagrams', () => {
     expect(html).toContain('<tr><th scope="row">Остановка</th><td>—</td><td>10 мин</td></tr>')
   })
 
+  it('maps the meeting duration and the two unknown full-road times to their travellers', () => {
+    for (const language of ['ru','en'] as const) {
+      setAppLocale(language)
+      const doc = source('exercise-cycle-duration')
+      const html = figure(doc.lesson,language,resolveStatement(doc).text)
+      const [motor,cycle,minutes,hours,heading] = language === 'ru'
+        ? ['Мотоциклист','Велосипедист','мин','ч','Время на всю дорогу']
+        : ['Motorcyclist','Cyclist','min','h','Time for the full route']
+      expect(html).toContain(`${motor} · 48 ${minutes}`)
+      expect(html).toContain(`${cycle} · 48 ${minutes}`)
+      expect(html).toContain(`<th scope="col">${heading}</th>`)
+      expect(html).toContain(`<th scope="row">${motor}</th><td>T₁</td>`)
+      expect(html).toContain(`<th scope="row">${cycle}</th><td>T₂</td>`)
+      expect(html).toContain(`T₂ − T₁ = 3 ${hours}`)
+      expect(html).not.toContain(`>4 ${hours}<`)
+    }
+  })
+
   it('keeps the scheduled and actual lanes on one arrival and localizes a checked detached variant', async () => {
     setAppLocale('en')
     const doc = source('ege-road-recover-delay-01')
