@@ -590,7 +590,13 @@ test('a production account keeps the private set while both kinds of public copy
     expect((await (await savedResponse).json()).document.classVariants).toEqual(set)
     await button(remote, 'Открыть в редакторе на этом устройстве').click()
     await expect(reader.getByRole('heading', { name: title, exact: true })).toBeVisible()
-    expect((await draft(reader)).classVariants).toEqual(set)
+    const accountCopies = await reader.evaluate(({uid, key}) => {
+      const prefix = 'mathplatform.motion.account-device.' + uid + '.'
+      return Object.keys(localStorage).filter(name => name.startsWith(prefix) && name.endsWith('.' + key))
+        .map(name => JSON.parse(localStorage.getItem(name)!) as LessonDocument)
+    }, {uid:teacher.uid, key:DRAFT_STORAGE_KEY})
+    expect(accountCopies.map(copy => copy.classVariants)).toEqual([set])
+    expect(await reader.evaluate(key => localStorage.getItem(key), DRAFT_STORAGE_KEY)).toBeNull()
     await variants(reader, 4)
 
     await button(library, 'Мои публикации').click()
