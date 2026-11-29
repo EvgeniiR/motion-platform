@@ -43,14 +43,14 @@ function frameStore(simulation: Simulation) {
 }
 type Store = ReturnType<typeof frameStore>
 
-const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, onSelectActor, landmarkEdit, relative, proofMoment, speedExercise}: {
+const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schematic, onSelectActor, landmarkEdit, relative, departures, proofMoment, speedExercise}: {
   lesson: Lesson; simulation: Simulation; store: Store; schematic: boolean; onSelectActor: (id: string) => void
   speedExercise?: ReturnType<typeof graphSpeedMask>
-  relative: boolean; proofMoment?: ProofMoment; landmarkEdit?: ComponentProps<typeof SceneView>['landmarkEdit']
+  relative: boolean; departures?: ComponentProps<typeof SceneView>['departures']; proofMoment?: ProofMoment; landmarkEdit?: ComponentProps<typeof SceneView>['landmarkEdit']
 }) {
   const frame = useSyncExternalStore(store.subscribe,store.get,store.get)
   const hiddenRateActor = speedExercise?.(frame.time)
-  return <SceneView hiddenRateActor={hiddenRateActor} lesson={lesson} simulation={simulation} frame={frame} playing={frame.playing} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
+  return <SceneView departures={departures} hiddenRateActor={hiddenRateActor} lesson={lesson} simulation={simulation} frame={frame} playing={frame.playing} schematic={schematic} relative={relative} proofMoment={proofMoment} onSelectActor={onSelectActor} landmarkEdit={landmarkEdit}/>
 })
 
 function LinkedView({store,...props}: Omit<ViewsProps, 'frame'> & {store: Store}) {
@@ -260,7 +260,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const picture = <Fragment key="picture">
     {shown && <>
       {trial && <IllustrationNotice lesson={lesson} simulation={simulation}/>}
-      <SceneFrame speedExercise={speedExercise} relative={relative} proofMoment={canSeekProof ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}
+      <SceneFrame departures={display.departures} speedExercise={speedExercise} relative={relative} proofMoment={canSeekProof ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={schematic} onSelectActor={editActor}
         landmarkEdit={editing ? {authoredLesson: lesson, apply: changeLesson, close: closeLandmarks} : undefined}/>
       {!relative && simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
         <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?

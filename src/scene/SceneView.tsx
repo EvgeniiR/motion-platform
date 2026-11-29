@@ -6,6 +6,7 @@ import { isAccumulation, isCyclic, type Environment, type Lesson } from '../doma
 import type { Frame, Simulation } from '../domain/simulation';
 import { displayUnit, sceneUnits } from '../domain/units';
 import { RoundReadings } from './RoundReadings';
+import type { RingDeparture } from './projection';
 import { CyclicPlate } from './CyclicPlate';
 import { LandmarkEditor, type EditLandmarks } from './LandmarkEditor';
 import { LinearPlate } from './LinearPlate';
@@ -27,6 +28,7 @@ interface SceneViewProps {
   schematic: boolean;
   landmarkEdit?: EditLandmarks;
   relative?: boolean;
+  departures?: RingDeparture[];
   hiddenRateActor?: string;
   onSelectActor?: (id: string) => void;
   proofMoment?: ProofMoment;
@@ -79,7 +81,7 @@ export default function SceneView(props: SceneViewProps) {
     {cue && <div className="mp-proof-cue" role="status" data-proof-time={cue.minutes}>{cue.caption} · {exact(frame.time)} мин</div>}
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
-      <Plate {...props} proofMoment={cue} width={width} unit={unit}/>}
+      <Plate {...props} proofMoment={cue} width={width} unit={unit} rateUnit={rateUnit}/>}
     {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current ? <WaterSpeeds key={lesson.id} hiddenRateActor={props.hiddenRateActor} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
     {frame.tankFlow && <TankBalance flow={frame.tankFlow} unit={rateUnit}/>}
   </div>;

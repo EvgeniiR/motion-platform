@@ -255,12 +255,18 @@ current cursor and notebook remain in place.
 
 Circular scenes use one centered track or dial and a shared table below it. A wide
 ring viewport places labels in the available side margins, with leaders ending at
-the fixed marks and the current riders. Narrow or densely marked rings pack their
+the fixed marks and the current riders, with signed speeds next to their names. Narrow or densely marked rings pack their
 landmark labels above and below the track. Ground
-coordinates on the track wrap at the circumference. Complete laps use distance traveled.
+coordinates wrap on one circular centerline. Actor glyphs occupy equal-width visual
+lanes with radial ties to their actual positions. Exact coincidences share a single
+target on that centerline. When all participants meet after departure, the infield
+shows their common coordinate. Asphalt and kerbs distinguish a motor circuit from an athletics
+track. Complete laps use distance traveled.
 The ring marks the positive coordinate direction with a plus sign. Each moving participant
 has a curved arrow in its lane, drawn from the sign of its velocity in the displayed frame.
 An exact stop clears that arrow. The co-moving view identifies its own origin and omits ground landmarks and lap counts.
+At time zero it can identify a rider's departure mark from the authored givens.
+This opening label expires as soon as the time cursor moves.
 Sampled coordinates display short exact values and small fractions directly. Longer samples
 use a decimal approximation with an expandable exact value for touch and keyboard users.
 The table reads the supplied frame. Formatting does not change simulation or proof inputs.

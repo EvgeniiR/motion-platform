@@ -38,3 +38,48 @@ test('largest tablet view keeps the starting riders, plaque and readings visible
     })).toBe(true)
   }
 })
+
+test('at a relative encounter both lane glyphs point to the same measured track position', async ({page}) => {
+  await page.setViewportSize({width:1366, height:768})
+  await page.goto('/motion/?lesson=track-lap')
+  await page.getByRole('dialog').getByRole('button', {name:'Открыть урок', exact:true}).click()
+  const plate = page.getByTestId('scene-plate')
+  await expect(plate.locator('[data-ring-surface]')).toHaveAttribute('data-ring-surface','asphalt')
+  await expect(plate.locator('[data-local-label="first"]')).toContainText('0 км/ч')
+  await expect(plate.locator('[data-local-label="second"]')).toContainText('+21 км/ч')
+  for (const [id, actor, name] of [['a','first','А · 0 км'], ['b','second','Б · 7 км']]) {
+    const mark = plate.locator('[data-ring-mark="departure-'+id+'"]')
+    await expect(mark).toContainText(name)
+    const gap = await mark.evaluate((node, actor) => {
+      const actorPin = document.querySelector<SVGGElement>('[data-scene-actor="'+actor+'"] [data-ring-position]')!
+      const path = node.querySelector('path')!
+      const a = new DOMPoint().matrixTransform(actorPin.getScreenCTM()!)
+      const b = path.getPointAtLength(0).matrixTransform(path.getScreenCTM()!)
+      return Math.hypot(a.x-b.x, a.y-b.y)
+    }, actor)
+    expect(gap).toBeLessThan(.1)
+  }
+  const transport = page.getByRole('region',{name:'Управление временем'})
+  await transport.getByRole('button',{name:'Настройки времени'}).click()
+  const seek = async (time: string) => {
+    await transport.getByRole('textbox',{name:'Точное время, мин'}).fill(time)
+    await transport.getByRole('button',{name:'Перейти',exact:true}).click()
+  }
+  await seek('19,99')
+  await expect(plate.locator('[data-ring-mark^="departure-"]')).toHaveCount(0)
+  await expect(plate.locator('[data-ring-meeting]')).toHaveCount(0)
+  await seek('20')
+  await expect(plate.locator('[data-ring-meeting="0"]')).toHaveCount(1)
+  await expect(plate.locator('.mp-track-length')).toHaveText('0 км')
+  for (const mode of ['Иллюстрация','Схема']) {
+    await page.getByRole('button', {name:mode, exact:true}).click()
+    const pinDistance = await plate.evaluate(svg => {
+      const centers = [...svg.querySelectorAll<SVGGElement>('[data-ring-position], [data-ring-meeting]')]
+        .map(el => new DOMPoint().matrixTransform(el.getScreenCTM()!))
+      return centers.map(p => Math.hypot(p.x-centers[0].x,p.y-centers[0].y))
+    })
+    expect(pinDistance).toHaveLength(3)
+    for (const distance of pinDistance) expect(distance).toBeLessThan(.1)
+    await expect(plate.locator('[data-ring-direction]')).toHaveCount(1)
+  }
+})

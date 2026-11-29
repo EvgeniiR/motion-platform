@@ -60,10 +60,15 @@ export function measure(value: Rational): string {
   return value.cmp(q(rounded)) === 0 ? text : '≈' + text;
 }
 
-export const ringRadius = 94;
+export interface RingDeparture { id: string; label: string; actorIndex: number }
 
+// The circumference belongs to the shared centerline. An offset is purely
+// pictorial and always uses the same angle as its measured point.
+export const ringRadius = 95;
+export const ringHalfWidth = 22;
 export function racingLane(index: number, participantCount: number) {
-  return participantCount <= 1 ? ringRadius : 82 + index/(participantCount-1)*25;
+  const count = Math.max(2, participantCount);
+  return ringRadius - ringHalfWidth + (index + 0.5) * 2 * ringHalfWidth / count;
 }
 
 export function roundPoint(degrees: number, radius: number) {

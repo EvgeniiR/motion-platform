@@ -1,6 +1,7 @@
 import type { Lesson } from '../domain/model'
 import type { Frame, Simulation } from '../domain/simulation'
 import { angle, racingLane, roundPoint } from './projection'
+import { pausedReading } from '../timeline/readings'
 import { seriesColor } from './seriesColor'
 
 interface Callout {
@@ -11,8 +12,8 @@ interface Callout {
   height: number
   width: number
   color: string
+  rate?: string
   actor?: boolean
-  reference?: boolean
 }
 
 /** Each bank is sorted from north to south. The second pass pulls a group
@@ -34,19 +35,18 @@ function packSide(labels: Callout[], halfHeight: number) {
   return positions
 }
 
-export function WideRingLabels({lesson, frame, extent, marks, relative, schematic, width, height, labelScale}: {
+export function WideRingLabels({lesson, frame, extent, marks, rateUnit, schematic, width, height, labelScale}: {
   lesson: Lesson; frame: Frame; extent: Simulation['extent']
-  marks: {id:string; text:string; angle:number}[]; relative:boolean; schematic:boolean
+  marks: {id:string; text:string; angle:number; reference:boolean}[]; rateUnit:string; schematic:boolean
   width:number; height:number; labelScale:number
 }) {
   const edge = 137
   const available = width/2 - edge - 6
-  const fixed = relative ? [{id:'origin',text:'0',angle:0}] : marks
-  const labels: Callout[] = fixed.map(mark => {
+  const labels: Callout[] = marks.map(mark => {
     const tip = roundPoint(mark.angle, 124)
     return {id:mark.id, text:mark.text, tip, side:Math.abs(tip.x)<1 ? -1 : Math.sign(tip.x),
       color:'var(--plate-axis, #607362)', height:18*labelScale,
-      width:Math.min(available, (mark.text.length*7.1+10)*labelScale), reference:relative}
+      width:Math.min(available, (mark.text.length*7.1+10)*labelScale)}
   })
   const participants = lesson.scene.actors
   if (participants.length <= 2) participants.forEach((actor,i) => {
@@ -55,9 +55,11 @@ export function WideRingLabels({lesson, frame, extent, marks, relative, schemati
     // At twelve and six both riders can share an angle. Opposite sides keep
     // their two names and the separate lane glyphs identifiable at a meeting.
     const side = Math.abs(tip.x)<18 ? (i === 0 ? -1 : 1) : Math.sign(tip.x)
-    labels.push({id:actor.id, actor:true, text:actor.name, tip, side,
-      color:schematic ? seriesColor(actor.color) : actor.color, height:15+3*labelScale,
-      width:Math.min(available, Math.max(34, actor.name.length*(5.8+1.3*labelScale)+15))})
+    const speed = frame.actors[i].rate
+    const rate = (speed.cmp(0) > 0 ? '+' : '') + pausedReading(speed) + ' ' + rateUnit
+    labels.push({id:actor.id, actor:true, text:actor.name, rate, tip, side,
+      color:schematic ? seriesColor(actor.color) : actor.color, height:34*labelScale,
+      width:Math.min(available, Math.max(66, Math.max(actor.name.length, rate.length)*7.7*labelScale+19))})
   })
   const placed = [-1,1].flatMap(side => packSide(labels.filter(item => item.side === side), height/2))
   return <g className="mp-wide-ring-labels" aria-hidden="true" pointerEvents="none">
@@ -73,12 +75,14 @@ export function WideRingLabels({lesson, frame, extent, marks, relative, schemati
     {placed.map(({label,center}) => {
       const left = label.side < 0 ? -edge-label.width : edge
       return <g key={(label.actor ? 'actor-' : 'mark-')+label.id} data-local-label={label.actor ? label.id : undefined}
-        data-reference-origin={label.reference || undefined} className={label.actor ? undefined : 'mp-plate-mark'}
+        className={label.actor ? undefined : 'mp-plate-mark'}
         transform={`translate(${left} ${center-label.height/2})`}>
         <title>{label.text}</title>
-        <rect width={label.width} height={label.height} rx="3" fill="var(--plate-card, #fbf8e9)" stroke={label.color}/>
-        <foreignObject x="2" width={label.width-4} height={label.height}>
-          <span className={label.actor ? 'mp-racer-name' : 'mp-ring-mark-name'}>{label.text}</span>
+        <rect width={label.width} height={label.height} rx={label.actor ? 5 : 3} fill="var(--plate-card, #fffdf4)" stroke={label.color}/>
+        {label.actor && <path d={`M4 5v${label.height-10}`} stroke={label.color} strokeWidth="2.8" strokeLinecap="round"/>}
+        <foreignObject x={label.actor ? 10 : 2} width={label.width-(label.actor ? 13 : 4)} height={label.height}>
+          {label.actor ? <div className="mp-ring-person"><span className="mp-racer-name">{label.text}</span><span>{label.rate}</span></div> :
+            <span className="mp-ring-mark-name">{label.text}</span>}
         </foreignObject>
       </g>
     })}

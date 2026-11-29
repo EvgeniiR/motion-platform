@@ -1,6 +1,14 @@
 import { DomainError } from './errors'
-import { resolveScalar, type Parameter, type Scalar, type Scene } from './model'
+import { parameterIds, resolveScalar, type Parameter, type Scalar, type Scene } from './model'
 import { q, type Rational } from './rational'
+
+/** Equality used when naming a position from the givens. A shared parameter
+ * identifies the same coordinate even if its numerical value is private. */
+export function sameGivenQuantity(first: Scalar, second: Scalar, parameters: Parameter[], unit: string) {
+  if (typeof first === 'object' && 'param' in first && typeof second === 'object' && 'param' in second && first.param === second.param) return true
+  const disclosed = (value: Scalar) => parameterIds(value).every(id => parameters.find(p => p.id === id)?.given)
+  return disclosed(first) && disclosed(second) && resolveQuantity(first, parameters, unit).cmp(resolveQuantity(second, parameters, unit)) === 0
+}
 
 interface Unit {
   dimensions: ReadonlyMap<string, number>

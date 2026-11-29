@@ -220,3 +220,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.mp-ring-person {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  color: var(--plate-label, #233e38);
+  font-size: calc(10.5px * var(--display-label-scale));
+  font-weight: 550;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.mp-ring-person .mp-racer-name {
+  text-align: start;
+  font-size: calc(12px * var(--display-label-scale));
+  line-height: 1.25;
+}
