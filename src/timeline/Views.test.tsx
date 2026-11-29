@@ -36,3 +36,12 @@ it('localizes the measurement graph while preserving the authored participant na
   expect(html).toContain('Position')
   expect(html).toContain('А · 98,765 km')
 })
+
+it.each([['0','items'], ['1','item'], ['6','items']])('shows the work total with its count unit at %s', (amount,unit) => {
+  const work: Lesson = {...lesson, scene:{...lesson.scene, environment:'work', unit:'шт.'}}
+  const measured: Frame = {...frame, stock:q(amount)}
+  const simulation: Simulation = {duration:q(10), extent:q(20), events:[], knots:[], unreached:[], stateAt:() => measured}
+  const html = withAppLocale('en', () => renderToStaticMarkup(<Views lesson={work} simulation={simulation} frame={measured}
+    mode="graph" onSeek={() => {}} />))
+  expect(html).toContain('Total output · ' + amount + ' ' + unit + '"')
+})

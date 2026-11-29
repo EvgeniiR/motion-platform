@@ -18,10 +18,10 @@ import type { SceneResolution } from '../solver/sceneInference'
 import type { Frame, Simulation } from '../domain/simulation'
 import { q, type Rational } from '../domain/rational'
 import { compact, exact } from './labels'
-import { readingScale, pausedReading } from './readings'
+import { readingScale, pausedReading, quantityReading } from './readings'
 import { chartScale } from './chart'
 import { ringLevels, ringCrossing } from './ringLevels'
-import { displayUnit, sceneUnits } from '../domain/units'
+import { displayQuantityUnit, displayUnit, sceneUnits } from '../domain/units'
 import { classroomIncrement, clampTime, fractionSteps, fromSlider, rulerTicks } from './transport'
 import type { Direction, TimeInput } from './transport'
 import './views.css'
@@ -182,11 +182,11 @@ const ChartPaper = memo(function ChartPaper({plot, series, points, lines, unit, 
         stroke={reference.color} strokeWidth="1.8" strokeDasharray="3 4"/>}
       <text x={plot.left - 9*plot.labelScale} y={plot.y(level)} fill={reference.color}
         dominantBaseline="middle" textAnchor="end">{compact(level)}</text>
-      <title>{exact(level)} {unit} · {tr('Точка участника «{{0}}» на круге', 'Position of “{{0}}” on the circuit', reference.label)}</title>
+      <title>{quantityReading(level, unit, exact)} · {tr('Точка участника «{{0}}» на круге', 'Position of “{{0}}” on the circuit', reference.label)}</title>
     </g>)}
     {marks.map(mark => <g key={mark.id} data-reference-mark={mark.id}>
       <path d={`M${plot.right+4} ${plot.y(mark.value)}h7`} stroke="var(--teal)" strokeWidth={2 * plot.labelScale}/>
-      <title>{mark.label} · {exact(mark.value)} {unit}</title>
+      <title>{mark.label} · {quantityReading(mark.value, unit, exact)}</title>
     </g>)}
     {plot.strokePaths.map((path, i) => <g key={series[i].id} data-series={series[i].id}>
       <path d={path} fill="none" stroke={series[i].color}
@@ -316,9 +316,9 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
         r={4 * labelScale} fill={item.color} stroke="var(--surface)" strokeWidth="1.5" pointerEvents="none" />)}
     </svg>
     {reference && plot.levels && <p className="mv-ring-key" id={ringKeyId}><i aria-hidden="true" style={{borderColor:reference.color}}/>
-      <span>{tr('Точка участника «{{0}}» повторяется через {{1}} {{2}}.', 'The position of “{{0}}” repeats every {{1}} {{2}}.', reference.label, exact(simulation.extent), unit)}
+      <span>{tr('Точка участника «{{0}}» повторяется через {{1}}.', 'The position of “{{0}}” repeats every {{1}}.', reference.label, quantityReading(simulation.extent, unit, exact))}
         {' '}{tr('Коснитесь пересечения с уровнем, чтобы показать встречу.', 'Tap a crossing to show the meeting.')}
-        {plot.levels.stride > 1n && tr(' Расстояние между показанными уровнями — {{0}} {{1}}.', ' The displayed levels are {{0}} {{1}} apart.', exact(simulation.extent.mul(String(plot.levels.stride))), unit)}</span>
+        {plot.levels.stride > 1n && tr(' Расстояние между показанными уровнями — {{0}}.', ' The displayed levels are {{0}} apart.', quantityReading(simulation.extent.mul(String(plot.levels.stride)), unit, exact))}</span>
     </p>}
   </div>
 }
@@ -326,7 +326,7 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
 function WrappedReading({value, extent, unit}: {value:Rational; extent:Rational; unit?:string}) {
   const wrapped = value.mod(extent)
   if (wrapped.cmp(value) === 0) return null
-  return <small className="mv-ring-reading">{tr('На круге', 'On the circuit')} {exact(wrapped)}{unit && ' '+unit}</small>
+  return <small className="mv-ring-reading">{tr('На круге', 'On the circuit')} {unit ? quantityReading(wrapped, unit, exact) : exact(wrapped)}</small>
 }
 
 const TimeRow = memo(function TimeRow({sample, series, metric, onSeek, onSelect, points, current, circumference}:
@@ -435,7 +435,6 @@ function ComparisonView(props:Props & {comparison:ObservationComparison}) {
   const {snapshot, stepNumber, back} = comparison
   const outcome = useMemo(() => compareObservation(comparison,props),
     [comparison,lesson,simulation,referenceActorId,stated,totalThrough,props.showMeasurements])
-  const recordedUnit = displayUnit(snapshot.unit)
   const unit = displayUnit(metricSourceUnit(snapshot.metric,lesson))
   const actor = lesson.scene.actors.find(actor => actor.id === snapshot.actorId)
   const target = actor?.name ?? snapshot.actorName
@@ -447,9 +446,9 @@ function ComparisonView(props:Props & {comparison:ObservationComparison}) {
       <p>{[target,metricLabel(snapshot.metric,lesson,snapshot.basis === 'relative'),at].filter(Boolean).join(' · ')}</p></div>
       <button type="button" className="mv-action" onClick={back}>{tr('К шагу', 'Back to step')} {stepNumber}</button></header>
     <div className="mv-comparison-amounts">
-      <div><span>{tr('В записи', 'Recorded')}</span><strong>{exact(q(snapshot.value))} {recordedUnit}</strong></div>
+      <div><span>{tr('В записи', 'Recorded')}</span><strong>{quantityReading(q(snapshot.value), snapshot.unit, exact)}</strong></div>
       <div><span>{outcome.measured === false ? tr('Дано сейчас', 'Currently given') : tr('По текущей сцене', 'Current scene')}</span>
-        {outcome.value ? <strong>{exact(outcome.value)} {unit}</strong> : <p>{outcome.reason}</p>}</div>
+        {outcome.value ? <strong>{quantityReading(outcome.value, unit, exact)}</strong> : <p>{outcome.reason}</p>}</div>
     </div>
     {outcome.value && <p className="mv-review-result">{changed === undefined ? tr('Единицы измерения изменились.', 'The units have changed.') :
       changed ? tr('Значение изменилось.', 'The value has changed.') : tr('Значение совпадает.', 'The values match.')}</p>}
@@ -501,7 +500,7 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   }, [simulation, metric, selected, showMeasurements])
   const currentMeasured = showMeasurements && (metric !== 'stock' || frame.stock !== undefined)
   const sourceUnit = metricSourceUnit(metric, lesson)
-  const unit = displayUnit(sourceUnit)
+  const unit = displayQuantityUnit(sourceUnit)
   const canPredict = mode === 'graph' && onPredict && selected && metric !== 'rate'
   function predict() {
     if (!onPredict || !selected || metric === 'rate') return
@@ -519,8 +518,9 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   } : undefined
   function record() {
     if (!currentMeasured || !selected || !onRecord) return
+    const value = seriesValue(frame, metric, selected)
     onRecord({view:mode, time: frame.time.toString(), quantity: metric, actorId: metric === 'stock' ? undefined : selected.id,
-      value: seriesValue(frame, metric, selected).toString(), unit})
+      value:value.toString(), unit:displayQuantityUnit(sourceUnit, value)})
   }
   return <section className="mv-view" aria-label={mode === 'graph' ? tr('График', 'Graph') : tr('Таблица', 'Table')}>
     <div className="mv-heading" ref={heading.wrapper}><label className="mv-metric"><select aria-label={tr('Измеряемая величина', 'Measured quantity')} disabled={!!focus} value={metric} onChange={e => setMetric(e.target.value as Metric)}>
@@ -545,21 +545,24 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
     {mode === 'graph' && showMeasurements && !!simulation.graphBreaks?.size && <p className="mv-empty">{tr('На графике показана выборка циклов. Значения в выбранный момент рассчитаны точно.', 'The graph shows a sample of the cycles. Values at the selected time are calculated exactly.')}</p>}
     {points.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>{tr('━ Модель', '━ Model')}</span>}{facts.lines.length > 0 && <span>{tr('○ Ломаная из условия', '○ Given polyline')}</span>}{isolated.length > 0 && <span>{tr('◇ Дано', '◇ Given')}</span>}</div>}
     {(marks.length > 0 || !!stated?.eventNotes.length) && <aside className="mv-source-facts" aria-label={tr('Отметки и события из условия', 'Landmarks and events in the problem')}>
-      {marks.length > 0 && <p><strong>{tr('Отметки маршрута', 'Route landmarks')}</strong> {marks.map(mark => <span key={mark.id}>{mark.label} · {exact(mark.value)} {unit}</span>)}</p>}
+      {marks.length > 0 && <p><strong>{tr('Отметки маршрута', 'Route landmarks')}</strong> {marks.map(mark => <span key={mark.id}>{mark.label} · {quantityReading(mark.value, unit, exact)}</span>)}</p>}
       {stated?.eventNotes.map((note,i) => <p key={i}>{note}</p>)}
     </aside>}
     {showMeasurements && !currentMeasured && <p className="mv-empty">{tr('Для этого момента нет расчёта общей работы.', 'Total work cannot be calculated at this time.')}</p>}
     {currentMeasured && <div className="mv-legend" aria-label={tr('Измерения в текущий момент', 'Measurements at the current time')}>
-      {series.map(item => <button type="button" key={item.id} className="mv-reading" aria-pressed={item.id === selected?.id}
-        onClick={() => setSelectedId(item.id)} data-series={item.id} data-quantity={metric}
-        title={playing ? item.label : item.label + ' · ' + exact(seriesValue(frame,metric,item)) + ' ' + unit}>
-        <svg viewBox="0 0 20 8" aria-hidden="true"><path d="M0 4h20" stroke={item.color} strokeWidth="2.8" strokeDasharray={item.dash}/></svg>
-        <span>{item.label}</span>{(!playing || item.id === selected?.id) && <strong className="mv-number">
-          <span style={playing ? {minInlineSize:liveScale.width + 'ch'} : undefined}>{playing
-            ? liveScale.live(seriesValue(frame,metric,item)) : pausedReading(seriesValue(frame,metric,item))}</span> {unit}
-        </strong>}
-        {!playing && reference && <WrappedReading value={seriesValue(frame,metric,item)} extent={simulation.extent} unit={unit}/>}
-      </button>)}
+      {series.map(item => {
+        const value = seriesValue(frame, metric, item)
+        return <button type="button" key={item.id} className="mv-reading" aria-pressed={item.id === selected?.id}
+          onClick={() => setSelectedId(item.id)} data-series={item.id} data-quantity={metric}
+          title={playing ? item.label : item.label + ' · ' + quantityReading(value, sourceUnit, exact)}>
+          <svg viewBox="0 0 20 8" aria-hidden="true"><path d="M0 4h20" stroke={item.color} strokeWidth="2.8" strokeDasharray={item.dash}/></svg>
+          <span>{item.label}</span>{(!playing || item.id === selected?.id) && <strong className="mv-number">
+            <span style={playing ? {minInlineSize:liveScale.width + 'ch'} : undefined}>{playing
+              ? liveScale.live(value) : pausedReading(value)}</span> {displayQuantityUnit(sourceUnit, value)}
+          </strong>}
+          {!playing && reference && <WrappedReading value={value} extent={simulation.extent} unit={unit}/>}
+        </button>
+      })}
       {onRecord && selected && <button type="button" className="mv-action mv-record" onClick={record}>{tr('Записать наблюдение', 'Record observation')}</button>}
     </div>}
     {onEditGraph && !lesson.scene.repeatRoute && selected && (metric === 'position' || metric === 'distance') && <div className="mv-author-graph">
