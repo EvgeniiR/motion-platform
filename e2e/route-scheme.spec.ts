@@ -113,6 +113,8 @@ test('the close meeting and turnaround marks each have a readable name in large 
   const proof = page.getByRole('region',{name:'Automatic solution'})
   await proof.getByRole('button',{name:'Diagram',exact:true}).click()
   const last = proof.getByRole('figure').last()
+  await expect(last).toContainText('Walker 1 at 105 min · 6 + 1 = 7 km from the start')
+  await expect(last).toContainText('Start to meeting · ? km')
   const turnaround = last.getByText('Turnaround',{exact:true})
   await expect(turnaround).toBeVisible()
   const bounds = await turnaround.evaluate(label => ({

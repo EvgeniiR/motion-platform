@@ -190,10 +190,24 @@ function meetingPanels(lesson: Lesson, result: Solution, evidence: Meeting, acto
     actors.forEach((actor,i) => arrow(panel,actor,from[i],to[i],stageSpeed(proof,actor,start,rates[i],units)))
     if (gap.cmp(0)) panel.spans.push(span(from[0],from[1],gapLabel(start,measured(gap.abs(),units.length),sameDirection(a,b))))
     if (final) {
+      const moving = rates[0].cmp(0) === 0 ? 1 : 0
       if (asksPosition) {
         const originIndex = rows[0].values.findIndex(value => q(value).cmp(0) === 0)
-        if (originIndex >= 0 && to[0].cmp(0) > 0 && (evidence.kind === 'encounterParameter' || evidence.kind === 'catch' && evidence.answerQuantity === 'position'))
+        if (originIndex >= 0 && to[0].cmp(0) > 0 && (evidence.kind === 'encounterParameter' || evidence.kind === 'catch' && evidence.answerQuantity === 'position')) {
+          // The last addition uses the position at the beginning of this leg.
+          // Recover it from earlier rows, before either participant reaches the meeting.
+          if (index > 1 && !q(rows[0].values[moving]).cmp(0) && from[moving].cmp(0) > 0 &&
+              !sameSpan(q(0),from[moving],from[0],from[1])) {
+            const previous = q(rows[index-2].values[moving])
+            const advance = from[moving].sub(previous)
+            const position = previous.cmp(0) && advance.cmp(0)
+              ? equation(previous,advance.cmp(0) < 0 ? '−' : '+',advance.abs(),from[moving],units.length)
+              : measured(from[moving],units.length)
+            panel.spans.push(span(q(0),from[moving],tr('{{0}} к {{1}} мин · {{2}} от старта',
+              '{{0}} at {{1}} min · {{2}} from the start',actors[moving].name,format(start),position)))
+          }
           panel.spans.push(span(q(0),to[0],tr('От старта до встречи · ? {{0}}', 'Start to meeting · ? {{0}}',units.length)))
+        }
       }
       landingMarks(panel,lesson)
       namedMeeting(panel,to[0])
@@ -217,11 +231,10 @@ function meetingPanels(lesson: Lesson, result: Solution, evidence: Meeting, acto
       steps.push({title:start.cmp(0) ? tr('Сколько времени осталось до встречи', 'Time still needed to meet') : tr('Время до встречи', 'Time to the meeting'),
         body:wait+'.'+sum,moment:{minutes:stop.toString(),caption:tr('Встреча','Meeting')}})
       if (asksPosition) {
-        const i = rates[0].cmp(0) === 0 ? 1 : 0
-        const delta = to[i].sub(from[i])
-        steps.push({title:tr('Место встречи','Meeting position'),body:journey(actors[i],rates[i],elapsed,units)+' '
+        const delta = to[moving].sub(from[moving])
+        steps.push({title:tr('Место встречи','Meeting position'),body:journey(actors[moving],rates[moving],elapsed,units)+' '
           + tr('Место встречи находится на отметке {{0}}.', 'The meeting point is at {{0}}.',
-            equation(from[i],delta.cmp(0) < 0 ? '−' : '+',delta.abs(),to[i],units.length))})
+            equation(from[moving],delta.cmp(0) < 0 ? '−' : '+',delta.abs(),to[moving],units.length))})
       }
     } else {
       landingMarks(panel,lesson)

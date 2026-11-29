@@ -98,6 +98,15 @@ describe('school route constructions from independent givens', () => {
     }
   })
 
+  it('carries the established position through a stop into the final diagram', () => {
+    const lesson = fixture('practice-encounter-lookout-stop')
+    const last = () => scheme(lesson)!.panels.at(-1)!
+    expect(last().spans).toContainEqual({from:'0',to:'7',label:'Первый пешеход к 105 мин · 6 + 1 = 7 км от старта'})
+    lesson.parameters.find(p => p.id === 'pause')!.value = '30'
+    expect(last().spans).toContainEqual({from:'0',to:'8',label:'Первый пешеход к 120 мин · 6 + 2 = 8 км от старта'})
+    expect(last().spans.at(-1)!.label).toContain('? км')
+  })
+
   it('adds physical lengths on a return and keeps direction for position', () => {
     const river = fixture('river-turn')
     expect(scheme(river)!.panels.map(p=>p.arrows[0].label)).toEqual([
