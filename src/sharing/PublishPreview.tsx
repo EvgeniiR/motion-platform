@@ -1,3 +1,4 @@
+import { isPrivatePrediction } from '../notebook/model';
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { IllustrationNotice } from '../app/RelationFields';
@@ -185,7 +186,7 @@ export default function PublishPreview({ document: doc, mode, onClose, onSubmit,
               </>
             ) : <p className="publish-review-message" role={review.waiting ? undefined : 'status'}>{review.error}</p>}
           </section>
-          {doc.notes.length > 0 && (
+          {doc.notes.some(note => !isPrivatePrediction(note)) && (
             <>
               <label className="publish-check">
                 <input type="checkbox" checked={includeNotes} disabled={pending} onChange={(event) => setIncludeNotes(event.target.checked)} />
