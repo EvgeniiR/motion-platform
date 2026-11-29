@@ -144,16 +144,18 @@ function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimed
   const minute = tr.kind === 'time' && scalar(s.id + '.minutes', 'Время начала, мин', tr.minutes, units.time, v => changeTrigger({...tr, minutes:v}))
   const rate = scalar(s.id + '.rate', rateName + ', ' + displayUnit(units.rate), s.rate, units.rate, v => edit(a => { a.stages[i].rate = v }))
   return <fieldset className="aw-stage" key={s.id}><legend>Этап {i + 1} · {label}</legend>
+    {tr.kind !== 'time' && <div className="aw-trigger">
+      {trigger}
+      <div className="wb-fields">
+        {tr.kind === 'afterPrevious' && scalar(s.id + '.minutes', elapsedLabel(actor.stages[i-1], env), tr.minutes, units.time, v => changeTrigger({...tr, minutes:v}))}
+        {tr.kind !== 'afterPrevious' && <Choice path={s.id + '.actorId'} label="Чьё движение отслеживать" value={tr.actorId} options={choices} set={v => changeTrigger({...tr, actorId:v})}/>}
+        {tr.kind === 'reaches' && <Choice path={s.id + '.markId'} label="Отметка" value={tr.markId} options={scene.landmarks.map(m => [m.id, m.label])} set={markId => changeTrigger({...tr, markId})}/>}
+        {tr.kind === 'distance' && scalar(s.id + '.distance', 'Пройденный путь', tr.distance, units.quantity, v => changeTrigger({...tr, distance:v}))}
+      </div>
+    </div>}
     <div className="wb-fields">
       {tr.kind === 'time' && !hideTime && minute}
-      {tr.kind === 'afterPrevious' && scalar(s.id + '.minutes', elapsedLabel(actor.stages[i-1], env), tr.minutes, units.time, v => changeTrigger({...tr, minutes:v}))}
       {!hideRate && rate}
-      {tr.kind !== 'time' && <>
-        {trigger}
-        {tr.kind !== 'afterPrevious' && <Choice path={s.id + '.actorId'} label="Чьё движение отслеживать" value={tr.actorId} options={choices} set={v => changeTrigger({...tr, actorId:v})}/>}
-        {tr.kind === 'reaches' && <Choice path={s.id + '.markId'} label="Отметка" value={tr.markId} options={scene.landmarks.map(m => [m.id,m.label])} set={markId => changeTrigger({...tr, markId})}/>}
-        {tr.kind === 'distance' && scalar(s.id + '.distance', 'Пройденный путь', tr.distance, units.quantity, v => changeTrigger({...tr, distance:v}))}
-      </>}
     </div>
     <details className="aw-stage-details"><summary>{fromStart ? 'С начала отсчёта · изменить' : 'Правило этапа'}</summary>
       <div className="wb-fields">

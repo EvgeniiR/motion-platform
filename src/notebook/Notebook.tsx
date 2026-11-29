@@ -2,6 +2,8 @@ import { useId, useLayoutEffect, useRef } from 'react';
 import type { Lesson, WorkRun } from '../domain/model';
 import type { Rational } from '../domain/rational';
 import type { SceneEvent } from '../domain/simulation';
+import { Icon } from '../app/ui';
+import { formulaPreview, NotebookPresentation } from './NotebookPresentation';
 import Bookmark, { type CurrentTime } from './Bookmark';
 import { GraphEditor, TableEditor } from './DataEditors';
 import { newStep, type NotebookKind, type NotebookStep } from './model';
@@ -15,6 +17,8 @@ export interface NotebookProps {
   currentTime?: CurrentTime;
   run?: WorkRun;
   onSeek: (time: string | Rational, run?: WorkRun) => void;
+  presenting: boolean;
+  onPresentingChange: (value: boolean) => void;
 }
 
 const addLabels: Record<NotebookKind, string> = {
@@ -24,13 +28,21 @@ const addLabels: Record<NotebookKind, string> = {
   graph: 'Добавить график',
 };
 
-function formulaPreview(formula: string): string {
-  return formula.replaceAll('<=', '≤').replaceAll('>=', '≥').replaceAll('!=', '≠').replaceAll('*', '·');
-}
+const materials = [
+  ['formula', 'Формула', 'layers'],
+  ['table', 'Таблица', 'table'],
+  ['graph', 'График', 'graph'],
+] as const;
 
-export default function Notebook({ notes, onChange, lesson, events, currentTime, onSeek, run }: NotebookProps) {
+export default function Notebook({ notes, onChange, lesson, events, currentTime, onSeek, run,
+  presenting, onPresentingChange }: NotebookProps) {
   const titleId = useId();
   const focusStep = useRef<string>(undefined);
+  const presentationToggle = useRef<HTMLButtonElement>(null);
+  function changePresentation() {
+    onPresentingChange(!presenting);
+    requestAnimationFrame(() => presentationToggle.current?.focus());
+  }
 
   useLayoutEffect(() => {
     if (!focusStep.current) return;
@@ -61,56 +73,61 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
     <section className="notebook" aria-labelledby={titleId}>
       <header className="notebook-heading">
         <h2 id={titleId}>Своё решение</h2>
-        <div className="notebook-actions" role="group" aria-label="Добавить материал решения">
-          {(Object.keys(addLabels) as NotebookKind[]).map((kind) => (
-            <button type="button" key={kind} onClick={() => add(kind)}>{addLabels[kind]}</button>
-          ))}
-        </div>
+        {(notes.length > 0 || presenting) && <button ref={presentationToggle} type="button" className="notebook-present" data-note-entry={presenting ? 'true' : undefined}
+          onClick={changePresentation}><Icon name={presenting ? 'edit' : 'expand'}/>{presenting ? 'Редактировать' : 'Показать классу'}</button>}
       </header>
-      <ol className="notebook-steps">
-        {notes.map((step, index) => {
-          const textId = `${titleId}-${step.id}`;
-          return (
-            <li className="notebook-step" key={step.id}>
-              <div className="notebook-step-heading">
-                <label htmlFor={textId}>Шаг {index + 1}</label>
-                <div className="notebook-actions" role="group" aria-label={`Действия для шага ${index + 1}`}>
-                  <button type="button" className="notebook-icon" aria-label={`Поднять шаг ${index + 1}`} disabled={index === 0} onClick={() => move(index, -1)}>
-                    <span aria-hidden="true">↑</span>
-                  </button>
-                  <button type="button" className="notebook-icon" aria-label={`Опустить шаг ${index + 1}`} disabled={index === notes.length - 1} onClick={() => move(index, 1)}>
-                    <span aria-hidden="true">↓</span>
-                  </button>
-                  <button type="button" className="notebook-icon notebook-delete" aria-label={`Удалить шаг ${index + 1}`} onClick={() => onChange(notes.filter(({ id }) => id !== step.id))}>
-                    <span aria-hidden="true">×</span>
-                  </button>
+      {presenting && <NotebookPresentation notes={notes} lesson={lesson} onSeek={onSeek}/>}
+      <div hidden={presenting}>
+        <div className="notebook-actions notebook-add" role="group" aria-label="Добавить материал решения">
+          <button type="button" className="notebook-add-step" data-note-entry="true" onClick={() => add('text')}><Icon name="plus"/>{addLabels.text}</button>
+          {materials.map(([kind, label, icon]) => <button type="button" key={kind} aria-label={addLabels[kind]}
+            onClick={() => add(kind)}><Icon name={icon}/>{label}</button>)}
+        </div>
+        <ol className="notebook-steps">
+          {notes.map((step, index) => {
+            const textId = `${titleId}-${step.id}`;
+            return (
+              <li className="notebook-step" key={step.id}>
+                <div className="notebook-step-heading">
+                  <label htmlFor={textId}>Шаг {index + 1}</label>
+                  <div className="notebook-actions" role="group" aria-label={`Действия для шага ${index + 1}`}>
+                    <button type="button" className="notebook-icon" aria-label={`Поднять шаг ${index + 1}`} disabled={index === 0} onClick={() => move(index, -1)}>
+                      <span aria-hidden="true">↑</span>
+                    </button>
+                    <button type="button" className="notebook-icon" aria-label={`Опустить шаг ${index + 1}`} disabled={index === notes.length - 1} onClick={() => move(index, 1)}>
+                      <span aria-hidden="true">↓</span>
+                    </button>
+                    <button type="button" className="notebook-icon notebook-delete" aria-label={`Удалить шаг ${index + 1}`} onClick={() => onChange(notes.filter(({ id }) => id !== step.id))}>
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <textarea id={textId} rows={2} value={step.text} onChange={(event) => update({ ...step, text: event.target.value })} />
-              {step.kind === 'formula' && (
-                <fieldset className="notebook-data">
-                  <legend>Формула</legend>
-                  <label className="notebook-field">
-                    Запись формулы
-                    <input autoComplete="off" spellCheck={false} value={step.formula} onChange={(event) => update({ ...step, formula: event.target.value })} />
-                  </label>
-                  {step.formula.trim() && <div className="notebook-formula" role="group" aria-label="Предпросмотр формулы">{formulaPreview(step.formula)}</div>}
-                </fieldset>
-              )}
-              {step.kind === 'table' && <TableEditor table={step.table} onChange={(table) => update({ ...step, table })} />}
-              {step.kind === 'graph' && <GraphEditor graph={step.graph} onChange={(graph) => update({ ...step, graph })} />}
-              <Bookmark
-                step={step}
-                lesson={lesson}
-                events={events}
-                currentTime={currentTime}
-                onChange={(at, stage) => update({ ...step, at, stage, workRun: at === undefined ? undefined : run })}
-                onSeek={onSeek}
-              />
-            </li>
-          );
-        })}
-      </ol>
+                <textarea id={textId} rows={2} value={step.text} onChange={(event) => update({ ...step, text: event.target.value })} />
+                {step.kind === 'formula' && (
+                  <fieldset className="notebook-data">
+                    <legend>Формула</legend>
+                    <label className="notebook-field">
+                      Запись формулы
+                      <input autoComplete="off" spellCheck={false} value={step.formula} onChange={(event) => update({ ...step, formula: event.target.value })} />
+                    </label>
+                    {step.formula.trim() && <div className="notebook-formula" role="group" aria-label="Предпросмотр формулы">{formulaPreview(step.formula)}</div>}
+                  </fieldset>
+                )}
+                {step.kind === 'table' && <TableEditor table={step.table} onChange={(table) => update({ ...step, table })} />}
+                {step.kind === 'graph' && <GraphEditor graph={step.graph} onChange={(graph) => update({ ...step, graph })} />}
+                <Bookmark
+                  step={step}
+                  lesson={lesson}
+                  events={events}
+                  currentTime={currentTime}
+                  onChange={(at, stage) => update({ ...step, at, stage, workRun: at === undefined ? undefined : run })}
+                  onSeek={onSeek}
+                />
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </section>
   );
 }
