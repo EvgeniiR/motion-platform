@@ -14,12 +14,6 @@ function fits(element:HTMLElement) {
   return element.scrollHeight <= element.clientHeight + 1
 }
 
-function addAnswerLine(card: HTMLElement, line: HTMLElement | null) {
-  if (!line) return
-  card.append(line)
-  if (!fits(card)) line.remove()
-}
-
 /** Append the longest prefix that fits, keeping word boundaries when possible. */
 function splitText(page:HTMLElement, node:HTMLElement, content:string) {
   let lo = 0, hi = content.length
@@ -138,9 +132,7 @@ function fullCardPages(root:HTMLElement, source:HTMLElement) {
     }
   }
 
-  const answer = source.querySelector<HTMLElement>('.paper-answer-line')
   for (const block of Array.from(source.children).slice(1) as HTMLElement[]) {
-    if (block === answer) continue
     const copy = clone(block)
     card.append(copy)
     if (fits(card)) continue
@@ -155,7 +147,6 @@ function fullCardPages(root:HTMLElement, source:HTMLElement) {
     copy.remove()
     putFigure(copy)
   }
-  addAnswerLine(card, answer && clone(answer))
 }
 
 function cardPages(root:HTMLElement, sources:HTMLElement[], plan:readonly number[], perPage:2|4) {
@@ -169,9 +160,8 @@ function cardPages(root:HTMLElement, sources:HTMLElement[], plan:readonly number
     const source = sources[index]
     if (!source) continue
     page ??= newGrid()
+    // The response line consumes space on this page just like the question.
     const card = clone(source)
-    const answer = card.querySelector<HTMLElement>('.paper-answer-line')
-    answer?.remove()
     page.append(card)
     let span = 1
     if (!fits(card) && perPage === 4) {
@@ -192,7 +182,6 @@ function cardPages(root:HTMLElement, sources:HTMLElement[], plan:readonly number
     const columns = perPage / 2
     card.dataset.paperRow = String(1 + Math.floor(slots / columns))
     card.dataset.paperColumn = String(1 + slots % columns)
-    addAnswerLine(card, answer)
     slots += span
     if (slots === perPage) page = undefined
   }

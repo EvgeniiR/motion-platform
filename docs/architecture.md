@@ -624,9 +624,11 @@ its condition and proof for the current reader.
 Opening a variant uses the usual workspace replacement and recovery operation. The new lesson has
 its own identity and starts with its solution hidden and an empty notebook. The preceding lesson
 and its set remain available through the device library. The same checked cards feed the preview
-and native A4 print layout. The card paginator gives wider content a full-width card and places
-longer conditions on continuation pages. The student card offers an optional schematic. A separate
-answer key shows exact values and, when requested, marked approximations.
+and native A4 print layout. The card paginator measures the complete student card, including the
+response fields. Cards that overflow a four-card grid cell can use a full-width row. Longer cards
+continue with their original variant number and put the response fields at the end. The student card
+offers an optional schematic. A separate answer key shows exact values and, when requested, marked
+approximations.
 
 ## Printed conditions and figures
 

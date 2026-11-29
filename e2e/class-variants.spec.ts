@@ -411,10 +411,14 @@ test('student and teacher print modes share checked graph material and keep answ
   if (qa) await page.pdf({ path: join(qa, 'student-wide-plus-key-a4.pdf'), preferCSSPageSize: true })
 
   await drawing.uncheck()
-  await expect(preview.locator('.variant-page')).toHaveCount(3)
-  await expect(preview.locator('.variant-page-4').first().locator('.variant-card')).toHaveCount(4)
-  await expect(preview.locator('.variant-card-wide')).toHaveCount(0)
-  if (qa) await page.pdf({ path: join(qa, 'student-four-plus-key-a4.pdf'), preferCSSPageSize: true })
+  await expect(preview.locator('.variant-page')).toHaveCount(4)
+  await expect(preview.locator('.variant-card-wide')).toHaveCount(5)
+  await expect(cards.locator('figure.paper-graph')).toHaveCount(5)
+  await expect(cards.locator('figure.problem-schematic')).toHaveCount(0)
+  await expect(cards.locator('.paper-answer-line')).toHaveCount(5)
+  await expect(preview.locator('.variant-answer-key')).toContainText(answer)
+  expect(await cards.evaluateAll(items => items.every(card => card.scrollHeight <= card.clientHeight + 1))).toBe(true)
+  if (qa) await page.pdf({ path: join(qa, 'student-wide-graph-only-plus-key-a4.pdf'), preferCSSPageSize: true })
   await drawing.check()
   for (const width of [1024, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })

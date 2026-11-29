@@ -23,15 +23,21 @@ test('a long generated condition keeps its text, variant number and paper order 
   const source = page.locator('body > .variant-sheet-source')
   const full = await source.locator('.variant-statement').allTextContents()
   expect(full).toHaveLength(4)
-  for (const [i,statement] of full.entries()) {
-    const cards = preview.locator(`[data-variant="${i+1}"]`)
-    const fragments = await cards.locator('.variant-statement').allTextContents()
-    expect(fragments.length).toBeGreaterThan(1)
-    expect(fragments.join('')).toBe(statement)
-    expect(statement).toContain(landmarkName(0))
-    expect(statement).toContain(landmarkName(45))
-    await expect(cards.last().locator('.variant-card-title')).toContainText('Обратный путь')
-    await expect(cards.nth(1).locator('h3')).toHaveText('Вариант ' + (i+1) + ' · продолжение 2')
+  for (const density of ['2','4']) {
+    await dialog.getByLabel('На листе A4').selectOption(density)
+    for (const [i,statement] of full.entries()) {
+      const cards = preview.locator(`[data-variant="${i+1}"]`)
+      const fragments = await cards.locator('.variant-statement').allTextContents()
+      expect(fragments.length).toBeGreaterThan(1)
+      expect(fragments.join('')).toBe(statement)
+      expect(statement).toContain(landmarkName(0))
+      expect(statement).toContain(landmarkName(45))
+      await expect(cards.last().locator('.variant-card-title')).toContainText('Обратный путь')
+      await expect(cards.nth(1).locator('h3')).toHaveText('Вариант ' + (i+1) + ' · продолжение 2')
+      await expect(cards.locator('.paper-answer-line')).toHaveCount(1)
+      await expect(cards.last().locator('.paper-answer-line')).toBeVisible()
+      expect(await cards.evaluateAll(items => items.every(card => card.children.length > 1))).toBe(true)
+    }
   }
   const onScreen = await preview.locator('.variant-page').allTextContents()
   const firstFits = () => preview.locator('.variant-page').first().evaluate(first => {
@@ -59,6 +65,70 @@ test('a long generated condition keeps its text, variant number and paper order 
   expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/gu)).toHaveLength(onScreen.length)
 })
 
+test('promotes only the compact card that cannot fit its answer line', async ({page}) => {
+  await page.goto('/motion/')
+  await page.getByRole('button',{name:'Варианты задачи',exact:true}).click()
+  const dialog = page.getByRole('dialog',{name:'Варианты задачи'})
+  const setup = dialog.getByRole('button',{name:'Настроить печать'})
+  await expect(setup).toBeEnabled({timeout:20_000})
+  await setup.click()
+  const preview = dialog.getByRole('region',{name:'Предпросмотр печати на A4'})
+  const print = page.locator('body > .variant-print-root')
+  await expect(preview.locator('.variant-page-2')).toHaveCount(2)
+  await expect(preview.locator('.paper-answer-line')).toHaveCount(4)
+
+  // Create a card whose remaining space is insufficient for its response
+  // area at half width while the full-width row can fit it comfortably.
+  await page.addStyleTag({content:`
+    .variant-page-4 .variant-card[data-variant="1"]:not(.variant-card-wide) > .paper-answer-line {
+      margin-top: 110mm;
+    }
+  `})
+  await dialog.getByLabel('На листе A4').selectOption('4')
+  await expect(preview.locator('.variant-card-wide')).toHaveCount(1)
+  await expect(preview.locator('.variant-card-wide')).toHaveAttribute('data-variant','1')
+  await expect(preview.locator('.paper-answer-line')).toHaveCount(4)
+  await page.emulateMedia({media:'print'})
+  await expect(print.locator('.paper-answer-line')).toHaveCount(4)
+  expect(await print.locator('.variant-card').evaluateAll(items =>
+    items.every(card => card.scrollHeight <= card.clientHeight + 1))).toBe(true)
+  const pdf = await page.pdf({preferCSSPageSize:true})
+  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/gu)).toHaveLength(await print.locator('.variant-page').count())
+})
+
+test('continues the response fields when the complete card needs more than a page', async ({page}) => {
+  await page.goto('/motion/')
+  await page.getByRole('button',{name:'Варианты задачи',exact:true}).click()
+  const dialog = page.getByRole('dialog',{name:'Варианты задачи'})
+  const setup = dialog.getByRole('button',{name:'Настроить печать'})
+  await expect(setup).toBeEnabled({timeout:20_000})
+
+  // Leave the selected response block room on a fresh page, but not below
+  // the figure on its initial page, regardless of the chosen grid.
+  await page.addStyleTag({content:`
+    .variant-page .variant-card[data-variant="1"] > .paper-answer-line { margin-top: 230mm; }
+  `})
+  await setup.click()
+  const preview = dialog.getByRole('region',{name:'Предпросмотр печати на A4'})
+  const print = page.locator('body > .variant-print-root')
+  for (const density of ['2','4']) {
+    await dialog.getByLabel('На листе A4').selectOption(density)
+    const cards = preview.locator('.variant-card[data-variant="1"]')
+    await expect(cards).toHaveCount(2)
+    await expect(cards.first().locator('.variant-statement')).toBeVisible()
+    await expect(cards.first().locator('.paper-answer-line')).toHaveCount(0)
+    await expect(cards.last().getByRole('heading',{name:'Вариант 1 · продолжение 2'})).toBeVisible()
+    await expect(cards.last().locator('.paper-answer-line span')).toHaveCount(2)
+    await expect(preview.locator('.paper-answer-line')).toHaveCount(4)
+    expect(await cards.evaluateAll(items => items.every(card =>
+      card.children.length > 1 && card.scrollHeight <= card.clientHeight + 1))).toBe(true)
+  }
+  await page.emulateMedia({media:'print'})
+  await expect(print.locator('.variant-page-full .paper-answer-line span')).toHaveCount(2)
+  const pdf = await page.pdf({preferCSSPageSize:true})
+  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/gu)).toHaveLength(await print.locator('.variant-page').count())
+})
+
 test('a verified schematic with many schedule rows retains all of its givens across A4 continuations', async ({page}) => {
   const lesson = structuredClone(catalog.find(lesson => lesson.id === 'tank-valves')!)
   const outlet = lesson.scene.actors[1]
@@ -83,6 +153,8 @@ test('a verified schematic with many schedule rows retains all of its givens acr
   const fragments = preview.locator('.variant-card[data-variant="1"]')
   expect(await fragments.locator('.problem-schematic dl').count()).toBeGreaterThan(1)
   expect(await fragments.locator(rows).allTextContents()).toEqual(expected)
+  await expect(fragments.locator('.paper-answer-line')).toHaveCount(1)
+  await expect(fragments.last().locator('.paper-answer-line')).toBeVisible()
   await page.emulateMedia({media:'print'})
   const print = page.locator('body > .variant-print-root')
   const pdf = await page.pdf({preferCSSPageSize:true})
