@@ -129,7 +129,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       if (trigger.kind === 'time' && !previous) {
         t = time(trigger.minutes)
         if (t !== '0' && !since) reasons.add('Участник «' + actor.name + '» отправляется через ' + quantityText(t) + ' ' + periodUnit + ' от начала отсчёта.')
-      } else if (trigger.kind === 'afterPrevious' && previous && shore(previous) === '0') {
+      } else if (trigger.kind === 'afterPrevious' && previous && shore(actor, previous) === '0') {
         const wait = time(trigger.minutes)
         if (afterStart && typeof wait === 'string') knownWait = knownWait.add(wait)
         else {
@@ -244,7 +244,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
     }
     reasons.add('Путь участника «' + actor.name + '» равен модулю скорости относительно берега, умноженному на время от его старта до наблюдаемого события.')
   }
-  const river = scene.environment === 'river' && current !== '0' ? 'Складываем собственную скорость и скорость течения с учётом их направлений. ' : ''
+  const river = scene.environment === 'river' && scene.actors.some(actor => value(riverCurrent(scene, actor), units.rate) !== '0') ? 'Складываем собственную скорость и скорость течения с учётом их направлений. ' : ''
   const method = {title:'Время и путь по этапам', body:river + [...reasons].join(' ')}
   // One timed passage gives a linear shore-speed equation even when both
   // medium and native speed are unknown. Check every root on the actual trace.
