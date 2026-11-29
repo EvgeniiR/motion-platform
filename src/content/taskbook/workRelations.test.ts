@@ -53,6 +53,17 @@ describe('editable work relations', () => {
     delete lesson.parameters.find(p => p.id === 'slow')!.domain!.integer
     expect(solve(lesson).status).toBe('underdetermined')
   })
+  it('distinguishes two positive whole rates from two irrational rates under the whole-number premise', () => {
+    const lesson = joint.build()
+    set(lesson,'batch','36')
+    expect(solve(lesson).status).toBe('underdetermined')
+    set(lesson,'batch','37')
+    const result = solve(lesson)
+    expect(result.status).toBe('inconsistent')
+    expect(result.steps.map(step => step.body).join(' ')).toContain('по условию требуется целое значение')
+    delete lesson.parameters.find(p => p.id === 'slow')!.domain!.integer
+    expect(solve(lesson).status).toBe('unsupported')
+  })
   it('moves workers at the same instant and balances separate worker-hour totals', () => {
     const lesson = team.build()
     set(lesson,'after','2')

@@ -65,11 +65,15 @@ function integerRoot(n: bigint): bigint {
     estimate = next;
   }
 }
-function radical(value: Rational): Rational {
+function radical(value: Rational, integerEquation?: string): Rational {
   const a = integerRoot(value.numerator);
   const b = integerRoot(value.denominator);
-  if (a * a !== value.numerator || b * b !== value.denominator)
-    throw new Unproved('Квадратный корень из ' + format(value) + ' иррациональный. Этот метод проверяет только точные рациональные корни.');
+  if (a * a !== value.numerator || b * b !== value.denominator) {
+    const reason = 'Квадратный корень из ' + format(value) + ' иррациональный.';
+    if (integerEquation)
+      throw new Contradiction(integerEquation + ' ' + reason + ' Оба корня уравнения иррациональны, а по условию требуется целое значение.');
+    throw new Unproved(reason + ' Этот метод проверяет только точные рациональные корни.');
+  }
   return new Rational(a, b);
 }
 function polynomialText(p: Poly, symbol: string, ascending = false): string {
@@ -133,7 +137,8 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   if (p.length > 3 || !variable) throw new Unproved('После упрощения степень уравнения выше второй.');
   // Make the leading coefficient positive and reduce the equation to a monic polynomial.
   const normalized = p.map(value => value.div(p[p.length - 1]));
-  const symbol = symbolFor(problem.parameters.find(p => p.id === variable)!);
+  const parameter = problem.parameters.find(p => p.id === variable)!;
+  const symbol = symbolFor(parameter);
   const text = polynomialText(normalized, symbol) + ' = 0.';
   if (p.length === 2) return { id: variable, symbol, roots: [normalized[0].mul(-1)], explanation: text };
   const [c, b] = normalized;
@@ -141,7 +146,7 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
     const square = c.mul(-1);
     const equation = symbol + '² = ' + format(square) + '.';
     if (square.cmp(0) < 0) throw new Contradiction(equation + ' Квадрат действительного числа неотрицателен. Действительных корней нет.');
-    const root = radical(square);
+    const root = radical(square, parameter.domain?.integer ? equation : undefined);
     const roots = root.cmp(0) === 0 ? [root] : [root, root.mul(-1)];
     const explanation = equation + ' ' + symbol + (roots.length === 1 ? ' = 0.' : ' = ±√(' + format(square) + ') = ±' + format(root) + '.');
     return {id:variable, symbol, roots, explanation, square, clearing:clearTwoFractions(left, right, parse, problem, variable, symbol)};
@@ -153,7 +158,7 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   };
   const discriminant = text + ' Дискриминант D = ' + factor(b, true) + '² − 4·' + factor(c) + ' = ' + format(d) + '.';
   if (d.cmp(0) < 0) throw new Contradiction(discriminant + ' Действительных корней нет.');
-  const sqrt = radical(d);
+  const sqrt = radical(d, parameter.domain?.integer ? discriminant : undefined);
   const x1 = b.mul(-1).add(sqrt).div(2);
   const x2 = b.mul(-1).sub(sqrt).div(2);
   const roots = x1.cmp(x2) === 0 ? [x1] : [x1, x2];
