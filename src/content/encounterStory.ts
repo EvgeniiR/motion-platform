@@ -8,6 +8,12 @@ function place(ctx: StoryContext, mark: Landmark): Phrase {
   return ctx.bind({kind:'landmark', markId:mark.id, field:'name'}, undefined, 'place')
 }
 
+function departurePlace(ctx: StoryContext, mark: Landmark): Phrase {
+  return /^[\p{L}\d]$/u.test(mark.label)
+    ? say('из пункта {{0}}','from point {{0}}',place(ctx,mark))
+    : ctx.bind({kind:'landmark',markId:mark.id,field:'name'}, undefined, 'fromPlace')
+}
+
 function coordinate(ctx: StoryContext, mark: Landmark): Phrase {
   return ctx.bind({kind:'landmark', markId:mark.id, field:'coordinate'})
 }
@@ -21,8 +27,10 @@ function geography(ctx: StoryContext, a: Landmark, b: Landmark, flow: number): P
   if (!first || !second) return ''
   if (typeof a.at === 'string' && first.cmp(0) === 0 && second.cmp(0) > 0) {
     if (flow !== 0) {
-      return say(flow > 0 ? 'Пункт {{0}} находится на {{1}} ниже пункта {{2}} по течению.' : 'Пункт {{0}} находится на {{1}} выше пункта {{2}} по течению.',
-        flow > 0 ? 'Point {{0}} lies {{1}} downstream from point {{2}}.' : 'Point {{0}} lies {{1}} upstream from point {{2}}.', place(ctx,b), coordinate(ctx,b), place(ctx,a))
+      const destination = ctx.bind({kind:'landmark',markId:b.id,field:'name'},undefined,'placeTitle')
+      const origin = ctx.bind({kind:'landmark',markId:a.id,field:'name'},undefined,'ofPlace')
+      return say(flow > 0 ? '{{0}} находится на {{1}} ниже {{2}} по течению.' : '{{0}} находится на {{1}} выше {{2}} по течению.',
+        flow > 0 ? '{{0}} lies {{1}} downstream from {{2}}.' : '{{0}} lies {{1}} upstream from {{2}}.', destination, coordinate(ctx,b), origin)
     }
     return say('Расстояние от пункта {{0}} до пункта {{1}} — {{2}}.', 'Points {{0}} and {{1}} are {{2}} apart.',
       place(ctx,a), place(ctx,b), coordinate(ctx,b))
@@ -105,9 +113,9 @@ function speedDifference(ctx: StoryContext, a: Actor, b: Actor): StatementStory 
   if (typeof pace === 'string' || !('param' in pace) || typeof sum === 'string' || !('op' in sum) || sum.op !== 'add' ||
     typeof sum.left === 'string' || !('param' in sum.left) || sum.left.param !== pace.param ||
     statementDirection(lesson,pace,units.rate) !== 1 || known(sum.right,units.rate)?.cmp(0) !== 1) return
-  const setup = say('{{0}} и {{1}} одновременно отправляются из пункта {{2}} по прямой дороге в одном направлении.',
-    '{{0}} and {{1}} set off together from point {{2}} along a straight road in the same direction.',
-    ctx.actorName(a),ctx.actorName(b),place(ctx,mark))
+  const setup = say('{{0}} и {{1}} одновременно отправляются {{2}} по прямой дороге в одном направлении.',
+    '{{0}} and {{1}} set off together {{2}} along a straight road in the same direction.',
+    ctx.actorName(a),ctx.actorName(b),departurePlace(ctx,mark))
   const rates = say('{{0}} движется со скоростью {{1}}, а {{2}} — на {{3}} быстрее.',
     '{{0}} travels at {{1}} and {{2}} travels {{3}} faster.',
     ctx.actorName(a),ctx.stageRate(a,first),ctx.actorName(b),ctx.amount(sum.right,units.rate))
@@ -167,7 +175,10 @@ function departures(ctx: StoryContext, a: Departure, b: Departure): StatementSto
     let sentence: Phrase
     if (river) {
       if (sign === 0) {
-        sentence = index === 0
+        sentence = index === 0 && mark.label.length > 1
+          ? say('{{1}} плывёт {{0}} вниз по течению.', '{{1}} drifts downstream {{0}}.',departurePlace(ctx,mark),
+            ctx.bind({kind:'actor',actorId:actor.id},undefined,'opening'))
+          : index === 0
           ? say('Из пункта {{0}} вниз по течению отправляется {{1}}.', 'From point {{0}}, {{1}} sets off downstream with the current.',place(ctx,mark),subject)
           : say('{{2}} из пункта {{0}} вниз по течению отправляется {{1}}.', '{{2}} {{1}} sets off downstream from point {{0}} with the current.',place(ctx,mark),subject,onset)
       } else {
@@ -178,8 +189,8 @@ function departures(ctx: StoryContext, a: Departure, b: Departure): StatementSto
         const departure = index === 0
           ? say('Из пункта {{0}} выходит {{1}} и держит курс {{2}}.', 'From point {{0}}, {{1}} sets off {{2}}.',place(ctx,mark),subject,course)
           : approaching
-            ? say('{{2}} из пункта {{0}} навстречу {{3}} выходит {{1}}.',
-              '{{2}} {{1}} leaves point {{0}} and heads towards {{3}}.',place(ctx,mark),subject,onset,
+            ? say('{{2}} {{0}} навстречу {{3}} выходит {{1}}.',
+              '{{2}} {{1}} sets off {{0}} towards {{3}}.',departurePlace(ctx,mark),subject,onset,
               ctx.bind({kind:'actor',actorId:first.actor.id},undefined,'dative'))
             : say('{{3}} из пункта {{0}} выходит {{1}} и держит курс {{2}}.', '{{3}} {{1}} leaves point {{0}} and heads {{2}}.',place(ctx,mark),subject,course,onset)
         sentence = join([departure, say('Скорость {{1}} в стоячей воде — {{0}}.', 'In still water, {{1}} travels at {{0}}.',stageRate(actor,stage,true),

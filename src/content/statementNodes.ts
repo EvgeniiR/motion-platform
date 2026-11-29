@@ -179,7 +179,7 @@ export function decodeLinkedStatement(input: unknown): LinkedStatement {
       if (form === undefined) return {id, kind:'reference', reference}
       if (reference.kind === 'actor' && (form === 'subject' || form === 'indefinite' || form === 'genitive' || form === 'dative' || form === 'opening') ||
         reference.kind === 'stage' && reference.field === 'start' && form === 'opening' ||
-        reference.kind === 'landmark' && reference.field === 'name' && (form === 'place' || form === 'fromPlace' || form === 'towardsPlace' || form === 'atPlace'))
+        reference.kind === 'landmark' && reference.field === 'name' && (form === 'place' || form === 'fromPlace' || form === 'towardsPlace' || form === 'atPlace' || form === 'placeTitle' || form === 'ofPlace'))
         return {id, kind:'reference', reference, form}
       return formatError()
     }
@@ -520,7 +520,7 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: 
     case 'landmark': {
       const mark = lesson.scene.landmarks.find((entry) => entry.id === ref.markId)
       if (!mark) return missing()
-      if (ref.field === 'name' && (form === 'fromPlace' || form === 'towardsPlace' || form === 'atPlace')) return resolved(landmarkPhrase(lesson,mark,form))
+      if (ref.field === 'name' && (form === 'fromPlace' || form === 'towardsPlace' || form === 'atPlace' || form === 'placeTitle' || form === 'ofPlace')) return resolved(landmarkPhrase(lesson,mark,form))
       if (ref.field === 'name') return resolved(form === 'place' && !/^[\p{L}\d]$/u.test(mark.label)
         ? tr('«{{0}}»', '“{{0}}”', mark.label) : mark.label)
       const coordinate = resolveStatementQuantity(lesson, mark.at, lesson.scene.unit)
