@@ -1,4 +1,4 @@
-import { tr } from '../i18n/messages'
+import { appLocale, tr } from '../i18n/messages'
 import { eventActorName, eventStages } from './eventStage'
 import { comparisonFactText, comparisonSetupText } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
@@ -321,10 +321,10 @@ function resolveStageStart(lesson: Lesson, start: Trigger, previous?: Stage): Re
   if (!actor) return missing()
   if (start.kind === 'reaches') {
     const mark = lesson.scene.landmarks.find((entry) => entry.id === start.markId)
-    return mark ? resolved(tr('в момент, когда участник «{{0}}» достигнет отметки «{{1}}»', 'when “{{0}}” reaches marker “{{1}}”', actor.name, mark.label)) : missing()
+    return mark ? resolved(tr('в момент, когда участник «{{0}}» достигнет отметки «{{1}}»', 'when {{0}} reaches landmark {{1}}', actor.name, mark.label)) : missing()
   }
   const distance = resolveStatementQuantity(lesson, start.distance, units.quantity)
-  return distance.status === 'missing' ? distance : { ...distance, text: tr('в момент, когда участник «{{0}}» пройдёт суммарно {{1}}', 'when “{{0}}” has travelled a total of {{1}}', actor.name, distance.text) }
+  return distance.status === 'missing' ? distance : { ...distance, text: tr('в момент, когда участник «{{0}}» пройдёт суммарно {{1}}', 'when {{0}} has travelled a total of {{1}}', actor.name, distance.text) }
 }
 
 type GraphStage = Stage & {graph:GraphSegment; start:{kind:'time'; minutes:string}}
@@ -357,8 +357,8 @@ function graphRunText(lesson:Lesson, actor:Actor, first:number, untilStageId:str
   const points = [point(start.start.minutes,start.graph.from), ...stages.map(s => point(s.graph.endMinutes,s.graph.to))]
   const axis = start.graph.quantity === 'position' ? tr('координаты x(t)', 'position x(t)') : tr('пути s(t)', 'distance travelled s(t)')
   const frame = ['river','lake'].includes(lesson.scene.environment) ? tr(' относительно берега', ' relative to the bank') : ''
-  const who = actor.glyph === 'cyclist' && actor.name === tr('Велосипедист', 'Cyclist')
-    ? tr('велосипедиста', 'the cyclist') : eventActorName(actor)
+  const who = appLocale() === 'ru' && actor.glyph === 'cyclist' && actor.name === 'Велосипедист'
+    ? 'велосипедиста' : eventActorName(actor)
   const text = tr('График {{0}} {{1}}{{2}} проходит через точки {{3}} и {{4}}. Соседние точки соединены отрезками.',
     'The graph of {{0}} for {{1}}{{2}} passes through {{3}} and {{4}}. Consecutive points are joined by straight lines.',
     axis, who, frame, points.slice(0,-1).join(', '), points.at(-1)!)
@@ -449,7 +449,7 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
         const id = mark.at.param
         const parameter = lesson.parameters.find(entry => entry.id === id)!
         // A descriptive label can simply repeat the name of the field.
-        if (['Координата отметки ', 'Coordinate of marker '].some(prefix => coordinateLabel(parameter.label) === coordinateLabel(prefix + mark.label))) {
+        if (['Координата отметки ', 'Coordinate of marker ', 'Coordinate of landmark '].some(prefix => coordinateLabel(parameter.label) === coordinateLabel(prefix + mark.label))) {
           return { ...coordinate, text: withUnit('?', parameter.unit || lesson.scene.unit) }
         }
       }
@@ -472,7 +472,7 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
           ? tr(' Направление движения — в сторону роста координаты.', ' The coordinate increases.')
           : tr(' Направление движения — в сторону уменьшения координаты.', ' The coordinate decreases.')
         return resolved(tr('График {{0}} участника «{{1}}» ({{2}}{{3}}) — отрезок с вершинами {{4}} и {{5}}.{{6}}',
-          'The graph of {{0}} for “{{1}}” ({{2}}{{3}}) is a straight line segment from {{4}} to {{5}}.{{6}}',
+          'The graph of {{0}} for {{1}} ({{2}}{{3}}) is a straight line segment from {{4}} to {{5}}.{{6}}',
           symbol, actor.name, axis, frame, point(stage.start.minutes, g.from), point(g.endMinutes, g.to), direction))
       }
       return ref.field === 'start'
@@ -497,8 +497,8 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
     append(tr('Участники', 'Participants'), name + tr(' — имя', ' — name'), { kind: 'actor', actorId })
   }
   for (const { id: markId, label } of lesson.scene.landmarks) {
-    append(tr('Отметки', 'Markers'), label + tr(' — название', ' — label'), { kind: 'landmark', markId, field: 'name' })
-    append(tr('Отметки', 'Markers'), label + tr(' — координата', ' — coordinate'), { kind: 'landmark', markId, field: 'coordinate' })
+    append(tr('Отметки', 'Landmarks'), label + tr(' — название', ' — label'), { kind: 'landmark', markId, field: 'name' })
+    append(tr('Отметки', 'Landmarks'), label + tr(' — координата', ' — coordinate'), { kind: 'landmark', markId, field: 'coordinate' })
   }
   for (const { id: actorId, name, stages } of lesson.scene.actors) {
     stages.forEach(({ id: stageId, graph }, index) => {

@@ -397,3 +397,27 @@ it('keeps the English wording and reference values when any built-in condition i
     }
   })
 })
+
+it('reads the pursuit with live names and landmarks without changing its stored or public form', () => {
+  const task = lesson('cyclist-pursuit')
+  const doc = {version:2 as const, lesson:task, notes:[]}
+  const raw = JSON.stringify(doc)
+  const publicCopy = JSON.stringify(createTaskSnapshot(doc))
+  withAppLocale('en', () => {
+    const statement = linked(task)
+    const read = () => resolveStatement({lesson:task, statement}).text
+    expect(read()).toContain('Cyclist 1 sets off from landmark A at 12 km/h.')
+    expect(read()).toContain('when Cyclist 1 reaches landmark M')
+    expect(read()).toContain('after Cyclist 1 sets off does Cyclist 2 first catch up')
+    expect(JSON.stringify(doc)).toBe(raw)
+    expect(JSON.stringify(createTaskSnapshot(doc))).toBe(publicCopy)
+    const edited = structuredClone({version:3 as const, lesson:task, notes:[], statement})
+    edited.lesson.scene.actors[0].name = 'rIVER {{0}}'
+    edited.lesson.scene.landmarks[0].label = 'A · Один'
+    const text = resolveStatement(edited).text
+    expect(text).toContain('rIVER {{0}} sets off from landmark A · Один')
+    expect(text).toContain('when rIVER {{0}} reaches landmark M')
+    expect(text).toContain('after rIVER {{0}} sets off does Cyclist 2 first catch up')
+    expect(openTaskCopy(createTaskSnapshot(edited)).statement).toEqual(edited.statement)
+  })
+})
