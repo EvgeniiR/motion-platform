@@ -40,6 +40,19 @@
   width: 8.6em;
 }
 
+.problem-schematic > .problem-schematic__separate-tanks {
+  width: 12em;
+}
+
+.problem-schematic > .problem-schematic__passage {
+  width: min(100%, 25em);
+}
+
+.problem-schematic .problem-schematic__passage text {
+  text-anchor: start;
+  font-size: 12px;
+}
+
 .problem-schematic__marks {
   display: flex;
   margin: .25em 0 .4em;

@@ -31,8 +31,23 @@ describe('printable problem schematics', () => {
     const markup = render('cyclist-pursuit')
     expect(markup).toContain('6 км')
     expect(markup).toContain('18 км/ч')
+    expect(markup).toContain('Второй велосипедист · старт')
     expect(markup).toContain('достигнет отметки')
+    expect(markup).toContain('без масштаба')
     expect(markup).not.toContain('Место встречи')
+  }))
+
+  it.each(['ru','en'] as const)('labels the stated stop on an illustrated route in %s', locale => withAppLocale(locale, () => {
+    const {lesson} = entry('road-graph-cyclist')
+    lesson.scene.landmarks = [
+      {id:'school', label:'School', at:'-1'},
+      {id:'bridge', label:'Bridge', at:'2'},
+      {id:'park', label:'Park', at:'5'},
+    ]
+    const statement = resolveStatement({lesson}).text
+    const markup = renderToStaticMarkup(<ProblemSchematic lesson={lesson} statement={statement}/>)
+    expect(markup).toContain(locale === 'ru' ? 'Велосипедист · остановка' : 'Cyclist · stop')
+    expect(markup).toContain(locale === 'ru' ? '30 мин' : '30 min')
   }))
 
   it.each(['ru','en'] as const)('prints isolated observations as measurements in %s', locale => withAppLocale(locale, () => {
@@ -50,6 +65,8 @@ describe('printable problem schematics', () => {
     expect(markup).toContain('180 м')
     expect(markup).toContain('Длина моста')
     expect(markup).toContain('540 м')
+    expect(markup).toContain('Въезд головы')
+    expect(markup).toContain('Выход хвоста')
     expect(markup).not.toContain('720 м')
   }))
 
@@ -57,7 +74,15 @@ describe('printable problem schematics', () => {
     const markup = render('ege-rail-train-crossing-01')
     expect(markup.match(/class="problem-schematic__vehicle"/gu)).toHaveLength(2)
     expect(markup).toContain('scale(-1 1)')
+    expect(markup.match(/km\/h/gu)).toHaveLength(2)
+    expect(markup).not.toContain('m/min')
     expect(markup).not.toContain('200 m')
+  }))
+
+  it('identifies the chosen arc separately from the still-unknown runner directions', () => withAppLocale('ru', () => {
+    const markup = render('track-lap')
+    expect(markup).toContain('problem-schematic__reference-arc')
+    expect(markup).toContain('А → Б')
   }))
 
   it('keeps the actual trial names and durations, including both sides of a comparison', () => withAppLocale('ru', () => {
@@ -84,18 +109,30 @@ describe('printable problem schematics', () => {
     expect(markup).toContain('144 л')
     expect(markup).not.toContain('288 л')
     expect(markup).not.toContain('problem-schematic__tank')
+    expect(markup).toContain('Ёмкость 1')
+    expect(markup).toContain('Ёмкость 2')
+    expect(markup).not.toContain('problem-schematic__water')
+    expect(render('tank-valves')).toContain('без масштаба')
   }))
 
   it('shows parallel courses and labels the transport for mixed-mode trips', () => withAppLocale('en', () => {
     const ships = render('sea-cargo-overtaking')
     expect(ships).toContain('Parallel courses')
+    expect(ships).toContain('not to scale')
     expect(ships).toContain('Beacon')
     expect(ships).toContain('Wave')
+    expect(ships).toContain('Wave bow to Beacon stern')
+    expect(ships).toContain('Wave stern to Beacon bow')
     expect(ships).not.toContain('640 m')
     const mixed = render('fipi-mr2026-basic-20.1')
     expect(mixed).toContain('Outward · yacht')
     expect(mixed).toContain('Return · plane')
     expect(mixed).not.toContain('for display')
+  }))
+
+  it('distinguishes stage changes from pair trials', () => withAppLocale('ru', () => {
+    expect(render('shared-order')).toContain('Нина · присоединяется')
+    expect(render('ege-work-pairs-01')).toContain('Данные о работе')
   }))
 
   it('allows no figure for unmatched prose or stale catalog structure', () => withAppLocale('en', () => {
