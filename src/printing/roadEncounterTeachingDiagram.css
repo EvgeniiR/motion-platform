@@ -47,6 +47,17 @@
   inset-block-start: .28em;
 }
 
+.paper-road-break {
+  background: #fff;
+  border-inline: 1px solid currentColor;
+  height: .54em;
+  inset-block-start: .02em;
+  inset-inline-start: calc(var(--road-from) + var(--road-width) / 2 - .16em);
+  position: absolute;
+  transform: skewX(-24deg);
+  width: .32em;
+}
+
 .paper-road-span {
   min-height: 1.53em;
   padding-block-end: .2em;

@@ -34,9 +34,10 @@ const families: [string,string][] = [
   ['exercise-braking-time','acceleration-givens'],
 ]
 
-function print(id: string, language: AppLocale) {
+function print(id: string, language: AppLocale, values?: Record<string,string>) {
   setAppLocale(language)
-  const doc = displayDocument(source(id))
+  const original = source(id)
+  const doc = displayDocument(values ? {...original,lesson:varyLesson(original.lesson,values)} : original)
   const {lesson,statement} = doc
   const premises = readPrintPremises(lesson,resolveStatement(doc).text,statement)
   return renderToStaticMarkup(<RoadEncounterTeachingDiagram {...{lesson,language,premises:premises!}}/>)
@@ -103,10 +104,29 @@ describe('printed road approaches and shared starts', () => {
 
   it('draws both full trips in the station-to-mill story and leaves the route length unstated', () => {
     const html = print('road-courier-rider-duration','en')
+    expect(html).toContain('data-road-middle="near-end"')
+    expect(html).toContain('translateX(30%)')
     expect(html).toContain('Direction Station → Mill')
     expect(html).toContain('Direction Mill → Station')
     expect(html).toContain('The driver arrives 4 h earlier')
     expect(html).not.toContain('100 km')
+  })
+
+  it.each(['exercise-meeting-speed-1','exercise-meeting-speed-2'])('uses exact fractional lengths to place the meeting in %s', id => {
+    for (const [fraction,placement] of [['7/5','near-start'], ['7/6','halfway'], ['7/8','near-end']] as const) {
+      const html = print(id,'en',{'parameter:d':'7/3','parameter:s':fraction})
+      expect(html).toContain('data-road-middle="' + placement + '"')
+      expect(html).toContain('Meeting–B · ' + fraction + ' km')
+      expect(html).toContain('A–Meeting · ? km')
+    }
+  })
+
+  it('shows only the known gap when the first walking leg could have any length', () => {
+    const html = print('road-walking-gap','en')
+    expect(html).toContain('paper-road-break')
+    expect(html).toContain('Station–Sasha · ?')
+    expect(html).toContain('Sasha–Zhenya · 450 m')
+    expect(html).not.toContain('data-road-middle')
   })
 
   it('does not borrow a catalog interpretation for an edited approach', () => {

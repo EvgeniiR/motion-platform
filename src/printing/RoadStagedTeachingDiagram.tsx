@@ -4,6 +4,7 @@ import { minutesPerPeriod, sameScalar, type Actor, type Landmark, type Scalar, t
 import { q } from '../domain/rational'
 import { resolveQuantity, sameGivenQuantity, sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
+import { intervalPlacement, qualitativeOffset, type IntervalPlacement } from './roadIntervalPlacement'
 import type { TeachingDiagramProps } from './teachingDiagramTypes'
 import './roadStagedTeachingDiagram.css'
 
@@ -62,10 +63,11 @@ function markReading(props:TeachingDiagramProps, mark:Landmark) {
   return props.premises.quantity(mark.at,props.lesson.scene.unit,{kind:'landmark',markId:mark.id,field:'coordinate'})
 }
 
-function routeLayout(anchors:Anchor[]) {
+function routeLayout(anchors:Anchor[], middle?:IntervalPlacement) {
   const columns = anchors.length === 2 ? 3 : anchors.length
   const column = (i:number) => (anchors.length === 2 ? 2 * i : i) + 1
-  return {columns,column,x:(i:number) => (column(i) - .5) * 360 / columns}
+  const shift = (i:number) => i === 1 ? qualitativeOffset(middle) * 36 : 0
+  return {columns,column,shift,x:(i:number) => (column(i) - .5) * 360 / columns + shift(i)}
 }
 
 function Arrow({from,to,y,tone,pauseAt}: {from:number; to:number; y:number; tone?:Lane['tone']; pauseAt?:number}) {
@@ -78,16 +80,17 @@ function Arrow({from,to,y,tone,pauseAt}: {from:number; to:number; y:number; tone
   </g>
 }
 
-function Route({type,anchors,spans,lanes,note}: {
-  type:string; anchors:Anchor[]; spans:Span[]; lanes:Lane[]; note?:string
+function Route({type,anchors,spans,lanes,note,middle}: {
+  type:string; anchors:Anchor[]; spans:Span[]; lanes:Lane[]; note?:string; middle?:IntervalPlacement
 }):ReactElement {
-  const {columns,column,x} = routeLayout(anchors)
+  const {columns,column,shift,x} = routeLayout(anchors,middle)
   const endOfLanes = 11 + 23 * lanes.length
   const bottom = endOfLanes + (spans.length > 0 ? 22 : 0)
-  return <figure className="problem-schematic teaching-diagram road-stage" data-schematic={type}>
+  return <figure className="problem-schematic teaching-diagram road-stage" data-schematic={type} data-road-middle={middle}>
     <figcaption>{tr('Схема маршрута · без масштаба','Route diagram · not to scale')}</figcaption>
     <div className="road-stage__anchors" style={{gridTemplateColumns:`repeat(${columns}, minmax(0, 1fr))`}}>
-      {anchors.map(({label,detail},index) => <div key={index} style={{gridColumn:column(index)}}>
+      {anchors.map(({label,detail},index) => <div key={index}
+        style={{gridColumn:column(index),transform:shift(index) ? `translateX(${shift(index) * columns / 3.6}%)` : undefined}}>
         <strong>{label}</strong>{detail && <span>{detail}</span>}
       </div>)}
     </div>
@@ -176,8 +179,9 @@ function waitingCyclist(props:TeachingDiagramProps) {
       statementDirection(lesson,depart.rate,rateUnit) !== 1 || statementDirection(lesson,leave.rate,rateUnit) !== -1) return null
   const travel = resolveQuantity(depart.rate,lesson.parameters,rateUnit).mul(resolveQuantity(stop.start.minutes,lesson.parameters,'min'))
     .div(minutesPerPeriod(lesson.scene.period))
-  if (travel.cmp(0) <= 0 || travel.cmp(resolveQuantity(finish.at,lesson.parameters,lesson.scene.unit)) >= 0) return null
-  return <Route type="road-waiting-cyclist" anchors={[
+  const span = resolveQuantity(finish.at,lesson.parameters,lesson.scene.unit)
+  if (travel.cmp(0) <= 0 || travel.cmp(span) >= 0) return null
+  return <Route type="road-waiting-cyclist" middle={intervalPlacement(span,travel)} anchors={[
     {label:start.label},{label:tr('{{0}} ждёт','{{0}} waits',nadya.name),detail:tr('с t = {{0}}','from t = {{0}}',waitAt),open:true},{label:finish.label},
   ]} spans={[{from:0,to:2,label:length}]} lanes={[
     {from:0,to:1,label:nadya.name + ' · ' + westSpeed},
@@ -205,7 +209,7 @@ function checkpoint(props:TeachingDiagramProps) {
   const travel = resolveQuantity(out.rate,lesson.parameters,rateUnit).mul(resolveQuantity(stop.start.minutes,lesson.parameters,'min'))
     .div(minutesPerPeriod(scene.period))
   if (gap.cmp(0) <= 0 || travel.cmp(gap) <= 0) return null
-  return <Route type="road-checkpoint-return" anchors={[
+  return <Route type="road-checkpoint-return" middle={intervalPlacement(travel,gap)} anchors={[
     {label:start.label,detail:startAt},{label:point.label,detail:pointAt},
     {label:tr('Место привала','Rest stop'),detail:tr('с t = {{0}}','from t = {{0}}',stopAt),open:true},
   ]} spans={[]} lanes={[
@@ -220,16 +224,20 @@ function returningChase(props:TeachingDiagramProps) {
   const [leader,rider] = scene.actors
   const courierCase = premises.catalogId === 'practice-encounter-returning-courier'
   if (scene.actors.length !== 2 || !isZero(leader.initial) || !isZero(rider.initial) || question.kind !== 'parameter') return null
+  const [leadOut] = leader.stages
   const [out,back] = rider.stages
-  if (!out || !back || !sameRateReturn(out,back) || out.start.kind !== 'time') return null
+  if (!leadOut || !beginsNow(leadOut) || !out || !back || !sameRateReturn(out,back) || out.start.kind !== 'time') return null
   const [start,meeting,finish] = scene.landmarks
   if (courierCase ? !start || !meeting || !finish || !reached(back,rider,meeting) ||
       !sameScalar(meeting.at,reference(question.paramId)) : scene.landmarks.length !== 0 || back.start.kind !== 'time') return null
   const length = value(props,courierCase ? 'span' : 'd')
   const delay = onset(props,rider,out)
   const speed = rate(props,rider,out)
-  if (!length || !delay || !speed || statementDirection(lesson,out.rate,sceneUnits(scene).rate) !== 1) return null
-  return <Route type="road-turn-at-catch" anchors={[
+  if (!length || !delay || !speed || statementDirection(lesson,out.rate,sceneUnits(scene).rate) !== 1 ||
+      resolveQuantity(out.start.minutes,lesson.parameters,'min').cmp(0) <= 0) return null
+  // The late mover is faster and comes back at their outward speed. With
+  // equal times from the catch to the two endpoints, the return leg is longer.
+  return <Route type="road-turn-at-catch" middle="near-end" anchors={[
     {label:start?.label ?? tr('А','A')},{label:tr('Обгон и разворот','Catch and turn'),open:true},
     {label:finish?.label ?? tr('Б','B')},
   ]} spans={[{from:0,to:2,label:length}]} lanes={[

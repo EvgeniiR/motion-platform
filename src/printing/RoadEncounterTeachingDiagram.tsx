@@ -1,9 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { resolveStatementQuantity, statementDirection } from '../content/statementNodes'
 import { minutesPerPeriod, parameterIds, sameScalar, type Actor, type Lesson, type Scalar, type Stage } from '../domain/model'
-import { q } from '../domain/rational'
+import { q, type Rational } from '../domain/rational'
 import { resolveQuantity, sceneUnits } from '../domain/units'
 import type { AppLocale } from '../i18n/locale'
+import { intervalPlacement, qualitativeOffset, type IntervalPlacement } from './roadIntervalPlacement'
 import type { TeachingDiagramProps } from './teachingDiagramTypes'
 import './roadEncounterTeachingDiagram.css'
 
@@ -38,6 +39,10 @@ function visibleParameter({premises}: TeachingDiagramProps, id: string) {
   return premises.valueOf({kind:'parameter',paramId:id,field:'value'})
 }
 
+function knownParameter(lesson: Lesson, id: string, unit: string) {
+  return known(lesson,{param:id},unit)
+}
+
 function visibleDelay({lesson,premises}: TeachingDiagramProps, actor: Actor) {
   const [stage] = actor.stages
   if (stage?.start.kind !== 'time') return
@@ -50,25 +55,31 @@ function location(index: number, count: number) {
   return (index + .5) * 100 / count
 }
 
-function spanStyle(from: number, to: number, count: number) {
-  const start = location(Math.min(from,to),count)
-  const end = location(Math.max(from,to),count)
+function spanStyle(from: number, to: number, positions: number[]) {
+  const start = positions[Math.min(from,to)]
+  const end = positions[Math.max(from,to)]
   return {'--road-from':start + '%','--road-width':end - start + '%'} as CSSProperties
 }
 
-function Strip({points, lanes, spans = [], language}: {
+function Strip({points, lanes, spans = [], language, middle, breakBeforeMiddle = false}: {
   points: Point[]; lanes: Lane[]; spans?: Span[]; language: AppLocale
+  middle?: IntervalPlacement; breakBeforeMiddle?: boolean
 }) {
   const count = points.length
-  return <div className="paper-road-strip" style={{'--road-points':count} as CSSProperties}>
+  const offset = 10 * qualitativeOffset(middle)
+  const positions = points.map((_,index) => location(index,count) + (index === 1 ? offset : 0))
+  const style = (from: number,to: number) => spanStyle(from,to,positions)
+  return <div className="paper-road-strip" data-road-middle={middle} style={{'--road-points':count} as CSSProperties}>
     {spans.map(({from,to,value}) => <div className="paper-road-span" key={from + ':' + to} data-road-span={from + ':' + to}
-      aria-label={points[from].name + '–' + points[to].name + ' · ' + value}>
-      <span className="paper-road-bracket" style={spanStyle(from,to,count)} aria-hidden="true"/>
-      <strong style={spanStyle(from,to,count)}>{value}</strong>
+      role="img" aria-label={points[from].name + '–' + points[to].name + ' · ' + value}>
+      <span className="paper-road-bracket" style={style(from,to)} aria-hidden="true"/>
+      <strong style={style(from,to)}>{value}</strong>
     </div>)}
     <div className="paper-road-points">
-      <div className="paper-road-baseline" style={spanStyle(0,count-1,count)} aria-hidden="true"/>
-      {points.map(({name,note},i) => <div className="paper-road-point" key={i}>
+      <div className="paper-road-baseline" style={style(0,count-1)} aria-hidden="true"/>
+      {breakBeforeMiddle && <span className="paper-road-break" style={style(0,1)} aria-hidden="true"/>}
+      {points.map(({name,note},i) => <div className="paper-road-point" key={i}
+        style={i === 1 && offset ? {transform:`translateX(${offset * count}%)`} : undefined}>
         <span className="paper-road-tick" aria-hidden="true"/>
         <strong>{name}</strong>
         {note && <span>{note}</span>}
@@ -76,7 +87,7 @@ function Strip({points, lanes, spans = [], language}: {
     </div>
     <div className="paper-road-lanes">
       {lanes.map(({id,label,note,from,to}) => <div className="paper-road-lane" key={id}>
-        <div className="paper-road-shaft" style={spanStyle(from,to,count)} data-direction={from < to ? 'right' : 'left'}
+        <div className="paper-road-shaft" style={style(from,to)} data-direction={from < to ? 'right' : 'left'}
           role="img" aria-label={localized(language,'Направление','Direction') + ' ' + points[from].name + ' → ' + points[to].name}/>
         <div className="paper-road-lane-label">{label}{note && <span> · {note}</span>}</div>
       </div>)}
@@ -238,6 +249,15 @@ function namedStarts({lesson,language}: TeachingDiagramProps, ends: OpposingFact
   return [choose('Первый старт','First start'),choose('Второй старт','Second start')]
 }
 
+function opposingPlacement(total: Rational, firstSpeed: Rational, secondSpeed: Rational, delay: Rational, period: number): IntervalPlacement {
+  const half = total.div(2)
+  const firstAtHalf = half.div(firstSpeed).mul(period)
+  const secondAtHalf = delay.add(half.div(secondSpeed).mul(period))
+  const order = firstAtHalf.cmp(secondAtHalf)
+  // The participant who would reach halfway first passes it before meeting.
+  return order === 0 ? 'halfway' : order < 0 ? 'near-end' : 'near-start'
+}
+
 function headOn(props: TeachingDiagramProps, facts: OpposingFacts) {
   const {lesson,premises,language} = props
   const {scene} = lesson
@@ -257,7 +277,8 @@ function headOn(props: TeachingDiagramProps, facts: OpposingFacts) {
   const delay = visibleDelay(props,second)
   const observedTime = facts.time && visibleParameter(props,facts.time)
   const fromA = facts.segment === 'from-a' ? visibleParameter(props,'s') : undefined
-  const fromB = facts.segment === 'from-b' ? visibleParameter(props,'fromB') ?? visibleParameter(props,'s') : undefined
+  const fromBId = visibleParameter(props,'fromB') ? 'fromB' : 's'
+  const fromB = facts.segment === 'from-b' ? visibleParameter(props,fromBId) : undefined
   const timeNote = observedTime && (facts.time === 'meetAfterMinutes'
     ? localized(language,'Через ' + observedTime + ' после второго старта',observedTime + ' after the second start')
     : localized(language,'Через ' + observedTime + ' после старта',observedTime + ' after setting off'))
@@ -265,24 +286,50 @@ function headOn(props: TeachingDiagramProps, facts: OpposingFacts) {
   const firstSpeed = visibleRate(props,first)
   const secondSpeed = visibleRate(props,second)
   const atSecondStart = facts.lateSnapshot && delay && firstSpeed && secondSpeed
+  const total = b.sub(a)
+  const period = minutesPerPeriod(scene.period)
+  const fullJourney = facts.ends === 'station-mill'
+  const lead = fullJourney && visibleParameter(props,'lead')
+  const firstRate = firstSpeed && known(lesson,first.stages[0].rate,units.rate)?.abs()
+  const secondRate = secondSpeed && known(lesson,second.stages[0].rate,units.rate)?.abs()
   const secondStart = second.stages[0].start
-  if (atSecondStart && secondStart.kind === 'time') {
-    const velocity = known(lesson,first.stages[0].rate,units.rate)
-    const wait = known(lesson,secondStart.minutes,'min')
-    if (!velocity || !wait || velocity.mul(wait).div(minutesPerPeriod(scene.period)).cmp(b.sub(a)) >= 0) return null
+  const wait = exactStartsAtZero(second.stages[0]) ? q(0) :
+    delay && secondStart.kind === 'time' ? known(lesson,secondStart.minutes,'min') : undefined
+  const measuredLeft = fromA ? knownParameter(lesson,'s',units.quantity) : undefined
+  const measuredRight = fromB ? knownParameter(lesson,fromBId,units.quantity) : undefined
+  const afterSecondStart = facts.time === 'meetAfterMinutes' && observedTime && knownParameter(lesson,facts.time,'min')
+  let middle: IntervalPlacement | undefined
+  if (atSecondStart) {
+    if (!firstRate || !wait) return null
+    const travelled = firstRate.mul(wait).div(period)
+    if (travelled.cmp(total) >= 0) return null
+    middle = intervalPlacement(total,travelled)
+  } else if (lead && exactStartsAtZero(first.stages[0]) && exactStartsAtZero(second.stages[0]) &&
+      knownParameter(lesson,'lead','min')?.cmp(0) === 1) {
+    // The courier and cyclist both cover the full route. The earlier finish
+    // entails the courier goes farther in their equal time up to the meeting.
+    middle = 'near-end'
+  } else if (measuredLeft) {
+    middle = intervalPlacement(total,measuredLeft)
+  } else if (measuredRight) {
+    middle = intervalPlacement(total,total.sub(measuredRight))
+  } else if (afterSecondStart && secondRate) {
+    middle = intervalPlacement(total,total.sub(secondRate.mul(afterSecondStart).div(period)))
+  } else if (firstRate && secondRate && wait && firstRate.cmp(0) > 0 && secondRate.cmp(0) > 0) {
+    middle = opposingPlacement(total,firstRate,secondRate,wait,period)
   }
+  const unknown = localized(language,'? км','? km')
   const spans: Span[] = [
     ...(span ? [{from:0,to:2,value:span}] : []),
     ...(fromA ? [{from:0,to:1,value:fromA}] : []),
-    ...(fromB && facts.time === 't' ? [{from:0,to:1,value:localized(language,'? км','? km')}] : []),
+    ...(!fromA && (!middle || fromB && facts.time === 't') ? [{from:0,to:1,value:unknown}] : []),
     ...(fromB ? [{from:1,to:2,value:fromB}] : []),
+    ...(!fromB && !middle ? [{from:1,to:2,value:unknown}] : []),
   ]
   const namedMiddle = atSecondStart ? localized(language,'Первая машина','First car') : localized(language,'Встреча','Meeting')
-  const fullJourney = facts.ends === 'station-mill'
-  const lead = fullJourney && visibleParameter(props,'lead')
   return <Figure kind={atSecondStart ? 'opposite-late-start' : 'opposite-approach'} language={language}
     caption={atSecondStart ? localized(language,'В момент выезда второй машины','At the second car’s departure') : localized(language,'Встречное движение','Travelling towards each other')}>
-    <Strip language={language} points={[
+    <Strip language={language} middle={middle} breakBeforeMiddle={!middle} points={[
       {name:left}, {name:namedMiddle,note:atSecondStart ? localized(language,'Через ' + delay + ' после выезда из ' + left,delay + ' after leaving ' + left) : timeNote || undefined},
       {name:right},
     ]} spans={spans} lanes={[
@@ -326,10 +373,10 @@ function walkingGap(props: TeachingDiagramProps, id: string) {
   const point = id === 'road-walking-gap' ? scene.landmarks[0]?.label : undefined
   const fastNote = localized(language,'На ' + gain + ' быстрее',gain + ' faster')
   return <Figure kind="same-direction-gap" language={language} caption={localized(language,'Из одной точки в одном направлении','Same start and direction')}>
-    <Strip language={language} points={[
+    <Strip language={language} breakBeforeMiddle points={[
       {name:point ?? localized(language,'Общий старт','Shared start')},
       {name:slower.name},{name:faster.name},
-    ]} spans={[{from:1,to:2,value:gap}]} lanes={[
+    ]} spans={[{from:0,to:1,value:'?'},{from:1,to:2,value:gap}]} lanes={[
       {id:slower.id,label:slower.name,from:0,to:1},
       {id:faster.id,label:faster.name,note:fastNote,from:0,to:2},
     ]}/>
@@ -353,7 +400,7 @@ function afterOvertake(props: TeachingDiagramProps, id: string) {
     ? localized(language,'Дорожный знак · момент обгона','Road sign · moment of overtaking')
     : localized(language,'Момент обгона','Moment of overtaking')
   return <Figure kind="overtake-separation" language={language} caption={localized(language,'После обгона','After the overtake')}>
-    <Strip language={language} points={[
+    <Strip language={language} middle={intervalPlacement(fast,slow)} points={[
       {name:start}, {name:second.name}, {name:first.name},
     ]} lanes={[
       {id:first.id,label:subject(first,firstSpeed),from:0,to:2},

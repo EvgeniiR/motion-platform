@@ -31,6 +31,18 @@ function document(id:string) {
 }
 
 describe('staged road teaching diagrams', () => {
+  it.each([
+    ['road-meeting-stop','near-start'],
+    ['road-second-checkpoint','near-end'],
+    ['practice-encounter-returning-courier','near-end'],
+    ['exercise-motorcycle-turn','near-end'],
+  ])('keeps the marked stop or turn on the warranted side of halfway in %s', (id,placement) => {
+    const doc = displayDocument(document(id))
+    const premises = readPrintPremises(doc.lesson,resolveStatement(doc).text,doc.statement)!
+    const html = renderToStaticMarkup(<RoadStagedTeachingDiagram lesson={doc.lesson} premises={premises} language="ru"/>)
+    expect(html).toContain('data-road-middle="' + placement + '"')
+  })
+
   it.each(cases)('shows stated motion phases for %s', (id,diagram,ru,en) => {
     for (const language of ['ru','en'] as const) withAppLocale(language, () => {
       const doc = displayDocument(document(id))
