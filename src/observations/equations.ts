@@ -7,6 +7,7 @@ import { q, type Rational } from '../domain/rational'
 import { at, label, stockAt } from '../solver/answers'
 import { Contradiction, format, Linear, number, reader, type Problem, type Step, unitName, Unproved } from '../solver/facts'
 import { premises, type Premises } from '../solver/intervals'
+import { trainMeasurement } from '../solver/trainTimingSteps'
 
 export function substitute(expression: Linear, bindings: ReadonlyMap<string, Linear>) {
   let reduced = number(expression.constant)
@@ -96,11 +97,22 @@ function trainLengthStep(problem: Problem, proof: Premises, reading: Observation
     if (elapsed.cmp(0) > 0 && !right.terms.size) {
       if (!motion.position.terms.size && !motion.rate.terms.size) {
         const perMinute = motion.rate.constant.div(proof.period)
-        const calculation = format(motion.position.constant) + ' + (' + format(perMinute) + ') × ' + format(elapsed)
-          + ' = ' + format(right.constant) + ' ' + unit
-        explanation.push(tr('От {{0}} до {{1}} мин скорость равна {{2}} {{3}}/мин. Координата правого конца: {{4}}.',
-          'From {{0}} to {{1}} min, the velocity is {{2}} {{3}}/min. The position of the right end is {{4}}.',
-          format(interval.start), format(end), format(perMinute), unit, calculation))
+        const initial = motion.position.constant
+        if (!perMinute.cmp(0)) {
+          explanation.push(tr('С {{0}} до {{1}} мин поезд стоял. Правый конец остался на отметке {{2}} {{3}}.',
+            'From {{0}} to {{1}} min the train was stationary. Its right end stayed at {{2}} {{3}}.',
+            format(interval.start),format(end),format(initial),unit))
+        } else {
+          const rate = trainMeasurement(problem,motion.actor.stages[motion.next-1]?.rate,sceneUnits(problem.scene).rate,perMinute.abs(),problem.scene.unit+'/min')
+          const positive = perMinute.cmp(0) > 0
+          const start = initial.cmp(0) === 0 && positive ? '' : format(initial) + (positive ? ' + ' : ' − ')
+          const calculation = start + format(perMinute.abs()) + ' × ' + format(elapsed) + ' = ' + format(right.constant) + ' ' + unit
+          explanation.push(positive
+            ? tr('Поезд шёл вправо со скоростью {{0}}. Через {{1}} мин передняя часть поезда оказалась на отметке {{2}}.',
+              'The train travelled to the right at {{0}}. After {{1}} min, its front was at {{2}}.',rate,format(elapsed),calculation)
+            : tr('Поезд шёл влево со скоростью {{0}}. Через {{1}} мин задний конец поезда оказался на отметке {{2}}.',
+              'The train travelled to the left at {{0}}. After {{1}} min, its rear was at {{2}}.',rate,format(elapsed),calculation))
+        }
       } else {
         const calculation = '(' + label(motion.position, problem) + ') + (' + label(motion.rate, problem) + ') × '
           + format(elapsed.div(proof.period)) + ' = ' + format(right.constant) + ' ' + unit
@@ -113,8 +125,14 @@ function trainLengthStep(problem: Problem, proof: Premises, reading: Observation
     const left = q(reading.value)
     const lengthCalculation = format(right.constant) + ' − ' + (left.cmp(0) < 0 ? '(' + format(left) + ')' : format(left))
       + ' = ' + format(right.constant.sub(left)) + ' ' + unit
-    explanation.push(tr('Из координаты правого конца вычитаем данную координату левого конца. Длина поезда равна {{0}}.',
-      'Subtract the given position of the left end from the position of the right end. The train length is {{0}}.', lengthCalculation))
+    const direction = motion.rate.terms.size ? 0 : motion.rate.constant.cmp(0)
+    const leftReading = direction > 0
+      ? tr('В тот же момент последний вагон был на отметке {{0}} {{1}}.', 'At that same moment the rear was at {{0}} {{1}}.',format(left),unit)
+      : direction < 0
+        ? tr('В тот же момент передняя часть поезда была на отметке {{0}} {{1}}.', 'At that same moment the front was at {{0}} {{1}}.',format(left),unit)
+        : tr('В тот же момент левый конец поезда был на отметке {{0}} {{1}}.', 'At that same moment the left end of the train was at {{0}} {{1}}.',format(left),unit)
+    explanation.push(leftReading + ' ' + tr('Расстояние между концами поезда равно его длине. Получаем {{0}}.',
+      'The distance between the two ends is the train length, {{0}}.',lengthCalculation))
     const length = motion.actor.length
     const parameter = length && typeof length !== 'string' && 'param' in length ? problem.parameters.find(p => p.id === length.param) : undefined
     const established = parameter && parameter.unit === problem.scene.unit ? {parameterId:parameter.id, value:right.constant.sub(left).toString()} : undefined

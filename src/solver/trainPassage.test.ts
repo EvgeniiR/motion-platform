@@ -34,7 +34,10 @@ describe('complete passage of an extended train', () => {
         {minutes:'0',values:['-180','0'],reason:'entry'}, {minutes:'6/5',values:['540','720'],reason:'exit'},
       ],
     }})
-    expect(solved.steps.map(s => s.body).join(' ')).toContain('36 км/ч = 600 м/мин')
+    expect(solved.steps).toHaveLength(2)
+    expect(solved.steps[0]).toMatchObject({body:expect.stringContaining('540 + 180 = 720 м'),moment:{minutes:'0',markId:'a'}})
+    expect(solved.steps[1]).toMatchObject({body:expect.stringContaining('36 км/ч = 10 м/с'),moment:{minutes:'6/5',markId:'b'}})
+    expect(solved.steps[1].body).toContain('720 ÷ 10 = 72 с')
     expect(compileScene(lesson).stateAt(1).actors[0].position.sub(180).toString()).toBe('420')
     lesson.scene.duration = '1'
     expect(solve(lesson)).toEqual(solved)
@@ -47,8 +50,24 @@ describe('complete passage of an extended train', () => {
     expect(solve(lesson)).toMatchObject({answer:'72 с (1,2 мин)',evidence:{direction:-1,entry:'1/10',exit:'13/10',rows:[
       {values:['540','720']},{values:['-180','0']},
     ]}})
+    expect(solve(lesson).steps.at(-1)?.body).toContain('720 ÷ 10 = 72 с')
     lesson.question.exitMarkId = 'b'
     expect(solve(lesson)).toMatchObject({answer:'18 с (0,3 мин)',evidence:{direction:-1,entry:'1/10',exit:'2/5'}})
+  })
+  it('derives the approach time, the distance before a speed change and the remaining clearance', () => {
+    const lesson = track('0',[stage('go','0','400'), stage('change','1/2','200')])
+    lesson.scene.actors[0].length = '120'
+    lesson.scene.landmarks[0].at = '180'
+    lesson.question = {kind:'trainPassage',actorId:'train',entryMarkId:'a',exitMarkId:'a'}
+    const worked = solve(lesson)
+    const steps = worked.steps.map(s => s.body)
+    expect(steps[0]).toContain('180 ÷ 400 = 0,45')
+    expect(steps[1]).toContain('400 × 0,05 = 20 м')
+    expect(steps[2]).toContain('120 − 20 = 100 м')
+    expect(steps[2]).toContain('100 ÷ 200 = 0,5 мин')
+    expect(steps[2]).toContain('0,05 + 0,5 = 0,55 мин = 33 с')
+    lesson.scene.actors[0].stages[1].rate = '100'
+    expect(solve(lesson).steps.at(-1)?.body).toContain('100 ÷ 100 = 1 мин')
   })
   it('includes stops from first contact, interior reversals, and an exit exactly when the train turns', () => {
     const lesson = track('-10', [

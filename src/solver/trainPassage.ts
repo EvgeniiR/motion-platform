@@ -5,6 +5,7 @@ import { q, type Rational } from '../domain/rational'
 import { Contradiction, format, reader, unitName, type Linear, type Problem, type Solution, type Step } from './facts'
 import type { Premises } from './intervals'
 import type { TrainEvidence } from './evidence'
+import { trainTimingSteps } from './trainTimingSteps'
 
 type Passage = Extract<Question, {kind:'trainPassage'}>
 type Direction = 1 | -1
@@ -147,7 +148,12 @@ export function trainPassage(problem: Problem, proof: Premises, question: Passag
       const positive = attempt.direction === 1
       const progress = positive ? right : trainLeftEnd(right, length).mul(-1)
       const result = advance(attempt, interval.start, interval.end, progress, rate.mul(attempt.direction), travel)
-      if (result) return worked(problem, proof, question, first, delta.abs(), length, result)
+      if (result) {
+        const solution = worked(problem, proof, question, first, delta.abs(), length, result)
+        if (solution.evidence?.kind !== 'trainPassage') return solution
+        const steps = trainTimingSteps(problem,proof,actor,delta.abs(),length,solution.evidence)
+        return steps ? {...solution,steps} : solution
+      }
     }
   }
   return {status:'unreachable', answer:tr('Полного прохождения после начала отсчёта не будет.', 'No complete passage occurs after the start.'), steps:[{
