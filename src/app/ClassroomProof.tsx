@@ -28,7 +28,7 @@ function SceneCue({moment, show}: {moment:ProofMoment; show:(moment:ProofMoment)
   const time = tr('{{0}} мин', '{{0}} min', exact(q(moment.minutes)))
   return <button type="button" className="cp-replay cp-step-cue" title={moment.caption}
     aria-label={tr('Показать на сцене · {{0}} · {{1}}', 'Show in the scene · {{0}} · {{1}}', time, moment.caption)} onClick={() => show(moment)}>
-    <Icon name="compass" size={16}/>{time}
+    <span>{tr('На сцене', 'Show in scene')}</span><span>{time}</span>
   </button>
 }
 

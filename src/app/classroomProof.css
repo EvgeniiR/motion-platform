@@ -159,7 +159,12 @@
 }
 
 .cp-whole article { display:flow-root; }
-.cp-step-cue { min-height:var(--cp-control); padding:.28rem .5rem; color:var(--teal); white-space:nowrap; font-size:.9rem; }
+.cp-step-cue {
+  display:inline-grid; align-content:center; justify-items:center; gap:1px;
+  min-height:var(--cp-control); padding:.18rem .45rem; color:var(--teal);
+  white-space:nowrap; font-size:.9rem; line-height:1.15;
+}
+.cp-step-cue span:first-child { font-size:.86rem; }
 .cp-whole .cp-step-cue { float:inline-end; margin:0 0 .2rem .5rem; }
 @container proof-reading (max-width:25rem) {
   .cp-methods:has(button:nth-child(4)) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
