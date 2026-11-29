@@ -59,6 +59,15 @@ describe('compound encounters', () => {
     }
   })
 
+  it('rejects the second algebraic root when the third rider is too slow to overtake either predecessor', () => {
+    const lesson = build('three-riders')
+    const third = lesson.parameters.find(p => p.id === 'thirdSpeed')!
+    // Both 20 and 48/7 satisfy the cleared quadratic. The latter would put
+    // both contacts before the third departure and contradicts the elapsed facts.
+    Object.assign(third,{given:true,value:'48/7'})
+    expect(solve(lesson).status).toBe('inconsistent')
+  })
+
   it('locates the meeting at a stop or exactly at the resumption boundary', () => {
     const lesson = build('lookout-stop')
     const wait = lesson.parameters.find(p => p.id === 'pause')!
