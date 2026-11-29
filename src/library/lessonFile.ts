@@ -9,8 +9,8 @@ const utf8 = 'application/json;charset=utf-8';
 type FileIssue = 'unreadable' | 'format' | 'newer' | 'invalid' | 'too-large' | 'download';
 
 const messages: Record<FileIssue, string> = {
-  unreadable: 'Не удалось прочитать файл. Выберите исправную копию урока.',
-  format: 'Выберите файл урока «Движение и работа».',
+  unreadable: 'Не удалось прочитать файл. Выберите файл .json, скачанный из «Движение и работа».',
+  format: 'Выберите файл урока .json, скачанный из «Движение и работа».',
   newer: 'Файл создан в более новой версии приложения. Откройте его в обновлённой версии.',
   invalid: 'Данные урока повреждены или неполны.',
   'too-large': 'Размер файла урока должен быть не больше 4 МБ.',

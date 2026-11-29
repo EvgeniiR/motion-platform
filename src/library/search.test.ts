@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { catalog } from '../content/catalog';
 import { mathTopics } from '../content/catalogTopics';
-import { filterReadyTasks, indexReadyTasks, offeredMathTopics } from './search';
+import { filterReadyTasks, indexReadyTasks, matchReadyTasks, offeredMathTopics } from './search';
 
 const index = indexReadyTasks(catalog);
 
@@ -33,4 +33,24 @@ it('searches mathematical names as well as titles and keeps environment IDs unch
     .toEqual(['tank-valves', 'tank-fill-and-drain', 'tank-compared-inlets']);
   expect(filterReadyTasks(index, 'Догонка', 'road').map(lesson => lesson.id))
     .toEqual(['cyclist-pursuit']);
+});
+
+
+it('combines separate environment and mathematical filters with words from the displayed task', () => {
+  const source = { url: 'https://example.org/problem', label: 'Источник №42' };
+  const enriched = indexReadyTasks(catalog, {
+    metadataFor: id => id === 'river-raft-meeting' ? {
+      family: 'Путь по реке', source, attribution: 'По мотивам', difficulty: 'Профильный',
+    } : undefined,
+    documentFor: lesson => ({
+      lesson, version: 2, notes: [],
+      statementOverride: lesson.id === 'river-raft-meeting' ? 'Вёл наблюдения рулевой.' : undefined,
+    }),
+  });
+  expect(matchReadyTasks(enriched, {
+    query: 'ВЕЛ источник №42', topic: 'math:opposite', environment: 'river', difficulty: 'Профильный',
+  }).map(entry => entry.lesson.id)).toEqual(['river-raft-meeting']);
+  expect(matchReadyTasks(enriched, {
+    query: 'рулевой', topic: 'math:opposite', environment: 'road',
+  })).toHaveLength(0);
 });

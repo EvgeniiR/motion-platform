@@ -1,6 +1,7 @@
 .lesson-library {
   box-sizing: border-box;
   --library-padding: clamp(14px, 2vw, 28px);
+  --library-scroll-padding: 5px;
   width: min(1320px, calc(100% - 32px));
   height: min(980px, calc(100dvh - 32px));
   max-width: none;
@@ -24,11 +25,12 @@
 }
 
 .lesson-library__header {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px var(--library-padding) 8px;
-  gap: 12px;
+  gap: clamp(12px, 3vw, 34px);
+  padding: 12px var(--library-padding);
+  border-bottom: 1px solid var(--line);
 }
 
 .lesson-library__header > h2 {
@@ -60,7 +62,7 @@
 
 .lesson-library button.lesson-library__close {
   display: grid;
-  flex: 0 0 44px;
+  width: 44px;
   place-items: center;
   padding: 0;
   border: 1px solid var(--line, #d9ded6);
@@ -74,8 +76,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 0 var(--library-padding) 9px;
-  border-bottom: 1px solid var(--line, #d9ded6);
+  min-width: 0;
 }
 
 .lesson-library__collections > button {
@@ -93,7 +94,8 @@
 }
 
 .lesson-library__sources {
-  padding-block-start: 8px;
+  padding: 8px var(--library-padding);
+  border-bottom: 1px solid var(--line);
   background: var(--paper, #f8f7f2);
 }
 
@@ -110,12 +112,41 @@
   overscroll-behavior: contain;
 }
 
+.lesson-library__browse {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 8px var(--library-padding) 0;
+  border-bottom: 1px solid var(--line);
+}
+
 .lesson-library__filters {
   display: grid;
-  grid-template-columns: minmax(180px, 1.15fr) minmax(155px, .8fr);
-  gap: 10px;
-  max-width: 800px;
-  margin-bottom: 14px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, .65fr);
+  gap: 8px 12px;
+  max-width: 1080px;
+}
+
+.lesson-library__filters[data-difficulty='true'] {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) repeat(2, minmax(0, .65fr));
+}
+
+.lesson-library__result-bar {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.lesson-library__result-bar p {
+  margin: 0;
+}
+
+.lesson-library__result-bar button {
+  padding-block: 0;
+  text-align: right;
 }
 
 .lesson-library__filters label {
@@ -134,6 +165,8 @@
   border: 1px solid var(--control-line);
   border-radius: 8px;
   background: var(--surface, #fffefa);
+  color: var(--ink);
+  font: inherit;
   font-weight: 400;
 }
 
@@ -142,6 +175,10 @@
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   flex: 1 1 0;
+}
+
+.lesson-library__body--ready {
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .lesson-library__listing,
@@ -153,7 +190,38 @@
 }
 
 .lesson-library__listing {
-  padding: 14px var(--library-padding) 22px;
+  padding: 12px var(--library-padding) 18px;
+  scroll-padding-block: var(--library-scroll-padding);
+}
+
+.lesson-library__body--ready > .lesson-library__listing {
+  padding-top: var(--library-scroll-padding);
+}
+
+.lesson-library__listing--teachers {
+  padding: 0;
+  overflow: hidden;
+}
+
+.lesson-library__listing--teachers > .taskbook-content {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+  height: 100%;
+}
+
+.lesson-library__listing--teachers .taskbook-search {
+  max-width: none;
+  padding: 12px var(--library-padding);
+  border-bottom: 1px solid var(--line);
+}
+
+.lesson-library__listing--teachers .taskbook-results {
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px var(--library-padding) 18px;
+  scroll-padding-block: var(--library-scroll-padding);
 }
 
 .lesson-library__cards {
@@ -166,16 +234,30 @@
 
 .lesson-library__cards button {
   display: grid;
-  grid-template: auto auto / minmax(0, 1fr) auto;
-  gap: 4px 12px;
+  grid-template: auto 1fr / minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 4px 8px;
   width: 100%;
   height: 100%;
   min-height: 58px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--line, #d9ded6);
   border-radius: 12px;
   background: var(--surface, #fffefa);
   text-align: left;
+}
+
+.lesson-library__body--ready .lesson-library__cards button {
+  grid-template-areas: "title title" "meta action";
+  min-height: 87px;
+}
+
+.lesson-library__body--ready .lesson-library__card-title {
+  grid-area: title;
+}
+
+.lesson-library__body--ready .lesson-library__card-detail {
+  grid-area: meta;
 }
 
 .lesson-library__cards button:hover,
@@ -201,11 +283,24 @@
   line-height: 1.35;
 }
 
-.lesson-library__card-arrow {
+.lesson-library__card-detail > span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.lesson-library__card-action {
   grid-area: 1 / 2 / 3 / 3;
   align-self: center;
   color: var(--teal, #116b64);
-  font-size: 1.2rem;
+  font-size: .82rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.lesson-library__body--ready .lesson-library__card-action {
+  grid-area: action;
+  align-self: end;
+  padding: 1px 0;
 }
 
 .lesson-library__preview {
@@ -246,6 +341,7 @@
   color: var(--error-ink);
 }
 
+.lesson-library__attribution,
 .lesson-library__preview-notes,
 .lesson-library__empty {
   color: var(--muted, #536865);
@@ -253,8 +349,19 @@
   line-height: 1.45;
 }
 
+.lesson-library__attribution a {
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
+
 .lesson-library__empty {
   margin: 0;
+}
+
+.lesson-library__empty-device {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
 }
 
 .lesson-library__notice {
@@ -299,12 +406,9 @@
   border-right: 1px solid var(--line);
 }
 
-.lesson-library__body[data-preview='true'] .lesson-library__filters {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.lesson-library__body[data-preview='false'] :is(.lesson-library__cards,.taskbook-list) {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr));
+.lesson-library__body[data-preview='false'] :is(.lesson-library__cards, .taskbook-list),
+.lesson-library__body--ready .lesson-library__cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
 }
 
 .lesson-library__listing :is(.lesson-library__cards,.taskbook-list) > li {
@@ -352,10 +456,6 @@
   font-size: .875rem;
 }
 
-.lesson-library .taskbook-search {
-  max-width: 800px;
-}
-
 .taskbook-selected > .taskbook-error { overflow-wrap: anywhere; }
 
 @media (max-width: 740px) {
@@ -363,6 +463,23 @@
     width: calc(100% - 20px);
     height: calc(100dvh - 20px);
     border-radius: 16px;
+  }
+
+  .lesson-library__header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding-block: 5px 8px;
+  }
+
+  .lesson-library__sections {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .lesson-library__close {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
   }
 
   .lesson-library__collections {
@@ -374,8 +491,8 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  .lesson-library__collections:not(.lesson-library__sources) > button {
-    flex: 1 0 auto;
+  .lesson-library__sections > button {
+    flex: 1 1 auto;
   }
 
   .lesson-library__collections > button {
@@ -389,26 +506,38 @@
 
   .lesson-library__body[data-preview='true'] {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
   }
 
-  .lesson-library__body[data-preview='true'] > .lesson-library__listing {
+  .lesson-library__body[data-preview='true'] > :is(.lesson-library__browse, .lesson-library__listing) {
     display: none;
   }
 }
 
-@media (max-width: 540px) {
-  .lesson-library__filters {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    gap: 8px;
+@media (max-width: 600px) {
+  .lesson-library__filters,
+  .lesson-library__filters[data-difficulty='true'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .lesson-library__filters label {
-    align-content: space-between;
+  .lesson-library__filters label:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .lesson-library__filters label:last-child:nth-child(4) {
+    grid-column: 1 / -1;
   }
 }
 
-@media (max-width: 350px) {
-  .lesson-library__filters {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-height: 480px) and (min-width: 601px) {
+  .lesson-library__header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+
+  .lesson-library__sections,
+  .lesson-library__close {
+    grid-column: auto;
+    grid-row: auto;
   }
 }

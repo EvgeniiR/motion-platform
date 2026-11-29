@@ -162,8 +162,8 @@ describe('named lessons', () => {
     const second = saveLesson(nextVersion, first);
     expect(second).not.toBe(first);
     expect(listLessons()).toEqual([
-      { id: second, title: draft.lesson.title, updated: '2026-01-01T11:00:00.000Z' },
-      { id: first, title: draft.lesson.title, updated: '2026-01-01T10:00:00.000Z' },
+      { id: second, title: draft.lesson.title, environment: draft.lesson.scene.environment, updated: '2026-01-01T11:00:00.000Z' },
+      { id: first, title: draft.lesson.title, environment: draft.lesson.scene.environment, updated: '2026-01-01T10:00:00.000Z' },
     ]);
     expect(loadLesson(first)).toEqual(draft);
     expect(loadLesson(second)).toEqual(nextVersion);

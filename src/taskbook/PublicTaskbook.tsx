@@ -23,6 +23,7 @@ export function BrowseTasks({ client, initialQuery, onQuery, onInspect, selected
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const generation = useRef(0);
+  const results = useRef<HTMLElement>(null);
 
   async function search(text: string, after?: string) {
     const request = ++generation.current;
@@ -54,6 +55,7 @@ export function BrowseTasks({ client, initialQuery, onQuery, onInspect, selected
         const term = text.trim();
         onQuery(term);
         setQuery({ text: term });
+        if (results.current) results.current.scrollTop = 0;
       }}>
         <label className="taskbook-field">
           Поиск задач учителей
@@ -61,14 +63,14 @@ export function BrowseTasks({ client, initialQuery, onQuery, onInspect, selected
         </label>
         <button className="wb-primary" type="submit">Найти</button>
       </form>
-      <section className="taskbook-results" aria-label="Опубликованные задачи" aria-busy={busy}>
+      <section ref={results} className="taskbook-results" aria-label="Опубликованные задачи" aria-busy={busy}>
         {page && page.items.length > 0 && <ul className="taskbook-list">
           {page.items.map(item => <li key={item.token}>
             <button type="button" className="taskbook-card" aria-label={item.title}
               aria-pressed={selected?.token === item.token}
               onClick={event => onInspect({ kind: 'task', token: item.token }, event.currentTarget)}>
               <span className="taskbook-title">{item.title}</span>
-              {item.byline && <span className="taskbook-meta">{item.byline}</span>}
+              <span className="taskbook-meta">{item.byline ?? 'Задача учителя'}</span>
             </button>
           </li>)}
         </ul>}
@@ -110,7 +112,9 @@ export function PreviewTask({ client, target, onOpen, onBack }: PreviewProps) {
 
   return <section className="lesson-library__preview taskbook-selected" aria-label="Предпросмотр задачи" aria-busy={preview.kind === 'loading'}>
       {snapshot && <>
-        <p className="lesson-library__preview-topic">{environmentLabels[snapshot.lesson.scene.environment]}{record?.byline && ' · ' + record.byline}</p>
+        <p className="lesson-library__preview-topic">
+          Задача учителя · {environmentLabels[snapshot.lesson.scene.environment]}{record?.byline && ' · ' + record.byline}
+        </p>
         <h3 tabIndex={-1} ref={heading}>{snapshot.lesson.title}</h3>
       </>}
 

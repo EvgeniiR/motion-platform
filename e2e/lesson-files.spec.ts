@@ -171,6 +171,8 @@ test('keeps the current draft and only installs on a successful retry after a fu
   const envelope = { format: 'motion-lesson-file', version: 1, document: source };
   await input.setInputFiles({ ...filePayload(null), buffer: Buffer.from('{ incomplete') });
   await expect(library.getByRole('alert')).toContainText('Не удалось прочитать файл');
+  await input.setInputFiles(filePayload({ unrelated: true }));
+  await expect(library.getByRole('alert')).toContainText('файл урока .json, скачанный из «Движение и работа»');
   await input.setInputFiles(filePayload({ ...envelope, version: 2 }));
   await expect(library.getByRole('alert')).toContainText('более новой версии');
   expect(await readDraftAndSaves(page)).toEqual({ draft: priorDraft, saves: [] });

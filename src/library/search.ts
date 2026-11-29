@@ -1,34 +1,70 @@
 import { environmentLabels } from '../app/labels';
-import { generateStatement } from '../content/catalog';
 import { mathTopics, mathTopicsFor, type MathTopicId } from '../content/catalogTopics';
+import { resolveStatement } from '../content/statementBindings';
 import type { Environment, Lesson } from '../domain/model';
+import type { LessonDocument } from './storage';
 
 export type ReadyTopic = Environment | MathTopicId | '';
+export type PracticeDifficulty = 'Базовый' | 'Профильный' | 'Сложный';
+
+export interface PracticeMetadata {
+  family: string;
+  source: { url: string; label: string };
+  attribution: string;
+  difficulty?: PracticeDifficulty;
+}
+
+export interface ReadyContent {
+  documentFor?: (lesson: Lesson) => LessonDocument;
+  metadataFor?: (id: string) => PracticeMetadata | undefined;
+}
+
+interface ReadyFilters {
+  query: string;
+  topic?: MathTopicId | '';
+  environment?: Environment | '';
+  difficulty?: PracticeDifficulty | '';
+}
 
 function normalized(value: string): string {
   return value.toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
 }
 
-export function indexReadyTasks(catalog: readonly Lesson[]) {
+export function indexReadyTasks(catalog: readonly Lesson[], { documentFor, metadataFor }: ReadyContent = {}) {
   return catalog.map(lesson => {
     const topics = mathTopicsFor(lesson.id);
-    const text = [lesson.title, environmentLabels[lesson.scene.environment], generateStatement(lesson), ...topics.map(topic => topic.label)];
-    return { lesson, text: normalized(text.join(' ')), topics };
+    const metadata = metadataFor?.(lesson.id);
+    const text = [
+      lesson.title, environmentLabels[lesson.scene.environment],
+      resolveStatement(documentFor?.(lesson) ?? { lesson }).text,
+      ...topics.map(topic => topic.label),
+    ];
+    if (metadata) text.push('Практика к ЕГЭ', metadata.family, metadata.difficulty ?? '', metadata.source.label);
+    return { lesson, text: normalized(text.join(' ')), topics, metadata };
   });
 }
 
 type ReadyIndex = ReturnType<typeof indexReadyTasks>;
 
 export function offeredMathTopics(index: ReadyIndex) {
-  return mathTopics.filter(topic =>
-    index.filter(entry => entry.topics.includes(topic)).length >= 2,
+  const counts = new Map<MathTopicId, number>();
+  for (const entry of index) {
+    for (const { id } of entry.topics) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return mathTopics.filter(topic => (counts.get(topic.id) ?? 0) >= 2);
+}
+
+export function matchReadyTasks(index: ReadyIndex, { query, topic, environment, difficulty }: ReadyFilters): ReadyIndex {
+  const terms = normalized(query).trim().split(/\s+/).filter(Boolean);
+  return index.filter(({ lesson, text, topics, metadata }) =>
+    (!environment || lesson.scene.environment === environment)
+    && (!topic || topics.some(item => item.id === topic))
+    && (!difficulty || metadata?.difficulty === difficulty)
+    && terms.every(term => text.includes(term)),
   );
 }
 
 export function filterReadyTasks(index: ReadyIndex, query: string, topic: ReadyTopic): Lesson[] {
-  const terms = normalized(query).trim().split(/\s+/).filter(Boolean);
-  return index.filter(({ lesson, text, topics }) =>
-    (!topic || lesson.scene.environment === topic || topics.some(item => item.id === topic))
-      && terms.every(term => text.includes(term)),
-  ).map(({ lesson }) => lesson);
+  const filters = topic.startsWith('math:') ? { topic: topic as MathTopicId } : { environment: topic as Environment | '' };
+  return matchReadyTasks(index, { query, ...filters }).map(({ lesson }) => lesson);
 }

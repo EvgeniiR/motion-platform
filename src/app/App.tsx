@@ -254,7 +254,8 @@ export default function App() {
       open={modal?.kind === 'library' && !account?.link}
       entry={modal?.kind === 'library' ? modal.entry : undefined}
       cloud={cloud} taskbook={taskbook} accountEntry={account?.destination} providerOutcome={account?.outcome}
-      onOpen={installLesson} onSaveSignIn={() => resumeAccountDestination('save')} onClose={closeLibrary}/>
+      onOpen={installLesson} onSaveCurrent={() => setModal({kind:'save'})}
+      onSaveSignIn={() => resumeAccountDestination('save')} onClose={closeLibrary}/>
     {modal?.kind === 'handout' && <LessonHandout key={modal.url} link={modal.link} client={taskbook} checking={cloud.checking}
       hasDraft={saved || !isOriginalBuiltin(doc, catalog)} onOpen={installLesson} onClose={closeHandout}/>}
     {account?.link && <Dialog title="Аккаунт Math Platform" onClose={closeLibrary}>

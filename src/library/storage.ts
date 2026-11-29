@@ -1,5 +1,5 @@
 import { decodeLinkedStatement, type LinkedStatement } from '../content/statementNodes';
-import type { Lesson } from '../domain/model';
+import type { Environment, Lesson } from '../domain/model';
 import { validateLesson } from '../domain/validation';
 
 import { decodeNotebook, type NotebookStep } from '../notebook/model';
@@ -22,6 +22,7 @@ export interface LessonDocument {
 interface SavedLesson {
   id: string;
   title: string;
+  environment: Environment;
   updated: string;
 }
 
@@ -280,7 +281,7 @@ export function listLessons(onUnreadable?: (count: number) => void): SavedLesson
     for (const { id, text } of savedLessonRecords(store)) {
       try {
         const { doc, updated } = parseSavedLesson(text);
-        entries.push({ id, title: doc.lesson.title, updated });
+        entries.push({ id, title: doc.lesson.title, environment: doc.lesson.scene.environment, updated });
       } catch {
         unreadable += 1;
       }
