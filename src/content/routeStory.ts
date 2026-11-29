@@ -1,8 +1,9 @@
+import { usesCurrentStatementWording } from './statementWording'
 import { conventionalClockStart } from '../domain/clock'
 import { minutesPerPeriod, parameterDomain, type Actor, type Landmark, type Stage } from '../domain/model'
 import { q } from '../domain/rational'
 import { displayUnit } from '../domain/units'
-import { tr } from '../i18n/messages'
+import { appLocale, tr } from '../i18n/messages'
 import { graphRunEnd, isUndisclosedDescription, statementDirection } from './statementNodes'
 import { statementSubjectName } from './statementNames'
 import { join, localPhrase as say, type Phrase, type StatementStory, type StoryContext } from './statementStory'
@@ -77,7 +78,13 @@ function ring(ctx: StoryContext): StatementStory | undefined {
     const sb = statementDirection(ctx.lesson, b.stages[0].rate, ctx.units.rate)
     if (!sa || !sb) return
     const runners = a.glyph === 'runner' && b.glyph === 'runner'
-    facts.push(say(runners ? 'Два бегуна одновременно стартуют от отметки {{1}} на круговой дорожке длиной {{0}} и бегут {{2}}.' : 'Два участника одновременно стартуют от отметки {{1}} на круговой трассе длиной {{0}} и движутся {{2}}.',
+    const modernRunner = runners && usesCurrentStatementWording()
+    if (modernRunner) facts.push(say('Два бегуна одновременно стартуют у отметки {{1}} и бегут {{2}}. Длина круга — {{0}}.',
+      'Two runners set off together from {{1}} and run {{2}} around a circular track. One lap is {{0}}.',
+      lap,markName(ctx,start),sa === sb ? tr('в одну сторону','in the same direction') : tr('в противоположные стороны','in opposite directions')),
+      say('{{2}} бежит со скоростью {{0}}, а {{3}} — со скоростью {{1}}.',
+        '{{2}} runs at {{0}} and {{3}} at {{1}}.',speed(a,true),speed(b,true),ctx.actorName(a),subject(ctx,b)))
+    else facts.push(say(runners ? 'Два бегуна одновременно стартуют от отметки {{1}} на круговой дорожке длиной {{0}} и бегут {{2}}.' : 'Два участника одновременно стартуют от отметки {{1}} на круговой трассе длиной {{0}} и движутся {{2}}.',
       runners ? 'Two runners start together at {{1}} on a {{0}} track and run {{2}}.' : 'Both participants start together at {{1}} on a {{0}} track and travel {{2}}.', lap, markName(ctx, start),
       sa === sb ? tr('в одну сторону', 'in the same direction') : tr('в противоположные стороны', 'in opposite directions')),
       say('{{0}} движется со скоростью {{1}}, а {{2}} — со скоростью {{3}}.',
@@ -86,7 +93,14 @@ function ring(ctx: StoryContext): StatementStory | undefined {
     const offset = ctx.known(second.at, ctx.units.quantity)
     const length = ctx.known(scene.extent, ctx.units.quantity)
     if (ctx.known(start.at, ctx.units.quantity)?.cmp(0) !== 0 || !offset || !length || offset.cmp(0) <= 0 || offset.cmp(length) >= 0) return
-    facts.push(say('Длина круговой трассы — {{0}}. Если идти от {{1}} в выбранном направлении, до {{2}} нужно пройти {{3}}.',
+    if (usesCurrentStatementWording()) facts.push(
+      say('Длина круговой трассы — {{0}}. Выберем направление обхода, в котором от отметки {{1}} до отметки {{2}} нужно пройти {{3}}.',
+        'One lap of a circular track is {{0}}. Choose the direction around the track in which the distance from {{1}} to {{2}} is {{3}}.',
+        lap,markName(ctx,start),markName(ctx,second),coordinate(ctx,second)),
+      say('{{0}} стартует из {{1}}, а {{2}} в тот же момент — из {{3}}. Их скорости равны {{4}} и {{5}} соответственно. Знак плюс означает движение в выбранную сторону, знак минус — в обратную.',
+        '{{0}} starts at {{1}} and {{2}} starts at {{3}} at the same time. Their velocities are {{4}} and {{5}}, respectively. A positive velocity means travelling in the chosen direction and a negative velocity means travelling the other way.',
+        ctx.actorName(a),markName(ctx,start),subject(ctx,b),markName(ctx,second),speed(a,false),speed(b,false)))
+    else facts.push(say('Длина круговой трассы — {{0}}. Если идти от {{1}} в выбранном направлении, до {{2}} нужно пройти {{3}}.',
       'The circuit is {{0}} long. Following the chosen direction from {{1}}, it is {{3}} to {{2}}.', lap, markName(ctx,start), markName(ctx,second), coordinate(ctx,second)),
       say('{{0}} стартует из {{1}}, а {{2}} в тот же момент — из {{3}}. Их скорости в выбранном направлении с учётом знака равны {{4}} и {{5}} соответственно.',
         '{{0}} starts at {{1}} and {{2}} starts at {{3}} at the same time. Their signed velocities in the chosen direction are {{4}} and {{5}}, respectively.',
@@ -97,6 +111,9 @@ function ring(ctx: StoryContext): StatementStory | undefined {
   const cutoff = ctx.known(question.afterMinutes, ctx.units.time)
   const count = [tr('первой', 'first'), tr('второй', 'second'), tr('третьей', 'third')][(question.ordinal ?? 1) - 1]
   const ask = cutoff?.cmp(0) === 0 ? say('Через сколько минут после старта они {{0}} встретятся?', 'How many minutes after the start will they meet {{0}}?', nth)
+    : usesCurrentStatementWording() ? say('Не учитывайте встречи за первые {{0}} после старта. Сколько минут пройдёт от старта до {{1}} встречи после этого времени?',
+      'Ignore any meetings during the first {{0}} after the start. How many minutes after the start will the {{1}} meeting after that interval occur?',
+      ctx.amount(question.afterMinutes,ctx.units.time),count)
     : say('Считайте только встречи, которые произойдут позже чем через {{0}} после старта. Сколько минут пройдёт от старта до {{1}} из этих встреч?',
       'Count only meetings that occur more than {{0}} after the start. How many minutes will have passed since the start at the {{1}} of those meetings?',
       ctx.amount(question.afterMinutes,ctx.units.time), count)
@@ -140,6 +157,16 @@ function sightings(ctx: StoryContext, actor: Actor): StatementStory | undefined 
       typeof actor.initial !== 'object' || !('param' in actor.initial) || typeof stage.rate !== 'object' || !('param' in stage.rate) ||
       actor.initial.param === stage.rate.param || ctx.known(actor.initial,ctx.units.quantity) || ctx.known(stage.rate,ctx.units.rate) ||
       !observations?.length || !observations.every(o => o.quantity.kind === 'position' && o.quantity.actorId === actor.id)) return
+  if (usesCurrentStatementWording()) {
+    if (actor.glyph !== 'boat') return
+    const name = ctx.bind({kind:'actor',actorId:actor.id},undefined,'indefinite')
+    const facts = [say('По озеру вдоль прямой линии с постоянной скоростью плывёт {{0}}. На карте вдоль этой линии нанесена шкала расстояний.',
+      'On a lake, {{0}} travels in a straight line at a constant speed. A map of the route shows distance marks.',name),
+      ...observations.map(o => say('Через {{0}} после выхода судно было у отметки {{1}}.',
+        'The boat was at the {{1}} mark {{0}} after setting off.',ctx.amount(o.minutes,ctx.units.time),ctx.amount(o.value,ctx.units.quantity)))]
+    return {facts:[join(facts,' ')],includesObservations:true,question:say('У какой отметки будет судно через {{0}} после выхода?',
+      'Which mark will the boat be at {{0}} after setting off?',ctx.amount(question.minutes,ctx.units.time))}
+  }
   const facts: Phrase[] = [say('По озеру равномерно, без разворотов, движется {{0}}. Положение отмечают по шкале на карте.',
     'On a lake, {{0}} travels in a straight line at a constant velocity. A scale on the map shows positions along the route.', ctx.bind({kind:'actor',actorId:actor.id},undefined,'indefinite'))]
   for (const observation of observations) {
@@ -245,6 +272,14 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
       : say('В начале пути {{0}} {{1}}{{2}} {{3}} {{4}} со скоростью {{5}}{{6}}. Расстояние между ними — {{7}}.',
         'On the outward leg, {{0}} {{1}}{{2}} {{3}} {{4}} at {{5}}{{6}}. The two points are {{7}} apart.',
         name,verb,course,fromHome,toAway,firstRate,frame,coordinate(ctx,away)))
+  } else if (usesCurrentStatementWording()) {
+    const setting = scene.environment === 'lake' ? tr('По озеру', 'On a lake') : river ? tr('По реке','On a river') : tr('По прямой дороге','On a straight road')
+    facts.push(say('{{7}} {{0}} {{1}}{{2}} {{3}} {{4}} со скоростью {{5}}{{6}}.',
+      '{{7}}, {{0}} {{1}}{{2}} {{3}} {{4}} at {{5}}{{6}}.',
+      name,verb,course,fromHome,toAway,firstRate,frame,setting),
+      say('На карте маршрута {{0}} стоит отметка {{1}}, а {{2}} — {{3}}.',
+        'On the route map, the reading is {{1}} {{0}} and {{3}} {{2}}.',
+        location(home,'atPlace'),coordinate(ctx,home),atAway,coordinate(ctx,away)))
   } else {
     facts.push(say('Сначала {{0}} {{1}}{{2}} {{3}} (отметка {{4}}) {{5}} (отметка {{6}}) со скоростью {{7}}{{8}}.',
       'First, {{0}} {{1}}{{2}} {{3}} ({{4}} on the route map) {{5}} ({{6}}) at {{7}}{{8}}.',
@@ -259,21 +294,33 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
   } else if (water) facts.push(tr('Течения нет.', 'There is no current.'))
   if (pause) {
     if (pause.start.kind === 'time' && back.start.kind === 'time') {
-      facts.push(say('Через {{0}} после старта начинается привал. Обратный путь начинается через {{1}} после старта. Скорость на обратном пути — {{2}}.',
+      if (usesCurrentStatementWording()) facts.push(say('Через {{0}} после выезда {{3}} останавливается отдохнуть, а через {{1}} после выезда едет обратно со скоростью {{2}}.',
+        '{{3}} stops for a rest {{0}} after leaving and sets off back {{1}} after the original departure at {{2}}.',
+        ctx.amount(pause.start.minutes,ctx.units.time),ctx.amount(back.start.minutes,ctx.units.time),secondRate,ctx.bind({kind:'actor',actorId:subject.id},undefined,appLocale() === 'en' ? 'opening' : 'subject')))
+      else facts.push(say('Через {{0}} после старта начинается привал. Обратный путь начинается через {{1}} после старта. Скорость на обратном пути — {{2}}.',
         'The rider stops for a rest {{0}} after setting off, then starts back {{1}} after the original departure at {{2}}.',
         ctx.amount(pause.start.minutes,ctx.units.time),ctx.amount(back.start.minutes,ctx.units.time),secondRate))
     } else if (back.start.kind === 'afterPrevious') {
-      facts.push(say('Судно стоит {{0}} {{1}}, а затем отправляется обратно со скоростью {{2}}{{3}}.',
+      if (usesCurrentStatementWording()) facts.push(say('Стоянка {{0}} длится {{1}}. Затем {{4}} отправляется обратно со скоростью {{2}}{{3}}.',
+        '{{4}} stops {{0}} for {{1}}, then sets off back at {{2}}{{3}}.',atAway,ctx.amount(back.start.minutes,ctx.units.time),secondRate,frame,
+        ctx.bind({kind:'actor',actorId:subject.id},undefined,appLocale() === 'en' ? 'opening' : 'subject')))
+      else facts.push(say('Судно стоит {{0}} {{1}}, а затем отправляется обратно со скоростью {{2}}{{3}}.',
         'The boat stops {{0}} for {{1}}, then sets off back at {{2}}{{3}}.',
         atAway,ctx.amount(back.start.minutes,ctx.units.time),secondRate,frame))
     } else if (back.start.kind === 'time') {
-      facts.push(say('Судно останавливается {{0}}. Через {{1}} после отправления оно начинает обратный путь со скоростью {{2}}{{3}}.',
+      if (usesCurrentStatementWording()) facts.push(say('По прибытии {{3}} останавливается {{0}}. Через {{1}} после выхода {{4}} {{3}} отправляется обратно со скоростью {{2}}{{5}}.',
+        'On arrival, {{3}} stops {{0}}. {{1}} after leaving {{6}}, {{3}} sets off back at {{2}}{{5}}.',
+        atAway,ctx.amount(back.start.minutes,ctx.units.time),secondRate,ctx.bind({kind:'actor',actorId:subject.id},undefined,'subject'),fromHome,frame,ctx.bind({kind:'landmark',markId:home.id,field:'name'},undefined,'ofPlace')))
+      else facts.push(say('Судно останавливается {{0}}. Через {{1}} после отправления оно начинает обратный путь со скоростью {{2}}{{3}}.',
         'The boat stops {{0}} and sets off back {{1}} after its original departure. Its return speed is {{2}}{{3}}.',
         atAway,ctx.amount(back.start.minutes,ctx.units.time),secondRate,frame))
     }
-  } else facts.push(say('Судно разворачивается {{0}} и идёт обратно со скоростью {{2}}{{1}}.',
+  } else if (usesCurrentStatementWording()) facts.push(say('Разворот происходит {{0}}. Сразу после него {{3}} идёт обратно со скоростью {{1}}{{2}}.',
+    'On arrival, {{3}} turns back {{0}} and travels at {{1}}{{2}} on the return trip.', atAway,secondRate,frame,ctx.bind({kind:'actor',actorId:subject.id},undefined,'subject')))
+  else facts.push(say('Судно разворачивается {{0}} и идёт обратно со скоростью {{2}}{{1}}.',
     'The boat turns back {{0}}. Its speed{{1}} on the return leg is {{2}}.', atAway,frame,secondRate))
-  if (finish) facts.push(tr('По возвращении в исходный пункт судно останавливается.', 'The boat stops on returning to its starting point.'))
+  if (finish && usesCurrentStatementWording()) facts.push(say('Рейс заканчивается {{0}}.', 'The trip ends {{0}}.',location(home,'atPlace')))
+  else if (finish) facts.push(tr('По возвращении в исходный пункт судно останавливается.', 'The boat stops on returning to its starting point.'))
   if (originIsFixedZero && question.kind === 'position') facts.push(say('Положение отсчитывайте от {{0}} в сторону {{1}}.',
     'Measure position from {{0}} towards {{1}}.', a,b))
   const allBoundsKnown = ctx.lesson.parameters.every(p => {
@@ -291,7 +338,18 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
     (question.ordinal ?? 1) === 1 && question.answerQuantity !== 'cycle' && ctx.known(question.afterMinutes,ctx.units.time)?.cmp(0) === 0
   const secondPass = scene.environment === 'road' && question.kind === 'arrival' && question.ordinal === 2 &&
     question.markId === away.id && ctx.known(question.afterMinutes,ctx.units.time)?.cmp(0) === 0 && question.answerQuantity !== 'cycle'
-  const ask = secondPass ? say('Через сколько минут после старта {{0}} во второй раз окажется {{1}}?',
+  // A scheduled rest can be before, at, or beyond the checkpoint. The
+  // linked question rechecks its wording when either mark or time changes.
+  const restAt = pause?.start.kind === 'time' && ctx.known(pause.start.minutes,ctx.units.time)
+  const outwardRate = ctx.known(outward.rate,ctx.units.rate)
+  const passedBeforeRest = secondPass && restAt && outwardRate &&
+    outwardRate.abs().mul(restAt).div(minutesPerPeriod(scene.period)).cmp(to.sub(from).abs()) > 0
+  const ask = passedBeforeRest && usesCurrentStatementWording() ? say(
+    'До привала {{0}} проезжает мимо {{1}} и едет дальше. Сколько минут пройдёт от выезда {{2}} до второго проезда мимо {{1}}?',
+    'On the outward ride, {{0}} passes {{1}} and continues along the road before stopping for a rest. How many minutes after leaving {{3}} will the rider pass that point a second time?',
+    ctx.bind({kind:'actor',actorId:subject.id},undefined,'subject'),ctx.bind({kind:'landmark',markId:away.id,field:'name'},undefined,'ofPlace'),
+    fromHome,ctx.bind({kind:'landmark',markId:home.id,field:'name'},undefined,'ofPlace'))
+    : secondPass ? say('Через сколько минут после старта {{0}} во второй раз окажется {{1}}?',
     'How many minutes after setting off will {{0}} be {{1}} for the second time?', ctx.bind({kind:'actor',actorId:subject.id},undefined,'subject'),atAway)
     : firstReturn ? say('Через сколько минут после отправления {{0}} впервые вернётся {{1}}?',
       'How many minutes after setting off will {{0}} first return to the starting point?',

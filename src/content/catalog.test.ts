@@ -164,11 +164,11 @@ describe('the classroom problem book', () => {
 
   it('states observations as givens while leaving hidden samples untouched by edits', () => {
     const task = lesson('lake-crossing')
-    expect(generateStatement(task)).toContain('Через 30 мин после старта положение на шкале — 7 км')
+    expect(generateStatement(task)).toContain('Через 30 мин после выхода судно было у отметки 7 км')
     task.observations![1].value = '8'
     const statement = generateStatement(task)
-    expect(statement).toContain('Через 30 мин после старта положение на шкале — 8 км')
-    expect(statement).toContain('равномерно, без разворотов')
+    expect(statement).toContain('Через 30 мин после выхода судно было у отметки 8 км')
+    expect(statement).toContain('вдоль прямой линии с постоянной скоростью')
     expect(statement).not.toContain('12 км/ч')
     expect(solve(task).answer).toBe('13 км')
   })
@@ -178,8 +178,8 @@ describe('the classroom problem book', () => {
     const statement = generateStatement(task)
     expect(statement).toContain('36 км/ч')
     expect(statement).toContain('Поезд длиной 180 м')
-    expect(statement).toContain('на мост длиной 540 м')
-    expect(statement).toContain('от въезда головы поезда на мост до полного выхода последнего вагона')
+    expect(statement).toContain('мост длиной 540 м с постоянной скоростью')
+    expect(statement).toContain('после въезда головы поезда на мост последний вагон полностью сойдёт с моста')
     expect(statement).not.toContain('72 с')
 
     task.question = { kind: 'trainPassage', actorId: 'train', entryMarkId: 'entry', exitMarkId: 'entry' }
@@ -208,7 +208,7 @@ describe('the classroom problem book', () => {
     const task = lesson('train-length-observation')
     const original = generateStatement(task)
     expect(original).toContain('голова поезда въехала на мост')
-    expect(original).toContain('Через 0,75 мин хвост поезда оказался в 450 м от начала моста')
+    expect(original).toContain('Через 45 с хвост поезда был в 450 м от начала моста')
     expect(original).toContain('Какова длина поезда?')
     expect(original).not.toContain('180 м')
     task.parameters.find(entry => entry.id === 'train-length')!.value = '125'
@@ -216,7 +216,7 @@ describe('the classroom problem book', () => {
     expect(solve(task)).toMatchObject({ status: 'solved', answer: '225 м' })
 
     task.observations![0].minutes = '2/3'
-    expect(generateStatement(task)).toContain('Через 2/3 мин хвост поезда оказался в 450 м от начала моста')
+    expect(generateStatement(task)).toContain('Через 40 с хвост поезда был в 450 м от начала моста')
     expect(solve(task)).toMatchObject({ status: 'solved', answer: '150 м' })
   })
 
@@ -237,7 +237,7 @@ describe('the classroom problem book', () => {
 
   it('distinguishes encounter count from a shorter arc between runners', () => {
     const task = lesson('ring-repeated-meetings')
-    expect(generateStatement(task)).toContain('позже чем через 3 мин после старта. Сколько минут пройдёт от старта до третьей из этих встреч')
+    expect(generateStatement(task)).toContain('Не учитывайте встречи за первые 3 мин после старта. Сколько минут пройдёт от старта до третьей встречи после этого времени')
     task.question = {
       kind: 'firstCoincidence', firstId: 'first', secondId: 'second',
       afterMinutes: '3', ordinal: 3, separation: '375',
@@ -304,7 +304,7 @@ describe('the classroom problem book', () => {
     expect(atStop.actors.map(actor => actor.position.toString())).toEqual(['4', '7'])
     expect(simulation.stateAt(30).actors.map(actor => actor.position.toString())).toEqual(['4', '4'])
     const statement = generateStatement(task)
-    expect(statement).toContain('Надя останавливается через 20 мин')
+    expect(statement).toContain('Через 20 мин после выезда из пункта А Надя останавливается.')
     expect(statement).toContain('Через 10 мин после старта из пункта Б выезжает Илья и движется в сторону пункта А со скоростью 18 км/ч')
 
     task.parameters.find(entry => entry.id === 'stop-time')!.value = '30'
@@ -331,7 +331,7 @@ describe('the classroom problem book', () => {
     expect(simulation.events.find(event => event.stageId === 'boat-stop')?.time.toString()).toBe('40')
     expect(simulation.stateAt(50).actors[0].position.toString()).toBe('8')
     expect(simulation.stateAt(70).actors[0].position.toString()).toBe('7/2')
-    expect(generateStatement(task)).toContain('Судно останавливается в Б.')
+    expect(generateStatement(task)).toContain('лодка останавливается в Б.')
 
     task.parameters.find(entry => entry.id === 'return-start')!.value = '60'
     expect(solve(task).answer).toBe('5 км')
@@ -346,7 +346,7 @@ describe('the classroom problem book', () => {
     const statement = generateStatement(task)
     expect(statement).toContain('лишняя вода перельётся через край')
     expect(statement).toContain('Подающая труба закрывается через 5 мин')
-    expect(statement).toContain('ёмкость опустеет')
+    expect(statement).toContain('бак опустеет')
 
     task.parameters.find(entry => entry.id === 'tank-volume')!.value = '56'
     expect(solve(task).answer).toBe('16,2 мин от начала')
@@ -359,8 +359,8 @@ describe('the classroom problem book', () => {
     expect(simulation.stateAt('1/2').actors[0].position.toString()).toBe('200')
     expect(simulation.stateAt('1').actors[0].position.toString()).toBe('300')
     const statement = generateStatement(task)
-    expect(statement).toContain('до отметки «Столб» от головы поезда остаётся 180 м')
-    expect(statement).toContain('Через 30 с после начала наблюдения поезд продолжает движение со скоростью 12 км/ч')
+    expect(statement).toContain('от головы поезда до столба остаётся 180 м')
+    expect(statement).toContain('Эта скорость сохраняется первые 30 с наблюдения. Затем поезд движется с постоянной скоростью 12 км/ч')
 
     task.parameters.find(entry => entry.id === 'slowdown-time')!.value = '20'
     expect(solve(task).answer).toBe('36 с (0,6 мин)')

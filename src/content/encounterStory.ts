@@ -1,4 +1,5 @@
-import { minutesPerPeriod, type Actor, type Landmark, type Stage } from '../domain/model'
+import { usesCurrentStatementWording } from './statementWording'
+import { minutesPerPeriod, parameterDomain, type Actor, type Landmark, type Stage } from '../domain/model'
 import { tr } from '../i18n/messages'
 import { statementDirection } from './statementNodes'
 import { statementSubjectName } from './statementNames'
@@ -123,6 +124,16 @@ function speedDifference(ctx: StoryContext, a: Actor, b: Actor): StatementStory 
     known(question.separation,units.quantity)?.cmp(0) === 1
     ? say('Через сколько минут после выхода расстояние между ними впервые достигнет {{0}}?',
       'How many minutes after they set off will they first be {{0}} apart?',ctx.amount(question.separation,units.quantity)) : undefined
+  if (usesCurrentStatementWording() && ask) {
+    // Setting off and travelling in this direction already states that the speed
+    // is positive. Keep every further restriction live in the linked question.
+    const bounds = lesson.parameters.filter(entry => {
+      const domain = parameterDomain(entry)
+      return entry.id !== pace.param || domain?.min !== '0' || !domain.minExclusive ||
+        domain.max !== undefined || domain.integer
+    }).map(ctx.domainText)
+    return {facts:[join([setup,rates],' ')], question:join([...bounds,ask],' '), includesBounds:true}
+  }
   return {facts:[join([setup,rates],' ')], question:ask}
 }
 
@@ -212,7 +223,11 @@ function departures(ctx: StoryContext, a: Departure, b: Departure): StatementSto
     ordered.push({time,sentence})
     const stop = actor.stages[1]
     if (stop?.start.kind === 'time') {
-      ordered.push({time:known(stop.start.minutes,units.time)!, sentence:say('{{0}} останавливается через {{1}} после первого выезда.',
+      if (usesCurrentStatementWording() && d === first) {
+        ordered.push({time:known(stop.start.minutes,units.time)!, sentence:say('Через {{0}} после выезда {{1}} {{2}} останавливается.',
+          '{{2}} stops {{0}} after setting off {{1}}.',ctx.amount(stop.start.minutes,units.time),departurePlace(ctx,mark),
+          ctx.bind({kind:'actor',actorId:actor.id},undefined,'subject'))})
+      } else ordered.push({time:known(stop.start.minutes,units.time)!, sentence:say('{{0}} останавливается через {{1}} после первого выезда.',
         '{{0}} stops {{1}} after the first departure.',actorName(actor),ctx.amount(stop.start.minutes,units.time))})
     }
   }
@@ -221,12 +236,24 @@ function departures(ctx: StoryContext, a: Departure, b: Departure): StatementSto
   if (river) facts.push(say('Скорость течения — {{0}}.','The current flows at {{0}}.',
     ctx.amount(scene.current ?? '0',units.rate,true,{kind:'scene',field:'current',absolute:true})))
   const raft = river && first.actor.glyph === 'raft' && !first.rate.cmp(0) && statementSubjectName(lesson,first.actor) !== first.actor.name
-  const anchor = raft ? tr('после отправления плота','after the raft sets off') : river ? tr('после первого отправления','after the first departure') : tr('после первого выезда','after the first departure')
+  const roadStart = !river && usesCurrentStatementWording() && second.time.cmp(0) > 0
+  const anchor = roadStart
+    ? say('после выезда {{0}}', 'after {{1}} sets off',departurePlace(ctx,first.mark),ctx.bind({kind:'actor',actorId:first.actor.id},undefined,'subject'))
+    : raft ? tr('после отправления плота','after the raft sets off') : river ? tr('после первого отправления','after the first departure') : tr('после первого выезда','after the first departure')
   const ask = question.kind === 'separation' ? say('Какое расстояние будет между ними через {{0}} {{1}}?',
     'How far apart will they be {{0}} {{1}}?',ctx.amount(question.minutes,units.time),anchor) :
     (question.ordinal ?? 1) === 1 && known(question.afterMinutes,units.time)?.cmp(0) === 0 &&
     known(question.separation ?? '0',units.quantity)?.cmp(0) === 0 ?
       say('Через сколько минут {{0}} они впервые встретятся?', 'How many minutes {{0}} will they first meet?',anchor) : undefined
+  const stops = [first,second].filter(d => d.actor.stages.length === 2)
+  if (usesCurrentStatementWording() && ask && !river && stops.length) {
+    // Keep the terminal-stop assumption in the live question: it must
+    // disappear from a previously linked reading if the actor starts again.
+    const waiting = stops.map(d => say('После остановки {{0}} остаётся на месте до конца наблюдения.',
+      'After stopping, {{0}} stays in the same place for the rest of the observation.',
+      ctx.bind({kind:'actor',actorId:d.actor.id},undefined,'subject')))
+    return {facts:[join(facts,' ')],question:join([...waiting,ask],' ')}
+  }
   return {facts:[join(facts,' ')],question:ask}
 }
 

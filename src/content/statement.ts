@@ -396,6 +396,15 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
     if (sign === 1 && previousSign === 1 && isMeasuredTrain(scene.environment, subject)) return localPhrase('переходит на скорость {{0}}', 'changes speed to {{0}}', speed)
     const movement = restart ?? (previousSign === -sign ? tr('разворачивается и движется', 'turns back and moves')
       : previousSign === sign ? tr('продолжает движение', 'continues') : base)
+    if (usesCurrentStatementWording() && scene.environment === 'road' && scene.landmarks.length && index > 0) {
+      const lastDirection = subject.stages.slice(0,index).reverse().map(routeDirection).find(d => d !== 0)
+      if (lastDirection === sign || lastDirection === -sign) {
+        if (restart) return lastDirection === sign
+          ? localPhrase('после остановки продолжает путь в том же направлении со скоростью {{0}}', 'continues in the same direction after the stop at {{0}}', speed)
+          : localPhrase('после остановки едет обратно со скоростью {{0}}', 'travels back after the stop at {{0}}', speed)
+        return localPhrase('{{0}} со скоростью {{1}}', '{{0}} at {{1}}',movement,speed)
+      }
+    }
     const direction = sign === -1 ? tr(' в сторону уменьшения координаты', ' in the negative direction') : isFirst ? '' : tr(' в сторону роста координаты', ' in the positive direction')
     return localPhrase('{{0}}{{1}} со скоростью {{2}}', '{{0}}{{1}} at {{2}}', movement, direction, speed)
   }
@@ -602,7 +611,26 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
           return subject.glyph === glyph && subject.stages.length === 1 &&
             start?.kind === 'time' && known(start.minutes, units.time)?.cmp(0) === 0
         })
+        const currentEdition = usesCurrentStatementWording()
+        const activeAtStart = !currentEdition ? [] : scene.actors.filter(a => {
+          const stage = a.stages[0]
+          if (stage?.start.kind !== 'time' || known(stage.start.minutes,units.time)?.cmp(0) !== 0) return false
+          return Boolean(known(stage.rate,units.rate)?.cmp(0))
+        })
         if (scene.environment === 'tank') {
+          if (currentEdition && scene.actors.length === 2 && !scene.independentStocks &&
+            scene.actors.every(a => a.glyph === 'inlet' || a.glyph === 'outlet') && activeAtStart.length &&
+            scene.actors.some(a => a.stages.length > 1)) {
+            const both = activeAtStart.length === 2
+            const inlet = !both && activeAtStart[0].glyph === 'inlet' && known(activeAtStart[0].stages[0].rate,units.rate)?.cmp(0) === 1
+            const opening = both ? tr('после открытия обеих труб', 'after both pipes were opened') :
+              inlet ? tr('после открытия подающей трубы', 'after the inlet was opened') : undefined
+            if (opening && (target?.cmp(0) === 0 || equals(question.target,scene.extent,units.quantity))) {
+              return target?.cmp(0) === 0
+                ? localPhrase('Через сколько {{0}} {{1}} бак опустеет?', 'How {{0}} {{1}} will the tank be empty?', duration,opening)
+                : localPhrase('Через сколько {{0}} {{1}} бак наполнится?', 'How {{0}} {{1}} will the tank be full?', duration,opening)
+            }
+          }
           if (!previousWording && question.answerUnit === 'min' && target?.cmp(0) === 1 &&
               typeof question.target === 'object' && 'param' in question.target && question.target.param === 'volume' &&
               !scene.independentStocks && equals(scene.initialStock ?? '0', '0', units.quantity) &&
@@ -643,8 +671,23 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
           ), duration) }]
         }
         if (!previousWording && displayUnit(units.quantity, 'en') === 'item' && equals(question.target, scene.extent, units.quantity)) {
+          if (currentEdition && activeAtStart.length === 1 && scene.actors.length === 2 && scene.actors.every(a => {
+            const stage = a.stages[0]
+            return a.glyph === 'worker' && a.stages.length === 1 && stage.start.kind === 'time' &&
+              known(stage.start.minutes,units.time) !== undefined && known(stage.rate,units.rate)?.cmp(0) === 1
+          })) {
+            const firstWorker = statementSubjectName(lesson,activeAtStart[0])
+            return localPhrase('Сколько {{0}} займёт изготовление {{2}}, если считать с момента, когда {{1}} приступит к работе?',
+              'How {{0}} after {{1}} starts work will the batch of {{2}} be ready?',duration,firstWorker,amount(question.target,units.quantity))
+          }
           const worker = scene.actors.length === 1 && scene.actors[0].glyph === 'worker' ? scene.actors[0] : undefined
           const name = worker?.name.match(/^(Анна|Лада) одна$|^(Anna|Lada) alone$/u)
+          if (currentEdition) {
+            const orderSize = amount(question.target,units.quantity)
+            return name
+              ? localPhrase('За сколько {{0}} {{1}} изготовит {{2}}, если будет работать самостоятельно?', 'How {{0}} will {{1}} take to make {{2}} alone?',duration,name[1] ?? name[2],orderSize)
+              : localPhrase('За сколько {{0}} можно изготовить {{1}} при таком режиме работы?', 'How {{0}} will it take to make the batch of {{1}}?',duration,orderSize)
+          }
           if (name) return localPhrase('За сколько {{0}} {{1}} выполнит заказ самостоятельно?',
             'How {{0}} will {{1}} take to complete the order alone?', duration, name[1] ?? name[2])
           return localPhrase('Через сколько {{0}} будет готова вся партия?', 'How {{0}} will it take to finish the batch?', duration)
@@ -679,6 +722,9 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
             const scooter = second && conventionalName(second, 'Электросамокат', 'Electric scooter rider')
             const firstRate = first?.stages[0] && known(first.stages[0].rate, units.rate)
             const secondRate = second?.stages[0] && known(second.stages[0].rate, units.rate)
+            if (rider && scooter && firstRate?.cmp(0) === 1 && secondRate?.cmp(firstRate) === 1 && usesCurrentStatementWording())
+              return tr('Сколько минут прошло от выезда человека на электросамокате до того момента, когда он догнал велосипедиста?',
+                'How many minutes passed between the scooter rider setting off and catching up with the cyclist?')
             if (rider && scooter && firstRate?.cmp(0) === 1 && secondRate?.cmp(firstRate) === 1)
               return tr('Через сколько минут после выезда человек на самокате догнал велосипедиста?',
                 'How many minutes after setting off did the scooter rider catch up with the cyclist?')
@@ -987,7 +1033,7 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
     return join([bind({kind:'workComparisonSetup'}), ...lesson.workComparison.facts.map(fact =>
       bind({kind:'workComparisonFact', factId:fact.id})), question], '\n\n')
   }
-  const ctx: StoryContext = { lesson, units, bind, amount, known, equals, actorName, stageRate }
+  const ctx: StoryContext = { lesson, units, bind, amount, known, equals, actorName, stageRate, domainText }
   const story: StatementStory | undefined = usesPreviousStatementWording() ? undefined : encounterStory(ctx) ?? railWorkStory(ctx) ?? routeStory(ctx)
   if (questionOnly) return story?.question ?? ask()
   const observations = join(lesson.observations?.map(observationText) ?? [], ' ')

@@ -1,3 +1,4 @@
+import { usesCurrentStatementWording } from './statementWording'
 import type { Actor, Landmark, Lesson } from '../domain/model'
 import { appLocale, tr } from '../i18n/messages'
 import { actorProseName } from './actorProseName'
@@ -70,6 +71,7 @@ export function catalogLandmarkLabel(lesson: Lesson, mark: Landmark): boolean {
 export type LandmarkPhrase = 'fromPlace' | 'towardsPlace' | 'atPlace' | 'placeTitle' | 'ofPlace'
 
 const places: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Столб':['от столба','к столбу','у столба'],
   'Лагерь':['из лагеря','к лагерю','у лагеря'],
   'Контрольный пункт':['от контрольного пункта','к контрольному пункту','у контрольного пункта'],
   'Причал':['от причала','к причалу','у причала'],
@@ -85,11 +87,11 @@ const places: Readonly<Record<string, readonly [string, string, string]>> = {
   'Станция':['от станции','к станции','у станции'],
 }
 
-const englishPlaces = new Set(['Camp','Checkpoint','Pier','Island','Boathouse','Buoy','Embankment','Mill','Forest pier','Ferry','Upstream pier','Downstream pier','Station'])
+const englishPlaces = new Set(['Camp','Checkpoint','Pier','Island','Boathouse','Buoy','Embankment','Mill','Forest pier','Ferry','Upstream pier','Downstream pier','Station','Pole'])
 
 export function landmarkPhrase(lesson: Lesson, mark: Landmark, form: LandmarkPhrase): string {
   const i = form === 'fromPlace' ? 0 : form === 'towardsPlace' ? 1 : 2
-  const known = catalogLandmarkLabel(lesson, mark)
+  const known = catalogLandmarkLabel(lesson, mark) && (usesCurrentStatementWording() || !['Столб','Pole'].includes(mark.label))
   const letter = /^[\p{L}\d]$/u.test(mark.label)
   const label = letter ? mark.label : tr('«{{0}}»', '“{{0}}”', mark.label)
   if (form === 'placeTitle' || form === 'ofPlace') {

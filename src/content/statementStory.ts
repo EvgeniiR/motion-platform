@@ -1,4 +1,4 @@
-import type { Actor, Lesson, Scalar, Stage } from '../domain/model'
+import type { Actor, Lesson, Parameter, Scalar, Stage } from '../domain/model'
 import type { Rational } from '../domain/rational'
 import type { sceneUnits } from '../domain/units'
 import { tr } from '../i18n/messages'
@@ -65,6 +65,7 @@ export interface StoryContext {
   amount(value: Scalar, unit: string, absolute?: boolean, reference?: StatementAtom): Phrase
   known(value: Scalar, unit: string): Rational | undefined
   equals(first: Scalar, second: Scalar, unit: string): boolean
+  domainText(parameter: Parameter): Phrase
   actorName(subject: Actor): Phrase
   stageRate(subject: Actor, stage: Stage, absolute?: boolean): Phrase
 }

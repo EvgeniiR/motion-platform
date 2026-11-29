@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { solve } from '../solver/solve'
 import { withAppLocale } from '../i18n/locale'
 import { catalog } from './catalog'
 import { generatedStatementNodes, generateStatement, generateStatementQuestion } from './statement'
 import { resolveStatement } from './statementBindings'
-import { withPreviousStatementWording } from './statementWording'
+import { withPreviousStatementWording, withReleasedStatementWording } from './statementWording'
 
 function example(id: string) {
   return structuredClone(catalog.find(lesson => lesson.id === id)!)
@@ -45,7 +46,7 @@ describe('classroom journey narratives', () => {
   it('keeps a course with unknown signed speed and rejects an unsupported change of direction', () => {
     const lesson = example('track-lap')
     Object.defineProperty(lesson.parameters.find(p => p.id === 'pace')!, 'value', {get() {throw Error('Read hidden example speed')}})
-    expect(generateStatement(lesson)).toContain('с учётом знака')
+    expect(generateStatement(lesson)).toContain('Знак плюс означает движение в выбранную сторону, знак минус — в обратную')
     expect(generateStatement(lesson)).not.toContain('едут в одну сторону')
     lesson.scene.actors[1].stages.push({id:'later',start:{kind:'time',minutes:'25'},rate:'-5'})
     expect(generateStatement(lesson)).toContain('25 мин')
@@ -58,6 +59,61 @@ describe('classroom journey narratives', () => {
     expect(generateStatementQuestion(lesson)).toContain('во второй раз совпадут')
     lesson.question.afterMinutes = '5'
     expect(generateStatementQuestion(lesson)).toContain('после 5 мин')
+  })
+
+  it('describes only a confirmed outward passage beyond the live checkpoint', () => {
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      const lesson = example('road-second-checkpoint')
+      const statement = {version:1 as const, nodes:generatedStatementNodes(lesson)}
+      const read = () => resolveStatement({lesson,statement}).text
+      const passage = locale === 'ru' ? 'и едет дальше' : 'continues along the road'
+      expect(read()).toContain(passage)
+      const rest = lesson.parameters.find(p => p.id === 'rest')!
+      rest.value = '15' // The cyclist stops exactly at the checkpoint.
+      expect(read()).not.toContain(passage)
+      rest.value = '10'
+      expect(read()).not.toContain(passage)
+      rest.value = '16'
+      expect(read()).toContain(passage)
+      lesson.scene.landmarks[1].at = '5000'
+      expect(read()).not.toContain(passage)
+    })
+  })
+
+  it('removes the terminal-stop premise when a cyclist starts riding again', () => {
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      const lesson = example('road-meeting-stop')
+      const statement = {version:1 as const,nodes:generatedStatementNodes(lesson)}
+      const read = () => resolveStatement({lesson,statement}).text
+      const waits = locale === 'ru' ? 'остаётся на месте' : 'stays in the same place'
+      expect(read()).toContain(waits)
+      expect(solve(lesson).answer).toMatch(/^30\s/u)
+      lesson.scene.actors[0].stages.push({id:'again',start:{kind:'time',minutes:'25'},rate:{param:'first-speed'}})
+      expect(read()).not.toContain(waits)
+      expect(generateStatement(lesson)).toContain(locale === 'ru' ? 'в том же направлении' : 'in the same direction')
+      expect(solve(lesson).answer).toMatch(/^28\s/u)
+    })
+  })
+
+  it('retains stronger bounds on the walking speed without repeating its implicit positivity', () => {
+    const lesson = example('road-walking-gap')
+    const statement = {version:1 as const,nodes:generatedStatementNodes(lesson)}
+    const read = () => resolveStatement({lesson,statement}).text
+    expect(read()).toContain('на 2,25 км/ч быстрее')
+    expect(read()).not.toContain('v > 0')
+    expect(withReleasedStatementWording(() => generateStatement(lesson))).toContain('v > 0 км/ч.')
+    lesson.parameters[0].domain = {min:'2',minExclusive:true,max:'7',integer:true}
+    expect(read()).toContain('v > 2 км/ч.')
+    expect(read()).toContain('v ≤ 7 км/ч.')
+    expect(read()).toContain('целое число')
+  })
+
+  it('measures the scooter pursuit from the second departure', () => {
+    const lesson = example('ege-road-delayed-catch-01')
+    expect(generateStatementQuestion(lesson)).toContain('от выезда человека на электросамокате')
+    expect(withAppLocale('en', () => generateStatementQuestion(lesson))).toContain('scooter')
+    expect(solve(lesson).answer).toMatch(/^20\s/u)
+    expect(withReleasedStatementWording(() => generateStatementQuestion(lesson))).not.toContain('от выезда человека на электросамокате')
   })
 
   it('retains the former linked wording when checking a saved journey', () => {

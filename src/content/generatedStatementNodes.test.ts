@@ -166,9 +166,9 @@ describe('editing an automatic statement', () => {
   it('keeps the authored units when a quantity uses a different unit than the scene', () => {
     const task = lesson('train-pole-slowdown')
     const statement = linked(task)
-    expect(resolveStatement({ lesson: task, statement }).text).toContain('Через 30 с после начала наблюдения поезд продолжает движение со скоростью 12 км/ч')
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('Эта скорость сохраняется первые 30 с наблюдения. Затем поезд движется с постоянной скоростью 12 км/ч')
     task.parameters.find(entry => entry.id === 'slowdown-time')!.value = '25'
-    expect(resolveStatement({ lesson: task, statement }).text).toContain('Через 25 с после начала наблюдения поезд продолжает движение со скоростью 12 км/ч')
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('Эта скорость сохраняется первые 25 с наблюдения. Затем поезд движется с постоянной скоростью 12 км/ч')
   })
 
   it('can keep a target value live separately from the author’s question wording', () => {
@@ -362,7 +362,7 @@ describe('river headings from disclosed speeds and bounds', () => {
     task.parameters.find(p => p.id === 'current')!.value = '-2'
     task.scene.landmarks[1].at = '-24'
     const reflected = generateStatement(task)
-    expect(reflected).toContain('к парому (отметка −24 км)')
+    expect(reflected).toContain('у парома — −24 км')
     expect(reflected).toContain('идёт по течению от лесной пристани')
     expect(reflected).toContain('идёт обратно со скоростью v км/ч относительно воды')
     const engine = task.parameters.find(p => p.id === 'engine')!
