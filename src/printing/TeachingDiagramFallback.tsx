@@ -68,9 +68,10 @@ export function BoundGivens({lesson,premises}: TeachingDiagramProps) {
     const rows = actor.stages.flatMap((stage,index) => {
       const trigger = premises.valueOf({kind:'stage',actorId:actor.id,stageId:stage.id,field:'start'})
       const command = {kind:'stage',actorId:actor.id,stageId:stage.id,field:'rate'} as const
-      const rate = !stage.graph && !stage.docked && (premises.has(command) || premises.has({...command,absolute:true}))
-        ? premises.quantity(stage.rate,units.rate,command) ?? premises.quantity(stage.rate,units.rate,{...command,absolute:true},true)
-        : undefined
+      const magnitude = {...command,absolute:true} as const
+      const rate = stage.graph || stage.docked ? undefined : premises.has(magnitude)
+        ? premises.quantity(stage.rate,units.rate,magnitude,true)
+        : premises.has(command) ? premises.quantity(stage.rate,units.rate,command) : undefined
       const value = [trigger,rate].filter(Boolean).join(' · ')
       const stop = scene.environment === 'road' && index > 0 && trigger && !stage.graph &&
         (stage.docked || typeof stage.rate === 'string' && q(stage.rate).cmp(0) === 0)

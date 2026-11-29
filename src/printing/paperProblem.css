@@ -57,7 +57,8 @@
 }
 
 .paper-answer-line--compound > div {
-  display: flex;
-  align-items: baseline;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(18mm, 1fr) max-content;
+  align-items: last baseline;
   gap: 2mm;
 }

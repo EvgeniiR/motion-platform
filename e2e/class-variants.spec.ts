@@ -323,6 +323,39 @@ test('replacement remembers excluded values and a private set round-trips throug
   }
 })
 
+for (const [language, variantsLabel, printLabel, densityLabel, timeLabel] of [
+  ['ru', 'Варианты задачи', 'Настроить печать', 'На листе A4', 'От старта первого до встречи'],
+  ['en', 'Problem variants', 'Set up printing', 'Per A4 sheet', 'Time from the first start to the meeting'],
+] as const) {
+  test(`pursuit cards reserve writing space for both answers in ${language} at both A4 densities`, async ({page}) => {
+    await page.goto('/motion/?lang=' + language)
+    await button(page,variantsLabel).click()
+    const dialog = page.getByRole('dialog',{name:variantsLabel,exact:true})
+    await expect(rows(dialog)).toHaveCount(4,{timeout:20_000})
+    await button(dialog,printLabel).click()
+    for (const density of ['2','4']) {
+      await dialog.getByLabel(densityLabel).selectOption(density)
+      await page.emulateMedia({media:'print'})
+      const printed = printRoot(page).locator('.variant-page-' + density)
+      const cards = printed.locator('.variant-card')
+      const lines = cards.locator('.paper-answer-line--compound')
+      await expect(lines).toHaveCount(4)
+      await expect(lines.first()).toContainText(timeLabel)
+      const widths = await lines.locator('span').evaluateAll(fields =>
+        fields.map(field => field.getBoundingClientRect().width))
+      expect(widths).toHaveLength(8)
+      // CSS physical units use the 96 dpi reference pixel in print layout.
+      expect(Math.min(...widths)).toBeGreaterThanOrEqual(18 * 96 / 25.4 - .5)
+      expect(await cards.evaluateAll(items => items.every(card =>
+        card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1))).toBe(true)
+      const pdf = await page.pdf({preferCSSPageSize:true,
+        path:qa ? join(qa,`pursuit-answers-${language}-${density}.pdf`) : undefined})
+      expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/gu)).toHaveLength(Number(density) === 2 ? 2 : 1)
+      await page.emulateMedia({media:'screen'})
+    }
+  })
+}
+
 test('student and teacher print modes share checked graph material and keep answers private by default', async ({ page }) => {
   const lesson = lessonNamed('road-graph-cyclist', 'Велосипедист между тремя отметками')
   lesson.scene.landmarks = [

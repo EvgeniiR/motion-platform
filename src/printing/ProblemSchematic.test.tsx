@@ -33,11 +33,11 @@ describe('printable problem schematics', () => {
     expect(markup).toContain('6 км')
     expect(markup).toContain('18 км/ч')
     expect(markup).toContain('Второй велосипедист · старт')
-    expect(markup).toContain('достигнет отметки')
+    expect(markup).toContain('Первый велосипедист · достигает отметки')
+    expect(markup).toMatch(/А–М · .*6 км/u)
     expect(markup).toContain('без масштаба')
-    expect(markup).toContain('problem-schematic__extension" data-side="right"')
+    expect(markup.match(/data-direction="right"/gu)).toHaveLength(2)
     expect(markup).not.toContain('Место встречи')
-    expect(render('river-turn')).not.toContain('problem-schematic__extension')
   }))
 
   it('prints the delayed departure and average-speed stages without exposing solved readings', () => withAppLocale('ru', () => {
@@ -53,7 +53,7 @@ describe('printable problem schematics', () => {
 
   it.each(['ru','en'] as const)('labels a given waiting interval as a pause in %s', locale => withAppLocale(locale, () => {
     const markup = render('practice-encounter-lookout-stop')
-    expect(markup).toContain(locale === 'ru' ? 'после остановки на 15 мин' : 'after a stop of 15 min')
+    expect(markup).toContain(locale === 'ru' ? 'Остановка 15 мин' : 'Stop for 15 min')
     expect(markup).not.toContain(locale === 'ru' ? 'после начала этапа' : 'after the previous stage began')
   }))
 
@@ -128,7 +128,10 @@ describe('printable problem schematics', () => {
     expect(markup).toContain('Вместе')
     expect(markup).toContain('30 мин')
     expect(markup).not.toContain('80 мин')
-    expect(render('ege-work-together-difference-01')).toContain('дольше, чем')
+    const work = render('ege-work-together-difference-01')
+    expect(work).toContain('Один и тот же объём в каждом опыте')
+    expect(work).toContain('+ 3 ч')
+    expect(work).toContain('2 ч')
   }))
 
   it('prints the clock at the declared starting time', () => withAppLocale('ru', () => {
@@ -140,15 +143,14 @@ describe('printable problem schematics', () => {
 
   it('recognizes independent tanks and preserves the shared per-tank capacity', () => withAppLocale('ru', () => {
     const markup = render('practice-flow-matching-cisterns')
-    expect(markup).toContain('Отдельные ёмкости')
+    expect(markup).toContain('data-tank-diagram="separate-fills"')
+    expect(markup).toContain('data-tank-run="1"')
+    expect(markup).toContain('data-tank-run="2"')
     expect(markup).toContain('Вместимость каждой')
     expect(markup).toContain('144 л')
     expect(markup).not.toContain('288 л')
-    expect(markup).not.toContain('problem-schematic__tank')
-    expect(markup).toContain('Ёмкость 1')
-    expect(markup).toContain('Ёмкость 2')
-    expect(markup).not.toContain('problem-schematic__water')
-    expect(render('tank-valves')).toContain('без масштаба')
+    expect(markup).not.toContain('tank-teaching__water')
+    expect(render('tank-valves')).toContain('data-tank-diagram="schedule"')
   }))
 
   it('shows parallel courses and labels the transport for mixed-mode trips', () => withAppLocale('en', () => {
@@ -167,8 +169,11 @@ describe('printable problem schematics', () => {
   }))
 
   it('distinguishes stage changes from pair trials', () => withAppLocale('ru', () => {
-    expect(render('shared-order')).toContain('Нина · присоединяется')
-    expect(render('ege-work-pairs-01')).toContain('Данные о работе')
+    const joined = render('shared-order')
+    expect(joined).toContain('Подключение к общей работе')
+    expect(joined).toContain('Через 2 ч')
+    expect(joined).toContain('Нина')
+    expect(render('ege-work-pairs-01')).toContain('Одинаковый заказ в каждом опыте')
   }))
 
   it('prints a drain at the bottom with separate flow and closure givens', () => withAppLocale('ru', () => {
@@ -176,32 +181,33 @@ describe('printable problem schematics', () => {
     for (const volume of ['6','0','60']) {
       lesson.parameters.find(parameter => parameter.id === 'initial-water')!.value = volume
       const markup = renderToStaticMarkup(<ProblemSchematic lesson={lesson} statement={resolveStatement({lesson}).text}/>)
-      expect(markup).toContain('M112 47v7h69m-63-7v4h63')
-      expect(markup).toContain('Слив · расход')
-      expect(markup).toContain('Слив · закрытие')
-      expect(markup.includes('M177 48l5 4.5-5 4.5')).toBe(volume !== '0')
+      expect(markup).toContain('M55 40v4h28')
+      expect(markup).toContain('Отток 3 л/мин')
+      expect(markup).toContain('Слив закрыт')
+      expect(markup.includes('M79 40l4 4-4 4')).toBe(volume !== '0')
     }
   }))
 
   it('does not repeat an unchanged cyclist command at an incidental event', () => withAppLocale('ru', () => {
     const markup = render('ege-road-delayed-catch-01')
-    expect(markup.match(/>Велосипедист<\/dt>/gu)).toHaveLength(1)
-    expect(markup).toContain('Электросамокат · старт')
+    expect(markup.match(/12 км\/ч/gu)).toHaveLength(1)
+    expect(markup).toContain('Велосипедист · уже в пути')
+    expect(markup).toContain('Электросамокат · стартует')
   }))
 
   it('keeps the stated stop and numbers the driving legs on either side', () => withAppLocale('ru', () => {
     const markup = render('ege-road-average-time-02')
-    expect(markup).toContain('Микроавтобус · участок 1')
-    expect(markup).toContain('Микроавтобус · участок 2')
-    expect(markup).toMatch(/Микроавтобус · остановка<\/dt><dd>через \d+ мин от начала/u)
-    expect(markup).not.toContain('участок 3')
+    expect(markup).toMatch(/Этап 1.*72 км\/ч.*30 мин/u)
+    expect(markup).toMatch(/Остановка.*10 мин/u)
+    expect(markup).toMatch(/Этап 2.*36 км\/ч.*20 мин/u)
+    expect(markup).not.toContain('Этап 3')
   }))
 
   it('places the pier distance between the marks and prints the given machine rates by name', () => withAppLocale('ru', () => {
     expect(render('river-raft-gap')).toContain('class="problem-schematic__span">12 км')
     const markup = render('work-unknown-print-run')
-    expect(markup).toContain('Скорость печати первой машины')
-    expect(markup).toContain('Скорость печати второй машины')
+    expect(markup).toMatch(/Машина 1.*15 шт\.\/ч/u)
+    expect(markup).toMatch(/Машина 2.*12 шт\.\/ч/u)
   }))
 
   it('allows no figure for unmatched prose or stale catalog structure', () => withAppLocale('en', () => {
@@ -222,7 +228,7 @@ describe('printable problem schematics', () => {
     const markup = renderToStaticMarkup(<ProblemSchematic lesson={doc.lesson} statement={statement}/>)
     expect(markup.split(current)).toHaveLength(2)
     expect(markup).not.toContain('отн. воды')
-    expect(markup).not.toContain('против течения')
+    expect(markup).toContain('Обратно · против течения')
   }))
 
   it('keeps the linked givens of a saved river scene that uses a cancelling speed at the dock', () => withAppLocale('en', () => {
@@ -239,7 +245,7 @@ describe('printable problem schematics', () => {
   it('separates the current, motion and stopped interval on a round trip', () => withAppLocale('en', () => {
     const markup = render('exercise-voyage-distance')
     expect(markup).toContain('Trip duration including the stop')
-    expect(markup).toContain('Stop duration')
+    expect(markup).toContain('data-phase="pause">Stop 5 h')
     expect(markup).toContain(' · downstream')
     expect(markup).toContain(' · upstream')
     expect(markup.match(/25 km\/h through water/gu)).toHaveLength(2)
@@ -248,32 +254,42 @@ describe('printable problem schematics', () => {
 
   it('keeps the target volume and rate ratio captions from their own conditions', () => withAppLocale('ru', () => {
     const aquarium = render('practice-flow-aquarium-tests')
-    expect(aquarium).toContain('Объём воды для долива</dt><dd>480 л')
-    expect(aquarium).not.toContain('problem-schematic__tank')
-    expect(render('exercise-garden-pumps')).toContain('Общий объём перекачки</dt><dd>25 л')
-    expect(render('exercise-tank-filters')).toContain('Вся работа по очистке')
+    expect(aquarium).toContain('В каждом опыте 480 л')
+    expect(aquarium).not.toContain('Вместимость')
+    expect(render('exercise-garden-pumps')).toContain('Общий опыт 25 л')
+    expect(render('exercise-tank-filters')).toContain('Полная очистка')
     expect(render('tank-valves')).toContain('Вместимость')
-    expect(render('exercise-bear-cookies')).toContain('Отношение скоростей Медведя и Маши')
+    expect(render('exercise-bear-cookies')).toContain('Медведь : Маша = 3 : 1')
   }))
 
   it('keeps the labelled acceleration and distinct half-route speeds', () => withAppLocale('ru', () => {
     const acceleration = render('exercise-acceleration-distance')
     expect(acceleration).toContain('Ускорение</dt><dd>9000')
     expect(acceleration).not.toContain('problem-schematic__arrow')
-    expect(render('exercise-split-speed')).toContain('Скорость второй машины на первой половине пути')
-    expect(render('exercise-split-speed-threshold')).toContain('Скорость второй машины на второй половине пути')
+    expect(render('exercise-split-speed')).toMatch(/Второй.*Первая половина.*24 км\/ч/u)
+    expect(render('exercise-split-speed-threshold')).toMatch(/Второй.*Вторая половина.*78 км\/ч/u)
   }))
 
   it.each([
-    ['ru', 'Путь к искомому моменту', 'м', 'Объём каждого заказа', 'Время до перехода'],
-    ['en', 'Distance travelled up to the requested time', 'm', 'Amount of work in each order', 'Time before transfer'],
+    ['ru', 'Путь к искомому моменту', 'м', 'Объём каждого заказа', 'Через 7 сут'],
+    ['en', 'Distance travelled up to the requested time', 'm', 'Size of each order', 'After 7 d'],
   ] as const)('labels the partial braking distance and the separate orders in %s',
     (locale, distance, unit, order, transfer) => withAppLocale(locale, () => {
       expect(render('exercise-braking-time')).toContain(distance + '</dt><dd>90 ' + unit)
       const crews = render('exercise-team-transfer')
-      expect(crews).toContain(order + '</dt><dd>1 ')
-      expect(crews).toContain(transfer + '</dt><dd>7 ')
+      expect(crews).toContain(order + ' · 1 ')
+      expect(crews).toContain(transfer)
     }))
+
+  it('keeps a stated speed magnitude in the givens of an independent route', () => withAppLocale('ru', () => {
+    const {lesson} = entry('lake-paddling-distance')
+    lesson.id = 'independent-route'
+    const condition = resolveStatement({lesson}).text
+    const markup = renderToStaticMarkup(<ProblemSchematic lesson={lesson} statement={condition}/>)
+    expect(condition).toContain('12 км/ч')
+    expect(markup).toContain('12 км/ч')
+    expect(markup).not.toMatch(/[−-]12 км\/ч/u)
+  }))
 
   it('names the measured rear of a train whose motion defines that end', () => withAppLocale('en', () => {
     const markup = render('train-length-observation')

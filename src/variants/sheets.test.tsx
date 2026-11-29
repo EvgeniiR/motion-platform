@@ -63,6 +63,8 @@ describe('printed variant premises', () => {
     expect(html).toContain('Время t, мин')
     expect(html).not.toContain('FOR THE KEY ONLY')
     expect(html).not.toContain('problem-schematic')
+    expect(card(lesson,true)).not.toContain('data-schematic')
+    expect(card(lesson,true)).toContain('paper-graph-plot')
     expect(html.replace(/<[^>]*>/gu,'')).not.toContain('18 км/ч')
   })
 
