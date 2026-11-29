@@ -48,8 +48,9 @@ after a group use private version 6 and public version 5. Explicit route artwork
 version 5 and retains the private document version required by the teaching data. Saved problem
 variants use private version 7. Average-speed questions use private version 8 and public version 6.
 Extended work, water, encounter and repeated route models, whole-number constraints and equality
-captions use private version 9 and public version 7. Keep a compatible API available to read
-each format after teachers save it. Existing records and links keep their stored formats.
+captions use private version 9 and public version 7. Private notebook predictions and structured
+observation anchors use private version 10. Keep a compatible API available to read each format
+after teachers save it. Existing records and links keep their stored formats.
 
 The taskbook and unlisted copy links read immutable snapshots through the Motion API.
 The application sets a no-referrer policy. Keep unlisted tokens out of shared access

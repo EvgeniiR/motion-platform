@@ -22,6 +22,9 @@ one step at a time and reveal the answer when the class is ready. A step can tak
 to its exact time. Compare the table and graph where both methods are supported. Use **Вид**
 to choose a theme and reading size for the current device.
 The notebook stays editable throughout, including for questions beyond the solver's coverage.
+On a measurement graph, choose **Нарисовать прогноз** to sketch a prediction in the notebook.
+Draw or move points with a mouse or by touch, or enter their coordinates. Choose
+**Сравнить с моделью** to reveal the proved trajectory when one is available.
 
 Use **Печать условия** in the workbench or a direct lesson link to print the current
 condition and its given graphs on A4.

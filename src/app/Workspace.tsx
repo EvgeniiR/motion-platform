@@ -17,6 +17,7 @@ import Views from '../timeline/Views'
 import { GraphStageEditor, type GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { quantityCardLabel, type Destination } from './authoringNavigation'
 import { IllustrationNotice } from './RelationFields'
+import { comparePrediction, newPrediction, type PredictionSeed } from '../notebook/prediction'
 import { Notebook, useAutomaticSolution } from './Notebook'
 import { ClassroomProof } from './ClassroomProof'
 import { ReadingChoice } from './ReadingChoice'
@@ -325,6 +326,25 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       setSelectedRun(targetRun)
     } else seek(at)
   }
+  function openPrediction(seed: PredictionSeed) {
+    const existing = doc.notes.find(step => step.kind === 'graph' && step.graph.prediction &&
+      JSON.stringify(step.graph.prediction.quantity) === JSON.stringify(seed.quantity))
+    const step = existing ?? newPrediction(seed)
+    if (!existing) changeNotes([...doc.notes, step])
+    automatic.leaveForNotes()
+    playback.reset()
+    timeline.current?.seek(store.get().time)
+    setIllustration(undefined)
+    setReadingChoice(undefined)
+    if (hasGraph) setStageView('graph')
+    setPresentingNotes(false)
+    setPane('notes')
+    requestAnimationFrame(() => {
+      const editor = inspector.current?.querySelector<HTMLElement>(`[data-note-id="${CSS.escape(step.id)}"] .notebook-prediction`)
+      editor?.focus({preventScroll:true})
+      editor?.scrollIntoView({block:'start'})
+    })
+  }
   const record: NonNullable<ViewsProps['onRecord']> = reading => {
     const actor = display.lesson.scene.actors.find(a => a.id === reading.actorId)?.name
     const quantity = {position: isMeasuredTrain(lesson.scene.environment, lesson.scene.actors.find(a => a.id === reading.actorId)) ? 'правый конец поезда' : 'координата', leftEnd:'левый конец поезда', distance:'путь', rate:'темп', stock:'количество'}[reading.quantity]
@@ -449,6 +469,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         {reference && <p className="wb-reading-basis">В системе отсчёта участника «{reference}»</p>}
         <LinkedView showMeasurements={shown && !givens} stated={stated} mode={pane} lesson={relative || run ? display.lesson : lesson} simulation={simulation}
           store={store} onSeek={seek} onStep={dir => timeline.current?.stepBy(dir)} onRecord={record} referenceActorId={referenceActorId} seedMeasurements={!trial}
+          onPredict={!run && !relative && !lesson.scene.repeatRoute ? openPrediction : undefined}
           onEditGraph={!isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
             seek(store.get().time)
             setGraphEditor(choice)
@@ -462,7 +483,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         {pane === 'notes' && <CustomQuestionPrompt doc={doc}/>}
         <Notebook presenting={presentingNotes} onPresentingChange={setPresentingNotes} lesson={run ? {...lesson,scene:{...lesson.scene,duration:simulation.duration.toString()}} : lesson} notes={doc.notes} update={changeNotes} currentTime={time} seek={seekBookmark} run={run}
         events={run ? undefined : notebookEvents} automatic={automatic} openProof={() => openAnalysis()} reading={!!reading}
-        custom={custom}/></div>
+        loadComparison={graph => comparePrediction(graph, lesson, proof)} custom={custom}/></div>
     </section>
     {graphEditor && <GraphStageEditor lesson={lesson} initial={graphEditor} close={() => setGraphEditor(undefined)}
       apply={next => {changeLesson(next,'Закон движения задан ломаной'); setGraphEditor(undefined)}}

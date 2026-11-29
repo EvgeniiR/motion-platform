@@ -378,3 +378,34 @@
 @media (pointer: coarse) {
   .notebook .notebook-add button, .notebook .notebook-present, .notebook .notebook-time-link { min-height: 48px; }
 }
+
+.notebook-draw-plot { touch-action: none; cursor: crosshair; }
+.notebook-draw-plot .notebook-plot-point { cursor: grab; }
+.notebook-draw-plot:active .notebook-plot-point { cursor: grabbing; }
+.notebook-comparison-line { fill: none; stroke: var(--terra); stroke-width: 2.5; pointer-events: none; }
+.notebook-comparison-line path { stroke-dasharray: 7 4; }
+.notebook-model-key { color: var(--terra); font-weight: 650; }
+.notebook-prediction-key { color: var(--teal); font-weight: 650; }
+.notebook .notebook-prediction { padding: 0; border: 0; scroll-margin-block-start: calc(2 * var(--display-control-size) + 12px); }
+.notebook-prediction > legend { padding: 0; color: var(--ink); font-size: 1.08rem; }
+.notebook-prediction summary { min-height: var(--display-control-size); align-content: center; cursor: pointer; color: var(--teal); }
+.notebook-prediction-actions button {
+  display: inline-flex; gap: .35rem; align-items: center; min-height: var(--display-control-size);
+}
+.notebook-prediction-actions button[aria-pressed="true"] { color: var(--teal); background: var(--selected); }
+.notebook-scale { display: flex; flex-wrap: wrap; gap: .65rem; align-items: end; }
+.notebook-scale .notebook-field { flex: 1 1 8rem; }
+@media (pointer: coarse) {
+  .notebook-prediction :is(summary,button) { min-height: max(48px, var(--display-control-size)); touch-action: manipulation; }
+}
+
+.notebook .notebook-disclose {
+  display: inline-flex; align-items: center; gap: .35rem; padding-inline: .35rem;
+  border: 0; color: var(--teal); font-weight: 650;
+}
+.notebook-disclose[aria-expanded="true"] svg { transform: rotate(180deg); }
+.notebook-point-reading { font-size: .9rem; font-weight: 650; color: var(--teal); }
+.notebook-plot-point[data-selected="true"] { stroke: var(--surface); stroke-width: 1.5; }
+
+.notebook-presentation-compare { margin-block-start: .55rem; }
+.notebook-presentation-compare button { min-height: var(--display-control-size); }

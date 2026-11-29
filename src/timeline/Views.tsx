@@ -1,5 +1,6 @@
 import { ScrollableTable } from '../app/ScrollableTable'
 import { declaredGraphSegments } from '../domain/graphMotion'
+import type { PredictionSeed } from '../notebook/prediction'
 import type { GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import type { StatedReadings } from '../scene/statedReadings'
 import { seriesColor } from '../scene/seriesColor'
@@ -42,6 +43,7 @@ interface Props {
   stated?: Pick<StatedReadings,'points' | 'marks' | 'statedDistances' | 'eventNotes'>
   onRecord?: (observation: Observation) => void
   onEditGraph?: (choice:GraphChoice) => void
+  onPredict?: (seed:PredictionSeed) => void
   onObservationsChange?: (observations: GivenObservation[]) => void
 }
 interface Series { id: string; label: string; color: string; index: number; dash?: string }
@@ -362,7 +364,7 @@ export default function Views(props: Props) {
   return <MeasurementView key={props.lesson.id + '/' + props.lesson.scene.environment} {...props} />
 }
 
-function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, stated, referenceActorId, seedMeasurements = true}: Props) {
+function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, onPredict, showMeasurements = true, stated, referenceActorId, seedMeasurements = true}: Props) {
   const heading = useViewWidth()
   const labelScale = useDisplayLabelScale()
   const compactFrame = !!referenceActorId && heading.width < 360*labelScale
@@ -404,6 +406,17 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
     return readingScale(span)
   }, [simulation, metric, selected, showMeasurements])
   const unit = metricUnit(metric, lesson)
+  const canPredict = mode === 'graph' && onPredict && selected && metric !== 'rate'
+  function predict() {
+    if (!onPredict || !selected || metric === 'rate') return
+    onPredict({
+      quantity: metric === 'stock' ? {kind:'stock'} : {kind:metric,actorId:selected.id},
+      name: metric === 'stock' ? metricLabel(metric, lesson, false) : selected.label,
+      yAxis:{label:metricLabel(metric, lesson, false), unit},
+      duration:lesson.scene.duration,
+      statedValues:points.filter(point => point.seriesId === selected.id).map(point => point.value.toString()),
+    })
+  }
   const inLesson = frame.time.cmp(lesson.scene.duration) <= 0
   const seed: Omit<GivenObservation,'id'> | undefined = selected && metric !== 'rate' && inLesson ? {
     quantity: metric === 'stock' ? {kind: 'stock'} : {kind: metric, actorId: selected.id},
@@ -421,7 +434,15 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
         // The heading directly above already names the co-moving reference.
         const short = compactFrame && value === 'position'
         return <option key={value} value={value} aria-label={short ? name : undefined}>{short ? 'Развёрнутая координата' : name}</option>
-      })}</select>{mode === 'table' && <span>{unit}</span>}</label></div>
+      })}</select>{mode === 'table' && <span>{unit}</span>}</label>
+    {canPredict && <div className="mv-predict">
+      {!showMeasurements && series.length > 1 && <label className="mv-metric">
+        <select aria-label="Участник для прогноза" value={selected.id} onChange={e => setSelectedId(e.target.value)}>
+          {series.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>}
+      <button type="button" className="mv-action" onClick={predict}>Нарисовать прогноз</button>
+    </div>}</div>
     {!showMeasurements && !points.length && <p className="mv-empty">Для этой величины нет заданных точек с известным временем.</p>}
     {mode === 'graph' ? <Chart reference={reference} distances={metric === 'distance' ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
       : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />

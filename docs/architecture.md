@@ -476,7 +476,12 @@ the notebook and preserves the teacher's reading position. Stage edits preserve 
 offer to update it to the new event time. The bookmark resolves the current participant name
 and stage number from their IDs, with the recorded label as a fallback for removed stages. Authored table column names wrap in their editable
 fields while the table retains its own horizontal scroll area. Student plots use the shared
-exact chart scale. The available plot width determines which numeric labels fit. The plot
+exact chart scale. A prediction takes its axes and calibration from the selected measurement and
+the visible givens. It stores exact editable points and scale limits in the private notebook.
+A drawing gesture updates the document once on release and defers cancellation and undo to the
+point editor. Comparison reads the exact knots of a proved scene after an explicit request. Its disclosure
+belongs to the notebook session, so editing and classroom presentation share it. The comparison
+line is transient and has no effect on the scene, prediction or initial scales. The available plot width determines which numeric labels fit. The plot
 keeps all grid lines and the stored coordinates of its points.
 
 ## Lesson library
@@ -555,6 +560,9 @@ premises and coordinate-only encounter answers. `src/domain/lessonFeatures.ts` i
 model for both the private writer and public snapshot projection.
 Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Playback and automatic solution disclosure are kept in memory.
+Private version 10 carries a pupil prediction's source and calibrated axes, or a structured
+observation anchor. Public projection excludes prediction steps and keeps
+only the authored text of structured observations.
 
 When Motion cannot read or compile the browser draft, the workspace opens the first ready
 lesson and offers a download of the untouched text. Continuing saves that text under a separate

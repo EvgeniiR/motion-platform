@@ -153,8 +153,16 @@ uses private version 5. Public version 5 carries a grouped authored graph refere
 artwork, or both. Route artwork uses `actor.vessel` and `landmark.appearance`. Public version 6 carries average-speed questions, explicit stock-target answer units, and the neutral route marker glyph. The recipient
 copy uses the private version required by the teaching content. The
 private variant set and its answer key stay outside snapshots and recipient copies. Public
-notebook material excludes private time and work-run bookmarks.
+notebook material excludes private time and work-run bookmarks, structured observation anchors,
+and pupil prediction steps. Selected authored steps retain their public text and attachments.
 The request limit is 1 MiB.
+
+Private lesson version 10 carries structured observation anchors and pupil predictions.
+A prediction is a notebook graph with a `prediction` record. Its `quantity` identifies the
+measurement kind and, where applicable, the actor. The `bounds` record stores exact strings
+for `xMax`, `yMin` and `yMax`. The notebook graph stores the learner's points and axis labels.
+The proved comparison is session state and is absent from saved documents.
+Public snapshot version selection happens on the projected notebook.
 
 Private lesson version 9 and public snapshot version 7 carry independent accumulation experiments,
 per-actor river currents, coordinate-only encounter answers, repeat-route rules and integral parameter

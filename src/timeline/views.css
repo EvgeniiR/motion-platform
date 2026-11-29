@@ -64,3 +64,9 @@
 .mv-ring-key { display: flex; align-items: baseline; gap: .5em; margin: .2rem 0 .6rem; color: var(--ink); font-size: .875rem; line-height: 1.4; }
 .mv-ring-key i { flex: 0 0 1.5em; border-top: 2px dotted; transform: translateY(-.25em); }
 .mv-ring-reading { display: block; font-size: .8rem; color: var(--muted); }
+
+.mv-predict { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.mv-predict .mv-action { color: var(--teal); min-height: var(--display-control-size); }
+@media (pointer: coarse) {
+  .mv-predict .mv-action { min-height: max(48px, var(--display-control-size)); }
+}
