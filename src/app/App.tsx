@@ -2,7 +2,7 @@ import { tr } from '../i18n/messages'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DisplayPreferencesButton, LocaleChangeGuard } from '../display/DisplayPreferences'
 import { catalog } from '../content/catalog'
-import { displayBuiltinTitle, displayDocument, displayLesson } from '../content/builtinLocale'
+import { displayBuiltinTitle, documentForIndependentCopy } from '../content/builtinLocale'
 import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { describeDomainError } from '../domain/validation'
@@ -626,9 +626,9 @@ export default function App() {
       onEditSource={() => setModal({kind:'settings',fromVariants:true})}
       onOpen={(lesson,classVariants,number) => {
         const source = {...doc,classVariants}
-        const checked = displayLesson(lesson)
-        const title = tr('{{0}} — вариант № {{1}}', '{{0}} — Variant {{1}}', checked.title, number)
-        installLesson(openVariantDocument(displayDocument(source), {...checked, title}), activeWorkspace, source)
+        const copy = documentForIndependentCopy({...source, lesson})
+        const title = tr('{{0}} — вариант № {{1}}', '{{0}} — Variant {{1}}', copy.lesson.title, number)
+        installLesson(openVariantDocument(copy, {...copy.lesson, title}), activeWorkspace, source)
       }}
       onStore={classVariants => {
         const next = {...doc}
