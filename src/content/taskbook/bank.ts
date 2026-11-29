@@ -80,7 +80,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99588",
-    "title": "Когда встретятся машины, выехавшие одновременно? · № 99588",
+    "title": "Одновременный выезд навстречу. Время встречи · № 99588",
     "url": "https://math-ege.sdamgia.ru/problem?id=99588",
     "level": "Профильный",
     "family": "Встречное движение при одновременном старте",
@@ -432,7 +432,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26590",
-    "title": "Оба теплохода приходят одновременно. Скорость первого · № 26590",
+    "title": "Теплоходы прибывают одновременно. Скорость первого · № 26590",
     "url": "https://math-ege.sdamgia.ru/problem?id=26590",
     "level": "Профильный",
     "family": "Одновременное прибытие",
@@ -442,7 +442,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26591",
-    "title": "Оба теплохода приходят одновременно. Скорость второго · № 26591",
+    "title": "Теплоходы прибывают одновременно. Скорость второго · № 26591",
     "url": "https://math-ege.sdamgia.ru/problem?id=26591",
     "level": "Профильный",
     "family": "Одновременное прибытие",
@@ -706,7 +706,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99620",
-    "title": "Сколько времени двум насосам нужно на заданный объём? · № 99620",
+    "title": "Два насоса перекачивают воду вместе · № 99620",
     "url": "https://math-ege.sdamgia.ru/problem?id=99620",
     "level": "Профильный",
     "family": "Трубы и насосы по отдельности и вместе",
@@ -872,7 +872,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-9.6",
-    "title": "Сколько времени продолжается движение после начала торможения? · пример 9.6 (2026)",
+    "title": "Время прохождения 90 м после начала торможения · пример 9.6 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=63",
     "level": "Профильный",
     "family": "Изменение скорости на дороге",
@@ -946,7 +946,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.8",
-    "title": "Скорость яхты по пути плота к моменту её возвращения · пример 10.8 (2026)",
+    "title": "Собственная скорость яхты по пути плота · пример 10.8 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=65",
     "level": "Профильный",
     "family": "Движение плота и судна по реке",
@@ -967,7 +967,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-525405",
-    "title": "Встречное движение. Вторая машина выехала на два часа позже · № 525405",
+    "title": "Вторая машина выехала на два часа позже · № 525405",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=525405",
     "level": "Базовый",
     "family": "Встречное движение при разном времени старта",
@@ -978,7 +978,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-526156",
-    "title": "Встречное движение. Вторая машина выехала на три часа позже · № 526156",
+    "title": "Вторая машина выехала на три часа позже · № 526156",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=526156",
     "level": "Базовый",
     "family": "Встречное движение при разном времени старта",
@@ -1000,7 +1000,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-530232",
-    "title": "Скорость на спуске, если известны длина пути и время подъёма · № 530232",
+    "title": "Скорость туриста на спуске · № 530232",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=530232",
     "level": "Базовый",
     "family": "Движение на подъёме и спуске",
@@ -1149,7 +1149,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-39503",
-    "title": "Два теплохода отправились в разное время и пришли вместе · № 39503",
+    "title": "Теплоходы выходят в разное время, а прибывают одновременно · № 39503",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=39503",
     "level": "Базовый",
     "family": "Одновременное прибытие",
@@ -1210,7 +1210,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-118293",
-    "title": "Время работы вдвоём по времени каждого по отдельности · № 118293",
+    "title": "За сколько времени двое выполнят заказ вместе? · № 118293",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=118293",
     "level": "Базовый",
     "family": "Совместная работа",
@@ -1221,7 +1221,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-118555",
-    "title": "Три трубы наполняют бак по отдельности и вместе · № 118555",
+    "title": "Три трубы наполняют бак вместе · № 118555",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=118555",
     "level": "Базовый",
     "family": "Трубы и насосы по отдельности и вместе",

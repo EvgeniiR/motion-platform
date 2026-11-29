@@ -1,0 +1,214 @@
+// The pupil handout projects these catalogue edits onto the unchanged source templates.
+type PupilWording = Readonly<Partial<Record<string, {
+  title?: string
+  statementTemplate?: string
+  parameterLabels?: Readonly<Record<string, string>>
+}>>>
+
+export const curatedPupilCopyRussian: PupilWording = {
+  "road-courier-rider-duration": {
+    "statementTemplate": "Курьер выехал на машине от станции к мельнице. Одновременно с ним от мельницы к станции выехала велосипедистка. Они ехали без остановок с постоянными скоростями и встретились через {meeting} после выезда. Курьер добрался до мельницы на {lead} раньше, чем велосипедистка до станции. {question}"
+  },
+  "road-gap-after-pass": {
+    "statementTemplate": "Фургон поравнялся с автобусом у дорожного знака. С этого момента отсчитывают время. Оба продолжают ехать по прямому шоссе в одном направлении с постоянными скоростями. Фургон едет со скоростью {van}, а автобус — со скоростью {bus}. {question}"
+  },
+  "road-training-two-meetings": {
+    "statementTemplate": "Между садом и причалом {distance}. Оля выехала из сада, а Тимур — с причала. Они выехали одновременно навстречу друг другу и встретились через {actualTime}. В другой раз они могли бы выехать из тех же мест одновременно. Если бы Оля увеличила скорость на {increase}, а Тимур умножил свою скорость на {factor}, то они встретились бы через {alternateTime}. В каждом случае велосипедисты едут с постоянными скоростями. {question}"
+  },
+  "practice-encounter-ridge": {
+    "statementTemplate": "Два пешехода одновременно выходят из лагеря к перевалу. До перевала {span}. Первый идёт со скоростью {firstSpeed}, а второй — со скоростью {secondSpeed}. Дойдя до перевала, второй сразу поворачивает обратно и идёт с той же скоростью. {question}"
+  },
+  "practice-encounter-lighthouse": {
+    "statementTemplate": "Два пешехода одновременно выходят от пристани к маяку. До маяка {span}. Первый идёт со скоростью {firstSpeed}, а второй — со скоростью {secondSpeed}. Дойдя до маяка, второй сразу поворачивает обратно и идёт с той же скоростью. {question}"
+  },
+  "practice-encounter-lookout-stop": {
+    "statementTemplate": "Два пешехода одновременно выходят от станции к смотровой площадке. До неё {span}. Первый идёт со скоростью {firstSpeed}, а второй — со скоростью {secondSpeed}. Второй останавливается на площадке на {pause}, а затем идёт обратно по той же дороге с прежней скоростью. {question}"
+  },
+  "practice-encounter-returning-courier": {
+    "statementTemplate": "Фургон выезжает со склада в пункт выдачи по прямой дороге длиной {span} и едет с постоянной скоростью. Через {delay} со склада следом отправляется курьер на мотоцикле со скоростью {riderSpeed}. Догнав фургон, он сразу поворачивает обратно и сохраняет прежнюю скорость. Курьер возвращается на склад в тот же момент, когда фургон прибывает в пункт выдачи. {question}"
+  },
+  "practice-encounter-three-riders": {
+    "statementTemplate": "Три велосипедиста выезжают от одного дорожного указателя в одном направлении. Каждый едет с постоянной скоростью. Первый едет со скоростью {firstSpeed}. Через {secondDelay} после первого выезжает второй со скоростью {secondSpeed}. Третий отправляется через {thirdDelay} после второго. Он обгоняет второго велосипедиста, а ещё через {interval} — первого. {question}"
+  },
+  "practice-route-river-first": {
+    "title": "Два теплохода у «Маяка». Скорость первого",
+    "statementTemplate": "Между пристанями «Сосны» и «Маяк» {distance}. Два теплохода шли по течению от «Сосен» до «Маяка» и прибыли одновременно. Второй вышел на {delay} позже первого. Относительно берега он шёл на {difference} быстрее первого. Скорость течения — {current}. {question}"
+  },
+  "practice-route-river-second": {
+    "title": "Два теплохода у «Маяка». Скорость второго",
+    "statementTemplate": "Между пристанями «Сосны» и «Маяк» {distance}. Два теплохода шли по течению от «Сосен» до «Маяка» и прибыли одновременно. Второй вышел на {delay} позже первого. Относительно берега он шёл на {difference} быстрее первого. Скорость течения — {current}. {question}"
+  },
+  "practice-route-barge-return": {
+    "statementTemplate": "Баржа прошла по озеру {distance} от Верфи до Мельницы. Когда баржа шла обратно, её скорость была на {difference} выше. На полпути к Верфи баржа остановилась у острова на {stop}, чтобы разгрузиться. Обратный путь со стоянкой занял столько же времени, сколько путь до Мельницы. {question}"
+  },
+  "practice-route-lake-service": {
+    "statementTemplate": "Старый и новый катера совершили рейсы по одному озёрному маршруту длиной {distance}. Новый катер шёл на {difference} быстрее и потратил на рейс на {saving} меньше времени. {question}"
+  },
+  "work-equal-contributions": {
+    "statementTemplate": "Работая вместе, Анна и Вера собирают партию деталей ({batch}) за {joint}. За {firstTime} Анна собирает столько же деталей, сколько Вера за {secondTime}. {question}"
+  },
+  "work-unknown-print-run": {
+    "statementTemplate": "Две машины одновременно начинают печатать одинаковые тиражи. Первая печатает со скоростью {fast}, а вторая — со скоростью {slow}. Вторая машина заканчивает печать на {gap} позже первой. {question}"
+  },
+  "work-solo-joint-time-gap": {
+    "statementTemplate": "Юра и Лада делают детали. {integer-slow} Производительность Юры на {difference} выше, чем у Лады. Пробный заказ из {batch} они выполняют вместе на {gap} быстрее, чем его выполнил бы Юра один. Теперь Ладе предстоит одной изготовить {target} по новому заказу. {question}"
+  },
+  "work-transfer-between-teams": {
+    "statementTemplate": "Две бригады переплётчиков получили одинаковые заказы. Первый заказ выполняла бригада из {first}, второй — бригада из {second} той же мастерской. У всех переплётчиков одинаковая постоянная производительность. Через {before} из второй бригады в первую перевели {moved} для продолжения работы. Обе бригады приступили к своим заказам одновременно и закончили в один момент. {question}"
+  },
+  "work-simultaneous-swap": {
+    "statementTemplate": "Для выставки нужно оформить карточки ({sheets}) и разметить ленту. Ира начала с карточек, а Лена — с ленты. Они начали одновременно, один раз поменялись заданиями и закончили в один момент. Каждая разметила половину ленты. Отношение производительности Иры к производительности Лены на каждом задании равно {factor}. {question}"
+  },
+  "practice-flow-matching-cisterns": {
+    "statementTemplate": "У каждой из двух одинаковых пустых цистерн вместимостью {firstVolume} есть своя труба. Расход воды во второй трубе на {rateGap} больше, чем в первой. Вторая труба наполняет свою цистерну на {timeGap} быстрее. {question}"
+  },
+  "practice-flow-greenhouse-lines": {
+    "statementTemplate": "При проверке полива первая труба наполнила ёмкость объёмом {firstVolume}, а вторая — другую ёмкость объёмом {secondVolume}. Расход воды во второй трубе на {rateGap} больше, чем в первой. Вторая наполнила свою ёмкость на {timeGap} быстрее. {question}"
+  },
+  "practice-flow-paired-pump-tests": {
+    "statementTemplate": "У каждой из трёх труб постоянный расход. В каждом опыте нужно набрать {volume} воды. Когда открыты первая и вторая трубы, на это уходит {timeAB}. С первой и третьей трубами требуется {timeAC}, а со второй и третьей — {timeBC}. Теперь открывают все три трубы. {question}"
+  },
+  "practice-flow-cistern-time-gap": {
+    "statementTemplate": "На водонапорной башне проверяют работу труб. {setup} {fact-joint} {fact-gap} {question}"
+  },
+  "ring-finish-gap": {
+    "statementTemplate": "Две команды одновременно стартовали с одной линии велодрома. Они ехали в одном направлении с постоянными скоростями. Длина круга — {lap}. Каждая команда проехала {laps} кругов. Через {overtake} после старта синяя команда впервые опередила зелёную на целый круг. Зелёная команда финишировала на {gap} позже синей. {question}"
+  },
+  "road-repeated-inspection": {
+    "statementTemplate": "Тележка проверяет прямой шов. Координату отсчитывают от начала шва в направлении движения вперёд. Координата сигнальной метки — {target}. В каждом цикле тележка едет вперёд {forwardTime} со скоростью {forwardRate}, затем назад {returnTime} со скоростью {returnRate}. Достигнув метки, тележка сразу останавливается. {question}"
+  },
+  "sea-cargo-overtaking": {
+    "statementTemplate": "Сухогрузы «Маяк» и «Волна» идут параллельными курсами в одном направлении с постоянными скоростями. Длина «Маяка» — {leadLength}, длина «Волны» — {fastLength}. Сначала нос «Волны» находится на {before} позади кормы «Маяка». Через {elapsed} корма «Волны» уже на {after} впереди носа «Маяка». {question}"
+  },
+  "fipi-mr2026-basic-20.3": {
+    "statementTemplate": "Между городами А и Б {distance}. Из этих городов одновременно выехали навстречу друг другу два автомобиля. Оба ехали с постоянными скоростями и встретились через {elapsed} после выезда. От места встречи до города Б {fromB}. {question}"
+  },
+  "fipi-mr2026-profile-10.1": {
+    "statementTemplate": "Два рабочих по отдельности сделали одинаковые партии деталей, по {amount} в каждой партии. Производительность первого рабочего на {difference} выше, чем у второго. Первый потратил на свой заказ на {gap} меньше времени, чем второй. {question}"
+  },
+  "fipi-mr2026-profile-10.2": {
+    "statementTemplate": "Два автомобиля выехали из пункта А в одно время и одновременно прибыли в пункт Б. Скорость первого автомобиля постоянна и превышает {lower}. В начале пути второй автомобиль ехал на {difference} медленнее первого. Так он проехал {fraction} всего пути, а оставшуюся часть — со скоростью {lastSpeed}. {question}"
+  },
+  "fipi-mr2026-profile-10.3": {
+    "statementTemplate": "В первый день велосипедист проехал {distance} из А в Б с постоянной скоростью. На следующий день он вернулся той же дорогой, сделав остановку на {stop}. Во время движения на обратном пути он ехал с постоянной скоростью, на {extra} быстрее, чем в первый день. С учётом остановки обратная поездка заняла столько же времени, сколько поездка из А в Б. {question}",
+    "parameterLabels": {
+      "returnSpeed": "Скорость велосипедиста во время движения на обратном пути"
+    }
+  },
+  "fipi-mr2026-profile-10.4": {
+    "statementTemplate": "Две трубы по отдельности наполняют один и тот же пустой резервуар вместимостью {amount}. Расход воды в первой трубе на {difference} меньше, чем во второй. Поэтому первая труба наполняет резервуар на {gap} дольше. {question}"
+  },
+  "fipi-mr2026-profile-10.8": {
+    "statementTemplate": "От верхней пристани вниз по реке поплыл плот. Скорость течения — {current}. Через {delay} с той же пристани отправилась яхта. Она прошла {distance} до нижней пристани и сразу повернула обратно. На обоих участках собственная скорость яхты одинакова. Когда яхта вернулась к верхней пристани, плот находился в {raftDistance} от неё. {question}"
+  }
+}
+
+export const curatedPupilCopyEnglish: PupilWording = {
+  "road-courier-rider-duration": {
+    "statementTemplate": "A delivery driver set out from the station for the mill. At the same time a cyclist set out from the mill for the station. They travelled at constant speeds without stopping and met after {meeting}. The driver reached the mill {lead} before the cyclist reached the station. {question}"
+  },
+  "road-gap-after-pass": {
+    "statementTemplate": "A van draws level with a bus at a road sign. Time is measured from that moment. They continue in the same direction along a straight road at constant speeds. The van travels at {van} and the bus at {bus}. {question}"
+  },
+  "road-training-two-meetings": {
+    "statementTemplate": "The garden and the pier are {distance} apart. Olya left the garden and Timur left the pier at the same time. They rode towards each other and met after {actualTime}. Suppose they set out from the same places again at the same time. If Olya increased her speed by {increase} and Timur multiplied his by {factor}, they would meet after {alternateTime}. Each cyclist keeps a constant speed on each ride. {question}"
+  },
+  "practice-encounter-ridge": {
+    "statementTemplate": "Two walkers set out together from camp towards a mountain pass {span} away along the trail. The first walks at {firstSpeed} and the second at {secondSpeed}. On reaching the pass, the second turns back immediately and keeps the same speed. {question}"
+  },
+  "practice-encounter-lighthouse": {
+    "statementTemplate": "Two walkers set out from the pier at the same time and head towards a lighthouse {span} away. The first walks at {firstSpeed} and the second at {secondSpeed}. On reaching the lighthouse, the second immediately turns back and keeps the same speed. {question}"
+  },
+  "practice-encounter-lookout-stop": {
+    "statementTemplate": "Two walkers set out together from the station towards a lookout {span} away. The first walks at {firstSpeed} and the second at {secondSpeed}. The second stops at the lookout for {pause}, then turns back and walks at the same speed as before. {question}"
+  },
+  "practice-encounter-returning-courier": {
+    "statementTemplate": "A van leaves a warehouse for a pickup point on a straight road {span} long and travels at a constant speed. After {delay}, a motorcycle courier leaves the warehouse and follows the van at {riderSpeed}. As soon as the courier catches up, the courier turns back and keeps the same speed. The courier gets back to the warehouse just as the van reaches the pickup point. {question}"
+  },
+  "practice-encounter-three-riders": {
+    "statementTemplate": "Three cyclists set out from the same road sign and ride in the same direction at constant speeds. The first rides at {firstSpeed}. The second sets off {secondDelay} after the first and rides at {secondSpeed}. The third leaves {thirdDelay} after the second. The third overtakes the second and then, {interval} later, the first. {question}"
+  },
+  "practice-route-river-first": {
+    "title": "Two ships at Beacon Pier. Speed of the first ship",
+    "statementTemplate": "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream from Pines and arrived at Beacon together. The second left {delay} after the first. Its speed relative to the shore was {difference} higher than the first ship’s. The current speed was {current}. {question}"
+  },
+  "practice-route-river-second": {
+    "title": "Two ships at Beacon Pier. Speed of the second ship",
+    "statementTemplate": "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream from Pines and arrived at Beacon together. The second left {delay} after the first. Its speed relative to the shore was {difference} higher than the first ship’s. The current speed was {current}. {question}"
+  },
+  "practice-route-barge-return": {
+    "statementTemplate": "A barge travelled {distance} across a lake from the Shipyard to the Mill. While the barge was moving on the way back, its speed was {difference} higher. Halfway back it stopped at an island for {stop} to unload. The return trip took as long as the outward trip, including the stop. {question}"
+  },
+  "practice-route-lake-service": {
+    "statementTemplate": "An old motorboat and a new one made separate trips along the same lake route, a distance of {distance}. The new boat travelled {difference} faster and took {saving} less time. {question}"
+  },
+  "practice-route-rail-freight": {
+    "statementTemplate": "An express and a freight train travelled along the same {distance} stretch of track on separate trips. Each travelled at a constant speed. The express went {difference} faster, and the freight train took {saving} longer. {question}"
+  },
+  "practice-route-road-transfer": {
+    "statementTemplate": "The station is {westRoad} from the western village and {eastRoad} from the eastern village. A bus and a van leave for the station at the same time, the bus from the west and the van from the east. The bus travels at {busSpeed}. Halfway to the station the van stops at a warehouse for {stop}. They arrive at the station together. {question}"
+  },
+  "work-equal-contributions": {
+    "statementTemplate": "Anna and Vera assemble a batch of parts together in {joint}. The batch contains {batch}. In {firstTime} Anna assembles as many parts as Vera does in {secondTime}. {question}"
+  },
+  "work-unknown-print-run": {
+    "statementTemplate": "Two printers start printing identical runs at the same time. The first prints at {fast} and the second at {slow}. The second finishes {gap} after the first. {question}"
+  },
+  "work-solo-joint-time-gap": {
+    "statementTemplate": "Yura and Lada make parts. {integer-slow} Yura’s work rate is {difference} higher than Lada’s. Together they finish a trial order of {batch} in {gap} less time than Yura would need alone. Lada has a new order of {target} to complete on her own. {question}"
+  },
+  "work-transfer-between-teams": {
+    "statementTemplate": "Two teams of bookbinders in the same workshop received identical orders. The first team started with {first} and the second with {second}. Every bookbinder works at the same constant rate. After {before}, {moved} moved from the second team to the first. The teams began together and finished together. {question}"
+  },
+  "work-simultaneous-swap": {
+    "statementTemplate": "An exhibition needs cards ({sheets}) and a length of ribbon marked out. Ira starts on the cards and Lena on the ribbon. They start together, swap jobs once and finish together. Each marks half the ribbon. The ratio of Ira’s work rate to Lena’s is {factor} for each task. {question}"
+  },
+  "practice-flow-matching-cisterns": {
+    "statementTemplate": "Two identical empty cisterns each hold {firstVolume}. Each has its own inlet pipe. The second pipe’s flow rate is {rateGap} higher than the first’s. The second pipe takes {timeGap} less time to fill its cistern. {question}"
+  },
+  "practice-flow-greenhouse-lines": {
+    "statementTemplate": "In a test of irrigation pipes, the first pipe filled a container of {firstVolume} and the second filled another container of {secondVolume}. The second pipe’s flow rate was {rateGap} higher, and it took {timeGap} less time to fill its container. {question}"
+  },
+  "practice-flow-wash-station": {
+    "statementTemplate": "A wash station compares two pipes that supply water at constant rates. The first fills an empty tank of {firstVolume}. The second fills its own empty tank of {secondVolume}. The second pipe’s flow rate is {rateGap} higher and it takes {timeGap} less time to fill its tank. {question}"
+  },
+  "practice-flow-orchard-pumps": {
+    "statementTemplate": "A cistern needs {volume} of water for irrigation. Tested separately, the first pump supplies that volume in {timeA}, the second in {timeB} and the third in {timeC}. Each pump supplies water at a constant rate. All three now start together. {question}"
+  },
+  "practice-flow-paired-pump-tests": {
+    "statementTemplate": "Each of three pipes has a constant flow rate. Every trial uses the same volume of water, {volume}. With the first and second pipes open, that volume takes {timeAB}. With the first and third it takes {timeAC}, and with the second and third it takes {timeBC}. All three pipes now open together. {question}"
+  },
+  "practice-flow-aquarium-tests": {
+    "statementTemplate": "An aquarium needs another {volume} of water. With the first and second pipes open, this takes {timeAB}. With the first and third it takes {timeAC}, and with the second and third it takes {timeBC}. Each pipe has a constant flow rate. All three pipes now open together. {question}"
+  },
+  "practice-flow-cistern-time-gap": {
+    "statementTemplate": "The pipes at a water tower are being tested. {setup} {fact-joint} {fact-gap} {question}"
+  },
+  "road-repeated-inspection": {
+    "statementTemplate": "A trolley inspects a straight seam. Positions are measured from the start of the seam, increasing in the direction of forward motion. The signal marker is at {target}. In each cycle the trolley moves forward for {forwardTime} at {forwardRate}, then back for {returnTime} at {returnRate}. It stops as soon as it reaches the marker. {question}"
+  },
+  "sea-cargo-overtaking": {
+    "statementTemplate": "The cargo ships Beacon and Wave travel in the same direction on parallel courses at constant speeds. Beacon is {leadLength} long and Wave is {fastLength} long. At first Wave’s bow is {before} behind Beacon’s stern. After {elapsed}, Wave’s stern is {after} ahead of Beacon’s bow. {question}"
+  },
+  "fipi-mr2026-basic-20.3": {
+    "statementTemplate": "Towns A and B are {distance} apart along a road. One car leaves each town at the same time and drives towards the other. Both cars keep constant speeds and meet after {elapsed}. The meeting point is {fromB} from town B. {question}"
+  },
+  "fipi-mr2026-profile-10.1": {
+    "statementTemplate": "Two workers separately completed identical batches of parts. Each batch contained {amount}. The first worker’s rate was {difference} higher, and the first worker took {gap} less time to complete the order. {question}"
+  },
+  "fipi-mr2026-profile-10.2": {
+    "statementTemplate": "Two cars left A together and reached B at the same time. The first kept a constant speed above {lower}. Over an initial stretch that accounts for {fraction} of the total distance, the second car was {difference} slower than the first. It then travelled at {lastSpeed}. {question}"
+  },
+  "fipi-mr2026-profile-10.3": {
+    "statementTemplate": "On the first day, a cyclist travels {distance} from A to B at a constant speed. The next day, the cyclist returns along the same road, stopping for {stop}. While riding back, the cyclist keeps a constant speed {extra} higher than on the first day. The return trip, including the stop, takes the same time as the trip from A to B. {question}",
+    "parameterLabels": {
+      "returnSpeed": "Cyclist’s speed while riding back"
+    }
+  },
+  "fipi-mr2026-profile-10.4": {
+    "statementTemplate": "Two pipes fill the same empty tank of capacity {amount} separately. The first pipe’s flow rate is {difference} lower than the second’s, so it takes {gap} longer to fill the tank. {question}"
+  },
+  "fipi-mr2026-profile-10.8": {
+    "statementTemplate": "A raft leaves the upstream dock and drifts downstream. The current speed is {current}. A yacht leaves the same dock {delay} later, travels {distance} to the downstream dock and turns back immediately. Its speed in still water is the same on both legs. When the yacht returns to the upstream dock, the raft is {raftDistance} from that dock. {question}"
+  }
+}
