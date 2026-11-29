@@ -3,6 +3,7 @@ import type { GraphVertex } from '../domain/graphMotion'
 import { q, type Rational } from '../domain/rational'
 import { chartScale } from '../timeline/chart'
 import { compact } from '../timeline/labels'
+import { speedProfileHourBoundaries, speedProfileMinutesPerHour } from '../solver/speedProfile'
 
 export function coordinate(input: string) {
   try { return q(input) } catch { return undefined }
@@ -26,9 +27,13 @@ export function graphAxes(vertices: readonly GraphVertex[], width: number, scale
 export type Axes = ReturnType<typeof graphAxes>
 
 export function speedProfileTicks(axis:Axes,labelScale:number) {
-  const hours = [0,60,120,180,240,300].map(q).filter(t => t.cmp(axis.time.max) <= 0)
-  if (axis.x(q(60)) - axis.x(q(0)) < 30 * labelScale) return hours.filter((_,i) => i % 2 === 0 || i === hours.length-1)
-  return [...hours,...axis.time.ticks.filter(t => t.cmp(300) > 0 && axis.x(t) - axis.x(q(300)) >= 30 * labelScale)]
+  const boundaries = speedProfileHourBoundaries.map(q)
+  const end = boundaries.at(-1)!
+  const hours = boundaries.filter(t => t.cmp(axis.time.max) <= 0)
+  if (axis.x(q(speedProfileMinutesPerHour)) - axis.x(q(0)) < 30 * labelScale) {
+    return hours.filter((_,i) => i % 2 === 0 || i === hours.length-1)
+  }
+  return [...hours,...axis.time.ticks.filter(t => t.cmp(end) > 0 && axis.x(t) - axis.x(end) >= 30 * labelScale)]
 }
 
 export function usePlotSize(measureHeight = false) {
