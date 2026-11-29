@@ -4,10 +4,10 @@ import { Choice, Field, ScalarField } from './Fields'
 import { ParameterTargetField } from './RelationFields'
 
 const questionNames: Record<Question['kind'], string> = {
-  averageSpeed:'Средняя скорость на маршруте',
   graphSpeed:'Скорость на участке ломаной',
   trainPassage: 'Полный проход поезда',
   arrival: 'Прибытие или возвращение к отметке', distance: 'Пройденный путь к заданному моменту',
+  averageSpeed:'Средняя скорость на маршруте',
   separation: 'Расстояние между участниками в заданный момент',
   parameter: 'Значение величины', position: 'Положение в заданный момент', catch: 'Встреча после начала этапа',
   stockTarget: 'Достижение заданного объёма / работы', firstCoincidence: 'Момент встречи или заданного взаимного положения', custom: 'Свой вопрос',

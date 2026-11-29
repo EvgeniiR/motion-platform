@@ -123,7 +123,11 @@ export async function startPublishingHost({
     async function stop() {
       try {
         await host.close()
-        if (server.listening) await new Promise<void>((done, reject) => server.close(error => error ? reject(error) : done()))
+        if (server.listening) await new Promise<void>((done, reject) => {
+        server.close(error => error ? reject(error) : done())
+        // Drop fixture connections to simulate a complete host restart.
+        server.closeAllConnections()
+      })
       } finally {
         await databaseEngine.close()
       }
