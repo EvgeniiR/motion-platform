@@ -116,5 +116,5 @@ export function label(expression: Linear, problem: Problem) {
     return coefficient.cmp(1) === 0 ? name : format(coefficient) + ' × ' + name;
   });
   if (expression.constant.cmp(0) !== 0 || parts.length === 0) parts.push(format(expression.constant));
-  return parts.join(' + ').replace(/\+ -/g, '− ');
+  return parts.join(' + ').replace(/\+ [−-]/gu, '− ');
 }

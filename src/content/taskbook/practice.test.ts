@@ -27,6 +27,7 @@ describe('the authored exam practice collection', () => {
     expect(q(answer.replace('−','-')).toString()).toBe(q(row.answer.value).toString())
     expect(unit).toBe(displayUnit(row.answer.unit))
     expect(solution.steps.length).toBeGreaterThan(0)
+    expect(solution.steps.map(step => step.body).join(' ')).not.toContain('+ −')
 
     const editable = serializeLessonDocument(structuredClone(doc))
     const original = resolveStatement(editable)
