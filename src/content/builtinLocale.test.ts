@@ -4,6 +4,7 @@ import { routeTrialGroups } from '../domain/routeTrials'
 import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
 import { openVariantDocument } from '../library/storage'
 import { catalog } from './catalog'
+import { withReleasedStatementWording } from './statementWording'
 import { displayBuiltinTitle, displayDocument, displayLesson, displayTrialName, documentForIndependentCopy, restoreLessonWording, withCanonicalCatalogWording } from './builtinLocale'
 import { variantBasis } from '../variants/model'
 import { mathTopicsFor } from './catalogTopics'
@@ -59,6 +60,28 @@ describe('viewer wording for built-in documents', () => {
       expect(legacy.lesson.parameters.find(parameter => parameter.id === field)?.label).toBe(originalLabel)
       expect(variantBasis(doc)).toBe(basis)
       expect(doc).toEqual(original)
+    })
+  })
+
+  it('preserves released catalog views and exact author edits under the pupil projection', () => {
+    const doc = builtinDocument(byId('fipi-mr2026-profile-10.3'))
+    const raw = JSON.stringify(doc)
+    for (const [locale,label] of [
+      ['ru', 'Скорость велосипедиста во время движения на обратном пути'],
+      ['en', 'Cyclist’s speed while riding back'],
+    ] as const) withAppLocale(locale, () => {
+      const released = withReleasedStatementWording(() => displayDocument(doc))
+      const current = displayDocument(doc)
+      expect(current.lesson.parameters.find(p => p.id === 'returnSpeed')?.label).toBe(label)
+      expect(released.lesson.parameters.find(p => p.id === 'returnSpeed')?.label).not.toBe(label)
+      expect(current.statement).not.toEqual(released.statement)
+      expect(withReleasedStatementWording(() => displayDocument(doc))).toEqual(released)
+      expect(displayDocument(doc)).toEqual(current)
+      const edited = structuredClone(doc)
+      edited.lesson.parameters.find(p => p.id === 'returnSpeed')!.label = 'Teacher’s own  question'
+      expect(displayDocument(edited).lesson.parameters.find(p => p.id === 'returnSpeed')?.label)
+        .toBe('Teacher’s own  question')
+      expect(JSON.stringify(doc)).toBe(raw)
     })
   })
 

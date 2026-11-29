@@ -208,7 +208,7 @@ describe('the classroom problem book', () => {
     const task = lesson('train-length-observation')
     const original = generateStatement(task)
     expect(original).toContain('голова поезда въехала на мост')
-    expect(original).toContain('Через 3/4 мин хвост поезда оказался в 450 м от начала моста')
+    expect(original).toContain('Через 0,75 мин хвост поезда оказался в 450 м от начала моста')
     expect(original).toContain('Какова длина поезда?')
     expect(original).not.toContain('180 м')
     task.parameters.find(entry => entry.id === 'train-length')!.value = '125'
