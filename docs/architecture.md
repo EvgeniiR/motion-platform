@@ -387,6 +387,15 @@ the initial coordinate difference and the relative velocity to identify approach
 They present its speed as a magnitude in either orientation of the axis. The measured velocity
 graph and table retain signed rates, as do the water and circular-frame instruments.
 
+`src/solver/routeScheme.ts` projects elementary route proofs onto a spatial line for the
+school diagram method. A panel anchors start and end positions, directed travel arrows
+and distance brackets to an exact stage. Its derivation uses the change in the gap for
+meetings and sums positive lengths or directed displacements for a return. A verified
+inverse-encounter construction can also supply two complementary lengths or equal paths.
+The requested speed stays unknown until its distance and travel time have been established.
+The diagram uses the proved coordinates only for its geometry and labels its requested
+quantity according to the question. An unproved trajectory supplies no diagram.
+
 `src/solver/evidence.ts` carries the coordinates, rates and units established by each proof.
 For straight-route meetings and fixed-time position questions, `src/solver/coordinateEvidence.ts`
 reads the same affine intervals as the solver. The rows include the actors' stage changes, the

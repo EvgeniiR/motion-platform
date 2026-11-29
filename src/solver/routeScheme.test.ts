@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest'
+import { catalog } from '../content/catalog'
+import { displayLesson } from '../content/builtinLocale'
+import { withAppLocale } from '../i18n/locale'
+import type { Lesson } from '../domain/model'
+import { routeScheme } from './routeScheme'
+import { solve } from './solve'
+
+const fixture = (id:string) => structuredClone(catalog.find(item => item.id===id)!)
+function scheme(lesson: Lesson) { return routeScheme(lesson,solve(lesson)) }
+const arithmetic = (lesson:Lesson) => scheme(lesson)?.steps.map(step=>step.body).join(' ')
+
+describe('school route constructions from independent givens', () => {
+  it.each([false,true])('keeps a river head start and shore velocities on the route (reverse axis %s)', reverse => {
+    const lesson = fixture('river-raft-meeting')
+    if (reverse) {
+      lesson.scene.actors[0].initial='12'; lesson.scene.actors[1].initial='0'
+      lesson.scene.current='-3'; lesson.scene.actors[1].stages[0].rate='12'
+    }
+    const swapped = {...lesson,question:{kind:'firstCoincidence' as const,firstId:'boat',secondId:'raft',afterMinutes:'0'}}
+    for (const source of [lesson,swapped]) {
+      const result = scheme(source)!
+      const [head,meet] = result.panels
+      expect(result.answer).toContain('75 мин')
+      expect(head.spans.map(v=>v.label)).toEqual(expect.arrayContaining(['1 км',expect.stringContaining('12 км'),expect.stringContaining('11 км')]))
+      const raft = meet.arrows.find(a=>a.actorId==='raft')!, boat = meet.arrows.find(a=>a.actorId==='boat')!
+      expect(raft.to).toBe(boat.to)
+      expect(raft.from).toBe(reverse?'11':'1')
+      expect(boat.from).toBe(reverse?'0':'12')
+      expect(boat.label).toContain('9 км/ч')
+      expect(meet.title).toContain('? мин')
+      expect(result.steps.map(s=>s.body).join(' ')).toMatch(/12 − 3 = 9.*9 \+ 3 = 12.*11 ÷ 12.*20 \+ 55 = 75/)
+    }
+    lesson.parameters.find(p=>p.id==='boat-start')!.value='30'
+    expect(scheme(lesson)!.panels[1].moment.minutes).toBe('30')
+    expect(arithmetic(lesson)).toContain('12 − 1,5 = 10,5')
+  })
+
+  it('constructs the head start and the meeting coordinate in the pursuit', () => {
+    const lesson = fixture('cyclist-pursuit')
+    const result = scheme(lesson)!
+    expect(result.panels[1].marks).toContainEqual({at:'18',label:expect.stringContaining('x = ?')})
+    expect(arithmetic(lesson)).toMatch(/6 ÷ 12.*18 − 12 = 6.*30 \+ 60 = 90.*6 \+ 12 = 18/)
+    const road = scheme(fixture('road-meeting-stop'))!
+    expect(road.panels[1].spans).toContainEqual({from:'10',to:'7',label:'3 км'})
+    expect(road.panels[1].spans).toContainEqual({from:'4',to:'7',label:expect.stringContaining('3 км')})
+    expect(road.panels.at(-1)?.arrows[0].label).toContain('стоит')
+  })
+
+  it('uses complementary lengths in the inverse speed problem without assuming the unknown or a derived speed', () => {
+    const lesson = fixture('fipi-mr2026-basic-20.3')
+    const result = scheme(lesson)!
+    expect(JSON.stringify(result)).not.toContain('85 км/ч')
+    expect(result.panels[0].arrows[0].label).toContain('v = ?')
+    expect(arithmetic(lesson)).toMatch(/320 − 170 = 150.*150 ÷ 2 = 75/)
+    lesson.parameters.find(p=>p.id==='fromB')!.value='140'
+    expect(arithmetic(lesson)).toMatch(/320 − 140 = 180.*180 ÷ 2 = 90/)
+    const delayed = fixture('fipi-mr2026-basic-20.4')
+    expect(arithmetic(delayed)).toMatch(/610 − 50 = 560.*560 ÷ 140 = 4 ч.*50 \+ 200 = 250/)
+    expect(scheme(delayed)?.panels.at(-1)?.spans.at(-1)?.label).toContain('? км')
+  })
+
+  it('measures elapsed time from the requested departure and masks inverse speeds in both directions', () => {
+    for (const family of ['delayed-catch','opposite-delay']) {
+      const time = scheme(fixture('ege-road-'+family+'-01'))!
+      expect(time.panels.at(-1)?.title).toContain('от старта в ')
+      for (const suffix of ['02','03','04','05']) {
+        const lesson = fixture('ege-road-'+family+'-'+suffix)
+        const first = scheme(lesson)!
+        expect(first.panels[0].arrows.filter(a=>a.label.includes('v = ?'))).toHaveLength(1)
+        for (const p of lesson.parameters) if (!p.given) p.value='777'
+        expect(scheme(lesson)).toEqual(first)
+      }
+    }
+  })
+
+  it('adds physical lengths on a return and keeps direction for position', () => {
+    const river = fixture('river-turn')
+    expect(arithmetic(river)).toMatch(/15 \+ 3 = 18.*15 − 3 = 12.*9 − 5 = 4/)
+    river.question = {kind:'distance',actorId:'boat',minutes:'55'}
+    expect(arithmetic(river)).toContain('9 + 5 = 14 км')
+    withAppLocale('en',()=>{
+      const lake = displayLesson(fixture('lake-return-stop'))
+      expect(scheme(lake)?.steps.at(-1)?.body).toContain('8 − 4.5 = 3.5 km')
+    })
+  })
+
+  it('requires a proved spatial construction and handles a simultaneous start', () => {
+    const river = fixture('river-raft-meeting')
+    river.parameters.find(p=>p.id==='boat-start')!.value='0'
+    expect(scheme(river)?.panels).toHaveLength(1)
+    river.parameters.find(p=>p.id==='boat-speed')!.given=false
+    expect(scheme(river)).toBeUndefined()
+    expect(scheme(fixture('clock-right-angle'))).toBeUndefined()
+    expect(scheme(fixture('tank-valves'))).toBeUndefined()
+    expect(scheme(fixture('fipi-mr2026-basic-20.2'))).toBeUndefined()
+  })
+})
