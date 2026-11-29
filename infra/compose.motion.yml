@@ -1,0 +1,30 @@
+services:
+  motion-api:
+    image: ${MOTION_API_IMAGE:?Set a local tag for the compatible deployment image}
+    pull_policy: never
+    entrypoint: ['node', '/app/server/dist/motion-api.mjs']
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '3000'
+      DATABASE_URL: ${MOTION_DATABASE_URL:?Set the Motion role connection string}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the shared HTTPS application origin}
+    volumes:
+      - type: bind
+        source: ${MOTION_API_BUNDLE:?Set the absolute release path to motion-api.mjs}
+        target: /app/server/dist/motion-api.mjs
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/motion/api/health']
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 4
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'

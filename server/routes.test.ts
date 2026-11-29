@@ -152,6 +152,32 @@ test('runs retriable migrations in their own schema', async () => {
   ])
 })
 
+test('migrates an owned schema without database-wide CREATE and can reopen it', async () => {
+  const limited = await PGlite.create()
+  const isolated = {
+    ...bindConnection(limited),
+    transaction: <T>(run: (connection: MotionQueryable) => Promise<T>) =>
+      limited.transaction((connection) => run(bindConnection(connection))),
+  }
+  try {
+    await limited.exec(`
+      create table public.users (id uuid primary key);
+      create role mathplatform_motion;
+      create schema motion authorization mathplatform_motion;
+      grant references (id) on public.users to mathplatform_motion;
+      set role mathplatform_motion;
+    `)
+    await expect(limited.exec('create schema other_subject')).rejects.toMatchObject({ code: '42501' })
+    await migrateMotion(isolated)
+    await migrateMotion(isolated)
+    expect((await isolated.query('select version from motion.schema_migrations order by version')).rows)
+      .toEqual([{ version: 1 }, { version: 2 }])
+    await expect(limited.query('select id from public.users')).rejects.toMatchObject({ code: '42501' })
+  } finally {
+    await limited.close()
+  }
+})
+
 test('discovers the plugin without a session and enforces host identity on private endpoints', async () => {
   const capability = await request('GET', '/capabilities')
   expect(capability.statusCode).toBe(200)
