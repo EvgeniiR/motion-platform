@@ -1,3 +1,4 @@
+import { offlineRelease } from './scripts/offlineRelease'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { DISPLAY_BOOT_PLACEHOLDER, renderDisplayBoot } from './src/display/preferences'
@@ -16,7 +17,7 @@ export default defineConfig({
       order: 'pre',
       handler: html => html.replace(DISPLAY_BOOT_PLACEHOLDER, renderDisplayBoot()),
     },
-  }],
+  }, offlineRelease()],
   server: localServer,
   preview: localServer,
   test: {
