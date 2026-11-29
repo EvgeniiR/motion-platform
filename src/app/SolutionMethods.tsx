@@ -138,7 +138,7 @@ export function VerifiedFigure({method, result, duration, onSeek, onReplayProof}
     onReplayProof(event && !cue.markId ? {...cue, markId:event.markId} : cue)
   })}
   if (evidence.kind === 'graphSpeed') return <GraphSlopeFigure evidence={evidence} {...props}/>
-  if (evidence.kind === 'encounterParameter') return <EncounterParameterGraph evidence={evidence}/>
+  if (evidence.kind === 'encounterParameter') return <EncounterParameterGraph evidence={evidence} {...props}/>
   if (evidence.kind === 'trainPassage') return method === 'table'
     ? <TrainTable evidence={evidence} {...props}/> : <TrainPassageGraph evidence={evidence} {...props}/>
   if (evidence.kind === 'route') return <RouteFigure method={method} evidence={evidence} {...props}/>

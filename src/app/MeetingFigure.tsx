@@ -3,7 +3,7 @@ import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import { q, type Rational } from '../domain/rational'
 import { tr } from '../i18n/messages'
 import type { PiecewiseEvidence, ProofMoment, ProofSeries } from '../solver/evidence'
-import { chartScale } from '../timeline/chart'
+import { chartScale, decimalMagnitude } from '../timeline/chart'
 import { compact, exact } from '../timeline/labels'
 import { Icon } from './ui'
 import './meetingFigure.css'
@@ -32,10 +32,11 @@ function MeetingPlot({evidence}: {evidence:Meeting}) {
   const height = Math.max(220,Math.min(335,width*.55))
   const fontSize = Math.min(18,Math.max(13,width/36)) * labelScale
   const scale = chartScale(points.flatMap(point => point.values.map(value => q(value))), 6)
-  const positionLabels = [...scale.ticks.map(compact),exact(position)]
   const labelWidth = (label:string) => fontSize * (.65 * label.length + .3)
+  const axisLabel = (value:Rational) => labelWidth(exact(value)) < width*.27 ? exact(value) : '≈'+compact(value)
+  const positionLabels = [...scale.ticks.map(compact),axisLabel(position)]
   const left = Math.min(width*.33,Math.max(...positionLabels.map(labelWidth)) + 9)
-  const right = width - Math.min(width*.18,Math.max(labelWidth(exact(time))/2 + 3,18))
+  const right = width - Math.min(width*.18,Math.max(labelWidth(axisLabel(time))/2 + 3,18))
   const top = fontSize, bottom = height - fontSize * 1.7
   const x = (value:Rational) => left + value.div(end).toNumber()*(right-left)
   const y = (value:Rational) => bottom - value.sub(scale.min).div(scale.max.sub(scale.min)).toNumber()*(bottom-top)
@@ -44,7 +45,7 @@ function MeetingPlot({evidence}: {evidence:Meeting}) {
   // Keep the exact meeting time and stage boundaries legible even on a narrow board or phone.
   const timeTicks:Rational[] = []
   for (const tick of [time, q(0), ...rows.filter(row => row.reason === 'stage').map(row => q(row.minutes)), ...ticks, end]) {
-    if (timeTicks.every(other => Math.abs(x(other)-x(tick)) > (labelWidth(exact(other))+labelWidth(exact(tick)))/2+6)) timeTicks.push(tick)
+    if (timeTicks.every(other => Math.abs(x(other)-x(tick)) > (labelWidth(axisLabel(other))+labelWidth(axisLabel(tick)))/2+6)) timeTicks.push(tick)
   }
   const xTitle = tr('Время t, мин', 'Time t, min')
   const yTitle = tr('Координата x, {{0}}', 'Position x, {{0}}', evidence.unit)
@@ -58,7 +59,7 @@ function MeetingPlot({evidence}: {evidence:Meeting}) {
       </g>)}
       {timeTicks.map(tick => <g className="mf-tick" data-axis-knot={tick.toString()} key={tick.toString()}>
         <line x1={x(tick)} x2={x(tick)} y1={top} y2={bottom}/>
-        {tick.cmp(time) !== 0 && <text textAnchor="middle" x={x(tick)} y={bottom+fontSize*1.2}>{exact(tick)}</text>}
+        {tick.cmp(time) !== 0 && <text textAnchor="middle" x={x(tick)} y={bottom+fontSize*1.2}>{axisLabel(tick)}</text>}
       </g>)}
       <path className="mf-axes" d={`M${left} ${top}V${bottom}H${right}`}/>
       <path className="mf-projections" d={`M${left} ${cy}H${cx}V${bottom}`}/>
@@ -68,8 +69,8 @@ function MeetingPlot({evidence}: {evidence:Meeting}) {
         {Array.from(new Set(row.values)).map(value => <circle key={value} className="mf-knot" cx={x(q(row.minutes))} cy={y(q(value))} r={row.reason === 'meeting' ? 4.5 : 2.9}/>)}</g>)}
       <g className="mf-reading" data-knot-time={answer.minutes} data-position={answer.values[0]}>
         <circle cx={cx} cy={cy} r={6}/><circle cx={cx} cy={cy} r={2}/>
-        <text textAnchor="middle" x={cx} y={bottom+fontSize*1.2}>{exact(time)}</text>
-        <text textAnchor="end" x={left-7} y={cy} dy=".34em">{exact(position)}</text>
+        <text textAnchor="middle" x={cx} y={bottom+fontSize*1.2}>{axisLabel(time)}</text>
+        <text textAnchor="end" x={left-7} y={cy} dy=".34em">{axisLabel(position)}</text>
       </g>
     </svg>
     <div className="mf-axis-name mf-axis-time">{xTitle}</div>
@@ -90,9 +91,9 @@ function Construction({evidence}: {evidence:Meeting}) {
         if (last && last.rate.cmp(rate) === 0) last.end = next.minutes
         else legs.push({start:previous.minutes,value:previous.values[actor],end:next.minutes,rate})
       }
-      return <div key={actor} className={'mf-construction-line mf-actor-'+actor}><h4>{line.name} · x({n(rows[0].minutes)}) = {n(rows[0].values[actor])} {unit}</h4>
+      return <div key={actor} className="mf-construction-line"><h4>{line.name} · x({n(rows[0].minutes)}) = {n(rows[0].values[actor])} {unit}</h4>
         {legs.map((leg,i) => {
-          if (leg.rate.cmp(0) === 0) return <p key={leg.start}>{tr('До {{0}} мин проведите горизонталь на отметке {{1}} {{2}}.', 'Draw a horizontal line at {{1}} {{2}} until {{0}} min.',n(leg.end),n(leg.value),unit)}</p>
+          if (leg.rate.cmp(0) === 0) return <p key={leg.start}>{tr('С {{0}} до {{1}} мин — стоянка. Проведите горизонталь на отметке {{2}} {{3}}.', 'From {{0}} to {{1}} min the position stays fixed. Draw a horizontal line at {{2}} {{3}}.',n(leg.start),n(leg.end),n(leg.value),unit)}</p>
           const speed = leg.rate.mul(period).abs()
           const water = i === legs.length-1 && line.water
           const still = water && q(water.stillRate), current = water && q(water.current)
@@ -106,13 +107,15 @@ function Construction({evidence}: {evidence:Meeting}) {
               slope = tr('Скорость относительно берега равна {{0}}.', 'Its speed relative to the bank is {{0}}.',expression)
             }
           } else slope = tr('Скорость равна {{0}} {{1}}.', 'The speed is {{0}} {{1}}.',exact(speed),rateUnit)
-          const direction = leg.rate.cmp(0)>0 ? tr('Проведите прямую вверх.', 'Draw a rising line.') : tr('Проведите прямую вниз.', 'Draw a falling line.')
           const knownBend = rows.find(row => q(row.minutes).cmp(leg.start)>0 && q(row.minutes).cmp(leg.end)<0)
-          // A convenient second point comes from the slope, independently of the intersection.
-          const step = [20,10,5,1].find(minutes => q(leg.start).add(minutes).cmp(leg.end)<0)
-          const nextTime = knownBend ? q(knownBend.minutes) : step !== undefined ? q(leg.start).add(step) : undefined
-          const nextValue = nextTime && q(leg.value).add(leg.rate.mul(nextTime.sub(leg.start)))
-          return <p key={leg.start}>{slope}{' '}{direction}{nextTime && nextValue && ' '+tr('При t = {{0}} мин получаем x = {{1}} {{2}}.', 'At t = {{0}} min, x = {{1}} {{2}}.',exact(nextTime),exact(nextValue),unit)}</p>
+          // Select a convenient elapsed time. The point itself follows from the starting position and slope.
+          const length = q(leg.end).sub(leg.start)
+          const step = [20,10,5,1].find(minutes => length.cmp(minutes)>0) ?? decimalMagnitude(length).power.div(2)
+          const nextTime = knownBend ? q(knownBend.minutes) : q(leg.start).add(step)
+          const nextValue = q(leg.value).add(leg.rate.mul(nextTime.sub(leg.start)))
+          return <p key={leg.start}>{slope}{' '}{tr('При t = {{0}} мин отметьте x = {{1}} {{2}}. Проведите прямую через эту точку и точку ({{3}}; {{4}}).',
+            'At t = {{0}} min, mark x = {{1}} {{2}}. Draw the line through that point and ({{3}}, {{4}}).',
+            exact(nextTime),exact(nextValue),unit,n(leg.start),n(leg.value))}</p>
         })}
       </div>
     })}
@@ -131,6 +134,10 @@ function equation(series: ProofSeries, start: string) {
 export function MeetingFigure({evidence,moment,replay,maxReplayTime}: {evidence:Meeting; moment?:ProofMoment; maxReplayTime?:string; replay?:(moment:ProofMoment)=>void}) {
   const {rows,series,unit,after} = evidence
   const ordinal = evidence.kind === 'meeting' ? evidence.ordinal : 1
+  const movingAtStart = series.filter((_,i) => rows.length > 1 && rows[0].values[i] !== rows[1].values[i])
+  const originCaption = movingAtStart.length === 1
+    ? tr('{{0}} отправляется при t = 0. По горизонтальной оси читаем время с этого момента.', '{{0}} sets off at t = 0. Read the time since that departure on the horizontal axis.',movingAtStart[0].subject ?? movingAtStart[0].name)
+    : tr('По горизонтальной оси читаем время от начала отсчёта.', 'Read the time since the start on the horizontal axis.')
   const findPosition = evidence.kind === 'catch' && evidence.answerQuantity === 'position'
   const answer = rows[rows.length-1]
   const canReplay = (minutes:string) => replay && (!maxReplayTime || q(minutes).cmp(maxReplayTime)<=0)
@@ -142,7 +149,7 @@ export function MeetingFigure({evidence,moment,replay,maxReplayTime}: {evidence:
     </div>
     <div className="cp-evidence-reading mf-explanation"><Construction evidence={evidence}/><h3>{label}</h3>
       <div className="mf-coordinates"><strong>t = {n(answer.minutes)} {tr('мин','min')}</strong><strong>x = {n(answer.values[0])} {unit}</strong></div>
-      <p>{findPosition ? tr('Вопрос о месте встречи. От точки пересечения идём влево до шкалы координат и читаем отметку {{0}} {{1}}.', 'To find where they meet, trace left from the intersection to the position axis and read {{0}} {{1}}.',n(answer.values[0]),unit) : tr('В точке пересечения участники находятся в одном месте. По горизонтальной оси читаем время от начала отсчёта, по вертикальной — координату встречи.', 'At the intersection, both participants are at the same place. Read the time since the start on the horizontal axis and their position on the vertical axis.')}</p>
+      <p>{findPosition ? tr('Вопрос о месте встречи. От точки пересечения идём влево до шкалы координат и читаем отметку {{0}} {{1}}.', 'To find where they meet, trace left from the intersection to the position axis and read {{0}} {{1}}.',n(answer.values[0]),unit) : tr('В точке пересечения участники находятся в одном месте. {{0}} По вертикальной оси читаем координату встречи.', 'At the intersection, both participants are at the same place. {{0}} Read their meeting position on the vertical axis.',originCaption)}</p>
       {rows[0].values[0] === rows[0].values[1] && q(after).cmp(0) === 0 && <p>{tr('Общий старт не считается встречей. Берём пересечение после старта.', 'Exclude the shared start and use the intersection after departure.')}</p>}
       {(ordinal>1 || q(after).cmp(0)>0) && <p>{tr('Считаем встречи слева направо, начиная строго после {{0}} мин.', 'Count the meetings from left to right, starting strictly after {{0}} min.',n(after))}</p>}
       {replay && canReplay(answer.minutes) && <button type="button" className="cp-replay mf-replay" data-proof-knot={answer.minutes} onClick={() => replay(moment ?? {minutes:answer.minutes,caption:label})}><Icon name="compass" size={18}/>{tr('Показать встречу на сцене', 'Show the meeting in the scene')}</button>}
