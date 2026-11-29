@@ -4,6 +4,7 @@ import { displayLesson } from '../content/builtinLocale'
 import { catalog } from '../content/catalog'
 import { resolveStatement } from '../content/statementBindings'
 import { builtinDocument } from '../content/taskbookMetadata'
+import { validateLesson } from '../domain/validation'
 import { withAppLocale, type AppLocale } from '../i18n/locale'
 import { varyLesson } from '../variants/sources'
 import { readPrintPremises } from './printPremises'
@@ -46,15 +47,17 @@ describe('rail worksheet teaching diagrams', () => {
     expect(bridge).toContain('data-contact="rear-clearance" data-at="233"')
   })
 
-  it('mirrors a verified reverse bridge passage and keeps its span unsigned', () => withAppLocale('en', () => {
+  it('draws the right-hand entrance for an authored westbound bridge passage', () => withAppLocale('en', () => {
     const lesson = displayLesson(structuredClone(rail.find(item => item.id === 'train-bridge')!))
     lesson.parameters.find(parameter => parameter.id === 'train-speed')!.value = '-36'
-    lesson.parameters.find(parameter => parameter.id === 'bridge-end')!.value = '-540'
+    lesson.scene.actors[0].initial = '720'
+    lesson.question = {kind:'trainPassage',actorId:'train',entryMarkId:'exit',exitMarkId:'entry'}
+    expect(() => validateLesson(lesson)).not.toThrow()
     const premises = readPrintPremises(lesson,resolveStatement({lesson}).text)!
     const bridge = renderToStaticMarkup(<RailTeachingDiagram lesson={lesson} language="en" premises={premises}/>)
-    expect(bridge.match(/scale\(-1 1\)/gu)).toHaveLength(2)
     expect(bridge).toContain('Bridge length</dt><dd>540 m')
     expect(bridge).toContain('data-contact="front-entry" data-at="233"')
+    expect(bridge).toContain('data-contact="rear-clearance" data-at="127"')
   }))
 
   it('uses verified obstruction names when the scenery artwork has changed', () => {

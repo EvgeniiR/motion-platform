@@ -272,11 +272,24 @@ function nativePassage(props: TeachingDiagramProps,t: Translate) {
   const heading = rate && direction(lesson,train)
   if (!heading || !knownLength) return null
   const pole = entry.id === exit.id
-  const span = !pole && entry.at === '0' && entry.role === 'bridgeStart' && exit.role === 'bridgeEnd'
-    ? premises.quantity(exit.at,lesson.scene.unit,{kind:'landmark',markId:exit.id,field:'coordinate'},true)
-    : undefined
-  if (!pole && (!span || heading !== statementDirection(lesson,exit.at,lesson.scene.unit) ||
-      train.stages.length !== 1 || train.initial !== '0')) return null
+  const unit = lesson.scene.unit
+  const bridge = [entry.role,exit.role].includes('bridgeStart') && [entry.role,exit.role].includes('bridgeEnd')
+  let span: string | undefined
+  if (bridge) {
+    if (train.stages.length !== 1 || typeof train.initial !== 'string' || !train.length) return null
+    const endAtOrigin = exit.at === '0'
+    const remote = endAtOrigin ? entry : exit
+    if (entry.at !== '0' && !endAtOrigin) return null
+    span = premises.quantity(remote.at,unit,{kind:'landmark',markId:remote.id,field:'coordinate'},true)
+    if (!span) return null
+    const remoteAt = resolveQuantity(remote.at,lesson.parameters,unit)
+    const entryAt = endAtOrigin ? remoteAt : q(0)
+    const required = remoteAt.cmp(0) * (endAtOrigin ? -1 : 1)
+    const nose = heading > 0 ? q(train.initial) : q(train.initial).sub(resolveQuantity(train.length,lesson.parameters,unit))
+    const ascending = remoteAt.cmp(0) === (remote.role === 'bridgeEnd' ? 1 : -1)
+    if (!ascending || heading !== required || nose.sub(entryAt).cmp(0) * heading > 0) return null
+  }
+  if (!pole && !span) return null
   const rows: Row[] = [[train.name,knownLength + ' · ' + rate]]
   if (span) rows.push([t('Длина моста','Bridge length'),span])
   const after = speed(props,train,1)
