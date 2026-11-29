@@ -35,16 +35,16 @@ export function approximateVariantAnswer(answer:string): string | undefined {
 }
 
 const proofFailure = () => ({
-  unsupported: tr('Решатель пока не выводит точный ответ для этой задачи.', 'The solver cannot yet give an exact answer for this problem.'),
+  unsupported: tr('Для этой задачи приложение пока не находит точный ответ.', 'The app can’t find an exact answer for this problem yet.'),
   inconsistent: tr('Указанные данные противоречат друг другу.', 'The givens contradict one another.'),
-  unreachable: tr('При этих данных событие из вопроса не наступает.', 'The event in the question does not occur with these givens.'),
+  unreachable: tr('При этих данных событие, о котором спрашивается в задаче, не произойдёт.', 'The event in the question does not occur with these givens.'),
   underdetermined: tr('Указанных данных недостаточно для единственного ответа.', 'The givens do not determine a unique answer.'),
 })
 const sameNumbers = () => tr('Эти числа уже есть в исходной задаче или в подборке.', 'These numbers already appear in the source problem or this set.')
 const sameAnswer = () => tr('Такой ответ уже есть в исходной задаче или в подборке.', 'This answer already appears in the source problem or this set.')
 const methodWarning = () => tr('Изменился ход решения. Сравните этапы разбора с исходной задачей.', 'The solution method has changed. Compare the steps with the source problem.')
-const formatWarning = () => tr('Запись точного ответа отличается по сложности от исходной задачи.', 'The exact answer is written in a different form or has a different level of complexity.')
-const fixedNumberWarning = () => tr('В авторском тексте есть числа, введённые вручную. Проверьте их перед печатью.', 'The authored text contains manually entered numbers. Check them before printing.')
+const formatWarning = () => tr('Точный ответ отличается от исходного по форме записи или сложности.', 'The exact answer differs from the original in form or complexity.')
+const fixedNumberWarning = () => tr('Числа, введённые в условие вручную, сохранятся на карточках. Проверьте их перед печатью.', 'Numbers typed directly into the statement stay the same on the cards. Check them before printing.')
 const MAX_ATTEMPTS = 640
 
 function numberPattern(text:string) { return text.replace(answerNumber, '#') }
@@ -172,8 +172,8 @@ function normalizeCondition(text:string):string {
 
 function inspectStatement(doc:StatementSource) {
   const rendered = withAppLocale('ru', () => resolveStatement(doc))
-  if (rendered.mode === 'plain') throw new VariantValueError(tr('Числа в текстовом условии не связаны с задачей. Верните автоматическое условие или добавьте связанные поля.', 'The numbers in this statement are not linked to the problem. Restore the automatic statement or add linked fields.'))
-  if (rendered.missing) throw new VariantValueError(tr('Исправьте отсутствующие ссылки в авторском условии.', 'Fix the missing references in the authored statement.'))
+  if (rendered.mode === 'plain') throw new VariantValueError(tr('Числа в вашем условии не связаны с данными сцены. Используйте условие по сцене или вставьте в свой текст ссылки на данные.', 'The numbers in your statement aren’t linked to the scene data. Use the statement from the scene or insert links to the givens in your text.'))
+  if (rendered.missing) throw new VariantValueError(tr('В условии есть ссылки на данные, которых уже нет. Исправьте ссылки, чтобы подготовить варианты.', 'Your statement refers to data that’s no longer available. Fix those references to prepare variants.'))
   if (doc.statement) {
     // Exact agreement is checked again with each substitution. A roster of
     // references cannot tell whether a rider's speed was put in another
@@ -184,7 +184,7 @@ function inspectStatement(doc:StatementSource) {
     if (!doc.statement.nodes.some(n => n.kind === 'reference') ||
         !(withAppLocale('ru', () => agrees(rendered.text)) ||
           withAppLocale('en', () => agrees(resolveStatement(doc).text)))) {
-      throw new VariantValueError(tr('Не удалось подтвердить смысл авторского условия. Для карточек можно выбрать условие по сцене.', 'The authored statement could not be verified. You can use the scene data to make cards.'))
+      throw new VariantValueError(tr('Не удалось проверить, что ваше условие совпадает с данными сцены. Для карточек можно использовать условие по сцене.', 'Couldn’t verify that your statement matches the scene data. You can use the statement from the scene for the cards.'))
     }
   }
   return rendered.text
@@ -206,10 +206,10 @@ function prepare(doc:StatementSource):Basis {
   const solution = withAppLocale('ru', () => solve(doc.lesson))
   if (solution.status !== 'solved') throw new VariantValueError(proofFailure()[solution.status])
   const inputs = variantInputs(doc.lesson)
-  if (!inputs.length) throw new VariantValueError(tr('В условии нет связанных числовых данных для замены.', 'The statement has no linked numerical givens to change.'))
+  if (!inputs.length) throw new VariantValueError(tr('В условии нет числовых данных, которые можно менять в вариантах.', 'The statement has no numerical givens that can vary.'))
   const original = Object.fromEntries(inputs.map(i => [i.id, i.value]))
   if (variantBasis(doc).length > variantStorageLimits.basisLength)
-    throw new VariantValueError(tr('Слишком много числовых данных для сохранения подборки.', 'The set contains too many numerical givens to save.'))
+    throw new VariantValueError(tr('В условии слишком много изменяемых величин для сохранения набора.', 'The problem has too many editable quantities to save a set of variants.'))
   return {doc, inputs, original, statement, solution,
     method:withAppLocale('ru', () => methodProfile(solution, doc.lesson)), answerForm:answerProfile(solution.answer),
     warnings:doc.statement?.nodes.some(n => n.kind === 'text' && /\d/u.test(n.text)) ? [fixedNumberWarning()] : []}
@@ -218,7 +218,7 @@ function prepare(doc:StatementSource):Basis {
 function canonical(base:Basis, patch:VariantValues):VariantValues {
   const values:VariantValues = {}
   for (const [id, raw] of Object.entries(patch)) {
-    if (!Object.hasOwn(base.original, id)) throw new VariantValueError(tr('В наборе есть неизвестное или скрытое поле.', 'The set contains an unknown or hidden field.'))
+    if (!Object.hasOwn(base.original, id)) throw new VariantValueError(tr('Одно из значений в наборе относится к величине, которую нельзя менять.', 'One of the values in this set belongs to a quantity that can’t be changed.'))
     try {
       if (typeof raw !== 'string' || raw.length > 128 || /e/i.test(raw)) throw new Error()
       const value = q(raw.replace('−', '-')).toString()
@@ -376,7 +376,7 @@ export async function executeVariants(doc:StatementSource, request:VariantReques
       message:tr('В исходной задаче нужное положение уже достигнуто к началу отсчёта событий. При сохранении этого шага подбор не дал карточек с другим ответом. Можно ввести свои числа.', 'In the source problem, the required position is already reached when counting begins. Keeping this step produced no variants with a different answer. You can enter your own numbers.')}
     if (result.added.length < requested) return {...result, status:'short',
       message:result.added.length ? tr('Подходящих вариантов найдено меньше, чем запрошено. Можно добавить свои числа.', 'Fewer variants were found than requested. You can add your own numbers.')
-        : tr('С проверенными числами не найдено новых карточек с другим ответом и тем же ходом решения. Можно ввести свои числа.', 'The search found no new cards with a different answer and the same solution method. You can enter your own numbers.')}
+        : tr('Подбор не нашёл новых карточек с другим ответом и тем же способом решения. Можно ввести свои числа.', 'The search found no new cards with a different answer and the same solution method. You can enter your own numbers.')}
     return result
   } catch (error) {
     return {...result, status:'unavailable', message:errorReason(error)}

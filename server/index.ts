@@ -61,7 +61,7 @@ function sendRevision<T extends Revision>(reply: FastifyReply, value: T): T {
 
 function sendMutation<T extends Revision>(reply: FastifyReply, result: MutationResult<T>): T {
   if ('current' in result) {
-    throw new MotionApiError(409, 'conflict', 'The lesson has changed on another device.', 'Урок изменился на другом устройстве.', result.current)
+    throw new MotionApiError(409, 'conflict', 'The lesson version in your account has changed.', 'Версия урока в аккаунте изменилась.', result.current)
   }
   return sendRevision(reply, result.value)
 }
@@ -101,7 +101,7 @@ export const motionRoutes: FastifyPluginAsync<MotionRouteOptions> = async (app, 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store')
     if (mutatingMethods.has(request.method) && !requestIsSameOrigin(request, publicOrigin)) {
-      throw new MotionApiError(403, 'forbidden-origin', 'Write requests must come from the platform origin.', 'Откройте урок на сайте Math Platform и повторите действие.')
+      throw new MotionApiError(403, 'forbidden-origin', 'Open the lesson on Math Platform and try again.', 'Откройте урок на сайте Math Platform и повторите действие.')
     }
   })
 

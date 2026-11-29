@@ -18,15 +18,15 @@ export function LessonFileDownload({ doc, className, onDownload }: {
         setError('');
         try {
           downloadLessonFile(doc);
-          setStatus(tr('Файл передан браузеру для скачивания.', 'The file was sent to your browser for download.'));
+          setStatus(tr('Проверьте список загрузок в браузере.', 'Check your browser’s downloads.'));
           onDownload?.();
         } catch (err) {
           setError(lessonFileErrorMessage(err));
         }
       }}>{tr('Скачать файл урока', 'Download lesson file')}</button>
       <p className="lesson-file-hint" id={hint}>{tr(
-        'Личный файл содержит условие, сцену с пробными значениями и все записи в тетради.',
-        'A lesson file includes the problem, the scene with its trial values, and all notebook entries.',
+        'В файле сохраняются условие, сцена с пробными значениями, записи в тетради и набор вариантов, если он есть.',
+        'The file includes the problem statement, the scene with its trial values, notebook entries, and any saved set of variants.',
       )}</p>
       <p className="lesson-file-status" role="status">{status}</p>
       {error && <p className="lesson-library__notice" role="alert">{error}</p>}

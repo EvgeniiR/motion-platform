@@ -24,7 +24,7 @@ const messages: Record<FileIssue, readonly [string, string]> = {
     'This file was created in a newer version of the app. Update the app to open it.',
   ],
   invalid: ['Данные урока повреждены или неполны.', 'The lesson data is corrupt or incomplete.'],
-  'too-large': ['Размер файла урока должен быть не больше 4 МБ.', 'Lesson files must be 4 MB or smaller.'],
+  'too-large': ['Выберите файл урока размером не больше 4 МБ.', 'Choose a lesson file of 4 MB or less.'],
   download: [
     'Не удалось скачать файл. Проверьте настройки загрузки в браузере.',
     'Couldn’t download the file. Check your browser’s download settings.',

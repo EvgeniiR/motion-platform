@@ -24,12 +24,12 @@ const messages: Record<LessonStorageError['issue'], readonly [string, string]> =
     'The account session on this device ended. Sign in to continue.',
   ],
   'draft-changed': [
-    'Черновик на устройстве изменился в другой вкладке. Сохраните текущий урок отдельной копией.',
-    'The draft on this device changed in another tab. Save a separate copy of the current lesson.',
+    'Черновик на устройстве изменился в другой вкладке. Сохраните отдельную копию урока из этой вкладки.',
+    'The draft on this device changed in another tab. Save a separate copy of the lesson from this tab.',
   ],
 };
 
 export function storageErrorMessage(error: unknown): string {
   return error instanceof LessonStorageError
-    ? tr(...messages[error.issue]) : tr('Ошибка хранилища уроков.', 'Lesson storage error.');
+    ? tr(...messages[error.issue]) : tr('Не удалось сохранить или открыть урок на устройстве.', 'Couldn’t save or open the lesson on this device.');
 }

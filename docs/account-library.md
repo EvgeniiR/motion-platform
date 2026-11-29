@@ -31,7 +31,7 @@ current lesson as an account draft or named lesson, open an account version on t
 explicitly replace a reviewed version, or delete a named account lesson. Opening an account lesson uses a device workspace for that verified account and leaves the
 guest draft in place. Account-derived edits, device saves and automatic archives are available
 locally once the same account is verified. To reopen a retained draft from a new tab, choose
-**Продолжить локальный черновик** in the account library. To create a named version, choose **Сохранить**
+**Открыть черновик аккаунта на этом устройстве** in the account library. To create a named version, choose **Сохранить**
 and review the destination under **Куда сохранить**. The account destination shows the
 verified email before the teacher confirms the save. The sign-in dialog shows the pending
 version name. Both signing in and going back restore the name and the account destination in
@@ -47,7 +47,7 @@ A host with a scoped logout adapter advertises `scopedLogout: true` in the capab
 Its sign-out control sends the verified account ID to `POST /motion/api/logout` so the host can
 validate and end that session in the same request. **Общее устройство** is preselected and
 asks the teacher to confirm deletion of account-derived copies in this browser. The dialog
-allows downloading the current lesson before confirming. **Личный компьютер** retains the
+allows downloading the current lesson before confirming. **Личное устройство** retains the
 copies until the next verified sign-in. In both cases a guest sees the independent device draft.
 Personal-device exit first preserves edits that have yet to reach device storage. A storage
 failure keeps the lesson open for retry or download. Other open tabs hold unsaved account edits

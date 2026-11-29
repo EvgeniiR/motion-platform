@@ -20,8 +20,8 @@ interface OwnerProps {
 
 function recordStatus(task: OwnedTask): string {
   if (task.state === 'revoked') return tr('Ссылка отозвана', 'Link revoked');
-  if (task.state === 'withdrawn') return tr('Снята с публикации · доступна по ссылке', 'Withdrawn · available by link');
-  return task.kind === 'task' ? tr('В задачнике', 'Published in the problem book') : tr('Копия по ссылке', 'Copy shared by link');
+  if (task.state === 'withdrawn') return tr('Убрана из задачника · доступна по ссылке', 'Removed from the problem book · available by link');
+  return task.kind === 'task' ? tr('В задачнике', 'Published in the problem book') : tr('Копия по ссылке', 'Copy available by link');
 }
 
 export default function OwnerTaskbook({ client, document, onRequestSignIn }: OwnerProps) {
@@ -109,7 +109,7 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
 
   async function submit(snapshot: TaskSnapshot) {
     if (!account || !review || checking || running.current) {
-      throw new Error(tr('Проверьте активный сеанс аккаунта.', 'Check your active account session.'));
+      throw new Error(tr('Проверьте, что вы вошли в нужный аккаунт.', 'Check that you’re signed in to the right account.'));
     }
     const name = title.trim();
     if (!name || [...name].length > 160) throw new Error(tr('Введите название задачи длиной от 1 до 160 знаков.', 'Enter a problem title between 1 and 160 characters.'));
@@ -122,12 +122,12 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
     setBusy(true);
     try {
       const record = await client.create(account, review.mode, attempt.current.id, snapshot, publicByline);
-      if (request !== generation.current) throw new Error(tr('Сеанс требует повторной проверки.', 'Verify your account session again.'));
+      if (request !== generation.current) throw new Error(tr('Не удалось подтвердить вход. Попробуйте ещё раз.', 'Couldn’t confirm sign-in. Try again.'));
       attempt.current = undefined;
       setReview(undefined);
       setLinkToken(record.state !== 'revoked' ? record.token : undefined);
       if (record.state === 'revoked') setStatus(tr('Ссылка на копию отозвана.', 'The link to the copy was revoked.'));
-      else if (record.state === 'withdrawn') setStatus(tr('Задача снята с публикации. Ссылка продолжит работать.', 'The problem was withdrawn. Its link will still work.'));
+      else if (record.state === 'withdrawn') setStatus(tr('Задача убрана из задачника. Ссылка по-прежнему работает.', 'The problem was removed from the problem book. Its link still works.'));
       else setStatus(review.mode === 'publish' ? tr('Задача опубликована.', 'Problem published.') : tr('Ссылка на копию создана.', 'Link to the copy created.'));
       setPage(previous => ({ items: [record, ...(previous?.items ?? []).filter(item => item.token !== record.token)], nextCursor: previous?.nextCursor ?? null }));
     } catch (failure) {
@@ -195,7 +195,7 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
           </div>
           {status && <p role="status">{status}</p>}
           <section className="taskbook-owner-section" aria-label={tr('Ваши ссылки и публикации', 'Your links and publications')}>
-            {page?.items.length === 0 && <p>{tr('Здесь появятся созданные вами ссылки и публикации.', 'Your links and publications will appear here.')}</p>}
+            {page?.items.length === 0 && <p>{tr('У вас пока нет ссылок и публикаций.', 'You haven’t created any links or publications yet.')}</p>}
             {page && page.items.length > 0 && <ul className="taskbook-list">
               {page.items.map((task, index) => <li className="taskbook-record" key={task.token}>
                 <strong>{task.title}</strong>
@@ -213,15 +213,15 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
                     onClick={() => setConfirmation({ action: 'withdraw', task })}>{tr('Убрать из задачника', 'Remove from the problem book')}</button>}
                 </div>
                 {task.state === 'active' && task.kind === 'task' && <p id={withdrawalHint + '-' + index} className="taskbook-meta">
-                  {tr('После снятия с публикации прямая ссылка останется доступной.', 'The direct link will still work after withdrawal.')}
+                  {tr('Если убрать задачу из задачника, её прямая ссылка продолжит работать.', 'The direct link will still work if you remove the problem from the problem book.')}
                 </p>}
                 {linkToken === task.token && task.state !== 'revoked' && <LinkField url={taskUrl(task, window.location.origin)}/>}
                 {task.state === 'active' && confirmation?.task.token === task.token && <section className="taskbook-preview" aria-label={tr('Подтверждение', 'Confirmation')}>
-                  <p>{confirmation.action === 'revoke' ? tr('Копия станет недоступна по этой ссылке.', 'This link will stop opening the copy.') : tr('Задача исчезнет из общего списка. Ссылка продолжит работать.', 'The problem will disappear from the public list. Its link will still work.')}</p>
+                  <p>{confirmation.action === 'revoke' ? tr('Ссылка перестанет работать. Копии, которые уже сохранили получатели, останутся у них.', 'The link will stop working. Recipients will keep any copies they’ve already saved.') : tr('Задача исчезнет из списка и поиска по задачнику. Прямая ссылка продолжит работать.', 'The problem will disappear from the list and search results. The direct link will still work.')}</p>
                   <div className="taskbook-actions">
                     <button type="button" className="wb-secondary" disabled={busy} onClick={() => setConfirmation(undefined)}>{tr('Отмена', 'Cancel')}</button>
                     <button type="button" className="wb-primary" disabled={busy} onClick={() => void update(confirmation)}>
-                      {confirmation.action === 'revoke' ? tr('Подтвердить отзыв', 'Confirm revocation') : tr('Подтвердить снятие', 'Confirm withdrawal')}
+                      {confirmation.action === 'revoke' ? tr('Да, отозвать ссылку', 'Yes, revoke link') : tr('Да, убрать из задачника', 'Yes, remove from the problem book')}
                     </button>
                   </div>
                 </section>}

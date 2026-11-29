@@ -21,9 +21,9 @@ type View = Ready | { kind: 'empty' } | { kind: 'stale' | 'unavailable' | 'check
 type Work = { title: string; total?: number; progress?: VariantProgress; stopping?: boolean }
 
 const empty: View = {kind:'empty'}
-const checkFailed = () => tr('Не удалось проверить варианты. Повторите попытку.', 'Could not check the variants. Please try again.')
+const checkFailed = () => tr('Не удалось проверить варианты. Попробуйте ещё раз.', 'Couldn’t check the variants. Try again.')
 const staleSource = () => tr('Исходное условие изменилось. Пересчитайте набор для текущих данных.', 'The source problem has changed. Recalculate the set using the current givens.')
-const staleRows = () => tr('Сохранённый набор не прошёл повторную проверку.', 'The saved set did not pass the check.')
+const staleRows = () => tr('Повторная проверка выявила ошибки в сохранённом наборе.', 'Rechecking the saved set revealed problems.')
 
 function invalidRows(result: VariantResult) {
   const invalid = result.invalid[0]
@@ -238,13 +238,13 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
     if (!current) return
     commit(ready(removeVariant(current.set,index), current.entries))
     setError('')
-    setNotice(tr('Вариант убран из набора и исключён из автоподбора.', 'Variant removed from the set and excluded from automatic search.'))
+    setNotice(tr('Вариант убран из набора. При новом подборе эти числа не появятся.', 'Variant removed. These numbers won’t appear in future searches.'))
   }
 
   function restoreExcluded(index: number) {
     if (!current) return
     commit(ready(restoreExcludedVariant(current.set,index), current.entries))
-    setNotice(tr('Эти числа снова участвуют в автоподборе.', 'These numbers are included in the search again.'))
+    setNotice(tr('Эти числа снова можно использовать при подборе вариантов.', 'These numbers can be used again when finding variants.'))
   }
 
   function checkTeacher(values: VariantValues, accept: (entry: CheckedVariant | undefined, message: string) => void) {

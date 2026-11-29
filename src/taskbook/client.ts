@@ -143,13 +143,15 @@ export function taskbookError(error: unknown): string {
   if (isUnavailableTaskLink(error)) return tr('Эта ссылка больше недоступна.', 'This link is no longer available.');
   if (error instanceof CloudError) {
     if (error.code === 'invalid-document') return tr('Эту задачу нельзя открыть в данной версии приложения.', 'This problem requires a compatible version of the app.');
+    if (error.code === 'invalid-snapshot') return tr('Не удалось прочитать данные копии урока. Проверьте настройки урока и попробуйте ещё раз.', 'Couldn’t read the lesson copy. Check the lesson settings and try again.');
+    if (error.code === 'invalid-search') return tr('Введите запрос длиной не больше 200 знаков.', 'Enter a search query of up to 200 characters.');
     if (error.code === 'invalid-title') return tr('Введите название задачи длиной от 1 до 160 знаков.', 'Enter a problem title between 1 and 160 characters.');
     if (error.code === 'invalid-byline') return tr('Имя автора должно содержать не более 100 знаков.', 'The author’s name can contain at most 100 characters.');
-    if (error.status === 413) return tr('Урок слишком большой для публикации.', 'The lesson is too large to publish.');
+    if (error.status === 413) return tr('Копия урока слишком большая, чтобы поделиться ею или опубликовать её.', 'The lesson copy is too large to share or publish.');
     if (error.status === 429) return tr('Слишком много запросов. Попробуйте чуть позже.', 'Too many requests. Try again in a moment.');
-    if (error.code === 'request-id-conflict') return tr('С этой попыткой уже связана другая версия. Закройте предпросмотр и начните заново.', 'A different version was submitted with this request. Close the preview and start again.');
+    if (error.code === 'request-id-conflict') return tr('В предыдущей попытке отправили другую версию. Закройте предпросмотр и начните заново.', 'A different version was submitted on the previous attempt. Close the preview and start again.');
     if (error.code === 'offline' || (error.status !== undefined && error.status >= 500)) {
-      return tr('Связь с задачником прервалась. Попробуйте ещё раз.', 'The connection to the problem book was interrupted. Try again.');
+      return tr('Не удалось подключиться к задачнику. Попробуйте ещё раз.', 'Couldn’t reach the problem book. Try again.');
     }
   }
   return tr('Не удалось завершить действие. Попробуйте ещё раз.', 'Couldn’t complete the action. Try again.');

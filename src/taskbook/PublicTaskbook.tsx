@@ -50,7 +50,7 @@ export function BrowseTasks({ client, initialQuery, onQuery, onInspect, selected
     return () => { generation.current += 1; };
   }, [client, query]);
 
-  return <section className="taskbook-content" aria-label={tr('Задачи учителей', 'Teacher problems')}>
+  return <section className="taskbook-content" aria-label={tr('Задачи учителей', 'Problems from teachers')}>
       <form className="taskbook-search" onSubmit={event => {
         event.preventDefault();
         const term = text.trim();
@@ -59,7 +59,7 @@ export function BrowseTasks({ client, initialQuery, onQuery, onInspect, selected
         if (results.current) results.current.scrollTop = 0;
       }}>
         <label className="taskbook-field">
-          {tr('Поиск задач учителей', 'Search teacher problems')}
+          {tr('Поиск задач учителей', 'Search problems from teachers')}
           <input type="search" maxLength={120} value={text} onChange={event => setText(event.target.value)}/>
         </label>
         <button className="wb-primary" type="submit">{tr('Найти', 'Search')}</button>
@@ -128,7 +128,7 @@ export function PreviewTask({ client, target, onOpen, onBack }: PreviewProps) {
       {preview.kind === 'error' && <p role="alert" className="taskbook-error">{preview.message}</p>}
       {snapshot && <>
         <StatementPreview subject={snapshot} className="lesson-library__statement" />
-        {snapshot.notes?.length ? <p className="lesson-library__preview-notes">{tr('В копии доступны авторские записи.', 'The copy includes the author’s notes.')}</p> : null}
+        {snapshot.notes?.length ? <p className="lesson-library__preview-notes">{tr('В копию входят записи из тетради автора.', 'The copy includes the author’s notebook entries.')}</p> : null}
       </>}
     </div>
     {(snapshot || (preview.kind === 'error' && preview.retryable)) && (

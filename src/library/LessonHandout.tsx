@@ -82,8 +82,8 @@ function Handout({ onOpen, onClose, hasDraft, subject, byline, source, reference
         {message && <p className="lesson-handout__message" role="alert">{message}</p>}
         {subject && <p className="lesson-handout__statement">{resolveStatement(subject).text}</p>}
         {lesson && <GivenMotionFigures lesson={lesson}/>}
-        {copy && Boolean(subject?.notes?.length) && <p className="lesson-handout__byline">{tr('В копии доступны авторские записи.', 'The copy includes the author’s notes.')}</p>}
-        {subject && copy && <p className="lesson-handout__byline">{tr('Вы откроете свою копию урока.', 'You’ll open your own copy of this lesson.')}</p>}
+        {copy && Boolean(subject?.notes?.length) && <p className="lesson-handout__byline">{tr('В копию входят записи из тетради автора.', 'The copy includes the author’s notebook entries.')}</p>}
+        {subject && copy && <p className="lesson-handout__byline">{tr('Копию можно редактировать отдельно от оригинала.', 'You can edit your copy independently of the original.')}</p>}
       </div>
       <footer className="lesson-handout__footer">
         {openError && <p role="alert" className="wb-error">{openError}</p>}
@@ -104,7 +104,7 @@ function SnapshotHandout({ client, target, checking, ...props }: HandoutProps & 
   client?: TaskbookClient; target: TaskLink | 'invalid'; checking: boolean;
 }) {
   const { preview, reload } = useTaskPreview(client, target, checking);
-  const source = target === 'invalid' ? tr('Урок по ссылке', 'Linked lesson') : target.kind === 'task' ? tr('Задача учителя', 'Teacher problem') : tr('Копия по ссылке', 'Copy shared by link');
+  const source = target === 'invalid' ? tr('Урок по ссылке', 'Linked lesson') : target.kind === 'task' ? tr('Задача учителя', 'Teacher problem') : tr('Копия по ссылке', 'Copy available by link');
   const record = preview.kind === 'ready' ? preview.record : undefined;
   return <Handout {...props} copy source={source} subject={record?.snapshot} byline={record?.byline}
     loading={preview.kind === 'loading'}
