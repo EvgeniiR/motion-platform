@@ -116,6 +116,25 @@ describe('classroom journey narratives', () => {
     expect(withReleasedStatementWording(() => generateStatementQuestion(lesson))).not.toContain('от выезда человека на электросамокате')
   })
 
+  it('orders independent lake readings by observation time', () => {
+    const lesson = example('lake-crossing')
+    lesson.observations![0].minutes = '40'
+    const words = generateStatement(lesson)
+    expect(words.indexOf('Через 30 мин')).toBeLessThan(words.indexOf('Через 40 мин'))
+    expect(lesson.observations![0].minutes).toBe('40')
+  })
+
+  it('specifies shared work on a single item only when the split can matter', () => {
+    const lesson = example('shared-order')
+    expect(generateStatement(lesson)).toContain('работать вдвоём над одним изделием')
+    const extent = lesson.scene.extent
+    if (typeof extent === 'string' || !('param' in extent)) throw new Error('Expected a bound order size')
+    lesson.parameters.find(p => p.id === extent.param)!.value = '32'
+    expect(generateStatement(lesson)).not.toContain('работать вдвоём над одним изделием')
+    lesson.parameters.find(p => p.id === extent.param)!.value = '6'
+    expect(generateStatement(lesson)).toContain('если заказ ещё не готов')
+  })
+
   it('retains the former linked wording when checking a saved journey', () => {
     const lesson = example('river-current-from-return')
     expect(generateStatement(lesson)).toContain('Весь рейс')

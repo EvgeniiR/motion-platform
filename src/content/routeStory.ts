@@ -162,7 +162,7 @@ function sightings(ctx: StoryContext, actor: Actor): StatementStory | undefined 
     const name = ctx.bind({kind:'actor',actorId:actor.id},undefined,'indefinite')
     const facts = [say('По озеру вдоль прямой линии с постоянной скоростью плывёт {{0}}. На карте вдоль этой линии нанесена шкала расстояний.',
       'On a lake, {{0}} travels in a straight line at a constant speed. A map of the route shows distance marks.',name),
-      ...observations.map(o => say('Через {{0}} после выхода судно было у отметки {{1}}.',
+      ...[...observations].sort((a,b) => q(a.minutes).cmp(q(b.minutes))).map(o => say('Через {{0}} после выхода судно было у отметки {{1}}.',
         'The boat was at the {{1}} mark {{0}} after setting off.',ctx.amount(o.minutes,ctx.units.time),ctx.amount(o.value,ctx.units.quantity)))]
     return {facts:[join(facts,' ')],includesObservations:true,question:say('У какой отметки будет судно через {{0}} после выхода?',
       'Which mark will the boat be at {{0}} after setting off?',ctx.amount(question.minutes,ctx.units.time))}

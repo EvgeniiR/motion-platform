@@ -1,6 +1,6 @@
-import { q } from '../domain/rational'
+import { q, type Rational } from '../domain/rational'
 import { usesCurrentStatementWording } from './statementWording'
-import type { Actor, Landmark, Scalar, Stage } from '../domain/model'
+import { minutesPerPeriod, type Actor, type Landmark, type Scalar, type Stage } from '../domain/model'
 import { displayUnit } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { soloOrderStory } from './soloOrderStory'
@@ -142,22 +142,32 @@ function workshopStory(ctx:StoryContext): StatementStory | undefined {
   if (scene.independentStocks || question.kind !== 'stockTarget' || displayUnit(scene.unit,'en') !== 'item' ||
       scene.actors.length !== 2 || !ctx.known(scene.extent,ctx.units.quantity) ||
       !ctx.equals(scene.initialStock ?? '0','0',ctx.units.quantity)) return
-  const workers:{actor:Actor;stage:Stage;at:NonNullable<ReturnType<StoryContext['known']>>}[] = []
+  const workers:{actor:Actor; stage:Stage; at:Rational; rate:Rational}[] = []
   for (const actor of scene.actors) {
     const [stage] = actor.stages
-    if (actor.stages.length !== 1 || stage.graph || stage.start.kind !== 'time' || ctx.known(stage.rate,ctx.units.rate)?.cmp(0) !== 1) return
+    if (actor.stages.length !== 1 || stage.graph || stage.start.kind !== 'time') return
+    const rate = ctx.known(stage.rate,ctx.units.rate)
     const at = ctx.known(stage.start.minutes,'min')
-    if (!at) return
-    workers.push({actor,stage,at})
+    if (!at || !rate || rate.cmp(0) !== 1) return
+    workers.push({actor,stage,at,rate})
   }
   workers.sort((a,b) => a.at.cmp(b.at))
   const [first, second] = workers
   if (first.at.cmp(0) !== 0 || second.at.cmp(0) !== 1 || second.stage.start.kind !== 'time') return
-  if (usesCurrentStatementWording()) return {facts:[localPhrase(
-    'Мастерской нужно изготовить партию изделий — {{0}} Сначала за работу берётся {{1}} с производительностью {{2}}. Через {{3}} присоединяется {{4}} с производительностью {{5}}. Они могут работать вдвоём над одним изделием. При этом их производительности складываются.',
-    'A workshop has an order for {{0}} {{1}} starts making the items at {{2}}. After {{3}}, {{4}} joins in at {{5}}. They can also work on the same item together, combining their rates.',
-    line(ctx.amount(scene.extent,ctx.units.quantity,false,{kind:'scene',field:'extent'})),ctx.actorName(first.actor),ctx.stageRate(first.actor,first.stage),
-    ctx.amount(second.stage.start.minutes,'min'),ctx.actorName(second.actor),ctx.stageRate(second.actor,second.stage))]}
+  if (usesCurrentStatementWording()) {
+    const schedule = localPhrase(
+      'Мастерской нужно изготовить партию изделий — {{0}} Сначала за работу берётся {{1}} с производительностью {{2}}. Через {{3}}, если заказ ещё не готов, присоединяется {{4}} с производительностью {{5}}.',
+      'A workshop has an order for {{0}} {{1}} starts making the items at {{2}}. After {{3}}, {{4}} joins in at {{5}} if any work remains.',
+      line(ctx.amount(scene.extent,ctx.units.quantity,false,{kind:'scene',field:'extent'})),ctx.actorName(first.actor),ctx.stageRate(first.actor,first.stage),
+      ctx.amount(second.stage.start.minutes,'min'),ctx.actorName(second.actor),ctx.stageRate(second.actor,second.stage))
+    const target = ctx.known(question.target,ctx.units.quantity)
+    const remainder = target?.sub(first.rate.mul(second.at).div(minutesPerPeriod(scene.period)))
+    const secondShare = remainder?.mul(second.rate).div(first.rate.add(second.rate))
+    const sharedItem = !secondShare || (secondShare.cmp(0) > 0 && secondShare.denominator !== 1n)
+      ? tr('Они могут работать вдвоём над одним изделием. При этом их производительности складываются.',
+        'They can also work on the same item together, combining their rates.') : ''
+    return {facts:[join([schedule,sharedItem],' ')]}
+  }
   return {facts:[localPhrase('В мастерской нужно изготовить партию изделий — {{0}} Сначала работает только {{1}} ({{2}}). Через {{3}} за работу берётся и {{4}} ({{5}}).',
     'A workshop has an order for {{0}} {{1}} starts work at {{2}}. After {{3}}, {{4}} joins in, producing {{5}}.',
     line(ctx.amount(scene.extent,ctx.units.quantity,false,{kind:'scene',field:'extent'})), ctx.actorName(first.actor),ctx.stageRate(first.actor,first.stage),

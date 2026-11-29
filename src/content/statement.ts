@@ -677,7 +677,7 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
               known(stage.start.minutes,units.time) !== undefined && known(stage.rate,units.rate)?.cmp(0) === 1
           })) {
             const firstWorker = statementSubjectName(lesson,activeAtStart[0])
-            return localPhrase('Сколько {{0}} займёт изготовление {{2}}, если считать с момента, когда {{1}} приступит к работе?',
+            return localPhrase('Через сколько {{0}} будет готова партия из {{2}}, если считать с момента, когда {{1}} приступит к работе?',
               'How {{0}} after {{1}} starts work will the batch of {{2}} be ready?',duration,firstWorker,amount(question.target,units.quantity))
           }
           const worker = scene.actors.length === 1 && scene.actors[0].glyph === 'worker' ? scene.actors[0] : undefined
@@ -686,7 +686,7 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
             const orderSize = amount(question.target,units.quantity)
             return name
               ? localPhrase('За сколько {{0}} {{1}} изготовит {{2}}, если будет работать самостоятельно?', 'How {{0}} will {{1}} take to make {{2}} alone?',duration,name[1] ?? name[2],orderSize)
-              : localPhrase('За сколько {{0}} можно изготовить {{1}} при таком режиме работы?', 'How {{0}} will it take to make the batch of {{1}}?',duration,orderSize)
+              : localPhrase('Через сколько {{0}} при таком режиме работы будет готова партия из {{1}}?', 'How {{0}} will it take to make the batch of {{1}}?',duration,orderSize)
           }
           if (name) return localPhrase('За сколько {{0}} {{1}} выполнит заказ самостоятельно?',
             'How {{0}} will {{1}} take to complete the order alone?', duration, name[1] ?? name[2])
