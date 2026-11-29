@@ -6,7 +6,7 @@ import type { MethodEvidence, ProofMoment } from './evidence';
 
 export type Outcome = 'solved' | 'underdetermined' | 'inconsistent' | 'unsupported' | 'unreachable';
 export interface Step { title: string; body: string; moment?: ProofMoment; established?: {parameterId:string; value:string} }
-export interface Solution { status: Outcome; answer: string; steps: Step[]; evidence?: MethodEvidence; moment?: ProofMoment }
+export interface Solution { status: Outcome; answer: string; steps: Step[]; equationSteps?: Step[]; evidence?: MethodEvidence; moment?: ProofMoment }
 
 export class Unproved extends Error {}
 export class Contradiction extends Error {}

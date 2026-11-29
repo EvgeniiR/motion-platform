@@ -153,3 +153,8 @@
   .cp-open:not(.cp-solo):has(> .wb-quantities) > .wb-stage { grid-row:1 / 3; }
   .cp-open:not(.cp-solo) > .wb-quantities { grid-column:2; grid-row:2; }
 }
+
+.cp-equations { margin:0 var(--cp-pad) .5rem; }
+.cp-equations summary { min-height:44px; align-content:center; cursor:pointer; color:var(--teal); font-weight:650; }
+.cp-equations ol { padding-inline-start:1.7rem; line-height:1.45; }
+.cp-equations li p { margin:.25rem 0 .75rem; }
