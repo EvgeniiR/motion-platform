@@ -32,20 +32,23 @@ export const curatedPupilCopyRussian: PupilWording = {
   },
   "practice-route-river-first": {
     "title": "Два теплохода у «Маяка». Скорость первого",
-    "statementTemplate": "Между пристанями «Сосны» и «Маяк» {distance}. Два теплохода шли по течению от «Сосен» до «Маяка» и прибыли одновременно. Второй вышел на {delay} позже первого. Относительно берега он шёл на {difference} быстрее первого. Скорость течения — {current}. {question}"
+    "statementTemplate": "Между пристанями «Сосны» и «Маяк» {distance}. Два теплохода шли по течению от «Сосен» до «Маяка», каждый с постоянной скоростью. Они прибыли одновременно. Второй вышел на {delay} позже первого. Относительно берега он шёл на {difference} быстрее первого. Скорость течения — {current}. {question}"
   },
   "practice-route-river-second": {
     "title": "Два теплохода у «Маяка». Скорость второго",
-    "statementTemplate": "Между пристанями «Сосны» и «Маяк» {distance}. Два теплохода шли по течению от «Сосен» до «Маяка» и прибыли одновременно. Второй вышел на {delay} позже первого. Относительно берега он шёл на {difference} быстрее первого. Скорость течения — {current}. {question}"
+    "statementTemplate": "Между пристанями «Сосны» и «Маяк» {distance}. Два теплохода шли по течению от «Сосен» до «Маяка», каждый с постоянной скоростью. Они прибыли одновременно. Второй вышел на {delay} позже первого. Относительно берега он шёл на {difference} быстрее первого. Скорость течения — {current}. {question}"
   },
   "practice-route-barge-return": {
-    "statementTemplate": "Баржа прошла по озеру {distance} от Верфи до Мельницы. Когда баржа шла обратно, её скорость была на {difference} выше. На полпути к Верфи баржа остановилась у острова на {stop}, чтобы разгрузиться. Обратный путь со стоянкой занял столько же времени, сколько путь до Мельницы. {question}"
+    "statementTemplate": "Баржа прошла по озеру {distance} от Верфи до Мельницы с постоянной скоростью. На обратном пути в движении баржа держала постоянную скорость, на {difference} выше прежней. На полпути к Верфи баржа остановилась у острова на {stop}, чтобы разгрузиться. Обратный путь со стоянкой занял столько же времени, сколько путь до Мельницы. {question}"
   },
   "practice-route-lake-service": {
-    "statementTemplate": "Старый и новый катера совершили рейсы по одному озёрному маршруту длиной {distance}. Новый катер шёл на {difference} быстрее и потратил на рейс на {saving} меньше времени. {question}"
+    "statementTemplate": "Старый и новый катера прошли один озёрный маршрут длиной {distance}, каждый с постоянной скоростью. Новый катер шёл на {difference} быстрее и потратил на рейс на {saving} меньше времени. {question}"
+  },
+  "practice-route-road-transfer": {
+    "statementTemplate": "От западного посёлка до вокзала {westRoad}, от восточного — {eastRoad}. Автобус и фургон выехали к вокзалу одновременно: автобус с запада, фургон с востока. Автобус ехал с постоянной скоростью {busSpeed}. На полпути к вокзалу фургон остановился у склада на {stop}, а затем продолжил путь с прежней скоростью. В движении скорость фургона не менялась. Оба прибыли к вокзалу одновременно. {question}"
   },
   "work-equal-contributions": {
-    "statementTemplate": "Работая вместе, Анна и Вера собирают партию деталей ({batch}) за {joint}. За {firstTime} Анна собирает столько же деталей, сколько Вера за {secondTime}. {question}"
+    "statementTemplate": "Работая вместе, Анна и Вера собирают партию деталей ({batch}) за {joint}. За {firstTime} Анна собирает столько же деталей, сколько Вера за {secondTime}. Теперь Анне предстоит собрать такую же партию одной. {question}"
   },
   "work-unknown-print-run": {
     "statementTemplate": "Две машины одновременно начинают печатать одинаковые тиражи. Первая печатает со скоростью {fast}, а вторая — со скоростью {slow}. Вторая машина заканчивает печать на {gap} позже первой. {question}"
@@ -54,16 +57,16 @@ export const curatedPupilCopyRussian: PupilWording = {
     "statementTemplate": "Юра и Лада делают детали. {integer-slow} Производительность Юры на {difference} выше, чем у Лады. Пробный заказ из {batch} они выполняют вместе на {gap} быстрее, чем его выполнил бы Юра один. Теперь Ладе предстоит одной изготовить {target} по новому заказу. {question}"
   },
   "work-transfer-between-teams": {
-    "statementTemplate": "Две бригады переплётчиков получили одинаковые заказы. Первый заказ выполняла бригада из {first}, второй — бригада из {second} той же мастерской. У всех переплётчиков одинаковая постоянная производительность. Через {before} из второй бригады в первую перевели {moved} для продолжения работы. Обе бригады приступили к своим заказам одновременно и закончили в один момент. {question}"
+    "statementTemplate": "Две бригады переплётчиков получили одинаковые заказы. Первый заказ начала выполнять бригада из {first}, второй — бригада из {second}. У всех переплётчиков одинаковая постоянная производительность. Через {before} из второй бригады в первую перевели {moved} для продолжения работы. Обе бригады приступили к своим заказам одновременно и закончили в один момент. {question}"
   },
   "work-simultaneous-swap": {
     "statementTemplate": "Для выставки нужно оформить карточки ({sheets}) и разметить ленту. Ира начала с карточек, а Лена — с ленты. Они начали одновременно, один раз поменялись заданиями и закончили в один момент. Каждая разметила половину ленты. Отношение производительности Иры к производительности Лены на каждом задании равно {factor}. {question}"
   },
   "practice-flow-matching-cisterns": {
-    "statementTemplate": "У каждой из двух одинаковых пустых цистерн вместимостью {firstVolume} есть своя труба. Расход воды во второй трубе на {rateGap} больше, чем в первой. Вторая труба наполняет свою цистерну на {timeGap} быстрее. {question}"
+    "statementTemplate": "У каждой из двух одинаковых пустых цистерн вместимостью {firstVolume} есть своя труба. В каждой трубе расход постоянный. Расход воды во второй трубе на {rateGap} больше, чем в первой. Вторая труба наполняет свою цистерну на {timeGap} быстрее. {question}"
   },
   "practice-flow-greenhouse-lines": {
-    "statementTemplate": "При проверке полива первая труба наполнила ёмкость объёмом {firstVolume}, а вторая — другую ёмкость объёмом {secondVolume}. Расход воды во второй трубе на {rateGap} больше, чем в первой. Вторая наполнила свою ёмкость на {timeGap} быстрее. {question}"
+    "statementTemplate": "При проверке полива первая труба наполнила ёмкость объёмом {firstVolume}, а вторая — другую ёмкость объёмом {secondVolume}. В каждой трубе расход постоянный. Расход воды во второй трубе на {rateGap} больше, чем в первой. Вторая наполнила свою ёмкость на {timeGap} быстрее. {question}"
   },
   "practice-flow-paired-pump-tests": {
     "statementTemplate": "У каждой из трёх труб постоянный расход. В каждом опыте нужно набрать {volume} воды. Когда открыты первая и вторая трубы, на это уходит {timeAB}. С первой и третьей трубами требуется {timeAC}, а со второй и третьей — {timeBC}. Теперь открывают все три трубы. {question}"
@@ -130,26 +133,26 @@ export const curatedPupilCopyEnglish: PupilWording = {
   },
   "practice-route-river-first": {
     "title": "Two ships at Beacon Pier. Speed of the first ship",
-    "statementTemplate": "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream from Pines and arrived at Beacon together. The second left {delay} after the first. Its speed relative to the shore was {difference} higher than the first ship’s. The current speed was {current}. {question}"
+    "statementTemplate": "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream from Pines to Beacon, each at a constant speed. They arrived together. The second left {delay} after the first. Its speed relative to the shore was {difference} higher than the first ship’s. The current speed was {current}. {question}"
   },
   "practice-route-river-second": {
     "title": "Two ships at Beacon Pier. Speed of the second ship",
-    "statementTemplate": "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream from Pines and arrived at Beacon together. The second left {delay} after the first. Its speed relative to the shore was {difference} higher than the first ship’s. The current speed was {current}. {question}"
+    "statementTemplate": "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream from Pines to Beacon, each at a constant speed. They arrived together. The second left {delay} after the first. Its speed relative to the shore was {difference} higher than the first ship’s. The current speed was {current}. {question}"
   },
   "practice-route-barge-return": {
-    "statementTemplate": "A barge travelled {distance} across a lake from the Shipyard to the Mill. While the barge was moving on the way back, its speed was {difference} higher. Halfway back it stopped at an island for {stop} to unload. The return trip took as long as the outward trip, including the stop. {question}"
+    "statementTemplate": "A barge travelled {distance} across a lake from the Shipyard to the Mill at a constant speed. It returned at a constant speed {difference} higher than before but stopped at an island halfway back to unload for {stop}. Including that stop, the return trip took as long as the outward trip. {question}"
   },
   "practice-route-lake-service": {
-    "statementTemplate": "An old motorboat and a new one made separate trips along the same lake route, a distance of {distance}. The new boat travelled {difference} faster and took {saving} less time. {question}"
+    "statementTemplate": "An old motorboat and a new one made separate trips along the same lake route, a distance of {distance}. Each travelled at a constant speed. The new boat travelled {difference} faster and took {saving} less time. {question}"
   },
   "practice-route-rail-freight": {
     "statementTemplate": "An express and a freight train travelled along the same {distance} stretch of track on separate trips. Each travelled at a constant speed. The express went {difference} faster, and the freight train took {saving} longer. {question}"
   },
   "practice-route-road-transfer": {
-    "statementTemplate": "The station is {westRoad} from the western village and {eastRoad} from the eastern village. A bus and a van leave for the station at the same time, the bus from the west and the van from the east. The bus travels at {busSpeed}. Halfway to the station the van stops at a warehouse for {stop}. They arrive at the station together. {question}"
+    "statementTemplate": "The station is {westRoad} from the western village and {eastRoad} from the eastern village. A bus and a van leave for the station at the same time, the bus from the west and the van from the east. The bus keeps a constant speed of {busSpeed}. The van also keeps a constant speed while moving, but stops at a warehouse halfway to the station for {stop}. They arrive at the station together. {question}"
   },
   "work-equal-contributions": {
-    "statementTemplate": "Anna and Vera assemble a batch of parts together in {joint}. The batch contains {batch}. In {firstTime} Anna assembles as many parts as Vera does in {secondTime}. {question}"
+    "statementTemplate": "Anna and Vera assemble a batch of parts together in {joint}. The batch contains {batch}. In {firstTime} Anna assembles as many parts as Vera does in {secondTime}. Now Anna has an identical batch to assemble on her own. {question}"
   },
   "work-unknown-print-run": {
     "statementTemplate": "Two printers start printing identical runs at the same time. The first prints at {fast} and the second at {slow}. The second finishes {gap} after the first. {question}"
@@ -161,13 +164,13 @@ export const curatedPupilCopyEnglish: PupilWording = {
     "statementTemplate": "Two teams of bookbinders in the same workshop received identical orders. The first team started with {first} and the second with {second}. Every bookbinder works at the same constant rate. After {before}, {moved} moved from the second team to the first. The teams began together and finished together. {question}"
   },
   "work-simultaneous-swap": {
-    "statementTemplate": "An exhibition needs cards ({sheets}) and a length of ribbon marked out. Ira starts on the cards and Lena on the ribbon. They start together, swap jobs once and finish together. Each marks half the ribbon. The ratio of Ira’s work rate to Lena’s is {factor} for each task. {question}"
+    "statementTemplate": "For an exhibition, there are cards to prepare ({sheets} in all) and a length of ribbon to mark out. Ira starts on the cards and Lena on the ribbon. They start together, swap jobs once and finish together. Each marks half the ribbon. The ratio of Ira’s work rate to Lena’s is {factor} for each task. {question}"
   },
   "practice-flow-matching-cisterns": {
-    "statementTemplate": "Two identical empty cisterns each hold {firstVolume}. Each has its own inlet pipe. The second pipe’s flow rate is {rateGap} higher than the first’s. The second pipe takes {timeGap} less time to fill its cistern. {question}"
+    "statementTemplate": "Two identical empty cisterns each hold {firstVolume}. Each has its own inlet pipe, and both flow rates are constant. The second pipe’s flow rate is {rateGap} higher than the first’s. The second pipe takes {timeGap} less time to fill its cistern. {question}"
   },
   "practice-flow-greenhouse-lines": {
-    "statementTemplate": "In a test of irrigation pipes, the first pipe filled a container of {firstVolume} and the second filled another container of {secondVolume}. The second pipe’s flow rate was {rateGap} higher, and it took {timeGap} less time to fill its container. {question}"
+    "statementTemplate": "In a test of irrigation pipes, the first pipe filled a container of {firstVolume} and the second filled another container of {secondVolume}. Each supplied water at a constant rate. The second pipe’s flow rate was {rateGap} higher, and it took {timeGap} less time to fill its container. {question}"
   },
   "practice-flow-wash-station": {
     "statementTemplate": "A wash station compares two pipes that supply water at constant rates. The first fills an empty tank of {firstVolume}. The second fills its own empty tank of {secondVolume}. The second pipe’s flow rate is {rateGap} higher and it takes {timeGap} less time to fill its tank. {question}"
@@ -176,10 +179,10 @@ export const curatedPupilCopyEnglish: PupilWording = {
     "statementTemplate": "A cistern needs {volume} of water for irrigation. Tested separately, the first pump supplies that volume in {timeA}, the second in {timeB} and the third in {timeC}. Each pump supplies water at a constant rate. All three now start together. {question}"
   },
   "practice-flow-paired-pump-tests": {
-    "statementTemplate": "Each of three pipes has a constant flow rate. Every trial uses the same volume of water, {volume}. With the first and second pipes open, that volume takes {timeAB}. With the first and third it takes {timeAC}, and with the second and third it takes {timeBC}. All three pipes now open together. {question}"
+    "statementTemplate": "Each of three pipes has a constant flow rate. Every trial uses the same volume of water, {volume}. The first and second pipes take {timeAB} to supply this volume together. The first and third take {timeAC}, and the second and third take {timeBC}. Now all three pipes are opened together. {question}"
   },
   "practice-flow-aquarium-tests": {
-    "statementTemplate": "An aquarium needs another {volume} of water. With the first and second pipes open, this takes {timeAB}. With the first and third it takes {timeAC}, and with the second and third it takes {timeBC}. Each pipe has a constant flow rate. All three pipes now open together. {question}"
+    "statementTemplate": "An aquarium needs another {volume} of water. With the first and second pipes open, this takes {timeAB}. With the first and third it takes {timeAC}, and with the second and third it takes {timeBC}. Each pipe has a constant flow rate. Now all three pipes are opened together. {question}"
   },
   "practice-flow-cistern-time-gap": {
     "statementTemplate": "The pipes at a water tower are being tested. {setup} {fact-joint} {fact-gap} {question}"
