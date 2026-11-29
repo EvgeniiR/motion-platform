@@ -53,6 +53,24 @@ describe('geometric train-end readings', () => {
     expect(solve(lesson).status).toBe('inconsistent')
   })
 
+  it('keeps equivalent forward observations comparable in minutes and seconds', () => {
+    const lesson = train()
+    for (const [speed,time,expected] of [['54','3/4','225'],['56','3/4','250'],['52','3/4','200'],['54','1','450']]) {
+      lesson.parameters[1].value = speed
+      lesson.observations![0].minutes = time
+      const result = solve(lesson)
+      expect(result.answerKey).toBe(expected)
+      expect(result.steps[0].methodKey).toBe('train-length:forward-from-origin')
+    }
+    const actor = lesson.scene.actors[0]
+    actor.stages[0].rate = {op:'sub',left:'0',right:{param:'speed'}}
+    lesson.observations![0].value = '-1000'
+    expect(solve(lesson).steps[0].methodKey).toBeUndefined()
+    actor.stages[0].rate = {param:'speed'}
+    actor.stages.push({id:'restart',start:{kind:'time',minutes:'1/2'},rate:{param:'speed'}})
+    expect(solve(lesson).steps[0].methodKey).toBeUndefined()
+  })
+
   it('preserves the lower endpoint on reversal and while stopped', () => {
     const lesson = train()
     const actor = lesson.scene.actors[0]

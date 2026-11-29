@@ -141,7 +141,12 @@ function trainLengthStep(problem: Problem, proof: Premises, reading: Observation
     const length = motion.actor.length
     const parameter = length && typeof length !== 'string' && 'param' in length ? problem.parameters.find(p => p.id === length.param) : undefined
     const established = parameter && parameter.unit === problem.scene.unit ? {parameterId:parameter.id, value:right.constant.sub(left).toString()} : undefined
-    return {title: tr('Длина по координатам концов', 'Find the length from the two endpoints'), body: explanation.join(' '), ...(established && {established})}
+    // Seconds and minutes express the same speed × time calculation for an
+    // uninterrupted forward run from zero. Retain the full comparison for other traces.
+    const forwardFromOrigin = interval.start.cmp(0) === 0 && elapsed.cmp(0) > 0 && motion.next === 1 &&
+      !motion.position.terms.size && motion.position.constant.cmp(0) === 0 && !motion.rate.terms.size && direction > 0
+    return {title: tr('Длина по координатам концов', 'Find the length from the two endpoints'), body: explanation.join(' '),
+      ...(forwardFromOrigin && {methodKey:'train-length:forward-from-origin'}), ...(established && {established})}
   }
 }
 

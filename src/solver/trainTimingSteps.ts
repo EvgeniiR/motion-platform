@@ -85,8 +85,8 @@ export function trainTimingSteps(problem:Problem, proof:Premises, actor:Actor, s
   const arrival = (start.cmp(0) === 0 ? '' : format(start) + ' + ') + divisionText(approachDistance,firstRate)
   return [
     {title:tr('Когда голова поезда достигла отметки?', 'When did the front reach the marker?'),body:
-      tr('В начале движения до отметки «{{0}}» оставалось {{1}} {{2}}. Начальная скорость {{3}}. Голова поезда достигла отметки в момент {{4}} = {{5}} мин = {{6}} с.',
-        'When the train started moving, its front was {{1}} {{2}} from “{{0}}”. At {{3}}, it reached the marker at {{4}} = {{5}} min = {{6}} s.',
+      tr('В начале наблюдения от головы поезда до отметки «{{0}}» было {{1}} {{2}}. Начальная скорость {{3}}. Голова поезда достигла отметки в момент {{4}} = {{5}} мин = {{6}} с.',
+        'At the start of the observation, the front of the train was {{1}} {{2}} from “{{0}}”. At {{3}}, it reached the marker at {{4}} = {{5}} min = {{6}} s.',
         entryMark.label,format(approachDistance),unit,speed1,arrival,format(entry),format(entry.mul(60))),moment:entryMoment},
     {title:tr('Сколько поезд прошёл до смены скорости?', 'How far did it travel before its speed changed?'),body:
       tr('Скорость изменилась через {{0}} от начала наблюдения. За {{1}} − {{2}} = {{3}} с после достижения отметки поезд прошёл {{4}} × ({{3}} ÷ 60) = {{5}} {{6}}.',

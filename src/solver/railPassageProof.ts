@@ -148,11 +148,11 @@ function movingTrains(problem:Problem,result:Solution,train:MeasuredTrain,other:
         : tr('Поезда идут навстречу. Чтобы найти скорость одного поезда относительно другого, сложим их скорости. ',
           'The trains travel in opposite directions, so add their speeds to find their speed relative to each other. ')) +
       format(high) + (together ? ' − ' : ' + ') + format(low) + ' = ' + format(relative) + ' ' + unitName('km/h') + ' = ' + format(speed) + ' ' + unitName('m/s') + '.'},
-    {title:tr('От первого касания до полного разъезда', 'From first contact to full clearance'),body:
+    {title:tr('Почему складываются длины поездов?', 'Why add the two train lengths?'),body:
       (together ? tr('При обгоне голова быстрого поезда сначала проходит вдоль всего медленного. Затем быстрый поезд смещается ещё на свою длину, пока его хвост не поравняется с головой медленного. ',
         'To overtake, the front of the faster train first passes the entire slower train. The faster train must then gain its own length for its rear to reach the front of the slower train. ')
-        : tr('От встречи голов до встречи хвостов поезда смещаются друг относительно друга на сумму своих длин. ',
-          'The fronts meet first. In that instant the rears are separated by the lengths of the two trains added together. The trains must close that distance before their rears meet. ')) +
+        : tr('Когда локомотивы поравнялись, последние вагоны разделяло расстояние, равное сумме длин поездов. На столько поезда должны сместиться друг относительно друга, чтобы последние вагоны тоже поравнялись. ',
+          'When the fronts draw level, the distance between the rears is the sum of the train lengths. The trains must close that distance before their rears draw level. ')) +
       data.conversions + tr('Сумма длин равна {{0}} × {{1}} = {{2}} {{3}}.',
         'The combined length of both trains is {{0}} × {{1}} = {{2}} {{3}}.',
         format(speed),format(data.seconds),format(sum),unitName('m'))},
