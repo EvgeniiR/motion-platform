@@ -1,7 +1,8 @@
 import { useId, useState, type ReactNode } from 'react'
 import type { Actor } from '../domain/model'
 import type { Rational } from '../domain/rational'
-import { velocityThroughWater, type Frame, type TankFlow } from '../domain/simulation'
+import { waterMotion } from './waterMotion'
+import type { Frame, TankFlow } from '../domain/simulation'
 import type { StatedReadings } from './statedReadings'
 import { exact } from '../timeline/labels'
 import { pausedReading } from '../timeline/readings'
@@ -53,9 +54,7 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onS
         {actors.map((actor,i) => {
           const state = frame.actors[i]
           const given = givens?.actor(actor.id, frame.time)
-          const relative = velocityThroughWater(state, current)
-          const phase = state.waterMotion === 'waiting' ? 'До старта' : state.waterMotion === 'moored' ? 'У причала' :
-            relative?.cmp(0) === 0 ? (current.cmp(0) === 0 ? 'Стоит' : 'Дрейфует') : undefined
+          const {throughWater: relative, phase} = waterMotion(state, current)
           const heading = <>
             <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:seriesColor(actor.color)}}/>
             <b>{actor.name}</b>

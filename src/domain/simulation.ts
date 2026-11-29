@@ -10,7 +10,8 @@ export { resolveScalar } from './model'
 
 export interface SceneEvent {id: string; time: Rational; actorId: string; stageId: string}
 export type WaterMotion = 'waiting' | 'moored' | 'afloat'
-export interface ActorFrame {waterMotion?: WaterMotion; id: string; position: Rational; distance: Rational; rate: Rational; leftEnd?: Rational}
+export type WorkActivity = 'waiting' | 'paused' | 'adding' | 'removing'
+export interface ActorFrame {workActivity?: WorkActivity; waterMotion?: WaterMotion; id: string; position: Rational; distance: Rational; rate: Rational; leftEnd?: Rational}
 export function velocityThroughWater(actor: ActorFrame, current: Rational): Rational | undefined {
   return actor.waterMotion && actor.waterMotion !== 'waiting' ? actor.rate.sub(current) : undefined
 }
@@ -150,6 +151,7 @@ export function compileScene(lesson: Lesson): Simulation {
     actors: scene.actors.map(actor => {
       const position = value(actor.initial, units.quantity)
       const frame: ActorFrame = {id: actor.id, position, distance: zero, rate: zero}
+      if (scene.environment === 'work') frame.workActivity = actor.stages.length ? 'waiting' : 'paused'
       if (water) frame.waterMotion = 'waiting'
       if (isMeasuredTrain(scene.environment, actor)) frame.leftEnd = trainLeftEnd(position, value(actor.length, units.quantity))
       return frame
@@ -188,6 +190,10 @@ export function compileScene(lesson: Lesson): Simulation {
         throw new DomainError('simultaneous', previous.stageId + ', ' + rule.id)
       }
       frame.actors[i].rate = rule.rate
+      if (scene.environment === 'work') {
+        const sign = rule.rate.cmp(0)
+        frame.actors[i].workActivity = sign > 0 ? 'adding' : sign < 0 ? 'removing' : 'paused'
+      }
       if (water) frame.actors[i].waterMotion = rule.docked ? 'moored' : 'afloat'
       const event = {id: rule.id, actorId: frame.actors[i].id, stageId: rule.id, time: earliest}
       lastSwitch[i] = event

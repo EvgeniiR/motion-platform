@@ -4,7 +4,7 @@ import { seriesColor } from './seriesColor';
 import { memo, useId } from 'react';
 import type { Lesson } from '../domain/model';
 import { q } from '../domain/rational';
-import type { Frame, Simulation } from '../domain/simulation';
+import type { Frame, Simulation, WorkActivity } from '../domain/simulation';
 import { Figure } from './Figures';
 import { pausedReading } from '../timeline/readings';
 import type { StatedReadings } from './statedReadings';
@@ -53,15 +53,21 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
           <rect width="22" height="12" fill="var(--plate-water)"/>
           <path d="M4 7h8" stroke="var(--plate-waterline)" strokeOpacity=".46" strokeWidth="1.6"/>
         </pattern>
-      : <linearGradient id={id+'water'} x2="0" y2="1"><stop stopColor="#8bc3b7"/><stop offset="1" stopColor="#51958e"/></linearGradient>}
+      : <linearGradient id={id+'water'} x2="0" y2="1"><stop stopColor="#83c5db"/><stop offset="1" stopColor="#40869e"/></linearGradient>}
     </defs>
     <path d={`M${x-3} ${bottom+6}h${w+6}l8 6h${-w-11}Z`} fill="var(--plate-track, #a3ac98)"/>
-    <rect x={x} y={top} width={w} height={bottom-top} fill={schematic ? 'var(--plate-card, #f5f7ee)' : '#d3e4d9'} fillOpacity="var(--plate-label-opacity, .9)"/>
-    <rect x={x} y={y} width={w} height={bottom-y} fill={`url(#${id}water)`}/>
-    {level > 0 && <path className="mp-waterline" d={`M${x} ${y}h${w}`} stroke="var(--plate-waterline, #3d857e)" strokeWidth={schematic ? 3 : 2}/>}
-    {!schematic && <g fill="none" stroke="#eff1d9" opacity=".55" strokeWidth="2"><path d={`M${x+8} ${top+7}v${bottom-top-19}m5-49v20m${w-25} -74v77`}/></g>}
-    <path d={`M${x} ${top-4}v${bottom-top+4}h${w}V${top-4}`} stroke="var(--plate-waterline, #627c6e)" strokeWidth="5" fill="none"/>
-    <path d={`M${x-3} ${top}h${w+6}`} stroke="var(--plate-axis, #839b88)" strokeWidth="2"/>
+    <rect x={x} y={top} width={w} height={bottom-top}
+      fill={schematic ? 'var(--plate-card)' : '#fffef4'} fillOpacity={schematic ? 1 : .38}/>
+    {level > 0 && <g data-tank-water="">
+      <rect x={x} y={y} width={w} height={bottom-y} fill={`url(#${id}water)`}/>
+      <path className="mp-waterline" d={`M${x} ${y}h${w}`} stroke="var(--plate-waterline, #276e8b)" strokeWidth={schematic ? 3 : 2}/>
+      {!schematic && bottom-y > 9 && <path d={`M${x+w*.08} ${y+5}q8 2 16 0t16 0m${w*.2} 0q8 2 16 0t16 0`}
+        fill="none" stroke="#e3f6f7" strokeWidth="1.7"/>}
+    </g>}
+    {!schematic && <path d={`M${x+7} ${top+6}v${bottom-top-17}m${w-14} -90v65`}
+      fill="none" stroke="#fffdf7" strokeOpacity=".7" strokeWidth="2"/>}
+    <path d={`M${x} ${top-4}v${bottom-top+4}h${w}V${top-4}`} stroke="var(--plate-axis, #596b64)" strokeWidth="5" fill="none"/>
+    <path d={`M${x-4} ${top-4}h8m${w-8} 0h8`} stroke="var(--plate-axis, #596b64)" strokeWidth="3.2"/>
     {overflow && overflow.cmp(0) > 0 && <g data-overflow={overflow.toString()} transform={`translate(${x} ${top})`} aria-label="Перелив через край">
       {schematic ? <path d="M12 -1H-3q-11 0-11 12v29m-5-7 5 8 5-8" fill="none"
         stroke="var(--plate-waterline, #246e70)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/> : <>
@@ -97,32 +103,64 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
   </svg>;
 }
 
+const activityLabel: Record<WorkActivity, string> = {
+  waiting:'Ждёт начала', paused:'Не работает', adding:'Работает', removing:'Уменьшает объём',
+};
+
+function Workbench({activity}: {activity:WorkActivity}) {
+  const working = activity === 'adding' || activity === 'removing';
+  return <>
+    <ellipse cx="0" cy="3" rx="49" ry="4" fill="#9fa38a" opacity=".65"/>
+    {working ? <g transform="translate(-23 0) scale(1.18)">
+      <Figure glyph="worker"/>
+      {activity === 'adding' && <g strokeLinejoin="round">
+        <path d="m17-27 6-9" stroke="#755d47" strokeWidth="2.5"/>
+        <path d="m19-37 3-3 8 6-3 3Z" fill="#5b6c6a" stroke="#334643"/>
+      </g>}
+    </g> : <g transform="translate(-32)" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M-9-18h20v3H-9Zm2 3h3v16h-3Zm13 0h3v16H6Z" fill="#8c785c" stroke="#665f4c"/>
+      <path d="m-4-23 14 3 4 18 6 1m-24-20 8 3L3-2h5" fill="none" stroke="#364b48" strokeWidth="4.4"/>
+      <path d="M-9-21q-2-10 0-18l6-4 5 3 3 17-4 4Z" fill="currentColor" stroke="#344947" strokeWidth="1.3"/>
+      <path d="m1-37 2 10 9 4" fill="none" stroke="#c68860" strokeWidth="3.7"/>
+      <circle cx="-2" cy="-47" r="5.4" fill="#c68860"/>
+      <path d="M-8-47q0-9 9-7l3 5 3 1Z" fill="#d7a24f" stroke="#856f48"/>
+    </g>}
+    <path d="M-11-23h49v5h-49Zm4 5h4v19h-4Zm36 0h4v19h-4Z" fill="#968466" stroke="#6f705c" strokeWidth="1.3"/>
+    <path d="M-2-25v-6H9v6m5 0v-10h12v10" fill="#d7b87d" stroke="#897c5e"/><path d="M-3-26h13m4-6h12" stroke="#edcea1"/>
+    {activity === 'removing' && <path d="M24-41H3m6-5-6 5 6 5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/>}
+  </>;
+}
+
 function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,onSelectActor}:Props) {
   const labelScale = useDisplayLabelScale();
   const cols = Math.max(1, Math.min(lesson.scene.actors.length, Math.floor(width/(135*labelScale))));
   const cell = (width-26)/cols;
   const rows = Math.max(1,Math.ceil(lesson.scene.actors.length/cols));
   const band = 52+18*(labelScale-1);
-  const height = 115 + rows*115+18*(labelScale-1);
+  const rowHeight = 128+32*(labelScale-1);
+  const height = 115 + rows*rowHeight+18*(labelScale-1);
   const amount = frame.stock ?? q(0);
   const full = Math.min(1, Math.max(0,amount.div(simulation.extent).toNumber()));
   return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <Room width={width} height={height} schematic={schematic} tank={false}/>
     {lesson.scene.actors.map((actor,i) => {
       const px = 13+cell*(i%cols+.5);
-      const py = 122+115*Math.floor(i/cols);
+      const py = 117+rowHeight*Math.floor(i/cols);
       const state = frame.actors[i];
-      return <g key={actor.id} data-scene-actor={actor.id} transform={`translate(${px} ${py})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
-        {!schematic ? <>
-          <ellipse cx="0" cy="3" rx="48" ry="4" fill="#9fa38a" opacity=".65"/>
-          <g transform="translate(-23 0) scale(1.18)"><Figure glyph="worker"/></g>
-          <path d="M-11-23h49v5h-49Zm4 5h4v19h-4Zm36 0h4v19h-4Z" fill="#968466" stroke="#6f705c" strokeWidth="1.3"/>
-          <path d="M-2-25v-6H9v6m5 0v-10h12v10" fill="#d7b87d" stroke="#897c5e"/><path d="M-3-26h13m4-6h12" stroke="#edcea1"/>
-        </> : <g fill="currentColor" transform="translate(0 -22)"><ActorMark index={i} radius={10}/></g>}
-        {schematic && <foreignObject x={-cell/2+2} y="-5" width={cell-4} height={18*labelScale}>
-          <span className="mp-racer-name">{actor.name}</span>
-        </foreignObject>}
-        {!playing && <text className="mp-plate-mark" textAnchor="middle" y={24*labelScale}>{givens ? givens.actor(actor.id,frame.time)?.position : pausedReading(state.position)+' '+unit}</text>}
+      const activity = state.workActivity!;
+      const amountText = !playing && (givens ? givens.actor(actor.id,frame.time)?.position : pausedReading(state.position)+' '+unit);
+      return <g key={actor.id} data-work-activity={activity} data-scene-actor={actor.id} transform={`translate(${px} ${py})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
+        {!schematic ? <Workbench activity={activity}/> : <g fill="currentColor" transform="translate(0 -22)">
+          <ActorMark index={i} radius={11}/>
+          <path d={activity === 'adding' ? 'M-5 0H5M0-5V5' : activity === 'removing' ? 'M-5 0H5' : 'M-3-4v8m6-8v8'}
+            fill="none" stroke="var(--plate-card)" strokeWidth="2.6"/>
+        </g>}
+        <foreignObject x={-cell/2+2} y={schematic ? -5 : 8} width={cell-4} height={45*labelScale}>
+          <div className="mp-work-caption">
+            <strong>{actor.name}</strong>
+            <span>{activityLabel[activity]}{amountText && ' · '+amountText}</span>
+          </div>
+        </foreignObject>
         <rect x="-46" y="-57" width="92" height="85" fill="transparent"/>
       </g>;
     })}

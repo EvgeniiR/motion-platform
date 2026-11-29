@@ -63,7 +63,10 @@ values, the notebook or the solver's premises.
 The compiled water frame carries the signed current and each actor's state before departure,
 while moored or afloat. The optional velocity comparison derives motion through the water from
 the shore velocity and current. A pending departure has no through-water reading. The boat
-faces its through-water heading even when the current carries it the other way. Tank frames
+faces its through-water heading even when the current carries it the other way. Its label
+distinguishes that course from shore motion. The fixed current indicator sits above the
+scene. Work frames distinguish waiting for the first stage, a paused stage and signed
+production so the bench activity changes at the same instant as the numerical rate. Tank frames
 expose the retained-volume rate and surplus at the current level, including an exact contact
 or valve switch. The valve readings continue to describe the commanded flows.
 
