@@ -274,7 +274,7 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
         const flow = scene.current ?? '0'
         const sign = statementDirection(lesson, flow, units.rate)
         const direction = sign === 1 ? tr(' в сторону роста координаты', ' in the positive direction') : sign === -1 ? tr(' в сторону уменьшения координаты', ' in the negative direction') : ''
-        const quantity = sign === undefined ? tr(...statementWording(['Направленная скорость течения', 'The signed velocity of the current'], ['Проекция скорости течения на ось', 'The signed velocity of the current'])) : tr('Скорость течения', 'The speed of the current')
+        const quantity = sign === undefined ? tr('Проекция скорости течения на ось', 'The signed velocity of the current') : tr('Скорость течения', 'The speed of the current')
         const current = sign === 0 ? tr('Скорость течения равна нулю.', 'There is no current.')
           : line(localPhrase('{{0}}{{1}} — {{2}}', '{{0}}{{1}} is {{2}}', quantity, direction,
             amount(flow, units.rate, sign !== undefined, {

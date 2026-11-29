@@ -262,7 +262,7 @@ test('a river landmark keeps its illustration attached when edited and reopened'
   await dialog.getByRole('button', {name:'Открыть урок',exact:true}).click()
   await page.getByRole('button', {name:'Настроить сцену',exact:true}).click()
   await dialog.getByRole('button', {name:'Участники',exact:true}).click()
-  await dialog.getByText('Оформление и удаление', {exact:true}).click()
+  await dialog.getByText('Другие настройки', {exact:true}).click()
   await dialog.getByRole('combobox', {name:'Значок'}).selectOption({label:'Баржа'})
   await dialog.getByRole('button', {name:'Отметки',exact:true}).click()
   const mark = dialog.getByRole('group', {name:'А',exact:true})

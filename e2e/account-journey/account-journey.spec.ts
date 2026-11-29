@@ -288,7 +288,7 @@ test('shared exit removes only account-derived copies and personal exit keeps th
     const logout = origin + '/motion/api/logout'
     await page.route(logout, route => route.fulfill({ status: 503, json: { error: { code: 'offline' } } }), { times: 1 })
     await button('Выйти и удалить копии').click()
-    await expect(exit.getByRole('alert')).toContainText('Выход не подтверждён')
+    await expect(exit.getByRole('alert')).toContainText('Не удалось подтвердить выход')
     expect(await accountId(page, origin)).toBe(uid)
     await button('Выйти и удалить копии').click()
     await expect(exit).toBeHidden()
@@ -630,7 +630,7 @@ test.describe('English account access', () => {
 
     await signIn.click()
     await signInForm.getByRole('button', { name: 'Forgot password?' }).click()
-    const recover = access('Recover your account')
+    const recover = access('Reset your password')
     await recover.getByLabel('Email', { exact: true }).fill(email)
     await recover.getByRole('button', { name: 'Send link' }).click()
     await expect(access('Check your email').getByText(email, { exact: true })).toBeVisible()
