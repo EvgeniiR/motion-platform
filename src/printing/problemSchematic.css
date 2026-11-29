@@ -1,0 +1,170 @@
+.problem-schematic {
+  color: #161616;
+  margin: 0;
+}
+
+.problem-schematic > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: .25em auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.problem-schematic svg text {
+  fill: currentColor;
+  stroke: none;
+  text-anchor: middle;
+  font: 8px system-ui, sans-serif;
+}
+
+.problem-schematic .problem-schematic__ink {
+  fill: currentColor;
+}
+
+.problem-schematic .problem-schematic__water {
+  fill: #e7e7e7;
+  stroke-width: .8;
+}
+
+.problem-schematic > .problem-schematic__clock,
+.problem-schematic > .problem-schematic__ring {
+  width: 5.8em;
+}
+
+.problem-schematic > .problem-schematic__tank {
+  width: 8.6em;
+}
+
+.problem-schematic__marks {
+  display: flex;
+  margin: .25em 0 .4em;
+  text-align: center;
+}
+
+.problem-schematic__marks > div {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-rows: .8em auto auto;
+  grid-template-columns: 100%;
+  min-width: 0;
+  padding: 0 .15em;
+  align-content: start;
+  justify-items: center;
+  overflow-wrap: anywhere;
+}
+
+.problem-schematic__mark {
+  position: relative;
+  width: calc(100% + .3em);
+  border-top: 1px solid currentColor;
+  margin-top: .25em;
+}
+
+.problem-schematic__marks > div:first-child .problem-schematic__mark {
+  left: 25%;
+  width: calc(50% + .15em);
+}
+
+.problem-schematic__marks > div:last-child .problem-schematic__mark {
+  left: -25%;
+  width: calc(50% + .15em);
+}
+
+.problem-schematic__marks > div:only-child .problem-schematic__mark {
+  left: 0;
+  width: 50%;
+}
+
+.problem-schematic__mark::after {
+  position: absolute;
+  left: calc(50% - 2px);
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: white;
+  content: '';
+}
+
+.problem-schematic__marks > div:first-child:not(:only-child) .problem-schematic__mark::after {
+  left: 0;
+}
+
+.problem-schematic__marks > div:last-child:not(:only-child) .problem-schematic__mark::after {
+  left: auto;
+  right: 0;
+}
+
+.problem-schematic__mark-value {
+  font-weight: 600;
+}
+
+.problem-schematic__rows {
+  margin: .15em 0 0;
+}
+
+.problem-schematic__rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  gap: .6em;
+  align-items: baseline;
+  padding: .16em 0;
+  border-top: 1px solid #d4d4d4;
+  overflow-wrap: anywhere;
+}
+
+.problem-schematic__rows dt,
+.problem-schematic__rows dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.problem-schematic__rows dd {
+  max-width: 17em;
+  text-align: right;
+}
+
+.problem-schematic__arrow,
+.problem-schematic__vehicle {
+  width: 2.35em;
+  height: .9em;
+  margin-inline-end: .35em;
+  vertical-align: -.1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.problem-schematic__vehicle {
+  width: 3.5em;
+  height: 1.2em;
+  vertical-align: -.22em;
+}
+
+.problem-schematic__observations {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.problem-schematic__observations :is(td, th) {
+  padding: .18em .35em;
+  text-align: left;
+  border-bottom: 1px solid #b0b0b0;
+}
+
+.problem-schematic__observations :is(td, th):first-child {
+  padding-inline-start: 0;
+}
+
+.problem-schematic__observations :is(td, th):last-child {
+  padding-inline-end: 0;
+  text-align: right;
+}
