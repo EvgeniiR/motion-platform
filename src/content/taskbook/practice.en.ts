@@ -19,8 +19,8 @@ function catchUp(departure: string, first: string, second: string) {
   return `${departure} They followed the same straight road in the same direction. ${first} travelled at {firstSpeed}. ${second} left {delayMinutes} later and caught up {catchAfterMinutes} after setting off. {question}`
 }
 
-function delayedMeeting(departure: string, second: string) {
-  return `${departure} Their starting points are {distance} apart, and each travelled at a constant speed. ${second} left {delayMinutes} after the first and travelled at {secondSpeed}. They met {meetAfterMinutes} after the second departure. {question}`
+function delayedMeeting(departure: string, role: string) {
+  return `${departure} Their starting points are {distance} apart, and each travelled at a constant speed. ${role} 2 left {delayMinutes} after ${role} 1 and travelled at {secondSpeed}. They met {meetAfterMinutes} after the second departure. {question}`
 }
 
 const travelTimeGap = ' Each travelled at a constant speed. One travelled at a speed {speedDifference} higher than the other and took {timeDifferenceHours} less time. {question}'
@@ -41,14 +41,14 @@ function twoTrainPassages(first: string, second: string) {
   return `On a stretch of railway, ${first} is {firstObstruction} long and ${second} is {secondObstruction} long. The train maintains the same constant speed. It takes {firstSeconds} to pass the first section completely and {secondSeconds} to pass the second. For each section, the time is measured from when the front enters to when the rear clears the far end. {question}`
 }
 
-const trainSpeeds = 'The first train travels at {firstSpeed}, and the second travels at {secondSpeed}. The second train is {secondLength} long.'
+const trainSpeeds = 'Train 1 travels at {firstSpeed}, and Train 2 travels at {secondSpeed}. Train 2 is {secondLength} long.'
 
 function trainsMeeting(trains: string) {
   return `${trains} travel towards each other on parallel tracks. ${trainSpeeds} From the moment their fronts meet to the moment their last cars clear each other, {seconds} elapse. {question}`
 }
 
 function trainOvertake(trains: string) {
-  return `${trains} travel in the same direction on parallel tracks. ${trainSpeeds} From the moment the front of the first train catches the rear of the second to the moment the rear of the first clears the front of the second, {seconds} elapse. {question}`
+  return `${trains} travel in the same direction on parallel tracks. ${trainSpeeds} From the moment the front of Train 1 reaches the rear of Train 2 until the rear of Train 1 clears the front of Train 2, {seconds} elapse. {question}`
 }
 
 function riverLegTimes(boat: string) {
@@ -87,7 +87,7 @@ const threeSoloTimes = ' Working alone, they would take {soloHours0}, {soloHours
 const workComparisonFacts = ' {setup} {fact-togetherHours} {fact-timeDifferenceHours} {question}'
 
 function staggeredWork(items: string) {
-  return `The first worker starts on a batch of ${items} totalling {target}, at a rate of {firstRate}. After {delayHours}, a second worker joins in at a rate of {secondRate}. From then on they work in parallel without interfering with each other. {question}`
+  return `Worker 1 starts on a batch of ${items} totalling {target}, at a rate of {firstRate}. After {delayHours}, Worker 2 joins in at a rate of {secondRate}. From then on they work in parallel without interfering with each other. {question}`
 }
 
 function compareOrders(first: string, second: string, job: string) {
@@ -149,15 +149,15 @@ export const practiceEnglish: Readonly<Record<string, PracticeTranslation>> = {
   },
   'ege-road-delayed-catch-02': {
     title: 'Couriers on the highway',
-    statementTemplate: catchUp('Two couriers set out from the sorting centre.', 'The first courier', 'The second courier'),
+    statementTemplate: catchUp('Two couriers set out from the sorting centre.', 'Courier 1', 'Courier 2'),
   },
   'ege-road-delayed-catch-03': {
     title: 'Buses on the road',
-    statementTemplate: catchUp('Two buses set out from the depot.', 'The first bus', 'The second bus'),
+    statementTemplate: catchUp('Two buses set out from the depot.', 'Bus 1', 'Bus 2'),
   },
   'ege-road-delayed-catch-04': {
     title: 'Patrols on the road',
-    statementTemplate: catchUp('Two patrols set out from a checkpoint.', 'The first patrol', 'The second patrol'),
+    statementTemplate: catchUp('Two patrols set out from a checkpoint.', 'Patrol 1', 'Patrol 2'),
   },
   'ege-road-delayed-catch-05': {
     title: 'Cyclists on the forest track',
@@ -165,23 +165,23 @@ export const practiceEnglish: Readonly<Record<string, PracticeTranslation>> = {
   },
   'ege-road-opposite-delay-01': {
     title: 'The bike rental station',
-    statementTemplate: 'Two tourists cycle towards each other from opposite entrances to a bike route. Their starting points are {distance} apart, and each travels at a constant speed. The second leaves {delayMinutes} after the first and cycles at {secondSpeed}. The first cycles at {firstSpeed}. {question}',
+    statementTemplate: 'Two tourists cycle towards each other from opposite entrances to a bike route. Their starting points are {distance} apart, and each travels at a constant speed. Tourist 2 leaves {delayMinutes} after Tourist 1 and cycles at {secondSpeed}. Tourist 1 cycles at {firstSpeed}. {question}',
   },
   'ege-road-opposite-delay-02': {
     title: 'Comparing equipment',
-    statementTemplate: delayedMeeting('Two technicians set off towards each other from opposite ends of a straight road.', 'The second technician'),
+    statementTemplate: delayedMeeting('Two technicians set off towards each other from opposite ends of a straight road.', 'Technician'),
   },
   'ege-road-opposite-delay-03': {
     title: 'Meeting on the cycle path',
-    statementTemplate: delayedMeeting('Two groups of cyclists set off towards each other from opposite ends of a cycle path.', 'The second group'),
+    statementTemplate: delayedMeeting('Two groups of cyclists set off towards each other from opposite ends of a cycle path.', 'Cycling group'),
   },
   'ege-road-opposite-delay-04': {
     title: 'Departures from two depots',
-    statementTemplate: delayedMeeting('Two buses set off towards each other from two depots on the same straight road.', 'The second bus'),
+    statementTemplate: delayedMeeting('Two buses set off towards each other from two depots on the same straight road.', 'Bus'),
   },
   'ege-road-opposite-delay-05': {
     title: 'Between two bases',
-    statementTemplate: delayedMeeting('Two snowmobiles set off towards each other from two bases.', 'The second snowmobile'),
+    statementTemplate: delayedMeeting('Two snowmobiles set off towards each other from two bases.', 'Snowmobile'),
   },
   'ege-road-time-gap-01': {
     title: 'The team standings',
@@ -596,22 +596,22 @@ export const practiceLabelsEnglish: Readonly<Record<string, string>> = {
   'Внедорожник': 'Off-road vehicle',
   'Ремонтный фургон': 'Maintenance van',
   'Электросамокат': 'Electric scooter rider',
-  'Первый курьер': 'First courier',
-  'Второй курьер': 'Second courier',
-  'Первый автобус': 'First bus',
-  'Второй автобус': 'Second bus',
-  'Первый патруль': 'First patrol',
-  'Второй патруль': 'Second patrol',
+  'Первый курьер': 'Courier 1',
+  'Второй курьер': 'Courier 2',
+  'Первый автобус': 'Bus 1',
+  'Второй автобус': 'Bus 2',
+  'Первый патруль': 'Patrol 1',
+  'Второй патруль': 'Patrol 2',
   'Головной велосипедист': 'Lead cyclist',
   'Замыкающий велосипедист': 'Rear cyclist',
-  'Первый турист': 'First tourist',
-  'Второй турист': 'Second tourist',
-  'Первый техник': 'First technician',
-  'Второй техник': 'Second technician',
-  'Первая велогруппа': 'First group of cyclists',
-  'Вторая велогруппа': 'Second group of cyclists',
-  'Первый снегоход': 'First snowmobile',
-  'Второй снегоход': 'Second snowmobile',
+  'Первый турист': 'Tourist 1',
+  'Второй турист': 'Tourist 2',
+  'Первый техник': 'Technician 1',
+  'Второй техник': 'Technician 2',
+  'Первая велогруппа': 'Cycling group 1',
+  'Вторая велогруппа': 'Cycling group 2',
+  'Первый снегоход': 'Snowmobile 1',
+  'Второй снегоход': 'Snowmobile 2',
   'Медленный велосипедист': 'Slower cyclist',
   'Быстрый велосипедист': 'Faster cyclist',
   'Медленный внедорожник': 'Slower off-road vehicle',
@@ -637,22 +637,22 @@ export const practiceLabelsEnglish: Readonly<Record<string, string>> = {
   'Снегоукладчик фактически': 'Snow groomer (actual)',
   'Велогонщик по расписанию': 'Racing cyclist (scheduled)',
   'Велогонщик фактически': 'Racing cyclist (actual)',
-  'Первый автомобиль': 'First car',
-  'Второй автомобиль': 'Second car',
-  'Первый фургон': 'First van',
-  'Второй фургон': 'Second van',
-  'Первый велосипедист': 'First cyclist',
-  'Второй велосипедист': 'Second cyclist',
-  'Первый гонщик': 'First racer',
-  'Второй гонщик': 'Second racer',
-  'Первый бегун': 'First runner',
-  'Второй бегун': 'Second runner',
-  'Первый конькобежец': 'First speed skater',
-  'Второй конькобежец': 'Second speed skater',
-  'Первый участник': 'First participant',
-  'Второй участник': 'Second participant',
-  'Первый роллер': 'First inline skater',
-  'Второй роллер': 'Second inline skater',
+  'Первый автомобиль': 'Car 1',
+  'Второй автомобиль': 'Car 2',
+  'Первый фургон': 'Van 1',
+  'Второй фургон': 'Van 2',
+  'Первый велосипедист': 'Cyclist 1',
+  'Второй велосипедист': 'Cyclist 2',
+  'Первый гонщик': 'Racer 1',
+  'Второй гонщик': 'Racer 2',
+  'Первый бегун': 'Runner 1',
+  'Второй бегун': 'Runner 2',
+  'Первый конькобежец': 'Speed skater 1',
+  'Второй конькобежец': 'Speed skater 2',
+  'Первый участник': 'Participant 1',
+  'Второй участник': 'Participant 2',
+  'Первый роллер': 'Inline skater 1',
+  'Второй роллер': 'Inline skater 2',
 }
 
 export const familyEnglish: Readonly<Record<string, string>> = {

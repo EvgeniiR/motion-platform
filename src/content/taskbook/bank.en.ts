@@ -183,11 +183,11 @@ export const fipiEnglish: Readonly<Record<string, {title: string; statementTempl
   },
   'fipi-mr2026-profile-10.1': {
     title: 'Two workers and two identical orders',
-    statementTemplate: 'Two workers each complete an order of {amount} on their own. The first worker’s rate is higher by {difference}, so the first worker finishes {gap} before the second. {question}',
+    statementTemplate: 'Two workers each complete an order of {amount} on their own. Worker 1 works at a rate {difference} higher than Worker 2’s and finishes {gap} earlier. {question}',
   },
   'fipi-mr2026-profile-10.2': {
     title: 'Same arrival time at different speeds',
-    statementTemplate: 'Two cars leave A together and reach B at the same time. The first car keeps a constant speed above {lower}. For the first {fraction} of the total distance, the second car goes {difference} slower than the first. It then travels at {lastSpeed}. {question}',
+    statementTemplate: 'Two cars leave A together and reach B at the same time. Car 1 keeps a constant speed above {lower}. For the first {fraction} of the total distance, Car 2 goes {difference} slower than Car 1. It then travels at {lastSpeed}. {question}',
   },
   'fipi-mr2026-profile-10.3': {
     title: 'A cyclist’s return trip with a stop',
@@ -195,11 +195,11 @@ export const fipiEnglish: Readonly<Record<string, {title: string; statementTempl
   },
   'fipi-mr2026-profile-10.4': {
     title: 'Two filling trials with one tank',
-    statementTemplate: 'An empty tank has a capacity of {amount}. In each trial, a different pipe fills the tank on its own. The first pipe’s flow rate is lower by {difference}, so it takes {gap} longer to fill the tank. The scene shows the trial with the first pipe. {question}',
+    statementTemplate: 'An empty tank has a capacity of {amount}. In each trial, a different pipe fills the tank on its own. Pipe 1’s flow rate is {difference} lower than Pipe 2’s, so Pipe 1 takes {gap} longer to fill the tank. The scene shows the trial with Pipe 1. {question}',
   },
   'fipi-mr2026-profile-10.5': {
     title: 'Speed of the cyclist who wins',
-    statementTemplate: 'Two cyclists start at the same time and ride the same {distance} course. The first cyclist rides {speedDifference} faster than the second. Their finish times are {timeDifferenceHours} apart. {question}',
+    statementTemplate: 'Two cyclists start at the same time and ride the same {distance} course. Cyclist 1 rides {speedDifference} faster than Cyclist 2. Their finish times are {timeDifferenceHours} apart. {question}',
   },
   'fipi-mr2026-profile-10.6': {
     title: 'The ship returns to its dock',

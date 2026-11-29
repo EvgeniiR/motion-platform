@@ -52,17 +52,17 @@ export const additionalEnglish: Readonly<Record<string, { title: string; family:
   "practice-encounter-ridge": {
     title: "Meeting on a mountain trail",
     family: "Meeting after a turnaround",
-    statementTemplate: "Two walkers set off together from camp towards a mountain pass. The trail to the pass is {span} long. The first walks at {firstSpeed} and the second at {secondSpeed}. At the pass the second immediately turns back at the same speed. Coordinates along the trail are measured from camp. {question}",
+    statementTemplate: "Two walkers set off together from camp towards a mountain pass. The trail to the pass is {span} long. Walker 1 walks at {firstSpeed} and Walker 2 at {secondSpeed}. At the pass Walker 2 immediately turns back at the same speed. Coordinates along the trail are measured from camp. {question}",
   },
   "practice-encounter-lighthouse": {
     title: "Along the shore to the lighthouse",
     family: "Meeting after a turnaround",
-    statementTemplate: "Two walkers start together from a pier towards a lighthouse {span} away. Their constant speeds are {firstSpeed} and {secondSpeed}, respectively. At the lighthouse the second immediately turns back towards the first. The pier is the origin. {question}",
+    statementTemplate: "Two walkers start together from a pier towards a lighthouse {span} away. Their constant speeds are {firstSpeed} and {secondSpeed}, respectively. At the lighthouse Walker 2 immediately turns back towards Walker 1. The pier is the origin. {question}",
   },
   "practice-encounter-lookout-stop": {
     title: "A stop at the lookout",
     family: "Meeting after a stop",
-    statementTemplate: "Two walkers set off together from the station for a lookout {span} away. The first walks at {firstSpeed} and the second at {secondSpeed}. The second stops at the lookout for {pause} and then returns along the same path at the same speed. Distance is measured from the station. {question}",
+    statementTemplate: "Two walkers set off together from the station for a lookout {span} away. Walker 1 walks at {firstSpeed} and Walker 2 at {secondSpeed}. Walker 2 stops at the lookout for {pause} and then returns along the same path at the same speed. Distance is measured from the station. {question}",
   },
   "practice-encounter-returning-courier": {
     title: "A courier returns to the warehouse",
@@ -72,17 +72,17 @@ export const additionalEnglish: Readonly<Record<string, { title: string; family:
   "practice-encounter-three-riders": {
     title: "Two passes on a forest highway",
     family: "Two successive passes",
-    statementTemplate: "Three cyclists leave the same sign and ride along a highway in the same direction at constant speeds. The first rides at {firstSpeed}. The second sets off {secondDelay} later at {secondSpeed}. The third starts {thirdDelay} after the second. The third passes the second cyclist and then, {interval} later, the first. {question}",
+    statementTemplate: "Three cyclists leave the same sign and ride along a highway in the same direction at constant speeds. Cyclist 1 rides at {firstSpeed}. Cyclist 2 sets off {secondDelay} later at {secondSpeed}. Cyclist 3 starts {thirdDelay} after Cyclist 2. Cyclist 3 passes Cyclist 2 and then, {interval} later, Cyclist 1. {question}",
   },
   "practice-route-river-first": {
-    title: "Ships at Beacon Pier: the first ship’s speed",
+    title: "Ships at Beacon Pier: speed of Ship 1",
     family: "Same arrival after a later departure",
-    statementTemplate: "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream between them and docked at the same time. The second left Pines {delay} later. Its speed relative to shore was {difference} greater than the first ship’s. The current speed was {current}. {question}",
+    statementTemplate: "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream between them and docked at the same time. Ship 2 left Pines {delay} later. Its speed relative to shore was {difference} greater than Ship 1’s. The current speed was {current}. {question}",
   },
   "practice-route-river-second": {
-    title: "Ships at Beacon Pier: the second ship’s speed",
+    title: "Ships at Beacon Pier: speed of Ship 2",
     family: "Same arrival after a later departure",
-    statementTemplate: "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream between them and docked at the same time. The second left Pines {delay} later. Its speed relative to shore was {difference} greater than the first ship’s. The current speed was {current}. {question}",
+    statementTemplate: "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream between them and docked at the same time. Ship 2 left Pines {delay} later. Its speed relative to shore was {difference} greater than Ship 1’s. The current speed was {current}. {question}",
   },
   "practice-route-barge-return": {
     title: "Two barge trips with an island stop",
@@ -137,7 +137,7 @@ export const additionalEnglish: Readonly<Record<string, { title: string; family:
   "practice-flow-matching-cisterns": {
     title: "Two identical cisterns",
     family: "Comparing flow rates in separate trials",
-    statementTemplate: "Two identical empty cisterns each hold {firstVolume}. A separate pipe fills each cistern. The second pipe has a flow rate {rateGap} higher than the first and finishes {timeGap} earlier. {question}",
+    statementTemplate: "Two identical empty cisterns each hold {firstVolume}. A separate pipe fills each cistern. Pipe 2 has a flow rate {rateGap} higher than Pipe 1’s and finishes {timeGap} earlier. {question}",
   },
   "practice-flow-greenhouse-lines": {
     title: "Testing irrigation lines",
@@ -147,12 +147,12 @@ export const additionalEnglish: Readonly<Record<string, { title: string; family:
   "practice-flow-wash-station": {
     title: "Measuring tanks at the wash station",
     family: "Comparing flow rates in separate trials",
-    statementTemplate: "A wash station compares two pipes with constant flow rates. The first fills an empty tank of {firstVolume} and the second its own tank of {secondVolume}. The second pipe’s flow rate is {rateGap} higher and its filling time {timeGap} shorter. {question}",
+    statementTemplate: "A wash station compares two pipes with constant flow rates. Pipe 1 fills an empty tank of {firstVolume} and Pipe 2 its own tank of {secondVolume}. Pipe 2’s flow rate is {rateGap} higher and its filling time {timeGap} shorter. {question}",
   },
   "practice-flow-reservoir-inspection": {
     title: "Measurements at the pumping station",
     family: "Comparing flow rates in separate trials",
-    statementTemplate: "The first pipe filled a measuring tank of {firstVolume}. The second was tested separately with a tank of {secondVolume}. The first pipe’s flow rate is {rateGap} lower than the second’s. The first trial took {timeGap} longer. {question}",
+    statementTemplate: "Pipe 1 filled a measuring tank of {firstVolume}. Pipe 2 was tested separately with a tank of {secondVolume}. Pipe 1’s flow rate is {rateGap} lower than Pipe 2’s. The first trial took {timeGap} longer. {question}",
   },
   "practice-flow-orchard-pumps": {
     title: "Water for the nursery",
@@ -167,7 +167,7 @@ export const additionalEnglish: Readonly<Record<string, { title: string; family:
   "practice-flow-paired-pump-tests": {
     title: "Testing pumps in pairs",
     family: "Pipes working together",
-    statementTemplate: "Each test adds {volume} to an empty reservoir. The first and second pipes together take {timeAB}, the first and third take {timeAC}, and the second and third take {timeBC}. Each open pipe supplies water at its usual constant rate. All three are now opened together. {question}",
+    statementTemplate: "Each test adds {volume} to an empty reservoir. Pipes 1 and 2 together take {timeAB}, Pipes 1 and 3 take {timeAC}, and Pipes 2 and 3 take {timeBC}. Each open pipe supplies water at its usual constant rate. All three are now opened together. {question}",
   },
   "practice-flow-aquarium-tests": {
     title: "Three supply lines for an aquarium",
