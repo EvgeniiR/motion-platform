@@ -29,7 +29,7 @@ function Athlete({ moving }: { moving: boolean }) {
 /** Position stays on its lane. An upright profile shows the runner or cycle in
  * the map's horizontal direction; the curved arrow follows the full tangent. */
 export function RingRacer({glyph, vessel, artwork, degrees, direction}: {glyph: Glyph; artwork?: ActorArtwork; vessel?: VesselStyle; degrees: number; direction: number}) {
-  if (glyph === 'car') return <g data-figure={artwork ?? 'car'} transform={`scale(${direction < 0 ? -1 : 1} 1)`} strokeLinecap="round" strokeLinejoin="round">
+  if (glyph === 'car') return <g data-figure="car" data-artwork={artwork} transform={`scale(${direction < 0 ? -1 : 1} 1)`} strokeLinecap="round" strokeLinejoin="round">
     <path d="M-9-6.5h5m8 0h5m-18 13h5m8 0h5" stroke="#172b32" strokeWidth="3.6"/>
     <path d="M-14-4q0-2 3-2.5l14-.4q7 0 11 3.6v6.6Q10 7 3 7l-14-.5q-3-.5-3-2.5Z" fill="currentColor" stroke="#fff9e9" strokeWidth="1.4"/>
     <path d="m1-5 4 1.3.6 7.4L1 5l.8-4.8ZM-7-4l2-1v10l-2-1Z" fill="#cfe6ea" stroke="#1d3c44" strokeWidth=".9"/>
