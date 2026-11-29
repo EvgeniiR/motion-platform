@@ -60,6 +60,14 @@ describe('an independently constructed graph of a stated road encounter', () => 
     expect(evidenceFor(source)).toBeUndefined()
   })
 
+  it('checks the direction of the inferred speed before comparing its magnitude', () => {
+    const source = lesson('ege-road-opposite-delay-02')
+    const response = solve(source)
+    const stage = source.scene.actors[0].stages[0]
+    stage.rate = {op:'sub', left:'0', right:stage.rate}
+    expect(encounterParameterEvidence(project(source),response)).toBeUndefined()
+  })
+
   it('requires a shared clock, shared location and elapsed-time premise', () => {
     const source = lesson('fipi-mr2026-basic-20.4')
     const response = solve(source)

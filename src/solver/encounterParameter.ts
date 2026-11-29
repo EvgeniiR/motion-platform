@@ -118,6 +118,9 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
     const run = end.sub(legs[index].start)
     const rise = ordinate.sub(legs[index].initial)
     slopes[index] = rise.div(run)
+    // The requested speed can enter the signed command with either sign.
+    // The independently derived displacement must agree with that direction.
+    if (slopes[index].mul(legs[index].rate.terms.get(target.id)!).cmp(0) < 0) return
     value = slopes[index].abs().mul(period)
     rawUnit = units.rate
     steps.push({
