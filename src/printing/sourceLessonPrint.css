@@ -5,25 +5,14 @@
 .source-lesson-print {
   position: fixed;
   inset: 0 auto auto -12000px;
-  width: 180mm;
+  width: 186mm;
   visibility: hidden;
   pointer-events: none;
-  color-scheme: light;
-  color: #1b211e;
-  background: white;
-  font: 12pt/1.45 Georgia, 'Times New Roman', serif;
-  overflow-wrap: anywhere;
-  --teal: #124839;
-  --line: #7c8b84;
-  --paper: white;
-  --muted: #31443c;
-  --chart-grid: #acb9b2;
-  --chart-axis: #576c62;
-  --display-label-scale: 1;
+  font: 11pt/1.42 Georgia, 'Times New Roman', serif;
 }
 .source-lesson-print h1 {
-  margin: 0 0 6mm;
-  font: 700 19pt/1.2 Arial, sans-serif;
+  margin: 0 0 4mm;
+  font: 700 18pt/1.2 Arial, sans-serif;
   break-after: avoid-page;
 }
 .source-lesson-print__paragraph {
@@ -32,22 +21,17 @@
   orphans: 3;
   widows: 3;
 }
-.source-lesson-print .gm-figure-with-lead { break-inside: avoid-page; }
-.source-lesson-print .gm-given {
-  margin: 6mm 0 0;
-  padding: 3mm;
-  border-radius: 0;
-  font: 10pt/1.35 Arial, sans-serif;
-  break-inside: avoid-page;
-}
-.source-lesson-print .gm-given figcaption { font: inherit; break-after: avoid-page; }
-.source-lesson-print .gm-plot { break-inside: avoid; }
-.source-lesson-print .gm-vertices { margin: 2mm 0 0; }
+.source-lesson-print .paper-graph-with-lead,
+.source-lesson-print figure { break-inside: avoid-page; }
+.source-lesson-print .paper-graph-plot { break-inside: avoid-page; }
+.source-lesson-print figcaption { break-after: avoid-page; }
+.source-lesson-print tr { break-inside: avoid-page; }
 
-@page motionSourceLesson { size: A4 portrait; margin: 15mm; }
+@page motionSourceLesson { size: A4 portrait; margin: 12mm; }
 @media print {
   html:has(body > .source-lesson-print), body:has(> .source-lesson-print) {
     margin: 0 !important;
+    padding: 0 !important;
     min-width: 0 !important;
     min-height: 0 !important;
     width: auto !important;

@@ -5,7 +5,6 @@ import { declaredGraphSegments } from '../domain/graphMotion'
 import { displayQuantityUnit } from '../domain/units'
 import { q } from '../domain/rational'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
-import { exact } from '../timeline/labels'
 import { graphAxes, GraphGrid, usePlotSize, type Axes } from './GraphPaper'
 import './graphAuthoring.css'
 
@@ -24,12 +23,12 @@ function addVertexTicks(ticks:ReturnType<typeof q>[], values:string[], position:
   return result.sort((a,b) => a.cmp(b))
 }
 
-function GivenMotionFigure({lesson,actor,quantity,cursor,paper}:{
-  lesson:Lesson; actor:Actor; quantity:GraphQuantity; cursor?:Cursor; paper:boolean
+function GivenMotionFigure({lesson,actor,quantity,cursor}:{
+  lesson:Lesson; actor:Actor; quantity:GraphQuantity; cursor?:Cursor
 }) {
   const {wrapper,width,height} = usePlotSize(!!cursor)
   const displayScale = useDisplayLabelScale()
-  const labelScale = paper ? 1 : displayScale * (cursor ? 1.2 : 1)
+  const labelScale = displayScale * (cursor ? 1.2 : 1)
   const id = useId()
   const segments = declaredGraphSegments(lesson,actor.id,quantity)
   const endpoints = segments.flatMap(({minutes,graph}) => [{minutes,value:graph.from},{minutes:graph.endMinutes,value:graph.to}])
@@ -50,18 +49,10 @@ function GivenMotionFigure({lesson,actor,quantity,cursor,paper}:{
       {vertices.map(v => <circle key={v.minutes} cx={axis.x(q(v.minutes))} cy={axis.y(q(v.value))} r={4*labelScale} fill="var(--teal)">
         <title>{v.minutes} {tr('мин ·', 'min ·')} {v.value} {displayQuantityUnit(unit, q(v.value))}</title></circle>)}
     </svg>{cursor?.(axis,segments.map(({minutes,graph}) => ({start:minutes,end:graph.endMinutes})),actor.name + ' · ' + (quantity === 'position' ? tr('Координата', 'Position') : tr('Путь', 'Distance traveled')))}</div>
-    {paper && <p className="gm-vertices">{tr('Вершины', 'Vertices')} {vertices.map(({minutes,value}) =>
-      tr('({{0}} мин, {{1}} {{2}})', '({{0}} min, {{1}} {{2}})', exact(q(minutes)), exact(q(value)), displayQuantityUnit(unit, q(value)))).join(', ')}.</p>}
   </figure>
 }
 
-export function GivenMotionFigures({lesson,cursor,paper = false,withFirstFigure}:{
-  lesson:Lesson; cursor?:Cursor; paper?:boolean; withFirstFigure?:ReactNode
-}) {
-  const figures = lesson.scene.actors.flatMap(actor => [...new Set(actor.stages.flatMap(s => s.graph ? [s.graph.quantity] : []))]
-    .map(quantity => <GivenMotionFigure key={JSON.stringify([actor.id,quantity])} {...{actor,lesson,quantity,cursor,paper}}/>))
-  const [first, ...rest] = figures
-  return withFirstFigure && first ? <>
-    <div className="gm-figure-with-lead">{withFirstFigure}{first}</div>{rest}
-  </> : <>{withFirstFigure}{figures}</>
+export function GivenMotionFigures({lesson,cursor}:{lesson:Lesson; cursor?:Cursor}) {
+  return lesson.scene.actors.flatMap(actor => [...new Set(actor.stages.flatMap(s => s.graph ? [s.graph.quantity] : []))]
+    .map(quantity => <GivenMotionFigure key={JSON.stringify([actor.id,quantity])} {...{lesson,actor,quantity,cursor}}/>))
 }

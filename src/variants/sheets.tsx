@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Lesson } from '../domain/model'
 import { displayLesson } from '../content/builtinLocale'
-import { CardFigures } from './sheetsFigures'
+import { PrintProblemFigures } from '../printing/PrintProblemFigures'
 import { paginateVariants } from './sheetsLayout'
 import './sheets.css'
 
@@ -32,13 +32,16 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
   entry:SheetEntry; number:number; drawing:boolean; nameLine?:boolean
 }) {
   const lesson = displayLesson(entry.lesson)
-  return <article className="variant-card" data-variant={number}>
-    <header><p className="variant-card-title">{cardTitle(lesson.title)}</p><h3>{tr('Вариант', 'Variant')} {number}</h3>
+  return <article className="variant-card paper-problem" data-variant={number}>
+    <header>
+      <h3>{tr('Вариант', 'Variant')} {number}</h3>
       {nameLine && <p className="variant-name">{tr('Фамилия, имя', 'Name')} <span/></p>}
+      <p className="variant-card-title">{cardTitle(lesson.title)}</p>
     </header>
     <p className="variant-statement">{entry.statement.split(/(?<![\p{L}\p{N}])([\p{L}°%]{1,12}\/[\p{L}]{1,8})(?!\p{L})/u)
       .map((part,index) => index % 2 ? <span className="variant-unit" key={index}>{part}</span> : part)}</p>
-    <CardFigures lesson={lesson} statement={entry.statement} drawing={drawing}/>
+    <PrintProblemFigures lesson={lesson} statement={entry.statement} drawing={drawing}/>
+    <p className="paper-answer-line">{tr('Ответ', 'Answer')} <span/></p>
   </article>
 }
 
