@@ -16,6 +16,20 @@ export function workRunLabel(lesson: Lesson, run: WorkRun): string {
     ? tr('Первый участник', 'First participant') : tr('Второй участник', 'Second participant'))
 }
 
+/** Numbered pipe labels are roles. Named pipes keep their original spelling in quotation marks. */
+function pipeLabel(name: string, start = false): string {
+  if (name === tr('Первая труба', 'Pipe 1')) return start ? tr('Первая труба', 'The first pipe') : tr('первая труба', 'the first pipe')
+  if (name === tr('Вторая труба', 'Pipe 2')) return start ? tr('Вторая труба', 'The second pipe') : tr('вторая труба', 'the second pipe')
+  return tr(start ? 'Труба «{{0}}»' : 'труба «{{0}}»', start ? 'The “{{0}}” pipe' : 'the “{{0}}” pipe', name)
+}
+
+function waterContainer(lesson: Lesson): string {
+  const first = workRunLabel(lesson,'first')
+  const second = workRunLabel(lesson,'second')
+  return first === tr('Первая труба','Pipe 1') && second === tr('Вторая труба','Pipe 2')
+    ? tr('резервуар','reservoir') : tr('бассейн','pool')
+}
+
 function actorMode(lesson: Lesson, run: WorkRun) {
   const pool = lesson.scene.environment === 'tank'
   if (run === 'together') return pool
@@ -59,6 +73,21 @@ export function comparisonSetupText(lesson: Lesson): string {
   const pool = scene.environment === 'tank'
   const first = workRunLabel(lesson, 'first'), second = workRunLabel(lesson, 'second')
   const previous = usesPreviousStatementWording()
+  if (!previous && pool) {
+    const vessel = waterContainer(lesson)
+    const full = q(start).cmp(0) === 0
+    const setup = full
+      ? tr('Пустой {{0}} вмещает {{1}} воды. Его наполняют две трубы, каждая с постоянным расходом.', 'An empty {{0}} holds {{1}} of water. Two pipes fill it, each at a constant flow rate.',vessel, amount(scene.extent,scene.unit))
+      : tr('Две трубы с постоянным расходом наполняют {{0}} вместимостью {{1}}. Каждый раз вначале в нём {{2}} воды.', 'Two pipes fill a {{0}} with a capacity of {{1}}, each at a constant flow rate. It starts with {{2}} of water each time.',vessel, amount(scene.extent,scene.unit),amount(start,scene.unit))
+    return setup
+  }
+  if (!previous && !pool && displayUnit(scene.unit,'en') === 'item') {
+    const initial = q(start).cmp(0) === 0 ? '' : ' ' + sentence(tr('К началу работы уже готово {{0}}',
+      '{{0}} are already finished when timing begins',amount(start,scene.unit)))
+    return sentence(tr('{{0}} и {{1}} изготавливают одинаковые изделия, каждый с постоянной производительностью. Размер партии — {{2}}',
+      '{{0}} and {{1}} make identical items, each at a constant rate. A batch contains {{2}}',
+      first,second,amount(scene.extent,scene.unit))) + initial
+  }
   const context = pool
     ? tr(...statementWording(
       ['Две трубы «{{0}}» и «{{1}}» наполняют один бассейн с постоянными расходами.', 'Two pipes, “{{0}}” and “{{1}}”, fill the same pool at constant rates.'],
@@ -94,8 +123,8 @@ function targetAction(lesson: Lesson): string {
   const {question, scene} = lesson
   if (question.kind !== 'stockTarget' || typeof question.target !== 'string' || typeof scene.extent !== 'string') return ''
   const full = targetsFullAmount(lesson)
-  if (scene.environment === 'tank') return full ? tr('наполнить бассейн', 'fill the pool')
-    : tr('довести объём воды в бассейне до {{0}}', 'bring the volume of water in the pool to {{0}}', amount(question.target, scene.unit))
+  if (scene.environment === 'tank') return full ? tr('наполнить {{0}}', 'fill the {{0}}', waterContainer(lesson))
+    : tr('довести объём воды до {{0}}', 'bring the volume of water to {{0}}', amount(question.target, scene.unit))
   return full ? tr('закончить работу', 'finish the job')
     : tr('довести объём выполненной работы до {{0}}', 'bring the amount of completed work to {{0}}', amount(question.target, scene.unit))
 }
@@ -106,6 +135,10 @@ export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): st
     if (usesPreviousStatementWording()) {
       return tr('Когда {{0}}, до цели проходит {{1}}.', 'When {{0}}, it takes {{1}} to reach the target.',
         actorMode(lesson, fact.run), duration)
+    }
+    if (lesson.scene.environment === 'tank' && targetsFullAmount(lesson)) {
+      if (fact.run === 'together') return tr('Когда открыты обе трубы, {{1}} наполняется за {{0}}.', 'With both pipes open, the {{1}} fills in {{0}}.', duration,waterContainer(lesson))
+      return tr('{{0}} наполняет {{2}} за {{1}}.', '{{0}} fills the {{2}} in {{1}}.', pipeLabel(workRunLabel(lesson,fact.run),true),duration,waterContainer(lesson))
     }
     if (lesson.scene.environment === 'work' && targetsFullAmount(lesson)) {
       const remaining = typeof lesson.scene.initialStock === 'string' && q(lesson.scene.initialStock).cmp(0) !== 0
@@ -128,10 +161,10 @@ export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): st
       longer, duration, shorter)
   }
   return lesson.scene.environment === 'tank'
-    ? tr('Если открыть только «{{0}}», потребуется на {{1}} больше времени, чем с трубой «{{2}}».',
-      'With only “{{0}}” open, it takes {{1}} longer than with only “{{2}}” open.', longer, duration, shorter)
+    ? tr('{{0}} наполняет тот же объём на {{1}} дольше, чем {{2}}.',
+      '{{0}} takes {{1}} longer to supply the same volume as {{2}}.', pipeLabel(longer,true), duration, pipeLabel(shorter))
     : tr('{{0}} выполняет ту же работу на {{1}} дольше, чем {{2}}.',
-      '{{0}} takes {{1}} longer to do the same work than {{2}}.',
+      '{{0}} takes {{1}} longer than {{2}} to do the same work.',
       comparisonSubject(lesson, fact.longer, true), duration, comparisonSubject(lesson, fact.longer === 'first' ? 'second' : 'first'))
 }
 
@@ -142,6 +175,11 @@ export function comparisonQuestionText(lesson: Lesson): string {
   if (usesPreviousStatementWording()) {
     return tr('За сколько {{0}} будет достигнута цель, если {{1}}?', 'How many {{0}} will it take to reach the target if {{1}}?',
       unit, actorMode(lesson, comparison.questionRun))
+  }
+  if (lesson.scene.environment === 'tank' && targetsFullAmount(lesson)) {
+    return comparison.questionRun === 'together'
+      ? tr('За сколько {{0}} обе трубы вместе наполнят {{1}}?', 'How many {{0}} will both pipes take to fill the {{1}} together?',unit,waterContainer(lesson))
+      : tr('За сколько {{0}} наполнится {{2}}, если открыта только {{1}}?', 'How many {{0}} will {{1}} take to fill the {{2}} on its own?',unit, pipeLabel(workRunLabel(lesson,comparison.questionRun)),waterContainer(lesson))
   }
   if (lesson.scene.environment === 'work' && targetsFullAmount(lesson)) {
     if (comparison.questionRun === 'together') return tr('За сколько {{0}} они вместе закончат работу?', 'How many {{0}} will they need to finish the job together?', unit)

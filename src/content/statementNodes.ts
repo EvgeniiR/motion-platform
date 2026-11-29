@@ -1,3 +1,4 @@
+import { soloOrderRelationText } from './soloOrderStory'
 import { statementWording, usesPreviousStatementWording } from './statementWording'
 import { appLocale, tr } from '../i18n/messages'
 import { statementSubjectName } from './statementNames'
@@ -444,6 +445,10 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: 
       const parameter = (id: string) => lesson.parameters.find((entry) => entry.id === id)
       const dependencies = [...parameterIds(relation.left), ...parameterIds(relation.right)].map(parameter)
       if (dependencies.some((entry) => !entry)) return missing()
+      if (!usesPreviousStatementWording()) {
+        const narrative = soloOrderRelationText(lesson, relation, (value, unit) => resolveStatementQuantity(lesson,value,unit).text)
+        if (narrative) return {text:narrative, status:dependencies.every(entry => entry?.given) ? 'resolved' : 'unknown'}
+      }
       const formula = (value: Scalar) => expression(normalizeScalar(value, lesson.parameters, relation.unit), parameter)
       const unit = displayUnit(relation.unit)
       const units = unit && (usesPreviousStatementWording() || unit !== '1') ? tr(...statementWording([' (единицы «{{0}}»)', ' (in {{0}})'], [' (в {{0}})', ' (in {{0}})']), unit) : ''

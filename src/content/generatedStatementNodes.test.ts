@@ -166,9 +166,9 @@ describe('editing an automatic statement', () => {
   it('keeps the authored units when a quantity uses a different unit than the scene', () => {
     const task = lesson('train-pole-slowdown')
     const statement = linked(task)
-    expect(resolveStatement({ lesson: task, statement }).text).toContain('переходит на скорость 12 км/ч через 30 с')
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('Через 30 с после начала наблюдения поезд продолжает движение со скоростью 12 км/ч')
     task.parameters.find(entry => entry.id === 'slowdown-time')!.value = '25'
-    expect(resolveStatement({ lesson: task, statement }).text).toContain('переходит на скорость 12 км/ч через 25 с')
+    expect(resolveStatement({ lesson: task, statement }).text).toContain('Через 25 с после начала наблюдения поезд продолжает движение со скоростью 12 км/ч')
   })
 
   it('can keep a target value live separately from the author’s question wording', () => {
@@ -236,19 +236,23 @@ describe('editing an automatic statement', () => {
     expect(statement.nodes).toContainEqual(expect.objectContaining({
       kind: 'reference', reference: { kind: 'relation', relationId: 'shared-duration' },
     }))
-    const equation = () => resolveStatement({ lesson: task, statement }).text.split('\n\n').find(paragraph => paragraph.startsWith('По условию'))
-    expect(equation()).toContain('t + 5')
+    const wording = () => resolveStatement({lesson: task, statement}).text
+    expect(wording()).toContain('больше времени, чем Алексей')
+    expect(wording()).toContain('Вместе они выполняют весь заказ за 6 ч.')
+    expect(wording()).not.toContain('1/t')
+    task.relations![0].right = '7/10'
+    expect(wording()).toContain('За 6 ч совместной работы они выполняют 7/10 работы.')
     expect(JSON.stringify(statement)).not.toContain('t + 5')
     const delay = task.parameters.find(entry => entry.id === 'extra-time')!
     delay.given = false
     delay.value = '72345'
     delay.label = 'τ'
-    expect(equation()).toContain('t + τ')
+    expect(wording()).toContain('τ ч')
     expect(resolveStatement({ lesson: task, statement }).text).not.toContain('72345')
     expect(resolveStatement({ lesson: task, statement }).text).not.toContain('t + 5')
 
     delay.label = 'Разница во времени'
-    expect(equation()).toContain('t + «Разница во времени»')
+    expect(wording()).toContain('Разница во времени')
     task.relations = []
     expect(resolveStatement({ lesson: task, statement })).toMatchObject({ missing: 1 })
     expect(resolveStatement({ lesson: task, statement }).text).toContain('[ссылка недоступна]')
