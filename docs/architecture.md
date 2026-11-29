@@ -370,8 +370,17 @@ independent work comparisons, their typed references, or notebook bookmarks scop
 Version 6 is required when an authored graph reference stores both the starting stage and
 the first stage after the graph group. Private version 7 carries a saved set of problem variants.
 Private writers choose the earliest compatible version, including when a reference or bookmark
-survives removal of its target. Older readers preserve the draft and notebook when they encounter
-a newer version. Playback and automatic solution disclosure are kept in memory.
+survives removal of its target. Playback and automatic solution disclosure are kept in memory.
+
+When Motion cannot read or compile the browser draft, the workspace opens the first ready
+lesson and offers a download of the untouched text. Continuing saves that text under a separate
+device backup key before replacing the active draft with the open lesson. Recovery checks that
+the draft still matches the original, using a cross-tab lock where supported. Ordinary saves
+leave an unreadable draft in place. A failed write leaves the original active, and a retry reuses an
+existing exact backup. The library offers downloads of these backups under
+**Мои задачи → На устройстве**. Valid JSON downloads as a raw JSON document and malformed text
+as a text file. A compatible Motion version can read a raw lesson document through the usual
+file import.
 
 ### Saved problem variants
 

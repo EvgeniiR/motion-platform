@@ -1,5 +1,6 @@
 import { decodeLinkedStatement, type LinkedStatement } from '../content/statementNodes';
 import type { Environment, Lesson } from '../domain/model';
+import { compileScene } from '../domain/simulation';
 import { validateLesson } from '../domain/validation';
 
 import { decodeNotebook, type NotebookStep } from '../notebook/model';
@@ -44,11 +45,18 @@ export class LessonStorageError extends Error {
   }
 }
 
+export class UnreadableDraftError extends LessonStorageError {
+  constructor(readonly raw: string, cause: unknown) {
+    super('unreadable-draft', cause);
+  }
+}
+
 export const DRAFT_STORAGE_KEY = 'mathplatform.motion.draft';
 export const SAVED_LESSON_PREFIX = 'mathplatform.motion.lesson.';
+export const DRAFT_BACKUP_PREFIX = 'mathplatform.motion.draft-backup.';
 
 // Remember our tab's last draft read or write so stale tabs can detect intervening changes.
-let observedDraft: { store: Storage; text: string | null } | undefined;
+let observedDraft: { store: Storage; text: string | null; error?: UnreadableDraftError } | undefined;
 
 function accessStorage<T>(action: (store: Storage) => T): T {
   try {
@@ -171,9 +179,11 @@ export function sameLessonDocument(left: LessonDocument, right: LessonDocument):
 function parseDraft(text: string | null): LessonDocument | undefined {
   if (text === null) return undefined;
   try {
-    return decodeLessonDocument(JSON.parse(text));
+    const doc = decodeLessonDocument(JSON.parse(text));
+    compileScene(doc.lesson);
+    return doc;
   } catch (error) {
-    throw new LessonStorageError('unreadable-draft', error);
+    throw new UnreadableDraftError(text, error);
   }
 }
 
@@ -192,43 +202,79 @@ function parseSavedLesson(text: string): { updated: string; doc: LessonDocument 
 export function readDraft(): LessonDocument | undefined {
   return accessStorage((store) => {
     const text = store.getItem(DRAFT_STORAGE_KEY);
-    const doc = parseDraft(text);
-    observedDraft = { store, text };
-    return doc;
+    try {
+      const doc = parseDraft(text);
+      observedDraft = { store, text };
+      return doc;
+    } catch (error) {
+      if (error instanceof UnreadableDraftError) observedDraft = { store, text, error };
+      throw error;
+    }
   });
 }
 
-function checkDraftConflict(store: Storage, current: string | null): void {
-  if (observedDraft?.store === store) {
-    if (observedDraft.text !== current) throw new LessonStorageError('draft-changed');
-  } else {
-    parseDraft(current);
+function checkDraftConflict(store: Storage, current: string | null, retry?: string): void {
+  const observed = observedDraft?.store === store ? observedDraft : undefined;
+  if (observed?.text === current) {
+    if (observed.error) throw observed.error;
+    return;
   }
+  parseDraft(current);
+  if (observed && current !== retry) throw new LessonStorageError('draft-changed');
 }
 
 export function writeDraft(doc: LessonDocument): void {
   const text = encodeDocument(doc);
   accessStorage((store) => {
     const current = store.getItem(DRAFT_STORAGE_KEY);
-    if (current !== text) {
-      checkDraftConflict(store, current);
-      store.setItem(DRAFT_STORAGE_KEY, text);
-    }
+    checkDraftConflict(store, current, text);
+    if (current !== text) store.setItem(DRAFT_STORAGE_KEY, text);
     observedDraft = { store, text };
   });
 }
 
-function* savedLessonRecords(store: Storage) {
+function* storageRecords(store: Storage, prefix: string) {
   for (let index = 0; index < store.length; index += 1) {
     const key = store.key(index);
-    if (!key?.startsWith(SAVED_LESSON_PREFIX)) continue;
+    if (!key?.startsWith(prefix)) continue;
     const text = store.getItem(key);
-    if (text !== null) yield { id: key.slice(SAVED_LESSON_PREFIX.length), text };
+    if (text !== null) yield { id: key.slice(prefix.length), text };
   }
 }
 
+export function listDraftBackups() {
+  return accessStorage(store => [...storageRecords(store, DRAFT_BACKUP_PREFIX)]
+    .map(({ id, text }) => ({ id, raw: text, savedAt: Number(id.split('.')[0]) }))
+    .sort((left, right) => right.savedAt - left.savedAt || left.id.localeCompare(right.id)));
+}
+
+/** Keep an exact copy before changing the active draft. A retry reuses the same backup. */
+export async function recoverUnreadableDraft(
+  draft: UnreadableDraftError, currentLesson: () => LessonDocument,
+): Promise<void> {
+  const recover = async () => accessStorage((store) => {
+    const current = store.getItem(DRAFT_STORAGE_KEY);
+    if (current !== draft.raw) throw new LessonStorageError('draft-changed');
+
+    const next = currentLesson();
+    const text = encodeDocument(next);
+    compileScene(next.lesson);
+    const backedUp = [...storageRecords(store, DRAFT_BACKUP_PREFIX)].some(entry => entry.text === current);
+    if (!backedUp) {
+      const key = unusedStorageKey(store, DRAFT_BACKUP_PREFIX + Date.now() + '.');
+      store.setItem(key, current);
+    }
+
+    if (store.getItem(DRAFT_STORAGE_KEY) !== current) throw new LessonStorageError('draft-changed');
+    store.setItem(DRAFT_STORAGE_KEY, text);
+    observedDraft = { store, text };
+  });
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request('mathplatform.motion.draft-recovery', recover) : recover();
+}
+
 function findSavedVersion(store: Storage, canonical: string): string | undefined {
-  for (const { id, text } of savedLessonRecords(store)) {
+  for (const { id, text } of storageRecords(store, SAVED_LESSON_PREFIX)) {
     try {
       if (canonicalDocument(JSON.stringify(parseSavedLesson(text).doc)) === canonical) return id;
     } catch {
@@ -278,7 +324,7 @@ export function listLessons(onUnreadable?: (count: number) => void): SavedLesson
     const entries: SavedLesson[] = [];
     let unreadable = 0;
 
-    for (const { id, text } of savedLessonRecords(store)) {
+    for (const { id, text } of storageRecords(store, SAVED_LESSON_PREFIX)) {
       try {
         const { doc, updated } = parseSavedLesson(text);
         entries.push({ id, title: doc.lesson.title, environment: doc.lesson.scene.environment, updated });
@@ -294,16 +340,20 @@ export function listLessons(onUnreadable?: (count: number) => void): SavedLesson
   return entries;
 }
 
-function storeSavedLesson(store: Storage, text: string): string {
-  let id: string;
+function unusedStorageKey(store: Storage, prefix: string): string {
+  let key: string;
   do {
     const random = globalThis.crypto.getRandomValues(new Uint32Array(4));
-    id = Array.from(random, (part) => part.toString(16).padStart(8, '0')).join('');
-  } while (store.getItem(SAVED_LESSON_PREFIX + id) !== null);
+    key = prefix + Array.from(random, (part) => part.toString(16).padStart(8, '0')).join('');
+  } while (store.getItem(key) !== null);
+  return key;
+}
 
+function storeSavedLesson(store: Storage, text: string): string {
+  const key = unusedStorageKey(store, SAVED_LESSON_PREFIX);
   const updated = new Date().toISOString();
-  store.setItem(SAVED_LESSON_PREFIX + id, JSON.stringify({ updated, doc: JSON.parse(text) }));
-  return id;
+  store.setItem(key, JSON.stringify({ updated, doc: JSON.parse(text) }));
+  return key.slice(SAVED_LESSON_PREFIX.length);
 }
 
 // A saved lesson is a snapshot. An exact retry can reuse its ID, and revisions get a new ID.

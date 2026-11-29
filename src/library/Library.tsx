@@ -5,7 +5,9 @@ import type { MathTopicId } from '../content/catalogTopics';
 import { describeDomainError, DomainError } from '../domain/validation';
 import StatementPreview from './StatementPreview';
 import { environmentLabels } from '../app/labels';
-import { installLessonFile, listLessons, loadLesson, SAVED_LESSON_PREFIX, type LessonDocument } from './storage';
+import { DRAFT_BACKUP_PREFIX, installLessonFile, listDraftBackups, listLessons, loadLesson,
+  SAVED_LESSON_PREFIX, type LessonDocument } from './storage';
+import { DraftBackups } from './DraftRecovery';
 import LinkField from '../taskbook/LinkField';
 import CloudLibrary, { type CloudConnection } from '../cloud/CloudLibrary';
 import type { AccountDestination, ProviderReturn } from '../cloud/accountLink';
@@ -45,6 +47,7 @@ type LibraryPreview =
 
 interface LibraryListing {
   lessons: ReturnType<typeof listLessons>;
+  draftBackups: ReturnType<typeof listDraftBackups>;
   unreadable: number;
   error?: string;
 }
@@ -68,9 +71,9 @@ function readListing(): LibraryListing {
   let unreadable = 0;
   try {
     const lessons = listLessons((count) => { unreadable = count; });
-    return { lessons, unreadable };
+    return { lessons, draftBackups: listDraftBackups(), unreadable };
   } catch (error) {
-    return { lessons: [], unreadable, error: storageErrorMessage(error) };
+    return { lessons: [], draftBackups: [], unreadable, error: storageErrorMessage(error) };
   }
 }
 
@@ -95,7 +98,7 @@ export default function Library({ catalog, readyContent, document, open, entry, 
   const [topic, setTopic] = useState<MathTopicId | ''>('');
   const [environment, setEnvironment] = useState<Environment | ''>('');
   const [difficulty, setDifficulty] = useState<PracticeDifficulty | ''>('');
-  const [listing, setListing] = useState<LibraryListing>({ lessons: [], unreadable: 0 });
+  const [listing, setListing] = useState<LibraryListing>({ lessons: [], draftBackups: [], unreadable: 0 });
   const [preview, setPreview] = useState<LibraryPreview>();
   const [readingFile, setReadingFile] = useState(false);
   const [fileError, setFileError] = useState<string>();
@@ -157,7 +160,9 @@ export default function Library({ catalog, readyContent, document, open, entry, 
     if (!open || section !== 'mine' || personal !== 'device') return;
     setListing(readListing());
     function refresh(event: StorageEvent) {
-      if (event.key === null || event.key.startsWith(SAVED_LESSON_PREFIX)) setListing(readListing());
+      if (event.key === null || event.key.startsWith(SAVED_LESSON_PREFIX) || event.key.startsWith(DRAFT_BACKUP_PREFIX)) {
+        setListing(readListing());
+      }
     }
     window.addEventListener('storage', refresh);
     return () => window.removeEventListener('storage', refresh);
@@ -386,6 +391,7 @@ export default function Library({ catalog, readyContent, document, open, entry, 
             <>
               <LessonFilePicker button={fileButton} onFile={previewFile}
                 status={readingFile ? 'Читаем файл…' : ''} error={fileError} />
+              <DraftBackups backups={listing.draftBackups} />
               {listing.error && <p className="lesson-library__notice" role="alert">{listing.error}</p>}
               {listing.unreadable > 0 && (
                 <p className="lesson-library__notice" role="status">
