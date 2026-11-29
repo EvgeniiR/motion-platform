@@ -68,6 +68,7 @@ export interface Scene {
   landmarks: Landmark[]
   actors: Actor[]
   current?: Scalar
+  independentStocks?: true
   initialStock?: Scalar
 }
 export type Question =
