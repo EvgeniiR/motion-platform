@@ -1,4 +1,6 @@
 const messages = {
+  fillTest: ['An independent fill needs an empty vessel, one inlet opened at time zero and closed at its measured volume', 'В отдельном опыте пустую ёмкость наполняют одной трубой с момента 0 и закрывают её при достижении заданного объёма'],
+  fillCapacity: ['Total capacity must equal the sum of the measured volumes', 'Общая вместимость должна равняться сумме объёмов отдельных ёмкостей'],
   graph: ['Invalid graph condition', 'Проверьте условие, заданное ломаной'],
   interval: ['Interval end must follow its start', 'Конец промежутка должен быть позже начала'],
   ordinal: ['Expected a positive safe integer', 'Номер события должен быть целым числом от 1 до 9007199254740991'],

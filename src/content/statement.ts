@@ -227,6 +227,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
           ? 'Работу начинают с нуля.'
           : line(phrase`К началу выполнено ${amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })}`)
       case 'tank': {
+        if (scene.independentStocks) return 'В каждом опыте отдельная труба наполняет свою пустую ёмкость. Время отсчитывают от открытия каждой трубы.'
         const capacity = amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })
         const stock = amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })
         return phrase`${line(phrase`Вместимость — ${capacity}. В начале в ёмкости ${stock} воды`)} При переполнении лишняя вода переливается через край.`
@@ -352,7 +353,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         break
       case 'position': {
         const subject = actor(quantity.actorId)
-        what = isMeasuredTrain(scene.environment, subject)
+        what = scene.independentStocks ? phrase`объём в отдельном опыте ${name(quantity.actorId)}` : isMeasuredTrain(scene.environment, subject)
           ? phrase`координата правого конца поезда${trainNameSuffix(subject)}`
           : phrase`координата участника ${name(quantity.actorId)}`
         break

@@ -12,6 +12,8 @@ function cue(lesson: Lesson, actor: Actor, stage: Stage, minutes: string) {
     const source = lesson.scene.actors.find(a => a.id === trigger.actorId)!
     return {minutes, markId:mark.id, caption:source.name + ' у отметки «' + mark.label + '»'}
   }
+  if (lesson.scene.environment === 'tank' && lesson.scene.independentStocks && stage === actor.stages.at(-1))
+    return {minutes, caption:actor.name + ' · ёмкость наполнена'}
   return {minutes, caption:actor.name + ' начинает этап ' + (actor.stages.indexOf(stage) + 1)}
 }
 
@@ -67,7 +69,7 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
     let body: string
     if (fact.kind === 'elapsed') {
       const from = simulation.observedFrames!.get(fact.fromStageId)!
-      body = 'По движению участников два события наступают на ' + format(from.time) + '-й и ' + format(at.time)
+      body = (lesson.scene.independentStocks && lesson.scene.environment === 'tank' ? 'При наполнении ёмкостей' : 'По движению участников') + ' два события наступают на ' + format(from.time) + '-й и ' + format(at.time)
         + '-й минутах. Разность ' + format(at.time) + ' − ' + format(from.time) + ' = ' + format(actual) + ' мин.'
     } else {
       const name = lesson.scene.actors.find(a => a.id === fact.actorId)!.name

@@ -48,7 +48,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
   for (const actor of scene.actors) {
     if (!run) add({kind:'position', actorId:actor.id}, known(actor.initial, units.quantity))
   }
-  if (scene.initialStock !== undefined || run) add({kind:'stock'}, known(scene.initialStock ?? '0', units.quantity))
+  if (!scene.independentStocks && (scene.initialStock !== undefined || run)) add({kind:'stock'}, known(scene.initialStock ?? '0', units.quantity))
   if (run && lesson.question.kind === 'stockTarget') {
     for (const fact of lesson.workComparison!.facts) {
       if (fact.kind === 'completion' && fact.run === run) {

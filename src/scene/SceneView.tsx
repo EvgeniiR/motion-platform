@@ -94,6 +94,6 @@ export default function SceneView(props: SceneViewProps) {
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} proofMoment={cue} width={plateWidth} unit={unit} rateUnit={rateUnit}/>}
     {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current ? <WaterSpeeds key={lesson.id} alwaysOpen={props.alwaysShowWaterSpeeds} givens={props.givens} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
-    {frame.tankFlow && !props.givens && <TankBalance flow={frame.tankFlow} unit={rateUnit}/>}
+    {frame.tankFlow && !lesson.scene.independentStocks && !props.givens && <TankBalance flow={frame.tankFlow} unit={rateUnit}/>}
   </div>;
 }

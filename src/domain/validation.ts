@@ -5,6 +5,7 @@ import { q } from './rational'
 import { isMeasuredTrain } from './train'
 import { normalizeScalar, resolveQuantity, sceneUnits } from './units'
 
+import { validateIndependentFills } from './fillExperiments'
 import { validateGraphSegment } from './graphSegment'
 import { invalidGraphAnchor } from '../solver/graphReadings'
 
@@ -214,6 +215,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     }
   }
   const typedLesson = input as Lesson
+  validateIndependentFills(typedLesson)
   for (const actor of typedLesson.scene.actors) {
     actor.stages.forEach((stage, index) => validateGraphSegment(typedLesson.scene, stage, actor.stages[index + 1]))
   }
@@ -244,7 +246,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       const quantity = record(observation.quantity, id + '.quantity')
       const kind = oneOf(quantity.kind, ['position', 'distance', 'leftEnd', 'stock'], id + '.quantity.kind')
       if (kind === 'stock') {
-        if (!isAccumulation(env)) fail('medium', id + '.stock')
+        if (!isAccumulation(env) || scene.independentStocks) fail('medium', id + '.stock')
       } else {
         reference(quantity.actorId, id + '.actorId', actorIds)
         if (kind === 'leftEnd' && !isMeasuredTrain(env, actors.find(actor => actor.id === quantity.actorId))) fail('trainEnd', id)
@@ -339,7 +341,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     case 'stockTarget':
       if (question.answerUnit !== undefined) oneOf(question.answerUnit, ['min', 'h'], 'question.answerUnit')
       scalar(question.target, 'question.target', units.quantity)
-      if (!isAccumulation(env)) fail('medium', 'question.stockTarget')
+      if (!isAccumulation(env) || scene.independentStocks) fail('medium', 'question.stockTarget')
   }
 
   if (lesson.workComparison !== undefined) {

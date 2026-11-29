@@ -1,6 +1,7 @@
 import { isAccumulation, isCyclic, type Question } from '../domain/model';
 import { checkMeetingSeparation, meetingOrdinal } from '../domain/meeting';
 import { differenceText, divisionText, intervalCalculation, rateSumText, signedValue } from './notation';
+import { measuredFlowSteps } from './measuredFlowSteps';
 import { continuousMatch, cyclicMeeting } from './cyclic';
 import { sceneUnits } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
@@ -86,7 +87,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   const tank = scene.environment === 'tank';
   const unit = unitName(scene.unit);
   const rateUnit = unit + (scene.period === 'hour' ? '/ч' : '/мин');
-  const steps: Step[] = [];
+  const steps: Step[] = measuredFlowSteps(problem);
   const rows: ProofRow[] = [proofRow(q(0), [amount], 'start')];
   function elapsedAnswer(minutes: Rational): string {
     if (question.answerUnit !== 'h') return format(minutes) + ' мин от начала';

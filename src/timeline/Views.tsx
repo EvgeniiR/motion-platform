@@ -50,6 +50,7 @@ function metricLabel(metric: Metric, lesson: Lesson, relative: boolean): string 
     if (metric === 'distance') return 'Путь в подвижной системе'
     return 'Относительная развёрнутая координата'
   }
+  if (lesson.scene.independentStocks && metric === 'position') return lesson.scene.environment === 'tank' ? 'Объём по ёмкостям' : 'Выполнение по заданиям'
   if (metric === 'stock') return lesson.scene.environment === 'work' ? 'Выполненная работа' : 'Объём'
   if (metric === 'rate') return isAccumulation(lesson.scene.environment) ? 'Производительность' : 'Скорость'
   if (metric === 'distance') return 'Путь'
@@ -305,10 +306,10 @@ export default function Views(props: Props) {
 function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, statedPoints, relative = false, seedMeasurements = true}: Props) {
   const hasStock = isAccumulation(lesson.scene.environment)
   const hasTrain = lesson.scene.actors.some(actor => isMeasuredTrain(lesson.scene.environment, actor))
-  const initialMetric: Metric = hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
+  const initialMetric: Metric = lesson.scene.independentStocks ? 'position' : hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
   const [selectedMetric, setMetric] = useState<Metric>(initialMetric)
   const [selectedId, setSelectedId] = useState<string>()
-  const metrics: Metric[] = hasStock ? ['stock'] : ['position','distance']
+  const metrics: Metric[] = lesson.scene.independentStocks ? ['position'] : hasStock ? ['stock'] : ['position','distance']
   if (hasTrain) metrics.push('leftEnd')
   if (showMeasurements) metrics.push('rate')
   const metric = metrics.includes(selectedMetric) ? selectedMetric : initialMetric

@@ -84,7 +84,8 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
   const targetLabel = draft.scene.environment === 'tank' ? 'Какой объём воды нужен' : 'Сколько работы выполнить'
   function available(kind: string) {
     if (kind === q.kind || kind === 'custom' || kind === 'parameter') return true
-    if (kind === 'stockTarget') return stock
+    if (kind === 'stockTarget') return stock && !draft.scene.independentStocks
+    if (kind === 'position' && draft.scene.independentStocks) return true
     if (stock) return false
     if (kind === 'graphSpeed') return graphStages.length > 0
     if (kind === 'trainPassage') return rail

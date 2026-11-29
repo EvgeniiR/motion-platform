@@ -128,6 +128,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
             : {kind:'position', actorId:first.id, minutes:'30'}
         }
       }
+      if (value !== 'tank' && value !== 'work') delete n.scene.independentStocks
       if (value !== 'rail') n.scene.landmarks.forEach(mark => delete mark.role)
       if (value !== 'river' && value !== 'lake') { delete n.scene.current; n.scene.actors.forEach(a => a.stages.forEach(s => delete s.docked)) }
       if (value !== 'work' && value !== 'tank') delete n.scene.initialStock
@@ -230,12 +231,12 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
           </> : <>
             <div className="wb-fields aw-basics">
               <TextField path="lesson.title" label="Название урока" value={draft.title} set={v => update(n => { n.title = v })}/>
-              {scalar('extent', extentName(scene) + ', ' + displayUnit(units.quantity), scene.extent, units.quantity, v => {
+              {scalar('extent', (scene.environment === 'tank' && scene.independentStocks ? 'Сумма объёмов ёмкостей' : extentName(scene)) + ', ' + displayUnit(units.quantity), scene.extent, units.quantity, v => {
                 pristineScale.current = false; update(n => { n.scene.extent = v })
               })}
               <ClockStartField lesson={draft} update={update}/>
               {scene.environment === 'river' && scalar('current', 'Скорость течения, ' + displayUnit(units.rate), scene.current ?? '0', units.rate, v => update(n => { n.scene.current = v }))}
-              {stock && scalar('initialStock', initialStockName(scene) + ', ' + displayUnit(units.quantity), scene.initialStock ?? '0', units.quantity, v => update(n => { n.scene.initialStock = v }))}
+              {stock && !scene.independentStocks && scalar('initialStock', initialStockName(scene) + ', ' + displayUnit(units.quantity), scene.initialStock ?? '0', units.quantity, v => update(n => { n.scene.initialStock = v }))}
             </div>
             {freshPlan ? <section className="aw-plan-block"><h4>{participantHeading(scene.environment)}</h4>{planActors}</section> :
               scene.actors.length > 0 && <section className="aw-plan-block"><h4>{participantHeading(scene.environment)}</h4>
@@ -246,6 +247,13 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
             <details className="aw-details"><summary>Окружение, единицы и время показа</summary>
               <div className="wb-fields">
                 <Choice path="environment" label="Окружение" value={scene.environment} options={Object.entries(environmentLabels)} set={v => environment(v as Environment)}/>
+                {stock && <Choice path="independentStocks" label={scene.environment === 'tank' ? 'Подключение труб' : 'Распределение заказов'} value={scene.independentStocks ? 'separate' : 'shared'}
+                  options={scene.environment === 'tank' ? [['shared','Один общий бак'],['separate','Отдельная ёмкость для каждой трубы']]
+                    : [['shared','Один общий заказ'],['separate','У каждого заказа отдельный объём']]}
+                  set={v => update(n => { if (v === 'separate') {
+                    n.scene.independentStocks = true
+                    if (n.question.kind === 'stockTarget') n.question = {kind:'custom',text:'Как сравнить результаты отдельных опытов?'}
+                  } else delete n.scene.independentStocks })}/>}
                 <TextField path="duration" label="Длительность показа, мин" value={scene.duration} set={v => update(n => { n.scene.duration = v })}/>
                 <UnitField path="unit" label="Единица измерения" value={scene.unit} set={v => { pristineScale.current = false; update(n => { n.scene.unit = v }) }}/>
                 <Choice path="period" label="Период скорости / темпа" value={scene.period} options={[['hour','Час'],['minute','Минута']]}
@@ -321,7 +329,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
         </>}
         {section === 'Равенства' && <>
           <RelationFields lesson={draft} set={relations => update(n => { n.relations = relations })}/>
-          {scene.environment === 'river' && <EventFactFields lesson={draft} set={eventFacts => update(n => { n.eventFacts = eventFacts })}/>}
+          {(scene.environment === 'river' || (scene.environment === 'tank' && scene.independentStocks)) && <EventFactFields lesson={draft} set={eventFacts => update(n => { n.eventFacts = eventFacts })}/>}
         </>}
         {section === 'Вопрос' && questionFields}
       </div>

@@ -623,3 +623,15 @@ browser animation-frame intervals for at least 30 seconds after a two-second war
 sample measures the browser pointer timestamp through the next paint opportunity after a tap
 switches illustration mode. The reports describe the browser and viewport. Measurements on a
 physical whiteboard require its actual display and input hardware.
+
+### Separate accumulation experiments
+
+An optional `Scene.independentStocks` gives each actor its own quantity on a common elapsed-time axis.
+For a tank experiment each inlet starts with an empty vessel, opens at time zero, and closes upon
+delivering its specified volume. The terminal distance trigger owns the measured capacity. The scene
+extent is the sum of the capacities. Each actor's position is its own vessel's water content. The
+plate, graph, table and observations use these per-actor quantities. An aggregate stock target or
+stock observation belongs to a shared tank. Separate trials can be compared using exact expressions
+such as `V₁/q₁ − V₂/q₂ = Δt` with both rates positive. Simultaneous pumping into one tank continues
+to use the summed stock and its existing capacity bounds. Private document 9 and public snapshot 7
+preserve this distinction and the coordinate-only result of an encounter question.

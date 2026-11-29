@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import { format } from '../../solver/facts'
+import { q } from '../../domain/rational'
+import { compileScene } from '../../domain/simulation'
+import { validateLesson } from '../../domain/validation'
+import { displayUnit } from '../../domain/units'
+import { solve } from '../../solver/solve'
+import { resolveScene } from '../../solver/sceneInference'
+import { requiredLessonDocumentVersion, serializeLessonDocument, decodeLessonDocument } from '../../library/storage'
+import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../../sharing/snapshot'
+import { flowCases } from './flowCases'
+
+describe('measured and joint pump experiments', () => {
+  it.each(flowCases)('$id derives the exact answer from the givens and carries them in a public copy', item => {
+    const lesson = item.build()
+    const proof = solve(lesson)
+    expect(proof.status, proof.steps.map(step => step.body).join(' ')).toBe('solved')
+    expect(proof.answer.replace(' от начала','')).toBe(format(q(item.expected.value)) + ' ' + displayUnit(item.expected.unit))
+    const version = requiredLessonDocumentVersion({lesson,notes:[]})
+    const doc = serializeLessonDocument({lesson,version,notes:[]})
+    const publicIllustrations = Object.fromEntries(lesson.parameters.filter(p => !p.given).map(p => [p.id,p.value]))
+    const snapshot = createTaskSnapshot(doc,{publicIllustrations})
+    expect(solve(openTaskCopy(snapshot).lesson).answer).toBe(proof.answer)
+    if (lesson.scene.independentStocks) {
+      expect([doc.version,snapshot.version]).toEqual([9,7])
+      expect(() => decodeLessonDocument({...doc,version:8})).toThrow()
+      expect(() => decodeTaskSnapshot({...snapshot,version:6})).toThrow()
+    }
+    expect(resolveScene(lesson).kind).toBe('absolute')
+    lesson.parameters.filter(p => !p.given).forEach(p => {p.value = '37'})
+    expect(solve(lesson).answer).toBe(proof.answer)
+  })
+
+  it('measures each independent vessel on its own clock and stops its inlet at capacity', () => {
+    const lesson = flowCases.find(x => x.id.endsWith('greenhouse-lines'))!.build()
+    const simulation = compileScene(lesson)
+    const firstFull = simulation.stateAt(8)
+    expect(firstFull.stock).toBeUndefined()
+    expect(firstFull.actors.map(a => [a.position.toString(),a.rate.toString()])).toEqual([['96','12'],['120','0']])
+    expect(simulation.stateAt(15).actors.map(a => a.position.toString())).toEqual(['180','120'])
+    lesson.parameters.find(p => p.id === 'timeGap')!.value = '16/3'
+    expect(solve(lesson).answer).toBe('15 л/мин')
+    lesson.parameters.find(p => p.id === 'timeGap')!.value = '-2'
+    expect(solve(lesson).status).toBe('inconsistent')
+    expect(() => validateLesson({...lesson, question:{kind:'stockTarget',target:'2'}})).toThrow()
+  })
+
+  it('explains the pair double count and rejects a set requiring a negative pipe flow', () => {
+    const lesson = flowCases.find(x => x.id.endsWith('paired-pump-tests'))!.build()
+    expect(solve(lesson).steps.map(s => s.body).join(' ')).toContain('каждая труба учтена дважды')
+    lesson.parameters.find(p => p.id === 'timeAB')!.value = '1'
+    expect(solve(lesson).status).toBe('inconsistent')
+  })
+})

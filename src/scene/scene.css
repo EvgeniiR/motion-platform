@@ -284,3 +284,5 @@
   text-overflow:ellipsis;
   white-space:nowrap;
 }
+.mp-fill-experiments > section { min-width: 0; }
+.mp-fill-experiments h3 { margin: .3rem .5rem; font-size: 1em; }

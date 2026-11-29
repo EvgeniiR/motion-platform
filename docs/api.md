@@ -247,3 +247,10 @@ coexistence checks, see [deployment notes](../infra/README.md).
 
 Run `npm run test:server` from Motion to exercise the Fastify routes and migrations with
 embedded PostgreSQL.
+
+Private lesson version 9 and public snapshot version 7 carry independent accumulation experiments,
+per-actor river currents, coordinate-only encounter answers, repeat-route rules and integral parameter
+domains. A private or public writer chooses this version when one of those features is present.
+Earlier versions with the same fields are rejected so older recipients cannot silently replay a different
+problem. A true `scene.independentStocks` places each participant on an independent local quantity
+curve. It has no common stock observation or stock-target question.

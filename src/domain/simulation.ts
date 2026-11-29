@@ -90,7 +90,7 @@ export function compileScene(lesson: Lesson): Simulation {
   const extent = value(scene.extent, units.quantity)
   const water = scene.environment === 'river' || scene.environment === 'lake'
   const tank = scene.environment === 'tank'
-  const sharedStock = isAccumulation(scene.environment)
+  const sharedStock = isAccumulation(scene.environment) && !scene.independentStocks
   const circumference = isCyclic(scene.environment) ? extent : undefined
   const actorIndex = new Map(scene.actors.map((actor, i) => [actor.id, i]))
   const marks = new Map(scene.landmarks.map(mark => [mark.id, value(mark.at, units.quantity)]))
