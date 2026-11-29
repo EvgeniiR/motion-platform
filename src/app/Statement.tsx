@@ -6,7 +6,21 @@ import { PrintLessonButton } from '../printing/PrintLessonButton'
 import { Icon } from './ui'
 import './statementAuthoring.css'
 
-export function Statement({doc, edit, variants, projectGraph}: {
+export function CustomQuestionPrompt({doc}: {doc:LessonDocument}) {
+  const question = doc.lesson.question
+  if (question.kind !== 'custom') return null
+  const resolved = resolveStatement(doc)
+  const authored = resolved.mode !== 'automatic' && resolved.text.trim() ? resolved.text : undefined
+  const separateQuestion = Boolean(question.text.trim()) && !authored?.includes(question.text.trim())
+  if (!authored && !separateQuestion) return null
+  return <section className="wb-notebook-prompt" aria-label="Задание для решения" tabIndex={-1}>
+    {authored && <><h2>Авторское условие</h2><p>{authored}</p></>}
+    {separateQuestion && <><h2>{authored ? 'Вопрос сцены' : 'Вопрос'}</h2><p>{question.text}</p></>}
+  </section>
+}
+
+export function Statement({doc, edit, variants, projectGraph, graphProjected}: {
+  graphProjected?: boolean
   projectGraph?: (source:HTMLButtonElement) => void
   doc: LessonDocument; edit: () => void; variants?: MouseEventHandler<HTMLButtonElement>
 }) {
@@ -44,11 +58,11 @@ export function Statement({doc, edit, variants, projectGraph}: {
         return <span key={node.id} className="sa-chip" data-reference-id={node.id} data-status={part.status}
           title={part.status === 'missing' ? 'Источник отсутствует' : part.status === 'unknown' ? 'Значение не задано в условии' : 'Связано с настройками сцены'}>{part.text}</span>
       })}</p> : paragraphs.map((p,i) => <p key={i}>{p}</p>)}
-      <GivenMotionFigures lesson={doc.lesson}/>
-      {projectGraph && <button type="button" className="wb-secondary" onClick={event => projectGraph(event.currentTarget)}>
+      {!graphProjected && <GivenMotionFigures lesson={doc.lesson}/>}
+      {projectGraph && !graphProjected && <button type="button" className="wb-secondary" onClick={event => projectGraph(event.currentTarget)}>
         <Icon name="expand"/>Развернуть график
       </button>}
-      {question && <div className="wb-question"><strong>Вопрос</strong><p>{question}</p></div>}
+      {question && !graphProjected && <div className="wb-question"><strong>Вопрос</strong><p>{question}</p></div>}
     </div>
     {variants && <button type="button" className="wb-secondary wb-statement-variants" aria-haspopup="dialog" onClick={variants}>
       <Icon name="layers"/>Варианты задачи

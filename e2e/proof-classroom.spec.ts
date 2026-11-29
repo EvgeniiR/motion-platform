@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { catalog } from '../src/content/catalog'
+import { DRAFT_STORAGE_KEY } from '../src/library/storage'
 
 test('reading steps and editable work survive a round trip to the notebook', async ({page}) => {
   await page.goto('/motion/')
@@ -141,3 +143,43 @@ test('the compact desktop keeps ring playback with the question and all tools cl
     expect(givens!.x + givens!.width).toBeLessThan(stage!.x)
   }
 })
+
+for (const wording of ['generated','linked','plain']) {
+  test('a custom question opens its own work and projects the ' + wording + ' wording', async ({page}) => {
+    const question = 'Как изменится картина при другом порядке старта?'
+    const intro = 'Сравните оба старта. '
+    const note = 'Проверим, где окажется первый велосипедист.'
+    const lesson = {...catalog[0],question:{kind:'custom',text:question}}
+    const authored = wording === 'linked' ? {statement:{version:1,nodes:[
+      {id:'intro',kind:'text',text:intro},{id:'q',kind:'reference',reference:{kind:'question'}},
+    ]}} : wording === 'plain' ? {statementOverride:'Сравните, как движутся участники.'} : {}
+    await page.addInitScript(({key,doc}) => localStorage.setItem(key,JSON.stringify(doc)),
+      {key:DRAFT_STORAGE_KEY,doc:{version:wording === 'linked' ? 3 : 2,lesson,notes:wording === 'generated' ? [] : [{id:'step',text:note}],...authored}})
+    await page.goto('/motion/')
+    const button = (name:string) => page.getByRole('button',{name,exact:true})
+    await expect(button('Разобрать задачу')).toBeHidden()
+    await expect(button('По шагам')).toBeHidden()
+    if (wording === 'generated') {
+      await expect(button('Показать классу')).toBeHidden()
+      await button('Открыть своё решение').click()
+      await button('Добавить шаг').click()
+      await page.getByRole('textbox',{name:'Шаг 1',exact:true}).fill(note)
+      await button('Условие').click()
+    }
+    await button('Показать классу').click()
+    const prompt = page.getByRole('region',{name:'Задание для решения'})
+    await expect(prompt).toBeFocused()
+    await expect(prompt).toContainText(question)
+    if (wording === 'linked') await expect(prompt.getByRole('paragraph')).toHaveText(intro + question)
+    if (wording === 'plain') await expect(prompt).toContainText('Сравните, как движутся участники.')
+    await expect(page.locator('.notebook-reading-step').getByText(note,{exact:true})).toBeVisible()
+    await expect(page.getByRole('region',{name:'Автоматический разбор'})).toBeHidden()
+    await button('Условие').click()
+    await button('Открыть своё решение').click()
+    await expect(prompt).toBeVisible()
+    await expect(page.getByRole('textbox',{name:'Шаг 1',exact:true})).toHaveValue(note)
+    await button('Условие').click()
+    await button('Решение').click()
+    await expect(prompt).toContainText(question)
+  })
+}

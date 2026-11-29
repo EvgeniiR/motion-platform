@@ -389,6 +389,11 @@ renders a focused, read-only preview for direct built-in, publication and copy U
 
 ## Classroom display
 
+A free-form question opens the student notebook from the statement. With existing steps,
+the class can open its reading view directly. Both notebook views display the teacher's
+wording and resolve live statement references. If an authored condition omits the configured
+free-form question, the notebook also displays that question with its source identified.
+
 The workspace presents a proved scene beside the ordered solution when the reading size and
 screen width allow. Guided navigation seeks a step's exact moment, including its work run, or
 clears the previous cue when the step has no time. An explicit cue can also bring the scene
