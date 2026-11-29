@@ -324,6 +324,7 @@ test('a left-end observation determines the length independently of the trial tr
   const chart = page.getByRole('region', { name: 'График', exact: true })
   await expect(chart.getByRole('combobox', { name: 'Измеряемая величина' })).toHaveValue('leftEnd')
   await expect(chart.locator('[data-given]')).toHaveCount(1)
+  await page.getByRole('checkbox', {name:'Показать вычисленные значения'}).check()
   const leftEnd = chart.locator('.mv-reading[data-series="train"][data-quantity="leftEnd"]')
   await expect(leftEnd).toContainText(/450\s*м/)
   await shot(page, 'after-train-inferred-left-end-given')
@@ -343,6 +344,7 @@ test('a left-end observation determines the length independently of the trial tr
   await shot(page, 'after-train-inferred-150')
   await button(page, 'Скрыть').click()
   await button(page, 'График').click()
+  await page.getByRole('checkbox', {name:'Показать вычисленные значения'}).check()
   await expect(leftEnd).toContainText(/450\s*м/)
 })
 

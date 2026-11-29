@@ -1,7 +1,8 @@
+import { chartScale } from '../timeline/chart';
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { ActorMark } from './ActorMark';
 import { seriesColor } from './seriesColor';
-import { memo, useId } from 'react';
+import { memo, useId, useMemo } from 'react';
 import type { Lesson } from '../domain/model';
 import { q } from '../domain/rational';
 import type { Frame, Simulation, WorkActivity } from '../domain/simulation';
@@ -44,6 +45,10 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
   const w = width - 2*x-43*labelScale;
   const overflow = frame.tankFlow?.overflow;
   const dryWithoutSupply = frame.tankFlow?.dry && !frame.actors.some(actor => actor.rate.cmp(0) > 0);
+  const regularTicks = givens?.extentGiven === false;
+  const ticks = useMemo(() => regularTicks
+    ? chartScale([simulation.extent]).ticks.filter(value => value.cmp(simulation.extent) <= 0)
+    : [0,1,2,3,4].map(quarter => simulation.extent.mul(quarter).div(4)), [regularTicks, simulation.extent]);
   const level = Math.max(0,Math.min(1,amount.div(simulation.extent).toNumber()));
   const y = bottom - level * (bottom-top);
   return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
@@ -77,9 +82,9 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
         <path d="M-15 61q-5 8-1 9t1-9m5-17q-4 5-1 6t1-6" fill="var(--plate-waterline, #3d8482)"/>
       </>}
     </g>}
-    <g className="mp-plate-axis">{[0,.25,.5,.75,1].map(f => {
-      const ay = bottom-f*(bottom-top);
-      return <g key={f}><path d={`M${x+w+1} ${ay}h7`} stroke="var(--plate-axis, #536c5d)" strokeWidth="var(--plate-axis-width, 1)"/><text x={x+w+12} y={ay+4*labelScale}>{measure(simulation.extent.mul(f))}</text></g>;
+    <g className="mp-plate-axis">{ticks.map(value => {
+      const ay = bottom-value.div(simulation.extent).toNumber()*(bottom-top);
+      return <g key={value.toString()}><path d={`M${x+w+1} ${ay}h7`} stroke="var(--plate-axis, #536c5d)" strokeWidth="var(--plate-axis-width, 1)"/><text x={x+w+12} y={ay+4*labelScale}>{measure(value)}</text></g>;
     })}<text x={x+w+12} y={top-13*labelScale}>{unit}</text></g>
     {lesson.scene.actors.map((actor,i) => {
       const px = x + w*(i+.5)/(lesson.scene.actors.length||1);

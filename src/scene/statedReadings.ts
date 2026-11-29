@@ -134,6 +134,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
       return mark && quantity(mark.at, units.quantity)
     },
     extent: quantity(scene.extent, units.quantity),
+    extentGiven: statedQuantity(lesson,scene.extent,units.quantity) !== undefined,
   }
 }
 export type StatedReadings = ReturnType<typeof statedReadings>

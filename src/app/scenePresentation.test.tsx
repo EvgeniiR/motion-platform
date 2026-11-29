@@ -4,6 +4,7 @@ import { catalog } from '../content/catalog'
 import type { Lesson } from '../domain/model'
 import { resolveScene } from '../solver/sceneInference'
 import Views from '../timeline/Views'
+import { StockPlate } from '../scene/StockPlate'
 import { LinearPlate } from '../scene/LinearPlate'
 import { statedReadings } from '../scene/statedReadings'
 import { solve } from '../solver/solve'
@@ -29,6 +30,20 @@ describe('classroom playback from proved facts', () => {
     expect(html).toContain('Сцена рассчитана по условию')
     expect(html).not.toContain('225')
     expect(source).toEqual(original)
+  })
+
+  it('uses regular volume ticks when the tank capacity is inferred', () => {
+    const source = lesson('tank-valves')
+    const capacity = source.parameters.find(p => p.id === 'tank-volume')!
+    capacity.given = false
+    source.relations = [{id:'capacity',left:{op:'mul',left:'2',right:{param:capacity.id}},right:'346',unit:'L'}]
+    const view = presentScene(source,resolveScene(source),false)
+    expect(view.simulation.extent.toString()).toBe('173')
+    const props = {lesson:view.lesson,simulation:view.simulation,frame:view.simulation.stateAt(0),schematic:true,width:500,unit:'л'}
+    const hidden = renderToStaticMarkup(<StockPlate {...props} givens={statedReadings(source,view.simulation)}/>)
+    expect(hidden).toContain('>150</text>')
+    expect(hidden).not.toContain('>173</text>')
+    expect(renderToStaticMarkup(<StockPlate {...props}/>)).toContain('>173</text>')
   })
 
   it('draws a proved distance only when the selected pair matches the disclosed scene', () => {

@@ -1,3 +1,4 @@
+import { chartScale } from '../timeline/chart';
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { ActorMark } from './ActorMark';
 import { seriesColor } from './seriesColor';
@@ -193,7 +194,14 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       actor,
       length: actor.length === undefined ? undefined : resolveQuantity(actor.length, lesson.parameters, lesson.scene.unit).div(span).toNumber() * (width - margin*2 - 12),
     }));
-    return {x,marks,horizon,lanes,floor,axis,actors,bridge,left,right,rowHeight,markTop,scale:span.div(width-margin*2-12),ticks:scaleTicks(left,right,(width-margin*2-12)/labelScale)};
+    const axisPixels = (width-margin*2-12)/labelScale;
+    // Bounds fit every actor, including an inferred train tail. In the stated
+    // view use ordinary grid multiples that fit on the drawn axis, including its margins.
+    const ticks = givens ? chartScale([left,right], Math.max(2,Math.min(12,Math.floor(axisPixels/69)))).ticks.filter(value => {
+      const halfLabel = measure(value).length*3.8*labelScale;
+      return x(value)-halfLabel >= 5 && x(value)+halfLabel <= width-16*labelScale;
+    }) : scaleTicks(left,right,axisPixels);
+    return {x,marks,horizon,lanes,floor,axis,actors,bridge,left,right,rowHeight,markTop,scale:span.div(width-margin*2-12),ticks};
   }, [lesson,authoredLesson,givens,simulation,width,schematic,unit,editing,labelScale,glyphWidth,markHeight]);
   const {x,marks,horizon,lanes,floor,axis,actors,ticks} = layout;
   const gap = !givens && !playing && !editing ? proofGap(frame,proofMoment) : undefined;
