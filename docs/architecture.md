@@ -105,6 +105,10 @@ The external bank contains links and source descriptions. Each entry records its
 exam level. A verified match can point to a practice scene with its own data. The source material
 opens on the publisher's site. FIPI methodological examples retain their document page and
 example number, including when several examples share a PDF page.
+For the twelve FIPI examples in `src/content/taskbook/fipi.ts`, the source ID opens an
+editable model using the published givens and an independently worded condition. Both the
+external record and the direct handout name the source. Other bank records can point to a
+related original exercise, or open the publisher's page when no classroom model is available.
 
 Editing generated text preserves its semantic references. Existing authored strings retain their wording.
 

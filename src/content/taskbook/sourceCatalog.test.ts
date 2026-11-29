@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest'
+import { catalog } from '../catalog'
+import { mathTopicsFor } from '../catalogTopics'
+import { resolveStatement } from '../statementBindings'
+import { bankProblems, builtinDocument, taskbookMetadataFor } from '../taskbookMetadata'
+import { parseBuiltinLink } from '../../library/builtinLinks'
+import { serializeLessonDocument } from '../../library/storage'
+import { fipiExamples } from './fipi'
+
+describe('the editable models of official methodological examples', () => {
+  it.each(fipiExamples)('$id opens from its source and keeps editable provenance, given quantities and question', example => {
+    const fromBank = bankProblems.find(item => item.id === example.id)!
+    expect(fromBank.official).toBe(true)
+    expect(fromBank.exactLessonId).toBe(example.id)
+    const link = parseBuiltinLink(new URL('https://local.test/motion/?lesson=' + fromBank.exactLessonId), catalog)
+    if (link?.kind !== 'found') throw new Error('Missing model for official source ' + example.id)
+    expect(taskbookMetadataFor(link.lesson.id)).toMatchObject({origin:'source-model', source:{url:fromBank.url}})
+    expect(mathTopicsFor(link.lesson.id).length).toBeGreaterThan(0)
+    const doc = serializeLessonDocument(structuredClone(builtinDocument(link.lesson)))
+    const statement = resolveStatement(doc)
+    expect(statement).toMatchObject({missing:0, unknown:0, mode:'linked'})
+    expect(doc.statement?.nodes.some(node => node.kind === 'reference' && node.reference.kind === 'question')).toBe(true)
+    for (const p of doc.lesson.parameters.filter(p => !p.given)) p.value = '123'
+    expect(resolveStatement(doc)).toEqual(statement)
+  })
+
+  it('only offers an exact model for a source that has an editable classroom lesson', () => {
+    const exactSources = bankProblems.filter(item => item.exactLessonId).map(item => item.id)
+    expect(new Set(exactSources)).toEqual(new Set(fipiExamples.map(example => example.id)))
+    expect(bankProblems.find(item => item.id === 'fipi-mr2026-profile-9.1')?.exactLessonId).toBeUndefined()
+    expect(bankProblems.find(item => item.id === 'fipi-mr2026-profile-9.6')?.exactLessonId).toBeUndefined()
+  })
+})
