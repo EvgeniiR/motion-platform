@@ -140,10 +140,10 @@
 }
 
 @media(min-width:851px) {
-  .wb-app:has(.cp-wide) :is(.wb-topbar,.wb-lesson-actions,.wb-context,.wb-footer) { display:none; }
+  .wb-app:has(.cp-wide) :is(.wb-topbar,.wb-lesson-actions,.wb-footer) { display:none; }
   .wb-app:has(.cp-wide) .wb-main { max-width:none; padding:10px clamp(10px,1.3vw,24px); }
   .wb-app:has(.cp-wide) .wb-lesson-header { margin-bottom:10px; }
-  .wb-app:has(.cp-wide) .wb-lesson-heading h1 { font-size:1.55rem; }
+  .wb-app:has(.cp-wide) .wb-lesson-heading { font-size:1.55rem; }
   .wb-workspace.cp-wide:not(.cp-solo) { grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr); }
   .cp-wide .cp-step h3 { font-size:clamp(2.5rem,3.6vw,4.2rem); }
   .cp-wide .cp-step-body p { font-size:1.9rem; }

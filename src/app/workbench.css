@@ -19,7 +19,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .wb-topbar { border-bottom: 1px solid var(--line); background: var(--surface); }
 .wb-topbar-inner, .wb-main { max-width: 1700px; margin: 0 auto; padding-inline: clamp(18px,3.3vw,60px); }
 .wb-topbar-inner { min-height: 70px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.wb-product, .wb-brand, .wb-global-actions, .wb-actions, .wb-section-title, .wb-stage-tools, .wb-lesson-actions, .wb-context, .wb-footer, .wb-footer > span, .wb-row {
+.wb-product, .wb-brand, .wb-global-actions, .wb-actions, .wb-section-title, .wb-stage-tools, .wb-lesson-actions, .wb-footer, .wb-footer > span, .wb-row {
   display: flex; align-items: center;
 }
 .wb-brand { gap: 9px; color: var(--teal); }
@@ -40,15 +40,21 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .wb-text { padding: 6px 7px; color: var(--teal); }
 .wb-app :is(.wb-primary,.wb-secondary,.wb-icon,.wb-text):disabled { opacity: .42; }
 .wb-main { padding-block: 36px 24px; }
-.wb-lesson-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 25px; }
-.wb-lesson-heading { min-width: 0; }
-.wb-context { gap: 9px; color: var(--muted); font-size: 0.8125rem; font-weight: 560; margin-bottom: 9px; line-height: 1.35; }
-.wb-context svg { color: var(--teal); }
-.wb-context span { color: var(--muted); }
-.wb-lesson-heading h1 { margin: 0; font-size: clamp(1.875rem,calc(3vw * var(--display-scale)),3rem); line-height: 1.09; letter-spacing: -.055em; font-weight: 680; overflow-wrap: anywhere; }
+.wb-lesson-header { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 25px; }
+.wb-lesson-heading { min-width: 0; margin: 0; font-size: clamp(1.875rem,calc(3vw * var(--display-scale)),3rem); line-height: 1.09; letter-spacing: -.055em; font-weight: 680; overflow-wrap: anywhere; }
 .wb-lesson-actions { flex-shrink: 0; }
 .wb-lesson-actions .wb-new { background: transparent; border-color: transparent; color: var(--muted); }
 .wb-lesson-actions .wb-new:hover { background: var(--hover); }
+.wb-message {
+  position: fixed; z-index: 4; inset-inline: 0; inset-block-end: max(12px, env(safe-area-inset-bottom));
+  inline-size: fit-content; max-inline-size: min(38rem, calc(100% - 26px)); margin-inline: auto;
+  overflow-wrap: anywhere; pointer-events: none;
+}
+.wb-message:not(:empty) {
+  padding: 10px 15px; border: 1px solid var(--control-line); border-radius: 9px;
+  color: var(--ink); background: var(--surface); box-shadow: 0 4px 20px #10191524;
+  font-size: .875rem; line-height: 1.45;
+}
 .wb-workspace { display: grid; grid-template-columns: minmax(0,1.87fr) minmax(360px,1fr); align-items: start; gap: clamp(14px,1.6vw,28px); }
 .wb-expanded { grid-template-columns: minmax(0,1fr); }
 .wb-card { background: var(--surface); border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 3px 10px #34493607; min-width: 0; }
@@ -170,9 +176,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .wb-brand > svg { width: 28px; height: 28px; }
   .wb-global-actions { gap: 2px; }
   .wb-global-actions button { font-size: 0.75rem; padding-inline: 9px; gap: 5px; }
-  .wb-lesson-heading h1 { font-size: 2.0625rem; }
-  .wb-lesson-header { margin-bottom: 16px; }
-  .wb-context { font-size: 0.75rem; }
+  .wb-lesson-heading { font-size: 2.0625rem; }
+  .wb-lesson-header { align-items: flex-start; flex-direction: column; margin-bottom: 16px; }
+  .wb-lesson-actions { flex-wrap: wrap; }
   .wb-workspace { gap: 14px; }
   .wb-card { border-radius: 12px; }
   .wb-transport { padding: 9px 8px 11px; }
@@ -208,10 +214,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (pointer: coarse) and (max-width: 600px) and (max-height: 880px) {
   .wb-topbar-inner { min-height: 54px; }
   .wb-main { padding-top: 5px; }
-  .wb-context { margin-bottom: 5px; }
-  .wb-context:has(.wb-message:empty) {
-    position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%);
-  }
   .wb-lesson-header { gap: 7px; margin-bottom: 8px; }
   .wb-workspace:has(> .cp-mobile-entry) { row-gap: 8px; }
   .wb-stage-header { padding-block: 2px; }
@@ -241,11 +243,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .wb-stage:has(.mp-scene[data-round]) .wb-disclosure p { margin-top: 2px; }
 }
 .wb-main:has(.wb-expanded) .wb-lesson-header { margin-bottom: 8px; }
-.wb-main:has(.wb-expanded) .wb-context { display: none; }
 @media (min-width: 851px) and (max-height: 820px) {
   .wb-stage:has(.mp-scene[data-round]) .wb-stage-header { padding-block: 3px; }
   .wb-main:has(.mp-scene[data-round]) { padding-top: 9px; }
-  .wb-main:has(.mp-scene[data-round]) .wb-context { margin-bottom: 3px; }
   .wb-stage:has(.mp-scene[data-round]) .wb-transport { padding-block: 4px 7px; }
 }
 @media (max-width: 850px) {
@@ -290,13 +290,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .wb-app:has(.wb-expanded) :is(.wb-topbar,.wb-lesson-actions,.wb-footer) { display: none; }
 .wb-app:has(.wb-expanded) .wb-main { max-width: none; padding: 9px clamp(8px,1.2vw,23px) 10px; }
 .wb-app:has(.wb-expanded) .wb-lesson-header { margin-bottom: 7px; }
-.wb-app:has(.wb-expanded) .wb-lesson-heading h1 { font-size: clamp(1.4375rem,calc(2.1vw * var(--display-scale)),2.25rem); }
+.wb-app:has(.wb-expanded) .wb-lesson-heading { font-size: clamp(1.4375rem,calc(2.1vw * var(--display-scale)),2.25rem); }
 .wb-expanded .mp-scene[data-wide-round] { --mp-round-height: clamp(358px, calc(100dvh - 400px), 900px); }
 @media (max-width: 600px) {
-  .wb-main:has(.mp-scene[data-round]) .wb-context:has(.wb-message:empty) {
-    position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%);
-  }
-  .wb-main:has(.mp-scene[data-round]) .wb-lesson-heading h1 { font-size: 1.8125rem; }
+  .wb-main:has(.mp-scene[data-round]) .wb-lesson-heading { font-size: 1.8125rem; }
   .wb-stage:has(.mp-scene[data-round]) .wb-transport { padding: 2px 7px 5px; }
   .wb-stage:has(.mp-scene[data-round]) .mt-readout { min-width: 52px; }
   .wb-stage:has(.mp-scene[data-round]) .mt-controls { margin-top: 1px; }

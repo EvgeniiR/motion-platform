@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 /** Keep wide tables keyboard-scrollable and announce the extra columns only when needed. */
@@ -18,7 +19,7 @@ export function ScrollableTable({label, children, className}: {
     return () => observer.disconnect()
   }, [])
   return <>
-    {overflows && <p className="wb-table-hint" id={hint}>↔ Прокрутите таблицу по горизонтали</p>}
+    {overflows && <p className="wb-table-hint" id={hint}>{tr('↔ Прокрутите таблицу по горизонтали', '↔ Scroll horizontally to see more columns')}</p>}
     <div className={className} ref={region} role="region" aria-label={label} aria-describedby={overflows ? hint : undefined}
       tabIndex={overflows ? 0 : undefined}>{children}</div>
   </>
