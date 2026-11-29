@@ -150,7 +150,7 @@ required for event facts or their statement references. It supports the same sta
 private document version 4, which is the version of a saved recipient copy. Public version 4
 carries graph givens, independent work comparisons, or their typed references. Its recipient copy
 uses private version 5. Public version 5 carries a grouped authored graph reference, route
-artwork, or both. Route artwork uses `actor.vessel` and `landmark.appearance`. Public version 6 carries average-speed questions. The recipient
+artwork, or both. Route artwork uses `actor.vessel` and `landmark.appearance`. Public version 6 carries average-speed questions, explicit stock-target answer units, and the neutral route marker glyph. The recipient
 copy uses the private version required by the teaching content. The
 private variant set and its answer key stay outside snapshots and recipient copies. Public
 notebook material excludes private time and work-run bookmarks.

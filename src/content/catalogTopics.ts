@@ -1,3 +1,4 @@
+import { fipiExamples } from './taskbook/fipi';
 import { problemById } from './taskbook/rows';
 
 export const mathTopics = [
@@ -48,6 +49,8 @@ const topicsByLesson: Readonly<Partial<Record<string, readonly MathTopicId[]>>> 
   'train-pole-slowdown': ['math:passage', 'math:stages'],
 };
 
+const sourceFamilies = new Map(fipiExamples.map(example => [example.id, example.practiceFamily]));
+
 const topicsByFamily: Record<string, readonly MathTopicId[]> = {
   'road-average-time': ['math:average', 'math:stages'],
   'road-average-distance': ['math:average', 'math:route'],
@@ -72,11 +75,14 @@ const topicsByFamily: Record<string, readonly MathTopicId[]> = {
   'work-stagger': ['math:rates', 'math:stages'],
   'work-rate-compare': ['math:rates', 'math:inference'],
   'tank-fill-drain': ['math:rates', 'math:stages'],
+  'work-inverse-rate': ['math:rates', 'math:inference'],
+  'tank-inverse-rate': ['math:rates', 'math:inference'],
+  'work-combined': ['math:rates', 'math:comparison'],
   'work-pairs': ['math:rates', 'math:comparison', 'math:inference'],
 };
 
 export function mathTopicsFor(lessonId: string) {
-  const problem = problemById.get(lessonId);
-  const ids = (problem ? topicsByFamily[problem.family] : topicsByLesson[lessonId]) ?? [];
+  const family = problemById.get(lessonId)?.family ?? sourceFamilies.get(lessonId);
+  const ids = (family ? topicsByFamily[family] : topicsByLesson[lessonId]) ?? [];
   return mathTopics.filter(topic => ids.includes(topic.id));
 }

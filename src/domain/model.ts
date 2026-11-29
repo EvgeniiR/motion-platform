@@ -2,7 +2,7 @@ import { q, type Rational } from './rational'
 
 export const environments = ['road', 'rail', 'river', 'lake', 'ring', 'clock', 'work', 'tank'] as const
 export type Environment = typeof environments[number]
-export const glyphs = ['cyclist', 'car', 'train', 'boat', 'raft', 'runner', 'hourHand', 'minuteHand', 'inlet', 'outlet', 'worker'] as const
+export const glyphs = ['cyclist', 'car', 'train', 'boat', 'raft', 'runner', 'hourHand', 'minuteHand', 'inlet', 'outlet', 'worker', 'marker'] as const
 export type Glyph = typeof glyphs[number]
 export const vesselStyles = ['barge', 'ship'] as const
 export type VesselStyle = typeof vesselStyles[number]

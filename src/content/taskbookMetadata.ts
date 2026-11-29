@@ -3,16 +3,28 @@ import { requiredLessonDocumentVersion, type LessonDocument } from '../library/s
 import type { LinkedStatement, StatementNode } from './statementNodes'
 import { problemById } from './taskbook/rows'
 import familyRecords from './taskbook/families.json'
-export { bankProblems } from './taskbook/bank'
+import { bankProblems as publisherProblems } from './taskbook/bank'
+import { fipiExamples } from './taskbook/fipi'
 
 const families = new Map(familyRecords.map(family => [family.id, family]))
 
+const sourceExamples = new Map(fipiExamples.map(example => [example.id, example]))
+export const bankProblems = publisherProblems.map(row => sourceExamples.has(row.id) ? {...row, exactLessonId:row.id} : row)
+const bankById = new Map(bankProblems.map(row => [row.id, row]))
+
 export function taskbookMetadataFor(lessonId: string) {
+  if (sourceExamples.has(lessonId)) {
+    const item = bankById.get(lessonId)!
+    const source = {url:item.url, label:item.publisher + ' · ' + (item.title.split(' · ').at(-1) ?? item.title)}
+    return {origin:'source-model', family:item.family, source, sources:[source],
+      attribution:'Интерактивная модель задачи ФИПИ с исходными данными',
+      difficulty:item.level === 'Базовый' ? 'Базовый' : 'Профильный'} as const
+  }
   const problem = problemById.get(lessonId)
   if (!problem) return
   const family = families.get(problem.family)!
   return {
-    family:family.title, source:family.sources[0], sources:family.sources,
+    origin:'authored', family:family.title, source:family.sources[0], sources:family.sources,
     attribution:'Авторская задача для подготовки к ЕГЭ',
     difficulty:problem.level === 'basic' ? 'Базовый' : 'Профильный',
   } as const
@@ -28,6 +40,7 @@ export interface BankProblem {
   publisher: string
   official: boolean
   relatedLessonId?: string
+  exactLessonId?: string
 }
 
 /** Use the same portable references as a teacher-composed condition. */
@@ -48,8 +61,8 @@ function boundStatement(template: string): LinkedStatement {
 }
 
 export function builtinDocument(lesson: Lesson): LessonDocument {
-  const problem = problemById.get(lesson.id)
-  const statement = problem && boundStatement(problem.statementTemplate)
+  const record = problemById.get(lesson.id) ?? sourceExamples.get(lesson.id)
+  const statement = record && boundStatement(record.statementTemplate)
   const doc: LessonDocument = {version:2, lesson, notes:[], ...(statement && {statement})}
   doc.version = requiredLessonDocumentVersion(doc)
   return doc

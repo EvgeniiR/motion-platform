@@ -1,4 +1,4 @@
-import { builtinDocument } from '../content/taskbookMetadata'
+import { builtinDocument, taskbookMetadataFor } from '../content/taskbookMetadata'
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { useLayoutEffect, useRef, useState } from 'react';
 import { resolveStatement } from '../content/statementBindings';
@@ -25,10 +25,11 @@ interface HandoutProps {
 
 type Preview = LessonDocument | TaskSnapshot;
 
-function Handout({ onOpen, onClose, hasDraft, subject, byline, source, loading, message, onRetry, makeDocument, copy }: HandoutProps & {
+function Handout({ onOpen, onClose, hasDraft, subject, byline, source, reference, loading, message, onRetry, makeDocument, copy }: HandoutProps & {
   subject?: Preview;
   byline?: string | null;
   source: string;
+  reference?: {label:string; url:string};
   loading?: boolean;
   message?: string;
   onRetry?: () => void;
@@ -72,6 +73,7 @@ function Handout({ onOpen, onClose, hasDraft, subject, byline, source, loading, 
       <div className="lesson-handout__reading" aria-busy={loading || undefined}>
         <p className="lesson-handout__source">{source}{subject && <> <span aria-hidden="true">·</span> {environmentLabels[subject.lesson.scene.environment]}</>}</p>
         <h1 tabIndex={-1} ref={heading}>{subject?.lesson.title ?? (loading ? 'Загружаем задачу…' : 'Урок недоступен')}</h1>
+        {reference && <p className="lesson-handout__byline"><a href={reference.url} target="_blank" rel="noreferrer">{reference.label}</a></p>}
         {byline && <p className="lesson-handout__byline">{byline}</p>}
         {message && <p className="lesson-handout__message" role="alert">{message}</p>}
         {subject && <p className="lesson-handout__statement">{resolveStatement(subject).text}</p>}
@@ -115,5 +117,6 @@ export default function LessonHandout({ link, client, checking, ...props }: Hand
     return <Handout {...props} source="Готовый урок" message="Эта ссылка на готовый урок недействительна."/>;
   }
   const doc = builtinDocument(link.builtin.lesson);
-  return <Handout {...props} source="Готовый урок" subject={doc} makeDocument={() => structuredClone(doc)}/>;
+  const metadata = taskbookMetadataFor(doc.lesson.id)
+  return <Handout {...props} source={metadata?.attribution ?? 'Готовый урок'} reference={metadata?.source} subject={doc} makeDocument={() => structuredClone(doc)}/>;
 }

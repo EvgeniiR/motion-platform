@@ -8,7 +8,7 @@ export const environmentLabels: Record<Environment, string> = {
 export const glyphLabels: Record<Glyph, string> = {
   cyclist: 'Велосипедист', car: 'Автомобиль', train: 'Поезд', boat: 'Лодка',
   raft: 'Плот', runner: 'Бегун', hourHand: 'Часовая стрелка',
-  minuteHand: 'Минутная стрелка', inlet: 'Приток', outlet: 'Сток', worker: 'Исполнитель',
+  minuteHand: 'Минутная стрелка', inlet: 'Приток', outlet: 'Сток', worker: 'Исполнитель', marker: 'Точка маршрута',
 }
 
 export const vesselLabels: Record<VesselStyle, string> = { barge: 'Баржа', ship: 'Корабль' }
