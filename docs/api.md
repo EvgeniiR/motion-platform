@@ -157,11 +157,12 @@ notebook material excludes private time and work-run bookmarks.
 The request limit is 1 MiB.
 
 Private lesson version 9 and public snapshot version 7 carry independent accumulation experiments,
-per-actor river currents, named route trials, coordinate-only encounter answers, repeat-route rules and integral parameter
-domains, including linked references to those integer restrictions and authored equality captions.
-A private or public writer chooses this version when one of those features is present.
-Readers require the matching version for these fields and preserve the original format of older records. A true `scene.independentStocks` places each participant on an independent local quantity
-curve. It has no common stock observation or stock-target question.
+per-actor river currents, named route trials, coordinate-only encounter answers, repeated road
+routes, whole-number parameter domains and their statement references, and authored equality
+captions. Writers select this version when any of those features is present. Readers require
+the matching version for those fields and preserve the original format of older records.
+With `scene.independentStocks` enabled, observations and questions use each participant's
+local quantity.
 
 Guest readers return `200 {"token":…,"snapshot":…,"createdAt":…,"byline":…}` and use
 `null` when no byline was provided. An unavailable share or unknown token returns

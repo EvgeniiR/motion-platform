@@ -46,9 +46,10 @@ document version 4 and public snapshot version 3. Graph givens and independent w
 use private version 5 and public version 4. Authored graph references that store the first stage
 after a group use private version 6 and public version 5. Explicit route artwork also uses public
 version 5 and retains the private document version required by the teaching data. Saved problem
-variants use private version 7. Average-speed questions use private version 8 and public version 6.
-Extended work, water, encounter and repeated route models, whole-number constraints and equality
-captions use private version 9 and public version 7. Keep a compatible API available to read
+variants use private version 7. Average-speed questions, explicit stock-target answer units,
+and neutral route markers use private version 8 and public version 6. Independent quantities,
+per-participant currents, named trials, coordinate-only encounter answers, repeated route rules,
+whole-number domains and named equalities use private version 9 and public version 7. Keep a compatible API available to read
 each format after teachers save it. Existing records and links keep their stored formats.
 
 The taskbook and unlisted copy links read immutable snapshots through the Motion API.

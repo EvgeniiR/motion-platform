@@ -582,8 +582,8 @@ load. Version 4 carries event facts or typed references to them. Version 5 carri
 independent work comparisons, their typed references, or notebook bookmarks scoped to a work run.
 Version 6 is required when an authored graph reference stores both the starting stage and
 the first stage after the graph group. Private version 7 carries a saved set of problem variants. Version 8 carries average-speed questions, stock targets with an explicitly selected answer unit, and the neutral route marker glyph for mixed-mode journeys. Version 9 preserves independent accumulation,
-participant-specific river currents, repeated road routes, whole-number domains, named equality
-premises and coordinate-only encounter answers. `src/domain/lessonFeatures.ts` identifies this
+participant-specific river currents, named route trials, repeated road routes, whole-number
+domains, named equality premises and coordinate-only encounter answers. `src/domain/lessonFeatures.ts` identifies this
 model for both the private writer and public snapshot projection.
 Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Playback and automatic solution disclosure are kept in memory.
