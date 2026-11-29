@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { cloudErrorMessage, type CloudConnection } from '../cloud/CloudLibrary';
 import { isAccountChange } from '../cloud/client';
 import { LessonFileDownload } from '../library/LessonFiles';
-import { saveLesson, type LessonDocument } from '../library/storage';
+import { saveLesson, saveLessonCopy, type LessonDocument } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
 import { TextField } from './Fields';
 import { Dialog } from './ui';
@@ -22,13 +22,17 @@ interface SaveProps {
   doc: LessonDocument;
   cloud: CloudConnection;
   initial?: SaveFields;
+  conflict?: boolean;
   attempts: SaveAttempts;
   onClose: () => void;
   onSignIn: (title: string) => void;
   onSaved: (destination: Destination) => void;
+  onDownloaded?: () => void;
 }
 
-export default function SaveDialog({ doc, cloud, initial, attempts, onClose, onSignIn, onSaved }: SaveProps) {
+export default function SaveDialog({
+  doc, cloud, initial, conflict, attempts, onClose, onSignIn, onSaved, onDownloaded,
+}: SaveProps) {
   const [name, setName] = useState(initial?.name ?? doc.lesson.title);
   const [destination, setDestination] = useState<Destination>(initial?.destination ?? 'device');
   const [error, setError] = useState('');
@@ -50,8 +54,18 @@ export default function SaveDialog({ doc, cloud, initial, attempts, onClose, onS
     if (!title) { setError('Введите название версии.'); return; }
     const named = { ...doc, lesson: { ...doc.lesson, title } };
     if (destination === 'device') {
-      try { saveLesson(named); onSaved('device'); }
-      catch (error) { setError(storageErrorMessage(error)); }
+      saving.current = true;
+      if (conflict) setBusy(true);
+      try {
+        if (conflict) await saveLessonCopy(named);
+        else saveLesson(named);
+        onSaved('device');
+      } catch (error) {
+        setError(storageErrorMessage(error));
+      } finally {
+        saving.current = false;
+        if (conflict) setBusy(false);
+      }
       return;
     }
     if (!connection || !session || paused) { onSignIn(name); return; }
@@ -102,7 +116,9 @@ export default function SaveDialog({ doc, cloud, initial, attempts, onClose, onS
         </fieldset>}
       </fieldset>
       <p className="wb-hint wb-save-destination-note">
-        {destination === 'device' ? 'Условие и решение сохранятся в библиотеке этого браузера.'
+        {destination === 'device' ? (conflict
+          ? 'Сохраните правки этой вкладки отдельной версией в библиотеке.'
+          : 'Условие и решение сохранятся в библиотеке этого браузера.')
           : !connection ? (cloud.checking ? 'Проверяем хранилище аккаунта…' : 'Хранилище аккаунта сейчас недоступно.')
           : paused ? 'Возобновите доступ к аккаунту, чтобы сохранить версию.'
           : session ? <>Приватная версия в аккаунте <strong>{session.email}</strong>.</>
@@ -117,6 +133,6 @@ export default function SaveDialog({ doc, cloud, initial, attempts, onClose, onS
         </button>
       </div>
     </form>
-    <LessonFileDownload className="wb-save-file" doc={fileDocument} />
+    <LessonFileDownload className="wb-save-file" doc={fileDocument} onDownload={onDownloaded} />
   </Dialog>;
 }

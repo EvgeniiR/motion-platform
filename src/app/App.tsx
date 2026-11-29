@@ -11,8 +11,10 @@ import { discardPendingSaveReturn, takeAccountLink, takeAccountReturn, takeProvi
   type AccountLink, type AccountReturn, type ProviderReturn } from '../cloud/accountLink'
 import { createTaskbookClient } from '../taskbook/client'
 import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
-import { DraftRecovery } from '../library/DraftRecovery'
-import { openVariantDocument, readDraft, recoverUnreadableDraft, replaceDraft, UnreadableDraftError,
+import { DraftConflictRecovery, DraftRecovery, type DraftConflict } from '../library/DraftRecovery'
+import { downloadLessonFile, lessonFileErrorMessage } from '../library/lessonFile'
+import { clearConflictingDraft, LessonStorageError, openVariantDocument, readConflictingDraft, readDraft,
+  recoverUnreadableDraft, replaceDraft, UnreadableDraftError, writeConflictingDraft,
   writeDraft, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { parseTaskLink } from '../taskbook/links'
@@ -54,7 +56,7 @@ function accountEntry(): AccountEntry | undefined {
 // Read and clear the account fragment before React mounts, including in development StrictMode.
 let initialAccount = accountEntry()
 
-function initialDocument(): { doc: LessonDocument; saved: boolean; error: string; unreadableDraft?: UnreadableDraftError } {
+function deviceDocument(): { doc: LessonDocument; saved: boolean; error: string; unreadableDraft?: UnreadableDraftError } {
   const initial: LessonDocument = {version:2, lesson:catalog[0], notes:[]}
   try {
     const saved = readDraft()
@@ -66,12 +68,21 @@ function initialDocument(): { doc: LessonDocument; saved: boolean; error: string
   }
 }
 
+function initialDocument(): ReturnType<typeof deviceDocument> & { conflict?: DraftConflict } {
+  try {
+    const draft = readConflictingDraft()
+    if (draft) return { doc: draft, saved: false, error: '', conflict: { persisted: true, wasPersisted: true } }
+  } catch { /* Device drafts remain available when tab storage cannot be read. */ }
+  return deviceDocument()
+}
+
 export default function App() {
   const [initial] = useState(initialDocument)
   const [doc, setDoc] = useState(initial.doc)
   const latestDoc = useRef(initial.doc)
   const [saved,setSaved] = useState(initial.saved)
   const [issue,setIssue] = useState(initial.error)
+  const [conflict,setConflict] = useState(initial.conflict)
   const [unreadableDraft,setUnreadableDraft] = useState(initial.unreadableDraft)
   const [recoveryError,setRecoveryError] = useState('')
   const [continuing,setContinuing] = useState(false)
@@ -119,14 +130,39 @@ export default function App() {
     if (!account?.providerReturn || account.outcome || !cloud.session) return
     resumeAccountDestination(account)
   }, [account, cloud.session])
+  const needsUnloadWarning = Boolean(conflict && !conflict.persisted && (!conflict.copy || conflict.copy === 'file'))
+  useEffect(() => {
+    if (!needsUnloadWarning) return
+    function warnAboutUnsavedConflict(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warnAboutUnsavedConflict)
+    return () => window.removeEventListener('beforeunload', warnAboutUnsavedConflict)
+  }, [needsUnloadWarning])
   const notify = useCallback((text: string) => {
     clearTimeout(timer.current)
     setMessage(text)
     timer.current=setTimeout(() => setMessage(''), 4500)
   }, [])
+  function preserveConflictingDraft(next: LessonDocument) {
+    let error: string | undefined
+    try { writeConflictingDraft(next) }
+    catch (failure) { error = storageErrorMessage(failure) }
+    setSaved(false)
+    setIssue('')
+    setUnreadableDraft(undefined)
+    setConflict(current => ({
+      persisted: !error,
+      wasPersisted: !error || Boolean(current?.wasPersisted),
+      error,
+    }))
+    return error
+  }
   function commit(next: LessonDocument) {
     latestDoc.current = next
     setDoc(next)
+    if (conflict) return preserveConflictingDraft(next)
     try {
       writeDraft(next)
       setSaved(true)
@@ -134,6 +170,7 @@ export default function App() {
       setIssue('')
     }
     catch (err) {
+      if (err instanceof LessonStorageError && err.issue === 'draft-changed') return preserveConflictingDraft(next)
       const message = storageErrorMessage(err)
       setSaved(false)
       if (err instanceof UnreadableDraftError) {
@@ -144,6 +181,44 @@ export default function App() {
       }
       return message
     }
+  }
+  function markConflictCopy(source: LessonDocument, copy: NonNullable<DraftConflict['copy']>) {
+    if (latestDoc.current !== source) return
+    setConflict(current => current && {
+      ...current,
+      copy: copy === 'file' ? current.copy ?? copy : copy,
+      error: undefined,
+    })
+  }
+  function downloadConflict() {
+    try {
+      downloadLessonFile(doc)
+      markConflictCopy(doc, 'file')
+    } catch (error) {
+      setConflict(current => current && { ...current, error: lessonFileErrorMessage(error) })
+    }
+  }
+  function openDeviceDraft() {
+    if (!conflict?.copy) return
+    const next = deviceDocument()
+    if (next.error) {
+      setConflict({ ...conflict, error: next.error })
+      return
+    }
+    try { clearConflictingDraft() }
+    catch (error) {
+      if (conflict.wasPersisted) {
+        setConflict({ ...conflict, error: storageErrorMessage(error) })
+        return
+      }
+    }
+    latestDoc.current = next.doc
+    setDoc(next.doc)
+    setSaved(next.saved)
+    setUnreadableDraft(next.unreadableDraft)
+    setConflict(undefined)
+    resetWorkspace()
+    requestAnimationFrame(() => lessonHeading.current?.focus({ preventScroll: true }))
   }
   async function continueWithCurrentLesson() {
     if (!unreadableDraft || continuing) return
@@ -191,6 +266,7 @@ export default function App() {
     else setModal(undefined)
   }
   function installLesson(next: LessonDocument, source = doc) {
+    if (conflict) throw new LessonStorageError('draft-changed')
     compileScene(next.lesson)
     const previous = isOriginalBuiltin(source, catalog) ? undefined : source
     let archived: boolean
@@ -250,6 +326,8 @@ export default function App() {
       </div>
     </div></header>
     <main className="wb-main">
+      {conflict && <DraftConflictRecovery conflict={conflict} onSave={() => setModal({kind:'save'})}
+        onDownload={downloadConflict} onOpenDraft={openDeviceDraft}/>}
       {unreadableDraft && <DraftRecovery raw={unreadableDraft.raw} error={recoveryError}
         continuing={continuing} onContinue={continueWithCurrentLesson}/>}
       {issue && <div role="alert" className="wb-error">{issue}<button className="wb-text" onClick={() => setIssue('')}>Закрыть</button></div>}
@@ -297,10 +375,13 @@ export default function App() {
     </Dialog>}
     {modal?.kind === 'settings' && <Settings authoredStatement={modal.fresh ? undefined : doc} lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter} initialDestination={modal.destination}
       onApply={applyLesson} onClose={() => setModal(modal.fromVariants ? {kind:'variants'} : undefined)}/>}
-    {modal?.kind === 'save' && <SaveDialog doc={doc} cloud={cloud} initial={modal.initial} attempts={saveAttempts.current}
+    {modal?.kind === 'save' && <SaveDialog doc={doc} cloud={cloud} initial={modal.initial}
+      conflict={Boolean(conflict)} attempts={saveAttempts.current}
+      onDownloaded={conflict ? () => markConflictCopy(doc, 'file') : undefined}
       onClose={() => setModal(undefined)}
       onSignIn={title => setModal({ kind: 'library', entry: 'account', account: { destination: 'save', title } })}
       onSaved={destination => {
+        if (conflict) markConflictCopy(doc, destination)
         setModal(undefined)
         notify(destination === 'account' ? 'Версия сохранена в аккаунте' : 'Версия добавлена в библиотеку на устройстве')
       }}/>}

@@ -43,6 +43,42 @@ export function DraftRecovery({ raw, error, continuing, onContinue }: {
   </section>;
 }
 
+export interface DraftConflict {
+  persisted: boolean;
+  wasPersisted: boolean;
+  copy?: 'device' | 'account' | 'file';
+  error?: string;
+}
+
+export function DraftConflictRecovery({ conflict, onSave, onDownload, onOpenDraft }: {
+  conflict: DraftConflict;
+  onSave: () => void;
+  onDownload: () => void;
+  onOpenDraft: () => void;
+}) {
+  const title = useId();
+  const copyMessage = {
+    device: 'Копия сохранена в разделе «Мои задачи».',
+    account: 'Копия сохранена в аккаунте.',
+    file: 'Файл передан браузеру. Дождитесь скачивания, прежде чем открыть черновик устройства.',
+  };
+  return <section className="draft-recovery draft-conflict" aria-labelledby={title}>
+    <div className="draft-recovery__summary">
+      <h2 id={title}>Черновик изменился в другой вкладке</h2>
+      <p role="alert">{conflict.persisted
+        ? 'Ваши правки восстановятся при перезагрузке этой вкладки.'
+        : 'Браузер не смог сохранить правки этой вкладки. Сохраните копию или скачайте файл перед перезагрузкой.'}</p>
+      {conflict.copy && <p role="status">{copyMessage[conflict.copy]}</p>}
+    </div>
+    <div className="draft-recovery__actions">
+      <button className="wb-primary" type="button" onClick={onSave}>Сохранить копию</button>
+      <button className="wb-secondary" type="button" onClick={onDownload}><Icon name="file" />Скачать файл урока</button>
+      {conflict.copy && <button className="wb-secondary" type="button" onClick={onOpenDraft}>Открыть черновик устройства</button>}
+      {conflict.error && <p className="draft-recovery-error" role="alert">{conflict.error}</p>}
+    </div>
+  </section>;
+}
+
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 
 export function DraftBackups({ backups }: { backups: ReturnType<typeof listDraftBackups> }) {
