@@ -106,9 +106,8 @@ function swappedAssignments(b: SceneBuilder) {
   const end = add(earlier,later)
   const iraShare = div(ira,sheets)
   const lenaShare = div(lena,sheets)
-  const one = b.known('one','Целый заказ','100','%')
-  const portionRate = (share: Scalar, duration: Scalar) => div(mul(one,share),duration)
-  return b.lesson(work(b,'%',one,end,[
+  const portionRate = (share: Scalar, duration: Scalar) => div(share,duration)
+  return b.lesson(work(b,'%','100',end,[
     worker('cards','Карточки · Ира → Лена',portionRate(iraShare,earlier),end,
       {at:earlier,rate:portionRate(lenaShare,later)}),
     worker('ribbon','Лента · Лена → Ира',portionRate(half,earlier),end,
@@ -126,7 +125,7 @@ function exercise(id: string, title: string, family: string, level: AuthoredCase
 export const workRelationCases: readonly AuthoredCase[] = [
   exercise('work-equal-contributions','Сборка одной партии','Равные вклады исполнителей','basic',
     ['reshu-profile-26596','reshu-basic-39799'],'10','h',
-    'Анна и Вера вместе собирают партию за {joint}. За {firstTime} Анна выполняет столько же работы, сколько Вера за {secondTime}. Считаем всю партию за {batch}. На сцене Анна собирает такую же партию одна. {question}',equalContributions),
+    'Анна и Вера вместе собирают партию за {joint}. За {firstTime} Анна выполняет столько же работы, сколько Вера за {secondTime}. Объём партии равен {batch}. На сцене Анна собирает такую же партию одна. {question}',equalContributions),
   exercise('work-unknown-print-run','Сколько листов в тираже?','Объём работы по разности времён','profile',
     ['reshu-profile-99621'],'48','item',
     'Две машины одновременно начали печатать два одинаковых тиража. Первая печатает со скоростью {fast}, вторая — {slow}. Второй тираж был готов на {gap} позже первого. {question}',unknownAmount),
@@ -138,5 +137,5 @@ export const workRelationCases: readonly AuthoredCase[] = [
     'На два одинаковых заказа поставили две бригады. В первой было {first}, во второй — {second}. Все переплётчики работают с одинаковой производительностью. Через {before} из второй бригады в первую перевели {moved}. Оба заказа начали и закончили одновременно. На графике труд каждой бригады измерен в человеко-часах. {question}',transferredTeam),
   exercise('work-simultaneous-swap','Карточки и лента для выставки','Обмен заданиями','basic',
     ['reshu-basic-514916'],'64','item',
-    'Ира начала оформлять {sheets} карточек, а Лена — размечать ленту. В один момент они обменялись заданиями. Обе начали и закончили одновременно. Отношение темпа Иры к темпу Лены равно {factor} для каждого вида работы. Каждая разметила половину ленты. Шкала каждой линии — от нуля до {one} своего заказа. {question}',swappedAssignments),
+    'Ира начала оформлять {sheets} карточек, а Лена — размечать ленту. В один момент они обменялись заданиями. Обе начали и закончили одновременно. Отношение темпа Иры к темпу Лены равно {factor} для каждого вида работы. Каждая разметила половину ленты. Каждая линия показывает выполненную часть своего заказа в процентах. {question}',swappedAssignments),
 ]

@@ -21,7 +21,7 @@ export function SceneData({lesson, navigate}: {lesson: Lesson; navigate: (destin
   const sceneFields: DataField[] = [
     {section:'Сцена', path:'extent', label:extentName(scene), value:quantity(scene.extent, units.quantity)},
   ]
-  if (stock) sceneFields.push({section:'Сцена', path:'initialStock',
+  if (stock && !scene.independentStocks) sceneFields.push({section:'Сцена', path:'initialStock',
     label:initialStockName(scene), value:quantity(scene.initialStock ?? '0', units.quantity)})
   if (scene.environment === 'river' || (scene.environment === 'lake' && scene.current !== undefined))
     sceneFields.push({section:'Сцена', path:'current', label:'Скорость течения', value:quantity(scene.current ?? '0', units.rate)})
@@ -31,7 +31,8 @@ export function SceneData({lesson, navigate}: {lesson: Lesson; navigate: (destin
       const fields: DataField[] = []
       const add = (path: string, label: string, value: string) =>
         fields.push({section:'Участники', actor:actor.id, path, label, value})
-      if (!stock) add(actor.id + '.initial', 'Начальное положение', quantity(actor.initial, units.quantity))
+      if (!stock || (scene.environment === 'work' && scene.independentStocks))
+        add(actor.id + '.initial', stock ? 'Выполнено в начале' : 'Начальное положение', quantity(actor.initial, units.quantity))
       if (actor.current !== undefined) add(actor.id + '.current', 'Течение опыта', quantity(actor.current, units.rate))
       if (actor.length !== undefined) add(actor.id + '.length', 'Длина', quantity(actor.length, units.quantity))
       actor.stages.forEach((stage, index) => {

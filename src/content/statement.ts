@@ -359,7 +359,8 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         break
       case 'position': {
         const subject = actor(quantity.actorId)
-        what = scene.independentStocks ? phrase`объём в отдельном опыте ${name(quantity.actorId)}` : isMeasuredTrain(scene.environment, subject)
+        what = scene.independentStocks ? (scene.environment === 'work'
+          ? phrase`выполненная работа для «${name(quantity.actorId)}»` : phrase`объём в отдельном опыте ${name(quantity.actorId)}`) : isMeasuredTrain(scene.environment, subject)
           ? phrase`координата правого конца поезда${trainNameSuffix(subject)}`
           : phrase`координата участника ${name(quantity.actorId)}`
         break

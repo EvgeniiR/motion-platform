@@ -89,7 +89,7 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
   add(scene.extent, 'Сцена', 'extent', extentName(scene))
   add(scene.repeatRoute?.returnMinutes, 'Сцена', 'repeatRoute.returnMinutes', 'Длительность обратного хода')
   add(scene.current, 'Сцена', 'current', 'Скорость течения')
-  add(scene.initialStock, 'Сцена', 'initialStock', 'Исходное количество')
+  if (!scene.independentStocks) add(scene.initialStock, 'Сцена', 'initialStock', 'Исходное количество')
   for (const mark of scene.landmarks) add(mark.at, 'Отметки', mark.id + '.at', 'Отметка «' + mark.label + '» · координата')
   for (const actor of scene.actors) {
     function field(value: Scalar | undefined, path: string, label: string) {
