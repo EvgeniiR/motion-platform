@@ -16,7 +16,7 @@ import { LandmarkHandle, type LandmarkControls } from './LandmarkHandle';
 import { landmarkSource } from './landmarkEditing';
 import { Figure, LandmarkFigure, TrainBody } from './Figures';
 import { LandmarkArt, RailStructure, RouteSetting, TreePlate } from './RouteArtwork';
-import { actorArtworkAt } from './actorArtworkAt';
+import { actorArtworkAt, actorStageAt } from './actorArtworkAt';
 import { participantCaption } from './participantCaption';
 import type { ActorArtwork, LandmarkArtwork, SettingArtwork } from '../domain/sceneArtwork';
 import { coordinate, faceLandmarks, fitLandmarkCaption, measure, routeBounds, scaleTicks, spreadLabels, travellerLabelLeft } from './projection';
@@ -100,7 +100,7 @@ const Ordinate = memo(function Ordinate({ ticks, x, y, width, unit, labelScale }
   </g>;
 });
 
-function Traveller({ actor, artwork, at, state, current, lane, axis, index, length, schematic, width, pick, labelScale, guides, symbolicHeading }: { symbolicHeading?: number; artwork?: ActorArtwork; guides: readonly number[]; labelScale: number; actor: Actor; at: number; state: Frame['actors'][number]; current?: Rational; lane: number; axis: number; index: number; length?: number; schematic: boolean; width: number; pick?: (id: string) => void }) {
+function Traveller({ actor, artwork, stopped, at, state, current, lane, axis, index, length, schematic, width, pick, labelScale, guides, symbolicHeading }: { symbolicHeading?: number; artwork?: ActorArtwork; stopped?: boolean; guides: readonly number[]; labelScale: number; actor: Actor; at: number; state: Frame['actors'][number]; current?: Rational; lane: number; axis: number; index: number; length?: number; schematic: boolean; width: number; pick?: (id: string) => void }) {
   const vessel = vesselStyle(actor);
   const hasLength = length !== undefined;
   const symbolic = symbolicHeading !== undefined;
@@ -112,7 +112,9 @@ function Traveller({ actor, artwork, at, state, current, lane, axis, index, leng
   const limit = Math.max(1,Math.min(width < 400 ? 24 : 32, Math.floor((width-24)/(7.6*labelScale))));
   const caption = participantCaption(actor);
   const name = caption.length > limit ? caption.slice(0,limit-1)+'…' : caption;
-  const labelWidth = Math.min(width-12, (Math.max(name.length, motion?.caption.length ?? 0)*7.6+14)*labelScale);
+  const stopCaption = stopped ? tr('Остановка', 'Stopped') : undefined;
+  const status = motion?.caption ?? stopCaption;
+  const labelWidth = Math.min(width-12, (Math.max(name.length, status?.length ?? 0)*7.6+14)*labelScale);
   const hullGap = state.waterMotion === 'moored' ? 55 : 38;
   const labelGap = !schematic && (vessel || state.waterMotion || artwork) ? hullGap : 29;
   const hitRadius = (vessel || artwork) && !schematic ? 36 : 24;
@@ -160,11 +162,13 @@ function Traveller({ actor, artwork, at, state, current, lane, axis, index, leng
         <path d="M-11 0h22m-5-4 5 4-5 4" stroke="var(--plate-paper, #fffaf0)" strokeWidth="5.2"/>
         <path d="M-11 0h22m-5-4 5 4-5 4" stroke="currentColor" strokeWidth="2.6"/>
       </g>}
-      <g className="mp-plate-traveller-label" transform={`translate(${labelX} ${(motion ? -31 : -20)*labelScale})`}>
-        <rect width={labelWidth} height={(motion ? 33 : 20)*labelScale} rx="4" fill="var(--plate-card, #f9f7e9)" fillOpacity="var(--plate-label-opacity, .93)" stroke="var(--plate-axis, #aeb9a8)" strokeWidth=".8"/>
+      <g className="mp-plate-traveller-label" transform={`translate(${labelX} ${(status ? -31 : -20)*labelScale})`}>
+        <rect width={labelWidth} height={(status ? 33 : 20)*labelScale} rx="4" fill="var(--plate-card, #f9f7e9)" fillOpacity="var(--plate-label-opacity, .93)" stroke="var(--plate-axis, #aeb9a8)" strokeWidth=".8"/>
         <text x={7*labelScale} y={14*labelScale}>{name}</text>
         {motion && <text data-water-motion={state.waterMotion} x={7*labelScale} y={27*labelScale}
           style={{fontSize:10.5*labelScale, fontWeight:650}}>{motion.caption}</text>}
+        {stopCaption && <text data-route-stop="" x={7*labelScale} y={27*labelScale}
+          style={{fontSize:10.5*labelScale, fontWeight:700}}>{stopCaption}</text>}
         {motion && <title>{tr('Курс относительно воды и движение относительно берега', 'Heading through the water and motion relative to the shore')}</title>}
       </g>
       <rect x={symbolic ? (symbolicHeading < 0 ? -8 : -symbolWidth-8) : hasLength ? -span-10 : -hitRadius*labelScale} y={-40*labelScale} width={symbolic ? symbolWidth+16 : hasLength ? span+20 : 2*hitRadius*labelScale} height={48*labelScale} fill="transparent"/>
@@ -321,7 +325,17 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     lesson.scene.actors.length === 1 && lesson.scene.actors[0].artwork === 'snail' && lesson.scene.landmarks.length === 1) {
     return <TreePlate {...{lesson,frame,width,ticks,unit,onSelectActor}}/>;
   }
-  const caption = [lesson.title, symbolicCaption, gapLabel && tr('расстояние между участниками {{0}}', 'distance between participants {{0}}', gapLabel)].filter(Boolean).join(' · ');
+  // The two separate routes to a common finish explicitly state an en-route stop.
+  // A zero rate before departure or in a terminal stage is a different state.
+  const stopped = !editing && lesson.scene.artwork === 'sharedDestination' && frame.time.cmp(0) > 0
+    ? actors.find(({actor}, i) => {
+      if (actor.stages.length < 3 || frame.actors[i].rate.cmp(0) !== 0) return false;
+      const stage = actorStageAt(actor, simulation.events, frame.time);
+      return stage && stage !== actor.stages[0] && stage !== actor.stages.at(-1);
+    })?.actor
+    : undefined;
+  const stopDescription = stopped && tr('{{0}} · остановка', '{{0}} · stopped', participantCaption(stopped));
+  const caption = [lesson.title, stopDescription, symbolicCaption, gapLabel && tr('расстояние между участниками {{0}}', 'distance between participants {{0}}', gapLabel)].filter(Boolean).join(' · ');
   return <svg className="mp-scene-plate" data-testid="scene-plate" role={editing ? 'group' : 'img'} aria-label={caption} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <Ground artwork={lesson.scene.artwork} environment={lesson.scene.environment} width={width} horizon={horizon} floor={floor} schematic={schematic} lanes={lanes} bridge={layout.bridge}/>
     {railArtwork.map(({id,art,entry,exit}) => entry && exit && exit.x > entry.x &&
@@ -368,7 +382,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const symbolicHeading = headings && (state.rate.cmp(0) ||
         headings.find(entry => entry.time.cmp(frame.time) <= 0)?.heading || headings.at(-1)?.heading || 1);
       const nose = symbolicHeading === -1 ? state.leftEnd ?? state.position : state.position;
-      return <Traveller key={actor.id} actor={actor} artwork={actorArtworkAt(actor, simulation.events, frame.time)} at={x(nose)} symbolicHeading={symbolicHeading} state={state} current={relative ? undefined : state.current ?? current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale} guides={guides}/>;
+      return <Traveller key={actor.id} actor={actor} artwork={actorArtworkAt(actor, simulation.events, frame.time)} stopped={stopped?.id === actor.id} at={x(nose)} symbolicHeading={symbolicHeading} state={state} current={relative ? undefined : state.current ?? current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale} guides={guides}/>;
     })}
     {gap && <g className="mp-route-gap" data-proof-distance={gap === clearance ? undefined : gap.distance.toString()} data-vessel-clearance={clearance?.distance.toString()}>
       <path d={`M${x(gap.a)} ${bracketY-5*labelScale}V${bracketY}H${x(gap.b)}V${bracketY-5*labelScale}`}
