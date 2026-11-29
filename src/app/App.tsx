@@ -17,7 +17,7 @@ import { DraftConflictRecovery, DraftRecovery, type DraftConflict } from '../lib
 import { downloadLessonFile, lessonFileErrorMessage } from '../library/lessonFile'
 import { ACCOUNT_EXIT_KEY, accountDeviceHasDraft, accountDeviceWorkspace, accountWorkspaceInvalidated,
   announceAccountExit, clearAccountDeviceCopies, clearConflictingDraft, clearGuestDraft, LessonStorageError, readConflictingDraft, writeConflictingDraft, openVariantDocument, readDraft, recoverUnreadableDraft,
-  replaceDraft, saveLesson, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
+  replaceDraft, saveLesson, saveLessonCopy, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { parseTaskLink } from '../taskbook/links'
 import { ClassVariantsDialog } from '../variants/ClassVariantsDialog'
@@ -286,6 +286,16 @@ export default function App() {
   }
 
   async function signOut(user: Account, workspace: AccountDeviceWorkspace | undefined, choice: SignOutChoice, localDraft?: LessonDocument) {
+    let archivedEdits = false
+    if (!choice.removeCopies && activeWorkspace?.uid === user.uid && !saved) {
+      try {
+        writeDraft(latestDoc.current, activeWorkspace)
+        setSaved(true)
+      } catch {
+        await saveLessonCopy(latestDoc.current, activeWorkspace)
+        archivedEdits = true
+      }
+    }
     try {
       await cloud.client.signOut(user)
     } catch (failure) {
@@ -309,6 +319,7 @@ export default function App() {
     cloud.acceptAccount(null)
     setDeviceEpoch(value => value + 1)
     if (cleanupIssue) setIssue(cleanupIssue)
+    else if (archivedEdits) notify('Вы вышли. Последние правки сохранены отдельным уроком на устройстве в этом аккаунте.')
     else notify(choice.removeCopies ? 'Вы вышли из аккаунта. Локальные копии аккаунта удалены.' : 'Вы вышли из аккаунта. Локальные копии сохранены до следующего входа.')
   }
 
@@ -555,6 +566,7 @@ export default function App() {
       onApply={applyLesson} onClose={() => setModal(modal.fromVariants ? {kind:'variants'} : undefined)}/>}
     {modal?.kind === 'sign-out' && <SignOutDialog account={modal.user}
       current={activeWorkspace?.uid === modal.user.uid ? doc : undefined}
+      currentSaved={saved}
       legacy={legacyDraft}
       onClose={() => setModal({ kind: 'library', entry: 'account' })}
       onConfirm={choice => signOut(modal.user, modal.workspace, choice, legacyDraft)}/>}

@@ -49,7 +49,9 @@ validate and end that session in the same request. **Общее устройст
 asks the teacher to confirm deletion of account-derived copies in this browser. The dialog
 allows downloading the current lesson before confirming. **Личный компьютер** retains the
 copies until the next verified sign-in. In both cases a guest sees the independent device draft.
-If the session cannot be ended, the dialog keeps the editor's work and offers a retry.
+Personal-device exit first preserves edits that have yet to reach device storage. A storage
+failure keeps the lesson open for retry or download. If the session cannot be ended, the dialog
+keeps the editor's work and offers a retry.
 
 Older device data has no reliable account provenance. The shared-device exit offers an
 explicit choice to remove the named active device draft, while retaining the existing
