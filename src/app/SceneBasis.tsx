@@ -20,6 +20,9 @@ export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicP
     const reference = lesson.scene.actors.find(actor => actor.id === proof.referenceActorId)!
     title = 'Движение относительно участника «' + reference.name + '»'
     description = 'Этот участник остаётся в нуле. Из условия можно определить, как меняется положение остальных относительно него.'
+  } else if (proof.kind === 'underdetermined' && proof.workTotal) {
+    title = 'Можно определить, сколько сделано вместе'
+    description = 'В графике и таблице доступен общий результат. Для отдельных участников данных недостаточно.'
   } else {
     title = { underdetermined: 'Данных недостаточно для однозначной сцены', inconsistent: 'Противоречие в условии',
       unsupported: 'Расчёт сцены по условию пока недоступен' }[proof.kind]

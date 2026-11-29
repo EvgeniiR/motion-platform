@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
 import type { Lesson, Scalar } from '../domain/model'
+import { q } from '../domain/rational'
+import { workTotalAt } from './workTotal'
 import { resolveScene } from './sceneInference'
 
 const builtIn = (id: string) => structuredClone(catalog.find(lesson => lesson.id === id)!)
@@ -37,6 +39,50 @@ describe('proof-derived scene inference', () => {
     expect(slower.inferred['solo-time']).toBe('15')
     expect(slower.simulation.stateAt(360).stock?.toString()).toBe('7/10')
     expect(t).toMatchObject({value:'812',given:false})
+  })
+
+  it('proves shared output after unit conversion and algebra without choosing individual rates', () => {
+    const lesson = family()
+    const x = {param:'v'}, y = {param:'w'}
+    lesson.parameters = [
+      {id:'v',label:'v',unit:'item/h',given:false,value:'6'},
+      {id:'w',label:'w',unit:'item/h',given:false,value:'4'},
+      {id:'total',label:'Total',unit:'item/h',given:true,value:'10'},
+    ]
+    lesson.relations = [{id:'sum', left:{op:'add',left:x,right:y}, right:{param:'total'},unit:'item/h'}]
+    Object.assign(lesson.scene,{environment:'work',unit:'item',period:'minute',duration:'180',initialStock:'1/3'})
+    lesson.scene.actors.push({...lesson.scene.actors[0], id:'b', stages:[{id:'b-go', start:{kind:'time',minutes:'0'},rate:y}]})
+    for (const sample of ['2','8']) {
+      lesson.parameters[0].value = sample
+      const result = resolveScene(lesson)
+      if (result.kind !== 'underdetermined' || !result.workTotal) throw new Error('Expected a proved joint output')
+      expect(workTotalAt(result.workTotal,q(30))?.toString()).toBe('16/3')
+      expect(workTotalAt(result.workTotal,q(180))?.toString()).toBe('91/3')
+      expect(workTotalAt(result.workTotal,q(181))).toBeUndefined()
+    }
+    lesson.scene.independentStocks = true
+    expect(resolveScene(lesson)).not.toHaveProperty('workTotal')
+    lesson.scene.environment = 'tank'
+    expect(resolveScene(lesson)).not.toHaveProperty('workTotal')
+    delete lesson.scene.independentStocks
+    expect(resolveScene(lesson)).not.toHaveProperty('workTotal')
+  })
+
+  it('ends the shared series at the first differing branch slope even if the totals later coincide', () => {
+    const lesson = family()
+    Object.assign(lesson.scene,{environment:'work',unit:'item',period:'minute'})
+    lesson.relations = [{id:'roots',left:square,right:'4',unit:'1'}]
+    const actor = lesson.scene.actors[0]
+    actor.stages[0].rate = '3'
+    actor.stages.push({id:'split', start:{kind:'time',minutes:'2'},rate:{op:'add',left:'3',right:v}},
+      {id:'reverse',start:{kind:'time',minutes:'5'},rate:{op:'sub',left:'3',right:v}})
+    const result = resolveScene(lesson)
+    if (result.kind !== 'underdetermined' || !result.workTotal) throw new Error('Expected the shared prefix')
+    expect(workTotalAt(result.workTotal,q(2))?.toString()).toBe('6')
+    expect(workTotalAt(result.workTotal,q(3))).toBeUndefined()
+    expect(workTotalAt(result.workTotal,q(8))).toBeUndefined()
+    actor.stages[0].rate = v
+    expect(resolveScene(lesson)).not.toHaveProperty('workTotal')
   })
 
   it('recovers rail length and updates its physical endpoints after editing the given observation', () => {

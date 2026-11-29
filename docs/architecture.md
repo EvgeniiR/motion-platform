@@ -51,7 +51,12 @@ prepares the display model from the exact givens. A determined scene renders imm
 when the author keeps private sample values for unknowns. When a ring has one common unknown
 rotation, the relative frame keeps one actor at zero and shows proved displacements in that
 frame. Relative readings can be written in the notebook with their frame named. An absolute
-observation still needs explicitly supplied data. A trial scene remains visibly labeled.
+observation still needs explicitly supplied data. In a shared work scene, the same symbolic
+stage rates used by the stock solver can determine total production while individual rates
+remain free. The workspace offers this one measured series across the common proved prefix
+of all feasible branches. The time axis keeps the whole lesson window. Beyond that prefix
+the cursor and table have no calculated stock, and the graph ends at its last proved knot.
+Independent experiments and tanks retain their own stock semantics. A trial scene remains visibly labeled.
 
 In an absolute scene with inferred parameters, graph-defined rates or independent work
 experiments, the class initially reads the authored quantities and observations. The
