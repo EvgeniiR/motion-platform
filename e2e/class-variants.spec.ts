@@ -67,6 +67,18 @@ async function capture(page: Page, name: string) {
   if (qa) await page.screenshot({ path: join(qa, name + '.png'), animations: 'disabled' })
 }
 
+async function expectWholePaper(preview: Locator) {
+  const paper = preview.locator('.variant-page').first()
+  await expect.poll(() => paper.evaluate(element => {
+    const sheet = element.getBoundingClientRect()
+    const frame = element.closest('.variant-sheet-preview')!.getBoundingClientRect()
+    const footer = element.closest('.cv-dialog')!.querySelector('.cv-footer')!.getBoundingClientRect()
+    return sheet.height > 0 && sheet.top >= frame.top - 1
+      && sheet.bottom <= Math.min(frame.bottom, footer.top, window.innerHeight) + 1
+      && sheet.left >= frame.left - 1 && sheet.right <= frame.right + 1
+  })).toBe(true)
+}
+
 async function addTeacherNumbers(dialog: Locator, label: RegExp, value: string) {
   await button(dialog, 'Добавить свой вариант').click()
   await dialog.getByRole('textbox', { name: label }).fill(value)
@@ -82,6 +94,8 @@ test('a linked condition yields an exact fresh answer and the previous lesson ca
   const editor = page.getByRole('dialog', { name: 'Редактировать условие' })
   const input = editor.getByRole('textbox', { name: 'Текст условия', exact: true })
   await expect(input.locator('[data-reference-id]').filter({ hasText: /^6\s*км$/ }).first()).toBeVisible()
+  await input.press('Control+End')
+  await input.press('Enter')
   await button(editor, 'Применить').click()
 
   const statement = page.getByTestId('statement')
@@ -278,6 +292,7 @@ test('student and teacher print modes share checked graph material and keep answ
   await expect(teacherCard.locator('figure.variant-premises')).toHaveCount(0)
   await drawing.check()
   await expect(teacherCard.locator('figure.variant-premises')).toBeVisible()
+  await expectWholePaper(preview)
   await capture(page, 'print-two-cards-1440')
 
   // PDF uses Chromium's native print pipeline and the same printable DOM as window.print.
@@ -291,7 +306,7 @@ test('student and teacher print modes share checked graph material and keep answ
   if (qa) await page.pdf({ path: join(qa, 'student-four-plus-key-a4.pdf'), preferCSSPageSize: true })
   for (const width of [1024, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
-    await expect(preview).toBeVisible()
+    await expectWholePaper(preview)
     await capture(page, 'print-four-plus-key-' + width)
   }
   await preview.getByLabel('Масштаб просмотра').selectOption('width')
@@ -299,6 +314,8 @@ test('student and teacher print modes share checked graph material and keep answ
   await capture(page, 'print-fit-width-390')
   await preview.getByLabel('Масштаб просмотра').selectOption('page')
 
+  const controls = button(dialog, 'Параметры печати')
+  await controls.click()
   await dialog.getByLabel('Печатать').selectOption('answers')
   await expect(cards).toHaveCount(0)
   await expect(preview.locator('.variant-page')).toHaveCount(1)
@@ -307,6 +324,8 @@ test('student and teacher print modes share checked graph material and keep answ
   await dialog.getByLabel('Приближения в ключе ответов').check()
   await expect(preview.locator('.variant-answer-key')).toContainText(answer)
   await expect(preview.locator('.variant-answer-key')).toContainText(/≈\s*9,429\s*км/)
+  await controls.click()
+  await expectWholePaper(preview)
   if (qa) await page.pdf({ path: join(qa, 'teacher-key-a4.pdf'), preferCSSPageSize: true })
   await capture(page, 'print-key-only-390')
   await closeVariants(dialog)
@@ -374,10 +393,10 @@ test('contradictory linked wording requires an explicit switch to scene cards an
   const speeds = nodes.flatMap(node => node.kind === 'reference' && node.reference.kind === 'stage'
     && node.reference.field === 'rate' ? [node] : [])
   expect(speeds).toHaveLength(2)
-  const [first, second] = speeds
-  const originalFirst = first.reference
-  first.reference = second.reference
-  second.reference = originalFirst
+  const [firstLink, secondLink] = speeds
+  const originalFirst = firstLink.reference
+  firstLink.reference = secondLink.reference
+  secondLink.reference = originalFirst
   const introduction = 'Первый велосипедист стоит. Обсудите, что изменилось.'
   nodes.unshift({ id: 'author-introduction', kind: 'text', text: introduction + '\n\n' })
   await seed(page, { version: 3, lesson, notes: [], statement: { version: 1, nodes } })
