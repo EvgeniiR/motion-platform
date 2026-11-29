@@ -135,20 +135,6 @@
   inset-block-start: calc(max(48px, var(--display-control-size)) / 2 + 3px);
 }
 
-.wb-context .wb-message {
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-.wb-context .wb-message:empty {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 :root:is([data-display-size='larger'],[data-display-size='large']) :is(.wb-stage-tools,.wb-lesson-actions,.wb-global-actions) {
   min-inline-size: 0;
   max-inline-size: 100%;

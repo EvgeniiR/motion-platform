@@ -54,7 +54,13 @@ Public copy and task links still need their API responses. Keep both `/motion/ap
 `/api/auth/*` on their original routes, including their error statuses.
 
 Treat both apps as part of the same browser trust boundary. Use app-specific browser storage names
-for drafts, saved lessons and device settings.
+for drafts, saved lessons and device settings. Motion keeps its explicit language choice under
+`mathplatform.motion.locale` and its last detected language under
+`mathplatform.motion.locale.detected`. A build with `VITE_MOTION_CLOUD=true` can ask the existing
+shared `GET /api/locale` for its default. The response is `{ "country": "KZ" }` with a two-letter
+uppercase country code, or `{ "country": null }` when the host cannot locate the request. Keep this
+root route on the shared backend and preserve its `private, no-store` response header. Motion
+sends no credentials, skips the request offline and uses the browser fallback on older hosts.
 
 ## Accounts and lesson storage
 

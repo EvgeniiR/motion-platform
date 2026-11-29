@@ -20,7 +20,8 @@ exact vertices. The condition includes its graph, and the class can find a speed
 Open the complete worked solution from the statement, or use **По шагам** to discuss
 one step at a time and reveal the answer when the class is ready. A step can take the scene
 to its exact time. Compare the table and graph where both methods are supported. Use **Вид**
-to choose a theme and reading size for the current device.
+to choose a theme, reading size and interface language for the current device. In English, this
+control is **View**. A lesson link can also request a language with `?lang=en` or `?lang=ru`.
 In the notebook, use **Показать классу** to present your own solution all at once or
 **По шагам** to reveal one authored step at a time. You can return to editing, including
 for questions beyond the solver's coverage.

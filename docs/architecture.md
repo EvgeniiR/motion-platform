@@ -202,7 +202,7 @@ Editing generated text preserves its semantic references. Existing authored stri
 The generated question keeps its link when it names the pursuit stage or asks for the whole order
 at a target of one normalized job. A landmark coordinate whose hidden parameter label repeats
 the name of the field is displayed as a question mark. The quantity name is still available
-through the parameter's own label reference. Unit inputs show recognized units in Russian and
+through the parameter's own label reference. Unit inputs show recognized units in the viewer’s language and
 preserve the stored spelling until the author edits the input.
 Generated stage narration describes a directly referenced undisclosed rate with a descriptive
 label as an unknown rate. Formulas, short symbols and explicitly inserted references keep the
@@ -623,6 +623,25 @@ individual theme colors for paper, axes, lanes, water and waterline. The course,
 and tank boundary use opaque strokes. Schematic actors match the legend silhouettes, and flow
 arrows have an opaque field over the water texture. Illustrations retain local daylight ink. `src/scene/seriesColor.ts`
 adjusts the rendered color range while retaining the authored actor color.
+
+## Interface language
+
+The browser entry point resolves the interface language before importing the workbench, including
+its built-in catalog and static labels. A valid `lang=ru` or `lang=en` query takes precedence,
+followed by an explicit Motion preference in local or session storage. Any Russian browser
+language selects Russian. For other browsers the last successful country lookup supplies an
+immediate choice. A shared-host build then refreshes that result after page load for the next
+visit. On a first visit the browser waits up to 1.5 seconds for `/api/locale`. A country code
+from any of the fifteen former Soviet republics selects Russian. Other countries select English.
+An unavailable country result falls back to English and leaves the detection cache untouched.
+Standalone and offline sessions skip the request.
+
+`src/i18n/messages.ts` selects each interface message and interpolates its numbered arguments.
+**View → Language** stores the explicit choice separately from automatic detection, then reopens
+the same URL to rebuild the catalog and generated explanations. A blocked preference store uses
+the URL. The workbench checks the current draft and pending edits before reloading. Device language
+applies to the HTML language and page title. Authored lesson text, participant names, notebook
+entries and document formats retain their stored values.
 
 ## Device storage
 
