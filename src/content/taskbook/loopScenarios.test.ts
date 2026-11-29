@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+import { compileScene } from '../../domain/simulation'
+import { openTaskCopy, createTaskSnapshot } from '../../sharing/snapshot'
+import { decodeLessonDocument, serializeLessonDocument } from '../../library/storage'
+import { resolveScene } from '../../solver/sceneInference'
+import { solve } from '../../solver/solve'
+import { generateStatement } from '../statement'
+import { authoredLoopScenarios } from './loopScenarios'
+
+const [race, repeated] = authoredLoopScenarios
+const build = (example: typeof race, values: Partial<Record<string,string>> = {}) => {
+  const lesson = example.build()
+  for (const [id,value] of Object.entries(values)) if (value !== undefined) lesson.parameters.find(p => p.id === id)!.value = value
+  return lesson
+}
+describe('a fixed-lap race with a recorded first overtake and finish gap', () => {
+  it.each([
+    [{}, '24 км/ч','40','60'],
+    [{lap:'3',overtake:'15',gap:'30'}, '24 км/ч','60','90'],
+    [{gap:'160'}, '6 км/ч','80','240'],
+  ] as const)('derives both finishes and the first gained lap %#', (change, answer, fast, slow) => {
+    const lesson = build(race,change)
+    const result = solve(lesson)
+    expect(result, JSON.stringify(result)).toMatchObject({status:'solved',answer})
+    const display = resolveScene(lesson)
+    if (display.kind !== 'absolute') throw new Error(display.kind)
+    const simulation = compileScene({...display.lesson,scene:{...display.lesson.scene,duration:slow}})
+    const [a,b] = simulation.stateAt(lesson.parameters.find(p => p.id === 'overtake')!.value).actors
+    expect(a.distance.sub(b.distance).toString()).toBe(lesson.parameters[0].value)
+    expect(simulation.events.find(e => e.id === 'blue-finish')?.time.toString()).toBe(fast)
+    expect(simulation.events.find(e => e.id === 'green-finish')?.time.toString()).toBe(slow)
+    expect(result.steps.some(s => s.moment?.minutes === slow)).toBe(true)
+  })
+  it('checks whole lap counts, a positive time gap, and that the first overtake can occur during racing', () => {
+    for (const change of [{laps:'5/2'}, {gap:'0'}, {laps:'1'}]) expect(solve(build(race,change)).status).not.toBe('solved')
+  })
+})
+describe('a repeating two-stage route until first contact', () => {
+  it('shows the complete outward and return movements, then stops partway through the last outward stage', () => {
+    const lesson = build(repeated)
+    const result = solve(lesson)
+    expect(result).toMatchObject({status:'solved',answer:'4',moment:{minutes:'65/3',markId:'signal'}})
+    expect(generateStatement(lesson)).toContain('повторяются до первого касания')
+    const display = resolveScene(lesson)
+    if (display.kind !== 'absolute') throw new Error(display.kind)
+    const {simulation} = display
+    for (const [t,pos,path,rate] of [['0','0','0','3'],['4','12','12','-3'],['6','6','18','3'],['18','18','54','3'],['65/3','29','65','0'],['22','29','65','0']]) {
+      const frame = simulation.stateAt(t).actors[0]
+      expect([frame.position,frame.distance,frame.rate].map(x => x.toString())).toEqual([pos,path,rate])
+    }
+    expect(result.steps.at(-1)?.body).toContain('65/3')
+  })
+  it.each([
+    ['9','3','1','3'], ['12','3','1','4'], ['9','7','1','3'], ['18','3','2','10'],
+    ['30','3','4','22'], ['3000000000004','3','500000000000','8999999999992/3'],
+  ])('uses the first forward contact at target %s', (target,returnRate,cycle,minutes) => {
+    const lesson = build(repeated,{target,returnRate})
+    expect(solve(lesson)).toMatchObject({status:'solved',answer:cycle,moment:{minutes}})
+  })
+  it('handles zero or negative net progress and huge horizons without enumerating elapsed cycles', () => {
+    for (const returnRate of ['6','7']) {
+      const lesson = build(repeated,{returnRate})
+      lesson.scene.duration = '100000000000000000004'
+      expect(solve(lesson).status).toBe('unreachable')
+      const simulation = compileScene(lesson)
+      expect(simulation.knots.length).toBeLessThan(400)
+      expect(simulation.graphBreaks?.size).toBeGreaterThan(0)
+      expect(simulation.stateAt('100000000000000000002').time.toString()).toBe('100000000000000000002')
+    }
+  })
+  it('checks edits, converted units, time questions, hidden premises and graph observations', () => {
+    const lesson = build(repeated,{forwardTime:'240',target:'16'})
+    lesson.parameters.find(p => p.id === 'forwardTime')!.unit = 's'
+    lesson.question = {kind:'arrival',actorId:'cart',markId:'signal',afterMinutes:'0'}
+    expect(solve(lesson)).toMatchObject({status:'solved',answer:'28/3 мин',moment:{minutes:'28/3'}})
+    lesson.observations = [{id:'wrong',quantity:{kind:'position',actorId:'cart'},minutes:'5',value:'10'}]
+    expect(solve(lesson).status).toBe('inconsistent')
+    lesson.observations = []
+    lesson.parameters[0].given = false
+    expect(solve(lesson).status).toBe('unsupported')
+    expect(resolveScene(lesson).kind).toBe('unsupported')
+  })
+  it('preserves the cycle and whole-lap premises across editable files and publication copies', () => {
+    for (const example of [race,repeated]) {
+      const lesson = example.build()
+      const doc = serializeLessonDocument({version:2,notes:[],lesson})
+      expect(doc.version).toBe(9)
+      expect(decodeLessonDocument(JSON.parse(JSON.stringify(doc))).lesson).toEqual(lesson)
+      const snapshot = createTaskSnapshot(doc,{publicIllustrations:{slow:'24'}})
+      expect(snapshot.version).toBe(7)
+      const copy = openTaskCopy(snapshot)
+      expect(solve(copy.lesson).answer).toBe(solve(lesson).answer)
+      expect(copy.lesson.scene.repeatRoute).toEqual(lesson.scene.repeatRoute)
+      expect(() => decodeLessonDocument({...doc,version:8})).toThrow()
+    }
+  })
+})

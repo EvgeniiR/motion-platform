@@ -1,6 +1,7 @@
 import { resolveStatementAtom, resolveStatementQuantity } from '../content/statementNodes'
 import { declaredGraphSegments } from '../domain/graphMotion'
-import { isLinearRoute, type Lesson, type Observation, type Scalar, type WorkRun } from '../domain/model'
+import { fillExperimentCapacity } from '../domain/fillExperiments'
+import { isLinearRoute, riverCurrent, type Lesson, type Observation, type Scalar, type WorkRun } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import type { Simulation } from '../domain/simulation'
 import { sceneUnits } from '../domain/units'
@@ -53,7 +54,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
   for (const actor of scene.actors) {
     if (!run) add({kind:'position', actorId:actor.id}, known(actor.initial, units.quantity))
   }
-  if (scene.initialStock !== undefined || run) add({kind:'stock'}, known(scene.initialStock ?? '0', units.quantity))
+  if (!scene.independentStocks && (scene.initialStock !== undefined || run)) add({kind:'stock'}, known(scene.initialStock ?? '0', units.quantity))
   if (run && lesson.question.kind === 'stockTarget') {
     for (const fact of lesson.workComparison!.facts) {
       if (fact.kind === 'completion' && fact.run === run) {
@@ -102,7 +103,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     eventNotes.push(resolveStatementAtom(lesson,{kind:'eventFact',factId:fact.id}).text)
   }
   const current = quantity(scene.current ?? '0', units.rate)
-  const hasCurrent = scene.environment === 'river' && known(scene.current ?? '0', units.rate) !== '0'
+  const hasCurrent = scene.environment === 'river' && scene.actors.some(actor => known(riverCurrent(scene, actor), units.rate) !== '0')
   const actors = scene.actors.map(actor => {
     const initial = quantity(actor.initial, units.quantity)
     const commands = actor.stages.map(stage => ({
@@ -113,14 +114,17 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     return {
       id: actor.id,
       at(time: Rational) {
-        const active = commands.find(command => command.start && command.start.cmp(time) <= 0)
+        const repeated = scene.repeatRoute && simulation.stateAt(time).actors.find(a => a.id === actor.id)?.repeatStageId
+        const active = repeated === undefined ? commands.find(command => command.start && command.start.cmp(time) <= 0)
+          : commands.find(command => command.stage.id === repeated)
         const position = pointValues.get(key({kind:'position', actorId:actor.id}, time.toString())) ?? (time.cmp(0) === 0 ? initial : undefined)
         return {
           position,
-          commandedRate: active?.rate,
+          current: quantity(riverCurrent(scene, actor), units.rate),
+          commandedRate: repeated === null ? quantity('0',units.rate) : active?.rate,
           rateFromGraph: !!active?.stage.graph,
           waterRate: active?.stage.docked ? undefined : active?.rate,
-          shoreRate: active?.stage.docked ? quantity('0', units.rate) : hasCurrent ? undefined : active?.rate,
+          shoreRate: repeated === null || active?.stage.docked ? quantity('0', units.rate) : scene.environment === 'river' && known(riverCurrent(scene, actor), units.rate) !== '0' ? undefined : active?.rate,
         }
       },
     }
@@ -132,6 +136,11 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     mark: (id: string) => {
       const mark = scene.landmarks.find(m => m.id === id)
       return mark && quantity(mark.at, units.quantity)
+    },
+    capacityGiven: (id: string) => {
+      const actor = scene.actors.find(actor => actor.id === id)
+      const capacity = actor && fillExperimentCapacity(actor)
+      return capacity !== undefined && statedQuantity(lesson,capacity,units.quantity) !== undefined
     },
     extent: quantity(scene.extent, units.quantity),
     extentGiven: statedQuantity(lesson,scene.extent,units.quantity) !== undefined,

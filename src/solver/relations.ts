@@ -1,4 +1,4 @@
-import { containsParameterValue, type Parameter, type Scalar } from '../domain/model';
+import { containsParameterValue, integralBounds, type Parameter, type Scalar } from '../domain/model';
 import { workerForOrderRate } from '../domain/workRate';
 import { normalizeScalar } from '../domain/units';
 import { q } from '../domain/rational';
@@ -29,6 +29,8 @@ export function checkDomains(problem: Problem) {
     const value = rawParameter(problem, parameter.id);
     if (value.terms.size || containsParameterValue(parameter.domain, value.constant)) continue;
     const bound = parameter.domain;
+    if (bound.integer && value.constant.denominator !== 1n)
+      throw new Contradiction(parameter.label + ' = ' + format(value.constant) + (parameter.unit ? ' ' + unitName(parameter.unit) : '') + '. По условию значение в этой единице должно быть целым.');
     const limits: string[] = [];
     const symbol = symbolFor(parameter);
     if (bound.min !== undefined) limits.push(symbol + ' ' + (bound.minExclusive ? '> ' : '≥ ') + format(q(bound.min)));
@@ -86,7 +88,8 @@ function narrowBounds(problem: Problem, bindings: Map<string, Linear>, steps: St
     }
   }
   for (const p of parameters) {
-    const d: Parameter['domain'] = p.domain;
+    const d = integralBounds(p.domain);
+    p.domain = d;
     if (d.min === undefined || d.max === undefined) continue;
     const order = q(d.min).cmp(d.max);
     if (order > 0 || (order === 0 && (d.minExclusive || d.maxExclusive))) {
@@ -176,9 +179,21 @@ export function reduceGivens(problem: Problem): Reduction {
         const row = left.minus(right);
         const pivot = row.terms.keys().next().value;
         const description = label(left, projected) + ' = ' + label(right, projected);
+        const direct = pivot && relation.authored && typeof relation.left === 'object' && 'param' in relation.left &&
+          relation.left.param === pivot && !right.terms.size ? problem.parameters.find(p => p.id === pivot) : undefined;
+        const calculation = direct && expressionText(relation.right, projected);
         impose(row, bindings, 'Равенство ' + description);
+        if (pivot && relation.authored?.label) algebra.push({
+          title:relation.authored.label,
+          body:expressionText(relation.left,problem) + ' = ' + expressionText(relation.right,problem) + '.',
+        });
         if (pivot && relation.method) algebra.push(relation.method);
-        if (pivot) algebra.push({ title: 'Выражаем неизвестную', body: description + '. Переносим слагаемые и делим на коэффициент неизвестной. '
+        if (direct && calculation && relation.authored) {
+          const unit = unitName(relation.authored.unit);
+          const result = format(right.constant);
+          algebra.push({title:direct.label, body:direct.label + ' = ' + calculation +
+            (calculation === result ? '' : ' = ' + result) + (unit ? ' ' + unit : '') + '.'});
+        } else if (pivot) algebra.push({ title: 'Выражаем неизвестную', body: description + '. Переносим слагаемые и делим на коэффициент неизвестной. '
           + (problem.parameters.find(p => p.id === pivot)?.label ?? pivot) + ' = ' + label(bindings.get(pivot)!, projected) + '.' });
       } catch (error) {
         if (!(error instanceof Unproved)) throw error;
@@ -210,7 +225,7 @@ export function reduceGivens(problem: Problem): Reduction {
         const equation = expressionText(left, projected, roots.id, denominators) + ' = ' + expressionText(right, projected, roots.id, denominators);
         const definition = work?.meaning && symbolFor(param) === param.label.trim() ? '' : introduce(param);
         const meaning = relation.method ? relation.method.body + ' ' : work?.meaning ?? '';
-        projected.observationSteps.push({ title: relation.method?.title ?? 'Составляем уравнение', body: definition + meaning + equation + '.' });
+        projected.observationSteps.push({ title: relation.method?.title ?? relation.authored?.label ?? 'Составляем уравнение', body: definition + meaning + equation + '.' });
         const hasDenominators = denominators.size > 0;
         const rates = relation.towardMark ?? [];
         const domain = passageDomain(projected, param.id, rates);
@@ -226,7 +241,7 @@ export function reduceGivens(problem: Problem): Reduction {
         const preparation = hasDenominators ? 'Умножаем обе части на общий знаменатель и приводим подобные слагаемые. '
           : 'Переносим всё в одну часть и приводим подобные слагаемые. ';
         let explanation = roots.explanation;
-        if (roots.square && roots.roots.length === 2) {
+        if (roots.square && roots.roots.length === 2 && !param.domain?.integer) {
           const bounds = domain ?? param.domain;
           const allowed = roots.roots.filter(root => containsParameterValue(bounds, root));
           if (bounds && allowed.length === 1) {

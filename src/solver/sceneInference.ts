@@ -7,7 +7,7 @@ import { analyzeWorkComparison, comparisonScene } from './workComparison'
 import { premises } from './intervals'
 import { assignments, checkedInstance } from './instances'
 import { bindCandidate, reduceGivens } from './relations'
-import { absoluteScene, displayLesson, relativeRing } from './sceneProjection'
+import { absoluteScene, displayLesson, relativeMotion } from './sceneProjection'
 
 type Inferred = Readonly<Record<string, string>>
 interface Display {lesson: Lesson; simulation: Simulation}
@@ -83,8 +83,8 @@ export function resolveScene(lesson: Lesson, run?: WorkRun): SceneResolution {
       const unreached = problem.scene.actors.flatMap(actor => actor.stages.filter(s => !trace.starts.has(s.id)).map(s => s.id))
       return projection(lesson, absoluteScene(problem, trace), true, unreached)
     })
-    const relative = problem.scene.environment === 'ring'
-      ? tryProjection(() => projection(lesson, relativeRing(problem), false)) : undefined
+    const relative = (problem.scene.environment === 'ring' || problem.scene.environment === 'lake')
+      ? tryProjection(() => projection(lesson, relativeMotion(problem), false)) : undefined
     const fixed = problem.parameters.every(p => rawParameter(problem, p.id).terms.size === 0)
     let feasible = false
     for (const instance of assignments(problem)) {
@@ -123,6 +123,7 @@ export function resolveScene(lesson: Lesson, run?: WorkRun): SceneResolution {
   }
 
   try {
+    if (lesson.scene.repeatRoute && lesson.parameters.some(p => !p.given)) return unresolved()
     if (lesson.workComparison) {
       const analysis = analyzeWorkComparison(lesson)
       const scene = comparisonScene(lesson, run ?? lesson.workComparison.questionRun, analysis)

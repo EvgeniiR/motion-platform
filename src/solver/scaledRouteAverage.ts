@@ -1,4 +1,4 @@
-import { isLinearRoute, type Scalar } from '../domain/model'
+import { riverCurrent, isLinearRoute, type Scalar } from '../domain/model'
 import { q } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
 import { format, reader, type Problem, type Solution, type Step, unitName } from './facts'
@@ -28,7 +28,7 @@ export function scaledRouteAverage(problem: Problem): Solution | undefined {
   }
   if (!homogeneous(question.fromMinutes, units.time) ||
       'toMinutes' in question && !homogeneous(question.toMinutes, units.time) ||
-      read(scene.current ?? '0', units.rate).terms.size) return
+      read(riverCurrent(scene, actor), units.rate).terms.size) return
   for (const {rate, start} of actor.stages) {
     if (read(rate, units.rate).terms.size) return
     if (start.kind === 'time' || start.kind === 'afterPrevious') {

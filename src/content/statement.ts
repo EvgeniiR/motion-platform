@@ -3,6 +3,7 @@ import { comparisonQuestionText, isWholeOrder } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
 import { meetingOrdinal } from '../domain/meeting'
 import {
+  riverCurrent,
   isAccumulation, isLinearRoute, parameterDomain, parameterIds,
   type Actor, type Lesson, type Observation, type Parameter, type Scalar, type Stage,
 } from '../domain/model'
@@ -205,6 +206,10 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       case 'rail':
         return data.length ? data : 'Движение происходит по прямому железнодорожному пути.'
       case 'river': {
+        if (scene.actors.some(actor => actor.current !== undefined)) {
+          const currents = scene.actors.map(actor => line(phrase`В опыте ${quote(actorName(actor))} направленная скорость течения — ${amount(riverCurrent(scene, actor), units.rate)}`))
+          return join([data, ...currents], ' ')
+        }
         const flow = scene.current ?? '0'
         const sign = statementDirection(lesson, flow, units.rate)
         const direction = sign === 1 ? ' в сторону роста координаты' : sign === -1 ? ' в сторону уменьшения координаты' : ''
@@ -222,10 +227,12 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       case 'clock':
         return join(['Углы отсчитываются от отметки «12» по часовой стрелке.', line(phrase`Полный оборот — ${amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })}`), data], ' ')
       case 'work':
+        if (scene.independentStocks) return 'Объём выполненной работы учитывают отдельно для каждого заказа.'
         return known(scene.initialStock ?? '0', units.quantity)?.cmp(0) === 0
           ? 'Работу начинают с нуля.'
           : line(phrase`К началу выполнено ${amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })}`)
       case 'tank': {
+        if (scene.independentStocks) return 'В каждом опыте отдельная труба наполняет свою пустую ёмкость. Время отсчитывают от открытия каждой трубы.'
         const capacity = amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })
         const stock = amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })
         return phrase`${line(phrase`Вместимость — ${capacity}. В начале в ёмкости ${stock} воды`)} При переполнении лишняя вода переливается через край.`
@@ -283,7 +290,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
   function motionAction(subject: Actor, stage: Stage, isFirst: boolean): Phrase {
     const river = scene.environment === 'river'
     const sign = river ? statementDirection(lesson, stage.rate, units.rate) : known(stage.rate, units.rate)?.cmp(0)
-    const flow = river ? statementDirection(lesson, scene.current ?? '0', units.rate) : undefined
+    const flow = river ? statementDirection(lesson, riverCurrent(scene, subject), units.rate) : undefined
     const initial = isFirst ? phrase` ${location(subject.initial)}` : ''
     if (stage.docked) return isFirst ? phrase`остаётся${initial} без движения относительно берега` : 'останавливается относительно берега'
     if (sign === 0 && (!river || flow === 0)) {
@@ -354,6 +361,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     if (isMeasuredTrain(scene.environment, subject)) {
       facts.push(phrase`Координата поезда${trainNameSuffix(subject)} задаёт положение его правого на схеме конца.`)
     }
+    if (scene.repeatRoute) facts.push(phrase`Возврат длится ${amount(scene.repeatRoute.returnMinutes,units.time)}. Оба этапа повторяются до первого касания отметки ${markName(scene.repeatRoute.stopMarkId,'не указана')}, где участник сразу останавливается.`)
     return join(facts, ' ')
   }
 
@@ -366,7 +374,8 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         break
       case 'position': {
         const subject = actor(quantity.actorId)
-        what = isMeasuredTrain(scene.environment, subject)
+        what = scene.independentStocks ? (scene.environment === 'work'
+          ? phrase`выполненная работа для «${name(quantity.actorId)}»` : phrase`объём в отдельном опыте ${name(quantity.actorId)}`) : isMeasuredTrain(scene.environment, subject)
           ? phrase`координата правого конца поезда${trainNameSuffix(subject)}`
           : phrase`координата участника ${name(quantity.actorId)}`
         break
@@ -393,7 +402,8 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     const max = domain.max !== undefined
       ? line(phrase`${label}${domain.maxExclusive ? ' < ' : ' ≤ '}${amount(domain.max, entry.unit)}`)
       : ''
-    return join([min, max], ' ')
+    const integer = domain.integer ? bind({kind:'parameter', paramId:entry.id, field:'integer'}) : ''
+    return join([min, max, integer], ' ')
   }
 
   function separationOf(firstId: string, secondId: string): Phrase {
@@ -495,6 +505,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         const mark = landmark(question.markId)
         const returns = subject && mark && equals(subject.initial, mark.at, units.quantity)
         const target = markName(question.markId, 'не указана')
+        if (question.answerQuantity === 'cycle') return phrase`В каком по счёту цикле участник ${name(question.actorId)} впервые достигнет отметки ${target}?`
         const action = returns ? phrase`вернётся к отметке ${target}` : phrase`достигнет отметки ${target}`
         const traveller = isMeasuredTrain(scene.environment, subject)
           ? phrase`правый конец поезда${trainNameSuffix(subject)}` : phrase`участник ${name(question.actorId)}`
@@ -529,6 +540,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       case 'position': {
         const subject = actor(question.actorId)
         const time = amount(question.minutes, units.time)
+        if (scene.independentStocks) return phrase`Какое количество накопится в опыте ${name(question.actorId)} через ${time}?`
         if (subject?.glyph === 'boat' && (subject.name === 'Катер' || subject.name === 'Лодка')) {
           return phrase`Где окажется ${subject.name.toLowerCase()} через ${time} от начала отсчёта?`
         }

@@ -26,7 +26,8 @@ function describeQuantity(quantity: Quantity, lesson: Lesson) {
     return lesson.scene.environment === 'tank' ? 'Объём воды' : 'Выполненная работа'
   }
   const actor = lesson.scene.actors.find(item => item.id === quantity.actorId)
-  const metric = quantity.kind === 'leftEnd' ? 'Левый конец поезда'
+  const metric = lesson.scene.independentStocks && quantity.kind === 'position' ? 'Количество в опыте'
+    : quantity.kind === 'leftEnd' ? 'Левый конец поезда'
     : quantity.kind === 'position' && isMeasuredTrain(lesson.scene.environment, actor) ? 'Правый конец поезда'
     : quantity.kind === 'distance' ? 'Путь'
     : isCyclic(lesson.scene.environment) ? 'Развёрнутая координата' : 'Координата'
@@ -34,6 +35,7 @@ function describeQuantity(quantity: Quantity, lesson: Lesson) {
 }
 
 function quantityOptions(lesson: Lesson): Quantity[] {
+  if (lesson.scene.independentStocks) return lesson.scene.actors.map(actor => ({kind:'position' as const,actorId:actor.id}))
   if (isAccumulation(lesson.scene.environment)) return [{ kind: 'stock' }]
   return lesson.scene.actors.flatMap(actor => {
     const choices: Quantity[] = [{kind:'position',actorId:actor.id},{kind:'distance',actorId:actor.id}]

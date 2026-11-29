@@ -73,7 +73,7 @@ function question(input: Question): Question {
       ...(input.answerQuantity === undefined ? {} : {answerQuantity:input.answerQuantity}) };
     case 'stockTarget': return { kind: input.kind, target: scalar(input.target),
       ...(input.answerUnit !== undefined && { answerUnit: input.answerUnit }) };
-    case 'arrival': return { kind: input.kind, actorId: input.actorId, markId: input.markId, afterMinutes: scalar(input.afterMinutes),
+    case 'arrival': return { kind: input.kind, ...(input.answerQuantity && {answerQuantity:input.answerQuantity}), actorId: input.actorId, markId: input.markId, afterMinutes: scalar(input.afterMinutes),
       ...(input.ordinal === undefined ? {} : { ordinal: input.ordinal }),
     };
     case 'separation': return { kind: input.kind, firstId: input.firstId, secondId: input.secondId, minutes: scalar(input.minutes) };
@@ -116,6 +116,7 @@ function parameter({ id, label, value, unit, given, role, domain }: Parameter): 
     ...(role === undefined ? {} : { role }),
     ...(domain === undefined ? {} : {
       domain: {
+        ...(domain.integer && {integer:true as const}),
         ...(domain.min === undefined ? {} : { min: domain.min }),
         ...(domain.max === undefined ? {} : { max: domain.max }),
         ...(domain.minExclusive === undefined ? {} : { minExclusive: domain.minExclusive }),
@@ -135,6 +136,7 @@ function scene(input: Scene): Scene {
     ...(input.independentStocks && {independentStocks:true as const}),
     ...(input.current === undefined ? {} : { current: scalar(input.current) }),
     ...(input.initialStock === undefined ? {} : { initialStock: scalar(input.initialStock) }),
+    ...(input.repeatRoute && {repeatRoute:{stopMarkId:input.repeatRoute.stopMarkId, returnMinutes:scalar(input.repeatRoute.returnMinutes)}}),
     landmarks: input.landmarks.map(({ id, label, at, role, appearance }) => ({
       id, label, at: scalar(at),
       ...(appearance === undefined ? {} : { appearance }),
@@ -150,6 +152,7 @@ function scene(input: Scene): Scene {
         id, name, glyph, color, initial: scalar(initial),
         ...(vessel === undefined ? {} : { vessel }),
         ...(length === undefined ? {} : { length: scalar(length) }),
+        ...(actor.current === undefined ? {} : { current: scalar(actor.current) }),
         stages: stages.map(({ id, start, rate, docked, graph }) => ({
           id, start: trigger(start), rate: scalar(rate),
           ...(docked === undefined ? {} : { docked }),
@@ -191,7 +194,7 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
       ...(lesson.eventFacts?.length ? { eventFacts: lesson.eventFacts.map(eventFact) } : {}),
       ...(lesson.observations === undefined ? {} : { observations: lesson.observations.map(observation) }),
       ...(lesson.relations === undefined ? {} : {
-        relations: lesson.relations.map(({ id, left, right, unit }) => ({ id, left: scalar(left), right: scalar(right), unit })),
+        relations: lesson.relations.map(({ id, left, right, unit, label }) => ({ id, left: scalar(left), right: scalar(right), unit, ...(label && {label}) })),
       }),
     },
     ...(notes.length ? { notes } : {}),

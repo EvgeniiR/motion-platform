@@ -1,3 +1,4 @@
+import { pairedRates } from './pairedRates'
 import type { Actor, Lesson, Scalar, Scene } from '../../domain/model'
 import { resolveQuantity } from '../../domain/units'
 import { q } from '../../domain/rational'
@@ -163,16 +164,8 @@ function pairTimes(b: SceneBuilder): Lesson {
   const ab = div(order, b.given('firstSecondHours', 'Время первого и второго вместе', 'h'))
   const ac = div(order, b.given('firstThirdHours', 'Время первого и третьего вместе', 'h'))
   const bc = div(order, b.given('secondThirdHours', 'Время второго и третьего вместе', 'h'))
-  // Each person occurs twice in the three measured pair contributions.
-  const together = div(add(add(ab, ac), bc), '2')
-  const rates = [bc, ac, ab].map((without, i) => {
-    const trial = resolveQuantity(sub(together, without), b.parameters, 'job/h')
-    return b.unknown('rate-' + (i + 1), 'Производительность · ' + people[i], trial.toString(), 'job/h')
-  })
-  b.eq(add(rates[0], rates[1]), ab, 'job/h')
-  b.eq(add(rates[0], rates[2]), ac, 'job/h')
-  b.eq(add(rates[1], rates[2]), bc, 'job/h')
-  const scene = accumulation(b, 'work', 'job', order, div(order, together), rates.map((rate, i) => worker(i, rate)))
+  const {rates,total} = pairedRates(b, ab, ac, bc, 'job/h', people.map(name => 'Производительность · ' + name))
+  const scene = accumulation(b, 'work', 'job', order, div(order, total), rates.map((rate, i) => worker(i, rate)))
   return b.lesson(scene, {kind:'stockTarget', target:order, answerUnit:'h'})
 }
 

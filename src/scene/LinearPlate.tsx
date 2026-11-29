@@ -18,7 +18,7 @@ import foothills from './art/foothills.svg';
 
 import type { StatedReadings } from './statedReadings';
 
-export type LinearPlateProps = { playing?: boolean; givens?: StatedReadings; lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; proofMoment?: ProofMoment; onSelectActor?: (id: string) => void };
+export type LinearPlateProps = { relative?: boolean; playing?: boolean; givens?: StatedReadings; lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; proofMoment?: ProofMoment; onSelectActor?: (id: string) => void };
 type GroundProps = { environment: Environment; width: number; horizon: number; floor: number; schematic: boolean; lanes: number[]; bridge?: readonly [number,number] };
 
 const Ground = memo(function Ground({ environment, width, horizon, floor, schematic, lanes, bridge }: GroundProps) {
@@ -120,7 +120,9 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
         <path d="M34 -12v15" stroke="var(--plate-axis, #79614c)" strokeWidth="4"/>
       </g>}
       {hasLength ? <>
-        {actor.glyph === 'train' && !schematic ? <g transform={`translate(${-span})`}><TrainBody width={span}/></g> : <path d={`M${-span} 0H0`} stroke="currentColor" strokeWidth={schematic ? 7 : 6}/>}
+        {actor.glyph === 'boat' && !schematic ? <g transform={`translate(${-span/2}) scale(${span/78} .72)`}>
+          <Figure glyph="boat" vessel={vessel ?? 'barge'} touring={false}/>
+        </g> : actor.glyph === 'train' && !schematic ? <g transform={`translate(${-span})`}><TrainBody width={span}/></g> : <path d={`M${-span} 0H0`} stroke="currentColor" strokeWidth={schematic ? 7 : 6}/>}
         <path d={`M${-span} -4v9M0 -4v9`} stroke="currentColor" strokeWidth={schematic ? 3 : 2}/>
       </> : schematic ? <g fill="currentColor" stroke="var(--plate-paper, #fff9e8)" strokeWidth="1.5"><ActorMark radius={7*labelScale} index={index}/></g> : <>
         <ellipse cy="1" rx="23" ry="2.3" fill="#53634e" opacity=".18"/>
@@ -145,6 +147,14 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
   </g>;
 }
 
+function vesselClearance(lesson: Lesson, frame: Frame) {
+  if (lesson.scene.actors.length !== 2 || !lesson.scene.actors.every(actor => actor.glyph === 'boat' && actor.length)) return;
+  const [first, second] = frame.actors;
+  const [back, front] = first.position.cmp(second.position) <= 0 ? [first, second] : [second, first];
+  if (!front.leftEnd || front.leftEnd.cmp(back.position) < 0) return;
+  return {a:back.position, b:front.leftEnd, distance:front.leftEnd.sub(back.position)};
+}
+
 function proofGap(frame: Frame, cue?: ProofMoment) {
   const pair = cue?.separation;
   if (!pair || frame.time.cmp(cue.minutes) !== 0) return;
@@ -156,7 +166,7 @@ function proofGap(frame: Frame, cue?: ProofMoment) {
   return {a,b,distance};
 }
 
-export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, givens, playing, onSelectActor, controls, proofMoment, authoredLesson = lesson }: LinearPlateProps & {controls?: LandmarkControls; authoredLesson?: Lesson}) {
+export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, givens, playing, relative, onSelectActor, controls, proofMoment, authoredLesson = lesson }: LinearPlateProps & {controls?: LandmarkControls; authoredLesson?: Lesson}) {
   const editing = !!controls;
   const labelScale = useDisplayLabelScale();
   const markHeight = 21*labelScale;
@@ -204,13 +214,14 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     return {x,marks,horizon,lanes,floor,axis,actors,bridge,left,right,rowHeight,markTop,scale:span.div(width-margin*2-12),ticks};
   }, [lesson,authoredLesson,givens,simulation,width,schematic,unit,editing,labelScale,glyphWidth,markHeight]);
   const {x,marks,horizon,lanes,floor,axis,actors,ticks} = layout;
-  const gap = !givens && !playing && !editing ? proofGap(frame,proofMoment) : undefined;
+  const clearance = !givens && !editing ? vesselClearance(lesson, frame) : undefined;
+  const gap = (!givens && !playing && !editing ? proofGap(frame,proofMoment) : undefined) ?? clearance;
   const bracketY = axis + 33*labelScale;
   const height = axis + (gap ? 61 : 34)*labelScale;
-  const gapLabel = gap && pausedReading(gap.distance)+' '+unit;
+  const gapLabel = gap && (gap === clearance ? 'Между корпусами · ' : '') + pausedReading(gap.distance)+' '+unit;
   const labelInset = Math.min(width/2, (gapLabel?.length ?? 0)*5.8*labelScale + 6);
   const gapLabelX = gap && Math.max(labelInset,Math.min(width-labelInset,(x(gap.a)+x(gap.b))/2));
-  const current = frame.current;
+  const current = relative ? undefined : frame.current;
   // Keep the projection fixed during a drag. The selected guide and its illustration follow the preview together.
   const displayed = controls?.preview ? marks.map(m => {
     if (m.id !== controls.selected || !m.editable) return m;
@@ -259,9 +270,9 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     </g>}
     {actors.map(({actor,length},i) => {
       const state = frame.actors[i];
-      return <Traveller key={actor.id} actor={actor} at={x(state.position)} state={state} current={current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale} guides={guides}/>;
+      return <Traveller key={actor.id} actor={actor} at={x(state.position)} state={state} current={relative ? undefined : state.current ?? current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale} guides={guides}/>;
     })}
-    {gap && <g className="mp-route-gap" data-proof-distance={gap.distance.toString()}>
+    {gap && <g className="mp-route-gap" data-proof-distance={gap === clearance ? undefined : gap.distance.toString()} data-vessel-clearance={clearance?.distance.toString()}>
       <path d={`M${x(gap.a)} ${bracketY-5*labelScale}V${bracketY}H${x(gap.b)}V${bracketY-5*labelScale}`}
         fill="none" stroke="var(--plate-proof, #a9502f)" strokeWidth={2.2*labelScale}/>
       <text x={gapLabelX} y={bracketY+20*labelScale} textAnchor="middle"

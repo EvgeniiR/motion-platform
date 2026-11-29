@@ -1,19 +1,32 @@
 import { observedStageIds } from './eventFacts'
 import { DomainError } from './errors'
-import { isAccumulation, isCyclic, minutesPerPeriod, shoreRate, type Lesson, type Scalar } from './model'
+import { riverCurrent, isAccumulation, isCyclic, minutesPerPeriod, shoreRate, type Lesson, type Scalar } from './model'
 import { q, type Rational, type RationalInput } from './rational'
 import { resolveQuantity, sceneUnits } from './units'
 import { isMeasuredTrain, trainLeftEnd } from './train'
 import { validateLesson } from './validation'
+
+import { compileRepeatRoute } from './repeatRoute'
 
 export { resolveScalar } from './model'
 
 export interface SceneEvent {id: string; time: Rational; actorId: string; stageId: string}
 export type WaterMotion = 'waiting' | 'moored' | 'afloat'
 export type WorkActivity = 'waiting' | 'paused' | 'adding' | 'removing'
-export interface ActorFrame {workActivity?: WorkActivity; waterMotion?: WaterMotion; id: string; position: Rational; distance: Rational; rate: Rational; leftEnd?: Rational}
+export interface ActorFrame {
+  /** Current phase of a repeating two-stage journey, null after stopping. */
+  repeatStageId?: string | null
+  current?: Rational
+  workActivity?: WorkActivity
+  waterMotion?: WaterMotion
+  id: string
+  position: Rational
+  distance: Rational
+  rate: Rational
+  leftEnd?: Rational
+}
 export function velocityThroughWater(actor: ActorFrame, current: Rational): Rational | undefined {
-  return actor.waterMotion && actor.waterMotion !== 'waiting' ? actor.rate.sub(current) : undefined
+  return actor.waterMotion && actor.waterMotion !== 'waiting' ? actor.rate.sub(actor.current ?? current) : undefined
 }
 
 export interface TankFlow { retained: Rational; overflow: Rational; dry: boolean }
@@ -28,6 +41,8 @@ export interface Simulation {
   unreached: readonly string[]
   /** Piecewise-linear boundaries, including tank contact with either physical bound. */
   knots: readonly Rational[]
+  /** Restart the plotted line here when cycles exceed the display resolution. */
+  graphBreaks?: ReadonlySet<string>
   stateAt(time: RationalInput): Frame
 }
 
@@ -81,21 +96,23 @@ function candidate(rule: Rule, frame: Frame, period: number, previous: SceneEven
 
 export function compileScene(lesson: Lesson): Simulation {
   validateLesson(lesson)
+  if (lesson.scene.repeatRoute) return compileRepeatRoute(lesson)
   const { scene, parameters } = lesson
   const units = sceneUnits(scene)
   const value = (scalar: Scalar, unit: string) => resolveQuantity(scalar, parameters, unit)
   const period = minutesPerPeriod(scene.period)
   const current = value(scene.current ?? '0', units.rate)
+  const currents = scene.actors.map(actor => value(riverCurrent(scene, actor), units.rate))
   const duration = q(scene.duration)
   const extent = value(scene.extent, units.quantity)
   const water = scene.environment === 'river' || scene.environment === 'lake'
   const tank = scene.environment === 'tank'
-  const sharedStock = isAccumulation(scene.environment)
+  const sharedStock = isAccumulation(scene.environment) && !scene.independentStocks
   const circumference = isCyclic(scene.environment) ? extent : undefined
   const actorIndex = new Map(scene.actors.map((actor, i) => [actor.id, i]))
   const marks = new Map(scene.landmarks.map(mark => [mark.id, value(mark.at, units.quantity)]))
 
-  const rules: Rule[][] = scene.actors.map(actor => actor.stages.map(stage => {
+  const rules: Rule[][] = scene.actors.map((actor, index) => actor.stages.map(stage => {
     const trigger = stage.start
     let start: RuleStart
     if (trigger.kind === 'time') start = { kind: 'time', time: value(trigger.minutes, units.time) }
@@ -106,7 +123,7 @@ export function compileScene(lesson: Lesson): Simulation {
         ? {kind: 'distance', actor: ref, target: value(trigger.distance, units.quantity)}
         : {kind: 'reaches', actor: ref, target: marks.get(trigger.markId)!}
     }
-    return {id: stage.id, start, docked: stage.docked, rate: shoreRate(scene.environment, value(stage.rate, units.rate), current, stage.docked)}
+    return {id: stage.id, start, docked: stage.docked, rate: shoreRate(scene.environment, value(stage.rate, units.rate), currents[index], stage.docked)}
   }))
 
   function segment(frame: Frame): Segment {
@@ -148,12 +165,14 @@ export function compileScene(lesson: Lesson): Simulation {
 
   const initial: Frame = {
     time: zero,
-    actors: scene.actors.map(actor => {
+    actors: scene.actors.map((actor, index) => {
       const position = value(actor.initial, units.quantity)
       const frame: ActorFrame = {id: actor.id, position, distance: zero, rate: zero}
       if (scene.environment === 'work') frame.workActivity = actor.stages.length ? 'waiting' : 'paused'
       if (water) frame.waterMotion = 'waiting'
-      if (isMeasuredTrain(scene.environment, actor)) frame.leftEnd = trainLeftEnd(position, value(actor.length, units.quantity))
+      if (actor.current !== undefined) frame.current = currents[index]
+      if (actor.length !== undefined && (isMeasuredTrain(scene.environment, actor) || (water && actor.glyph === 'boat')))
+        frame.leftEnd = trainLeftEnd(position, value(actor.length, units.quantity))
       return frame
     }),
   }

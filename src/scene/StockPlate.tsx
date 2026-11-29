@@ -4,6 +4,8 @@ import { ActorMark } from './ActorMark';
 import { seriesColor } from './seriesColor';
 import { memo, useId, useMemo } from 'react';
 import type { Lesson } from '../domain/model';
+import { fillExperimentCapacity } from '../domain/fillExperiments';
+import { resolveQuantity } from '../domain/units';
 import { q } from '../domain/rational';
 import type { Frame, Simulation, WorkActivity } from '../domain/simulation';
 import { Figure } from './Figures';
@@ -34,22 +36,28 @@ const Room = memo(function Room({width,height,schematic,tank}: {width:number;hei
   </g>;
 });
 
-function Tank({lesson, simulation, frame, givens, playing, width, unit, schematic, onSelectActor}: Props) {
+function Tank({lesson, simulation, frame, givens, playing, width, unit, schematic, onSelectActor, vesselIndex}: Props & {vesselIndex?: number}) {
   const id = useId();
   const labelScale = useDisplayLabelScale();
   const height = 274+30*(labelScale-1);
-  const amount = frame.stock ?? q(0);
+  const vessel = vesselIndex === undefined ? undefined : lesson.scene.actors[vesselIndex];
+  const measuredCapacity = vessel && fillExperimentCapacity(vessel);
+  const capacity = useMemo(() => measuredCapacity === undefined ? simulation.extent :
+    resolveQuantity(measuredCapacity, lesson.parameters, lesson.scene.unit), [measuredCapacity, simulation.extent, lesson.parameters, lesson.scene.unit]);
+  const amount = vesselIndex === undefined ? frame.stock ?? q(0) : frame.actors[vesselIndex].position;
+  const indices = vesselIndex === undefined ? lesson.scene.actors.map((_, i) => i) : [vesselIndex];
+  const statedVolume = vessel ? givens?.actor(vessel.id, frame.time)?.position : givens?.stock(frame.time);
   const top = 85;
   const bottom = 223;
   const x = width < 440 ? 28 : width*.15;
   const w = width - 2*x-43*labelScale;
-  const overflow = frame.tankFlow?.overflow;
+  const overflow = vessel ? undefined : frame.tankFlow?.overflow;
   const dryWithoutSupply = frame.tankFlow?.dry && !frame.actors.some(actor => actor.rate.cmp(0) > 0);
-  const regularTicks = givens?.extentGiven === false;
+  const regularTicks = (vessel ? givens?.capacityGiven(vessel.id) : givens?.extentGiven) === false;
   const ticks = useMemo(() => regularTicks
-    ? chartScale([simulation.extent]).ticks.filter(value => value.cmp(simulation.extent) <= 0)
-    : [0,1,2,3,4].map(quarter => simulation.extent.mul(quarter).div(4)), [regularTicks, simulation.extent]);
-  const level = Math.max(0,Math.min(1,amount.div(simulation.extent).toNumber()));
+    ? chartScale([capacity]).ticks.filter(value => value.cmp(capacity) <= 0)
+    : [0,1,2,3,4].map(quarter => capacity.mul(quarter).div(4)), [regularTicks, capacity]);
+  const level = Math.max(0,Math.min(1,amount.div(capacity).toNumber()));
   const y = bottom - level * (bottom-top);
   return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <Room width={width} height={height} schematic={schematic} tank/>
@@ -83,11 +91,12 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
       </>}
     </g>}
     <g className="mp-plate-axis">{ticks.map(value => {
-      const ay = bottom-value.div(simulation.extent).toNumber()*(bottom-top);
+      const ay = bottom-value.div(capacity).toNumber()*(bottom-top);
       return <g key={value.toString()}><path d={`M${x+w+1} ${ay}h7`} stroke="var(--plate-axis, #536c5d)" strokeWidth="var(--plate-axis-width, 1)"/><text x={x+w+12} y={ay+4*labelScale}>{measure(value)}</text></g>;
     })}<text x={x+w+12} y={top-13*labelScale}>{unit}</text></g>
-    {lesson.scene.actors.map((actor,i) => {
-      const px = x + w*(i+.5)/(lesson.scene.actors.length||1);
+    {indices.map((i, slot) => {
+      const actor = lesson.scene.actors[i];
+      const px = x + w*(slot+.5)/indices.length;
       const state = frame.actors[i];
       const direction = state.rate.cmp(0);
       const outlet = actor.glyph==='outlet';
@@ -104,7 +113,7 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
         <rect x={px-15*labelScale} y={top-45} width={30*labelScale} height={50+11*(labelScale-1)} fill="transparent"/>
       </g>;
     })}
-    {!playing && <text x={x+w/2} y={bottom+30*labelScale} textAnchor="middle" className="mp-plate-readout">{givens ? givens.stock(frame.time) : pausedReading(amount)+' '+unit}</text>}
+    {!playing && <text x={x+w/2} y={bottom+30*labelScale} textAnchor="middle" className="mp-plate-readout">{givens ? statedVolume : pausedReading(amount)+' '+unit}</text>}
   </svg>;
 }
 
@@ -143,7 +152,8 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
   const rows = Math.max(1,Math.ceil(lesson.scene.actors.length/cols));
   const band = 52+18*(labelScale-1);
   const rowHeight = 128+32*(labelScale-1);
-  const height = 115 + rows*rowHeight+18*(labelScale-1);
+  const independent = lesson.scene.independentStocks;
+  const height = (independent ? 76 : 115) + rows*rowHeight+18*(labelScale-1);
   const amount = frame.stock ?? q(0);
   const full = Math.min(1, Math.max(0,amount.div(simulation.extent).toNumber()));
   return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
@@ -166,16 +176,32 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
             <span>{activityLabel[activity]}{amountText && ' · '+amountText}</span>
           </div>
         </foreignObject>
+        {independent && <g data-work-progress={actor.id} transform={`translate(${-cell*.39} ${55*labelScale})`}>
+          <rect width={cell*.78} height="6" rx="3" fill="var(--plate-card, #f8f4e3)" stroke="var(--plate-axis, #9b9e86)"/>
+          <rect width={cell*.78*Math.max(0, Math.min(1,state.position.div(simulation.extent).toNumber()))} height="6" rx="3" fill="currentColor"/>
+        </g>}
         <rect x="-46" y="-57" width="92" height="85" fill="transparent"/>
       </g>;
     })}
+    {!independent && <g>
     <rect x="17" y={height-band} width={width-34} height={band-13} rx="5" fill="var(--plate-card, #f8f4e3)" stroke="var(--plate-axis, #b6b69c)"/>
     <text className="mp-plate-mark" x="29" y={height-35}>Выполнено</text>
     {!playing && <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{givens ? givens.stock(frame.time) : pausedReading(amount)+' '+unit}</text>}
     <rect x="29" y={height-27} width={width-58} height="5" stroke={schematic ? 'var(--plate-axis)' : 'none'} strokeWidth="1.5" fill="var(--plate-card, #d8decc)"/><rect x="29" y={height-27} width={(width-58)*full} height="5" fill="var(--plate-accent, #418b7c)"/>
+    </g>}
   </svg>;
 }
 
 export function StockPlate(props: Props) {
+  if (props.lesson.scene.environment === 'tank' && props.lesson.scene.independentStocks) {
+    const columns = Math.min(props.lesson.scene.actors.length, Math.max(1, Math.floor(props.width / 265)));
+    return <div className="mp-fill-experiments" role="group" aria-label="Независимые наполнения"
+      style={{display:'grid', gridTemplateColumns:'repeat('+columns+',minmax(0,1fr))',gap:8}}>
+      {props.lesson.scene.actors.map((actor, index) => <section key={actor.id} aria-label={actor.name}>
+        <h3>{actor.name}</h3>
+        <Tank {...props} width={(props.width - 8*(columns-1))/columns} vesselIndex={index}/>
+      </section>)}
+    </div>;
+  }
   return props.lesson.scene.environment === 'tank' ? <Tank {...props}/> : <Workshop {...props}/>;
 }

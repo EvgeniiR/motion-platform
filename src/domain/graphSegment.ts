@@ -1,5 +1,5 @@
 import { DomainError } from './errors'
-import { isLinearRoute, minutesPerPeriod, type GraphSegment, type Lesson, type Observation, type Scalar, type Scene, type Stage } from './model'
+import { riverCurrent, isLinearRoute, minutesPerPeriod, type Actor, type GraphSegment, type Lesson, type Observation, type Scalar, type Scene, type Stage } from './model'
 import { q } from './rational'
 
 export function graphShoreRate(graph: GraphSegment, start: string, period: Scene['period']) {
@@ -9,11 +9,11 @@ export function graphShoreRate(graph: GraphSegment, start: string, period: Scene
 
 /** Store the command in the ordinary stage unit. A river graph describes the
  * shore frame even if the current is a linked, still-unknown quantity. */
-export function graphStageRate(scene: Scene, stage: Stage): Scalar {
+export function graphStageRate(scene: Scene, actor: Actor, stage: Stage): Scalar {
   if (!stage.graph || stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string')
     throw new DomainError('graph', stage.id + '.start')
   const shore = graphShoreRate(stage.graph, stage.start.minutes, scene.period)
-  const current = scene.current ?? '0'
+  const current = riverCurrent(scene, actor)
   if (scene.environment !== 'river') return shore.toString()
   return typeof current === 'string' ? shore.sub(current).toString()
     : {op:'sub', left:shore.toString(), right:current}
@@ -26,7 +26,7 @@ function sameScalar(a: Scalar, b: Scalar): boolean {
   return a.op === b.op && sameScalar(a.left, b.left) && sameScalar(a.right, b.right)
 }
 
-export function validateGraphSegment(scene: Scene, stage: Stage, next?: Stage) {
+export function validateGraphSegment(scene: Scene, actor: Actor, stage: Stage, next?: Stage) {
   const graph = stage.graph
   if (graph === undefined) return
   const fail = () => { throw new DomainError('graph', stage.id + '.graph') }
@@ -46,14 +46,14 @@ export function validateGraphSegment(scene: Scene, stage: Stage, next?: Stage) {
   // The next ordinary or graphical command owns the motion after the closed
   // interval. Its explicit boundary prevents extrapolation of a finite graph.
   if (next?.start.kind !== 'time' || typeof next.start.minutes !== 'string' ||
-      q(next.start.minutes).cmp(graph.endMinutes) !== 0 || !sameScalar(stage.rate, graphStageRate(scene, stage))) return fail()
+      q(next.start.minutes).cmp(graph.endMinutes) !== 0 || !sameScalar(stage.rate, graphStageRate(scene, actor, stage))) return fail()
 }
 
 export function projectGraphMotion(lesson: Lesson): Lesson {
   if (!lesson.scene.actors.some(actor => actor.stages.some(stage => stage.graph))) return lesson
   const scene = lesson.scene
   return {...lesson, scene:{...scene, actors:scene.actors.map(actor => ({...actor, stages:actor.stages.map(stage =>
-    stage.graph ? {...stage, rate:graphStageRate(scene, stage)} : stage)}))}}
+    stage.graph ? {...stage, rate:graphStageRate(scene, actor, stage)} : stage)}))}}
 }
 
 /** These constraints are a projection of the declared graph, never separate

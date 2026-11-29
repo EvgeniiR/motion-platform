@@ -5,6 +5,8 @@ import { q } from './rational'
 import { isMeasuredTrain } from './train'
 import { normalizeScalar, resolveQuantity, sceneUnits } from './units'
 
+import { validateIndependentFills } from './fillExperiments'
+import { repeatRouteMotion } from './repeatRoute'
 import { validateGraphSegment } from './graphSegment'
 import { invalidGraphAnchor } from '../solver/graphReadings'
 
@@ -69,6 +71,7 @@ function inspectScalar(value: unknown, path: string, ids: Set<string>, depth = 0
 
 function validateBounds(value: unknown, id: string): void {
   const domain = record(value, id + '.domain')
+  if (domain.integer !== undefined && domain.integer !== true) fail('shape', id + '.integer')
   const min = domain.min === undefined ? undefined : literal(domain.min, id + '.min')
   const max = domain.max === undefined ? undefined : literal(domain.max, id + '.max')
   for (const [exclusive, bound] of [['minExclusive', min], ['maxExclusive', max]] as const) {
@@ -119,6 +122,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     for (const item of list(lesson.relations, 'relations')) {
       const relation = record(item, 'relation')
       const id = unique(relation.id, 'relation.id', relationIds)
+      if (relation.label !== undefined) text(relation.label, id + '.label')
       const unit = text(relation.unit, id + '.unit', true)
       for (const side of ['left', 'right'] as const) {
         const expression = relation[side]
@@ -183,12 +187,18 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     text(actor.color, id + '.color')
     oneOf(actor.glyph, glyphs, id + '.glyph')
     if (actor.vessel !== undefined) oneOf(actor.vessel, vesselStyles, id + '.vessel')
-    scalar(actor.initial, id + '.initial', units.quantity)
+    if (actor.current !== undefined) {
+      if (env !== 'river') fail('medium', id + '.current')
+      scalar(actor.current, id + '.current', units.rate)
+    }
+    const initial = scalar(actor.initial, id + '.initial', units.quantity)
+    if (env === 'work' && scene.independentStocks && initial.cmp(0) < 0) fail('nonnegative', id + '.initial')
     if (actor.length !== undefined && scalar(actor.length, id + '.length', units.quantity).cmp(0) <= 0) fail('positive', id + '.length')
     for (const [index, item] of list(actor.stages, id + '.stages').entries()) {
       const stage = record(item, id + '.stage')
       const sid = unique(stage.id, 'stage.id', stages)
       const rate = scalar(stage.rate, sid + '.rate', units.rate)
+      if (env === 'work' && scene.independentStocks && rate.cmp(0) < 0) fail('nonnegative', sid + '.rate')
       if (stage.docked !== undefined && typeof stage.docked !== 'boolean') fail('shape', sid + '.docked')
       if (stage.docked && ((env !== 'lake' && env !== 'river') || rate.cmp(0) !== 0)) fail('medium', sid + '.docked')
       const trigger = record(stage.start, sid + '.start')
@@ -210,8 +220,16 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     }
   }
   const typedLesson = input as Lesson
+  validateIndependentFills(typedLesson)
+  if (scene.repeatRoute !== undefined) {
+    const repeat = record(scene.repeatRoute,'repeatRoute')
+    reference(repeat.stopMarkId,'repeatRoute.stopMarkId',marks)
+    scalar(repeat.returnMinutes,'repeatRoute.returnMinutes',units.time)
+    if (actors.length !== 1) fail('repeatRoute','repeatRoute')
+    repeatRouteMotion(typedLesson)
+  }
   for (const actor of typedLesson.scene.actors) {
-    actor.stages.forEach((stage, index) => validateGraphSegment(typedLesson.scene, stage, actor.stages[index + 1]))
+    actor.stages.forEach((stage, index) => validateGraphSegment(typedLesson.scene, actor, stage, actor.stages[index + 1]))
   }
   const invalidAnchor = invalidGraphAnchor(typedLesson)
   if (invalidAnchor) fail('graph', invalidAnchor + '.graph')
@@ -240,7 +258,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       const quantity = record(observation.quantity, id + '.quantity')
       const kind = oneOf(quantity.kind, ['position', 'distance', 'leftEnd', 'stock'], id + '.quantity.kind')
       if (kind === 'stock') {
-        if (!isAccumulation(env)) fail('medium', id + '.stock')
+        if (!isAccumulation(env) || scene.independentStocks) fail('medium', id + '.stock')
       } else {
         reference(quantity.actorId, id + '.actorId', actorIds)
         if (kind === 'leftEnd' && !isMeasuredTrain(env, actors.find(actor => actor.id === quantity.actorId))) fail('trainEnd', id)
@@ -312,6 +330,9 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       if (scalar(question.afterMinutes, 'question.afterMinutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.afterMinutes')
       break
     case 'arrival':
+      if (question.answerQuantity !== undefined && (question.answerQuantity !== 'cycle' || !scene.repeatRoute ||
+          question.markId !== typedLesson.scene.repeatRoute?.stopMarkId || (question.ordinal ?? 1) !== 1 ||
+          scalar(question.afterMinutes,'question.afterMinutes',units.time).cmp(0) !== 0)) fail('shape','question.answerQuantity')
       if (!isLinearRoute(env)) fail('medium', 'question.arrival')
       reference(question.actorId, 'question.actorId', actorIds)
       reference(question.markId, 'question.markId', marks)
@@ -335,7 +356,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     case 'stockTarget':
       if (question.answerUnit !== undefined) oneOf(question.answerUnit, ['min', 'h'], 'question.answerUnit')
       scalar(question.target, 'question.target', units.quantity)
-      if (!isAccumulation(env)) fail('medium', 'question.stockTarget')
+      if (!isAccumulation(env) || scene.independentStocks) fail('medium', 'question.stockTarget')
   }
 
   if (lesson.workComparison !== undefined) {

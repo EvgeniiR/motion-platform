@@ -50,8 +50,9 @@ function metricLabel(metric: Metric, lesson: Lesson, relative: boolean): string 
   if (relative) {
     if (metric === 'rate') return 'Относительная скорость'
     if (metric === 'distance') return 'Путь в подвижной системе'
-    return 'Относительная развёрнутая координата'
+    return isCyclic(lesson.scene.environment) ? 'Относительная развёрнутая координата' : 'Относительная координата'
   }
+  if (lesson.scene.independentStocks && metric === 'position') return lesson.scene.environment === 'tank' ? 'Объём по ёмкостям' : 'Выполнение по заданиям'
   if (metric === 'stock') return lesson.scene.environment === 'work' ? 'Выполненная работа' : 'Объём'
   if (metric === 'rate') return isAccumulation(lesson.scene.environment) ? 'Производительность' : 'Скорость'
   if (metric === 'distance') return 'Путь'
@@ -208,7 +209,7 @@ function Chart({simulation, metric, series, frame, onSeek, onStep, points, onSel
     const y = (value: Rational) => bottom - value.sub(scale.min).div(span).toNumber() * (bottom - top)
     const xs = simulation.knots.map(x)
     const strokePaths = values.map(line => line.map((v,i) => {
-      if (i === 0) return 'M ' + xs[i] + ' ' + y(v)
+      if (i === 0 || simulation.graphBreaks?.has(simulation.knots[i].toString())) return 'M ' + xs[i] + ' ' + y(v)
       if (metric === 'rate') return 'H ' + xs[i] + ' V ' + y(v)
       return 'L ' + xs[i] + ' ' + y(v)
     }).join(' '))
@@ -364,10 +365,10 @@ export default function Views(props: Props) {
 function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, stated, referenceActorId, seedMeasurements = true}: Props) {
   const hasStock = isAccumulation(lesson.scene.environment)
   const hasTrain = lesson.scene.actors.some(actor => isMeasuredTrain(lesson.scene.environment, actor))
-  const initialMetric: Metric = hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
+  const initialMetric: Metric = lesson.scene.independentStocks ? 'position' : hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
   const [selectedMetric, setMetric] = useState<Metric>(initialMetric)
   const [selectedId, setSelectedId] = useState<string>()
-  const metrics: Metric[] = hasStock ? ['stock'] : ['position','distance']
+  const metrics: Metric[] = lesson.scene.independentStocks ? ['position'] : hasStock ? ['stock'] : ['position','distance']
   if (hasTrain) metrics.push('leftEnd')
   if (showMeasurements) metrics.push('rate')
   const metric = metrics.includes(selectedMetric) ? selectedMetric : initialMetric
@@ -388,7 +389,9 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   const actorEvents = useMemo(() => simulation.events.filter(event => event.actorId === selected?.id).reverse(), [simulation,selected])
   const active = actorEvents.find(event => event.time.cmp(frame.time) <= 0 && (showMeasurements ||
     facts.lines.some(line => line.id === event.stageId && frame.time.cmp(line.end) < 0)))
-  const stageOrdinal = active && lesson.scene.actors.find(a => a.id === active.actorId)?.stages.findIndex(s => s.id === active.stageId)
+  const repeatStage = selected && frame.actors.find(a => a.id === selected.id)?.repeatStageId
+  const activeStage = repeatStage === undefined ? active?.stageId : repeatStage
+  const stageOrdinal = activeStage ? lesson.scene.actors.find(a => a.id === selected?.id)?.stages.findIndex(s => s.id === activeStage) : undefined
   const liveScale = useMemo(() => {
     if (!selected || !showMeasurements) return readingScale(q(1))
     const span = simulation.knots.reduce((largest, time) => {
@@ -415,6 +418,7 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
     {mode === 'graph' ? <Chart reference={reference} distances={metric === 'distance' ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={points} />
       : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />
       : <ReadingsTable circumference={reference ? simulation.extent : undefined} playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} />}
+    {mode === 'graph' && showMeasurements && !!simulation.graphBreaks?.size && <p className="mv-empty">На графике показана выборка циклов. Значения в выбранный момент рассчитаны точно.</p>}
     {points.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>━ Модель</span>}{facts.lines.length > 0 && <span>○ Ломаная из условия</span>}{isolated.length > 0 && <span>◇ Дано</span>}</div>}
     {(marks.length > 0 || !!stated?.eventNotes.length) && <aside className="mv-source-facts" aria-label="Отметки и события из условия">
       {marks.length > 0 && <p><strong>Отметки маршрута</strong> {marks.map(mark => <span key={mark.id}>{mark.label} · {exact(mark.value)} {unit}</span>)}</p>}
@@ -433,7 +437,7 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
       </button>)}
       {onRecord && selected && <button type="button" className="mv-action mv-record" onClick={record}>Записать наблюдение</button>}
     </div>}
-    {onEditGraph && selected && (metric === 'position' || metric === 'distance') && <div className="mv-author-graph">
+    {onEditGraph && !lesson.scene.repeatRoute && selected && (metric === 'position' || metric === 'distance') && <div className="mv-author-graph">
       {stageOrdinal !== undefined && stageOrdinal >= 0 && <span>{selected.label} · этап {stageOrdinal+1}</span>}
       <button type="button" className="mv-action" onClick={() => onEditGraph({actorId:selected.id,quantity:metric,stageId:active?.stageId})}>Задать ломаной</button>
     </div>}

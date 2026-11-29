@@ -101,6 +101,10 @@ function bindings(lesson: Lesson): Binding[] {
     if (parameterIds(value).some(id => !lesson.parameters.some(p => p.id === id && p.given))) return
     return resolveQuantity(value, lesson.parameters, units.quantity)
   }
+  if (scene.repeatRoute) {
+    const repeat = scene.repeatRoute
+    scalar('repeatRoute:returnMinutes','Длительность обратного хода','min',repeat.returnMinutes, value => { repeat.returnMinutes = value })
+  }
   const clock = scene.environment === 'clock'
   const field = clock ? clockStartField(lesson) : undefined
   if (clock) {
@@ -156,6 +160,7 @@ function bindings(lesson: Lesson): Binding[] {
         scalar('actor:' + actor.id + ':initial', 'Начальная координата «' + actor.name + '»', units.quantity, actor.initial, v => { actor.initial = v })
       }
     }
+    scalar('actor:' + actor.id + ':current', 'Течение опыта «' + actor.name + '»', units.rate, actor.current, v => { actor.current = v })
     scalar('actor:' + actor.id + ':length', 'Длина «' + actor.name + '»', units.quantity, actor.length, v => { actor.length = v })
     for (const [i, stage] of actor.stages.entries()) {
       const start = stage.start

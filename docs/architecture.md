@@ -75,6 +75,17 @@ ends, while coordinate ticks use regular grid multiples. A tank with inferred ca
 also labels regular volume levels. Actor extrema and inferred capacities do not supply
 extra numerical tick labels.
 
+A river participant can represent a separate experiment with its own signed current.
+The boat's stage commands remain speeds through the water. The simulator, proof intervals,
+event and graph equations read that experiment's current, falling back to the shared river
+current for ordinary voyages. The scene switches between named experiments on the same time
+axis. Its current and velocity instruments follow the selected experiment.
+
+For finite ships in still water with no fixed landmarks, a free common velocity can cancel
+from the relative trajectory. The scene uses the first vessel's right endpoint as its origin.
+Both ends of each hull move together. The clearance bracket joins the nearest endpoints while
+the vessels are apart. Absolute speeds remain available only when proved or explicitly tried.
+
 The compiled water frame carries the signed current and each actor's state before departure,
 while moored or afloat. The optional velocity comparison derives motion through the water from
 the shore velocity and current. A pending departure has no through-water reading. The boat
@@ -113,6 +124,21 @@ local time. A proof cue selects that run before seeking its clock. The classroom
 compares the proved rates and elapsed times in a table and plots their finite stock
 trajectories from a shared origin. Unknown rates contribute no line or reading.
 
+For independent workshop assignments each actor tracks the completed amount of one order.
+Each change of team or operator changes that order’s rate on the same clock. The workshop
+shows progress separately for each order. When the absolute duration is unknown, a private
+trial clock animates the two assignments while the solver can still prove relative durations
+and shares. A team comparison can use person-hours when the common output per person-hour
+cancels from equal orders.
+
+A quantity can require whole values in its own authored unit. A change of display or scene
+unit keeps the restriction attached to the original quantity. The solver checks candidate roots
+against this premise, and tightens integer intervals to their included whole endpoints.
+A linked statement can refer to the integrality premise through its parameter ID. A teacher can
+also caption an equality to explain the contributions or times it compares. The proof uses
+the current expression under that caption. Integral domains, their statement references and
+equality captions use private document version 9 and public snapshot version 7.
+
 ## Statement, solver and measurement
 
 `src/content/catalog.ts` supplies built-in lessons. `src/content/statement.ts` generates Russian
@@ -133,7 +159,10 @@ The answer key can supply an illustration value for a hidden parameter. The solv
 answer from the disclosed premises. Catalog tests compare that result in its requested unit and
 repeat the proof with different illustration values. The built-in document composer binds the
 story to the same editable parameters, native comparison facts and current question used by the
-sandbox. The library, direct handout and personal copy use the same document.
+sandbox. Individual multi-stage problems implement the same contract through `AuthoredCase`:
+each supplies its editable lesson, bound statement template, topics, expected answer and verified
+publisher IDs. The catalog reads those IDs to build the related links in both directions.
+The library, direct handout and personal copy use the same document.
 
 The external bank contains links and source descriptions. Each entry records its publisher and
 exam level. A verified match can point to a practice scene with its own data. The source material
@@ -160,6 +189,25 @@ row reduction. After substituting those results, the inverse solver can reduce a
 one remaining unknown to a polynomial of degree at most two and verify exact rational candidates
 against the original equalities, denominators and domains. The solver reports uncertain answers,
 inconsistencies and unsupported cases explicitly.
+
+### Repeated forward and return stages
+
+A road scene can repeat one actor's first two stages until first contact with a named
+landmark ahead of the starting coordinate. `scene.repeatRoute` holds the landmark ID
+and the duration of the return. The forward command starts at zero. The relative
+start of the return gives the forward duration. The actor stops immediately on contact.
+The question can ask for the cycle ordinal or the elapsed minutes.
+
+`src/domain/repeatRoute.ts` computes the first peak and the net displacement per
+cycle. If the target exceeds that peak and the net displacement is positive, dividing
+the excess by the net displacement and rounding up yields the number of complete
+cycles before the final forward stroke. The remaining fraction of a stroke supplies
+the exact arrival and playback cue. The same trajectory gives position and path at
+any selected time, including after arrival. With zero or negative net progress, only
+the first peak can reach a target ahead of the start. At large horizons the graph
+draws a bounded sample of complete cycles with breaks between samples. Stage
+observations refer to the first occurrence of each stage. Private document version
+9 and public snapshot version 7 preserve this repeating rule.
 
 ### Declared linear motion
 
@@ -498,7 +546,10 @@ wording. Version 3 requires typed statement nodes. The reader upgrades version 1
 load. Version 4 carries event facts or typed references to them. Version 5 carries graph givens,
 independent work comparisons, their typed references, or notebook bookmarks scoped to a work run.
 Version 6 is required when an authored graph reference stores both the starting stage and
-the first stage after the graph group. Private version 7 carries a saved set of problem variants. Version 8 carries average-speed questions, stock targets with an explicitly selected answer unit, and the neutral route marker glyph for mixed-mode journeys.
+the first stage after the graph group. Private version 7 carries a saved set of problem variants. Version 8 carries average-speed questions, stock targets with an explicitly selected answer unit, and the neutral route marker glyph for mixed-mode journeys. Version 9 preserves independent accumulation,
+participant-specific river currents, repeated road routes, whole-number domains, named equality
+premises and coordinate-only encounter answers. `src/domain/lessonFeatures.ts` identifies this
+model for both the private writer and public snapshot projection.
 Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Playback and automatic solution disclosure are kept in memory.
 
@@ -582,7 +633,8 @@ wording. Version 2 carries typed statement nodes and opens as a version 3 docume
 carries event facts or typed references to them and opens as a version 4 document. Snapshot
 version 4 carries graph givens, independent work comparisons, or their typed references and
 opens as a version 5 document. Snapshot version 5 covers grouped authored graph references and
-optional route artwork. Public version 6 carries average-speed questions, explicit stock-target answer units, and the neutral route marker glyph. A recipient's private document uses the version required by its content.
+optional route artwork. Public version 6 carries average-speed questions, explicit stock-target answer units, and the neutral route marker glyph. Public version 7 preserves the extended teaching features of private version 9.
+A recipient's private document uses the version required by its content.
 Public version selection uses the projected notebook, whose entries carry no work-run playback
 anchors. Earlier snapshots retain their shape and original
 tokens.
@@ -634,3 +686,15 @@ browser animation-frame intervals for at least 30 seconds after a two-second war
 sample measures the browser pointer timestamp through the next paint opportunity after a tap
 switches illustration mode. The reports describe the browser and viewport. Measurements on a
 physical whiteboard require its actual display and input hardware.
+
+### Separate accumulation experiments
+
+An optional `Scene.independentStocks` gives each actor its own quantity on a common elapsed-time axis.
+For a tank experiment each inlet starts with an empty vessel, opens at time zero, and closes upon
+delivering its specified volume. The terminal distance trigger owns the measured capacity. The scene
+extent is the sum of the capacities. Each actor's position is its own vessel's water content. The
+plate, graph, table and observations use these per-actor quantities. An aggregate stock target or
+stock observation belongs to a shared tank. Separate trials can be compared using exact expressions
+such as `V₁/q₁ − V₂/q₂ = Δt` with both rates positive. Simultaneous pumping into one tank continues
+to use the summed stock and its existing capacity bounds. Private document 9 and public snapshot 7
+preserve this distinction and the coordinate-only result of an encounter question.

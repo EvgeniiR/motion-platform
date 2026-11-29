@@ -83,7 +83,8 @@ function isLessonDocumentVersion(value: unknown): value is LessonDocument['versi
 export function requiredLessonDocumentVersion({
   lesson, statement, notes, classVariants,
 }: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 {
-  if (usesExtendedLessonModel(lesson)) return 9;
+  if (usesExtendedLessonModel(lesson) || statement?.nodes.some(node => node.kind === 'reference' &&
+    node.reference.kind === 'parameter' && node.reference.field === 'integer')) return 9;
   if (lesson.scene.actors.some(actor => actor.glyph === 'marker') || lesson.question.kind === 'averageSpeed' ||
     (lesson.question.kind === 'stockTarget' && lesson.question.answerUnit !== undefined)) return 8;
   if (classVariants !== undefined) return 7;

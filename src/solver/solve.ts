@@ -1,7 +1,9 @@
 import type { Lesson } from '../domain/model';
 import { describeDomainError, DomainError } from '../domain/validation';
+import { solveRepeatRoute } from './repeatRoute';
 import { solveWorkComparison } from './workComparison';
 import { graphSpeedAnswer, localGraphAnswer } from './graphProof';
+import { statedMeasurementEnds } from './eventChecks';
 import { assignments, checkedInstance } from './instances';
 import { answer, parameterAnswer } from './answers';
 import { Contradiction, format, type Problem, project, type Solution, type Step, unitName, Unproved } from './facts';
@@ -79,7 +81,7 @@ function family(problem: Problem, limitation?: Unproved): Solution {
       if (!universal) return { ...result, steps: [...derivation, ...result.steps] };
       return { ...universal, steps: [...derivation, ...verified.checks, ...universal.steps] };
     }
-    if (universal) return { ...universal, steps: [...derivation, ...universal.steps] };
+    if (universal) return { ...universal, steps: [...derivation, ...statedMeasurementEnds(problem), ...universal.steps] };
     const conditions = instance.parameters.filter(p => unknown.some(u => u.id === p.id)).map(p =>
       p.label + ' = ' + format(p.value!) + (p.unit ? ' ' + unitName(p.unit) : '')).join(', ');
     const witness = { result, conditions };
@@ -143,6 +145,7 @@ function branch(problem: Problem, depth = 0): Solution {
 
 export function solve(lesson: Lesson): Solution {
   try {
+    if (lesson.scene.repeatRoute) return solveRepeatRoute(lesson);
     if (lesson.workComparison) return solveWorkComparison(lesson);
     const problem = project(lesson);
     if (problem.parameters.every(p => p.value !== undefined)) return evaluate(problem);

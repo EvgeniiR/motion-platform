@@ -156,6 +156,13 @@ private variant set and its answer key stay outside snapshots and recipient copi
 notebook material excludes private time and work-run bookmarks.
 The request limit is 1 MiB.
 
+Private lesson version 9 and public snapshot version 7 carry independent accumulation experiments,
+per-actor river currents, coordinate-only encounter answers, repeat-route rules and integral parameter
+domains, including linked references to those integer restrictions and authored equality captions.
+A private or public writer chooses this version when one of those features is present.
+Readers require the matching version for these fields and preserve the original format of older records. A true `scene.independentStocks` places each participant on an independent local quantity
+curve. It has no common stock observation or stock-target question.
+
 Guest readers return `200 {"token":…,"snapshot":…,"createdAt":…,"byline":…}` and use
 `null` when no byline was provided. An unavailable share or unknown token returns
 `404 not-found`. An unlisted publication remains readable at its original address with the

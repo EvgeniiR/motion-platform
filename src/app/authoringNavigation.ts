@@ -87,14 +87,16 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
     uses.push({section, path, label, actor, direct})
   }
   add(scene.extent, 'Сцена', 'extent', extentName(scene))
+  add(scene.repeatRoute?.returnMinutes, 'Сцена', 'repeatRoute.returnMinutes', 'Длительность обратного хода')
   add(scene.current, 'Сцена', 'current', 'Скорость течения')
-  add(scene.initialStock, 'Сцена', 'initialStock', 'Исходное количество')
+  if (!scene.independentStocks) add(scene.initialStock, 'Сцена', 'initialStock', 'Исходное количество')
   for (const mark of scene.landmarks) add(mark.at, 'Отметки', mark.id + '.at', 'Отметка «' + mark.label + '» · координата')
   for (const actor of scene.actors) {
     function field(value: Scalar | undefined, path: string, label: string) {
       add(value, 'Участники', path, actor.name + ' · ' + label, actor.id)
     }
     field(actor.initial, actor.id + '.initial', 'начальное положение')
+    field(actor.current, actor.id + '.current', 'течение опыта')
     field(actor.length, actor.id + '.length', 'длина')
     actor.stages.forEach(({id, rate, start}, i) => {
       const stage = actor.stages.length > 1 ? 'этап ' + (i + 1) + ' · ' : ''

@@ -27,6 +27,11 @@ export function checkedInstance(problem: Problem) {
 }
 
 function trialValue(d: Parameter['domain'], trial: number): Rational {
+  if (d?.integer && d.min !== undefined && d.max !== undefined) {
+    const low = q(d.min);
+    const count = q(d.max).sub(low).add(1);
+    return low.add(q(trial).mod(count));
+  }
   const minimum = d?.min === undefined ? undefined : q(d.min);
   const maximum = d?.max === undefined ? undefined : q(d.max);
   if (minimum && maximum) {

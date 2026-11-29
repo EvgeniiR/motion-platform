@@ -1,4 +1,5 @@
-import { isLinearRoute, minutesPerPeriod, type EventFact, type ParameterDomain, type Scalar, type Stage } from '../domain/model'
+import { fillExperimentCapacity } from '../domain/fillExperiments'
+import { riverCurrent, isLinearRoute, minutesPerPeriod, type Actor, type EventFact, type ParameterDomain, type Scalar, type Stage } from '../domain/model'
 import { q } from '../domain/rational'
 import { displayUnit, normalizeScalar, sceneUnits } from '../domain/units'
 import { Contradiction, format, rawReader, Unproved, type Problem, type Step } from './facts'
@@ -56,6 +57,23 @@ export function passageDomain(problem: Problem, target: string, rates: Scalar[])
  * subsequently checks that all referenced stages actually start in order. */
 export function eventEquation(problem: Problem, fact: EventFact): EventEquation {
   const {scene} = problem
+  if (scene.independentStocks && scene.environment === 'tank' && fact.kind === 'elapsed') {
+    const units = sceneUnits(scene)
+    function elapsed(stageId: string): Scalar {
+      const actor = scene.actors.find(a => a.stages.some(s => s.id === stageId))
+      if (!actor) throw new Contradiction('Указанная труба отсутствует.')
+      if (actor.stages[0].id === stageId) return '0'
+      const capacity = fillExperimentCapacity(actor)
+      if (capacity === undefined) throw new Unproved('Укажите объём для завершения опыта.')
+      const volume = normalizeScalar(capacity, problem.parameters, units.quantity)
+      const rate = normalizeScalar(actor.stages[0].rate, problem.parameters, units.rate)
+      return arithmetic('mul', arithmetic('div', volume, rate), String(minutesPerPeriod(scene.period)))
+    }
+    return {left:arithmetic('sub',elapsed(fact.toStageId),elapsed(fact.fromStageId)),
+      right:normalizeScalar(fact.minutes,problem.parameters,'min'),towardMark:[],
+      method:{title:'Сравниваем время двух наполнений',
+        body:'Время до закрытия трубы равно объёму её ёмкости, делённому на расход. Из времени конечного события вычитаем время начального.'}}
+  }
   if (!isLinearRoute(scene.environment)) throw new Unproved('Вывод неизвестных по этапам поддерживается для прямого маршрута.')
   const units = sceneUnits(scene)
   const period = String(minutesPerPeriod(scene.period))
@@ -74,7 +92,6 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
     problem.question.kind === 'parameter' ? problem.question.paramId : undefined)
   const value = (s: Scalar, unit: string) => simplified(normalizeScalar(s, problem.parameters, unit))
   const time = (s: Scalar) => arithmetic('div', value(s, units.time), period)
-  const current = scene.environment === 'river' ? value(scene.current ?? '0', units.rate) : '0'
   const reasons = new Set<string>()
   // Additive speed terms all have the stage's rate dimension. Show how a
   // per-minute measurement enters a per-hour equation before simplifying it.
@@ -90,7 +107,8 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       explainSpeedUnits(term.right)
     }
   }
-  function shore(stage: Stage, reversed = false): Scalar {
+  function shore(actor: Actor, stage: Stage, reversed = false): Scalar {
+    const current = scene.environment === 'river' ? value(riverCurrent(scene, actor), units.rate) : '0'
     explainSpeedUnits(stage.rate)
     const own = value(stage.rate, units.rate)
     const directed = (s: Scalar) => reversed ? arithmetic('sub', '0', s) : s
@@ -111,7 +129,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       if (trigger.kind === 'time' && !previous) {
         t = time(trigger.minutes)
         if (t !== '0' && !since) reasons.add('Участник «' + actor.name + '» отправляется через ' + quantityText(t) + ' ' + periodUnit + ' от начала отсчёта.')
-      } else if (trigger.kind === 'afterPrevious' && previous && shore(previous) === '0') {
+      } else if (trigger.kind === 'afterPrevious' && previous && shore(actor, previous) === '0') {
         const wait = time(trigger.minutes)
         if (afterStart && typeof wait === 'string') knownWait = knownWait.add(wait)
         else {
@@ -123,7 +141,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
         if (!mark) throw new Contradiction('В измерении указана отсутствующая отметка.')
         const destination = value(mark.at, units.quantity)
         const gap = simplified(arithmetic('sub', destination, position))
-        const rate = shore(previous)
+        const rate = shore(actor, previous)
         if (gap !== '0') {
           // At a coincident mark a stationary actor also triggers the stage.
           // Never divide two potentially zero quantities and lose that case.
@@ -137,7 +155,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
           let denominator = rate
           if (typeof gap === 'string' && q(gap).cmp(0) < 0) {
             numerator = q(gap).abs().toString()
-            denominator = shore(previous, true)
+            denominator = shore(actor, previous, true)
           }
           if (typeof gap === 'string' && typeof denominator !== 'string') towardMark.push(denominator)
           const elapsed = arithmetic('div', numerator, denominator)
@@ -161,11 +179,15 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
     const actor = scene.actors.find(a => a.stages.some(s => s.id === fact.fromStageId))
     const fromIndex = actor?.stages.findIndex(s => s.id === fact.fromStageId) ?? -1
     const toIndex = actor?.stages.findIndex(s => s.id === fact.toStageId) ?? -1
+    const start = actor?.stages[fromIndex]?.start
+    const end = actor?.stages[toIndex]?.start
     right = time(fact.minutes)
     simultaneous = toIndex < 0 && right === '0'
     if (simultaneous) {
       left = stageTime(fact.fromStageId)
       right = stageTime(fact.toStageId)
+    } else if (start?.kind === 'time' && end?.kind === 'time') {
+      left = arithmetic('sub', time(end.minutes), time(start.minutes))
     } else {
       left = fromIndex >= 0 && toIndex >= fromIndex
         ? stageTime(fact.toStageId, fact.fromStageId)
@@ -191,7 +213,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
     const [stage] = actor.stages
     if (actor.stages.length !== 1 || stage.start.kind !== 'time')
       throw new Unproved('Для вывода по пути пока нужен участник с одной постоянной скоростью.')
-    const speed = shore(stage)
+    const speed = shore(actor, stage)
     right = value(fact.distance, units.quantity)
     let magnitude: Scalar
     if (typeof speed === 'string') magnitude = q(speed).abs().toString()
@@ -226,7 +248,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
     }
     reasons.add('Путь участника «' + actor.name + '» равен модулю скорости относительно берега, умноженному на время от его старта до наблюдаемого события.')
   }
-  const river = scene.environment === 'river' && current !== '0' ? 'Складываем собственную скорость и скорость течения с учётом их направлений. ' : ''
+  const river = scene.environment === 'river' && scene.actors.some(actor => value(riverCurrent(scene, actor), units.rate) !== '0') ? 'Складываем собственную скорость и скорость течения с учётом их направлений. ' : ''
   const method = {title:'Время и путь по этапам', body:river + [...reasons].join(' ')}
   // One timed passage gives a linear shore-speed equation even when both
   // medium and native speed are unknown. Check every root on the actual trace.

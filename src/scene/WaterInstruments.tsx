@@ -66,7 +66,7 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onS
             {onSelectActor ? <button type="button" className="mp-water-actor" aria-label={'Выбрать: '+actor.name} onClick={() => onSelectActor(actor.id)}>{heading}</button>
               : <span className="mp-water-actor">{heading}</span>}
             <Velocity label={columns[0]} shortLabel="Отн. воды" stated={given?.waterRate} value={givens ? undefined : relative} precise={precise}/>
-            <Velocity label={columns[1]} stated={givens?.current} value={givens ? undefined : current} precise={precise}/>
+            <Velocity label={columns[1]} stated={given?.current} value={givens ? undefined : state.current ?? current} precise={precise}/>
             <Velocity label={columns[2]} shortLabel="Отн. берега" stated={given?.shoreRate} value={givens ? undefined : state.rate} precise={precise}/>
           </div>
         })}

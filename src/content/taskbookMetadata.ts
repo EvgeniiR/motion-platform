@@ -1,6 +1,6 @@
 import type { Environment, Lesson } from '../domain/model'
 import { requiredLessonDocumentVersion, type LessonDocument } from '../library/storage'
-import type { LinkedStatement, StatementNode } from './statementNodes'
+import type { LinkedStatement, StatementNode, StatementReference } from './statementNodes'
 import { problemById } from './taskbook/rows'
 import familyRecords from './taskbook/families.json'
 import { bankProblems as publisherProblems } from './taskbook/bank'
@@ -55,6 +55,14 @@ export interface BankProblem {
   exactLessonId?: string
 }
 
+function templateReference(key: string): StatementReference {
+  if (key === 'question') return {kind:'question'}
+  if (key === 'setup') return {kind:'workComparisonSetup'}
+  if (key.startsWith('fact-')) return {kind:'workComparisonFact', factId:key.slice(5)}
+  if (key.startsWith('integer-')) return {kind:'parameter', paramId:key.slice(8), field:'integer'}
+  return {kind:'parameter', paramId:key, field:'value'}
+}
+
 /** Use the same portable references as a teacher-composed condition. */
 function boundStatement(template: string): LinkedStatement {
   const nodes: StatementNode[] = []
@@ -63,10 +71,7 @@ function boundStatement(template: string): LinkedStatement {
     const id = 'problem-' + (nodes.length + 1)
     if (part[0] === '{') {
       const key = part.slice(1,-1)
-      nodes.push({id, kind:'reference', reference:key === 'question' ? {kind:'question'}
-        : key === 'setup' ? {kind:'workComparisonSetup'}
-        : key.startsWith('fact-') ? {kind:'workComparisonFact', factId:key.slice(5)}
-        : {kind:'parameter', paramId:key, field:'value'}})
+      nodes.push({id, kind:'reference', reference:templateReference(key)})
     } else nodes.push({id, kind:'text', text:part})
   }
   return {version:1, nodes}

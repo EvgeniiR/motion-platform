@@ -7,7 +7,7 @@ import { displayUnit, normalizeScalar, resolveQuantity, sceneUnits } from '../do
 
 export type StatementReference =
   | { kind: 'parameter'; paramId: string; field: 'value'; absolute?: true }
-  | { kind: 'parameter'; paramId: string; field: 'label' | 'unit' }
+  | { kind: 'parameter'; paramId: string; field: 'label' | 'unit' | 'integer' }
   | { kind: 'actor'; actorId: string }
   | { kind: 'landmark'; markId: string; field: 'name' | 'coordinate' }
   | { kind: 'stage'; actorId: string; stageId: string; field: 'rate'; absolute?: true }
@@ -91,7 +91,7 @@ function readReference(input: unknown): StatementReference {
         return { kind, paramId, field, absolute }
       }
       exactKeys(ref, ['kind', 'paramId', 'field'])
-      if (field !== 'value' && field !== 'label' && field !== 'unit') return formatError()
+      if (field !== 'value' && field !== 'label' && field !== 'unit' && field !== 'integer') return formatError()
       return { kind, paramId, field }
     }
     case 'actor':
@@ -176,6 +176,7 @@ export function decodeLinkedStatement(input: unknown): LinkedStatement {
 const operations = { add: '+', sub: '−', mul: '·', div: '/' } as const
 
 function withUnit(value: string, unit: string): string {
+  if (unit === '1') return value
   const label = displayUnit(unit)
   return label === '°' || label === '%' || !label ? value + label : value + ' ' + label
 }
@@ -410,7 +411,7 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       if (dependencies.some((entry) => !entry)) return missing
       const formula = (value: Scalar) => expression(normalizeScalar(value, lesson.parameters, relation.unit), parameter)
       const unit = displayUnit(relation.unit)
-      const text = 'Дано равенство ' + formula(relation.left) + ' = ' + formula(relation.right) +
+      const text = (relation.label ? relation.label + '. ' : '') + 'Дано равенство ' + formula(relation.left) + ' = ' + formula(relation.right) +
         (unit ? ' (единицы «' + unit + '»)' : '') + '.'
       return { text, status: dependencies.every((entry) => entry?.given) ? 'resolved' : 'unknown' }
     }
@@ -418,6 +419,9 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       const param = lesson.parameters.find((entry) => entry.id === ref.paramId)
       if (!param) return missing
       if (ref.field === 'value') return resolveStatementQuantity(lesson, { param: ref.paramId }, param.unit, ref.absolute)
+      if (ref.field === 'integer') return resolved(param.domain?.integer
+        ? param.label + ' принимает целые значения' + (param.unit && param.unit !== '1' ? ' в ' + displayUnit(param.unit) : '') + '.'
+        : '')
       return resolved(ref.field === 'unit' ? displayUnit(param.unit) : param.label)
     }
     case 'actor': {
@@ -468,9 +472,10 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
   const append = (group: string, label: string, reference: StatementReference) => {
     result.push({ key: JSON.stringify(reference), label, group, reference })
   }
-  for (const { id: paramId, label, unit } of lesson.parameters) {
+  for (const { id: paramId, label, unit, domain } of lesson.parameters) {
     append('Параметры', label + ' — значение', { kind: 'parameter', paramId, field: 'value' })
     append('Параметры', label + ' — название', { kind: 'parameter', paramId, field: 'label' })
+    if (domain?.integer) append('Параметры', label + ' — целочисленность', {kind:'parameter',paramId,field:'integer'})
     if (unit) append('Параметры', label + ' — единица измерения', { kind: 'parameter', paramId, field: 'unit' })
   }
   for (const { id: actorId, name } of lesson.scene.actors) {

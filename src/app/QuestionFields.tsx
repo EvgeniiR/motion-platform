@@ -84,7 +84,8 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
   const targetLabel = draft.scene.environment === 'tank' ? 'Какой объём воды нужен' : 'Сколько работы выполнить'
   function available(kind: string) {
     if (kind === q.kind || kind === 'custom' || kind === 'parameter') return true
-    if (kind === 'stockTarget') return stock
+    if (kind === 'stockTarget') return stock && !draft.scene.independentStocks
+    if (kind === 'position' && draft.scene.independentStocks) return true
     if (stock) return false
     if (kind === 'graphSpeed') return graphStages.length > 0
     if (kind === 'trainPassage') return rail
@@ -122,8 +123,11 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
         parameters={draft.parameters} set={toMinutes => set({...q, toMinutes})}/>}
     </>}
     {q.kind === 'arrival' && <>
+      {draft.scene.repeatRoute && <Choice label="Что найти при прибытии" value={q.answerQuantity ?? 'time'}
+        options={[['time','Время от старта'],['cycle','Номер цикла']]} set={v => set(v === 'cycle' ? {...q, answerQuantity:'cycle',
+          ordinal:undefined, afterMinutes:'0', markId:draft.scene.repeatRoute!.stopMarkId} : {...q,answerQuantity:undefined})}/>}
       <div>
-        <Choice path="question.markId" label="Отметка прибытия" value={q.markId} options={markChoices} set={markId => set({...q, markId})}/>
+        <Choice path="question.markId" label="Отметка прибытия" value={q.markId} options={q.answerQuantity ? markChoices.filter(([id]) => id === draft.scene.repeatRoute?.stopMarkId) : markChoices} set={markId => set({...q, markId})}/>
         <small>{marks.length ? 'Если участник начинает здесь, считайте возвращения.' : 'Добавьте отметку в разделе «Отметки».'}</small>
       </div>
     </>}
@@ -155,7 +159,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
       set={v => set(v === 'position' ? {...q,answerQuantity:'position'} :
         {kind:q.kind,firstId:q.firstId,secondId:q.secondId,afterStageId:q.afterStageId})}/>}
     {q.kind === 'catch' && <Choice path="question.afterStageId" label="После начала этапа" value={q.afterStageId} options={draft.scene.actors.flatMap(a => a.stages.map((s,i): [string,string] => [s.id,a.name+' · этап '+(i+1)]))} set={v => set({...q,afterStageId:v})}/>}
-    {(q.kind === 'firstCoincidence' || q.kind === 'arrival') && <>
+    {(q.kind === 'firstCoincidence' || (q.kind === 'arrival' && !q.answerQuantity)) && <>
       {q.kind === 'firstCoincidence' && (linear || cyclic) && <div>
         <ScalarField path="question.separation" unit={draft.scene.unit} label={separationLabel + ', ' + quantityUnit}
           value={q.separation ?? '0'} parameters={draft.parameters} set={separation => set({...q, separation})}/>
