@@ -1,4 +1,5 @@
 import { q, type Rational } from './rational'
+import { isCountUnit } from './unitRegistry'
 
 export const environments = ['road', 'rail', 'river', 'lake', 'ring', 'clock', 'work', 'tank'] as const
 export type Environment = typeof environments[number]
@@ -133,8 +134,12 @@ export interface Lesson {
  * Physical bounds are part of the parameter's meaning. Keep an empty
  * intersection explicit so a solver can diagnose contradictory premises.
  */
-export function parameterDomain(parameter: Pick<Parameter, 'role' | 'domain'>): ParameterDomain | undefined {
-  const {role, domain} = parameter
+export function parameterDomain(parameter: Pick<Parameter, 'role' | 'domain' | 'unit'>): ParameterDomain | undefined {
+  const {role, domain, unit} = parameter
+  if (isCountUnit(unit)) {
+    const minimum = domain?.min !== undefined && q(domain.min).cmp(0) >= 0
+    return {...domain, integer:true, ...(!minimum && {min:'0', minExclusive:false})}
+  }
   if (role !== 'duration' || (domain?.min !== undefined && q(domain.min).cmp(0) >= 0)) return domain
   return {...domain, min: '0', minExclusive: false}
 }

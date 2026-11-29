@@ -47,6 +47,12 @@ export function findUnitScale(label: string): UnitScale | undefined {
   return aliases.get(key(label))?.scale
 }
 
+/** Individual people and items are discrete. Rates and work fractions are continuous. */
+export function isCountUnit(unit: string): boolean {
+  const dimensions = findUnitScale(unit)?.dimensions
+  return dimensions?.get('count') === 1 || dimensions?.get('person') === 1
+}
+
 export function splitUnit(text: string): string[] {
   return text.trim().split(/\s*([*/·⋅×⁄])\s*/u)
 }

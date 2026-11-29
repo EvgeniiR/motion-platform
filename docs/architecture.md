@@ -565,6 +565,10 @@ identify editable numerical givens by their semantic owners. A shared source var
 including when a landmark, a scene rule, and a statement reference all depend on it. The engine
 rebuilds a candidate lesson, resolves its actual student-facing statement, and uses the ordinary
 solver to check its exact answer. Verified catalog conditions retain their edited linked wording.
+Count units for people and items carry a whole-number domain. The variant check also verifies
+literal stock counts, counted events and the feasibility of an explicitly stated team transfer.
+Rates and amounts of divisible work can stay fractional. Catalog variant titles omit numerical
+givens so the worksheets, key and opened lessons agree even when the numbers differ across cards.
 The current Russian and English conditions must each expose every changed quantity. Each change
 must visibly affect the rendered condition on its own, and all linked references must resolve.
 Catalog variants, including teacher-entered rows, preserve the solution branch that supports the

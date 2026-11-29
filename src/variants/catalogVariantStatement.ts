@@ -14,7 +14,12 @@ import { speedProfileFigureValues } from './speedProfileVariants'
 export const catalogStatementLocales = ['ru', 'en'] as const
 
 export function isCatalogVariantStatement(doc: StatementSource): boolean {
-  return doc.statement !== undefined && (isOriginalBuiltinCondition(doc, catalog) || isDetachedCatalogVariantCondition(doc))
+  return catalogVariantSource(doc) !== undefined
+}
+
+export function catalogVariantSource(doc: StatementSource): string | undefined {
+  if (!doc.statement) return
+  return isOriginalBuiltinCondition(doc, catalog) ? doc.lesson.id : detachedCatalogVariantSource(doc)
 }
 
 /** The rest of the model, including incidental quantities used for playback,
@@ -80,16 +85,16 @@ function sourceCopies(statement: LinkedStatement) {
 /** An opened variant can reproduce its catalogue model and wording from its
  * visible substitutions. The detached ID alone never verifies a condition. */
 export function isDetachedCatalogVariantCondition(doc: StatementSource): boolean {
-  return !!detachedCatalogCondition(doc)
+  return detachedCatalogVariantSource(doc) !== undefined
 }
 
 export function catalogWordingUsesSpeedProfileFigure(doc: StatementSource) {
   if (doc.lesson.question.kind !== 'speedProfile') return false
-  const id = detachedCatalogCondition(doc)?.original.lesson.id ?? doc.lesson.id
+  const id = detachedCatalogVariantSource(doc) ?? doc.lesson.id
   return exerciseById.get(id)?.statementEvidence === 'speed-profile-graph'
 }
 
-function detachedCatalogCondition(doc: StatementSource): CatalogCopy | undefined {
+function detachedCatalogVariantSource(doc: StatementSource): string | undefined {
   if (!doc.statement || doc.statementOverride !== undefined || !/^variant-[0-9]+(?:-[0-9]+){3}$/u.test(doc.lesson.id)) return
   const copies = sourceCopies(doc.statement)
   if (!copies.length) return
@@ -110,5 +115,5 @@ function detachedCatalogCondition(doc: StatementSource): CatalogCopy | undefined
     } catch {
       return false
     }
-  })
+  })?.original.lesson.id
 }
