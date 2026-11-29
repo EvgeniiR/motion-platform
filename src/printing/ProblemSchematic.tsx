@@ -3,11 +3,15 @@ import { displayLesson } from '../content/builtinLocale'
 import { statementDirection, type LinkedStatement } from '../content/statementNodes'
 import { workRunLabel } from '../content/workComparisonText'
 import { sameGivenQuantity, sceneUnits, displayQuantityUnit, resolveQuantity, unitConversion } from '../domain/units'
-import { parameterIds, riverCurrent, sameScalar, type Actor, type Landmark, type Lesson, type Observation, type Scalar, type Stage } from '../domain/model'
+import { riverCurrent, sameScalar, type Actor, type Landmark, type Lesson, type Observation, type Scalar, type Stage } from '../domain/model'
 import { conventionalClockStart } from '../domain/clock'
 import { q, type Rational } from '../domain/rational'
 import { exact } from '../timeline/labels'
+import { appLocale } from '../i18n/locale'
 import { tr } from '../i18n/messages'
+import { RailTeachingDiagram } from './RailTeachingDiagram'
+import { BoundGivens, RecordedMeasurements } from './TeachingDiagramFallback'
+import type { TeachingDiagramProps } from './teachingDiagramTypes'
 import { readPrintPremises, type PrintPremises } from './printPremises'
 import './problemSchematic.css'
 
@@ -313,82 +317,6 @@ function TrackGlyph({kind,direction}: {kind:TrackDrawing; direction?:1|-1}) {
   </svg>
 }
 
-function PassageSketch({direction}: {direction:1|-1}) {
-  return <svg className="problem-schematic__passage" viewBox="0 0 340 100" role="img"
-    aria-label={tr('Положения состава в начале и конце проезда','Train positions at the start and end of passage')}>
-    {[tr('Въезд головы','Front enters'),tr('Выход хвоста','Rear clears')].map((label,index) => {
-      const trainStart = index === 0 ? 127 : 259
-      const trainCentre = trainStart + 28
-      const mirror = direction < 0 ? 'translate(442 0) scale(-1 1)' : undefined
-      return <g key={label} transform={`translate(0 ${50 * index})`}>
-        <text className="problem-schematic__passage-event" x="4" y="29">{label}</text>
-        <path d="M112 28h218"/>
-        <path className="problem-schematic__bridge-deck" d="M183 30h76M186 31v14m70-14v14M188 33l12 12m54-12-12 12"/>
-        <text x="221" y="45">{tr('Мост','Bridge')}</text>
-        <g transform={mirror}>
-          <g transform={`translate(${trainStart} 0)`}>
-            <path className="problem-schematic__train-body" d="M0 25v-9h23v9ZM25 25v-9h11v-4h12l8 7v6Z"/>
-            {[7,18,32,49].map(x => <circle className="problem-schematic__ink" key={x} cx={x} cy="26.5" r="1.5"/>)}
-          </g>
-          <path className="problem-schematic__passage-direction" d={`M${trainCentre + 19} 6h28m-4-4 4 4-4 4`}/>
-        </g>
-        <text x={direction > 0 ? trainCentre : 442 - trainCentre} y="9">{tr('Поезд','Train')}</text>
-      </g>
-    })}
-  </svg>
-}
-
-function Rail(props: Props) {
-  const {lesson, premises} = props
-  const {scene, question} = lesson
-  const quantities = sceneUnits(scene)
-  const trains = scene.actors.filter(actor => actor.glyph === 'train')
-  const rows: Row[] = trains.flatMap(actor => {
-    const length = actor.length && premises.quantity(actor.length, quantities.quantity)
-    const rate = actor.stages[0] && stageRate(lesson,premises,actor,actor.stages[0])
-    const motion = rate && statementDirection(lesson,actor.stages[0].rate,quantities.rate)
-    return [{
-      key:actor.id, label:actor.name, value:[length && tr('длина {{0}}','length {{0}}',length),rate].filter(Boolean).join(' · '),
-      graphic:<TrackGlyph kind="train" direction={motion || undefined}/>,
-    }]
-  })
-  let passage: ReactNode
-  if (question.kind === 'trainPassage') {
-    const start = scene.landmarks.find(mark => mark.id === question.entryMarkId)
-    const end = scene.landmarks.find(mark => mark.id === question.exitMarkId)
-    const isBridge = start?.role === 'bridgeStart' && end?.role === 'bridgeEnd'
-    if (isBridge) {
-      const explicitLength = premises.quantity(end.at,quantities.quantity,{kind:'landmark',markId:end.id,field:'coordinate'},true)
-      const startsAtOrigin = zeroLiteral(start.at)
-      if (explicitLength && startsAtOrigin) {
-        const train = trains.find(actor => actor.id === question.actorId)
-        const first = train?.stages[0]
-        const speed = train && first && stageRate(lesson,premises,train,first)
-        const direction = speed && first && statementDirection(lesson,first.rate,quantities.rate)
-        if (train && direction && direction === statementDirection(lesson,end.at,quantities.quantity)) {
-          passage = <PassageSketch direction={direction}/>
-          const row = rows.find(row => row.key === train.id)
-          if (row) delete row.graphic
-        }
-        rows.push({key:'bridge',label:tr('Длина моста','Bridge length'),value:explicitLength,
-          graphic:passage ? undefined : <TrackGlyph kind="bridge"/>})
-      }
-    }
-  }
-  if (/столб|мачт|светофор|pole|mast|signal/iu.test(premises.condition)) {
-    const signal = scene.landmarks.some(mark => mark.artwork === 'signal')
-    rows.push({key:'pole',label:tr('Отметка на пути','Track reference mark'),value:'',graphic:<TrackGlyph kind={signal ? 'signal' : 'pole'}/>})
-  }
-  rows.push(...remainingParameters(props).map(row => {
-    const exit = scene.landmarks.find(mark => mark.id.endsWith('-exit') && parameterIds(mark.at).includes(row.key));
-    const art = exit?.artwork;
-    const span = art === 'viaduct' || art === 'tunnel' || art === 'gallery' || art === 'platform' || art === 'measurementZone' || art === 'woods';
-    return span ? {...row, graphic:<TrackGlyph kind={art}/>} : row;
-  }))
-  if (!rows.some(row => row.value) || !trains.length) return null
-  return <Panel title={tr('Схема проезда','Train passage schematic')} type="rail" rows={rows} graphic={passage} unscaled/>
-}
-
 function Clock({lesson, premises}: Props) {
   const time = premises.valueOf({kind:'clockStart'})
   if (!time || time !== conventionalClockStart(lesson)) return null
@@ -604,13 +532,21 @@ function Observations(props: Props) {
   </figure>
 }
 
+function teachingFallback(props: TeachingDiagramProps) {
+  props.premises.usedParameters.clear()
+  return RecordedMeasurements(props) ?? BoundGivens(props)
+}
+
 export function ProblemSchematic({lesson: source, statement, verifiedStatement, verifiedCatalogId}: {
   lesson: Lesson; statement: string; verifiedStatement?: LinkedStatement; verifiedCatalogId?: string;
 }) {
   const lesson = displayLesson(source)
   const premises = readPrintPremises(lesson,statement,verifiedStatement,verifiedCatalogId)
   if (!premises) return null
-  const props = {lesson,premises}
+  const props = {lesson,premises,language:appLocale()}
+  if (lesson.scene.environment === 'rail') {
+    return RailTeachingDiagram(props) ?? teachingFallback(props)
+  }
   if (lesson.workComparison) return <WorkComparison {...props}/>
   if (lesson.observations?.length) {
     const measured = Observations(props)
@@ -621,8 +557,6 @@ export function ProblemSchematic({lesson: source, statement, verifiedStatement, 
     case 'river':
     case 'lake':
       return <Route {...props}/>
-    case 'rail':
-      return <Rail {...props}/>
     case 'ring':
       return <Ring {...props}/>
     case 'clock':
