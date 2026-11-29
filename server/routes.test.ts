@@ -712,6 +712,28 @@ test('preserves linked statements in cloud documents and public links', async ()
   expect((await request('GET', link)).json()).toEqual(guest.json());
 });
 
+test('saves grammatical links with their minimum private and public versions', async () => {
+  const {statementOverride, ...base} = lesson('Editable names')
+  const document: LessonDocument = {
+    ...base, version:11, statement:{version:1, nodes:[
+      {id:'literal', kind:'text', text:statementOverride!},
+      {id:'actor', kind:'reference', reference:{kind:'actor',actorId:'one'}, form:'subject'},
+    ]},
+  }
+  const saved = await save('/draft',alice,document)
+  expect(saved.statusCode).toBe(200)
+  expect((await request('GET','/draft',{headers:userHeaders(alice)})).json().document).toEqual(document)
+  expect((await save('/draft',alice,{...document,version:10},1)).statusCode).toBe(400)
+  const snapshot = createTaskSnapshot(document)
+  expect(snapshot.version).toBe(8)
+  expect((await postSnapshot('/shares',alice,requestId(127),{...snapshot,version:7})).statusCode).toBe(400)
+  const created = await postSnapshot('/shares',alice,requestId(128),snapshot)
+  expect(created.statusCode).toBe(200)
+  const guest = await request('GET','/shares/' + created.json().token)
+  expect(guest.json().snapshot).toEqual(snapshot)
+  expect(openTaskCopy(guest.json().snapshot).statement).toEqual(document.statement)
+})
+
 test('keeps problem variants in private drafts and named lessons across revisions and hides them from guest snapshots', async () => {
   const base: LessonDocument = { ...lesson('Prepared class set'), version: 2 }
   const classVariants = removeVariant(newVariantSet(variantBasis(base), { ...defaultVariantSettings, print: 'both', decimals: true }, [
