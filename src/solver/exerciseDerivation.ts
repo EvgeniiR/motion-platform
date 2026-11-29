@@ -2,6 +2,7 @@ import { exercises } from '../content/exercises'
 import { DomainError } from '../domain/errors'
 import type { Lesson, Parameter } from '../domain/model'
 import { q } from '../domain/rational'
+import { withoutSceneArtwork } from '../domain/sceneArtwork'
 import { resolveQuantity } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, type Solution, unitName } from './facts'
@@ -9,7 +10,7 @@ import { format, type Solution, unitName } from './facts'
 /** Match the authored premises and process without depending on a document identity,
  * disclosed numbers, private samples or playback horizon. */
 function premiseShape(lesson: Lesson): string {
-  const {duration: _duration, actors, ...scene} = lesson.scene
+  const {duration: _duration, actors, ...scene} = withoutSceneArtwork(lesson).scene
   return JSON.stringify({
     scene: {...scene, actors: actors.map(({name: _name, color: _color, trialId: _trial, ...actor}) => actor)},
     parameters: lesson.parameters.map(({id, unit, given, role, domain}) => ({id, unit, given, role, domain})),

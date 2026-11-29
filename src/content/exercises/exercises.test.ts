@@ -9,6 +9,7 @@ import {resolveQuantity} from '../../domain/units'
 import {proofMoments} from '../../solver/evidence'
 import {resolveScene} from '../../solver/sceneInference'
 import {builtinDocument} from '../taskbookMetadata'
+import {catalog} from '../catalog'
 import {displayDocument,documentForIndependentCopy} from '../builtinLocale'
 import {varyLesson} from '../../variants/sources'
 import {resolveStatement} from '../statementBindings'
@@ -120,15 +121,17 @@ describe('local exercise collection', () => {
     expect(q(result.answer.match(/-?\d+(?:[.,/]\d+)?/u)![0]).cmp(exercise.answer),result.answer).toBe(0)
   })
   it.each(exercises.filter(exercise => exercise.derivation))('$id explains its givens in both languages and independent copies', exercise => {
+    const lesson = catalog.find(lesson => lesson.id === exercise.id)!
     for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
-      const visible = documentForIndependentCopy(builtinDocument(exercise.lesson))
+      const visible = documentForIndependentCopy(builtinDocument(lesson))
+      const expectedTitles = exercise.derivation!.steps.map(([titles]) => titles[locale === 'ru' ? 0 : 1])
+      expect(solve(visible.lesson).steps.map(step => step.title)).toEqual(expectedTitles)
       const publicIllustrations = Object.fromEntries(visible.lesson.parameters.filter(p => !p.given).map(p => [p.id,p.value]))
       const copy = openTaskCopy(createTaskSnapshot(visible,{publicIllustrations}))
       for (const p of copy.lesson.parameters) if (!p.given) p.value = '413'
       const result = solve(copy.lesson)
       expect(result).toMatchObject({status:'solved',answerKey:q(exercise.answer).toString()})
-      expect(result.steps.map(step => step.title)).toEqual(exercise.derivation!.steps.map(([titles]) =>
-        titles[locale === 'ru' ? 0 : 1]))
+      expect(result.steps.map(step => step.title)).toEqual(expectedTitles)
       expect(result.steps.some(step => /\{\w+!?\}/u.test(step.body))).toBe(false)
     })
   })
