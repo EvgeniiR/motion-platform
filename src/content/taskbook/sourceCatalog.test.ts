@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { withAppLocale } from '../../i18n/locale'
 import { catalog } from '../catalog'
 import { mathTopicsFor } from '../catalogTopics'
 import { resolveStatement } from '../statementBindings'
@@ -23,6 +24,21 @@ describe('the editable models of official methodological examples', () => {
     expect(doc.statement?.nodes.some(node => node.kind === 'reference' && node.reference.kind === 'question')).toBe(true)
     for (const p of doc.lesson.parameters.filter(p => !p.given)) p.value = '123'
     expect(resolveStatement(doc)).toEqual(statement)
+  })
+
+  it('describes FIPI 20.3 as simultaneous opposing motion and preserves its source reference', () => {
+    const id = 'fipi-mr2026-basic-20.3'
+    const row = bankProblems.find(problem => problem.id === id)!
+    for (const [locale, family, reference] of [
+      ['ru', 'Встречное движение', 'пример 20.3 (2026)'],
+      ['en', 'Driving towards one another', 'example 20.3 (2026)'],
+    ] as const) withAppLocale(locale, () => {
+      expect(row.title.endsWith(' · ' + reference)).toBe(true)
+      expect(row.family).toBe(family)
+      expect(row.exactLessonId).toBe(id)
+      expect(taskbookMetadataFor(id)).toMatchObject({family, source:{url:row.url}})
+      expect(mathTopicsFor(id).map(topic => topic.id)).toEqual(['math:opposite', 'math:inference'])
+    })
   })
 
   it('only offers an exact model for a source that has an editable classroom lesson', () => {

@@ -4,10 +4,11 @@ import { boundStatement, builtinTemplate } from './builtinStatement'
 import { tr } from '../i18n/messages'
 import { bankEnglish } from './taskbook/bank.en'
 import { familyEnglish } from './taskbook/practice.en'
+import { classroomCopyEnglish, classroomCopyRussian } from './taskbook/classroomCopy'
 import { additionalEnglish } from './taskbook/classroom.en'
 import { problemById } from './taskbook/rows'
 import familyRecords from './taskbook/families.json'
-import { bankProblems as publisherProblems } from './taskbook/bank'
+import { bankFamilyRussian, bankProblems as publisherProblems } from './taskbook/bank'
 import { fipiExamples } from './taskbook/fipi'
 
 import { additionalCaseById, additionalCases } from './taskbook/additionalCases'
@@ -33,7 +34,7 @@ export const bankProblems: readonly CatalogBankProblem[] = publisherProblems.map
   familyKey:row.family,
   publisherKey:row.publisher,
   get title() { return tr(row.title, bankEnglish[row.id].title) },
-  get family() { return tr(row.family, bankEnglish[row.id].family) },
+  get family() { return tr(bankFamilyRussian[row.family] ?? row.family, bankEnglish[row.id].family) },
   get publisher() { return tr(row.publisher, row.official ? 'FIPI' : 'Reshu EGE') },
   get level() { return difficultyLabel(row.level) },
   ...(sourceExamples.has(row.id) && {exactLessonId:row.id}),
@@ -46,7 +47,7 @@ export function taskbookMetadataFor(lessonId: string) {
     const item = bankById.get(lessonId)!
     const source = {url:item.url, label:item.publisher + ' · ' + (item.title.split(' · ').at(-1) ?? item.title)}
     return {origin:'source-model', family:item.family, source, sources:[source],
-      attribution:tr('Интерактивная модель задачи ФИПИ с исходными данными', 'Interactive FIPI problem with the published givens'),
+      attribution:tr('Модель задачи ФИПИ с исходными данными', 'FIPI problem model with the published givens'),
       difficulty:publisherProblems.find(row => row.id === lessonId)!.level === 'Базовый' ? 'Базовый' : 'Профильный'} as const
   }
   const extra = additionalCaseById.get(lessonId)
@@ -62,7 +63,7 @@ export function taskbookMetadataFor(lessonId: string) {
     .replace('Решу ЕГЭ', 'Reshu EGE')
     .replace('ФИПИ пример', 'FIPI example'))}))
   return {
-    origin:'authored', family:extra ? tr(extra.family, additionalEnglish[extra.id].family) : tr(family!.title, familyEnglish[family!.id]), source:sources[0], sources,
+    origin:'authored', family:extra ? tr(classroomCopyRussian[extra.id]?.family ?? extra.family, classroomCopyEnglish[extra.id]?.family ?? additionalEnglish[extra.id].family) : tr(family!.title, familyEnglish[family!.id]), source:sources[0], sources,
     attribution:tr('Авторская задача для подготовки к ЕГЭ', 'Original EGE exam practice problem'),
     difficulty:problem.level === 'basic' ? 'Базовый' : 'Профильный',
   } as const

@@ -3,7 +3,7 @@ import type { BankProblem } from '../taskbookMetadata'
 export const bankProblems: readonly BankProblem[] = [
   {
     "id": "reshu-profile-26578",
-    "title": "Одно время прибытия при постоянной и переменной скорости · № 26578",
+    "title": "Две машины прибывают одновременно · № 26578",
     "url": "https://math-ege.sdamgia.ru/problem?id=26578",
     "level": "Профильный",
     "family": "Равенство времени на разных этапах",
@@ -14,7 +14,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26579",
-    "title": "Выбор скорости по порогу и равному времени прибытия · № 26579",
+    "title": "Скорость первой машины при одновременном прибытии · № 26579",
     "url": "https://math-ege.sdamgia.ru/problem?id=26579",
     "level": "Профильный",
     "family": "Равенство времени на разных этапах",
@@ -25,7 +25,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26580",
-    "title": "Автомобилист и велосипедист с общей длиной пути · № 26580",
+    "title": "Автомобилист и велосипедист на одном маршруте · № 26580",
     "url": "https://math-ege.sdamgia.ru/problem?id=26580",
     "level": "Профильный",
     "family": "Разность времён на одном маршруте",
@@ -36,7 +36,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26581",
-    "title": "Скорость обратной поездки с остановкой · № 26581",
+    "title": "Скорость на обратном пути с остановкой · № 26581",
     "url": "https://math-ege.sdamgia.ru/problem?id=26581",
     "level": "Профильный",
     "family": "Компенсация задержки",
@@ -47,7 +47,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26582",
-    "title": "Начальная скорость велосипедиста по обратной поездке · № 26582",
+    "title": "Велосипедист едет обратно быстрее · № 26582",
     "url": "https://math-ege.sdamgia.ru/problem?id=26582",
     "level": "Профильный",
     "family": "Компенсация задержки",
@@ -58,7 +58,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26583",
-    "title": "Скорость победителя пробега по разнице финишей · № 26583",
+    "title": "Скорость победителя велогонки · № 26583",
     "url": "https://math-ege.sdamgia.ru/problem?id=26583",
     "level": "Профильный",
     "family": "Разность времён на одном маршруте",
@@ -69,7 +69,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26584",
-    "title": "Скорость второго финишировавшего велосипедиста · № 26584",
+    "title": "Скорость велосипедиста, финишировавшего вторым · № 26584",
     "url": "https://math-ege.sdamgia.ru/problem?id=26584",
     "level": "Профильный",
     "family": "Разность времён на одном маршруте",
@@ -80,7 +80,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99588",
-    "title": "Время встречи при одновременном выезде · № 99588",
+    "title": "Когда встретятся машины, выехавшие одновременно? · № 99588",
     "url": "https://math-ege.sdamgia.ru/problem?id=99588",
     "level": "Профильный",
     "family": "Встречное движение со сдвигом старта",
@@ -91,7 +91,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99589",
-    "title": "Скорость по месту и времени встречного движения · № 99589",
+    "title": "Скорость автомобиля по месту и времени встречи · № 99589",
     "url": "https://math-ege.sdamgia.ru/problem?id=99589",
     "level": "Профильный",
     "family": "Встречное движение со сдвигом старта",
@@ -102,7 +102,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99590",
-    "title": "Место встречи после выезда второго автомобиля · № 99590",
+    "title": "Где встретятся машины, если вторая выехала позже? · № 99590",
     "url": "https://math-ege.sdamgia.ru/problem?id=99590",
     "level": "Профильный",
     "family": "Встречное движение со сдвигом старта",
@@ -113,7 +113,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99591",
-    "title": "Скорость первого автомобиля при запаздывающем встречном выезде · № 99591",
+    "title": "Скорость первой машины при встречном движении · № 99591",
     "url": "https://math-ege.sdamgia.ru/problem?id=99591",
     "level": "Профильный",
     "family": "Встречное движение со сдвигом старта",
@@ -124,7 +124,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99592",
-    "title": "Полное время отрезка по промежуточной встрече и разнице прибытия · № 99592",
+    "title": "Сколько времени велосипедист был в пути? · № 99592",
     "url": "https://math-ege.sdamgia.ru/problem?id=99592",
     "level": "Профильный",
     "family": "Встречное движение со сдвигом старта",
@@ -134,7 +134,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99593",
-    "title": "Скорость товарного поезда по разности времён · № 99593",
+    "title": "Товарный поезд едет дольше · № 99593",
     "url": "https://math-ege.sdamgia.ru/problem?id=99593",
     "level": "Профильный",
     "family": "Разность времён на одном маршруте",
@@ -144,7 +144,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99594",
-    "title": "Догонка и возвращение мотоциклиста после встречи · № 99594",
+    "title": "Мотоциклист догоняет автомобиль и поворачивает обратно · № 99594",
     "url": "https://math-ege.sdamgia.ru/problem?id=99594",
     "level": "Профильный",
     "family": "Догонка при старте с задержкой",
@@ -154,7 +154,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99595",
-    "title": "Рост расстояния между двумя пешеходами · № 99595",
+    "title": "Как меняется расстояние между пешеходами? · № 99595",
     "url": "https://math-ege.sdamgia.ru/problem?id=99595",
     "level": "Профильный",
     "family": "Догонка при старте с задержкой",
@@ -165,7 +165,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99597",
-    "title": "Две догонки после разновременного старта трёх велосипедистов · № 99597",
+    "title": "Третий велосипедист догоняет первых двух · № 99597",
     "url": "https://math-ege.sdamgia.ru/problem?id=99597",
     "level": "Профильный",
     "family": "Догонка при старте с задержкой",
@@ -175,7 +175,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99603",
-    "title": "Средняя скорость на двух этапах равной длительности · № 99603",
+    "title": "Средняя скорость на двух этапах одинаковой длительности · № 99603",
     "url": "https://math-ege.sdamgia.ru/problem?id=99603",
     "level": "Профильный",
     "family": "Средняя скорость по времени этапов",
@@ -186,7 +186,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99605",
-    "title": "Средняя скорость на трёх отрезках одинаковой длины · № 99605",
+    "title": "Средняя скорость на трёх равных участках · № 99605",
     "url": "https://math-ege.sdamgia.ru/problem?id=99605",
     "level": "Профильный",
     "family": "Средняя скорость по длинам участков",
@@ -197,7 +197,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99606",
-    "title": "Средняя скорость по длительности трёх этапов · № 99606",
+    "title": "Средняя скорость, если известно время каждого этапа · № 99606",
     "url": "https://math-ege.sdamgia.ru/problem?id=99606",
     "level": "Профильный",
     "family": "Средняя скорость по времени этапов",
@@ -208,7 +208,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99607",
-    "title": "Средняя скорость на трёх отрезках разной длины · № 99607",
+    "title": "Средняя скорость на трёх участках разной длины · № 99607",
     "url": "https://math-ege.sdamgia.ru/problem?id=99607",
     "level": "Профильный",
     "family": "Средняя скорость по длинам участков",
@@ -219,7 +219,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99608",
-    "title": "Длина поезда по времени проезда мимо столба · № 99608",
+    "title": "Как узнать длину поезда по времени проезда мимо столба? · № 99608",
     "url": "https://math-ege.sdamgia.ru/problem?id=99608",
     "level": "Профильный",
     "family": "Полный проезд поезда вдоль объекта",
@@ -230,7 +230,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99609",
-    "title": "Длина поезда по времени проезда вдоль лесополосы · № 99609",
+    "title": "Поезд проезжает вдоль лесополосы · № 99609",
     "url": "https://math-ege.sdamgia.ru/problem?id=99609",
     "level": "Профильный",
     "family": "Полный проезд поезда вдоль объекта",
@@ -241,7 +241,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99611",
-    "title": "Длина пассажирского поезда по полному обгону · № 99611",
+    "title": "Пассажирский поезд обгоняет другой поезд · № 99611",
     "url": "https://math-ege.sdamgia.ru/problem?id=99611",
     "level": "Профильный",
     "family": "Полный проезд двух поездов",
@@ -252,7 +252,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99612",
-    "title": "Длина скорого поезда по полному встречному разъезду · № 99612",
+    "title": "Два поезда разъезжаются на встречных путях · № 99612",
     "url": "https://math-ege.sdamgia.ru/problem?id=99612",
     "level": "Профильный",
     "family": "Полный проезд двух поездов",
@@ -263,7 +263,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-323849",
-    "title": "Встреча после разворота у границы маршрута · № 323849",
+    "title": "Встреча на обратном пути · № 323849",
     "url": "https://math-ege.sdamgia.ru/problem?id=323849",
     "level": "Профильный",
     "family": "Движение с разворотом",
@@ -273,7 +273,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-323850",
-    "title": "Скорость спуска при известной длительности подъёма · № 323850",
+    "title": "Скорость на спуске, если известно время подъёма · № 323850",
     "url": "https://math-ege.sdamgia.ru/problem?id=323850",
     "level": "Профильный",
     "family": "Движение на подъёме и спуске",
@@ -283,7 +283,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-323853",
-    "title": "Прибытие к общему пункту по разным дорогам · № 323853",
+    "title": "К одному пункту по разным дорогам · № 323853",
     "url": "https://math-ege.sdamgia.ru/problem?id=323853",
     "level": "Профильный",
     "family": "Равенство времени на разных этапах",
@@ -293,7 +293,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-502291",
-    "title": "Скорость для общего прибытия с остановкой на одном маршруте · № 502291",
+    "title": "Остановка в пути и одновременное прибытие · № 502291",
     "url": "https://math-ege.sdamgia.ru/problem?id=502291",
     "level": "Профильный",
     "family": "Равенство времени на разных этапах",
@@ -313,7 +313,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-635151",
-    "title": "Встреча поездов на середине пути при разном времени старта · № 635151",
+    "title": "Встреча поездов на середине пути · № 635151",
     "url": "https://math-ege.sdamgia.ru/problem?id=635151",
     "level": "Профильный",
     "family": "Встречное движение со сдвигом старта",
@@ -323,7 +323,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99596",
-    "title": "Первое сближение при старте из противоположных точек кольца · № 99596",
+    "title": "Когда мотоциклисты поравняются на кольцевой трассе? · № 99596",
     "url": "https://math-ege.sdamgia.ru/problem?id=99596",
     "level": "Профильный",
     "family": "Обгон на круговой трассе",
@@ -334,7 +334,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99598",
-    "title": "Разность скоростей при обгоне на один круг · № 99598",
+    "title": "Разность скоростей при обгоне на целый круг · № 99598",
     "url": "https://math-ege.sdamgia.ru/problem?id=99598",
     "level": "Профильный",
     "family": "Обгон на круговой трассе",
@@ -345,7 +345,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99599",
-    "title": "Догонка после задержки и один полный круг между обгонами · № 99599",
+    "title": "Поздний старт и два обгона на круговой трассе · № 99599",
     "url": "https://math-ege.sdamgia.ru/problem?id=99599",
     "level": "Профильный",
     "family": "Обгон на круговой трассе",
@@ -356,7 +356,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99600",
-    "title": "Четвёртое совпадение двух стрелок циферблата · № 99600",
+    "title": "Когда стрелки часов совпадут в четвёртый раз? · № 99600",
     "url": "https://math-ege.sdamgia.ru/problem?id=99600",
     "level": "Профильный",
     "family": "Положение часовых стрелок",
@@ -367,7 +367,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-323856",
-    "title": "Разница времён финиша в гонке с одинаковым числом кругов · № 323856",
+    "title": "Одинаковое число кругов, разное время финиша · № 323856",
     "url": "https://math-ege.sdamgia.ru/problem?id=323856",
     "level": "Профильный",
     "family": "Разность времени прохождения круга",
@@ -377,7 +377,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26585",
-    "title": "Скорость течения по разнице времени двух рейсов · № 26585",
+    "title": "Скорость течения по разнице времени в пути · № 26585",
     "url": "https://math-ege.sdamgia.ru/problem?id=26585",
     "level": "Профильный",
     "family": "Течение по разности времён",
@@ -388,7 +388,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26586",
-    "title": "Собственная скорость лодки по разнице времени рейсов · № 26586",
+    "title": "Собственная скорость лодки по разнице времени в пути · № 26586",
     "url": "https://math-ege.sdamgia.ru/problem?id=26586",
     "level": "Профильный",
     "family": "Течение по разности времён",
@@ -399,7 +399,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26587",
-    "title": "Скорость лодки по часам отправления и возвращения · № 26587",
+    "title": "Скорость лодки по времени отправления и возвращения · № 26587",
     "url": "https://math-ege.sdamgia.ru/problem?id=26587",
     "level": "Профильный",
     "family": "Речной рейс со стоянкой",
@@ -410,7 +410,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26588",
-    "title": "Скорость течения по общему времени рейса со стоянкой · № 26588",
+    "title": "Скорость течения по времени поездки со стоянкой · № 26588",
     "url": "https://math-ege.sdamgia.ru/problem?id=26588",
     "level": "Профильный",
     "family": "Речной рейс со стоянкой",
@@ -421,7 +421,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26589",
-    "title": "Скорость теплохода по общему времени рейса со стоянкой · № 26589",
+    "title": "Скорость теплохода по времени поездки со стоянкой · № 26589",
     "url": "https://math-ege.sdamgia.ru/problem?id=26589",
     "level": "Профильный",
     "family": "Речной рейс со стоянкой",
@@ -432,7 +432,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26590",
-    "title": "Скорость первого из двух теплоходов с общим прибытием · № 26590",
+    "title": "Оба теплохода приходят одновременно. Скорость первого · № 26590",
     "url": "https://math-ege.sdamgia.ru/problem?id=26590",
     "level": "Профильный",
     "family": "Догонка при старте с задержкой",
@@ -442,7 +442,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26591",
-    "title": "Скорость второго из двух теплоходов с общим прибытием · № 26591",
+    "title": "Оба теплохода приходят одновременно. Скорость второго · № 26591",
     "url": "https://math-ege.sdamgia.ru/problem?id=26591",
     "level": "Профильный",
     "family": "Догонка при старте с задержкой",
@@ -452,7 +452,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26610",
-    "title": "Скорость течения из расписания рейса и остановки · № 26610",
+    "title": "Скорость течения по времени рейса и стоянки · № 26610",
     "url": "https://math-ege.sdamgia.ru/problem?id=26610",
     "level": "Профильный",
     "family": "Речной рейс со стоянкой",
@@ -463,7 +463,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-27482",
-    "title": "Одинаковое время двух рейсов по озеру после остановки · № 27482",
+    "title": "Два рейса по озеру занимают одинаковое время · № 27482",
     "url": "https://math-ege.sdamgia.ru/problem?id=27482",
     "level": "Профильный",
     "family": "Компенсация задержки",
@@ -473,7 +473,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99601",
-    "title": "Дальность речного рейса по скоростям и времени со стоянкой · № 99601",
+    "title": "Расстояние между пристанями при рейсе со стоянкой · № 99601",
     "url": "https://math-ege.sdamgia.ru/problem?id=99601",
     "level": "Профильный",
     "family": "Речной рейс со стоянкой",
@@ -484,7 +484,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99602",
-    "title": "Возврат яхты и положение плота на реке · № 99602",
+    "title": "Где будет плот, когда яхта вернётся? · № 99602",
     "url": "https://math-ege.sdamgia.ru/problem?id=99602",
     "level": "Профильный",
     "family": "Возвращение катера и отметка плывущего предмета",
@@ -495,7 +495,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99604",
-    "title": "Средняя скорость поездки с возвращением другим транспортом · № 99604",
+    "title": "Средняя скорость поездки туда и обратно на разном транспорте · № 99604",
     "url": "https://math-ege.sdamgia.ru/problem?id=99604",
     "level": "Профильный",
     "family": "Средняя скорость по длинам участков",
@@ -506,7 +506,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99610",
-    "title": "Полный обгон судов конечной длины · № 99610",
+    "title": "Сколько времени займёт обгон одного судна другим? · № 99610",
     "url": "https://math-ege.sdamgia.ru/problem?id=99610",
     "level": "Профильный",
     "family": "Полный проезд двух поездов",
@@ -516,7 +516,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-500253",
-    "title": "Скорость весеннего течения по двум сезонным соотношениям · № 500253",
+    "title": "Скорость речного течения весной · № 500253",
     "url": "https://math-ege.sdamgia.ru/problem?id=500253",
     "level": "Профильный",
     "family": "Скорости по течению и против течения",
@@ -526,7 +526,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-680570",
-    "title": "Скорость старого катера по экономии времени на рейсе · № 680570",
+    "title": "Новый катер тратит на рейс меньше времени · № 680570",
     "url": "https://math-ege.sdamgia.ru/problem?id=680570",
     "level": "Профильный",
     "family": "Разность времён на одном маршруте",
@@ -536,7 +536,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26592",
-    "title": "Производительность медленного рабочего по равному объёму заказа · № 26592",
+    "title": "Одинаковые заказы. Производительность того, кто закончил позже · № 26592",
     "url": "https://math-ege.sdamgia.ru/problem?id=26592",
     "level": "Профильный",
     "family": "Определение производительности",
@@ -547,7 +547,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26593",
-    "title": "Производительность быстрого рабочего по равному объёму заказа · № 26593",
+    "title": "Одинаковые заказы. Производительность того, кто закончил раньше · № 26593",
     "url": "https://math-ege.sdamgia.ru/problem?id=26593",
     "level": "Профильный",
     "family": "Определение производительности",
@@ -558,7 +558,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26594",
-    "title": "Производительность быстрого рабочего при разных партиях · № 26594",
+    "title": "Разные партии. Производительность более быстрого рабочего · № 26594",
     "url": "https://math-ege.sdamgia.ru/problem?id=26594",
     "level": "Профильный",
     "family": "Сравнение заказов разного размера",
@@ -569,7 +569,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26595",
-    "title": "Производительность медленного рабочего при разных партиях · № 26595",
+    "title": "Разные партии. Производительность более медленного рабочего · № 26595",
     "url": "https://math-ege.sdamgia.ru/problem?id=26595",
     "level": "Профильный",
     "family": "Сравнение заказов разного размера",
@@ -580,7 +580,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26596",
-    "title": "Время работы первого рабочего по соотношению вкладов двух рабочих · № 26596",
+    "title": "Время работы по отдельности, если известны равные объёмы работы · № 26596",
     "url": "https://math-ege.sdamgia.ru/problem?id=26596",
     "level": "Профильный",
     "family": "Совместная работа",
@@ -590,7 +590,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26597",
-    "title": "Расход медленной трубы при равных объёмах наполнения · № 26597",
+    "title": "Одинаковые ёмкости. Расход трубы, которая наполняет дольше · № 26597",
     "url": "https://math-ege.sdamgia.ru/problem?id=26597",
     "level": "Профильный",
     "family": "Определение расхода труб",
@@ -601,7 +601,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26598",
-    "title": "Расход быстрой трубы при равных объёмах наполнения · № 26598",
+    "title": "Одинаковые ёмкости. Расход трубы, которая наполняет быстрее · № 26598",
     "url": "https://math-ege.sdamgia.ru/problem?id=26598",
     "level": "Профильный",
     "family": "Определение расхода труб",
@@ -611,7 +611,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26599",
-    "title": "Расход медленной трубы для двух ёмкостей разного объёма · № 26599",
+    "title": "Разные ёмкости. Расход трубы с меньшей подачей · № 26599",
     "url": "https://math-ege.sdamgia.ru/problem?id=26599",
     "level": "Профильный",
     "family": "Определение расхода труб",
@@ -621,7 +621,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-26600",
-    "title": "Расход быстрой трубы для двух ёмкостей разного объёма · № 26600",
+    "title": "Разные ёмкости. Расход трубы с большей подачей · № 26600",
     "url": "https://math-ege.sdamgia.ru/problem?id=26600",
     "level": "Профильный",
     "family": "Определение расхода труб",
@@ -631,7 +631,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99613",
-    "title": "Время заказа при позднем присоединении второго рабочего · № 99613",
+    "title": "Второй рабочий приступает к заказу позже · № 99613",
     "url": "https://math-ege.sdamgia.ru/problem?id=99613",
     "level": "Профильный",
     "family": "Начало работы в разное время",
@@ -642,7 +642,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99614",
-    "title": "Время общей работы двух мастеров · № 99614",
+    "title": "За сколько времени два мастера выполнят заказ вместе? · № 99614",
     "url": "https://math-ege.sdamgia.ru/problem?id=99614",
     "level": "Профильный",
     "family": "Совместная работа",
@@ -653,7 +653,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99615",
-    "title": "Сложение расходов трёх насосов · № 99615",
+    "title": "Три насоса наполняют резервуар вместе · № 99615",
     "url": "https://math-ege.sdamgia.ru/problem?id=99615",
     "level": "Профильный",
     "family": "Совместная работа труб",
@@ -663,7 +663,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99616",
-    "title": "Время общей покраски по трём попарным временам · № 99616",
+    "title": "Три маляра работают вместе. Известно время каждой пары · № 99616",
     "url": "https://math-ege.sdamgia.ru/problem?id=99616",
     "level": "Профильный",
     "family": "Совместная работа",
@@ -674,7 +674,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99617",
-    "title": "Время одного работника по совместному времени и времени напарника · № 99617",
+    "title": "Время работы одного рабочего по времени совместной и отдельной работы · № 99617",
     "url": "https://math-ege.sdamgia.ru/problem?id=99617",
     "level": "Профильный",
     "family": "Совместная работа",
@@ -685,7 +685,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99618",
-    "title": "Время второй трубы по совместному времени двух труб · № 99618",
+    "title": "За сколько времени вторая труба наполнит бак одна? · № 99618",
     "url": "https://math-ege.sdamgia.ru/problem?id=99618",
     "level": "Профильный",
     "family": "Совместная работа труб",
@@ -696,7 +696,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99619",
-    "title": "Время одной трубы по совместному времени и разнице · № 99619",
+    "title": "Две трубы наполняют бак по отдельности и вместе · № 99619",
     "url": "https://math-ege.sdamgia.ru/problem?id=99619",
     "level": "Профильный",
     "family": "Совместная работа труб",
@@ -706,7 +706,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99620",
-    "title": "Время совместной перекачки заданного объёма · № 99620",
+    "title": "Сколько времени двум насосам нужно на заданный объём? · № 99620",
     "url": "https://math-ege.sdamgia.ru/problem?id=99620",
     "level": "Профильный",
     "family": "Совместная работа труб",
@@ -716,7 +716,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-99621",
-    "title": "Количество вопросов по разнице времени выполнения теста · № 99621",
+    "title": "Сколько вопросов было в тесте? · № 99621",
     "url": "https://math-ege.sdamgia.ru/problem?id=99621",
     "level": "Профильный",
     "family": "Определение производительности",
@@ -726,7 +726,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-323851",
-    "title": "Плановая скорость укладки по выигрышу времени · № 323851",
+    "title": "С какой скоростью планировали вести укладку? · № 323851",
     "url": "https://math-ege.sdamgia.ru/problem?id=323851",
     "level": "Профильный",
     "family": "Определение производительности",
@@ -737,7 +737,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-323852",
-    "title": "Время наполнения по трём попарным запускам · № 323852",
+    "title": "Трубы открывают попарно, а затем все вместе · № 323852",
     "url": "https://math-ege.sdamgia.ru/problem?id=323852",
     "level": "Профильный",
     "family": "Совместная работа труб",
@@ -747,7 +747,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-323854",
-    "title": "Передача части рабочих между бригадами · № 323854",
+    "title": "Часть рабочих переходит в другую бригаду · № 323854",
     "url": "https://math-ege.sdamgia.ru/problem?id=323854",
     "level": "Профильный",
     "family": "Начало работы в разное время",
@@ -757,7 +757,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-501213",
-    "title": "Производительность пары по сравнению с работой одного · № 501213",
+    "title": "Производительность двух рабочих вместе и одного отдельно · № 501213",
     "url": "https://math-ege.sdamgia.ru/problem?id=501213",
     "level": "Профильный",
     "family": "Совместная работа",
@@ -767,7 +767,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-509420",
-    "title": "Время очистки одним фильтром по совместной работе · № 509420",
+    "title": "Сколько времени займёт очистка одним фильтром? · № 509420",
     "url": "https://math-ege.sdamgia.ru/problem?id=509420",
     "level": "Профильный",
     "family": "Совместная работа",
@@ -778,7 +778,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-689013",
-    "title": "Время расходования пачки бумаги по совместной работе принтеров · № 689013",
+    "title": "Два принтера расходуют пачку бумаги · № 689013",
     "url": "https://math-ege.sdamgia.ru/problem?id=689013",
     "level": "Профильный",
     "family": "Совместная работа",
@@ -789,7 +789,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-profile-672795",
-    "title": "Когда второй работник должен присоединиться к первому · № 672795",
+    "title": "Когда второй рабочий должен присоединиться к первому? · № 672795",
     "url": "https://math-ege.sdamgia.ru/problem?id=672795",
     "level": "Профильный",
     "family": "Начало работы в разное время",
@@ -800,7 +800,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-506397",
-    "title": "Сопоставление временных интервалов с изменениями скорости · № 506397",
+    "title": "Движение автомобиля по графику скорости · № 506397",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=506397",
     "level": "Базовый",
     "family": "Чтение графика скорости",
@@ -810,7 +810,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-506383",
-    "title": "Положение остановок по расстояниям на кольцевой дороге · № 506383",
+    "title": "Где находятся остановки на кольцевой дороге? · № 506383",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=506383",
     "level": "Базовый",
     "family": "Путь на круговой трассе",
@@ -820,7 +820,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-basic-20.1",
-    "title": "Средняя скорость поездки на яхте и самолёте · пример 20.1 (2026)",
+    "title": "Средняя скорость путешествия на яхте и самолёте · пример 20.1 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=35",
     "level": "Базовый",
     "family": "Средняя скорость по длинам участков",
@@ -830,7 +830,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-basic-20.2",
-    "title": "Средняя скорость по трём равным участкам дороги · пример 20.2 (2026)",
+    "title": "Средняя скорость на трёх равных участках дороги · пример 20.2 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=35",
     "level": "Базовый",
     "family": "Средняя скорость по длинам участков",
@@ -851,7 +851,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-basic-20.4",
-    "title": "Место встречи после выезда второго автомобиля · пример 20.4 (2026)",
+    "title": "Место встречи после выезда второй машины · пример 20.4 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=36",
     "level": "Базовый",
     "family": "Встречное движение со сдвигом старта",
@@ -862,7 +862,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-9.1",
-    "title": "Расстояние разгона по заданной формуле · пример 9.1 (2026)",
+    "title": "Путь при разгоне по заданной формуле · пример 9.1 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=62",
     "level": "Профильный",
     "family": "Изменение скорости на дороге",
@@ -872,7 +872,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-9.6",
-    "title": "Время движения после начала торможения · пример 9.6 (2026)",
+    "title": "Сколько времени продолжается движение после начала торможения? · пример 9.6 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=63",
     "level": "Профильный",
     "family": "Изменение скорости на дороге",
@@ -882,7 +882,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.1",
-    "title": "Производительность второго рабочего по разнице времён и скоростей · пример 10.1 (2026)",
+    "title": "Производительность второго рабочего · пример 10.1 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Определение производительности",
@@ -892,7 +892,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.2",
-    "title": "Скорость первого автомобиля при общем прибытии · пример 10.2 (2026)",
+    "title": "Скорость первой машины при одновременном прибытии · пример 10.2 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Равенство времени на разных этапах",
@@ -903,7 +903,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.3",
-    "title": "Скорость возвращения с остановкой · пример 10.3 (2026)",
+    "title": "Скорость велосипедиста на обратном пути с остановкой · пример 10.3 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Компенсация задержки",
@@ -914,7 +914,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.4",
-    "title": "Расход трубы по времени заполнения одной ёмкости · пример 10.4 (2026)",
+    "title": "Расход трубы по времени наполнения бака · пример 10.4 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Определение расхода труб",
@@ -924,7 +924,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.5",
-    "title": "Скорость первого финишировавшего велосипедиста · пример 10.5 (2026)",
+    "title": "Скорость победителя велогонки · пример 10.5 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Разность времён на одном маршруте",
@@ -935,7 +935,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.6",
-    "title": "Скорость течения при двустороннем рейсе со стоянкой · пример 10.6 (2026)",
+    "title": "Скорость течения по времени рейса туда и обратно · пример 10.6 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Речной рейс со стоянкой",
@@ -946,7 +946,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.8",
-    "title": "Скорость яхты по месту плота к концу рейса · пример 10.8 (2026)",
+    "title": "Скорость яхты по пути плота к моменту её возвращения · пример 10.8 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=65",
     "level": "Профильный",
     "family": "Возвращение катера и отметка плывущего предмета",
@@ -957,7 +957,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2025-profile-10.1",
-    "title": "Время отдельной работы по суммарной производительности и времени напарника · пример 10.1 (2025)",
+    "title": "Время работы по отдельности и вместе · пример 10.1 (2025)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2025.pdf#page=53",
     "level": "Профильный",
     "family": "Совместная работа",
@@ -967,7 +967,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-525405",
-    "title": "Скорость по месту встречи и двухчасовой задержке второго выезда · № 525405",
+    "title": "Встречное движение. Вторая машина выехала на два часа позже · № 525405",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=525405",
     "level": "Базовый",
     "family": "Встречное движение со сдвигом старта",
@@ -978,7 +978,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-526156",
-    "title": "Скорость по месту встречи и трёхчасовой задержке второго выезда · № 526156",
+    "title": "Встречное движение. Вторая машина выехала на три часа позже · № 526156",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=526156",
     "level": "Базовый",
     "family": "Встречное движение со сдвигом старта",
@@ -989,7 +989,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-529040",
-    "title": "Скорость по расстоянию от второго пункта до места встречи · № 529040",
+    "title": "Скорость машины по расстоянию до места встречи · № 529040",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=529040",
     "level": "Базовый",
     "family": "Встречное движение со сдвигом старта",
@@ -1000,7 +1000,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-530232",
-    "title": "Скорость на спуске по длине маршрута и продолжительности подъёма · № 530232",
+    "title": "Скорость на спуске, если известны длина пути и время подъёма · № 530232",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=530232",
     "level": "Базовый",
     "family": "Движение на подъёме и спуске",
@@ -1010,7 +1010,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-531734",
-    "title": "Расстояние до встречи с позднее выехавшим автомобилем · № 531734",
+    "title": "Расстояние до места встречи, если одна машина выехала позже · № 531734",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=531734",
     "level": "Базовый",
     "family": "Встречное движение со сдвигом старта",
@@ -1021,7 +1021,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-532943",
-    "title": "Встреча пешеходов после разворота одного из них у опушки · № 532943",
+    "title": "Пешеходы встречаются после разворота у опушки · № 532943",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=532943",
     "level": "Базовый",
     "family": "Движение с разворотом",
@@ -1031,7 +1031,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-533039",
-    "title": "Два времени встречи при двух сочетаниях встречных скоростей · № 533039",
+    "title": "Две пары скоростей и два времени встречи · № 533039",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=533039",
     "level": "Базовый",
     "family": "Встречное движение со сдвигом старта",
@@ -1041,7 +1041,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-533062",
-    "title": "Положение встречающихся туристов на пути к опушке и обратно · № 533062",
+    "title": "Где встретятся туристы на тропе к опушке? · № 533062",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=533062",
     "level": "Базовый",
     "family": "Движение с разворотом",
@@ -1051,7 +1051,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-533255",
-    "title": "Средняя скорость на трёх третях дороги · № 533255",
+    "title": "Средняя скорость на трёх равных участках дороги · № 533255",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=533255",
     "level": "Базовый",
     "family": "Средняя скорость по длинам участков",
@@ -1062,7 +1062,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-535207",
-    "title": "средняя скорость на трёх этапах разной длительности · № 535207",
+    "title": "Средняя скорость на трёх этапах разной длительности · № 535207",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=535207",
     "level": "Базовый",
     "family": "Средняя скорость по времени этапов",
@@ -1073,7 +1073,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-535311",
-    "title": "Средняя скорость по длительностям и скоростям трёх этапов · № 535311",
+    "title": "Средняя скорость, если известны время и скорость на каждом этапе · № 535311",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=535311",
     "level": "Базовый",
     "family": "Средняя скорость по времени этапов",
@@ -1084,7 +1084,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-114117",
-    "title": "Вычисление второй скорости по времени обгона на целый круг · № 114117",
+    "title": "Скорость второго участника, если первый обогнал его на круг · № 114117",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=114117",
     "level": "Базовый",
     "family": "Обгон на круговой трассе",
@@ -1095,7 +1095,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-114653",
-    "title": "Скорость мотоциклиста по двум обгонам велосипедиста · № 114653",
+    "title": "Мотоциклист дважды обгоняет велосипедиста · № 114653",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=114653",
     "level": "Базовый",
     "family": "Обгон на круговой трассе",
@@ -1106,7 +1106,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-114785",
-    "title": "Когда стрелки циферблата совпадут в девятый раз · № 114785",
+    "title": "Когда стрелки часов совпадут в девятый раз? · № 114785",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=114785",
     "level": "Базовый",
     "family": "Положение часовых стрелок",
@@ -1117,7 +1117,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-324153",
-    "title": "Скорость участника по времени обгона и разнице финиша · № 324153",
+    "title": "Скорость гонщика по времени обгона и разнице на финише · № 324153",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=324153",
     "level": "Базовый",
     "family": "Разность времени прохождения круга",
@@ -1127,7 +1127,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-39369",
-    "title": "Скорость лодки в стоячей воде по разнице времени рейсов из пристани · № 39369",
+    "title": "Собственная скорость лодки по разнице времени в пути · № 39369",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=39369",
     "level": "Базовый",
     "family": "Течение по разности времён",
@@ -1138,7 +1138,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-39443",
-    "title": "Течение по длительности рейса со стоянкой в пункте назначения · № 39443",
+    "title": "Скорость течения по времени поездки со стоянкой · № 39443",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=39443",
     "level": "Базовый",
     "family": "Речной рейс со стоянкой",
@@ -1149,7 +1149,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-39503",
-    "title": "Два теплохода с одним временем прибытия после задержки старта · № 39503",
+    "title": "Два теплохода отправились в разное время и пришли вместе · № 39503",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=39503",
     "level": "Базовый",
     "family": "Догонка при старте с задержкой",
@@ -1159,7 +1159,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-39569",
-    "title": "Скорость догнавшего теплохода по расстоянию между пристанями · № 39569",
+    "title": "Скорость теплохода, который догнал другой · № 39569",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=39569",
     "level": "Базовый",
     "family": "Догонка при старте с задержкой",
@@ -1169,7 +1169,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-40121",
-    "title": "Скорость баржи по условию одинакового времени двух поездок по озеру · № 40121",
+    "title": "Баржа тратит одинаковое время на путь туда и обратно · № 40121",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=40121",
     "level": "Базовый",
     "family": "Компенсация задержки",
@@ -1179,7 +1179,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-39799",
-    "title": "Время одного рабочего из совместного времени и отношения вкладов · № 39799",
+    "title": "Когда рабочий закончит задание, если будет работать один? · № 39799",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=39799",
     "level": "Базовый",
     "family": "Совместная работа",
@@ -1189,7 +1189,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-39863",
-    "title": "Расход первой трубы при разности времени наполнения общей ёмкости · № 39863",
+    "title": "Расход первой трубы по разнице времени наполнения бака · № 39863",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=39863",
     "level": "Базовый",
     "family": "Определение расхода труб",
@@ -1200,7 +1200,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-39999",
-    "title": "Расход труб при сравнении времени наполнения разных резервуаров · № 39999",
+    "title": "Две трубы наполняют резервуары разного объёма · № 39999",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=39999",
     "level": "Базовый",
     "family": "Определение расхода труб",
@@ -1210,7 +1210,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-118293",
-    "title": "Время общего заказа по двум одиночным временам · № 118293",
+    "title": "Время работы вдвоём по времени каждого по отдельности · № 118293",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=118293",
     "level": "Базовый",
     "family": "Совместная работа",
@@ -1221,7 +1221,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-118555",
-    "title": "Длительность общего наполнения по трём одиночным временам · № 118555",
+    "title": "Три трубы наполняют бак по отдельности и вместе · № 118555",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=118555",
     "level": "Базовый",
     "family": "Совместная работа труб",
@@ -1231,7 +1231,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-118583",
-    "title": "Общее время трёх исполнителей из времени работы каждой пары · № 118583",
+    "title": "Трое работают вместе. Известно время работы каждой пары · № 118583",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=118583",
     "level": "Базовый",
     "family": "Совместная работа",
@@ -1242,7 +1242,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-505384",
-    "title": "Время наполнения бассейна тремя насосами из попарных времён · № 505384",
+    "title": "Три насоса наполняют бассейн. Известно время каждой пары · № 505384",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=505384",
     "level": "Базовый",
     "family": "Совместная работа труб",
@@ -1252,7 +1252,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-506136",
-    "title": "Движение вверх днём и вниз ночью до первого достижения цели · № 506136",
+    "title": "Когда улитка доберётся до вершины дерева? · № 506136",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=506136",
     "level": "Базовый",
     "family": "Повторяющиеся этапы движения",
@@ -1262,7 +1262,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-506731",
-    "title": "Достижимые точки после заданного числа единичных прыжков · № 506731",
+    "title": "Куда можно попасть за заданное число прыжков? · № 506731",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=506731",
     "level": "Базовый",
     "family": "Движение по шагам",
@@ -1272,7 +1272,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "reshu-basic-514916",
-    "title": "Сравнение двух темпов при одновременном обмене задачами · № 514916",
+    "title": "Два исполнителя меняются заданиями · № 514916",
     "url": "https://mathb-ege.sdamgia.ru/problem?id=514916",
     "level": "Базовый",
     "family": "Смена исполнителя или режима работы",
@@ -1281,3 +1281,27 @@ export const bankProblems: readonly BankProblem[] = [
     "official": false
   }
 ]
+
+// Source family keys remain stable for filtering and related lesson links.
+export const bankFamilyRussian: Readonly<Partial<Record<string, string>>> = {
+  "Равенство времени на разных этапах": "Одновременное прибытие",
+  "Разность времён на одном маршруте": "Разное время в пути по одному маршруту",
+  "Компенсация задержки": "Как наверстать время в пути",
+  "Встречное движение со сдвигом старта": "Встречное движение",
+  "Догонка при старте с задержкой": "Движение в одном направлении",
+  "Средняя скорость по времени этапов": "Средняя скорость по времени движения",
+  "Полный проезд поезда вдоль объекта": "Проезд поезда мимо ориентира или вдоль участка",
+  "Полный проезд двух поездов": "Разъезд и обгон с учётом длины",
+  "Положение часовых стрелок": "Движение стрелок часов",
+  "Разность времени прохождения круга": "Гонки по круговой трассе",
+  "Течение по разности времён": "Скорость на реке по времени в пути",
+  "Речной рейс со стоянкой": "Рейс по реке со стоянкой",
+  "Возвращение катера и отметка плывущего предмета": "Движение плота и судна по реке",
+  "Сравнение заказов разного размера": "Сравнение заказов разного объёма",
+  "Определение расхода труб": "Определение расхода воды в трубах",
+  "Начало работы в разное время": "Работа в несколько этапов",
+  "Совместная работа труб": "Совместное наполнение ёмкости",
+  "Путь на круговой трассе": "Расстояния на кольцевой дороге",
+  "Движение по шагам": "Движение шагами и прыжками",
+  "Смена исполнителя или режима работы": "Смена заданий в ходе работы",
+}

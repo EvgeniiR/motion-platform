@@ -8,6 +8,9 @@ import { additionalEnglish, classroomTitlesEnglish } from './taskbook/classroom.
 import { fipiEnglish } from './taskbook/bank.en'
 import { practiceEnglish, practiceLabelsEnglish } from './taskbook/practice.en'
 import { lessonLabelsEnglish } from './taskbook/lessonLabels.en'
+import { classroomCopyEnglish, classroomCopyRussian, classroomLabelsEnglish, classroomLabelsRussian } from './taskbook/classroomCopy'
+import { practiceEnglishEdits, practiceLabelsEnglishEdits } from './taskbook/practiceCopy.en'
+import { practiceRussian, practiceLabelsRussian } from './taskbook/practice.ru'
 
 let originals: Map<string, Lesson> | undefined
 
@@ -16,27 +19,59 @@ function originalLesson(id: string): Lesson | undefined {
   return originals.get(id)
 }
 
-function translatedRecord(id: string) {
+type CatalogWording = 'canonical' | 'english' | 'editedRussian' | 'editedEnglish'
+
+let applyEditorialWording = true
+
+/** Use the pre-editorial catalog wording for checking previously saved variant sets. */
+export function withCanonicalCatalogWording<T>(run: () => T): T {
+  const previous = applyEditorialWording
+  applyEditorialWording = false
+  try { return run() } finally { applyEditorialWording = previous }
+}
+
+function catalogWording(): CatalogWording {
+  if (appLocale() === 'ru') return applyEditorialWording ? 'editedRussian' : 'canonical'
+  return applyEditorialWording ? 'editedEnglish' : 'english'
+}
+
+function originalEnglish(id: string) {
   return practiceEnglish[id] ?? additionalEnglish[id] ?? fipiEnglish[id]
 }
 
-function translatedLabel(label: string) {
+function editorialRecord(id: string, mode: CatalogWording) {
+  if (mode === 'editedRussian') return practiceRussian[id] ?? classroomCopyRussian[id]
+  if (mode === 'editedEnglish') return practiceEnglishEdits[id] ?? classroomCopyEnglish[id]
+}
+
+function translatedLabel(label: string, mode: CatalogWording): string {
+  if (mode === 'editedRussian') return practiceLabelsRussian[label] ?? classroomLabelsRussian[label] ?? label
+  if (mode === 'canonical') return label
+  if (mode === 'editedEnglish') {
+    const edited = practiceLabelsEnglishEdits[label] ?? classroomLabelsEnglish[label]
+    if (edited !== undefined) return edited
+  }
   return practiceLabelsEnglish[label] ?? lessonLabelsEnglish[label] ?? label
 }
 
+function localizedTitle(id: string, title: string, mode: CatalogWording): string {
+  return editorialRecord(id, mode)?.title ??
+    ((mode === 'english' || mode === 'editedEnglish') ? classroomTitlesEnglish[id] ?? originalEnglish(id)?.title : undefined) ??
+    title
+}
+
 export function displayBuiltinTitle(id: string, title: string): string {
-  if (appLocale() === 'ru' || originalLesson(id)?.title !== title) return title
-  return classroomTitlesEnglish[id] ?? translatedRecord(id)?.title ?? title
+  return originalLesson(id)?.title === title ? localizedTitle(id, title, catalogWording()) : title
 }
 
 /** The stored name identifies a whole trial. An original member anchors a catalog group even after others join. */
-function trialCaptions(lesson: Lesson, original: Lesson): Map<string, string> {
+function trialCaptions(lesson: Lesson, original: Lesson, mode: CatalogWording): Map<string, string> {
   const captions = new Map<string, string>()
   for (const actor of lesson.scene.actors) {
     const name = actor.trialId
     if (name === undefined) continue
     const owner = original.scene.actors.find(row => row.id === actor.id)
-    if (owner?.trialId === name) captions.set(name, translatedLabel(name))
+    if (owner?.trialId === name) captions.set(name, translatedLabel(name, mode))
     else if (!captions.has(name)) captions.set(name, name)
   }
   const used = new Set([...captions].filter(([name, caption]) => name === caption).map(([name]) => name))
@@ -55,7 +90,7 @@ export function displayTrialName(lesson: Lesson, actor: Actor): string | undefin
   const name = actor.trialId
   if (name === undefined || appLocale() === 'ru') return name
   const original = originalLesson(lesson.id)
-  return original ? trialCaptions(lesson, original).get(name) ?? name : name
+  return original ? trialCaptions(lesson, original, catalogWording()).get(name) ?? name : name
 }
 
 function wording(lesson: Lesson) {
@@ -100,12 +135,18 @@ function applyWording(lesson: Lesson, label: (path:string, current:string) => st
 
 const originalWording = new WeakMap<Lesson, Map<string, string>>()
 // Only cache catalog originals and our read-only outputs. Editors can mutate their own drafts.
-const englishViews = new WeakMap<Lesson, Lesson>()
+const views = {
+  english:new WeakMap<Lesson, Lesson>(),
+  editedRussian:new WeakMap<Lesson, Lesson>(),
+  editedEnglish:new WeakMap<Lesson, Lesson>(),
+}
 
 /** View of product wording. A saved field must still match its own catalog field by ID and text. */
 export function displayLesson(lesson: Lesson): Lesson {
-  if (appLocale() === 'ru') return lesson
-  const cached = englishViews.get(lesson)
+  const mode = catalogWording()
+  if (mode === 'canonical') return lesson
+  const localized = views[mode]
+  const cached = localized.get(lesson)
   if (cached) return cached
   const original = originalLesson(lesson.id)
   if (!original) return lesson
@@ -114,16 +155,19 @@ export function displayLesson(lesson: Lesson): Lesson {
     fields = wording(original)
     originalWording.set(original, fields)
   }
-  const baseline = fields
-  const displayed = applyWording(lesson, (path, current) => {
-    if (baseline.get(path) !== current) return current
-    return path === 'title' ? displayBuiltinTitle(lesson.id, current) : translatedLabel(current)
-  })
+  const changes = new Map<string, string>()
+  for (const [path, current] of wording(lesson)) {
+    if (fields.get(path) !== current) continue
+    const next = path === 'title' ? localizedTitle(lesson.id, current, mode) : translatedLabel(current, mode)
+    if (next !== current) changes.set(path, next)
+  }
+  if (!changes.size) return lesson
+  const displayed = applyWording(lesson, (path, current) => changes.get(path) ?? current)
   displayed.scene.actors.forEach((actor, index) => {
     if (actor !== lesson.scene.actors[index]) registerActorProseName(actor)
   })
-  if (lesson === original) englishViews.set(original, displayed)
-  englishViews.set(displayed, displayed)
+  if (lesson === original) localized.set(original, displayed)
+  localized.set(displayed, displayed)
   return displayed
 }
 
@@ -148,25 +192,28 @@ function sameStatement(left: LinkedStatement, right: LinkedStatement): boolean {
 }
 
 type StatementSource = {lesson:Lesson; statement?:LinkedStatement}
-const templateCache = new Map<string, {original:LinkedStatement; english:LinkedStatement}>()
+const templateCache = new Map<string, LinkedStatement>()
+
+function cachedTemplate(template: string): LinkedStatement {
+  let statement = templateCache.get(template)
+  if (!statement) {
+    statement = boundStatement(template)
+    templateCache.set(template, statement)
+  }
+  return statement
+}
 
 /** Linked catalog paragraphs may reorder references in translation. Treat the paragraph as one field. */
 export function displayDocument<T extends StatementSource>(doc: T): T {
   const lesson = displayLesson(doc.lesson)
-  if (appLocale() === 'ru' || !originalLesson(lesson.id)) return doc
+  const mode = catalogWording()
   if (!doc.statement) return lesson === doc.lesson ? doc : {...doc, lesson}
   const id = lesson.id
-  let templates = templateCache.get(id)
-  if (!templates) {
-    const ru = builtinTemplate(id)
-    const en = translatedRecord(id)?.statementTemplate
-    if (ru && en) {
-      templates = {original:boundStatement(ru), english:boundStatement(en)}
-      templateCache.set(id, templates)
-    }
-  }
-  const statement = templates && sameStatement(doc.statement, templates.original)
-    ? templates.english : doc.statement
+  const original = builtinTemplate(id)
+  const translated = editorialRecord(id, mode)?.statementTemplate ??
+    ((mode === 'english' || mode === 'editedEnglish') ? originalEnglish(id)?.statementTemplate : undefined)
+  const statement = original && translated && sameStatement(doc.statement, cachedTemplate(original))
+    ? cachedTemplate(translated) : doc.statement
   return lesson === doc.lesson && statement === doc.statement ? doc : {...doc, lesson, statement}
 }
 
@@ -176,7 +223,7 @@ export function documentForIndependentCopy<T extends StatementSource>(doc: T): T
   if (appLocale() === 'ru' || !view.lesson.scene.actors.some(actor => actor.trialId !== undefined)) return view
   const original = originalLesson(doc.lesson.id)
   if (!original) return view
-  const captions = trialCaptions(view.lesson, original)
+  const captions = trialCaptions(view.lesson, original, catalogWording())
   const scene = view.lesson.scene
   const actors = scene.actors.map(actor => {
     const caption = actor.trialId === undefined ? undefined : captions.get(actor.trialId)
