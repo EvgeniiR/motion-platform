@@ -76,3 +76,17 @@ test('a shared start on the walking graph is excluded when reading the meeting p
   await reader.getByRole('button',{name:'Table',exact:true}).click()
   await expect(reader.locator('tbody tr').first()).toContainText('At the same point')
 })
+
+test('the cyclist graph marks the calculated point used to draw the second line', async ({page}) => {
+  await page.setViewportSize({width:1440,height:1080})
+  const reader = await openSolution(page,'cyclist-pursuit','ru')
+  await reader.getByRole('button',{name:'Развернуть разбор',exact:true}).click()
+  await reader.getByRole('button',{name:'График',exact:true}).click()
+  const plot = reader.getByRole('img',{name:'Графическое решение'})
+  const point = plot.locator('[data-construction-point="50,6"]')
+  await expect(point.locator('circle')).toBeVisible()
+  await expect(point.locator('text')).toHaveText('(50; 6)')
+  await expect(plot.locator('[data-construction-point="30,6"]')).toHaveCount(0)
+  await expect(reader.locator('.mf-construction')).toContainText('При t = 50 мин получаем x = 0 + 18 × 1/3 = 6 км.')
+  if (process.env.MOTION_QA_DIR) await reader.screenshot({path:join(process.env.MOTION_QA_DIR,'cyclist-ru-1440-construction.png'),animations:'disabled'})
+})

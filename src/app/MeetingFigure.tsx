@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import { q, type Rational } from '../domain/rational'
 import { tr } from '../i18n/messages'
-import type { PiecewiseEvidence, ProofMoment, ProofSeries } from '../solver/evidence'
+import type { PiecewiseEvidence, ProofMoment, ProofRow, ProofSeries } from '../solver/evidence'
 import { constructionInterval } from './proofGraphLabels'
 import { chartScale } from '../timeline/chart'
 import { compact, exact } from '../timeline/labels'
@@ -12,6 +12,30 @@ import './meetingFigure.css'
 
 type Meeting = Extract<PiecewiseEvidence, {kind:'meeting'|'catch'}>
 const n = (value:string) => exact(q(value))
+
+interface Leg {start:string; value:string; end:string; rate:Rational}
+
+function meetingLegs(evidence:Meeting, actor:number, merge:boolean) {
+  const {rows,series,segmentStart} = evidence
+  const legs:Leg[] = []
+  for (let i=1; i<rows.length; i++) {
+    const previous = rows[i-1], next = rows[i]
+    const rate = q(previous.minutes).cmp(segmentStart) >= 0 ? q(series[actor].perMinute)
+      : q(next.values[actor]).sub(previous.values[actor]).div(q(next.minutes).sub(previous.minutes))
+    const last = legs.at(-1)
+    if (merge && last && last.rate.cmp(rate) === 0) last.end = next.minutes
+    else legs.push({start:previous.minutes,value:previous.values[actor],end:next.minutes,rate})
+  }
+  return legs
+}
+
+function legPoint(rows:ProofRow[], leg:Leg, beforeMeeting:boolean) {
+  const start = q(leg.start), end = q(leg.end)
+  // Before the meeting, use a point obtainable from the rate without using the answer.
+  const known = beforeMeeting && rows.find(row => q(row.minutes).cmp(start)>0 && q(row.minutes).cmp(end)<0)
+  const time = known ? q(known.minutes) : beforeMeeting ? start.add(constructionInterval(end.sub(start))) : end
+  return {time, position:q(leg.value).add(leg.rate.mul(time.sub(start)))}
+}
 
 function MeetingPlot({evidence}: {evidence:Meeting}) {
   const container = useRef<SVGSVGElement>(null)
@@ -51,6 +75,36 @@ function MeetingPlot({evidence}: {evidence:Meeting}) {
   }
   const xTitle = tr('Время t, мин', 'Time t, min')
   const yTitle = proofPositionLabel(evidence)
+  const construction = series.flatMap((actor,i) => {
+    const leg = meetingLegs(evidence,i,true).at(-1)
+    if (!leg || leg.rate.cmp(0) === 0) return []
+    const point = legPoint(rows,leg,true)
+    return rows.some(row => point.time.cmp(row.minutes) === 0) ? [] : [{...point,rising:leg.rate.cmp(0)>0,actor:actor.name,i}]
+  })
+  const occupied = rows.flatMap(row => row.values.map(value => {
+    const px = x(q(row.minutes)), py = y(q(value))
+    return {left:px-5,right:px+5,top:py-5,bottom:py+5}
+  }))
+  for (const point of construction) {
+    const px = x(point.time), py = y(point.position)
+    occupied.push({left:px-5,right:px+5,top:py-5,bottom:py+5})
+  }
+  const support = construction.map(point => {
+    const px = x(point.time), py = y(point.position)
+    const label = tr('({{0}}; {{1}})', '({{0}}, {{1}})',exact(point.time),exact(point.position))
+    const labelSize = fontSize * .63 * label.length
+    const above = py-fontSize-5, below = py+5
+    // Start on the side of the dot where its line will not pass through the label.
+    const options = [
+      {left:px+8, top:point.rising ? below : above}, {left:px-labelSize-8, top:point.rising ? above : below},
+      {left:px+8, top:point.rising ? above : below}, {left:px-labelSize-8, top:point.rising ? below : above},
+    ]
+    const box = options.map(option => ({...option,right:option.left+labelSize,bottom:option.top+fontSize}))
+      .find(box => box.left >= left && box.right <= right && box.top >= top && box.bottom <= bottom &&
+        occupied.every(other => box.right<other.left || box.left>other.right || box.bottom<other.top || box.top>other.bottom))
+    if (box) occupied.push(box)
+    return {...point,px,py,label,box}
+  })
   return <div className="mf-plot">
     <div className="mf-axis-name">{yTitle}</div>
     <svg ref={container} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={tr('Графическое решение', 'Solution graph')} style={{fontSize}}>
@@ -69,6 +123,12 @@ function MeetingPlot({evidence}: {evidence:Meeting}) {
         points={points.map(point => `${x(q(point.minutes))},${y(q(point.values[i]))}`).join(' ')}/>)}
       {rows.filter(row => row.reason !== 'answer').map(row => <g key={row.minutes} data-knot-time={row.minutes}>
         {Array.from(new Set(row.values)).map(value => <circle key={value} className="mf-knot" cx={x(q(row.minutes))} cy={y(q(value))} r={row.reason === 'meeting' ? 4.5 : 2.9}/>)}</g>)}
+      {support.map(point => <g key={point.i} className={'mf-support mf-support-'+point.i}
+        data-construction-point={point.time.toString()+','+point.position.toString()}>
+        <title>{point.actor} · {point.label}</title>
+        <circle cx={point.px} cy={point.py} r={4}/>
+        {point.box && <text x={point.box.left} y={point.box.bottom-2}>{point.label}</text>}
+      </g>)}
       <g className="mf-reading" data-knot-time={answer.minutes} data-position={answer.values[0]}>
         <circle cx={cx} cy={cy} r={6}/><circle cx={cx} cy={cy} r={2}/>
         <text textAnchor="middle" x={cx} y={bottom+fontSize*1.2}>{axisLabel(time)}</text>
@@ -85,15 +145,7 @@ export function MeetingConstruction({evidence, graph}: {evidence:Meeting; graph:
   return <section className="mf-construction"><h3>{graph ? tr('Построение графиков', 'Draw the two lines') : tr('Как заполнить таблицу', 'Fill in the positions')}</h3>
     {evidence.stageReasons?.map((reason,i) => <p key={i}>{reason}</p>)}
     {series.map((line,actor) => {
-      const legs:{start:string; value:string; end:string; rate:Rational}[] = []
-      for (let i=1; i<rows.length; i++) {
-        const previous = rows[i-1], next = rows[i]
-        const rate = q(previous.minutes).cmp(evidence.segmentStart) >= 0 ? q(line.perMinute)
-          : q(next.values[actor]).sub(previous.values[actor]).div(q(next.minutes).sub(previous.minutes))
-        const last = legs.at(-1)
-        if (graph && last && last.rate.cmp(rate) === 0) last.end = next.minutes
-        else legs.push({start:previous.minutes,value:previous.values[actor],end:next.minutes,rate})
-      }
+      const legs = meetingLegs(evidence,actor,graph)
       return <div key={actor} className="mf-construction-line"><h4>{line.name} · x({n(rows[0].minutes)}) = {n(rows[0].values[actor])} {unit}</h4>
         {legs.map((leg,i) => {
           if (leg.rate.cmp(0) === 0) return <p key={leg.start}>{i === legs.length-1
@@ -115,14 +167,8 @@ export function MeetingConstruction({evidence, graph}: {evidence:Meeting; graph:
             }
           } else slope = tr('Скорость равна {{0}} {{1}}.', 'The speed is {{0}} {{1}}.',exact(speed),rateUnit)
           const finalLeg = i === legs.length-1
-          const knownBend = rows.find(row => q(row.minutes).cmp(leg.start)>0 && q(row.minutes).cmp(leg.end)<0)
-          // Before the meeting, plot a point obtainable from the rate without using the meeting time.
-          const span = q(leg.end).sub(leg.start)
-          const nextTime = graph && finalLeg
-            ? knownBend ? q(knownBend.minutes) : q(leg.start).add(constructionInterval(span))
-            : q(leg.end)
+          const {time:nextTime,position:nextValue} = legPoint(rows,leg,graph && finalLeg)
           const elapsed = nextTime.sub(leg.start).div(period)
-          const nextValue = q(leg.value).add(leg.rate.mul(nextTime.sub(leg.start)))
           const sign = leg.rate.cmp(0)>0 ? '+' : '−'
           if (!graph && finalLeg) return <p key={leg.start}>{slope}{' '}
             {tr('От {{0}} {{1}} координата {{2}} на {{3}} {{1}} за минуту.', 'Starting at {{0}} {{1}}, the position {{2}} by {{3}} {{1}} per minute.',n(leg.value),unit,leg.rate.cmp(0)>0 ? tr('увеличивается','increases') : tr('уменьшается','decreases'),exact(leg.rate.abs()))}</p>
