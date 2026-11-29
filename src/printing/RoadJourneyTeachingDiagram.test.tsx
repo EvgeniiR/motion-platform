@@ -1,0 +1,96 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, describe, expect, it } from 'vitest'
+import { documentForIndependentCopy, displayDocument, displayLesson } from '../content/builtinLocale'
+import { catalog } from '../content/catalog'
+import { resolveStatement } from '../content/statementBindings'
+import { builtinDocument } from '../content/taskbookMetadata'
+import type { Lesson } from '../domain/model'
+import { setAppLocale, type AppLocale } from '../i18n/locale'
+import { openVariantDocument } from '../library/storage'
+import { runVariants } from '../variants/engine'
+import { readPrintPremises } from './printPremises'
+import { RoadJourneyTeachingDiagram } from './RoadJourneyTeachingDiagram'
+
+afterEach(() => setAppLocale('ru'))
+
+const source = (id: string) => builtinDocument(catalog.find(row => row.id === id)!)
+const assigned: [string, string][] = [
+  ...['time','distance'].flatMap(mode => ['01','02','03','04','05'].map((n): [string, string] =>
+    ['ege-road-average-'+mode+'-'+n,'road-journey-stages'])),
+  ...['01','02','03','04','05'].map((n): [string,string] => ['ege-road-recover-delay-'+n,'road-departure-delay']),
+  ['road-saddle-descent','road-hillside'], ['road-repeated-inspection','road-repeated-cycle'],
+  ['fipi-mr2026-basic-20.2','road-equal-legs'], ['fipi-mr2026-profile-10.3','road-round-trip'],
+  ['exercise-bike-return','road-round-trip'], ['exercise-bike-outward','road-round-trip'],
+  ['exercise-cycle-duration','road-meeting-duration'], ['exercise-equal-driving-times','road-journey-stages'],
+  ['exercise-equal-road-sections-1','road-equal-legs'], ['exercise-equal-road-sections-2','road-equal-legs'],
+  ...['1','2','3'].map((n): [string,string] => ['exercise-timed-road-sections-'+n,'road-journey-stages']),
+  ['exercise-unequal-road-sections','road-journey-stages'],
+  ['exercise-hillside-1','road-hillside'], ['exercise-hillside-2','road-hillside'],
+  ['exercise-grasshopper','road-jumps'], ['exercise-snail','road-snail'],
+]
+
+function figure(lesson:Lesson,language:AppLocale,condition:string,link?:ReturnType<typeof source>['statement'],catalogId?:string) {
+  const shown = displayLesson(lesson)
+  const premises = readPrintPremises(shown, condition, link, catalogId)
+  expect(premises,lesson.id).toBeDefined()
+  return renderToStaticMarkup(<RoadJourneyTeachingDiagram lesson={shown} language={language} premises={premises!}/>)
+}
+
+describe('printed road journey diagrams', () => {
+  it.each(assigned)('renders stated road information for %s', (id,mode) => {
+    for (const language of ['ru','en'] as const) {
+      setAppLocale(language)
+      const doc = source(id)
+      const statement = resolveStatement(doc).text
+      const printed = figure(doc.lesson,language,statement)
+      expect(printed,language).toContain('data-schematic="'+mode+'"')
+      const changed = structuredClone(doc.lesson)
+      changed.scene.duration = '999999'
+      for (const param of changed.parameters) if (!param.given) param.value = '987654321'
+      expect(figure(changed,language,statement)).toBe(printed)
+    }
+  })
+
+  it('pairs each measured leg with its speed and puts a stop in its own row', () => {
+    const doc = source('ege-road-average-distance-03')
+    const html = figure(doc.lesson,'ru',resolveStatement(doc).text)
+    expect(html).toContain('<th scope="col">Скорость</th><th scope="col">Длина</th>')
+    expect(html).toMatch(/Участок 1<\/th><td>[^<]+км\/ч<\/td><td>[^<]+км<\/td>.*Остановка<\/th><td colSpan="2">[^<]+мин<\/td>.*Участок 2/u)
+  })
+
+  it('keeps the scheduled and actual lanes on one arrival and localizes a checked detached variant', async () => {
+    setAppLocale('en')
+    const doc = source('ege-road-recover-delay-01')
+    const variant = (await runVariants(doc,{kind:'search',count:1})).added[0]
+    expect(variant).toBeDefined()
+    const copy = documentForIndependentCopy({...doc,lesson:variant.lesson})
+    const detached = openVariantDocument(copy,copy.lesson)
+    const checked = (await runVariants(detached,{kind:'search',count:1})).added[0]
+    expect(checked).toBeDefined()
+    const printed = figure(checked.lesson,'en',checked.statement,checked.verifiedStatement,checked.verifiedCatalogId)
+    expect(printed).toContain('data-run="scheduled"')
+    expect(printed).toContain('data-run="actual"')
+    expect(printed).toContain('On-time arrival')
+    expect(printed.match(/On-time arrival/g)).toHaveLength(1)
+    const shown = displayDocument({...doc,lesson:checked.lesson})
+    const minutes = shown.lesson.parameters.find(row => row.id === 'delayMinutes')!.value.replace('/1','')
+    expect(printed).toContain(minutes+' min')
+    expect(printed).not.toContain('data-run="actual"><span>'+checked.answer)
+  })
+
+  it('names the descent duration and exposes no inferred ascent time or speed', () => {
+    const doc = source('exercise-hillside-2')
+    const html = figure(doc.lesson,'ru',resolveStatement(doc).text)
+    expect(html).toContain('Время спуска</th><td>3 ч')
+    expect(html).not.toContain('Первый интервал')
+    expect(html).not.toContain('Время подъёма')
+    expect(html).not.toContain('3 км/ч')
+  })
+  it('does not assign catalog-specific meanings to an unverified authored condition', () => {
+    const doc = source('exercise-hillside-2')
+    const lesson = {...doc.lesson,id:'teacher-hike'}
+    const condition = resolveStatement({...doc,lesson}).text
+    expect(figure(lesson,'ru',condition,doc.statement)).toBe('')
+  })
+
+})

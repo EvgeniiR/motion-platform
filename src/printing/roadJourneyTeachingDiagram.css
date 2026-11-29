@@ -1,0 +1,215 @@
+.road-journey-print {
+  min-width: 0;
+  color: #222;
+}
+
+.road-journey-print p {
+  margin: .35em 0 0;
+}
+
+.road-journey-data {
+  width: 100%;
+  border-collapse: collapse;
+  font: inherit;
+}
+
+.road-journey-data th,
+.road-journey-data td {
+  padding: .15em .4em;
+  border-bottom: .15mm solid #ccc;
+  text-align: left;
+}
+
+.road-journey-data tbody th {
+  font-weight: 400;
+}
+
+.road-journey-data th:first-child {
+  padding-left: 0;
+}
+
+.road-journey-equal-legs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: .3em 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.road-journey-equal-legs li {
+  border: solid #777;
+  border-width: 0 0 .25mm .25mm;
+  padding: .15em .3em;
+  text-align: center;
+}
+
+.road-journey-equal-legs li:last-child {
+  border-right-width: .25mm;
+}
+
+.road-journey-schedules,
+.road-journey-comparison {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: .65em;
+  row-gap: .3em;
+}
+
+.road-journey-lane {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: solid #777;
+  border-width: 0 .25mm .25mm;
+  text-align: center;
+}
+
+.road-journey-lane[data-run="actual"] > span:last-child {
+  flex: 1;
+}
+
+.road-journey-late {
+  margin: -.25mm 0 -.25mm -.25mm;
+  min-width: 25%;
+  padding: .05em .3em;
+  border: solid #777;
+  border-width: 0 .25mm .25mm 0;
+  border-bottom-style: dashed;
+}
+
+.road-journey-arrival {
+  grid-column: 2;
+  text-align: right;
+}
+
+.road-journey-comparison > div {
+  display: flex;
+  border: .25mm solid #777;
+  text-align: center;
+}
+
+.road-journey-comparison > div > span {
+  flex: 1;
+  padding: .1em .3em;
+}
+
+.road-journey-comparison .road-journey-sum {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 0;
+}
+
+.road-journey-arrow {
+  position: relative;
+  width: 100%;
+  min-height: .55em;
+  border-top: .25mm solid currentColor;
+}
+
+.road-journey-arrow::after {
+  position: absolute;
+  top: -.29em;
+  width: .47em;
+  height: .47em;
+  border: solid currentColor;
+  border-width: .2mm .2mm 0 0;
+  content: "";
+}
+
+.road-journey-arrow[data-direction="right"]::after { right: 0; transform: rotate(45deg); }
+.road-journey-arrow[data-direction="left"]::after { left: 0; transform: rotate(-135deg); }
+
+.road-journey-cycle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: .25em .2em 0;
+  row-gap: .25em;
+  text-align: right;
+}
+
+.road-journey-cycle > .road-journey-arrow[data-direction="left"] {
+  justify-self: end;
+  width: 63%;
+}
+
+.road-journey-cycle > .road-journey-arrow[data-direction="left"]::before {
+  position: absolute;
+  right: 0;
+  top: -.8em;
+  height: .8em;
+  border-right: .2mm dotted #777;
+  content: "";
+}
+
+.road-journey-meeting {
+  display: grid;
+  grid-template-columns: minmax(0, 55fr) 1em minmax(0, 45fr);
+  margin: .2em 0 0;
+  row-gap: .25em;
+}
+
+.road-journey-meeting > span:nth-child(2) {
+  grid-column: 3;
+  text-align: right;
+}
+
+.road-journey-meet-point {
+  justify-self: center;
+  width: .35em;
+  height: .35em;
+  margin-top: -.15em;
+  border: .2mm solid currentColor;
+  border-radius: 50%;
+}
+
+.road-journey-meet-label {
+  grid-column: 2;
+  justify-self: center;
+  white-space: nowrap;
+}
+
+.road-journey-snail {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: stretch;
+  gap: 1em;
+  margin: .25em 0 0;
+}
+
+.road-journey-tree,
+.road-journey-climb {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .25em;
+}
+
+.road-journey-tree {
+  border-left: .25mm solid #777;
+  padding-left: .65em;
+}
+
+.road-journey-tree span {
+  position: relative;
+}
+
+.road-journey-tree span::before {
+  position: absolute;
+  left: -.91em;
+  top: .46em;
+  width: .35em;
+  height: .35em;
+  border: .2mm solid #555;
+  border-radius: 50%;
+  background: white;
+  content: "";
+}
+
+.road-journey-climb b {
+  display: inline-block;
+  width: 1em;
+  font-size: 1.15em;
+  line-height: 1;
+}
