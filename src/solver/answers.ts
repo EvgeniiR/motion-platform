@@ -167,6 +167,19 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   return { status: 'unreachable', answer: tr('Заданное количество не будет достигнуто.', 'The target amount will never be reached.'), steps };
 }
 
+/** Relative speed has a magnitude even when a common unknown drift cancels. */
+function relativeSpeedCalculation(left: Linear, right: Linear, rate: Rational, problem: Problem) {
+  const speed = format(rate.abs());
+  if (left.terms.size || right.terms.size) {
+    const difference = rate.cmp(0) < 0 ? differenceText(left, right, problem) : differenceText(right, left, problem);
+    return difference + ' = ' + speed;
+  }
+  const a = left.constant, b = right.constant;
+  if (a.cmp(0) === 0 || b.cmp(0) === 0) return speed;
+  const [faster, slower] = a.abs().cmp(b.abs()) >= 0 ? [a.abs(), b.abs()] : [b.abs(), a.abs()];
+  return format(faster) + (a.cmp(0) === b.cmp(0) ? ' − ' : ' + ') + format(slower) + ' = ' + speed;
+}
+
 function meeting(problem: Problem, proof: Premises, question: Extract<Question, { kind: 'catch' | 'firstCoincidence' }>): Solution {
   const cyclic = isCyclic(problem.scene.environment);
   if ((cyclic && question.kind === 'catch') || isAccumulation(problem.scene.environment))
@@ -212,10 +225,18 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     const time = wait === undefined ? undefined : start.add(wait);
     const instant = start.cmp(0) === 0 ? tr('В начале', 'At the start')
       : tr('Через {{0}} мин', 'At {{0}} min', format(start));
-    steps.push({ title: tr('Относительная скорость', 'Relative velocity'),
+    const closing = gap.cmp(0) * rate.cmp(0) > 0;
+    const title = rate.cmp(0) === 0 ? tr('Расстояние не меняется', 'Constant separation')
+      : closing ? tr('Скорость сближения', 'Closing speed') : tr('Скорость удаления', 'Speed of separation');
+    const distance = gap.cmp(0) === 0 ? tr('{{0}} участники находятся в одной точке.', '{{0}}, the participants are at the same point.', instant)
+      : tr('{{0}} между участниками {{1}} {{2}}.', '{{0}}, the participants are {{1}} {{2}} apart.', instant, format(gap.abs()), unit);
+    const speed = relativeSpeedCalculation(left.rate, right.rate, rate, problem) + ' ' + rateUnit;
+    const change = rate.cmp(0) === 0 ? tr('Разность их координат постоянна.', 'They have the same velocity.')
+      : closing ? tr('Они сближаются со скоростью {{0}}.', 'They approach each other at {{0}}.', speed)
+        : tr('Они удаляются друг от друга со скоростью {{0}}.', 'They move apart at {{0}}.', speed);
+    steps.push({ title,
       moment:separationMoment(start, tr('Расстояние в начале этапа', 'Separation at the start of the stage'), question, gap),
-      body: differenceText(right.rate, left.rate, problem) + ' = ' + signedValue(number(rate), problem) + ' ' + rateUnit + '. '
-        + tr('{{0}} между участниками {{1}} {{2}}.', '{{0}}, the participants are {{1}} {{2}} apart.', instant, format(gap.abs()), unit),
+      body: distance + ' ' + change,
     });
     if (!time || !wait || wait.cmp(0) <= 0 || (interval.end && time.cmp(interval.end) > 0)) {
       let explanation: string;

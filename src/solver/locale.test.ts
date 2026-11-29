@@ -91,3 +91,31 @@ it('uses role names in sentences while keeping legend labels and authored names 
   authored.scene.actors[0].name = 'Boat'
   expect(solve(displayLesson(authored)).steps[0].body).toMatch(/^Boat travels 6 km/)
 })
+
+it.each([false, true])('gives positive closing speeds for the raft under either axis orientation (reversed %s)', reverseAxis => {
+  const lesson = structuredClone(catalog.find(item => item.id === 'river-raft-meeting')!)
+  if (reverseAxis) {
+    lesson.scene.actors[0].initial = '12'
+    lesson.scene.actors[1].initial = '0'
+    lesson.scene.current = '-3'
+    lesson.scene.actors[1].stages[0].rate = '12'
+  }
+  for (const [firstId, secondId] of [['raft','boat'], ['boat','raft']]) {
+    lesson.question = {kind:'firstCoincidence', firstId, secondId, afterMinutes:'0'}
+    for (const locale of ['ru','en'] as const) {
+      setAppLocale(locale)
+      const result = solve(lesson)
+      expect(result.answerKey).toBe('75')
+      const closing = result.steps.filter(step => step.title === (locale === 'ru' ? 'Скорость сближения' : 'Closing speed'))
+      expect(closing.map(step => step.moment?.minutes)).toEqual(['0','20'])
+      expect(closing[0].body).toContain(locale === 'ru' ? 'со скоростью 3 км/ч' : 'at 3 km/h')
+      expect(closing[1].body).toContain(locale === 'ru' ? '9 + 3 = 12 км/ч' : '9 + 3 = 12 km/h')
+    }
+  }
+})
+
+it('keeps each unknown identifiable throughout a multi-step proof', () => {
+  const hike = solve(catalog.find(item => item.id === 'road-saddle-descent')!)
+  expect(hike.steps[0].body).toContain('Время подъёма = 3 ч')
+  expect(hike.steps[2].body).toContain('Скорость на спуске = 5 км/ч')
+})

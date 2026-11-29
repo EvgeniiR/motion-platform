@@ -45,6 +45,24 @@ test('boat and raft compare both frames before departure, in motion and at a sha
   await expect(page.getByRole('dialog', {name:'Настроить сцену'})).toBeVisible()
 })
 
+test('the raft proof uses closing speeds while scene, graph and table show signed shore velocities', async ({page}) => {
+  await open(page, lesson('river-raft-meeting'))
+  await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
+  const proof = page.getByRole('region',{name:'Автоматический разбор'})
+  await expect(proof.getByText(/сближаются со скоростью 3 км\/ч/)).toBeVisible()
+  await expect(proof.getByText(/сближаются со скоростью 9 \+ 3 = 12 км\/ч/)).toBeVisible()
+  await seek(page, '20')
+  await expect(page.getByTestId('scene-view').locator('[data-actor-id="boat"]')).toContainText('← 9 км/ч')
+  await proof.getByRole('button',{name:'Скрыть',exact:true}).click()
+  for (const tab of ['График', 'Таблица']) {
+    await page.getByRole('button',{name:tab,exact:true}).click()
+    const view = page.getByRole('region',{name:tab,exact:true})
+    await view.getByRole('combobox',{name:'Измеряемая величина'}).selectOption({label:'Скорость со знаком'})
+    await expect(view.locator('.mv-reading[data-series="boat"]')).toContainText(/[−-]9 км\/ч/)
+    if (tab === 'Таблица') await expect(view.locator('tr[data-time="20"] td[data-series="boat"]')).toHaveAttribute('title','-9')
+  }
+})
+
 test('adverse current, mooring and reversal keep the hull and velocities in the same frame', async ({page}) => {
   const source = lesson('river-raft-meeting')
   source.scene.current = '-7'

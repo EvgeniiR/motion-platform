@@ -70,7 +70,7 @@ function RouteExperiments(props: SceneViewProps) {
     <div className="mp-river-experiments" role="group" aria-label={lesson.scene.environment === 'river' ? tr('Отдельные опыты на реке', 'Separate river experiments') : tr('Отдельные заезды', 'Separate runs')}>
       {runs.map(item => <button className="wb-secondary" type="button" key={item.actors[0].id}
         aria-pressed={item === run} onClick={() => setChoice(item.actors[0].id)}>{item.label}</button>)}
-      {lesson.scene.environment === 'river' && <span>{tr('Скорость течения в этом опыте ·', 'Current speed in this trial ·')} {reading}</span>}
+      {lesson.scene.environment === 'river' && <span>{tr('Скорость течения со знаком ·', 'Signed current velocity in this trial ·')} {reading}</span>}
     </div>
     <SceneDisplay {...props} lesson={localLesson} frame={{...frame, current:localCurrent, actors:states}}/>
   </>
@@ -114,8 +114,9 @@ function SceneDisplay(props: SceneViewProps) {
         const amount = env==='tank' ? (state.rate.cmp(0)===0 ? tr('кран закрыт', 'valve closed') : tr('кран открыт', 'valve open')) : value;
         const given = props.givens?.actor(actor.id,frame.time);
         const rate = props.givens
-          ? given?.rateFromGraph ? tr('Скорость по графику', 'Speed from graph') : [given?.commandedRate, props.givens.hasCurrent && given?.waterRate && tr('отн. воды', 'relative to water')].filter(Boolean).join(' ')
-          : quantityReading(state.rate,rateUnit);
+          ? given?.rateFromGraph ? tr('Скорость по графику', 'Velocity from graph') : [given?.commandedRate, props.givens.hasCurrent && given?.waterRate && tr('отн. воды', 'relative to water')].filter(Boolean).join(' ')
+          : stock ? quantityReading(state.rate,rateUnit)
+            : [state.rate.cmp(0) < 0 ? '←' : state.rate.cmp(0) > 0 ? '→' : '', quantityReading(state.rate.abs(),rateUnit)].filter(Boolean).join(' ');
         const reading = props.givens && env !== 'tank' ? given?.position : amount;
         const label = [(!props.playing || env === 'tank') && reading, rate].filter(Boolean).join(' · ');
         const content = <>

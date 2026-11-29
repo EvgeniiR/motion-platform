@@ -69,12 +69,17 @@ describe('stage equations from stated facts', () => {
     ], { kind: 'firstCoincidence', firstId: 'a', secondId: 'b', afterMinutes: '0' });
     let result = solve(problem);
     expect(result).toMatchObject({ status: 'solved', answer: '30 мин от начала' });
+    expect(result.steps[0]).toMatchObject({title:'Скорость сближения', body:expect.stringContaining('12 + 8 = 20 км/ч')});
     expect(result.steps.map(step => step.body).join(' ')).toContain('10 ÷ 20 × 60 = 30');
     problem.scene.actors[0].stages[0].rate = '-12';
     problem.scene.actors[1].stages[0].rate = '8';
     result = solve(problem);
     expect(result.status).toBe('unreachable');
-    expect(result.steps.map(step => step.body).join(' ')).toContain('расстояние между участниками увеличивается');
+    expect(result.steps[0]).toMatchObject({title:'Скорость удаления', body:expect.stringContaining('12 + 8 = 20 км/ч')});
+    problem.scene.actors[1].initial = '0';
+    expect(solve(problem).steps[0].body).toContain('участники находятся в одной точке');
+    problem.scene.actors[1].stages[0].rate = '-12';
+    expect(solve(problem).steps.at(-1)?.body).toMatch(/совпад|кажд|промежут/u);
   });
 
   it('calculates uniform river legs with signed current and docked stops', () => {

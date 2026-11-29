@@ -43,7 +43,7 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onS
   const read = precise ? exact : pausedReading
   return <div className="mp-water-instruments" data-open={open || undefined}>
     <div className="mp-water-bar">
-      {open ? <span className="mp-water-unit">{tr('Скорости,', 'Velocities,')} {rateUnit}</span> : children}
+      {open ? <span className="mp-water-unit">{tr('Скорости со знаком,', 'Signed velocities,')} {rateUnit}</span> : children}
       {open && !givens && <label className="mp-water-exact"><input type="checkbox" checked={precise} onChange={e => setPrecise(e.target.checked)}/>{tr('Точные значения', 'Exact values')}</label>}
       {!alwaysOpen && <button type="button" className="mp-water-toggle" aria-label={tr('Скорости', 'Velocities')} aria-expanded={open} aria-controls={id} onClick={() => setExpanded(!expanded)}>
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

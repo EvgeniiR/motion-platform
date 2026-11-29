@@ -363,7 +363,10 @@ taking an absolute value, so a common unknown speed can cancel. To find the time
 separation, the solver orders crossings of both signed target levels on each interval. The
 proof graph plots the requested quantity and inserts a corner at every crossing of zero when
 plotting absolute separation. When only the final value is proved, the solver can return the
-value without a graph of intermediate readings.
+value without a graph of intermediate readings. Linear meeting proofs compare the signs of
+the initial coordinate difference and the relative velocity to identify approach or separation.
+They present its speed as a magnitude in either orientation of the axis. The measured velocity
+graph and table retain signed rates, as do the water and circular-frame instruments.
 
 `src/solver/evidence.ts` carries the coordinates, rates and units established by each proof.
 For straight-route meetings and fixed-time position questions, `src/solver/coordinateEvidence.ts`

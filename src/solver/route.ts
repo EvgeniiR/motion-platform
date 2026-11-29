@@ -187,7 +187,7 @@ function separationAt(problem: Problem, proof: Premises, question: Separation): 
     const description = elapsed.cmp(0) === 0 ? tr('В начале разность координат равна {{0}} {{1}}.',
       'At the start, the difference in position is {{0}} {{1}}.',
       label(initial, problem), unit)
-      : tr('Разность скоростей равна {{0}} = {{1}} {{2}}. Считаем разность координат в конце участка. {{3}} = {{4}} {{5}}.',
+      : tr('Разность скоростей по оси координат равна {{0}} = {{1}} {{2}}. Считаем разность координат в конце участка. {{3}} = {{4}} {{5}}.',
         'The difference in velocity is {{0}} = {{1}} {{2}}. Calculate the difference in position at the end of the leg. {{3}} = {{4}} {{5}}.',
         rateExpression, signedValue(rate, problem), unitName(sceneUnits(problem.scene).rate), intervalCalculation(initial, rate, elapsed, proof.period, problem), label(signed, problem), unit)
     const step: Step = {title:stageTitle(interval.start, end), body:(steps.length ? '' : route.definition + ' ') + description}
@@ -229,7 +229,7 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
     const definition = !steps.length ? route.definition + ' ' : ''
     const equation = tr('В {{0}} мин разность координат равна {{1}} {{2}}. {{3}} равна {{4}}{{5}} {{6}}.',
       'At {{0}} min, the difference in position is {{1}} {{2}}. {{3}} is {{4}}{{5}} {{6}}.',
-      format(start), format(offset), figure.unit, (arrival ? tr('Скорость', 'The velocity') : tr('Разность скоростей', 'The difference in velocity')), rateExpression, (arrival ? '' : ' = ' + signedValue(rate, problem)), unitName(sceneUnits(problem.scene).rate))
+      format(start), format(offset), figure.unit, (arrival ? tr('Скорость по оси координат', 'The velocity along the axis') : tr('Разность скоростей по оси координат', 'The difference in velocity along the axis')), rateExpression, (arrival ? '' : ' = ' + signedValue(rate, problem)), unitName(sceneUnits(problem.scene).rate))
     const step: Step = {title:stageTitle(start, interval.end), body:definition + equation}
     append(figure.rows, start, shown(route.quantity, offset), start.cmp(after) === 0 ? tr('Начало отсчёта событий', 'Start counting events') : tr('Смена этапа', 'Stage change'))
     steps.push(step)

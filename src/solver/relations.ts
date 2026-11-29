@@ -207,8 +207,9 @@ export function reduceGivens(problem: Problem): Reduction {
         } else if (pivot) {
           const parameter = problem.parameters.find(p => p.id === pivot)!;
           const binding = bindings.get(pivot)!;
-          // A single unknown can be given a short symbol without concealing another quantity.
-          const single = [...left.terms.keys(), ...right.terms.keys()].every(id => id === pivot);
+          // Keep distinct unknowns identifiable throughout a multi-equation solution.
+          const single = [...left.terms.keys(), ...right.terms.keys()].every(id => id === pivot)
+            && !problem.parameters.some(p => p.id !== pivot && p.value === undefined && symbolFor(p) === symbolFor(parameter));
           const variable = single ? symbolFor(parameter) : parameter.label;
           const equality = single ? signedValue(left, projected, pivot) + ' = ' + signedValue(right, projected, pivot) : description;
           const setup = single && variable !== parameter.label ? introduce(parameter) : '';

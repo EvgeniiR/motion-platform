@@ -73,14 +73,14 @@ function availableMetrics(lesson:Lesson, measured:boolean):Metric[] {
 }
 function metricLabel(metric: Metric, lesson: Lesson, relative: boolean): string {
   if (relative) {
-    if (metric === 'rate') return tr('Относительная скорость', 'Relative velocity')
+    if (metric === 'rate') return tr('Относительная скорость со знаком', 'Signed relative velocity')
     if (metric === 'distance') return tr('Путь в подвижной системе отсчёта', 'Distance traveled in the moving frame')
     return isCyclic(lesson.scene.environment) ? tr('Относительная развёрнутая координата', 'Relative unwrapped position') : tr('Относительная координата', 'Relative position')
   }
   if (lesson.scene.independentStocks && metric === 'position') return lesson.scene.environment === 'tank' ? tr('Объём в каждой ёмкости', 'Volume in each tank') : tr('Работа по каждому заказу', 'Work completed for each job')
   if (metric === 'stock') return lesson.scene.environment === 'work' ? tr('Выполненная работа', 'Work completed') : tr('Объём', 'Volume')
   if (metric === 'rate' && lesson.scene.environment === 'tank') return tr('Расход', 'Flow rate')
-  if (metric === 'rate') return isAccumulation(lesson.scene.environment) ? tr('Производительность', 'Work rate') : tr('Скорость', 'Velocity')
+  if (metric === 'rate') return isAccumulation(lesson.scene.environment) ? tr('Производительность', 'Work rate') : tr('Скорость со знаком', 'Signed velocity')
   if (metric === 'distance') return tr('Путь', 'Distance traveled')
   if (metric === 'leftEnd') return tr('Левый конец поезда', 'Left end of train')
   if (lesson.scene.actors.length && lesson.scene.actors.every(actor => isMeasuredTrain(lesson.scene.environment, actor))) return tr('Правый конец поезда', 'Right end of train')

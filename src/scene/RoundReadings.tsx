@@ -34,7 +34,7 @@ export function RoundReadings({lesson, simulation, frame, givens, relative, play
     <thead><tr>
       <th scope="col">{clock ? tr('Стрелка', 'Hand') : tr('Участник', 'Participant')}</th>
       {!playing && <th scope="col">{coordinate}<span className="mp-heading-separator">, </span><span className="mp-heading-unit">{unit}</span></th>}
-      <th scope="col">{relative ? tr('Относительная скорость', 'Relative speed') : tr('Скорость', 'Speed')}<span className="mp-heading-separator">, </span><span className="mp-heading-unit">{rateUnit}</span></th>
+      <th scope="col">{relative ? tr('Относительная скорость со знаком', 'Signed relative velocity') : tr('Скорость со знаком', 'Signed velocity')}<span className="mp-heading-separator">, </span><span className="mp-heading-unit">{rateUnit}</span></th>
       {laps && <th scope="col">{tr('Полные круги', 'Full laps')}</th>}
     </tr></thead>
     <tbody>{lesson.scene.actors.map((actor, i) => {

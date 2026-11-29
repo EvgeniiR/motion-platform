@@ -27,7 +27,7 @@ test('a fresh classroom sees the statement and can open the complete worked solu
   await expect(step.getByRole('heading', { name: 'Время до отметки «М»', exact: true })).toBeVisible()
   await capture(page, 'solver-direct-proof-desktop')
   const overview = proof.getByRole('list', { name: 'Все шаги решения' })
-  await expect(overview.getByRole('heading', { name:'Относительная скорость', exact:true })).toBeVisible()
+  await expect(overview.getByRole('heading', { name:'Скорость сближения', exact:true })).toBeVisible()
   await proof.getByRole('button', { name: 'Своё решение', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Своё решение', exact: true })).toBeVisible()
 })

@@ -33,7 +33,7 @@ test('a graphical law updates its adjoining segments together, preserves noteboo
   await button(page,'График').click()
   const graph = page.getByRole('region',{name:'График',exact:true})
   await expect(graph.locator('[data-graph-stage]')).toHaveCount(3)
-  await expect(graph.getByRole('combobox', {name:'Измеряемая величина'}).getByRole('option', {name:'Скорость', exact:true})).toHaveCount(0)
+  await expect(graph.getByRole('combobox', {name:'Измеряемая величина'}).getByRole('option', {name:'Скорость со знаком', exact:true})).toHaveCount(0)
   const vertex = graph.locator('[data-graph-vertex]').nth(1)
   await vertex.click()
   await expect(graph.getByRole('slider')).toHaveAttribute('aria-valuenow','10')

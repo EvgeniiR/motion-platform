@@ -103,9 +103,10 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     steps.push({ title: initialCaption, moment:{minutes:start.toString(), caption:initialCaption}, body: moment + ' ' + configuration + '.' + excluded });
     const firstRate = label(first.rate.times(scale), problem);
     const secondRate = label(second.rate.times(scale), problem);
+    const sense = tr('Положительное направление — по часовой стрелке. ', 'Take clockwise as positive. ');
     const verb = hands ? tr('поворачивается', 'turns') : tr('смещается', 'moves');
     steps.push({ title: hands ? tr('Скорость относительного поворота', 'Relative angular velocity') : tr('Относительная скорость', 'Relative velocity'),
-      body: tr('{{1}} за {{0}} {{2}} на {{3}}{{4}}. {{5}} за то же время — на {{6}}{{4}}. Разность скоростей равна {{7}} = {{8}}{{9}}.',
+      body: sense + tr('{{1}} за {{0}} {{2}} на {{3}}{{4}}. {{5}} за то же время — на {{6}}{{4}}. Разность скоростей равна {{7}} = {{8}}{{9}}.',
         'In one {{0}}, {{1}} {{2}} {{3}}{{4}} and {{5}} {{2}} {{6}}{{4}}. Their relative velocity is {{7}} = {{8}}{{9}}.',
         (perHour ? tr('час', 'hour') : tr('минуту', 'minute')), actorProseName(second.actor), verb, secondRate, unit, actorProseName(first.actor), firstRate, differenceText(second.rate.times(scale), first.rate.times(scale), problem), magnitude(speed), rateUnit) });
     if (speed.cmp(0) === 0) {
