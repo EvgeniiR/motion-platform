@@ -2,8 +2,8 @@ import { appLocale } from '../i18n/locale';
 import { tr } from '../i18n/messages';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { environmentLabels } from '../app/labels';
-import type { CatalogBankProblem } from '../content/taskbookMetadata';
-import type { Environment, Lesson } from '../domain/model';
+import type { BankSetting, CatalogBankProblem } from '../content/taskbookMetadata';
+import type { Lesson } from '../domain/model';
 import CatalogToolbar from './CatalogToolbar';
 import { normalizedSearchText, searchTerms } from './search';
 
@@ -12,6 +12,12 @@ function filterOptions(problems: readonly CatalogBankProblem[], field: 'family' 
   const keyField = field === 'family' ? 'familyKey' : 'publisherKey';
   const labels = new Map(problems.map(problem => [problem[keyField], problem[field]]));
   return [...labels].sort((left, right) => collator.compare(left[1], right[1]));
+}
+
+function settingLabel(setting: BankSetting): string {
+  if (setting === 'sea') return tr('Море', 'Sea');
+  if (setting === 'sea-air') return tr('Море и воздух', 'Sea and air');
+  return environmentLabels[setting];
 }
 
 function BankCard({ problem, exact, onPreview }: {
@@ -24,7 +30,7 @@ function BankCard({ problem, exact, onPreview }: {
   const body = <>
     <span className="lesson-library__card-title" id={`${id}-title`}>{problem.title}</span>
     <span className="lesson-library__card-detail">
-      {problem.publisher} · {problem.level}<span>{environmentLabels[problem.environment]} · {problem.family}</span>
+      {problem.publisher} · {problem.level}<span>{problem.environment ? settingLabel(problem.environment) + ' · ' : ''}{problem.family}</span>
     </span>
     <span className="lesson-library__bank-action">
       <span id={`${id}-open`}>{tr('Открыть задачу', 'Open problem')}</span> <span aria-hidden="true">{exact ? '→' : '↗'}</span>
@@ -53,18 +59,19 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
 }) {
   const [query, setQuery] = useState('');
   const [family, setFamily] = useState('');
-  const [environment, setEnvironment] = useState<Environment | ''>('');
+  const [environment, setEnvironment] = useState<BankSetting | ''>('');
   const [publisher, setPublisher] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const listing = useRef<HTMLDivElement>(null);
   const index = useMemo(() => problems.map(problem => ({
     problem,
     text: normalizedSearchText([
-      tr('ЕГЭ', 'EGE exam'), problem.title, problem.family, problem.level, problem.publisher, environmentLabels[problem.environment],
+      tr('ЕГЭ', 'EGE exam'), problem.title, problem.family, problem.level, problem.publisher,
+      problem.environment ? settingLabel(problem.environment) : '',
     ].join(' ')),
   })), [problems]);
   const families = useMemo(() => filterOptions(problems, 'family'), [problems]);
-  const environments = useMemo(() => [...new Set(problems.map(problem => problem.environment))], [problems]);
+  const environments = useMemo(() => [...new Set(problems.flatMap(problem => problem.environment ? [problem.environment] : []))], [problems]);
   const publishers = useMemo(() => filterOptions(problems, 'publisher'), [problems]);
   const byId = useMemo(() => new Map(catalog.map(lesson => [lesson.id, lesson])), [catalog]);
   const terms = searchTerms(query);
@@ -112,11 +119,11 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
       </label>
       <label>{tr('Среда', 'Setting')}
         <select value={environment} onChange={event => {
-          setEnvironment(event.target.value as Environment | '');
+          setEnvironment(event.target.value as BankSetting | '');
           filterChanged();
         }}>
           <option value="">{tr('Все среды', 'All settings')}</option>
-          {environments.map(value => <option key={value} value={value}>{environmentLabels[value]}</option>)}
+          {environments.map(value => <option key={value} value={value}>{settingLabel(value)}</option>)}
         </select>
       </label>
       {publishers.length > 1 && <label>{tr('Источник', 'Source')}

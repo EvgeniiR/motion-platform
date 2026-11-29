@@ -30,8 +30,8 @@ describe('the editable models of official methodological examples', () => {
     const id = 'fipi-mr2026-basic-20.3'
     const row = bankProblems.find(problem => problem.id === id)!
     for (const [locale, family, reference] of [
-      ['ru', 'Встречное движение', 'пример 20.3 (2026)'],
-      ['en', 'Driving towards one another', 'example 20.3 (2026)'],
+      ['ru', 'Встречное движение при одновременном старте', 'пример 20.3 (2026)'],
+      ['en', 'Meeting after simultaneous starts', 'example 20.3 (2026)'],
     ] as const) withAppLocale(locale, () => {
       expect(row.title.endsWith(' · ' + reference)).toBe(true)
       expect(row.family).toBe(family)
@@ -39,6 +39,32 @@ describe('the editable models of official methodological examples', () => {
       expect(taskbookMetadataFor(id)).toMatchObject({family, source:{url:row.url}})
       expect(mathTopicsFor(id).map(topic => topic.id)).toEqual(['math:opposite', 'math:inference'])
     })
+  })
+
+  it('uses the source departures for the topic and its filter key', () => {
+    const simultaneousIds = ['reshu-profile-99588', 'reshu-profile-99589', 'fipi-mr2026-basic-20.3']
+    const staggeredIds = ['reshu-profile-99590', 'reshu-profile-99591', 'fipi-mr2026-basic-20.4']
+    const records = (ids: string[]) => ids.map(id => bankProblems.find(problem => problem.id === id)!)
+    const simultaneous = records(simultaneousIds)
+    const staggered = records(staggeredIds)
+    const simultaneousKey = simultaneous[0].familyKey
+    const staggeredKey = staggered[0].familyKey
+    expect(simultaneousKey).not.toBe(staggeredKey)
+    for (const [locale, simultaneousLabel, staggeredLabel] of [
+      ['ru', 'Встречное движение при одновременном старте', 'Встречное движение при разном времени старта'],
+      ['en', 'Meeting after simultaneous starts', 'Meeting after staggered starts'],
+    ] as const) withAppLocale(locale, () => {
+      for (const problem of simultaneous) expect(problem).toMatchObject({familyKey:simultaneousKey, family:simultaneousLabel})
+      for (const problem of staggered) expect(problem).toMatchObject({familyKey:staggeredKey, family:staggeredLabel})
+    })
+  })
+
+  it('uses native settings for the sea, combined travel and abstract motion', () => {
+    const setting = (id: string) => bankProblems.find(problem => problem.id === id)!.environment
+    expect(setting('reshu-profile-99610')).toBe('sea')
+    expect(setting('fipi-mr2026-basic-20.1')).toBe('sea-air')
+    expect(setting('reshu-profile-99604')).toBe('sea-air')
+    expect(setting('reshu-basic-506731')).toBeUndefined()
   })
 
   it('only offers an exact model for a source that has an editable classroom lesson', () => {

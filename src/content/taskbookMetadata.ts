@@ -8,7 +8,7 @@ import { classroomCopyEnglish, classroomCopyRussian } from './taskbook/classroom
 import { additionalEnglish } from './taskbook/classroom.en'
 import { problemById } from './taskbook/rows'
 import familyRecords from './taskbook/families.json'
-import { bankFamilyRussian, bankProblems as publisherProblems } from './taskbook/bank'
+import { bankProblems as publisherProblems } from './taskbook/bank'
 import { fipiExamples } from './taskbook/fipi'
 
 import { additionalCaseById, additionalCases } from './taskbook/additionalCases'
@@ -34,7 +34,7 @@ export const bankProblems: readonly CatalogBankProblem[] = publisherProblems.map
   familyKey:row.family,
   publisherKey:row.publisher,
   get title() { return tr(row.title, bankEnglish[row.id].title) },
-  get family() { return tr(bankFamilyRussian[row.family] ?? row.family, bankEnglish[row.id].family) },
+  get family() { return tr(row.family, bankEnglish[row.id].family) },
   get publisher() { return tr(row.publisher, row.official ? 'FIPI' : 'Reshu EGE') },
   get level() { return difficultyLabel(row.level) },
   ...(sourceExamples.has(row.id) && {exactLessonId:row.id}),
@@ -69,13 +69,15 @@ export function taskbookMetadataFor(lessonId: string) {
   } as const
 }
 
+export type BankSetting = Environment | 'sea' | 'sea-air'
+
 export interface BankProblem {
   id: string
   title: string
   url: string
   level: string
   family: string
-  environment: Environment
+  environment?: BankSetting
   publisher: string
   official: boolean
   relatedLessonId?: string

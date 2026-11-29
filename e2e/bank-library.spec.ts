@@ -43,7 +43,7 @@ test('bank filters identify outside sources and keep their search when browsing 
   const { library, bankTab, bank, listing, search } = await openBank(page, 'ru');
   await expect(listing.getByRole('listitem')).toHaveCount(bankProblems.length);
   await bank.getByRole('combobox', { name: 'Источник' }).selectOption(sourceOnly.publisher);
-  await bank.getByRole('combobox', { name: 'Среда' }).selectOption(sourceOnly.environment);
+  await bank.getByRole('combobox', { name: 'Среда' }).selectOption(sourceOnly.environment!);
   await search.fill(sourceOnly.title);
   await expect(bank.getByRole('status')).toHaveText('1 задача');
   const source = listing.getByRole('link');
@@ -68,6 +68,27 @@ test('bank filters identify outside sources and keep their search when browsing 
 });
 
 for (const lang of ['ru', 'en'] as const) {
+  test(`bank topics distinguish simultaneous and staggered departures in ${lang}`, async ({ page }) => {
+    const { bank, listing } = await openBank(page, lang);
+    const topic = bank.getByRole('combobox', { name: lang === 'ru' ? 'Тема' : 'Topic' });
+    await topic.selectOption({ label: lang === 'ru' ? 'Встречное движение при одновременном старте' : 'Meeting after simultaneous starts' });
+    await expect(listing.getByRole('link', { name: /99588/u })).toBeVisible();
+    await expect(listing.getByRole('button', { name: /20\.3/u })).toBeVisible();
+    await expect(listing.getByRole('link', { name: /99591/u })).toHaveCount(0);
+
+    await topic.selectOption({ label: lang === 'ru' ? 'Встречное движение при разном времени старта' : 'Meeting after staggered starts' });
+    await expect(listing.getByRole('link', { name: /99591/u })).toBeVisible();
+    await expect(listing.getByRole('link', { name: /99588/u })).toHaveCount(0);
+    await expect(listing.getByRole('button', { name: /20\.3/u })).toHaveCount(0);
+
+    await topic.selectOption('');
+    const setting = bank.getByRole('combobox', { name: lang === 'ru' ? 'Среда' : 'Setting' });
+    const seaAir = lang === 'ru' ? 'Море и воздух' : 'Sea and air';
+    await setting.selectOption({ label: seaAir });
+    await expect(listing.getByRole('listitem')).toHaveCount(2);
+    await expect(listing.getByRole('button', { name: /20\.1/u })).toContainText(seaAir);
+  });
+
   for (const width of [390, 1280]) {
     test(`${lang} bank cards open the exact task with one action at ${width}px`, async ({ page, context }) => {
       const words = copy[lang];
