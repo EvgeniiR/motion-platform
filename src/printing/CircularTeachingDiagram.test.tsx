@@ -88,6 +88,8 @@ describe('printed diagrams for rings and clocks', () => {
   it('offers D position hypotheses without revealing station order or circumference', () => {
     const markup = figure('exercise-petrol-stations','en',{AB:'25',AC:'20',CD:'12.5',DA:'17.5'},true)
     expect(markup).toContain('Could D lie on the highlighted shorter arc AC or on the other arc?')
+    expect(markup).toContain('Find the lap length and use AB to place B. Which of the two arcs BC is shorter?')
+    expect(figure('exercise-petrol-stations','ru')).toContain('наметьте B по расстоянию AB')
     expect(markup.match(/data-point="D\?" data-candidate="true"/gu)).toHaveLength(2)
     for (const pair of ['AB','AC','CD','DA']) expect(markup).toContain('<dt>' + pair + '</dt>')
     expect(markup).toContain('25/2 km')

@@ -149,6 +149,8 @@ function FuelDistances(props: TeachingDiagramProps) {
     </div>
     <p className="ctd-fuel-question">{tr('Где может быть D — на выделенной кратчайшей дуге AC или на другой? Проверьте по CD и DA.',
       'Could D lie on the highlighted shorter arc AC or on the other arc? Check using CD and DA.')}</p>
+    <p className="ctd-fuel-question">{tr('Определите длину кольца и наметьте B по расстоянию AB. Какая из двух дуг BC короче?',
+      'Find the lap length and use AB to place B. Which of the two arcs BC is shorter?')}</p>
   </Figure>
 }
 
