@@ -214,6 +214,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
           aria-current={s === section ? 'page' : undefined}
           onClick={() => { returnTo.current = undefined; navigate({section:s}) }}><Icon name={sectionIcons[sections.indexOf(s)]}/>{navLabel(s)}</button>)}</div>
       </nav>}
+      <div className="aw-editor-region">
       <div className="aw-body" key={section} ref={body} hidden={previewOpen}>
           {returnTo.current && <button type="button" className="aw-link" onClick={() => {
             const destination = returnTo.current!
@@ -300,7 +301,10 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
               {uses.length > 0 && <div className="aw-uses"><strong>Где используется</strong>
                 {uses.map(use => <button key={use.path} type="button" className="aw-link" onClick={() => navigate(use)}>{use.label}</button>)}
               </div>}
-              {focusedQuantity && <button type="button" className="aw-link" onClick={() => setFocusedQuantity(false)}>Все настройки величины</button>}
+              {focusedQuantity && <button type="button" className="aw-link" onClick={() => {
+                setFocusedQuantity(false)
+                navigate({section:'Величины', parameter:p.id, path:p.id + '.value'})
+              }}>Все настройки величины</button>}
               {!focusedQuantity && <><details className="aw-details"><summary>Название величины</summary>
                 <TextField path={p.id+'.label'} label="Название величины" value={p.label} set={v => update(n => { n.parameters[i].label=v })}/>
               </details>
@@ -329,9 +333,10 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
         {freshPlan && <section className="aw-side-question"><h3>Вопрос задачи</h3>{questionFields}</section>}
         {preview}
       </aside>}
+      </div>
       <div className="aw-footer">{(error || unitNotice) && <div role="alert" className={error && errorPath ? 'wb-error aw-submit-error' : 'wb-error'}>{error || unitNotice}</div>}
       <div className="wb-dialog-actions">
-        {!pickingSubject && <button type="button" className="wb-text aw-preview-toggle" aria-expanded={previewOpen}
+        {!pickingSubject && !focusedQuantity && <button type="button" className="wb-text aw-preview-toggle" aria-expanded={previewOpen}
           onClick={() => setPreviewOpen(!previewOpen)}>{previewOpen ? 'К полям' : 'Условие'}</button>}
         <button type="button" className="wb-secondary" onClick={onClose}>Отмена</button>{!pickingSubject && <button className="wb-primary" type="submit">Применить</button>}</div></div>
     </form></FieldIssueContext.Provider></QuantityContext.Provider>

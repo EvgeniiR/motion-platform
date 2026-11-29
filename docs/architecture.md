@@ -36,8 +36,9 @@ their fields, including literals independent of named parameters. A named quanti
 directly at its source and lists the fields that consume it. Stage triggers group the condition
 and its operands. The preparation preview reports a contradiction found by the solver's
 reduction of authored equalities. On compact screens the condition and fields share a switch
-within the editor. If the draft has an invalid value, the preview and Apply can locate
-the affected field and show the error at that control.
+within the full editor. A focused quantity keeps its field and the live condition in
+one view, stacked on compact screens. If the draft has an invalid value, the preview
+and Apply can locate the affected field and show the error at that control.
 Scene settings keep one lesson draft across sections. Editing a linked field writes the named
 parameter in its original unit. The field pairs the editable amount with its unit. Its source
 control opens the named quantity's definition, shows other uses and offers changes to the
