@@ -28,6 +28,9 @@ describe('editable work relations', () => {
   it('uses each contribution and the separate solo scene', () => {
     const lesson = equal.build()
     expect(solve(lesson).answer).toBe('10 ч от начала')
+    lesson.question = {kind:'stockTarget',target:{param:'batch'},answerUnit:'min'}
+    expect(solve(lesson).steps.at(-1)?.body).toContain('10 ч = 600 мин')
+    lesson.question.answerUnit = 'h'
     set(lesson,'annaRate','9')
     set(lesson,'joint','9')
     expect(solve(lesson).answer).toBe('15 ч от начала')

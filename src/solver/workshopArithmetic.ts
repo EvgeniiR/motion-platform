@@ -30,7 +30,7 @@ function equality(relations:Relation[], left:Pattern, right:Pattern, bound:Bindi
 }
 
 function stagedOrder(problem:Problem, bound:Bindings, timings:Pattern[], rates:Pattern[]) {
-  return problem.scene.actors.some(actor => {
+  return problem.scene.actors.find(actor => {
     if (actor.stages.length !== rates.length || actor.initial !== '0') return false
     const found = new Map(bound)
     found.set('zero','0')
@@ -74,7 +74,7 @@ function teamTransfer(problem:Problem, answer:string): Step[] | undefined {
         format(first),format(moved),format(firstAfter),format(second),format(secondAfter),format(rateGap))},
     {title:tr('Время от начала работы', 'Time from the start'),
       body:tr('Одинаковые заказы закончены одновременно, поэтому к концу отставание исчезло. После перехода прошло {{0}} = {{1}} ч. Всего {{2}} + {{1}} = {{3}} ч.',
-        'The teams finish equal orders together, so the lead is zero at the end. After the transfer they work for {{0}} = {{1}} h. The total time is {{2}} + {{1}} = {{3}} h.',divisionText(startGap,rateGap),format(after),format(before),format(total)),
+        'The teams finish equal orders together, so the lead is zero at the end. After the transfer they work for {{0}} = {{1}} h. The total time is {{2}} + {{1}} = {{3}} h.',divisionText(startGap,rateGap),format(after),format(before),format(total)) + (hours.cmp(1) === 0 ? '' : ' ' + format(total) + ' ' + unitName('h') + ' = ' + format(q(answer)) + ' ' + unitName(parameter.unit) + '.'),
       moment:{minutes:total.mul(60).toString(),caption:tr('Оба заказа выполнены', 'Both orders are complete')}}
   ]
 }
@@ -92,9 +92,10 @@ function swappedWork(problem:Problem, answer:string): Step[] | undefined {
   if (!equalShares) return
   const earlier:Pattern = ['mul','later','timeRatio']
   const timings:Pattern[] = ['zero',earlier,['add',earlier,'later']]
-  if (scene.actors.length !== 2 || !stagedOrder(problem,equalShares,timings,
-    [['div',['div','asked','total'],earlier],['div',['div','other','total'],'later'],'zero']) ||
-    !stagedOrder(problem,equalShares,timings,[['div','half',earlier],['div','half','later'],'zero'])) return
+  const items = stagedOrder(problem,equalShares,timings,
+    [['div',['div','asked','total'],earlier],['div',['div','other','total'],'later'],'zero'])
+  const halves = stagedOrder(problem,equalShares,timings,[['div','half',earlier],['div','half','later'],'zero'])
+  if (scene.actors.length !== 2 || !items || !halves || items === halves) return
   const read = reader(problem)
   if (read(equalShares.get('half')!,'1').exact().cmp('1/2') !== 0) return
   const k = read(equalShares.get('k')!,'1').exact()
@@ -104,11 +105,11 @@ function swappedWork(problem:Problem, answer:string): Step[] | undefined {
   if (other.mul(factor).cmp(answer) !== 0) return
   return [
     {title:tr('Сравним время до и после обмена', 'Compare the time before and after the swap'),
-      body:tr('Каждый выполнил половину второго задания. На одинаковый объём время обратно пропорционально производительности. Поэтому отношение времени до обмена ко времени после него равно {{0}}.',
-        'Each person completed half of the second task. For equal amounts of work, time is inversely proportional to the work rate. The ratio of the time before the swap to the time after it is therefore {{0}}.', format(k))},
+      body:tr('В задании «{{1}}» у каждого ровно половина работы. На одинаковый объём время обратно пропорционально производительности. Поэтому отношение времени до обмена ко времени после него равно {{0}}.',
+        'For “{{1}}”, each person completed exactly half the work. For equal amounts of work, time is inversely proportional to the work rate. The ratio of the time before the swap to the time after it is therefore {{0}}.', format(k),halves.name)},
     {title:tr('Сравним число готовых изделий', 'Compare the numbers of items completed'),
-      body:tr('На первом задании отношение производительностей равно {{0}}, и отношение времени работы тоже {{0}}. Число готовых изделий пропорционально произведению этих величин. Значит, количества относятся как {{0}} × {{0}} = {{1}} к 1.',
-        'On the first task the ratio of the work rates is {{0}} and the ratio of the working times is also {{0}}. Output is rate times time, so the numbers of items are in the ratio {{0}} × {{0}} = {{1}} to 1.',format(k),format(factor))},
+      body:tr('В задании «{{2}}» отношение производительностей равно {{0}}, и отношение времени работы тоже {{0}}. Число готовых изделий пропорционально произведению этих величин. Значит, количества относятся как {{0}} × {{0}} = {{1}} к 1.',
+        'For “{{2}}”, the ratio of the work rates is {{0}} and the ratio of the working times is also {{0}}. Output is rate times time, so the numbers of items are in the ratio {{0}} × {{0}} = {{1}} to 1.',format(k),format(factor),items.name)},
     {title:parameter.label,body:tr('Всего {{0}} + 1 = {{1}} частей. На одну часть приходится {{2}} = {{3}} {{4}} Искомое количество составляет {{3}} × {{0}} = {{5}} {{6}}',
       'There are {{0}} + 1 = {{1}} parts in all. Each part contains {{2}} = {{3}} {{4}} The requested share is {{3}} × {{0}} = {{5}} {{6}}',
       format(factor),format(parts),divisionText(total,parts),format(other),unitName(parameter.unit,other).replace(/\.?$/,'.'),format(q(answer)),unitName(parameter.unit,q(answer)).replace(/\.?$/,'.'))}
@@ -133,17 +134,20 @@ function equalContributions(problem:Problem, result:Solution): Step[] | undefine
   const rate = batch.div(together), solo = rate.mul(b).div(a.add(b)), elapsed = target.div(solo)
   if (elapsed.mul(timeUnit === 'h' ? 60 : 1).cmp(result.answerKey) !== 0) return
   const period = unitName(timeUnit), rateUnit = unitName(scene.unit+'/'+timeUnit,solo)
+  const answerUnit = question.answerUnit ?? 'min'
+  const requested = answerUnit === 'h' ? q(result.answerKey).div(60) : q(result.answerKey)
+  const conversion = timeUnit === answerUnit ? '' : ' ' + format(elapsed) + ' ' + period + ' = ' + format(requested) + ' ' + unitName(answerUnit) + '.'
   return [
     {title:tr('Как делится общая выработка', 'How to split the combined rate'),
-      body:tr('Участник, о котором спрашивают, за {{0}} {{2}} делает столько же, сколько напарник за {{1}} {{2}}. При равных объёмах производительности обратно пропорциональны времени. Поэтому их выработки относятся как {{1}} к {{0}}.',
-        'The person working alone in the question does as much in {{0}} {{2}} as the partner does in {{1}} {{2}}. For equal amounts of work the rates are inversely proportional to the times, so their rates are in the ratio {{1}} to {{0}}.',format(a),format(b),period)},
+      body:tr('В опыте «{{3}}» за {{0}} {{2}} выполняют столько же работы, сколько второй участник за {{1}} {{2}}. При равных объёмах производительности обратно пропорциональны времени. Поэтому их выработки относятся как {{1}} к {{0}}.',
+        'The person working alone in the question does as much in {{0}} {{2}} as the partner does in {{1}} {{2}}. For equal amounts of work the rates are inversely proportional to the times, so their rates are in the ratio {{1}} to {{0}}.',format(a),format(b),period,actor.name)},
     {title:tr('Производительность при самостоятельной работе', 'Work rate when working alone'),
-      body:tr('Вместе они выполняют {{0}} = {{1}} {{2}}. На долю первого приходится {{3}} из {{3}} + {{4}} частей. Его производительность равна {{1}} × {{3}} ÷ ({{3}} + {{4}}) = {{5}} {{2}}.',
+      body:tr('Вместе они выполняют {{0}} = {{1}} {{2}}. Доля участника из вопроса равна {{3}} частям из {{3}} + {{4}}. На него приходится {{1}} × {{3}} ÷ ({{3}} + {{4}}) = {{5}} {{2}}.',
         'Their combined rate is {{0}} = {{1}} {{2}}. The person asked about contributes {{3}} of the {{3}} + {{4}} parts. Their rate is {{1}} × {{3}} ÷ ({{3}} + {{4}}) = {{5}} {{2}}.',
         divisionText(batch,together),format(rate),rateUnit,format(b),format(a),format(solo))},
     {title:tr('Время на заказ', 'Time for the order'),
       body:tr('Делим объём заказа на найденную производительность. {{0}} = {{1}} {{2}}.',
-        'Divide the size of the order by this work rate. {{0}} = {{1}} {{2}}.',divisionText(target,solo),format(elapsed),period),
+        'Divide the size of the order by this work rate. {{0}} = {{1}} {{2}}.',divisionText(target,solo),format(elapsed),period) + conversion,
       moment:{minutes:result.answerKey,caption:tr('Заказ выполнен', 'Order complete')}}
   ]
 }

@@ -1,5 +1,5 @@
 import { q } from '../domain/rational'
-import { displayUnit } from '../domain/units'
+import { displayQuantityUnit, displayUnit } from '../domain/units'
 import { tr } from '../i18n/messages'
 import type { PiecewiseEvidence, ProofMoment, ProofRow } from '../solver/evidence'
 import type { Step } from '../solver/solve'
@@ -43,7 +43,7 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
         tr('Показать на шкале {{0}} · {{1}}', 'Show on the timeline · {{0}} · {{1}}', reading, caption)}
       onClick={() => onReplayProof ? onReplayProof({minutes:row.minutes,caption}) : onSeek?.(row.minutes)}>{text}</button>
   }
-  const targetText = exact(q(target)) + ' ' + unit
+  const targetText = exact(q(target)) + ' ' + displayQuantityUnit(unit,q(target))
   const answerTime = elapsed(last.minutes) + ' ' + timeUnit
   const description = tr('Уровень {{0}} впервые достигнут через {{1}}.', 'The amount first reaches {{0}} at {{1}}.', targetText, answerTime)
   // Include rate derivations when they precede the final division, including inferred and pair rates.
@@ -66,8 +66,8 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
       {method === 'table' ? <p>{tr('Сравниваем количество в каждой строке с целью {{0}}. В последнем столбце записываем, сколько нужно добавить или убрать.', 'Compare each amount with the target of {{0}}. The last column shows how much still has to be added or removed.', targetText)}</p> :
         <p>{tr('Наносим начальное количество и точки, в которых меняется темп. Между этими точками темп постоянен, поэтому график состоит из отрезков. Находим первое пересечение с горизонталью {{0}} и читаем время по нижней оси.', 'Plot the initial amount and the points where the rate changes. The rate is constant between those points, so join them with straight segments. Find the first crossing of the target line at {{0}} and read the time on the horizontal axis.',targetText)}</p>}
       <p>{tr('К началу последнего этапа нужно {{0}} ещё {{1}} {{2}}. При темпе {{3}} {{2}}/{{4}} это займёт {{5}} = {{6}} {{4}}.',
-        'At the start of the final stage, {{1}} {{2}} still has to be {{0}}. At {{3}} {{2}}/{{4}}, this takes {{5}} = {{6}} {{4}}.',
-        q(target).cmp(line.intercept) >= 0 ? tr('добавить','added') : tr('убрать','removed'),exact(gap),unit,exact(rate),timeUnit,divisionText(gap,rate),exact(wait))}
+        'At the start of the final stage, {{1}} {{2}} must still be {{0}}. At {{3}} {{2}}/{{4}}, this takes {{5}} = {{6}} {{4}}.',
+        q(target).cmp(line.intercept) >= 0 ? tr('добавить','added') : tr('убрать','removed'),exact(gap),displayQuantityUnit(unit,gap),exact(rate),timeUnit,divisionText(gap,rate),exact(wait))}
         {start.cmp(0) > 0 && ' ' + tr('От начала прошло {{0}} + {{1}} = {{2}}.', 'The elapsed time from the start is {{0}} + {{1}} = {{2}}.',exact(start),exact(wait),answerTime)}</p>
       {setup.length > 0 && <details><summary>{tr('Откуда взяты значения на этапах', 'How to calculate the values for each stage')}</summary>
         <ol>{setup.map((s,i) => <li key={i}><strong>{s.title}</strong><p>{s.body}</p></li>)}</ol></details>}
