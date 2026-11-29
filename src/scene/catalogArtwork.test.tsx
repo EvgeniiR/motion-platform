@@ -14,6 +14,8 @@ import { createTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
 import { variantBasis } from '../variants/model'
 import { resolveScene } from '../solver/sceneInference'
 import { actorArtworkAt } from './actorArtworkAt'
+import { LinearPlate } from './LinearPlate'
+import { statedReadings } from './statedReadings'
 
 function lesson(id: string) {
   return catalog.find(item => item.id === id)!
@@ -27,6 +29,35 @@ describe('catalogue artwork', () => {
     const turn = simulation.events.find(event => event.stageId === actor.stages[1].id)!.time
     expect(actorArtworkAt(actor, simulation.events, turn.sub('1/60'))).toBe('yacht')
     expect(actorArtworkAt(actor, simulation.events, turn)).toBe('airplane')
+    const art = renderToStaticMarkup(<LinearPlate lesson={source} simulation={simulation} frame={simulation.stateAt(turn)}
+      width={720} unit="km" schematic={false}/>)
+    expect(art).toContain('data-figure="airplane"')
+    expect(art).not.toContain('data-water-motion=')
+    expect(art).not.toContain('data-shore-direction=')
+    const schematic = renderToStaticMarkup(<LinearPlate lesson={source} simulation={simulation} frame={simulation.stateAt(turn)}
+      width={720} unit="km" schematic/>)
+    expect(schematic).not.toContain('data-water-motion=')
+    expect(schematic).not.toContain('data-shore-direction=')
+  })
+
+  it.each(['exercise-motorcycle-stop','exercise-meeting-appointment'])('marks just the stated en-route stop in %s', id => {
+    const source = lesson(id)
+    const actor = source.scene.actors[1]
+    const route = {...source, scene:{...source.scene, actors:[actor]}}
+    const simulation = compileScene(route)
+    const [,start,resume] = simulation.events.map(event => event.time)
+    const givens = statedReadings(route,simulation)
+    for (const schematic of [false,true]) {
+      const draw = (time:Parameters<typeof simulation.stateAt>[0]) => renderToStaticMarkup(<LinearPlate
+        lesson={route} simulation={simulation} frame={simulation.stateAt(time)} givens={givens}
+        width={360} unit="km" schematic={schematic}/>)
+      for (const time of [0,start.sub('1/60'),resume,simulation.duration]) {
+        expect(draw(time)).not.toContain('data-route-stop=')
+      }
+      for (const time of [start,resume.sub('1/60')]) {
+        expect(withAppLocale('en', () => draw(time))).toContain('>Stopped</text>')
+      }
+    }
   })
 
   it('keeps the motor circuit in the ordinarily opened relative motorcycle scene', () => {
