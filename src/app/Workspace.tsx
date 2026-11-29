@@ -32,7 +32,7 @@ import type { NotebookReading } from '../notebook/NotebookPresentation'
 import { ClassroomProof } from './ClassroomProof'
 import { ReadingChoice } from './ReadingChoice'
 import { SceneBasis } from './SceneBasis'
-import { statedRouteCoordinates } from '../scene/calculatedReadings'
+import { statedReadingReferences } from '../scene/calculatedReadings'
 import { statedStageEvents } from '../scene/statedEvents'
 import { relativeSource } from '../scene/relativeReadings'
 import { offersReadingChoice, statedReadings, type StatedReadings } from '../scene/statedReadings'
@@ -207,9 +207,9 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     if (!selectedCase) return undefined
     return viewSource === lesson ? selectedCase.projection : resolveScene(viewSource, run, {bindings:selectedCase.evidence.bindings})
   }, [selectedCase, viewSource, lesson, run])
-  const statedCoordinates = useMemo(() => statedRouteCoordinates(statement), [statement])
+  const statedReferences = useMemo(() => statedReadingReferences(statement), [statement])
   const ordinaryProof = useMemo(() => resolveScene(viewSource, run, {comparisonWindow}), [viewSource, run, comparisonWindow])
-  const openingProof = useMemo(() => extendCalculatedWindow(viewSource, ordinaryProof, statedCoordinates), [viewSource, ordinaryProof, statedCoordinates])
+  const openingProof = useMemo(() => extendCalculatedWindow(viewSource, ordinaryProof, statedReferences), [viewSource, ordinaryProof, statedReferences])
   const proof = caseProof ?? (measured || reviewing ? ordinaryProof : openingProof)
   const extended = !run && playback.viewSource.scene.duration !== lesson.scene.duration
   const trial = !selectedCase && !run && illustration === lesson
@@ -227,11 +227,11 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const inferred = proofOpen && !selectedCase && !trial && (proof.kind === 'absolute' || proof.kind === 'relative')
     ? proof.inferred : undefined
   const relativeData = useMemo(() => referenceActorId ? relativeSource(lesson,referenceActorId) : undefined, [lesson,referenceActorId])
-  const canChooseReadings = !selectedCase && !trial && (!!totalThrough || offersReadingChoice(lesson, ordinaryProof, relativeData, statedCoordinates))
+  const canChooseReadings = !selectedCase && !trial && (!!totalThrough || offersReadingChoice(lesson, ordinaryProof, relativeData, statedReferences))
   const hasUnresolvedEvents = !shown && basis !== 'inconsistent' && !!lesson.eventFacts?.length
   const stated = useMemo(() => canChooseReadings || hasUnresolvedEvents
-    ? statedReadings(visibleLesson, simulation, run, shown, relativeData, statedCoordinates) : undefined,
-    [canChooseReadings, hasUnresolvedEvents, visibleLesson, simulation, run, shown, relativeData, statedCoordinates])
+    ? statedReadings(visibleLesson, simulation, run, shown, relativeData, statedReferences) : undefined,
+    [canChooseReadings, hasUnresolvedEvents, visibleLesson, simulation, run, shown, relativeData, statedReferences])
   const givens = measured && !hasUnresolvedEvents ? undefined : stated
   const readingSwitch = canChooseReadings && <ReadingChoice measured={measured}
     change={value => setReadingChoice({lesson, proofOpen, measured:value})}/>

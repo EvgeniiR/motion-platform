@@ -5,10 +5,10 @@ import { q } from '../domain/rational'
 import { compileScene, type Simulation } from '../domain/simulation'
 import { workTotalAt } from '../solver/workTotal'
 import { resolveScene, type SceneResolution } from '../solver/sceneInference'
-import { calculatedPlaybackEnd } from '../scene/calculatedReadings'
+import { calculatedPlaybackEnd, type StatedReadingReferences } from '../scene/calculatedReadings'
 
-export function extendCalculatedWindow(lesson: Lesson, proof: SceneResolution, statedCoordinates?: ReadonlySet<string>) {
-  if (proof.kind !== 'absolute' || !calculatedPlaybackEnd(lesson, proof.simulation, proof.inferred, statedCoordinates)) return proof
+export function extendCalculatedWindow(lesson: Lesson, proof: SceneResolution, references?: StatedReadingReferences) {
+  if (proof.kind !== 'absolute' || !calculatedPlaybackEnd(lesson, proof.simulation, proof.inferred, references)) return proof
   const end = proof.simulation.duration
   const step = end.cmp(60) <= 0 ? 10n : end.cmp(180) <= 0 ? 30n : 60n
   const duration = ((end.div(String(step)).floor() + 1n) * step).toString()

@@ -11,21 +11,21 @@ import { statedQuantity, statedStageEvents } from './statedEvents'
 import { isMeasuredTrain } from '../domain/train'
 import type { RelativeSource } from './relativeReadings'
 import type { SceneResolution } from '../solver/sceneInference'
-import { calculatedPlaybackEnd, calculatedRouteMarks } from './calculatedReadings'
+import { calculatedPlaybackEnd, calculatedRouteMarks, calculatedRouteRates, type StatedReadingReferences } from './calculatedReadings'
 
-export function offersReadingChoice(lesson: Lesson, proof: SceneResolution, relative?:RelativeSource, statedCoordinates?:ReadonlySet<string>) {
+export function offersReadingChoice(lesson: Lesson, proof: SceneResolution, relative?:RelativeSource, references?:StatedReadingReferences) {
   if (proof.kind === 'relative') return !!relative?.needsDisclosure || Object.keys(proof.inferred).length > 0
   return proof.kind === 'absolute' && (
     Object.keys(proof.inferred).length > 0 || !!lesson.workComparison ||
     lesson.scene.actors.some(actor => actor.stages.some(stage => stage.graph)) ||
-    calculatedRouteMarks(lesson, statedCoordinates).size > 0 ||
-    calculatedPlaybackEnd(lesson, proof.simulation, proof.inferred, statedCoordinates)
+    calculatedRouteRates(lesson, references).size > 0 || calculatedRouteMarks(lesson, references).size > 0 ||
+    calculatedPlaybackEnd(lesson, proof.simulation, proof.inferred, references)
   )
 }
 
 // Keep authored expressions and observations separate from the numeric display lesson.
 // Simulation events select the active command; their computed times and values are not givens.
-export function statedReadings(lesson: Lesson, simulation: Simulation, run: WorkRun | undefined = lesson.workComparison?.questionRun, hasTrajectory = true, relative?:RelativeSource, statedCoordinates?:ReadonlySet<string>) {
+export function statedReadings(lesson: Lesson, simulation: Simulation, run: WorkRun | undefined = lesson.workComparison?.questionRun, hasTrajectory = true, relative?:RelativeSource, references?:StatedReadingReferences) {
   const {scene} = lesson
   const units = sceneUnits(scene)
   const quantity = (value: Scalar, unit: string) => resolveStatementQuantity(lesson, value, unit).text
@@ -72,7 +72,8 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
   const events = statedStageEvents(lesson,simulation,hasTrajectory && !relative)
   const byStage = new Map(events.map(event => [event.stageId,event]))
   const eventLabels = new Map<string,string>()
-  const calculatedMarks = calculatedRouteMarks(lesson, statedCoordinates)
+  const calculatedMarks = calculatedRouteMarks(lesson, references)
+  const calculatedRates = calculatedRouteRates(lesson, references)
   const marks = scene.landmarks.flatMap(mark => {
     if (calculatedMarks.has(mark.id)) return []
     const value = statedQuantity(lesson,mark.at,units.quantity)
@@ -125,7 +126,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     const commands = actor.stages.map(stage => ({
       stage,
       start: simulation.events.find(event => event.stageId === stage.id)?.time,
-      rate: stage.graph ? undefined : quantity(stage.rate, units.rate),
+      rate: stage.graph || calculatedRates.has(stage.id) ? undefined : quantity(stage.rate, units.rate),
     })).reverse()
     return {
       id: actor.id,

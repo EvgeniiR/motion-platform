@@ -1,16 +1,44 @@
 import type { LinkedStatement } from '../content/statementNodes'
-import { isLinearRoute, parameterIds, sameScalar, type Lesson } from '../domain/model'
+import { isLinearRoute, parameterIds, sameScalar, type Lesson, type Parameter } from '../domain/model'
 import { q } from '../domain/rational'
 import type { Simulation } from '../domain/simulation'
-import { unitConversion } from '../domain/units'
+import { sceneUnits, unitConversion } from '../domain/units'
 import { statedQuantity, statedStageEvents } from './statedEvents'
 
-export function statedRouteCoordinates(statement?: LinkedStatement) {
-  return new Set(statement?.nodes.flatMap(node => node.kind === 'reference' &&
-    node.reference.kind === 'landmark' && node.reference.field === 'coordinate' ? [node.reference.markId] : []))
+export function statedReadingReferences(statement?: LinkedStatement) {
+  const coordinates = new Set<string>()
+  const rates = new Set<string>()
+  for (const node of statement?.nodes ?? []) {
+    if (node.kind !== 'reference') continue
+    const ref = node.reference
+    if (ref.kind === 'landmark' && ref.field === 'coordinate') coordinates.add(ref.markId)
+    if (ref.kind === 'stage' && ref.field === 'rate') rates.add(ref.stageId)
+  }
+  return {coordinates, rates}
 }
 
-export function calculatedRouteMarks({scene, parameters, question, eventFacts}: Lesson, statedCoordinates?: ReadonlySet<string>) {
+export type StatedReadingReferences = ReturnType<typeof statedReadingReferences>
+
+function dependsOnOtherUnits(sources: Parameter[], unit: string) {
+  return sources.some(p => p.unit && !unitConversion(p.unit, unit) && !unitConversion(p.unit, '1'))
+}
+
+export function calculatedRouteRates(lesson: Lesson, references?: StatedReadingReferences) {
+  const {scene, parameters} = lesson
+  const calculated = new Set<string>()
+  if (!isLinearRoute(scene.environment)) return calculated
+  const {rate} = sceneUnits(scene)
+  for (const actor of scene.actors) for (const stage of actor.stages) {
+    if (stage.graph || references?.rates.has(stage.id)) continue
+    const sources = parameterIds(stage.rate).map(id => parameters.find(parameter => parameter.id === id)!)
+    // Signing a single given speed describes its direction. Combining separate
+    // givens, such as a path and its duration, computes a new reading.
+    if (sources.every(p => p.given) && (sources.length > 1 || dependsOnOtherUnits(sources, rate))) calculated.add(stage.id)
+  }
+  return calculated
+}
+
+export function calculatedRouteMarks({scene, parameters, question, eventFacts}: Lesson, references?: StatedReadingReferences) {
   const calculated = new Set<string>()
   if (!isLinearRoute(scene.environment)) return calculated
   const observedStages = new Set(eventFacts?.flatMap(fact => fact.kind === 'elapsed' ? [fact.toStageId] : []))
@@ -22,17 +50,16 @@ export function calculatedRouteMarks({scene, parameters, question, eventFacts}: 
       (eventMarks.has(mark.id) || typeof mark.at === 'object' && 'param' in mark.at)
     // Ordered lengths and their unit conversions describe the route. A
     // position computed from a rate and duration describes the trajectory.
-    const fromMotion = sources.every(p => p.given) &&
-      sources.some(p => p.unit && !unitConversion(p.unit, scene.unit) && !unitConversion(p.unit, '1'))
+    const fromMotion = sources.every(p => p.given) && dependsOnOtherUnits(sources, scene.unit)
     const complementaryPath = eventMarks.has(mark.id) && typeof mark.at === 'object' && 'op' in mark.at &&
       mark.at.op === 'sub' && sameScalar(mark.at.left, scene.extent)
-    const stated = mark.role || mark.appearance || statedCoordinates?.has(mark.id)
+    const stated = mark.role || mark.appearance || references?.coordinates.has(mark.id)
     if (answeredCoordinate || !stated && (fromMotion || complementaryPath)) calculated.add(mark.id)
   }
   return calculated
 }
 
-export function calculatedPlaybackEnd(lesson: Lesson, simulation: Simulation, inferred: Readonly<Record<string, string>>, statedCoordinates?: ReadonlySet<string>) {
+export function calculatedPlaybackEnd(lesson: Lesson, simulation: Simulation, inferred: Readonly<Record<string, string>>, references?: StatedReadingReferences) {
   if (lesson.workComparison) return false
   const end = simulation.duration
   // An independently supplied reading or clock anchor makes this a legitimate scale.
@@ -47,7 +74,7 @@ export function calculatedPlaybackEnd(lesson: Lesson, simulation: Simulation, in
     if (answer && toMinutes && q(answer).mul(toMinutes).cmp(end) === 0) return true
   }
 
-  const marks = calculatedRouteMarks(lesson, statedCoordinates)
+  const marks = calculatedRouteMarks(lesson, references)
   if (marks.size > 0) {
     const terminalStages = new Set(simulation.events.filter(event => event.time.cmp(end) === 0).map(event => event.stageId))
     if (scene.actors.some(actor => actor.stages.some(stage =>
