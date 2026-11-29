@@ -13,3 +13,5 @@
 .special-right-key { border-top:3px dashed var(--terra); }
 .special-level-key { border-top:2px dotted var(--notice-ink); }
 .special-rates { padding-inline-start:1.15em; margin:.35em 0 .65em; color:var(--ink); font-size:1.14rem; }
+.special-left-knot { fill:var(--teal); }
+.special-right-knot { fill:var(--terra); }
