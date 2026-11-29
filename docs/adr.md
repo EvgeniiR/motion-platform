@@ -172,3 +172,12 @@ on a second copy of the scene and condition. Storing choices means a change to t
 authored basis prompts the teacher to rebuild the set and a solver improvement can
 change a subsequently printed result. Private document version 7 prevents older editors
 from silently discarding the saved choices.
+
+## Show periodic reference levels on the co-moving ring graph
+
+A continuous unwrapped coordinate preserves a signed slope through full laps and reversals.
+On the ring, coordinates one circumference apart denote the same point. Draw repeated
+levels for the participant who defines the co-moving origin so crossings can be read
+directly. Wrapping trajectories into one lap would introduce discontinuities at that
+origin. The continuous plot needs an extra guide key and may omit intermediate guide
+lines over a very large range. Exact measurements retain every lap.

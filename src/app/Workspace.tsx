@@ -166,8 +166,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const { simulation, basis } = display
   const shown = basis === 'absolute' || basis === 'relative' || basis === 'trial'
   const relative = basis === 'relative'
-  const reference = relative && proof.kind === 'relative'
-    ? lesson.scene.actors.find(actor => actor.id === proof.referenceActorId)?.name : undefined
+  const referenceActorId = relative && proof.kind === 'relative' ? proof.referenceActorId : undefined
+  const reference = lesson.scene.actors.find(actor => actor.id === referenceActorId)?.name
   const canSeekProof = basis === 'absolute' || relative
   const automatic = useAutomaticSolution(lesson, playback.reset)
   const disclosed = automatic.visible && (automatic.visible.mode === 'answer' || automatic.visible.method !== 'steps' || automatic.visible.answerVisible)
@@ -451,7 +451,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         {trial && <p className="wb-reading-basis">Измерения при пробной подстановке</p>}
         {reference && <p className="wb-reading-basis">В системе отсчёта участника «{reference}»</p>}
         <LinkedView showMeasurements={shown && !givens} stated={stated} mode={pane} lesson={relative || run ? display.lesson : lesson} simulation={simulation}
-          store={store} onSeek={seek} onStep={dir => timeline.current?.stepBy(dir)} onRecord={record} relative={relative} seedMeasurements={!trial}
+          store={store} onSeek={seek} onStep={dir => timeline.current?.stepBy(dir)} onRecord={record} referenceActorId={referenceActorId} seedMeasurements={!trial}
           onEditGraph={!isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment) ? choice => {
             seek(store.get().time)
             setGraphEditor(choice)

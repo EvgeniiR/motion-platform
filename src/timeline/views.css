@@ -57,3 +57,8 @@
 .mv-source-facts { margin-block: .55rem; padding-inline-start: .7rem; border-inline-start: 2px solid var(--teal); }
 .mv-source-facts p { margin: .2rem 0; line-height: 1.4; }
 .mv-source-facts p span { display: inline-block; margin-inline-start: .7em; }
+
+.mv-ring-guide text { font-size: calc(13px * var(--display-label-scale)); font-weight: 700; }
+.mv-ring-key { display: flex; align-items: baseline; gap: .5em; margin: .2rem 0 .6rem; color: var(--ink); font-size: .875rem; line-height: 1.4; }
+.mv-ring-key i { flex: 0 0 1.5em; border-top: 2px dotted; transform: translateY(-.25em); }
+.mv-ring-reading { display: block; font-size: .8rem; color: var(--muted); }

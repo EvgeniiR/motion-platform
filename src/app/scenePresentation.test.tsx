@@ -73,7 +73,7 @@ describe('classroom playback from proved facts', () => {
     expect(display.lesson.scene.landmarks).toEqual([])
     const frame = display.simulation.stateAt('3/2')
     expect(frame.actors.map(actor => actor.position.toString())).toEqual(['0','18'])
-    const html = renderToStaticMarkup(<Views lesson={display.lesson} mode="table" relative simulation={display.simulation}
+    const html = renderToStaticMarkup(<Views lesson={display.lesson} mode="table" referenceActorId="first" simulation={display.simulation}
       frame={frame} onSeek={() => {}}/>)
     expect(html).toContain('Относительная развёрнутая координата')
     expect(html).not.toContain('Задать ячейку как дано')

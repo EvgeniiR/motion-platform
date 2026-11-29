@@ -393,7 +393,11 @@ through the current step without disclosing later steps.
 
 `src/timeline/Views.tsx` draws piecewise lines from the simulation's interval knots. Both
 measurement views can seek the timeline and record an observation with its exact current
-time and value. Teachers can enter, edit and remove stated coordinates, train left endpoints,
+time and value. In a proved co-moving ring frame, the position chart repeats the stationary
+participant's level at integer multiples of the circumference. Tapping a visible crossing seeks
+the exact linear-segment intersection. Dense ranges show a labeled stride between guides.
+The table and paused cursor also show the corresponding wrapped coordinate when it differs.
+Teachers can enter, edit and remove stated coordinates, train left endpoints,
 distances or stock values through `src/observations/ObservationEditor.tsx`.
 `src/observations/equations.ts` feeds supported givens into the solver's affine equations.
 
