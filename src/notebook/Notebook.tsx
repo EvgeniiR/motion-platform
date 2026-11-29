@@ -1,12 +1,13 @@
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Lesson, WorkRun } from '../domain/model';
 import type { Rational } from '../domain/rational';
 import type { SceneEvent } from '../domain/simulation';
 import { Icon } from '../app/ui';
 import { formulaPreview, NotebookPresentation, ObservationLink, type NotebookReading } from './NotebookPresentation';
 import Bookmark, { type CurrentTime } from './Bookmark';
+import type { PredictionComparison } from './PredictionComparison';
 import { GraphEditor, TableEditor } from './DataEditors';
-import { newStep, type NotebookKind, type NotebookStep } from './model';
+import { newStep, type GraphPoint, type NotebookGraph, type NotebookKind, type NotebookStep } from './model';
 import './notebook.css';
 
 export interface NotebookProps {
@@ -20,6 +21,7 @@ export interface NotebookProps {
   onOpenObservation?: (step: NotebookStep) => void;
   presentation?: NotebookReading;
   onPresentationChange: (reading?: NotebookReading) => void;
+  loadComparison?: (graph:NotebookGraph) => GraphPoint[] | undefined;
 }
 
 const addLabels: Record<NotebookKind, string> = {
@@ -36,11 +38,26 @@ const materials = [
 ] as const;
 
 export default function Notebook({ notes, onChange, lesson, events, currentTime, onSeek, onOpenObservation, run,
-  presentation, onPresentationChange }: NotebookProps) {
+  presentation, onPresentationChange, loadComparison }: NotebookProps) {
   const titleId = useId();
   const focusStep = useRef<string>(undefined);
   const presentationToggle = useRef<HTMLButtonElement>(null);
   const guidedToggle = useRef<HTMLButtonElement>(null);
+  const [comparisons, setComparisons] = useState<{lesson:Lesson; graphs:Map<string,GraphPoint[] | undefined>}>();
+  function comparisonFor(step: Extract<NotebookStep,{kind:'graph'}>): PredictionComparison | undefined {
+    if (!step.graph.prediction || !loadComparison) return;
+    const opened = comparisons?.lesson === lesson ? comparisons.graphs : undefined;
+    const points = opened?.get(step.id);
+    return {
+      points, unavailable: !!opened?.has(step.id) && points === undefined,
+      toggle: () => {
+        const graphs = new Map(opened);
+        if (points) graphs.delete(step.id);
+        else graphs.set(step.id, loadComparison(step.graph));
+        setComparisons({lesson, graphs});
+      },
+    };
+  }
   function changePresentation(next?: NotebookReading) {
     const target = !next && presentation?.mode === 'steps' ? guidedToggle : presentationToggle;
     onPresentationChange(next);
@@ -85,7 +102,7 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
               onClick={() => changePresentation({ mode: 'steps' })}>По шагам</button>
           </div>}
       </header>
-      {presentation && <NotebookPresentation notes={notes} lesson={lesson} reading={presentation} onSeek={onSeek} onOpenObservation={onOpenObservation}
+      {presentation && <NotebookPresentation notes={notes} lesson={lesson} reading={presentation} onSeek={onSeek} comparisonFor={comparisonFor} onOpenObservation={onOpenObservation}
         onStepChange={stepId => onPresentationChange({ mode: 'steps', stepId })}/>}
       <div hidden={!!presentation}>
         <div className="notebook-actions notebook-add" role="group" aria-label="Добавить материал решения">
@@ -124,7 +141,7 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
                   </fieldset>
                 )}
                 {step.kind === 'table' && <TableEditor table={step.table} onChange={(table) => update({ ...step, table })} />}
-                {step.kind === 'graph' && <GraphEditor graph={step.graph} onChange={(graph) => update({ ...step, graph })} />}
+                {step.kind === 'graph' && <GraphEditor graph={step.graph} comparison={comparisonFor(step)} onChange={(graph) => update({ ...step, graph })} />}
                 {step.observation && onOpenObservation && <ObservationLink step={step} open={onOpenObservation}/>}
                 <Bookmark
                   step={step}

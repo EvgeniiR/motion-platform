@@ -74,3 +74,9 @@
 .mv-comparison-amounts span { color:var(--muted); font-size:.8rem; }
 .mv-comparison-amounts strong { font-size:1.12rem; }
 .mv-review-result { margin:.25rem 0 .75rem; }
+
+.mv-predict { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.mv-predict .mv-action { color: var(--teal); min-height: var(--display-control-size); }
+@media (pointer: coarse) {
+  .mv-predict .mv-action { min-height: max(48px, var(--display-control-size)); }
+}

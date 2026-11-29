@@ -24,6 +24,9 @@ to choose a theme and reading size for the current device.
 In the notebook, use **Показать классу** to present your own solution all at once or
 **По шагам** to reveal one authored step at a time. You can return to editing, including
 for questions beyond the solver's coverage.
+On a measurement graph, choose **Нарисовать прогноз** to sketch a prediction in the notebook.
+Draw or move points with a mouse or by touch, or enter their coordinates. Choose
+**Сравнить с моделью** to reveal the proved trajectory when one is available.
 
 Use **Печать условия** in the workbench or a direct lesson link to print the current
 condition and its given graphs on A4.

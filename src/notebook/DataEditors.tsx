@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Icon } from '../app/ui';
 import { ScrollableTable } from '../app/ScrollableTable';
 import GraphPlot from './GraphPlot';
-import { notebookId, parseCoordinate, type Axis, type NotebookGraph, type NotebookTable } from './model';
+import { ComparePredictionButton, PredictionComparisonStatus, type PredictionComparison } from './PredictionComparison';
+import { parseCoordinate, notebookId, validPredictionBounds, type PredictionBounds, type Axis, type GraphPoint, type NotebookGraph, type NotebookTable } from './model';
 
 function useNewEntryFocus() {
   const editor = useRef<HTMLFieldSetElement>(null);
@@ -126,15 +128,122 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
   );
 }
 
-export function GraphEditor({ graph, onChange }: { graph: NotebookGraph; onChange: (graph: NotebookGraph) => void }) {
+function PredictionScale({bounds, apply}: {bounds:PredictionBounds; apply:(bounds:PredictionBounds) => void}) {
+  const [draft, setDraft] = useState(bounds);
+  const boundsFields = [
+    ['xMax','Конец шкалы времени, мин'],
+    ['yMin','Нижняя граница оси y'],
+    ['yMax','Верхняя граница оси y'],
+  ] as const;
+  return <div className="notebook-scale">
+    {boundsFields.map(([field,label]) => <label className="notebook-field" key={field}>{label}
+      <input value={draft[field]} onChange={event => setDraft({...draft,[field]:event.target.value})}/>
+    </label>)}
+    <button type="button" disabled={!validPredictionBounds(draft)} onClick={() => apply(draft)}>Применить масштаб</button>
+  </div>;
+}
+
+export function GraphEditor({graph, onChange, comparison}: {
+  graph: NotebookGraph;
+  onChange: (graph: NotebookGraph) => void;
+  comparison?: PredictionComparison;
+}) {
   const {editor, newId} = useNewEntryFocus();
+  const prediction = graph.prediction;
+  const coordinatesId = useId();
+  const [coordinatesOpen, setCoordinatesOpen] = useState(false);
+  const [selected, setSelected] = useState<string>();
+  const active = graph.points.find(point => point.id === selected);
+  const [history, setHistory] = useState<NotebookGraph[]>([]);
+
+  function change(next: NotebookGraph) {
+    if (prediction) setHistory(previous => [...previous.slice(-19), graph]);
+    onChange(next);
+  }
+  function undo() {
+    const previous = history.at(-1);
+    if (!previous) return;
+    setHistory(history.slice(0,-1));
+    onChange(previous);
+  }
+  function draw(point: GraphPoint) {
+    const points = graph.points.some(previous => previous.id === point.id)
+      ? graph.points.map(previous => previous.id === point.id ? point : previous)
+      : [...graph.points, point];
+    change({...graph, points});
+  }
+  const title = <label className="notebook-field">
+    Название графика
+    <input value={graph.caption} onChange={event => change({...graph, caption:event.target.value})}/>
+  </label>;
+  const pointEditor = (
+    <div className="notebook-point-editor">
+      <ul className="notebook-points">
+        {graph.points.map((point, index) => (
+          <li className="notebook-point-row" key={point.id} data-entry={point.id}>
+            {(['x', 'y'] as const).map((coordinate) => (
+              <label className="notebook-field" key={coordinate}>
+                {coordinate} · точка {index + 1}
+                <input
+                  value={point[coordinate]}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={Boolean(point[coordinate].trim() && !parseCoordinate(point[coordinate]))}
+                  onChange={(event) => {
+                    const next = { ...point, [coordinate]: event.target.value };
+                    change({ ...graph, points: graph.points.map((item) => item.id === point.id ? next : item) });
+                  }}
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              className="notebook-icon notebook-delete"
+              aria-label={`Удалить точку ${index + 1}`}
+              onClick={() => change({ ...graph, points: graph.points.filter(({ id }) => id !== point.id) })}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="notebook-actions">
+        <button type="button" onClick={() => change({ ...graph, points: [...graph.points, { id: newId(), x: '', y: '' }] })}>Добавить точку</button>
+        <label className="notebook-check">
+          <input type="checkbox" checked={graph.connect} onChange={(event) => change({ ...graph, connect: event.target.checked })} />
+          Соединить точки
+        </label>
+      </div>
+    </div>
+  );
+  if (prediction) return (
+    <fieldset ref={editor} className="notebook-data notebook-prediction" tabIndex={-1}>
+      <legend>{graph.caption || 'Прогноз'}</legend>
+      <p className="notebook-hint">Коснитесь сетки, чтобы добавить точку. Перетащите точку, чтобы её передвинуть.</p>
+      <GraphPlot graph={graph} onDraw={draw} onPick={setSelected} selected={selected} comparison={comparison?.points}/>
+      {active && <output className="notebook-point-reading">Точка ({active.x}; {active.y})</output>}
+      <div className="notebook-actions notebook-prediction-actions">
+        <button type="button" disabled={!history.length} onClick={undo}><Icon name="undo"/>Отменить изменение графика</button>
+        {comparison && <ComparePredictionButton graph={graph} comparison={comparison}/>}
+      </div>
+      <PredictionComparisonStatus comparison={comparison}/>
+      <div>
+        <button type="button" className="notebook-disclose" aria-expanded={coordinatesOpen} aria-controls={coordinatesId}
+          onClick={() => setCoordinatesOpen(!coordinatesOpen)}><Icon name="chevron"/>Координаты точек</button>
+        <div id={coordinatesId} hidden={!coordinatesOpen}>{pointEditor}</div>
+      </div>
+      <details>
+        <summary>Масштаб и название</summary>
+        {title}
+        <PredictionScale key={JSON.stringify(prediction.bounds)} bounds={prediction.bounds}
+          apply={bounds => change({...graph,prediction:{...prediction,bounds}})}/>
+      </details>
+    </fieldset>
+  );
   return (
     <fieldset ref={editor} className="notebook-data">
       <legend>График</legend>
-      <label className="notebook-field">
-        Название графика
-        <input value={graph.caption} onChange={(event) => onChange({ ...graph, caption: event.target.value })} />
-      </label>
+      {title}
       <div className="notebook-axes">
         <div className="notebook-field" role="group" aria-label="Ось x">
           <span>Ось x</span>
@@ -147,44 +256,7 @@ export function GraphEditor({ graph, onChange }: { graph: NotebookGraph; onChang
       </div>
       <div className="notebook-graph-work">
         <GraphPlot graph={graph} />
-        <div className="notebook-point-editor">
-          <ul className="notebook-points">
-            {graph.points.map((point, index) => (
-              <li className="notebook-point-row" key={point.id} data-entry={point.id}>
-                {(['x', 'y'] as const).map((coordinate) => (
-                  <label className="notebook-field" key={coordinate}>
-                    {coordinate} · точка {index + 1}
-                    <input
-                      value={point[coordinate]}
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-invalid={Boolean(point[coordinate].trim() && !parseCoordinate(point[coordinate]))}
-                      onChange={(event) => {
-                        const next = { ...point, [coordinate]: event.target.value };
-                        onChange({ ...graph, points: graph.points.map((item) => item.id === point.id ? next : item) });
-                      }}
-                    />
-                  </label>
-                ))}
-                <button
-                  type="button"
-                  className="notebook-icon notebook-delete"
-                  aria-label={`Удалить точку ${index + 1}`}
-                  onClick={() => onChange({ ...graph, points: graph.points.filter(({ id }) => id !== point.id) })}
-                >
-                  <span aria-hidden="true">×</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="notebook-actions">
-            <button type="button" onClick={() => onChange({ ...graph, points: [...graph.points, { id: newId(), x: '', y: '' }] })}>Добавить точку</button>
-            <label className="notebook-check">
-              <input type="checkbox" checked={graph.connect} onChange={(event) => onChange({ ...graph, connect: event.target.checked })} />
-              Соединить точки
-            </label>
-          </div>
-        </div>
+        {pointEditor}
       </div>
     </fieldset>
   );

@@ -3,6 +3,7 @@ import { ScrollableTable } from '../app/ScrollableTable';
 import { workRunLabel } from '../content/workComparisonText';
 import type { Lesson, WorkRun } from '../domain/model';
 import GraphPlot from './GraphPlot';
+import { ComparePredictionButton, PredictionComparisonStatus, type PredictionComparison } from './PredictionComparison';
 import type { NotebookStep, NotebookTable } from './model';
 
 export type NotebookReading = { mode: 'whole' } | { mode: 'steps'; stepId?: string };
@@ -36,13 +37,15 @@ export function ObservationLink({step, open}: {step:NotebookStep; open:(step:Not
   </button>;
 }
 
-function ReadingStep({ step, number, lesson, onSeek, onOpenObservation }: {
+function ReadingStep({ step, number, lesson, onSeek, onOpenObservation, comparisonFor }: {
   step: NotebookStep;
   onOpenObservation?: (step:NotebookStep) => void;
   number: number;
   lesson: Lesson;
   onSeek: (at: string, run?: WorkRun) => void;
+  comparisonFor?: (step:Extract<NotebookStep,{kind:'graph'}>) => PredictionComparison | undefined;
 }) {
+  const comparison = step.kind === 'graph' ? comparisonFor?.(step) : undefined;
   return <li className="notebook-reading-step" data-note-id={step.id}>
     <h3 className="notebook-visually-hidden">Шаг {number}</h3>
     <span className="notebook-reading-number" aria-hidden="true">{number}</span>
@@ -52,7 +55,11 @@ function ReadingStep({ step, number, lesson, onSeek, onOpenObservation }: {
       {step.kind === 'table' && <ReadingTable table={step.table} />}
       {step.kind === 'graph' && <figure className="notebook-reading-graph">
         {step.graph.caption && <figcaption>{step.graph.caption}</figcaption>}
-        <GraphPlot graph={step.graph} />
+        <GraphPlot graph={step.graph} comparison={comparison?.points}/>
+        {comparison && <div className="notebook-actions notebook-presentation-compare">
+          <ComparePredictionButton graph={step.graph} comparison={comparison}/>
+        </div>}
+        <PredictionComparisonStatus comparison={comparison}/>
       </figure>}
       {step.observation && onOpenObservation && <ObservationLink step={step} open={onOpenObservation}/>}
       {step.at !== undefined && (!onOpenObservation || step.at !== step.observation?.time || step.workRun !== step.observation?.workRun) && <button type="button" className="notebook-time-link"
@@ -64,10 +71,11 @@ function ReadingStep({ step, number, lesson, onSeek, onOpenObservation }: {
   </li>;
 }
 
-export function NotebookPresentation({ notes, lesson, reading, onStepChange, onSeek, onOpenObservation }: {
+export function NotebookPresentation({ notes, lesson, reading, onStepChange, onSeek, onOpenObservation, comparisonFor }: {
   notes: readonly NotebookStep[];
   lesson: Lesson;
   reading: NotebookReading;
+  comparisonFor?: (step:Extract<NotebookStep,{kind:'graph'}>) => PredictionComparison | undefined;
   onStepChange: (stepId: string) => void;
   onOpenObservation?: (step:NotebookStep) => void;
   onSeek: (at: string, run?: WorkRun) => void;
@@ -98,7 +106,7 @@ export function NotebookPresentation({ notes, lesson, reading, onStepChange, onS
     </div>}
     <ol className="notebook-steps notebook-reading-steps" start={index + 1}
       aria-label={guided ? 'Текущий шаг' : 'Все шаги'} aria-live={guided ? 'polite' : undefined}>
-      {visible.map((step, offset) => <ReadingStep key={step.id} {...{ step, lesson, onSeek, onOpenObservation }} number={index + offset + 1} />)}
+      {visible.map((step, offset) => <ReadingStep key={step.id} {...{ step, lesson, onSeek, onOpenObservation, comparisonFor }} number={index + offset + 1} />)}
     </ol>
   </section>;
 }
