@@ -80,7 +80,7 @@ describe('resolved statements', () => {
       .toEqual({ text: 'через 3/2 мин от начала отсчёта', status: 'resolved' })
     stage.start = { kind: 'reaches', actorId: 'rider', markId: 'mark' }
     expect(resolveStatementReference(current, { kind: 'stage', actorId: 'rider', stageId: 'ride', field: 'start' }).text)
-      .toBe('в момент, когда участник «Велосипедист» достигнет отметки «М»')
+      .toBe('когда Велосипедист достигнет отметки «М»')
     const question = 'Какой будет координата участника «Велосипедист» через 2 мин от начала отсчёта?'
     expect(resolveStatementReference(current, { kind: 'question' }).text).toBe(question)
     expect(generateStatementQuestion(current)).toBe(question)
@@ -115,14 +115,14 @@ describe('resolved statements', () => {
     current.relations = [{ id: 'eq', left: { param: 'v' }, right: '12', unit: 'км/ч' }]
     const ref = { kind: 'relation', relationId: 'eq' } as const
     expect(resolveStatementReference(current, ref)).toEqual({
-      text: 'Дано равенство 12 = 12 (единицы «км/ч»).', status: 'resolved',
+      text: 'По условию 12 = 12 (в км/ч).', status: 'resolved',
     })
     current.parameters[1].given = false
     Object.defineProperty(current.parameters[1], 'value', {
       get() { throw new Error('An illustrative equality term must not be read') },
     })
     expect(resolveStatementReference(current, ref)).toEqual({
-      text: 'Дано равенство v = 12 (единицы «км/ч»).', status: 'unknown',
+      text: 'По условию v = 12 (в км/ч).', status: 'unknown',
     })
     current.relations = []
     expect(resolveStatementReference(current, ref).status).toBe('missing')

@@ -9,7 +9,7 @@ it('describes a full normalized work target as one whole order', () => {
   lesson.scene = { ...lesson.scene, unit: 'работа', extent: '1', initialStock: '0' }
   lesson.question = { kind: 'stockTarget', target: '1' }
   const automatic = resolveStatement({ lesson }).text
-  expect(automatic).toContain('Время измеряют до выполнения всего заказа.')
+  expect(automatic).toContain('Вместе они выполняют всю работу за 20 мин.')
   expect(resolveStatement({ lesson, statement: decodeLinkedStatement({ version: 1, nodes: generatedStatementNodes(lesson) }) }).text)
     .toBe(automatic)
 })

@@ -22,7 +22,7 @@ describe('editable work and circular taskbook scenes', () => {
     const result = solve(lesson)
     expect(result.answer).toBe('1,5 ч от начала')
     expect(result.evidence?.rows.at(-1)?.minutes).toBe('90')
-    expect(generateStatementQuestion(lesson)).toContain('Сколько часов')
+    expect(generateStatementQuestion(lesson)).toContain('Через сколько часов будет готова вся партия?')
     expect(result.steps.at(-1)?.body).toContain('90 мин')
     lesson.scene.initialStock = '30'
     expect(solve(lesson).answer).toBe('0 ч от начала')
