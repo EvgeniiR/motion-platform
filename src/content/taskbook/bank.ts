@@ -86,7 +86,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Встречное движение со сдвигом старта",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "ege-road-opposite-delay-01"
   },
   {
     "id": "reshu-profile-99589",
@@ -96,7 +97,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Встречное движение со сдвигом старта",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "fipi-mr2026-basic-20.3"
   },
   {
     "id": "reshu-profile-99590",
@@ -158,7 +160,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Догонка при старте с задержкой",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "road-walking-gap"
   },
   {
     "id": "reshu-profile-99597",
@@ -359,7 +362,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Положение часовых стрелок",
     "environment": "clock",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "clock-hands"
   },
   {
     "id": "reshu-profile-323856",
@@ -497,7 +501,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Средняя скорость по длинам участков",
     "environment": "lake",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "fipi-mr2026-basic-20.1"
   },
   {
     "id": "reshu-profile-99610",
@@ -537,7 +542,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Определение производительности",
     "environment": "work",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "fipi-mr2026-profile-10.1"
   },
   {
     "id": "reshu-profile-26593",
@@ -547,7 +553,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Определение производительности",
     "environment": "work",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "ege-work-rate-compare-02"
   },
   {
     "id": "reshu-profile-26594",
@@ -589,7 +596,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Определение расхода труб",
     "environment": "tank",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "fipi-mr2026-profile-10.4"
   },
   {
     "id": "reshu-profile-26598",
@@ -672,7 +680,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Совместная работа",
     "environment": "work",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "fipi-mr2025-profile-10.1"
   },
   {
     "id": "reshu-profile-99618",
@@ -682,7 +691,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Совместная работа труб",
     "environment": "tank",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "tank-compared-inlets"
   },
   {
     "id": "reshu-profile-99619",
@@ -722,7 +732,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Определение производительности",
     "environment": "work",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "fipi-mr2026-profile-10.1"
   },
   {
     "id": "reshu-profile-323852",
@@ -984,7 +995,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Встречное движение со сдвигом старта",
     "environment": "road",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "fipi-mr2026-basic-20.3"
   },
   {
     "id": "reshu-basic-530232",
@@ -1100,7 +1112,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Положение часовых стрелок",
     "environment": "clock",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "clock-hands"
   },
   {
     "id": "reshu-basic-324153",
@@ -1182,7 +1195,8 @@ export const bankProblems: readonly BankProblem[] = [
     "family": "Определение расхода труб",
     "environment": "tank",
     "publisher": "Решу ЕГЭ",
-    "official": false
+    "official": false,
+    "relatedLessonId": "fipi-mr2026-profile-10.4"
   },
   {
     "id": "reshu-basic-39999",
