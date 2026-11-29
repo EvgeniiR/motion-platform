@@ -970,6 +970,11 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
               'How many minutes after the start will {{0}} catch up with {{1}} {{2}}?',
               fasterName, slowerName, occurrence)
           }
+          if (!previousWording && !distance && scene.actors.length === 2 && firstRate && secondRate &&
+              firstRate.cmp(0) * secondRate.cmp(0) === -1 && known(question.afterMinutes, units.time)?.cmp(0) === 0) {
+            return localPhrase('Через сколько минут после старта они {{0}} встретятся?',
+              'How many minutes after the start will they meet {{0}}?', occurrence)
+          }
           if (distance !== undefined) {
             return localPhrase(
               'Когда длина меньшей дуги между участниками {{0}} {{1}} будет равна {{2}}{{3}}',
@@ -982,6 +987,16 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
               ['Когда {{0}} {{1}} встретятся на трассе{{2}}', 'When will {{0}} be at the same point on the track {{1}}{{2}}'],
             ),
             subjects, occurrence, after)
+        }
+        if (!previousWording && scene.environment === 'river' && scene.actors.length === 2 && !distance &&
+            known(question.afterMinutes, units.time)?.cmp(0) === 0 &&
+            [actor(question.firstId), actor(question.secondId)].every(subject => {
+              const stage = subject?.stages[0]
+              return subject?.glyph === 'boat' && stage?.start.kind === 'time' && !stage.docked &&
+                known(stage.start.minutes, units.time)?.cmp(0) === 0
+            })) {
+          return localPhrase('Через сколько минут после отправления суда {{0}} встретятся?',
+            'How many minutes after setting off will the boats meet {{0}}?', occurrence)
         }
         if (isLinearRoute(scene.environment) && distance !== undefined) {
           return localPhrase(
