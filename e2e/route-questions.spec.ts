@@ -67,6 +67,28 @@ test('a teacher can change a bound arrival into a return or cumulative path', as
   await showAnswer(page, '10000 м')
 })
 
+test('an average-speed interval can end at an editable stage and include the rest', async ({page}) => {
+  await openReadyTask(page, 'road-second-checkpoint', 'Второй проезд у контрольного пункта')
+  const dialog = await editQuestion(page)
+  await dialog.getByRole('combobox', {name:'Что найти'}).selectOption('averageSpeed')
+  await dialog.getByRole('textbox', {name:'Начало промежутка, мин'}).fill('15')
+  await dialog.getByRole('combobox', {name:'Считать до'}).selectOption('return')
+  await dialog.getByRole('button', {name:'Применить', exact:true}).click()
+  await expect(dialog).toBeHidden()
+  await page.reload()
+  const statement = page.getByTestId('statement')
+  await expect(statement).toContainText('среднюю скорость')
+  await expect(statement).toContainText('с момента 15 мин до начала этапа 3')
+  await showAnswer(page, '80 м/мин')
+  await page.getByRole('button', {name:'Показать разбор', exact:true}).click()
+  const reader = page.getByRole('region', {name:'Автоматический разбор'})
+  await reader.getByRole('button', {name:'График', exact:true}).click()
+  const plot = reader.getByRole('img', {name:'Графическое решение'})
+  await expect(plot.getByLabel('Средняя скорость за промежуток')).toBeVisible()
+  await expect(plot.locator('[data-knot-time="15"]')).toHaveCount(1)
+  await expect(plot.locator('[data-knot-time="40"]')).toHaveCount(1)
+})
+
 test('a positive gap and separation at an instant are editable with an unknown walking speed', async ({page}) => {
   await openReadyTask(page, 'road-walking-gap', 'Разрыв между пешеходами')
   await expect(page.getByTestId('statement')).toContainText('будет равно 450 м')
