@@ -1,5 +1,6 @@
 import { tr } from '../i18n/messages';
 import { useId, useRef, useState, type FormEvent } from 'react';
+import { displayBuiltinTitle } from '../content/builtinLocale';
 import { cloudErrorMessage, type CloudConnection } from '../cloud/CloudLibrary';
 import { isAccountChange } from '../cloud/client';
 import { LessonFileDownload } from '../library/LessonFiles';
@@ -35,13 +36,18 @@ interface SaveProps {
 export default function SaveDialog({
   doc, deviceWorkspace, cloud, initial, conflict, attempts, onClose, onSignIn, onSaved, onDownloaded,
 }: SaveProps) {
-  const [name, setName] = useState(initial?.name ?? doc.lesson.title);
+  const originalTitle = doc.lesson.title;
+  const displayedTitle = displayBuiltinTitle(doc.lesson.id, originalTitle);
+  const [name, setName] = useState(initial && initial.name !== originalTitle ? initial.name : displayedTitle);
   const [destination, setDestination] = useState<Destination>(initial?.destination ?? 'device');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const radioId = useId();
   const { connection, session, paused } = cloud;
+  const proposedTitle = name.trim();
+  const usesDefaultTitle = proposedTitle === displayedTitle;
+  const title = usesDefaultTitle ? originalTitle : proposedTitle;
 
   function choose(next: Destination) {
     setDestination(next);
@@ -51,7 +57,6 @@ export default function SaveDialog({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving.current) return;
-    const title = name.trim();
     setError('');
     if (!title) { setError(tr('Введите название версии.', 'Enter a name for this version.')); return; }
     const named = { ...doc, lesson: { ...doc.lesson, title } };
@@ -70,7 +75,10 @@ export default function SaveDialog({
       }
       return;
     }
-    if (!connection || !session || paused) { onSignIn(name); return; }
+    if (!connection || !session || paused) {
+      onSignIn(usesDefaultTitle ? originalTitle : name);
+      return;
+    }
 
     saving.current = true;
     setBusy(true);
@@ -97,8 +105,7 @@ export default function SaveDialog({
     }
   }
 
-  const title = name.trim() || doc.lesson.title;
-  const fileDocument = { ...doc, lesson: { ...doc.lesson, title } };
+  const fileDocument = { ...doc, lesson: { ...doc.lesson, title: title || originalTitle } };
   return <Dialog title={tr('Сохранить урок', 'Save lesson')} onClose={() => { if (!saving.current) onClose(); }}>
     <form className="wb-dialog-form wb-save-form" onSubmit={event => void submit(event)} aria-busy={busy || undefined}>
       <fieldset className="wb-save-fields" disabled={busy}>
