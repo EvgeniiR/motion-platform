@@ -287,6 +287,22 @@ function canonical(base:Basis, patch:VariantValues):VariantValues {
 
 interface Used { numbers:Set<string>; conditions:Set<string>; answers:Set<string> }
 
+function sourceOnly(base:Basis): Used {
+  return {numbers:new Set(), answers:new Set([base.solution.answer]),
+    conditions:new Set([conditionKey(base.statement, base.figureValues)])}
+}
+
+/** Recheck one exact patch without searching for other numbers. */
+export function isAdmissibleAutomaticVariant(lesson:Lesson, values:VariantValues): boolean {
+  try {
+    const base = prepare({lesson})
+    check(base, {values,source:'teacher'}, sourceOnly(base))
+    return true
+  } catch {
+    return false
+  }
+}
+
 function conditionKey(statement:string, figureValues:VariantValues) {
   return Object.keys(figureValues).length ? JSON.stringify([statement, variantValuesKey(figureValues)]) : statement
 }
@@ -413,7 +429,7 @@ export async function executeVariants(doc:StatementSource, request:VariantReques
       return {...result, status:'rejected', message:tr('Для одного подбора укажите от 1 до 40 карточек.', 'Choose between 1 and 40 cards per search.')}
     }
     const base = prepare(doc)
-    const used = {numbers:new Set<string>(), answers:new Set([base.solution.answer]), conditions:new Set([conditionKey(base.statement, base.figureValues)])}
+    const used = sourceOnly(base)
     for (const [index, stored] of (request.existing ?? []).entries()) {
       if (signal?.aborted) return stop()
       try {

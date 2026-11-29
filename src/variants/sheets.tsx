@@ -54,7 +54,7 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
     <p className="variant-statement">{statement.split(/(?<![\p{L}\p{N}])([\p{L}°%]{1,12}\.?\/[\p{L}]{1,8})(?!\p{L})/u)
       .map((part,index) => index % 2 ? <span className="variant-unit" key={index}>{part}</span> : part)}</p>
     <PrintProblemFigures lesson={lesson} statement={entry.statement} verifiedStatement={entry.verifiedStatement}
-      verifiedCatalogId={entry.verifiedCatalogId} drawing={drawing}/>
+      verifiedCatalogId={entry.verifiedCatalogId} automaticCondition={!entry.authoredStatement} drawing={drawing}/>
     {meetingPair ? <div className="paper-answer-line paper-answer-line--compound">
       <div>{timeFromFirstStart
         ? tr('От старта первого до встречи','Time from the first start to the meeting')

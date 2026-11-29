@@ -14,6 +14,7 @@ export function PrintLessonButton({ subject, compact = false }: { subject: State
     lesson: StatementSource['lesson']
     paragraphs: string[]
     statement: string
+    automaticCondition: boolean
     verifiedStatement?: StatementSource['statement']
     verifiedCatalogId?: string
   }>()
@@ -33,10 +34,11 @@ export function PrintLessonButton({ subject, compact = false }: { subject: State
     const statement = resolved.text
     const paragraphs = (resolved.mode === 'automatic' ? graphReadingPrintStatement(displayLesson(subject.lesson),statement) : statement)
       .split(/(?<=\n)(?=\r?\n[^\r\n])/u)
+    const automaticCondition = resolved.mode === 'automatic'
     const verifiedCatalogId = subject.statement ? catalogVariantSource(subject) : undefined
     const verifiedStatement = subject.statementOverride === undefined ? subject.statement : undefined
     // The browser captures the printable document as soon as print() is called.
-    flushSync(() => setSheet({ lesson: displayLesson(subject.lesson), paragraphs, statement, verifiedStatement, verifiedCatalogId }))
+    flushSync(() => setSheet({ lesson: displayLesson(subject.lesson), paragraphs, statement, automaticCondition, verifiedStatement, verifiedCatalogId }))
     window.print()
   }
 
@@ -51,7 +53,8 @@ export function PrintLessonButton({ subject, compact = false }: { subject: State
       {sheet.paragraphs.slice(0, -1).map((paragraph, index) =>
         <p className="source-lesson-print__paragraph" key={index}>{paragraph}</p>)}
       <PrintProblemFigures lesson={sheet.lesson} statement={sheet.statement}
-        verifiedStatement={sheet.verifiedStatement} verifiedCatalogId={sheet.verifiedCatalogId} drawing lead={
+        automaticCondition={sheet.automaticCondition} verifiedStatement={sheet.verifiedStatement}
+        verifiedCatalogId={sheet.verifiedCatalogId} drawing lead={
         <p className="source-lesson-print__paragraph">{sheet.paragraphs.at(-1)}</p>
       }/>
     </article>, document.body)}

@@ -93,6 +93,10 @@ export function isDetachedCatalogVariantCondition(doc: StatementSource): boolean
   return detachedCatalogVariantSource(doc) !== undefined
 }
 
+export function hasDetachedVariantId(id: string): boolean {
+  return /^variant-[0-9]+(?:-[0-9]+){3}$/u.test(id)
+}
+
 export function catalogWordingUsesSpeedProfileFigure(doc: StatementSource) {
   if (doc.lesson.question.kind !== 'speedProfile') return false
   const id = detachedCatalogVariantSource(doc) ?? doc.lesson.id
@@ -100,7 +104,7 @@ export function catalogWordingUsesSpeedProfileFigure(doc: StatementSource) {
 }
 
 function detachedCatalogVariantSource(doc: StatementSource): string | undefined {
-  if (!doc.statement || doc.statementOverride !== undefined || !/^variant-[0-9]+(?:-[0-9]+){3}$/u.test(doc.lesson.id)) return
+  if (!doc.statement || doc.statementOverride !== undefined || !hasDetachedVariantId(doc.lesson.id)) return
   const copies = sourceCopies(doc.statement)
   if (!copies.length) return
   const current = new Map(variantInputs(doc.lesson).map(input => [input.id,input.value]))

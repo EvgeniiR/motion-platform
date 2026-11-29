@@ -10,6 +10,7 @@ import { speedProfileHourBoundaries } from '../solver/speedProfile'
 import { decimalMagnitude } from '../timeline/chart'
 import { exact } from '../timeline/labels'
 import { ProblemSchematic } from './ProblemSchematic'
+import { automaticCatalogVariantSource } from './automaticCatalogVariantSource'
 import './paperProblem.css'
 
 interface Tick {
@@ -112,9 +113,12 @@ function PaperMotionGraph({ lesson, actor, quantity }: { lesson: Lesson; actor: 
   </figure>
 }
 
-export function PrintProblemFigures({ lesson, statement, drawing, lead, verifiedStatement, verifiedCatalogId }: {
-  lesson: Lesson; statement: string; drawing: boolean; lead?: ReactNode; verifiedStatement?: LinkedStatement; verifiedCatalogId?: string
+export function PrintProblemFigures({ lesson, statement, drawing, lead, verifiedStatement, verifiedCatalogId, automaticCondition }: {
+  lesson: Lesson; statement: string; drawing: boolean; lead?: ReactNode
+  verifiedStatement?: LinkedStatement; verifiedCatalogId?: string; automaticCondition?: boolean
 }) {
+  const catalogId = verifiedCatalogId ?? (drawing && automaticCondition && !verifiedStatement
+    ? automaticCatalogVariantSource(lesson,statement) : undefined)
   const graphs = lesson.scene.actors.flatMap(actor =>
     [...new Set(actor.stages.flatMap(stage => stage.graph ? [stage.graph.quantity] : []))]
       .map(quantity => <PaperMotionGraph key={JSON.stringify([actor.id, quantity])} {...{ lesson, actor, quantity }}/>),
@@ -123,6 +127,6 @@ export function PrintProblemFigures({ lesson, statement, drawing, lead, verified
   return <>
     {first && lead ? <div className="paper-graph-with-lead">{lead}{first}</div> : <>{lead}{first}</>}
     {rest}
-    {drawing && <ProblemSchematic {...{ lesson, statement, verifiedStatement, verifiedCatalogId }}/>}
+    {drawing && <ProblemSchematic {...{ lesson, statement, verifiedStatement }} verifiedCatalogId={catalogId}/>}
   </>
 }

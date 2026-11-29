@@ -633,7 +633,8 @@ answer key shows exact values and, when requested, marked approximations.
 `src/printing/PrintLessonButton.tsx` prints a single source lesson from the workbench or a direct
 link. It uses the current title, resolved condition and shared `PrintProblemFigures` renderer.
 The browser paginates long text and keeps the final paragraph with the first declared graph when
-they fit on one page. Printing an individual lesson is independent of the solver and variant set.
+they fit on one page. The condition and declared graphs can print without a solver answer or
+variant set.
 
 `src/printing/PrintProblemFigures.tsx` supplies the same figures to single lessons and student
 cards. Declared motion graphs always print, with labeled axes and exact vertex values.
@@ -650,7 +651,11 @@ A stock goal in an authored condition does not establish a physical vessel capac
 references to each renderer. Catalog-specific semantics require a matching catalog condition
 and model, or verified provenance from checked variants. This information stays in the
 print workflow. It is independent of JSON object key order, decorative artwork and the
-playback horizon. An independently edited linked statement can still list its resolved
+playback horizon. For an independently opened automatic variant, the shared print figures can
+recover the catalog diagram by reconstructing a unique localized catalog model from visible numerical
+substitutions and checking those numbers as a single teacher-entered variant. The check runs when
+printing and does not save provenance or read the lesson's private illustrations. An independently
+edited linked statement can still list its resolved
 givens. When a specialist cannot establish a figure, the shared print path can display
 verified recorded measurements or a table of bound givens. An unclear condition can print
 by itself with its declared graphs. The same result feeds the source print and the A4 cards.
