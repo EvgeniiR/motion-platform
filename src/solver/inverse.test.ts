@@ -201,7 +201,7 @@ describe('inverse algebra from stated equations', () => {
     const amount = {...parameter('amount','item'),label:'Размер партии',domain:{min:'2',max:'8',maxExclusive:true}};
     const order = inverse([amount], 'amount');
     given(order, variable('amount'), '8', 'item');
-    expect(solve(order).steps[0].body).toContain('Размер партии = 8 шт. По условию это значение должно быть не меньше 2 шт. и не больше 7 шт.');
+    expect(solve(order).steps[0].body).toContain('Размер партии = 8 шт. По условию это значение должно быть не меньше 2 шт. и меньше 8 шт.');
   });
 
   it('uses the original authored units for the requested parameter and rejects incompatible units', () => {

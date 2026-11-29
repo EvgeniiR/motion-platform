@@ -1,7 +1,7 @@
-import { isAccumulation, parameterIds, type Lesson, type Scalar } from '../domain/model'
+import { displayLesson } from '../content/builtinLocale'
+import type { Lesson } from '../domain/model'
 import { q } from '../domain/rational'
-import { displayUnit, isCountUnit } from '../domain/unitRegistry'
-import { resolveQuantity } from '../domain/units'
+import { displayUnit } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { VariantValueError } from './sources'
 
@@ -15,8 +15,25 @@ const catalogCountGivens: Readonly<Record<string, {id: string; minimum: number; 
   'exercise-gosha-problems': {id:'adv', minimum:1, unit:'item/h'},
 }
 
-export function checkCountFacts(lesson: Lesson, sourceId: string): void {
-  const givens = lesson.parameters.filter(p => p.given)
+function catalogCountUnit(unit: string): boolean {
+  const name = displayUnit(unit, 'en')
+  return name === 'item' || name === 'person'
+}
+
+function checkCount(value: string, label: string): void {
+  const amount = q(value)
+  if (amount.denominator !== 1n || amount.cmp(0) < 0)
+    throw new VariantValueError(tr('Величина «{{0}}» должна быть целым неотрицательным числом.', '“{{0}}” must be a nonnegative whole number.', label))
+}
+
+export function checkCountFacts(lesson: Lesson, sourceId: string | undefined): void {
+  if (!sourceId) return
+  const givens = displayLesson(lesson).parameters.filter(p => p.given)
+  // These catalogue fields name people and completed pieces. Other scenes can
+  // use the same units to express continuous progress on a piece of work.
+  for (const {value, label, unit} of givens) {
+    if (catalogCountUnit(unit)) checkCount(value, label)
+  }
   const count = catalogCountGivens[sourceId]
   if (count) {
     const given = givens.find(p => p.id === count.id && displayUnit(p.unit, 'en') === (count.unit ?? '1'))
@@ -42,19 +59,11 @@ export function checkCountFacts(lesson: Lesson, sourceId: string): void {
         throw new VariantValueError(tr('До перехода первая бригада должна быть меньше второй.', 'The first team must be smaller than the second before the transfer.'))
     }
   }
+}
 
-  const {scene, question} = lesson
-  if (!isAccumulation(scene.environment) || !isCountUnit(scene.unit)) return
-  const amounts: Scalar[] = [scene.extent, scene.initialStock ?? '0']
-  if (question.kind === 'stockTarget') amounts.push(question.target)
-  for (const observation of lesson.observations ?? []) {
-    if (observation.quantity.kind === 'stock') amounts.push(observation.value)
-  }
-  const givenIds = new Set(givens.map(p => p.id))
-  for (const amount of amounts) {
-    if (!parameterIds(amount).every(id => givenIds.has(id))) continue
-    const value = resolveQuantity(amount, givens, scene.unit)
-    if (value.denominator !== 1n || value.cmp(0) < 0)
-      throw new VariantValueError(tr('Указанное количество должно быть целым и неотрицательным.', 'The stated count must be a nonnegative whole number.'))
-  }
+export function checkCountAnswer(lesson: Lesson, sourceId: string | undefined, answer: string): void {
+  const {question} = lesson
+  if (!sourceId || question.kind !== 'parameter') return
+  const asked = displayLesson(lesson).parameters.find(p => p.id === question.paramId)
+  if (asked && catalogCountUnit(asked.unit)) checkCount(answer, asked.label)
 }

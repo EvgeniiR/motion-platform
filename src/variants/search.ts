@@ -17,7 +17,7 @@ import { analyzeWorkComparison } from '../solver/workComparison'
 import { solve, type Solution } from '../solver/solve'
 import { VariantValueError, variantInputs, varyLesson, type VariantInput } from './sources'
 import { catalogStatementLocales, catalogVariantSource, catalogWordingInputs } from './catalogVariantStatement'
-import { checkCountFacts } from './countFacts'
+import { checkCountAnswer, checkCountFacts } from './countFacts'
 import { fitsVariantValues, variantBasis, variantCount, variantStorageLimits, variantValuesKey, type StoredVariant, type VariantValues } from './model'
 import type { CheckedVariant, VariantProgress, VariantRequest, VariantResult } from './engine'
 
@@ -220,7 +220,7 @@ interface Basis {
   original:VariantValues
   statement:string
   renderings:readonly StatementRendering[]
-  sourceId:string
+  sourceId?:string
   catalogWording:boolean
   solution:Solution
   method:string
@@ -230,13 +230,13 @@ interface Basis {
 
 function prepare(doc:StatementSource):Basis {
   const statement = displayedStatementForCheck(doc)
-  const catalogSource = catalogVariantSource(doc)
-  const catalogWording = catalogSource !== undefined
-  const sourceId = catalogSource ?? doc.lesson.id
+  const sourceId = catalogVariantSource(doc)
+  const catalogWording = doc.statement !== undefined && sourceId !== undefined
   const renderings = catalogWording ? [] : approvedRenderings(doc)
   checkCountFacts(doc.lesson, sourceId)
   const solution = verificationWording('ru', 'original', () => solve(doc.lesson))
   if (solution.status !== 'solved') throw new VariantValueError(proofFailure()[solution.status])
+  checkCountAnswer(doc.lesson, sourceId, solution.answerKey)
   const inputs = catalogWording ? catalogWordingInputs(doc) : variantInputs(doc.lesson)
   if (!inputs.length) throw new VariantValueError(tr('В условии нет числовых данных, которые можно менять в вариантах.', 'The statement has no numerical givens that can vary.'))
   const original = Object.fromEntries(inputs.map(i => [i.id, i.value]))
@@ -292,6 +292,7 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   }
   const solution = verificationWording('ru', 'original', () => solve(lesson))
   if (solution.status !== 'solved') throw new VariantValueError(proofFailure()[solution.status])
+  checkCountAnswer(lesson, base.sourceId, solution.answerKey)
   if (used.answers.has(solution.answer)) throw new VariantValueError(sameAnswer())
   const changedMethod = verificationWording('ru', 'original', () => methodProfile(solution, lesson)) !== base.method
   const changedForm = !balancedAnswer(base.answerForm, solution.answer)
