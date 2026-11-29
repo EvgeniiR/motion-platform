@@ -1,20 +1,34 @@
 import { withPreviousWorkUnitWording } from '../domain/unitRegistry'
 
 type BilingualWording = [ru: string, en: string]
+export type StatementEdition = 'original' | 'released' | 'current'
 
-let previous = false
+let edition: StatementEdition = 'current'
 
 export function usesPreviousStatementWording(): boolean {
-  return previous
+  return edition === 'original'
+}
+
+export function usesCurrentStatementWording(): boolean {
+  return edition === 'current'
 }
 
 export function statementWording(previousWording: BilingualWording, currentWording: BilingualWording): BilingualWording {
-  return previous ? previousWording : currentWording
+  return usesPreviousStatementWording() ? previousWording : currentWording
 }
 
-/** Match old linked conditions during synchronous variant checks. Leave the stored nodes and the visible wording alone. */
+function withEdition<T>(next: StatementEdition, render: () => T): T {
+  const before = edition
+  edition = next
+  try { return render() } finally { edition = before }
+}
+
+/** Render the original generator during synchronous verification of old linked conditions. */
 export function withPreviousStatementWording<T>(render: () => T): T {
-  const before = previous
-  previous = true
-  try { return withPreviousWorkUnitWording(render) } finally { previous = before }
+  return withEdition('original', () => withPreviousWorkUnitWording(render))
+}
+
+/** Render the released classroom edition during synchronous verification of saved conditions. */
+export function withReleasedStatementWording<T>(render: () => T): T {
+  return withEdition('released', render)
 }
