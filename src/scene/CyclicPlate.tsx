@@ -85,7 +85,7 @@ const RoundBase = memo(function RoundBase({ clock, asphalt, lanes, schematic, re
           <path d="M0-74v-4m0-34v-4" stroke="var(--plate-axis, #4d6556)" strokeWidth="2.6"/>
         </g>}
         <g data-positive-axis="" transform="translate(0 43)" fill="none" stroke="var(--plate-axis, #425a4c)" strokeWidth="1.8" strokeLinecap="round">
-          <title>{tr('Положительное направление координаты — по часовой стрелке', 'Position increases clockwise')}</title>
+          <title>{tr('Координата растёт по часовой стрелке', 'Position increases clockwise')}</title>
           <path d="M22-4a40 40 0 0 1-44 0m3 7-3-7 8-.6M31-8v8m-4-4h8"/>
         </g>
       </>}

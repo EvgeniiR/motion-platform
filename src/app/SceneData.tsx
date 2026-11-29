@@ -34,8 +34,8 @@ export function SceneData({lesson, navigate}: {lesson: Lesson; navigate: (destin
       const add = (path: string, label: string, value: string) =>
         fields.push({section:'Участники', actor:actor.id, path, label, value})
       if (!stock || (scene.environment === 'work' && scene.independentStocks))
-        add(actor.id + '.initial', stock ? tr('Выполнено в начале', 'Initial output') : tr('Начальное положение', 'Initial position'), quantity(actor.initial, units.quantity))
-      if (actor.current !== undefined) add(actor.id + '.current', tr('Течение опыта', 'Current for this run'), quantity(actor.current, units.rate))
+        add(actor.id + '.initial', stock ? tr('Выполнено в начале', 'Work already completed') : tr('Начальное положение', 'Initial position'), quantity(actor.initial, units.quantity))
+      if (actor.current !== undefined) add(actor.id + '.current', tr('Скорость течения в этом опыте', 'Current speed in this trial'), quantity(actor.current, units.rate))
       if (actor.length !== undefined) add(actor.id + '.length', tr('Длина', 'Length'), quantity(actor.length, units.quantity))
       actor.stages.forEach((stage, index) => {
         const prefix = actor.stages.length > 1 ? tr('Этап {{0}} · ', 'Stage {{0}} · ', index + 1) : ''

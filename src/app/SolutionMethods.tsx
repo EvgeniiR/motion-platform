@@ -12,7 +12,7 @@ interface Props { result: Solution; duration: string; onSeek?: (minutes: string)
 function proofReason(reason: ProofRow['reason']) {
   return {
     start:tr('Начало', 'Start'), pursuit:tr('Начало погони', 'Start of pursuit'), stage:tr('Смена этапа', 'Stage change'),
-    bound:tr('Граница бака', 'Tank boundary'), answer:tr('Ответ', 'Answer'),
+    bound:tr('Пустой или полный бак', 'Tank empty or full'), answer:tr('Ответ', 'Answer'),
   }[reason]
 }
 const axes = ['x₁', 'x₂']
@@ -29,7 +29,7 @@ function ProofTable({evidence, duration, onSeek, onReplayProof}: FigureProps) {
   return <div className="ms-table-method cp-evidence-grid">
     <div className="cp-evidence-figure"><div className="ms-table-scroll"><table aria-label={tr('Табличное решение', 'Solution table')}>
       <thead><tr><th scope="col">{tr('Время, мин', 'Time, min')}</th>{series.map((line,i) => <th scope="col" key={i}>
-        {chase ? axes[i] : line.name}, {unit}</th>)}<th scope="col">{chase ? 'x₁ − x₂' : tr('До цели', 'Remaining to target')}, {unit}</th></tr></thead>
+        {chase ? axes[i] : line.name}, {unit}</th>)}<th scope="col">{chase ? 'x₁ − x₂' : tr('Осталось до цели', 'Amount left')}, {unit}</th></tr></thead>
       <tbody>{rows.map(row => {
         const delta = chase ? q(row.values[0]).sub(row.values[1]) : q(evidence.target).sub(row.values[0])
         return <tr key={row.minutes} data-time={row.minutes} className={row.reason === 'answer' ? 'ms-final-row' : ''}>
@@ -43,7 +43,7 @@ function ProofTable({evidence, duration, onSeek, onReplayProof}: FigureProps) {
       })}</tbody>
     </table></div>
     {chase && <div className="ms-symbols">{series.map((line,i) => <span key={i}>{axes[i]} — {line.name}</span>)}</div>}
-    </div><div className="cp-evidence-reading"><p>{chase ? tr('Вычитаем координаты в каждой строке. Встречу ищем после {{0}} мин.', 'Subtract the positions in each row. Look for the meeting point after {{0}} min.', n(evidence.after))
+    </div><div className="cp-evidence-reading"><p>{chase ? tr('В каждой строке вычитаем одну координату из другой. Ищем, когда разность равна нулю после {{0}} мин.', 'Subtract one position from the other in each row. Find when the difference reaches zero after {{0}} min.', n(evidence.after))
       : tr('Вычитаем имеющееся количество из цели {{0}} {{1}}. Ищем момент, когда остаток станет нулевым.',
         'Subtract the current amount from the target of {{0}} {{1}}. Find when the remaining amount reaches zero.', n(evidence.target), unit)}</p>
     <p>{chase ? tr('В момент {{0}} мин отрыв равен {{1}} {{2}}.', 'At {{0}} min, the gap is {{1}} {{2}}.', n(evidence.segmentStart), exact(amount.abs()), unit)
@@ -70,15 +70,15 @@ function TrainTable({evidence, duration, onSeek, onReplayProof}: {evidence: Trai
       <tbody>{evidence.rows.map(row => <tr key={row.minutes} data-time={row.minutes} className={row.reason === 'exit' ? 'ms-final-row' : undefined}>
         <th scope="row">{onReplayProof || (onSeek && q(row.minutes).cmp(duration) <= 0)
           ? <button type="button" aria-label={row.reason === 'stage' ? tr('Показать смену этапа в {{0}} мин', 'Show the stage change at {{0}} min', n(row.minutes)) :
-            row.reason === 'entry' ? tr('Показать вход на шкале', 'Go to entry on the timeline') : tr('Показать выход на шкале', 'Go to exit on the timeline')}
+            row.reason === 'entry' ? tr('Показать начало прохода', 'Go to the start of the passage') : tr('Показать конец прохода', 'Go to the end of the passage')}
             onClick={() => navigate(row)}>{n(row.minutes)}</button> : n(row.minutes)}
           <small>{labels[row.reason]}</small></th>
         {row.values.map((value,i) => <td key={i}>{n(value)}</td>)}
       </tr>)}</tbody>
     </table></div>
-    <div className="cp-evidence-reading">{evidence.origin === 'entry' && <p>{tr('Координаты отсчитаны от отметки входа.', 'Positions are measured from the entry marker.')}</p>}
-    <p>{tr('Длительность прохождения равна разности моментов выхода и входа: {{0}} − {{1}} = {{2}} мин.',
-      'Passage time is the exit time minus the entry time: {{0}} − {{1}} = {{2}} min.', n(evidence.exit), n(evidence.entry), n(evidence.elapsed))}</p></div>
+    <div className="cp-evidence-reading">{evidence.origin === 'entry' && <p>{tr('Ноль координат — на отметке въезда.', 'Positions are measured from the entry landmark.')}</p>}
+    <p>{tr('Из времени выхода вычитаем время входа. Получаем {{0}} − {{1}} = {{2}} мин.',
+      'Subtract the entry time from the exit time to get {{0}} − {{1}} = {{2}} min.', n(evidence.exit), n(evidence.entry), n(evidence.elapsed))}</p></div>
   </div>
 }
 
@@ -160,7 +160,7 @@ function ProofGraph({evidence, duration, onSeek, onReplayProof}: FigureProps) {
       <i style={{borderColor: colors[i], borderTopStyle: i ? 'dashed' : 'solid'}}/><span>{line.name}</span></li>)}
       {!chase && <li><i className="ms-goal-line"/><span>{tr('Цель {{0}} {{1}}', 'Target {{0}} {{1}}', n(evidence.target), unit)}</span></li>}
     </ul>
-    <div className="ms-knots" aria-label={tr('Точки смены этапов и ответа', 'Stage changes and answer')}>{rows.map((row,i) => {
+    <div className="ms-knots" aria-label={tr('Смена этапов и момент ответа', 'Stage changes and the answer time')}>{rows.map((row,i) => {
       if (row.reason === 'start') return null
       const caption = knotCaption(row,i)
       const quantities = chase && row.values[0] !== row.values[1]
@@ -177,7 +177,7 @@ function ProofGraph({evidence, duration, onSeek, onReplayProof}: FigureProps) {
     </div><div className="cp-evidence-reading"><p>{chase ? tr('На каждом этапе скорости постоянны, поэтому соединяем его крайние точки отрезками. После {{0}} мин ищем первое пересечение двух графиков.',
       'Speeds are constant on each stage, so join its endpoints with a straight line. Find the first intersection after {{0}} min.', n(evidence.after))
       : tr('Между отмеченными моментами темп постоянен. Проводим горизонталь на уровне цели и ищем её первое пересечение с графиком.', 'The rate is constant between the marked times. Draw a horizontal line at the target and find its first intersection with the graph.')}</p>
-    <div className="ms-equations"><span>{tr('На последнем участке, t в минутах', 'On the final segment, t in minutes')}</span>
+    <div className="ms-equations"><span>{tr('На последнем участке t измеряем в минутах', 'On the final segment, t is in minutes')}</span>
       {series.map((line,i) => <strong key={i}>{chase ? axes[i] : 'Q'} = {equation(line,evidence.segmentStart)}</strong>)}
       {!chase && <strong>Q = {n(evidence.target)}</strong>}
     </div>
@@ -242,7 +242,7 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
           'The dashed line joins the first and last points. Its slope is the average speed over the interval in {{0}}/min.', unit)
         : target !== undefined ? tr('Ищем точки на уровне {{0}} {{1}} после указанного в вопросе момента и считаем их по порядку.',
           'Find the points at {{0}} {{1}} after the time stated in the question and count them in order.', n(target), unit)
-        : tr('Между соседними точками величина меняется равномерно. Значение в заданный момент читаем по вертикальной оси.', 'The quantity changes at a constant rate between adjacent points. Read its value at the given time from the vertical axis.')}</p>}
+        : tr('На каждом отрезке величина меняется равномерно. От заданного времени поднимаемся до графика и читаем значение по вертикальной оси.', 'The quantity changes at a constant rate along each segment. At the given time, trace up to the line and read the value from the vertical axis.')}</p>}
       <p>{last.caption} · {reading}.</p></div>
   </div>
 }

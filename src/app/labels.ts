@@ -21,10 +21,10 @@ export const glyphLabels: Record<Glyph, string> = {
   get runner() { return tr('Бегун', 'Runner') },
   get hourHand() { return tr('Часовая стрелка', 'Hour hand') },
   get minuteHand() { return tr('Минутная стрелка', 'Minute hand') },
-  get inlet() { return tr('Приток', 'Inlet') },
-  get outlet() { return tr('Сток', 'Outlet') },
+  get inlet() { return tr('Подающая труба', 'Inlet pipe') },
+  get outlet() { return tr('Сливная труба', 'Drain pipe') },
   get worker() { return tr('Исполнитель', 'Worker') },
-  get marker() { return tr('Точка маршрута', 'Route marker') },
+  get marker() { return tr('Отметка на маршруте', 'Route marker') },
 }
 
 export const vesselLabels: Record<VesselStyle, string> = {

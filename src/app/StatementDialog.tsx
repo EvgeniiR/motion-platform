@@ -138,7 +138,7 @@ export function StatementDialog({doc, onClose, apply}: {
   return <Dialog wide className="sa-dialog" title={tr('Редактировать условие', 'Edit statement')} onClose={onClose}>
     <div className="wb-dialog-form sa-dialog-body">
       <div className="sa-editor-top"><strong id="sa-text-label">{tr('Текст условия', 'Statement text')}</strong>
-        <span>{automatic ? tr('Из сцены', 'From the scene') : tr('Авторское условие', 'Authored statement')}</span></div>
+        <span>{automatic ? tr('По данным сцены', 'Generated from scene settings') : tr('Авторское условие', 'Written statement')}</span></div>
       <div ref={host} className="sa-editor" role="textbox" aria-labelledby="sa-text-label" aria-multiline="true"
         contentEditable suppressContentEditableWarning spellCheck
         onBeforeInput={e => {
@@ -166,7 +166,7 @@ export function StatementDialog({doc, onClose, apply}: {
           if (e.key === 'Enter') { e.preventDefault(); insertText('\n') }
         }}/>
       {activePart && <div className="sa-source">
-        <span>{activePart.status === 'missing' ? tr('Исправление связи', 'Repair linked value') : tr('Из настроек сцены', 'From scene settings')}
+        <span>{activePart.status === 'missing' ? tr('Исправление связи', 'Repair linked value') : tr('Данные сцены', 'Scene data')}
           <strong>{activePart.text}</strong></span>
         {sourceDestination && selectedReference && <button type="button" className="wb-secondary" aria-haspopup="dialog"
           onClick={() => setEditSource(sourceDestination)}><Icon name="edit" size={16}/>
@@ -181,13 +181,13 @@ export function StatementDialog({doc, onClose, apply}: {
           </select>
         </label>
         {activePart ? <div className="sa-insert-actions">
-          <button type="button" className="wb-secondary" disabled={!option} onClick={() => option && replace(option.reference)}>{tr('Заменить связь', 'Replace linked value')}</button>
-          <button type="button" className="wb-text" onClick={() => replace()}>{tr('Удалить связь', 'Remove linked value')}</button>
+          <button type="button" className="wb-secondary" disabled={!option} onClick={() => option && replace(option.reference)}>{tr('Заменить связь', 'Replace link')}</button>
+          <button type="button" className="wb-text" onClick={() => replace()}>{tr('Удалить связь', 'Remove link')}</button>
         </div> : <button type="button" className="wb-secondary" disabled={!option} onClick={() => option && insert(option.reference)}>
           <Icon name="plus" size={16}/>{tr('Вставить в текст', 'Insert into statement')}</button>}
         {!activePart && <p>{tr('Поставьте курсор в текст или выделите фрагмент для замены.', 'Place the cursor in the text or select the text to replace.')}</p>}
       </div>
-      {!automatic && <button type="button" className="wb-text sa-restore" onClick={restore}><Icon name="undo"/>{tr('Вернуть текст из сцены', 'Restore statement from the scene')}</button>}
+      {!automatic && <button type="button" className="wb-text sa-restore" onClick={restore}><Icon name="undo"/>{tr('Вернуть условие по данным сцены', 'Restore generated statement')}</button>}
     </div>
     <div className="wb-dialog-actions sa-footer"><button className="wb-secondary" type="button" onClick={onClose}>{tr('Отмена', 'Cancel')}</button>
       <button type="button" className="wb-primary" onClick={save}>{tr('Применить', 'Apply')}</button></div>

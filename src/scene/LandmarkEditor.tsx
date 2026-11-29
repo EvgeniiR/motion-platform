@@ -18,7 +18,7 @@ export interface EditLandmarks {
 
 function errorMessage(reason: LandmarkEditError['reason']) {
   switch (reason) {
-    case 'read-only': return tr('Измените источник координаты в настройках сцены.', 'Change the source of this coordinate in scene settings.')
+    case 'read-only': return tr('Откройте настройки сцены, чтобы изменить способ задания координаты.', 'Open Scene settings to change how this position is set.')
     case 'number': return tr('Введите число или дробь, например 3/2.', 'Enter a number or a fraction such as 3/2.')
     case 'bounds': return tr('Значение выходит за заданные границы величины.', 'This value is outside the allowed range.')
   }
@@ -82,7 +82,7 @@ export function LandmarkEditor({actions, ...plate}: LinearPlateProps & {actions:
         <strong>{selected.label}</strong>{' · '}{resolveStatementQuantity(display, selected.at, display.scene.unit).text}
       </p>}
       <p>{source.editable ?
-        (entry !== undefined ? tr('Предпросмотр. Отпустите отметку или нажмите «Применить», чтобы пересчитать сцену.', 'Preview. Release the landmark or select Apply to recalculate the scene.') :
+        (entry !== undefined ? tr('Отпустите отметку или нажмите «Применить», чтобы обновить сцену.', 'Release the landmark or select Apply to update the scene.') :
           (source.parameterLabel ? tr('Связанная величина «{{0}}». ', 'Linked quantity “{{0}}”. ', source.parameterLabel) : '') + tr('Перетащите отметку или введите точную координату.', 'Drag the landmark or enter its exact position.')) :
         source.reason === 'formula' ? tr('Координата вычисляется по формуле. Измените её в настройках сцены.', 'A formula determines this position. Edit it in scene settings.') :
           tr('Координата зависит от неизвестной величины. Её источник доступен в настройках сцены.', 'This position depends on an unknown quantity. Open scene settings to see its source.')}</p>

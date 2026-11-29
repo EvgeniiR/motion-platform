@@ -49,7 +49,7 @@ const Menu = memo(function Menu({visible, later, group, relation, select, choice
   const relationText = relation && relations[relation]()
   const simultaneous = current && group && group.labels.length > 1
   const when = group && (current ? relationText : relationText + ' · ' + exact(group.time) + tr(' мин', ' min'))
-  const summary = simultaneous ? tr('События сейчас ({{0}})', 'Events now ({{0}})', group.labels.length) : group
+  const summary = simultaneous ? tr('События сейчас ({{0}})', 'Current events ({{0}})', group.labels.length) : group
     ? when + ' · ' + group.labels[0] + (group.labels.length > 1 ? ' +' + (group.labels.length - 1) : '') : ''
   const full = group ? tr('События на шкале. ', 'Timeline events. ') + relationText + ' · ' + label(group) : tr('События на шкале', 'Timeline events')
   function row(event: EventGroup) {
@@ -64,7 +64,7 @@ const Menu = memo(function Menu({visible, later, group, relation, select, choice
   return <details ref={disclosure} className="mt-event-labels">
     <summary aria-label={full} title={full}><i aria-hidden="true"/>{!simultaneous && <b>{tr('События', 'Events')}</b>}<span>{summary}</span><Glyph name="down" /></summary>
     <div className="mt-event-list">{choice}{visible.map(row)}
-      {later.length > 0 && <><p>{tr('За пределами шкалы · при выборе шкала продлится', 'Beyond the timeline · select an event to extend it')}</p>{later.map(row)}</>}
+      {later.length > 0 && <><p>{tr('Выберите событие за пределами шкалы, чтобы продлить её.', 'Select an event beyond the timeline to extend it.')}</p>{later.map(row)}</>}
     </div>
   </details>
 })

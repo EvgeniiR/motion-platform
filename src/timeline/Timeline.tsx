@@ -279,8 +279,8 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
 
   return <section className="mt-transport" data-graph-time={graphTimeControl || undefined} aria-label={tr('Управление временем', 'Playback controls')}>
     <div className="mt-ruler-row">
-      <div className="mt-readout" style={{'--mt-digits': scale.width} as CSSProperties}><span className="mt-caption"><Glyph name="clock" />{tr('Время кадра', 'Time')}</span>
-        <button type="button" className="mt-open-time" title={tr('Открыть точное время', 'Enter exact time')} aria-label={tr('Открыть точное время', 'Enter exact time')} onClick={openExactTime}>
+      <div className="mt-readout" style={{'--mt-digits': scale.width} as CSSProperties}><span className="mt-caption"><Glyph name="clock" />{tr('Время', 'Time')}</span>
+        <button type="button" className="mt-open-time" title={tr('Ввести точное время', 'Enter exact time')} aria-label={tr('Ввести точное время', 'Enter exact time')} onClick={openExactTime}>
           <output aria-live="off">{timeLabel} <small>{tr('мин', 'min')}</small></output>
         </button>
         {graphTimeControl && repeat && <small>{tr('Повтор', 'Loop')} {exact(range.start)}–{exact(range.end)} {tr('мин', 'min')}</small>}
@@ -288,16 +288,16 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
       {!graphTimeControl && ruler}
     </div>
     <div className="mt-controls">
-      <div className="mt-play-group" role="group" aria-label={tr('Пуск и пошаговый показ', 'Playback and stepping')}>
+      <div className="mt-play-group" role="group" aria-label={tr('Пуск, пауза и шаг по времени', 'Play, pause, and step through time')}>
         <button type="button" className="mt-square" aria-label={tr('Шаг назад', 'Step back')} title={tr('Назад на {{0}} мин', 'Back by {{0}} min', exact(step))} disabled={time.cmp(0) <= 0} onClick={() => moveStep(-1)}><Glyph name="back" /></button>
         <button type="button" className="mt-play" onClick={() => direction ? pause() : play(1)} aria-label={direction ? tr('Пауза', 'Pause') : tr('Воспроизвести', 'Play')}>
           <Glyph name={direction ? 'pause' : 'play'} /><span>{direction ? tr('Пауза', 'Pause') : tr('Пуск', 'Play')}</span>
         </button>
         <button type="button" className="mt-square" aria-label={tr('Шаг вперёд', 'Step forward')} title={tr('Вперёд на {{0}} мин', 'Forward by {{0}} min', exact(step))} disabled={time.cmp(duration) >= 0} onClick={() => moveStep(1)}><Glyph name="next" /></button>
       </div>
-      <button type="button" className="mt-reverse" aria-label={tr('Воспроизвести назад', 'Play backward')} aria-pressed={direction === -1} title={tr('Воспроизвести назад', 'Play backward')} onClick={() => play(-1)}><Glyph name="reverse" /><span>{tr('Обратный ход', 'Reverse')}</span></button>
-      <label className="mt-speed"><span>{tr('1 с =', '1 s =')}</span><select aria-label={tr('Темп показа, минут за секунду', 'Playback speed, minutes per second')} value={customSpeed?.id ?? ''} onChange={e => changeSpeed(e.target.value)}>
-        <optgroup label={tr('По длительности урока', 'Based on lesson duration')}><option value="">{pausedReading(increment)} {tr('мин', 'min')}</option></optgroup>
+      <button type="button" className="mt-reverse" aria-label={tr('Показать в обратном порядке', 'Play backward')} aria-pressed={direction === -1} title={tr('Показать в обратном порядке', 'Play backward')} onClick={() => play(-1)}><Glyph name="reverse" /><span>{tr('Назад', 'Reverse')}</span></button>
+      <label className="mt-speed"><span>{tr('1 с =', '1 s =')}</span><select aria-label={tr('Минут сцены за секунду показа', 'Scene minutes per second of playback')} value={customSpeed?.id ?? ''} onChange={e => changeSpeed(e.target.value)}>
+        <optgroup label={tr('Автоматически', 'Automatic')}><option value="">{pausedReading(increment)} {tr('мин', 'min')}</option></optgroup>
         <optgroup label={tr('Задать темп', 'Set speed')}>{speedOptions.map(option => <option key={option.id} value={option.id}>{option.label} {tr('мин', 'min')}</option>)}</optgroup>
       </select></label>
       <button type="button" className="mt-settings" aria-label={tr('Настройки времени', 'Time settings')} title={tr('Настройки времени', 'Time settings')} aria-controls={detailsId} aria-expanded={expanded}
@@ -313,13 +313,13 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
         </form>
         <form onSubmit={e => applyInput(e, () => { const value = parseTime(stepText); if (value.cmp(0) <= 0) throw new Error(); setCustomStep(value); setStepDraft(undefined) }, tr('Введите шаг больше нуля.', 'Enter a step greater than zero.'))}>
           <label>{tr('Шаг, мин', 'Step, min')}<input type="text" value={stepText} onChange={e => setStepDraft(e.target.value)} /></label><button>{tr('Задать шаг', 'Set step')}</button>
-          {customStep && <button type="button" onClick={() => {setCustomStep(undefined); setStepDraft(undefined)}}>{tr('Автошаг', 'Auto step')}</button>}
+          {customStep && <button type="button" onClick={() => {setCustomStep(undefined); setStepDraft(undefined)}}>{tr('Шаг автоматически', 'Automatic step')}</button>}
         </form>
         <label className="mt-zoom">{graphTimeControl ? tr('Масштаб шкалы урока', 'Lesson timeline zoom') : tr('Масштаб', 'Zoom')}<select value={zoom} onChange={e => changeZoom(Number(e.target.value))}>
           {[1, 2, 4, 8, 16].map(z => <option value={z} key={z}>{z === 1 ? tr('Вся шкала', 'Full timeline') : '×' + z}</option>)}</select></label>
       </div>
       <form onSubmit={e => applyInput(e, setIntervalRepeat, tr('Начало повтора должно быть раньше конца, оба момента — в пределах шкалы.', 'The loop must start before it ends. Both times must be within the timeline.'))}>
-        <fieldset className="mt-loop"><legend>{tr('Повтор интервала', 'Loop interval')}</legend>
+        <fieldset className="mt-loop"><legend>{tr('Повтор участка шкалы', 'Loop section of the timeline')}</legend>
           <div className="mt-loop-controls">
             <div><label>{tr('Начало, мин', 'Start, min')}<input value={startText} onChange={e => setStartText(e.target.value)} /></label>
               <button type="button" aria-label={tr('Взять текущее время для начала', 'Use current time as the start')} onClick={() => setStartText(current.current.toString())}>{tr('Сейчас', 'Now')}</button></div>
@@ -332,8 +332,8 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
         </fieldset>
       </form>
       {eventGroups.length > 0 && <div className="mt-events"><span>{tr('События', 'Events')}</span>
-        <button type="button" disabled={!prior} onClick={() => prior && seekEvent(prior)}>{tr('Предыдущее', 'Previous')}</button>
-        <button type="button" disabled={!next} onClick={() => next && seekEvent(next)}>{tr('Следующее', 'Next')}</button>
+        <button type="button" disabled={!prior} onClick={() => prior && seekEvent(prior)}>{tr('Предыдущее событие', 'Previous event')}</button>
+        <button type="button" disabled={!next} onClick={() => next && seekEvent(next)}>{tr('Следующее событие', 'Next event')}</button>
       </div>}
       {error && <p className="mt-error" role="alert">{error}</p>}
     </div>}

@@ -36,23 +36,23 @@ export function GraphStageEditor({lesson, initial, apply, close, openSource}:Pro
       <div className="gm-choices">
         <label>{tr('Участник', 'Participant')}<select disabled={editing} value={actorId} onChange={e => {setActor(e.target.value); chooseSpan(undefined)}}>
           {shown.scene.actors.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-        <label>{tr('Закон движения', 'Motion law')}<select disabled={editing} value={quantity}
+        <label>{tr('Что показать на графике', 'Graph quantity')}<select disabled={editing} value={quantity}
           onChange={e => {setQuantity(e.target.value as GraphChoice['quantity']); chooseSpan(undefined)}}>
-          <option value="position">{tr('Координата x(t)', 'Position x(t)')}</option><option value="distance">{tr('Пройденный путь s(t)', 'Distance travelled s(t)')}</option></select></label>
+          <option value="position">{tr('Координата x(t)', 'Position x(t)')}</option><option value="distance">{tr('Пройденный путь s(t)', 'Distance traveled s(t)')}</option></select></label>
         {spans.length > 1 && span && <label>{tr('Участок', 'Interval')}<select disabled={editing} value={span.id} onChange={e => chooseSpan(e.target.value)}>
           {spans.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>}
       </div>
       {span && span.sources.length > 0 && <div className="gm-sources">
-        <strong>{tr('Исходные правила', 'Source rules')}</strong>
+        <strong>{tr('От чего зависит этот участок', 'What determines this interval')}</strong>
         {span.sources.map(source => <button type="button" className="wb-secondary" disabled={editing}
           key={source.path+'-'+source.label} onClick={() => openSource(destination(source))}><Icon name="edit" size={15}/>{source.label}</button>)}
       </div>}
     </>
-  return <Dialog title={tr('Задать ломаной', 'Define by vertices')} wide onClose={close}>
+  return <Dialog title={tr('Задать ломаной', 'Define motion by graph')} wide onClose={close}>
       {span?.editable ? <EditableRun choices={choices} editing={editing} key={actorId+'/'+quantity+'/'+span.id} {...{span,quantity,lesson,actorId,apply,close}} markEditing={setEditing}/> :
-        <div className="gm-editor"><div className="gm-scroll">{choices}<p>{span?.sources.length ? tr('Этот участок зависит от исходных правил. Откройте правило, чтобы изменить его.', 'This interval depends on the source rules. Open a rule to edit it.') :
-          tr('Для этого участника нет участка, который можно задать ломаной.', 'This participant has no interval that can be defined by vertices.')}</p></div>
-          <div className="gm-actions"><button type="button" className="wb-secondary" onClick={close}>{tr('Закрыть редактор', 'Close editor')}</button></div></div>}
+        <div className="gm-editor"><div className="gm-scroll">{choices}<p>{span?.sources.length ? tr('Измените данные этого участка в настройках сцены.', 'Open the scene settings to change the givens for this interval.') :
+          tr('Для этого участника сейчас нельзя задать движение ломаной.', 'For this participant, motion can’t currently be defined by a graph.')}</p></div>
+          <div className="gm-actions"><button type="button" className="wb-secondary" onClick={close}>{tr('Закрыть', 'Close')}</button></div></div>}
   </Dialog>
 }
 
@@ -65,13 +65,13 @@ function EditableRun({editing,...props}:RunProps & {editing:boolean}) {
   const [last,setLast] = useState(stages.length-1)
   const selected = useMemo(() => graphMotionSubspan(span,stages[first].stageId!,stages[last].stageId!), [span,first,last])
   const choices = <>{props.choices}
-    {!span.declared && stages.length > 1 && <details className="gm-range"><summary>{tr('Границы участка ·', 'Interval boundaries ·')} {selected.label}</summary>
+    {!span.declared && stages.length > 1 && <details className="gm-range"><summary>{tr('Границы участка ·', 'Time interval ·')} {selected.label}</summary>
       <div className="gm-choices">
-        <label>{tr('С вершины', 'From vertex')}<select value={first} disabled={editing} onChange={e => {
+        <label>{tr('Начало участка', 'Start time')}<select value={first} disabled={editing} onChange={e => {
           const i = +e.target.value
           setFirst(i); if (i>last) setLast(i)
         }}>{stages.map((v,i) => <option key={v.stageId} value={i}>{v.minutes} {tr('мин', 'min')}</option>)}</select></label>
-        <label>{tr('До вершины', 'To vertex')}<select value={last} disabled={editing} onChange={e => setLast(+e.target.value)}>
+        <label>{tr('Конец участка', 'End time')}<select value={last} disabled={editing} onChange={e => setLast(+e.target.value)}>
           {stages.map((v,i) => i >= first && <option key={v.stageId} value={i}>{span.vertices[i+1].minutes} {tr('мин', 'min')}</option>)}</select></label>
       </div></details>}
   </>
@@ -138,40 +138,40 @@ function GraphSpanForm({span,quantity,lesson,actorId,apply,close,markEditing,cho
     e.preventDefault()
     if (error) return
     try {apply(applyGraphMotion(lesson,actorId,quantity,span.id,vertices))}
-    catch (e) {setApplyError(e instanceof GraphMotionError ? describeGraphMotionError(e) : tr('Не удалось применить закон движения.', 'Could not apply the motion law.'))}
+    catch (e) {setApplyError(e instanceof GraphMotionError ? describeGraphMotionError(e) : tr('Не удалось сохранить график движения.', 'Couldn’t save the motion graph.'))}
   }}>
     <div className="gm-scroll">{choices}
-    {span.vertices.some(v => v.value === '') && <p className="gm-interval-note">{tr('Значения к началу или концу участка неизвестны. Введите вершины как новые данные условия.', 'A value at the start or end of the interval is unknown. Enter vertices as new givens.')}</p>}
+    {span.vertices.some(v => v.value === '') && <p className="gm-interval-note">{tr('Для построения не хватает значений на концах участка. Введите их в таблицу, чтобы добавить в условие.', 'The graph needs values at both endpoints. Enter them in the table to add them to the problem.')}</p>}
     <div className="gm-data-layout"><VertexPlot {...{vertices,selected,quantity,unit,change,focusRow}} select={setSelected} lockStartValue={span.lockStartValue} lockEndValue={!!span.lockEndValue}/>
     <div className="gm-grid-editor"><table ref={table} className="gm-table">
       <caption>{tr('Вершины ломаной', 'Polyline vertices')}</caption>
       <thead><tr><th scope="col">№</th><th scope="col">{tr('Время, мин', 'Time, min')}</th><th scope="col">{quantity === 'position' ? 'x' : 's'}, {unit}</th>
-        {quantity === 'distance' && <th scope="col">{tr('По оси x', 'Direction along x')}</th>}</tr></thead>
+        {quantity === 'distance' && <th scope="col">{tr('Направление', 'Direction along x')}</th>}</tr></thead>
       <tbody>{vertices.map((v,i) => <tr key={v.stageId ?? 'row-'+i} data-selected={i===selected || undefined} onFocus={() => setSelected(i)}>
         <th scope="row"><button type="button" className="gm-index" aria-pressed={selected===i}
           aria-label={tr('Выбрать вершину {{0}}', 'Select vertex {{0}}', i+1)} onClick={() => setSelected(i)}>{i+1}</button></th>
         <td><input aria-label={tr('Время вершины {{0}}, мин', 'Time at vertex {{0}}, min', i+1)} value={v.minutes} autoComplete="off" spellCheck={false}
           aria-invalid={error?.row===i || undefined} aria-describedby={error?.row===i ? issueId : undefined}
           readOnly={i===0 || i===vertices.length-1} onChange={e => change(i,{minutes:e.target.value})}/></td>
-        <td><input aria-label={quantity === 'position' ? tr('Координата вершины {{0}}, {{1}}', 'Position at vertex {{0}}, {{1}}', i+1, unit) : tr('Путь вершины {{0}}, {{1}}', 'Distance at vertex {{0}}, {{1}}', i+1, unit)}
+        <td><input aria-label={quantity === 'position' ? tr('Координата вершины {{0}}, {{1}}', 'Position at vertex {{0}}, {{1}}', i+1, unit) : tr('Пройденный путь в вершине {{0}}, {{1}}', 'Distance traveled at vertex {{0}}, {{1}}', i+1, unit)}
           autoComplete="off" spellCheck={false} aria-invalid={error?.row===i || undefined} aria-describedby={error?.row===i ? issueId : undefined} readOnly={(i===0 && span.lockStartValue) || (i===vertices.length-1 && span.lockEndValue)} value={v.value}
           onChange={e => change(i,{value:e.target.value})}/></td>
         {quantity === 'distance' && <td>{i < vertices.length-1 && <select aria-label={tr('Направление после вершины {{0}}', 'Direction after vertex {{0}}', i+1)} value={v.direction ?? ''}
           onChange={e => change(i,{direction:e.target.value === '' ? undefined : e.target.value === '1' ? 1 : -1})}>
-          <option value="">{tr('Выбрать', 'Select')}</option><option value="1">{tr('К +x', 'Toward +x')}</option><option value="-1">{tr('К −x', 'Toward −x')}</option>
+          <option value="">{tr('Выбрать', 'Select')}</option><option value="1">{tr('В сторону +x', 'Toward +x')}</option><option value="-1">{tr('В сторону −x', 'Toward −x')}</option>
         </select>}</td>}
       </tr>)}</tbody>
     </table>
     <div className="gm-row-actions"><button type="button" className="wb-secondary" disabled={!!error}
-      onClick={insert}><Icon name="plus" size={15}/>{tr('Вставить между {{0}} и {{1}}', 'Insert between {{0}} and {{1}}', interval+1, interval+2)}</button>
+      onClick={insert}><Icon name="plus" size={15}/>{tr('Добавить вершину между {{0}} и {{1}}', 'Add vertex between {{0}} and {{1}}', interval+1, interval+2)}</button>
       {selected>0 && selected<vertices.length-1 && !vertices[selected].stageId &&
       <button type="button" className="wb-text" onClick={remove}>{tr('Убрать вершину', 'Remove vertex')} {selected+1}</button>}
     </div>
     </div></div>
-    <p className="gm-interval-note">{tr('Между вершинами движение равномерное. После последней вершины сохраняется прежнее правило движения.', 'Motion is uniform between vertices. After the last vertex, the existing motion rule applies.')}</p>
+    <p className="gm-interval-note">{tr('Между вершинами скорость постоянна. После последней вершины действуют прежние этапы движения.', 'Velocity is constant between vertices. After the final vertex, the existing stages still apply.')}</p>
     {(error || applyError) && <p id={issueId} className="wb-error" role="alert">{error?.message || applyError}</p>}
     </div>
     <div className="gm-actions"><button type="button" className="wb-secondary" onClick={close}>{tr('Отмена', 'Cancel')}</button>
-      <button type="submit" disabled={!!error} className="wb-primary">{tr('Применить ломаную', 'Apply polyline')}</button></div>
+      <button type="submit" disabled={!!error} className="wb-primary">{tr('Применить график', 'Apply graph')}</button></div>
   </form>
 }

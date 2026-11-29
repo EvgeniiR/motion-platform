@@ -43,5 +43,5 @@ it.each([['0','items'], ['1','item'], ['6','items']])('shows the work total with
   const simulation: Simulation = {duration:q(10), extent:q(20), events:[], knots:[], unreached:[], stateAt:() => measured}
   const html = withAppLocale('en', () => renderToStaticMarkup(<Views lesson={work} simulation={simulation} frame={measured}
     mode="graph" onSeek={() => {}} />))
-  expect(html).toContain('Total output · ' + amount + ' ' + unit + '"')
+  expect(html).toContain('Work completed together · ' + amount + ' ' + unit + '"')
 })

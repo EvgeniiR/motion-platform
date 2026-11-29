@@ -42,17 +42,17 @@ export function PreparationPreview({draft, authored, locate}: {
   }
   const invalidField = incompleteField
   return <section className="aw-preview" aria-label={tr('Предпросмотр условия', 'Statement preview')}>
-    <h3><Icon name="statement"/>{readingAuthored ? tr('Авторское условие', 'Authored statement') : tr('Условие по сцене', 'Statement from the scene')}</h3>
+    <h3><Icon name="statement"/>{readingAuthored ? tr('Авторское условие', 'Written statement') : tr('Условие по данным сцены', 'Statement from the scene settings')}</h3>
     {contradiction && <p role="status" className="wb-error">{contradiction}</p>}
     {incomplete ? <>
-      <p>{invalidField ? fieldErrorSummary(invalidField) : tr('Проверьте данные для условия.', 'Check the values supplied for the statement.')}</p>
+      <p>{invalidField ? fieldErrorSummary(invalidField) : tr('Исправьте данные, чтобы составить условие.', 'Fix the scene settings to generate the statement.')}</p>
       {invalidField && locate && <button className="aw-link" type="button" onClick={() => locate(invalidField)}>{tr('Перейти к полю', 'Go to field')}</button>}
     </> : <>
       {paragraphs.map((part, index) => <p key={index}>{part}</p>)}
       {question && <p className="aw-preview-question">{question}</p>}
-      {missing > 0 && <small>{tr('Связи для исправления в редакторе условия: {{0}}.', 'Linked values to repair in the statement editor: {{0}}.', missing)}</small>}
+      {missing > 0 && <small>{tr('Связи, которые нужно исправить в редакторе условия: {{0}}.', 'Links to fix in the statement editor: {{0}}.', missing)}</small>}
     </>}
     {hasAuthored && <button className="aw-link" type="button" onClick={() => setShowGenerated(!showGenerated)}>
-      {readingAuthored ? tr('Сравнить с условием по сцене', 'Compare with the statement from the scene') : tr('Показать авторское условие', 'Show the authored statement')}</button>}
+      {readingAuthored ? tr('Сравнить с условием по данным сцены', 'Compare with the generated statement') : tr('Показать авторское условие', 'Show the written statement')}</button>}
   </section>
 }

@@ -14,7 +14,7 @@ const subjects: [Environment, string, string, string][] = [
 ]
 
 export function EnvironmentPicker({choose, compare}: {choose: (env: Environment) => void; compare: (env: 'tank'|'work') => void}) {
-  return <><div className="aw-subjects" role="group" aria-label={tr('Окружение', 'Environment')}>{subjects.map(([env, ru, en, path]) =>
+  return <><div className="aw-subjects" role="group" aria-label={tr('Где происходит действие', 'Where the lesson takes place')}>{subjects.map(([env, ru, en, path]) =>
     <button key={env} type="button" onClick={() => choose(env)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
       <span><strong>{environmentLabels[env]}</strong><small>{tr(ru, en)}</small></span>

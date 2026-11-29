@@ -6,8 +6,8 @@ import { seriesColor } from './seriesColor';
 import { memo, useId, useMemo } from 'react';
 import type { Lesson } from '../domain/model';
 import { fillExperimentCapacity } from '../domain/fillExperiments';
-import { resolveQuantity } from '../domain/units';
-import { q } from '../domain/rational';
+import { displayUnit, resolveQuantity } from '../domain/units';
+import { q, type Rational } from '../domain/rational';
 import type { Frame, Simulation, WorkActivity } from '../domain/simulation';
 import { Figure } from './Figures';
 import { quantityReading } from '../timeline/readings';
@@ -121,7 +121,7 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
 function activityLabel(activity: WorkActivity) {
   return {
     waiting:tr('Ждёт начала', 'Waiting to start'), paused:tr('Не работает', 'Idle'),
-    adding:tr('Работает', 'Working'), removing:tr('Уменьшает объём', 'Reducing output'),
+    adding:tr('Работает', 'Working'), removing:tr('Объём работы уменьшается', 'Work completed is decreasing'),
   }[activity];
 }
 
@@ -159,6 +159,8 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
   const independent = lesson.scene.independentStocks;
   const height = (independent ? 76 : 115) + rows*rowHeight+18*(labelScale-1);
   const amount = frame.stock ?? q(0);
+  const singleJob = simulation.extent.cmp(1) === 0 && displayUnit(lesson.scene.unit, 'en') === 'job';
+  const progress = (value: Rational) => singleJob ? tr('{{0}} из 1', '{{0}} of 1', value.toString()) : quantityReading(value,unit);
   const full = Math.min(1, Math.max(0,amount.div(simulation.extent).toNumber()));
   return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <Room width={width} height={height} schematic={schematic} tank={false}/>
@@ -167,7 +169,7 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
       const py = 117+rowHeight*Math.floor(i/cols);
       const state = frame.actors[i];
       const activity = state.workActivity!;
-      const amountText = !playing && (givens ? givens.actor(actor.id,frame.time)?.position : quantityReading(state.position,unit));
+      const amountText = !playing && (givens ? givens.actor(actor.id,frame.time)?.position : progress(state.position));
       return <g key={actor.id} data-work-activity={activity} data-scene-actor={actor.id} transform={`translate(${px} ${py})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
         {!schematic ? <Workbench activity={activity}/> : <g fill="currentColor" transform="translate(0 -22)">
           <ActorMark index={i} radius={11}/>
@@ -190,7 +192,7 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
     {!independent && <g>
     <rect x="17" y={height-band} width={width-34} height={band-13} rx="5" fill="var(--plate-card, #f8f4e3)" stroke="var(--plate-axis, #b6b69c)"/>
     <text className="mp-plate-mark" x="29" y={height-35}>{tr('Выполнено', 'Work completed')}</text>
-    {!playing && <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{givens ? givens.stock(frame.time) : quantityReading(amount,unit)}</text>}
+    {!playing && <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{givens ? givens.stock(frame.time) : progress(amount)}</text>}
     <rect x="29" y={height-27} width={width-58} height="5" stroke={schematic ? 'var(--plate-axis)' : 'none'} strokeWidth="1.5" fill="var(--plate-card, #d8decc)"/><rect x="29" y={height-27} width={(width-58)*full} height="5" fill="var(--plate-accent, #418b7c)"/>
     </g>}
   </svg>;
@@ -199,7 +201,7 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
 export function StockPlate(props: Props) {
   if (props.lesson.scene.environment === 'tank' && props.lesson.scene.independentStocks) {
     const columns = Math.min(props.lesson.scene.actors.length, Math.max(1, Math.floor(props.width / 265)));
-    return <div className="mp-fill-experiments" role="group" aria-label={tr('Независимые наполнения', 'Separate filling experiments')}
+    return <div className="mp-fill-experiments" role="group" aria-label={tr('Наполнение отдельных ёмкостей', 'Filling separate tanks')}
       style={{display:'grid', gridTemplateColumns:'repeat('+columns+',minmax(0,1fr))',gap:8}}>
       {props.lesson.scene.actors.map((actor, index) => <section key={actor.id} aria-label={actor.name}>
         <h3>{actor.name}</h3>

@@ -71,7 +71,7 @@ const SceneFrame = memo(function SceneFrame({lesson, simulation, store, schemati
 
 function WorkTotalReading({store, unit}: {store:Store; unit:string}) {
   const {stock, playing} = useSyncExternalStore(store.subscribe, store.get, store.get)
-  return <p className="wb-work-total" aria-label={tr('Общий результат в текущий момент', 'Combined output at the current time')}><span>{tr('Выполнено вместе', 'Completed together')}</span>
+  return <p className="wb-work-total" aria-label={tr('Объём общей работы к выбранному моменту', 'Work completed together by the selected time')}><span>{tr('Выполнено вместе', 'Work completed together')}</span>
     <strong>{stock ? (playing ? '≈' + compact(stock) : pausedReading(stock)) + ' ' + displayUnit(unit, appLocale()) : tr('Недостаточно данных', 'Insufficient information')}</strong></p>
 }
 
@@ -451,7 +451,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       stock: tr('количество', 'quantity'),
     }[reading.quantity]
     const frameLabel = selectedCase ? tr('При {{0}}. ', 'For {{0}}. ', selectedCase.evidence.label)
-      : run ? tr('Опыт «{{0}}». ', 'Run “{{0}}”. ', workRunLabel(visibleLesson, run))
+      : run ? tr('Опыт «{{0}}». ', 'Trial “{{0}}”. ', workRunLabel(visibleLesson, run))
       : reference ? tr('Относительно участника «{{0}}». ', 'Relative to “{{0}}”. ', reference)
       : trial ? tr('Пробная подстановка. ', 'Trial values. ') : ''
     const text = frameLabel + (actor ? actor + ', ' : '') + tr('{{0}} в {{1}} мин — {{2}} {{3}}', '{{0}} at {{1}} min — {{2}} {{3}}', quantity, reading.time, reading.value, reading.unit)
@@ -464,7 +464,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       ...(reading.actorId && {actorId:reading.actorId, actorName:actor}),
       ...(referenceActorId && {referenceActorId}), ...(run && {workRun:run})}
     changeNotes([...doc.notes, { id: crypto.randomUUID(), ...anchor, text, ...(!selectedCase && {observation}) }])
-    notify(tr('Наблюдение добавлено в своё решение', 'Observation added to your solution'))
+    notify(tr('Наблюдение записано в решение', 'Observation added to your solution'))
   }
   const custom = doc.statementOverride !== undefined || ('statement' in doc && doc.statement !== undefined)
   const entry = lesson.question.kind === 'custom' ? <div className="cp-entry-actions">
@@ -495,8 +495,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     close={() => { origin.current = 'statement'; leaveProof(false,true) }}
     source={lesson} replay={playback.replay}/>
   const returnLabel = pane === 'notes' ? tr('К решению', 'Back to solution') : pane === 'graph' ? tr('К графику', 'Back to graph') : tr('К таблице', 'Back to table')
-  const sceneAction = expanded && reading ? tr('К разбору', 'Back to walkthrough') : expanded ? toolPane ? returnLabel : tr('Свернуть сцену', 'Collapse scene') : graphOnStage ? tr('Развернуть график условия', 'Expand the given graph') : tr('Развернуть сцену', 'Expand scene')
-  const runSwitch = run && <div className="wc-runs" role="group" aria-label={tr('Выбрать опыт', 'Choose a run')}><strong>{tr('Опыт', 'Run')}</strong>
+  const sceneAction = expanded && reading ? tr('К разбору', 'Back to the worked solution') : expanded ? toolPane ? returnLabel : tr('Свернуть сцену', 'Collapse scene') : graphOnStage ? tr('Развернуть график условия', 'Expand the given graph') : tr('Развернуть сцену', 'Expand scene')
+  const runSwitch = run && <div className="wc-runs" role="group" aria-label={tr('Выбрать опыт', 'Choose a trial')}><strong>{tr('Опыт', 'Trial')}</strong>
         {workRunChoices.map(value => <button type="button" key={value} aria-pressed={run === value} onClick={() => {
           if (value !== run) { playback.reset(); setSelectedRun(value) }
         }}>{workRunLabel(visibleLesson, value)}</button>)}
@@ -507,8 +507,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     stageOrigin={event => statedEventIds.has(event.id) ? tr('Из условия', 'Given in the problem') : trial ? tr('Пробная сцена', 'Trial scene') : tr('По расчёту', 'Calculated')}
     proofMoments={timelineMoments} onMoment={replayProof}
     eventChoice={canShowMoments && <><label className="mt-event-choice"><input type="checkbox" checked={showMoments}
-      onChange={e => setEventChoice({lesson,enabled:e.target.checked})}/>{tr('События из разбора', 'Events from the solution')}</label>
-      {showMoments && !timelineMoments.length && <p>{tr('В разборе пока нет моментов для этой шкалы.', 'No moments from the solution are available on this timeline.')}</p>}</>}/></div>
+      onChange={e => setEventChoice({lesson,enabled:e.target.checked})}/>{tr('События из разбора', 'Events from the worked solution')}</label>
+      {showMoments && !timelineMoments.length && <p>{tr('В разборе пока нет событий для показа на шкале.', 'The worked solution has no events to show on the timeline.')}</p>}</>}/></div>
   const sceneMoment = canSeekProof && !givens && (reading || showMoments) ? playback.moment : undefined
   const picture = <Fragment key="picture">
     {graphOnStage ? <div className="wb-projected-graph">
@@ -523,12 +523,12 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         projected={expanded} departures={departures} givens={givens} relative={relative} proofMoment={sceneMoment}
         lesson={visibleScene} simulation={simulation} store={store} schematic={stageView === 'schematic'} onSelectActor={editActor}
         landmarkEdit={editing ? {authoredLesson: lesson, apply: changeLesson, close: closeLandmarks} : undefined}/>
-      {!relative && simulation.unreached.length > 0 && <details className="wb-unreached"><summary>{tr('Есть этапы без старта', 'Some stages never start')}</summary>
+      {!relative && simulation.unreached.length > 0 && <details className="wb-unreached"><summary>{tr('Некоторые этапы не начались', 'Some stages haven’t started')}</summary>
         <ul>{visibleLesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?
           [<li key={s.id}><button className="wb-text" onClick={() => editActor(a.id)}>{tr('{{0}} · этап {{1}}', '{{0}} · Stage {{1}}', a.name, i + 1)}</button></li>] : []))}</ul>
       </details>}
     </>}
-    {extended && <div className="wb-proof-window" role="status"><span>{tr('Шкала продлена до {{0}} мин для разбора.', 'The solution extends the timeline to {{0}} min.', simulation.duration.toString())}</span>
+    {extended && <div className="wb-proof-window" role="status"><span>{tr('Для разбора шкала продлена до {{0}} мин.', 'The timeline is extended to {{0}} min for the worked solution.', simulation.duration.toString())}</span>
       <button type="button" className="wb-text" onClick={playback.reset}>{tr('Вернуть шкалу урока', 'Restore lesson timeline')}</button></div>}
   </Fragment>
   return <div ref={workspace} className={'wb-workspace' + (toolPane && !expanded ? ' wb-tools-open' : '') + (expanded ? ' wb-expanded' : '') + (proofOnScreen ? ' cp-open' : '') + (proofOnScreen && solo ? ' cp-solo' : '') + (proofOnScreen?.wide ? ' cp-wide' : '')}>
@@ -542,10 +542,10 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     }} headingRef={analysisHeading} duration={lesson.scene.duration}
       custom={custom} selectedCase={selectedCase?.evidence} canShowCase={value => caseOptions.some(option => option.evidence === value)} onShowCase={evidence => showCase(evidence,true)}
       onClose={() => leaveProof()} onNotes={() => leaveProof(true)} onSeekMoment={canSeekProof || run ? replayProof : undefined}/>}
-    <section ref={stageRef} className="wb-card wb-stage" data-scene-basis={selectedCase ? 'case' : basis} aria-label={tr('Модель и шкала времени', 'Model and timeline')}>
+    <section ref={stageRef} className="wb-card wb-stage" data-scene-basis={selectedCase ? 'case' : basis} aria-label={tr('Сцена и шкала времени', 'Scene and timeline')}>
       <header className="wb-stage-header"><div className="wb-section-title"><span className="wb-heading-icon"><Icon name={graphBesideStatement ? 'graph' : 'compass'} size={21}/></span><h2>{graphBesideStatement ? tr('График условия', 'Given graph') : tr('Сцена', 'Scene')}</h2></div>
         <div className="wb-stage-tools">
-          {proofOnScreen && <button type="button" className="cp-back" onClick={returnToProof}>{tr('К разбору', 'Back to walkthrough')}</button>}
+          {proofOnScreen && <button type="button" className="cp-back" onClick={returnToProof}>{tr('К разбору', 'Back to the worked solution')}</button>}
           {canEditMarks && !reading && !graphOnStage && <button className="mp-landmark-mode" ref={modeButton} type="button" aria-label={tr('Редактировать отметки', 'Edit landmarks')}
             title={tr('Редактировать отметки', 'Edit landmarks')} aria-pressed={editing} onClick={() => setEditingLesson(editing ? undefined : lesson)}>
             <Icon name="edit" size={16}/>{tr('Отметки', 'Landmarks')}</button>}
@@ -581,7 +581,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       {controlsFirst ? [transport, picture] : [picture, transport]}
     </section>
     <section ref={inspector} hidden={expanded || !!reading} className="wb-card wb-inspector" aria-label={tr('Инструменты урока', 'Lesson tools')}>
-      <nav className="wb-pane-nav" aria-label={tr('Виды урока', 'Lesson views')}>
+      <nav className="wb-pane-nav" aria-label={tr('Разделы урока', 'Lesson views')}>
         {toolPane && <button type="button" className="wb-to-stage" onClick={event => {
           sceneShortcut.current = event.currentTarget
           returnScroll.current = window.scrollY
@@ -611,7 +611,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
             setGraphEditor(choice)
           } : undefined}
           onObservationsChange={selectedCase || relative || run ? undefined : changeObservations}/>
-        {relative && <details className="wb-absolute-readings"><summary>{tr('Абсолютные измерения в условии', 'Absolute measurements given in the problem')}</summary>
+        {relative && <details className="wb-absolute-readings"><summary>{tr('Данные в неподвижной системе отсчёта', 'Givens in the fixed frame of reference')}</summary>
           <ObservationEditor lesson={visibleLesson} mode={pane} onChange={changeObservations}/>
         </details>}
       </div>}
@@ -622,7 +622,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         loadComparison={graph => selectedCase ? undefined : comparePrediction(graph, lesson, proof)} custom={custom}/></div>
     </section>
     {graphEditor && <GraphStageEditor lesson={lesson} initial={graphEditor} close={() => setGraphEditor(undefined)}
-      apply={next => {changeLesson(next,tr('Закон движения задан ломаной', 'Motion defined by a piecewise linear graph')); setGraphEditor(undefined)}}
+      apply={next => {changeLesson(next,tr('График движения сохранён', 'Motion graph saved')); setGraphEditor(undefined)}}
       openSource={source => {setGraphEditor(undefined); editSource(source)}}/>}
     {!expanded && lesson.parameters.length > 0 && <section className="wb-card wb-quantities" aria-label={tr('Величины задачи', 'Problem quantities')}>
       <div className="wb-pane-title"><h2>{tr('Величины задачи', 'Problem quantities')}</h2>

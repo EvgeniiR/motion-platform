@@ -223,7 +223,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
     <FieldIssueContext.Provider value={errorPath && error ? {path:errorPath,id:errorId,message:error} : undefined}>
     <form className={'aw-workbench' + (pickingSubject ? ' aw-picking' : '') + (focusedQuantity ? ' aw-focus-quantity' : '')}
       ref={form} noValidate onSubmit={e => { e.preventDefault(); submit() }}>
-      {!focusedQuantity && !pickingSubject && <nav className="aw-nav" aria-label={tr('Разделы настройки', 'Settings sections')}>
+      {!focusedQuantity && !pickingSubject && <nav className="aw-nav" aria-label={tr('Разделы настроек сцены', 'Scene settings sections')}>
         <label className="aw-nav-compact">{tr('Раздел', 'Section')} <select aria-label={tr('Раздел настройки', 'Settings section')} value={section} onChange={e => { returnTo.current = undefined; navigate({section:e.target.value as Section}) }}>
           {navSections.map(s => <option key={s} value={s}>{navLabel(s)}</option>)}
         </select></label>
@@ -248,7 +248,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
           </> : <>
             <div className="wb-fields aw-basics">
               <TextField path="lesson.title" label={tr('Название урока', 'Lesson title')} value={draft.title} set={v => update(n => { n.title = v })}/>
-              {scalar('extent', (scene.environment === 'tank' && scene.independentStocks ? tr('Сумма объёмов ёмкостей', 'Combined tank capacity') : extentName(scene)) + ', ' + displayUnit(units.quantity), scene.extent, units.quantity, v => {
+              {scalar('extent', (scene.environment === 'tank' && scene.independentStocks ? tr('Общая вместимость ёмкостей', 'Total tank capacity') : extentName(scene)) + ', ' + displayUnit(units.quantity), scene.extent, units.quantity, v => {
                 pristineScale.current = false; update(n => { n.scene.extent = v })
               })}
               <ClockStartField lesson={draft} update={update}/>
@@ -263,14 +263,14 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
                       if (n.question.kind === 'arrival') delete n.question.answerQuantity
                     }
                   })
-                }}/> {tr('Повторять ход вперёд и возврат до отметки', 'Repeat forward and return stages until the landmark')}</label>}
+                }}/> {tr('Повторять движение вперёд и назад до заданной отметки', 'Repeat the outward and return legs until reaching a landmark')}</label>}
               {scene.repeatRoute && <>
-                <Choice path="repeatRoute.stopMarkId" label={tr('Повторять два этапа до отметки', 'Repeat both stages until the landmark')} value={scene.repeatRoute.stopMarkId}
+                <Choice path="repeatRoute.stopMarkId" label={tr('Отметка, на которой заканчиваются повторы', 'Landmark that ends the repetitions')} value={scene.repeatRoute.stopMarkId}
                   options={scene.landmarks.map(m => [m.id,m.label])} set={id => update(n => {
                     n.scene.repeatRoute!.stopMarkId = id
                     if (n.question.kind === 'arrival' && n.question.answerQuantity === 'cycle') n.question.markId = id
                   })}/>
-                {scalar('repeatRoute.returnMinutes',tr('Длительность обратного хода, {{0}}', 'Return duration, {{0}}', displayUnit('min')), scene.repeatRoute.returnMinutes, 'min',
+                {scalar('repeatRoute.returnMinutes',tr('Время на обратный путь, {{0}}', 'Time for the return leg, {{0}}', displayUnit('min')), scene.repeatRoute.returnMinutes, 'min',
                   value => update(n => { n.scene.repeatRoute!.returnMinutes = value }))}
               </>}
               {scene.environment === 'river' && scalar('current', tr('Скорость течения, ', 'Current speed, ') + displayUnit(units.rate), scene.current ?? '0', units.rate, v => update(n => { n.scene.current = v }))}
@@ -282,9 +282,9 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
                   onClick={() => navigate({section:'Участники', actor:a.id, path:a.id + '.name'})}>
                   <strong>{a.name}</strong><small>{a.stages[0]?.graph ? tr('Ломаная · ', 'Piecewise linear graph · ') : a.stages[0] && formulaText(a.stages[0].rate, draft.parameters) + ' ' + displayUnit(units.rate) + ' · '}{tr('этапов: {{0}}', a.stages.length === 1 ? '{{0}} stage' : '{{0}} stages', a.stages.length)}</small><Icon name="edit" size={16}/></button>)}</div>
               </section>}
-            <details className="aw-details"><summary>{tr('Окружение, единицы и время показа', 'Environment, units and playback')}</summary>
+            <details className="aw-details"><summary>{tr('Место действия, единицы и время показа', 'Setting, units, and playback time')}</summary>
               <div className="wb-fields">
-                <Choice path="environment" label={tr('Окружение', 'Environment')} value={scene.environment} options={Object.entries(environmentLabels)} set={v => environment(v as Environment)}/>
+                <Choice path="environment" label={tr('Место действия', 'Setting')} value={scene.environment} options={Object.entries(environmentLabels)} set={v => environment(v as Environment)}/>
                 {stock && <Choice path="independentStocks" label={scene.environment === 'tank' ? tr('Подключение труб', 'Pipe connections') : tr('Распределение заказов', 'Work assignments')} value={scene.independentStocks ? 'separate' : 'shared'}
                   options={scene.environment === 'tank' ? [['shared',tr('Один общий бак', 'One shared tank')],['separate',tr('Отдельная ёмкость для каждой трубы', 'Separate tank for each pipe')]]
                     : [['shared',tr('Один общий заказ', 'One shared job')],['separate',tr('У каждого заказа отдельный объём', 'A separate amount for each job')]]}
@@ -292,13 +292,13 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
                     n.scene.independentStocks = true
                     if (n.question.kind === 'stockTarget') n.question = {kind:'custom',text:tr('Как сравнить результаты отдельных опытов?', 'How do the results of the separate trials compare?')}
                   } else delete n.scene.independentStocks })}/>}
-                <TextField path="duration" label={tr('Длительность показа, {{0}}', 'Playback duration, {{0}}', displayUnit('min'))} value={scene.duration} set={v => update(n => { n.scene.duration = v })}/>
+                <TextField path="duration" label={tr('Длительность показа, {{0}}', 'Scene duration, {{0}}', displayUnit('min'))} value={scene.duration} set={v => update(n => { n.scene.duration = v })}/>
                 <UnitField path="unit" label={tr('Единица измерения', 'Unit of measure')} value={scene.unit} set={v => { pristineScale.current = false; update(n => { n.scene.unit = v }) }}/>
-                <Choice path="period" label={tr('Период скорости / темпа', 'Time unit for speed or rate')} value={scene.period} options={[['hour',tr('Час', 'Hour')],['minute',tr('Минута', 'Minute')]]}
+                <Choice path="period" label={tr('Единица времени для скорости или производительности', 'Time unit for speed or rate')} value={scene.period} options={[['hour',tr('Час', 'Hour')],['minute',tr('Минута', 'Minute')]]}
                   set={v => { pristineScale.current = false; update(n => { n.scene.period = v as 'hour' | 'minute' }) }}/>
                 {scene.environment === 'lake' && scalar('current', tr('Скорость течения, ', 'Current speed, ') + displayUnit(units.rate), scene.current ?? '0', units.rate, v => update(n => { n.scene.current = v }))}
               </div>
-              {stock && <button type="button" className="aw-link" onClick={() => navigate({section:'Отметки'})}>{tr('Отметки на шкале', 'Landmarks on the scale')}</button>}
+              {stock && <button type="button" className="aw-link" onClick={() => navigate({section:'Отметки'})}>{tr('Отметки на шкале', 'Scale marks')}</button>}
             </details>
           </>}
         </>}
@@ -306,13 +306,13 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
         {section === 'Отметки' && <>
           {scene.landmarks.map((m,i) => <fieldset key={m.id} className="wb-group aw-landmark"><legend>{m.label || tr('Отметка', 'Landmark')}</legend><div className="wb-fields">
             <TextField path={m.id + '.label'} label={tr('Название отметки', 'Landmark name')} value={m.label} set={v => update(n => { n.scene.landmarks[i].label=v })} />
-            {scalar(m.id + '.at', tr('Координата отметки, ', 'Landmark coordinate, ') + displayUnit(units.quantity), m.at, units.quantity, v => update(n => { n.scene.landmarks[i].at=v }))}
+            {scalar(m.id + '.at', tr('Координата отметки, ', 'Landmark position, ') + displayUnit(units.quantity), m.at, units.quantity, v => update(n => { n.scene.landmarks[i].at=v }))}
             {isLinearRoute(scene.environment) && !m.role && <Choice path={m.id + '.appearance'} label={tr('Вид отметки', 'Landmark appearance')} value={m.appearance ?? ''}
-              options={[['', tr('Обычная отметка', 'Ordinary landmark')], ...Object.entries(landmarkAppearanceLabels)]} set={v => update(n => {
+              options={[['', tr('Обычная отметка', 'Standard landmark')], ...Object.entries(landmarkAppearanceLabels)]} set={v => update(n => {
                 if (v) n.scene.landmarks[i].appearance = v as Landmark['appearance']
                 else delete n.scene.landmarks[i].appearance
               })}/>}
-            {scene.environment === 'rail' && <Choice path={m.id + '.role'} label={tr('Назначение отметки', 'Landmark role')} value={m.role ?? ''} options={[['',tr('Обычная отметка', 'Ordinary landmark')],['bridgeStart',tr('Начало моста', 'Start of bridge')],['bridgeEnd',tr('Конец моста', 'End of bridge')]]} set={v => update(n => {
+            {scene.environment === 'rail' && <Choice path={m.id + '.role'} label={tr('Назначение отметки', 'Landmark role')} value={m.role ?? ''} options={[['',tr('Обычная отметка', 'Standard landmark')],['bridgeStart',tr('Начало моста', 'Start of bridge')],['bridgeEnd',tr('Конец моста', 'End of bridge')]]} set={v => update(n => {
               if (v) n.scene.landmarks[i].role = v as Landmark['role']
               else delete n.scene.landmarks[i].role
             })}/>}
@@ -324,7 +324,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
           {!focusedQuantity && (draft.parameters.length > 0
             ? <details className="aw-details aw-data"><summary>{tr('Данные сцены', 'Scene data')}</summary><SceneData lesson={draft} navigate={navigate}/></details>
             : <div className="aw-data"><SceneData lesson={draft} navigate={navigate}/></div>)}
-          {!focusedQuantity && draft.parameters.length > 0 && <h4 className="aw-data-title aw-named-title">{tr('Именованные величины', 'Named quantities')}</h4>}
+          {!focusedQuantity && draft.parameters.length > 0 && <h4 className="aw-data-title aw-named-title">{tr('Величины с названием', 'Named quantities')}</h4>}
           <div className="wb-row" hidden={focusedQuantity}>{currentParameter && <Choice label={tr('Выбранная величина', 'Selected quantity')} value={currentParameter.id}
             options={draft.parameters.map(p => [p.id, p.label])} set={id => { returnTo.current = undefined; setParameterId(id) }}/>}
             <button type="button" className="wb-secondary" onClick={() => {
@@ -337,9 +337,9 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
             const p = currentParameter
             const i = draft.parameters.indexOf(p)
             const uses = parameterUses(draft, p.id)
-            return <fieldset key={p.id} data-testid={'parameter-'+p.id} className="wb-group"><legend>{focusedQuantity ? (p.given ? tr('Значение', 'Value') : tr('Пробное значение для сцены', 'Trial value for the scene')) + (p.unit ? ' · ' + displayUnit(p.unit) : '') : tr('Настройки величины', 'Quantity settings')}</legend>
+            return <fieldset key={p.id} data-testid={'parameter-'+p.id} className="wb-group"><legend>{focusedQuantity ? (p.given ? tr('Значение', 'Value') : tr('Пробное значение', 'Trial value')) + (p.unit ? ' · ' + displayUnit(p.unit) : '') : tr('Настройки величины', 'Quantity settings')}</legend>
               <div className="wb-fields">
-                <TextField path={p.id+'.value'} label={p.given ? tr('Значение', 'Value') : tr('Пробное значение для сцены', 'Trial value for the scene')} value={p.value} set={v => update(n => { n.parameters[i].value=v })}/>
+                <TextField path={p.id+'.value'} label={p.given ? tr('Значение', 'Value') : tr('Пробное значение', 'Trial value')} value={p.value} set={v => update(n => { n.parameters[i].value=v })}/>
                 {!focusedQuantity && <UnitField path={p.id+'.unit'} label={tr('Единица', 'Unit')} required={false} value={p.unit} set={v => update(n => { n.parameters[i].unit=v })}/>}
               </div>
               <label className="wb-check"><input type="checkbox" checked={p.given} onChange={e => update(n => { n.parameters[i].given=e.target.checked })}/>{tr('Дано в условии', 'Given in the statement')}</label>
@@ -353,8 +353,8 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
               {!focusedQuantity && <><details className="aw-details"><summary>{tr('Название величины', 'Quantity name')}</summary>
                 <TextField path={p.id+'.label'} label={tr('Название величины', 'Quantity name')} value={p.label} set={v => update(n => { n.parameters[i].label=v })}/>
               </details>
-              <details className="aw-details" open={p.role || p.domain ? true : undefined}><summary>{tr('Смысл и границы величины', 'Quantity role and bounds')}</summary>
-                <Choice label={tr('Смысл величины', 'Quantity role')} value={p.role ?? 'ordinary'}
+              <details className="aw-details" open={p.role || p.domain ? true : undefined}><summary>{tr('Тип и допустимые значения', 'Quantity type and allowed values')}</summary>
+                <Choice label={tr('Тип величины', 'Quantity type')} value={p.role ?? 'ordinary'}
                   options={[['ordinary',tr('Обычная величина', 'General quantity')],['duration',tr('Длительность (≥ 0)', 'Duration (≥ 0)')]]} set={role => update(n => {
                     if (role === 'duration') n.parameters[i].role = 'duration'
                     else delete n.parameters[i].role
@@ -382,7 +382,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
       <div className="aw-footer">{(error || unitNotice) && <div role="alert" className={error && errorPath ? 'wb-error aw-submit-error' : 'wb-error'}>{error || unitNotice}</div>}
       <div className="wb-dialog-actions">
         {!pickingSubject && !focusedQuantity && <button type="button" className="wb-text aw-preview-toggle" aria-expanded={previewOpen}
-          onClick={() => setPreviewOpen(!previewOpen)}>{previewOpen ? tr('К полям', 'Back to fields') : tr('Условие', 'Statement')}</button>}
+          onClick={() => setPreviewOpen(!previewOpen)}>{previewOpen ? tr('К настройкам сцены', 'Back to scene settings') : tr('Условие', 'Statement')}</button>}
         <button type="button" className="wb-secondary" onClick={onClose}>{tr('Отмена', 'Cancel')}</button>{!pickingSubject && <button className="wb-primary" type="submit">{tr('Применить', 'Apply')}</button>}</div></div>
     </form></FieldIssueContext.Provider></QuantityContext.Provider>
     {graphEdit && <GraphStageEditor lesson={draft} initial={graphEdit} close={() => setGraphEdit(undefined)}

@@ -30,7 +30,7 @@ export function ParameterDomainFields({parameter, set}: {
         <TextField path={parameter.id + '.' + side} label={lower ? tr('Нижняя граница', 'Lower bound') : tr('Верхняя граница', 'Upper bound')} value={domain[side] ?? ''} required={false} set={v => bound(side, v)}/>
         <label className="wb-check"><input type="checkbox" disabled={domain[side] === undefined}
           checked={domain[flag] ?? false} onChange={e => set({...domain, [flag]: e.target.checked})}/>
-          {lower ? tr('Строго больше', 'Strictly greater') : tr('Строго меньше', 'Strictly less')}</label>
+          {lower ? tr('Исключить нижнюю границу', 'Exclude the lower bound') : tr('Исключить верхнюю границу', 'Exclude the upper bound')}</label>
       </div>
     })}</div>
     <label className="wb-check" data-field={parameter.id + '.integer'}><input type="checkbox" checked={!!domain.integer} onChange={e => {
@@ -49,8 +49,8 @@ export function RelationFields({lesson, set}: {lesson: Lesson; set: (next: Relat
   }
   return <>
     {relations.map((relation, index) => <fieldset className="wb-group" key={relation.id}><legend>{tr('Равенство {{0}}', 'Equation {{0}}', index + 1)}</legend>
-      <TextField path={relation.id + '.label'} label={tr('Что связывает равенство', 'What the equation relates')} value={relation.label ?? ''} required={false} set={label => update(relation.id, {label:label || undefined})}/>
-      <UnitField path={relation.id + '.unit'} label={tr('Единица обеих частей', 'Unit on both sides')} value={relation.unit} required={false} set={unit => update(relation.id, {unit})}/>
+      <TextField path={relation.id + '.label'} label={tr('Название равенства', 'Equation name')} value={relation.label ?? ''} required={false} set={label => update(relation.id, {label:label || undefined})}/>
+      <UnitField path={relation.id + '.unit'} label={tr('Единица измерения в обеих частях', 'Unit of measure on both sides')} value={relation.unit} required={false} set={unit => update(relation.id, {unit})}/>
       <div className="wb-fields">
         <ScalarField path={relation.id + '.left'} unit={relation.unit} label={tr('Левая часть', 'Left side')}  value={relation.left} parameters={lesson.parameters} set={left => update(relation.id, {left})}/>
         <ScalarField path={relation.id + '.right'} unit={relation.unit} label={tr('Правая часть', 'Right side')}  value={relation.right} parameters={lesson.parameters} set={right => update(relation.id, {right})}/>
@@ -92,13 +92,13 @@ export function IllustrationNotice({lesson, simulation}: {lesson: Lesson; simula
           'Event measurement {{0}} differs from the motion in the scene.', index)
       } else if (issue.kind === 'observation') {
         const observation = lesson.observations!.find(o => o.id === issue.id)!
-        label = tr('Данное измерение на {{0}} мин расходится со сценой.',
-          'The given measurement at {{0}} min differs from the scene.', observation.minutes)
+        label = tr('Данное измерение в момент {{0}} мин расходится со сценой.',
+          'This measurement at {{0}} min differs from the scene.', observation.minutes)
       } else {
         const index = lesson.relations!.findIndex(relation => relation.id === issue.id) + 1
         label = issue.kind === 'undefinedRelation'
-          ? tr('Равенство {{0}} содержит деление на ноль при этой подстановке.', 'Equation {{0}} divides by zero with the trial values.', index)
-          : tr('Равенство {{0}} не выполняется при этой подстановке.', 'Equation {{0}} fails with the trial values.', index)
+          ? tr('В равенстве {{0}} пробные значения приводят к делению на ноль.', 'The trial values cause division by zero in equation {{0}}.', index)
+          : tr('Равенство {{0}} не выполняется при этих пробных значениях.', 'The trial values don’t satisfy equation {{0}}.', index)
       }
       return <li key={issue.kind + ':' + issue.id}>{label}</li>
     })}</ul>

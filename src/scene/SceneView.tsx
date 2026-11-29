@@ -70,7 +70,7 @@ function RouteExperiments(props: SceneViewProps) {
     <div className="mp-river-experiments" role="group" aria-label={lesson.scene.environment === 'river' ? tr('Отдельные опыты на реке', 'Separate river experiments') : tr('Отдельные заезды', 'Separate runs')}>
       {runs.map(item => <button className="wb-secondary" type="button" key={item.actors[0].id}
         aria-pressed={item === run} onClick={() => setChoice(item.actors[0].id)}>{item.label}</button>)}
-      {lesson.scene.environment === 'river' && <span>{tr('Течение опыта ·', 'Current in this experiment ·')} {reading}</span>}
+      {lesson.scene.environment === 'river' && <span>{tr('Скорость течения в этом опыте ·', 'Current speed in this trial ·')} {reading}</span>}
     </div>
     <SceneDisplay {...props} lesson={localLesson} frame={{...frame, current:localCurrent, actors:states}}/>
   </>
@@ -124,7 +124,7 @@ function SceneDisplay(props: SceneViewProps) {
           <span className="mp-scene-value" title={props.playing || props.givens ? undefined : quantityReading(position, unit, String)}>{label}</span>
         </>;
         const metadata = { 'data-actor-id':actor.id, 'data-position': state.position.toString(), 'data-distance':state.distance.toString(), 'data-rate':state.rate.toString() };
-        return onSelectActor ? <button type="button" key={actor.id} {...metadata} aria-label={tr('Выбрать: {{0}}', 'Select {{0}}', actor.name)} className="mp-scene-legend-item" onClick={() => onSelectActor(actor.id)}>{content}</button> : <span key={actor.id} {...metadata} className="mp-scene-legend-item">{content}</span>;
+        return onSelectActor ? <button type="button" key={actor.id} {...metadata} aria-label={tr('Настройки · {{0}}', 'Settings for {{0}}', actor.name)} className="mp-scene-legend-item" onClick={() => onSelectActor(actor.id)}>{content}</button> : <span key={actor.id} {...metadata} className="mp-scene-legend-item">{content}</span>;
       })}
     </div>;
   return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-projected-plate={projectPlate || undefined} data-round={cyclic || undefined} data-wide-round={cyclic && width >= 556 || undefined} data-relative={props.relative || undefined} data-playing={props.playing || undefined} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
