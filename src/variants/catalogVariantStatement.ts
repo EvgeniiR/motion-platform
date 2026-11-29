@@ -1,5 +1,6 @@
 import { displayDocument, documentForIndependentCopy } from '../content/builtinLocale'
 import { catalog } from '../content/catalog'
+import { exerciseById } from '../content/exercises'
 import type { LinkedStatement, StatementSource } from '../content/statementBindings'
 import { builtinDocument } from '../content/taskbookMetadata'
 import { parameterIds } from '../domain/model'
@@ -7,6 +8,7 @@ import { withAppLocale, type AppLocale } from '../i18n/locale'
 import { isOriginalBuiltinCondition } from '../library/builtinLinks'
 import { sameLessonDocument, type LessonDocument } from '../library/storage'
 import { variantInputs, varyLesson } from './sources'
+import { speedProfileFigureValues } from './speedProfileVariants'
 
 export const catalogStatementLocales = ['ru', 'en'] as const
 
@@ -17,6 +19,11 @@ export function isCatalogVariantStatement(doc: StatementSource): boolean {
 /** The rest of the model, including incidental quantities used for playback,
  * stays fixed when adapting an editorial catalogue statement. */
 export function catalogWordingInputs(doc: StatementSource) {
+  const inputs = variantInputs(doc.lesson)
+  if (catalogWordingUsesSpeedProfileFigure(doc)) {
+    const figure = speedProfileFigureValues(doc.lesson)
+    return inputs.filter(input => Object.hasOwn(figure, input.id))
+  }
   const bindings = catalogStatementLocales.map(locale => withAppLocale(locale, () => {
     const references = displayDocument(doc).statement?.nodes.flatMap(node =>
       node.kind === 'reference' ? [node.reference] : []) ?? []
@@ -32,7 +39,7 @@ export function catalogWordingInputs(doc: StatementSource) {
     }
     return ids
   }))
-  return variantInputs(doc.lesson).filter(input => bindings.every(ids => ids.has(input.id)))
+  return inputs.filter(input => bindings.every(ids => ids.has(input.id)))
 }
 
 type CatalogCopy = {original:LessonDocument; locale:AppLocale}
@@ -65,11 +72,21 @@ function sourceCopies(statement: LinkedStatement) {
 /** An opened variant can reproduce its catalogue model and wording from its
  * visible substitutions. The detached ID alone never verifies a condition. */
 export function isDetachedCatalogVariantCondition(doc: StatementSource): boolean {
-  if (!doc.statement || doc.statementOverride !== undefined || !/^variant-[0-9]+(?:-[0-9]+){3}$/u.test(doc.lesson.id)) return false
+  return !!detachedCatalogCondition(doc)
+}
+
+export function catalogWordingUsesSpeedProfileFigure(doc: StatementSource) {
+  if (doc.lesson.question.kind !== 'speedProfile') return false
+  const id = detachedCatalogCondition(doc)?.original.lesson.id ?? doc.lesson.id
+  return exerciseById.get(id)?.statementEvidence === 'speed-profile-graph'
+}
+
+function detachedCatalogCondition(doc: StatementSource): CatalogCopy | undefined {
+  if (!doc.statement || doc.statementOverride !== undefined || !/^variant-[0-9]+(?:-[0-9]+){3}$/u.test(doc.lesson.id)) return
   const copies = sourceCopies(doc.statement)
-  if (!copies.length) return false
+  if (!copies.length) return
   const current = new Map(variantInputs(doc.lesson).map(input => [input.id,input.value]))
-  return copies.some(({original,locale}) => {
+  return copies.find(({original,locale}) => {
     const values = Object.fromEntries(catalogWordingInputs(original).flatMap(({id,value}) => {
       const changed = current.get(id)
       return changed === undefined || changed === value ? [] : [[id,changed]]

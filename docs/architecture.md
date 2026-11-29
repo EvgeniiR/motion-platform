@@ -521,8 +521,13 @@ solver to check its exact answer. Verified catalog conditions retain their edite
 The current Russian and English conditions must each expose every changed quantity. Each change
 must visibly affect the rendered condition on its own, and all linked references must resolve.
 Catalog variants, including teacher-entered rows, preserve the solution branch that supports the
-conditions described in the edited text. Other linked conditions qualify through exact agreement with the full generated condition in a
-supported edition and language. The engine verifies that agreement before and after substitution.
+conditions described in the edited text. When a speed-profile exercise declares that the attached
+graph supplies its numerical givens, the checked condition includes those exact vertices. The variant
+search can redistribute these vertices among the hours, or change which local maximum is highest,
+while preserving the graph's ascent, descent and plateau order. The solver verifies that each
+card has a unique, different assignment of the four descriptions. Other linked conditions qualify
+through exact agreement with the full generated condition in a supported edition and language. The
+engine verifies that agreement before and after substitution.
 The teacher can explicitly prepare cards from the scene when authored wording cannot be checked.
 This uses the generated condition for the checked cards and lessons opened from them while the
 source lesson retains its authored wording. The search runs in a browser worker with progress,

@@ -9,6 +9,7 @@ import { resolveStatement, type StatementSource } from '../content/statementBind
 import { q } from '../domain/rational'
 import { variantInputs } from './sources'
 import { format } from '../solver/facts'
+import { solve } from '../solver/solve'
 import { approximateVariantAnswer, runVariants, type VariantRequest } from './engine'
 import { setAppLocale } from '../i18n/locale'
 import { decodeClassVariantSet, defaultVariantSettings, newVariantSet, variantBasis, type VariantValues } from './model'
@@ -192,6 +193,52 @@ describe('individual checked problems', () => {
   })
 })
 
+
+describe('variants from declared speed profiles', () => {
+  it('keeps authored wording, checks distinct codes, and reopens the displayed graph as a fresh lesson', async () => {
+    const doc = builtinDocument(catalog.find(lesson => lesson.id === 'exercise-speed-chart')!)
+    const original = structuredClone(doc)
+    const sourceStatement = resolveStatement(doc).text
+    const originalAnswer = '1342'
+    const result = await runVariants(doc, {kind:'search', count:4})
+    expect(result.status).toBe('ok')
+    expect(result.added).toHaveLength(4)
+    const answers = result.added.map(row => row.answer)
+    expect(new Set(answers).size).toBe(4)
+    expect(answers).not.toContain(originalAnswer)
+    for (const row of result.added) {
+      expect(row.statement).toBe(sourceStatement)
+      expect(solve(row.lesson)).toMatchObject({status:'solved', answer:row.answer})
+      expect(row.lesson.scene.actors[0].stages).not.toEqual(doc.lesson.scene.actors[0].stages)
+      expect(row.warnings).toEqual([])
+    }
+    expect(doc).toEqual(original)
+
+    const existing = result.added.map(({values, source}) => ({values, source}))
+    setAppLocale('en')
+    const reopened = await runVariants(doc, {kind:'check', existing})
+    expect(reopened.invalid).toEqual([])
+    expect(reopened.entries.map(row => row.answer)).toEqual(answers)
+    expect(reopened.entries.every(row => row.statement === resolveStatement(doc).text)).toBe(true)
+
+    const varied = {...doc, lesson:reopened.entries[0].lesson}
+    const view = documentForIndependentCopy(varied)
+    const independent = openVariantDocument(view, view.lesson)
+    expect(isDetachedCatalogVariantCondition(independent)).toBe(true)
+    expect((await runVariants(independent, {kind:'search', count:2})).status).toBe('ok')
+  })
+
+  it('requires a teacher to choose scene wording after editing the original graph description', async () => {
+    const doc = builtinDocument(catalog.find(lesson => lesson.id === 'exercise-speed-chart')!)
+    const authored = {...doc, statement:{version:1 as const, nodes:[
+      {id:'claim', kind:'text' as const, text:'Наибольшая скорость автомобиля — 80 км/ч. '},
+      {id:'ask', kind:'reference' as const, reference:{kind:'question' as const}},
+    ]}}
+    const result = await runVariants(authored, {kind:'search', count:4})
+    expect(result.status).toBe('unavailable')
+    expect(result.added).toEqual([])
+  })
+})
 
 describe('variant languages', () => {
   it('keeps the legacy basis and checked rows while regenerating translated answers', async () => {

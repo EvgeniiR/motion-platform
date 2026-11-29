@@ -3,6 +3,10 @@ import { q, type Rational } from '../domain/rational'
 import { tr } from '../i18n/messages'
 import { type Problem, type Solution, Unproved } from './facts'
 
+export const speedProfileMinutesPerHour = 60
+export const speedProfileHourCount = 5
+export const speedProfileHourBoundaries: readonly number[] = Array.from({length:speedProfileHourCount + 1}, (_, hour) => hour * speedProfileMinutesPerHour)
+
 export const speedProfileQuestion = () => tr(
   'Для второго, третьего, четвёртого и пятого часа поездки подберите по графику описание. 1 — машина не разгонялась и некоторое время ехала с постоянной скоростью. 2 — скорость всё время снижалась. 3 — машина некоторое время стояла. 4 — достигнута наибольшая скорость за поездку. Запишите четыре цифры по порядку, используя каждую один раз.',
   'Match hours two, three, four and five to the speed graph descriptions. 1 — no acceleration and some time at constant speed. 2 — speed decreased throughout. 3 — the car spent time at rest. 4 — speed reached its maximum for the trip. Write the four digits in order, using each once.')
@@ -24,10 +28,11 @@ export function speedProfileAnswer(problem: Problem, actorId: string): Solution 
     previousValue = q(to)
     return [{start,end:previousTime,from:q(from),to:previousValue}]
   })
-  if (previousTime.cmp(300) < 0) throw new Unproved(tr('Нужен график как минимум за пять часов.', 'The graph must cover at least five hours.'))
+  if (previousTime.cmp(speedProfileHourCount * speedProfileMinutesPerHour) < 0) throw new Unproved(tr('Нужен график как минимум за пять часов.', 'The graph must cover at least five hours.'))
   const peak = segments.flatMap(s => [s.from,s.to]).reduce((a,b) => a.cmp(b) > 0 ? a : b)
-  const matches = [1,2,3,4].map(i => {
-    const left = q(60*i), right = left.add(60)
+  const askedHours = speedProfileHourBoundaries.slice(1, -1)
+  const matches = askedHours.map(minute => {
+    const left = q(minute), right = left.add(speedProfileMinutesPerHour)
     const parts = segments.filter(s => s.start.cmp(right) < 0 && s.end.cmp(left) > 0)
     const falls = parts.every(s => s.to.cmp(s.from) < 0)
     const flat = parts.some(s => s.from.cmp(s.to) === 0 && s.from.cmp(0) > 0)
@@ -47,7 +52,7 @@ export function speedProfileAnswer(problem: Problem, actorId: string): Solution 
     tr('На этом промежутке находится самая высокая точка графика.', 'This interval contains the highest point on the graph.'),
   ]
   return {status:'solved',answer,answerKey:answer,steps:[...answer].map((digit,i) => ({
-    title:tr('От {{0}} до {{1}} мин', 'From {{0}} to {{1}} min', String((i+1)*60),String((i+2)*60)),
+    title:tr('От {{0}} до {{1}} мин', 'From {{0}} to {{1}} min', String(askedHours[i]),String(askedHours[i] + speedProfileMinutesPerHour)),
     body:reasons[Number(digit)-1]+' '+tr('Выбираем {{0}}.', 'Choose {{0}}.',digit),
   }))}
 }

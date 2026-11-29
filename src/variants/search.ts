@@ -15,7 +15,8 @@ import { premises } from '../solver/intervals'
 import { analyzeWorkComparison } from '../solver/workComparison'
 import { solve, type Solution } from '../solver/solve'
 import { VariantValueError, variantInputs, varyLesson, type VariantInput } from './sources'
-import { catalogStatementLocales, catalogWordingInputs, isCatalogVariantStatement } from './catalogVariantStatement'
+import { catalogStatementLocales, catalogWordingInputs, catalogWordingUsesSpeedProfileFigure, isCatalogVariantStatement } from './catalogVariantStatement'
+import { speedProfileFigureValues, speedProfileProposals } from './speedProfileVariants'
 import { fitsVariantValues, variantBasis, variantCount, variantStorageLimits, variantValuesKey, type StoredVariant, type VariantValues } from './model'
 import type { CheckedVariant, VariantProgress, VariantRequest, VariantResult } from './engine'
 
@@ -141,6 +142,11 @@ function physicalProfile(lesson:Lesson, solution:Solution) {
 /** The solver exposes proof events, rejected roots, branch-specific explanations and
  * evidence rows. Compare these, including the named participants and runs, in order. */
 function methodProfile(solution:Solution, lesson:Lesson): string {
+  const graphs = lesson.scene.actors.map(a => a.stages.map(s => s.graph &&
+    [s.graph.quantity, q(s.graph.to).cmp(s.graph.from), s.graph.direction]))
+  // A solved speed profile uses all four descriptions exactly once. Their
+  // order is the answer. The shape of the declared trace stays comparable.
+  if (lesson.question.kind === 'speedProfile') return JSON.stringify([lesson.question.kind, graphs])
   const ev = solution.evidence
   const evidence = ev?.kind === 'route' ? [ev.kind, ev.quantity, ev.rows.map(r => numberPattern(r.caption))]
     : ev?.kind === 'trainPassage' ? [ev.kind, ev.direction, ev.origin, ev.rows.map(r => r.reason)]
@@ -151,8 +157,6 @@ function methodProfile(solution:Solution, lesson:Lesson): string {
     numberPattern(s.title), s.established?.parameterId, s.moment?.workRun, s.moment?.markId,
     s.moment && numberPattern(s.moment.caption), s.methodKey ?? wordPattern(s.body),
   ])
-  const graphs = lesson.scene.actors.map(a => a.stages.map(s => s.graph &&
-    [s.graph.quantity, q(s.graph.to).cmp(s.graph.from), s.graph.direction]))
   return JSON.stringify([lesson.question.kind, evidence, steps, graphs, measurementProfile(lesson), physicalProfile(lesson, solution), wordPattern(generateStatementQuestion(lesson))])
 }
 
@@ -219,6 +223,7 @@ interface Basis {
   statement:string
   renderings:readonly StatementRendering[]
   catalogWording:boolean
+  figureValues:VariantValues
   solution:Solution
   method:string
   answerForm:ReturnType<typeof answerProfile>
@@ -236,7 +241,9 @@ function prepare(doc:StatementSource):Basis {
   const original = Object.fromEntries(inputs.map(i => [i.id, i.value]))
   if (variantBasis(doc).length > variantStorageLimits.basisLength)
     throw new VariantValueError(tr('В условии слишком много изменяемых величин для сохранения набора.', 'The problem has too many editable quantities to save a set of variants.'))
-  return {doc, inputs, original, statement, renderings, catalogWording, solution,
+  const figureValues = (!catalogWording || catalogWordingUsesSpeedProfileFigure(doc))
+    ? speedProfileFigureValues(doc.lesson) : {}
+  return {doc, inputs, original, statement, renderings, catalogWording, figureValues, solution,
     method:verificationWording('ru', 'original', () => methodProfile(solution, doc.lesson)), answerForm:answerProfile(solution.answer),
     warnings:!catalogWording && doc.statement?.nodes.some(n => n.kind === 'text' && /\d/u.test(n.text)) ? [fixedNumberWarning()] : []}
 }
@@ -258,7 +265,11 @@ function canonical(base:Basis, patch:VariantValues):VariantValues {
   return values
 }
 
-interface Used { numbers:Set<string>; statements:Set<string>; answers:Set<string> }
+interface Used { numbers:Set<string>; conditions:Set<string>; answers:Set<string> }
+
+function conditionKey(statement:string, figureValues:VariantValues) {
+  return Object.keys(figureValues).length ? JSON.stringify([statement, variantValuesKey(figureValues)]) : statement
+}
 
 function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   const values = canonical(base, stored.values)
@@ -270,13 +281,18 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   if (doc.statement && !base.catalogWording && !base.renderings.some(rendering => matchesGeneratedStatement(doc, rendering))) {
     throw unverifiedStatement()
   }
-  if (used.statements.has(statement)) throw new VariantValueError(tr('При этих числах условие на карточке совпадает с уже имеющимся.', 'These numbers produce a problem statement already in the set.'))
+  const figureValues = Object.keys(base.figureValues).length ? speedProfileFigureValues(lesson) : {}
+  const condition = conditionKey(statement, figureValues)
+  if (used.conditions.has(condition)) throw new VariantValueError(tr('При этих числах условие на карточке совпадает с уже имеющимся.', 'These numbers produce a problem statement already in the set.'))
   const locales: readonly AppLocale[] = base.catalogWording ? catalogStatementLocales : ['ru']
   const rendered = locales.map(locale => withAppLocale(locale, () => resolveStatement(doc)))
   if (base.catalogWording && rendered.some(condition => condition.missing || condition.unknown)) throw unverifiedStatement()
   if (base.catalogWording || Object.keys(values).length > 1) {
     // Simultaneous edits must not hide a changed premise behind another visible edit.
     for (const id of Object.keys(values)) {
+      // The exact shared vertex is visible in the required graph. Separately
+      // undoing one coordinated edit can put two vertices out of time order.
+      if (base.figureValues[id] !== undefined && figureValues[id] === values[id] && figureValues[id] !== base.figureValues[id]) continue
       const without = varyLesson(base.doc.lesson, {...values, [id]:base.original[id]})
       if (locales.some((locale, i) => withAppLocale(locale, () =>
         resolveStatement({...base.doc, lesson:without}).text === rendered[i].text)))
@@ -306,7 +322,7 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   if (proof.status !== 'solved') throw new VariantValueError(proofFailure()[proof.status])
   const text = resolveStatement(doc).text
   used.numbers.add(variantValuesKey(values))
-  used.statements.add(statement)
+  used.conditions.add(condition)
   used.answers.add(solution.answer)
   return {values, source:stored.source, lesson, statement:text, answer:proof.answer, solution:proof, warnings}
 }
@@ -318,7 +334,9 @@ function errorReason(error:unknown):string {
 
 /** Scale compatible measurements together so an inverse problem can retain its
  * rational roots. Interleave individual changes to obtain different ratios too. */
-function* proposals(inputs:VariantInput[]): Generator<VariantValues> {
+function* proposals(base:Basis): Generator<VariantValues> {
+  const { doc, figureValues, inputs } = base
+  if (Object.keys(figureValues).length) yield* speedProfileProposals(doc.lesson, inputs)
   const timeUnits = new Set(['s', 'min', 'h', 'd'])
   const times = inputs.filter(i => timeUnits.has(displayUnit(i.unit, 'en')))
   const quantities = inputs.filter(i => !times.includes(i))
@@ -366,7 +384,7 @@ export async function executeVariants(doc:StatementSource, request:VariantReques
       return {...result, status:'rejected', message:tr('Для одного подбора укажите от 1 до 40 карточек.', 'Choose between 1 and 40 cards per search.')}
     }
     const base = prepare(doc)
-    const used = {numbers:new Set<string>(), answers:new Set([base.solution.answer]), statements:new Set([base.statement])}
+    const used = {numbers:new Set<string>(), answers:new Set([base.solution.answer]), conditions:new Set([conditionKey(base.statement, base.figureValues)])}
     for (const [index, stored] of (request.existing ?? []).entries()) {
       if (signal?.aborted) return stop()
       try {
@@ -391,7 +409,7 @@ export async function executeVariants(doc:StatementSource, request:VariantReques
     for (const excluded of request.excluded ?? []) {
       try { tried.add(variantValuesKey(canonical(base, excluded))) } catch { /* An obsolete exclusion cannot name a current candidate. */ }
     }
-    for (const proposal of proposals(base.inputs)) {
+    for (const proposal of proposals(base)) {
       if (signal?.aborted) return stop()
       const identity = variantValuesKey(Object.fromEntries(Object.entries(proposal).filter(([id,value]) => value !== base.original[id])))
       if (tried.has(identity)) continue

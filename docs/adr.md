@@ -186,6 +186,12 @@ verified models. Allow substitutions only for givens visible in both supported l
 the existing candidate and answer checks. This limits which numbers can vary and keeps the
 condition students already read in the lesson.
 
+For a speed-profile question whose stated givens are the attached graph, trust the exact displayed
+vertices as part of the condition. Requiring changed prose would reject valid variants, and reversing
+one change at a time could break the time order of an otherwise valid polyline. Verify each changed
+value against its displayed vertex, preserve the graph's slope pattern, and recheck the unique
+assignment of interval descriptions with the ordinary solver.
+
 ## Show periodic reference levels on the co-moving ring graph
 
 A continuous unwrapped coordinate preserves a signed slope through full laps and reversals.

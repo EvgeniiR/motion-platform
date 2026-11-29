@@ -1310,6 +1310,7 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "График показывает скорость машины в зависимости от времени. {question}",
         "The graph shows the car’s speed over time. {question}",
       ],
+      statementEvidence: "speed-profile-graph",
       topics: ["math:stages"],
       equations: [
       ],

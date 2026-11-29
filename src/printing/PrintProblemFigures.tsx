@@ -3,9 +3,10 @@ import { type LinkedStatement } from '../content/statementNodes'
 import { declaredGraphSegments } from '../domain/graphMotion'
 import { type Actor, type GraphQuantity, type Lesson } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
-import { displayQuantityUnit } from '../domain/units'
+import { displayQuantityUnit, unitConversion } from '../domain/units'
 import { graphAxes } from '../graphAuthoring/GraphPaper'
 import { tr } from '../i18n/messages'
+import { speedProfileHourBoundaries } from '../solver/speedProfile'
 import { decimalMagnitude } from '../timeline/chart'
 import { exact } from '../timeline/labels'
 import { ProblemSchematic } from './ProblemSchematic'
@@ -63,14 +64,18 @@ function PaperMotionGraph({ lesson, actor, quantity }: { lesson: Lesson; actor: 
     { minutes: selected.graph.endMinutes, value: selected.graph.to },
   ] : []
   const ticksFrom = [...priority, ...points]
-  const times = paperTicks(axis.time.ticks, ticksFrom.map(point => q(point.minutes)), axis.x, true, axis.time.min.cmp(0) <= 0)
+  const profileHours = question.kind === 'speedProfile' && question.actorId === actor.id && quantity === 'position'
+    ? speedProfileHourBoundaries.map(q) : []
+  const times = paperTicks(axis.time.ticks, [...profileHours, ...ticksFrom.map(point => q(point.minutes))], axis.x, true, axis.time.min.cmp(0) <= 0)
   const straddlesZero = axis.value.min.cmp(0) < 0 && axis.value.max.cmp(0) > 0
   const values = paperTicks(axis.value.ticks, ticksFrom.map(point => q(point.value)), axis.y, false, straddlesZero)
   const leftOverhang = Math.max(0, ...values.map(tick => tick.label.length * 8.6 + 9 - axis.left),
     ...times.map(tick => tick.label.length * 4.3 + 2 - axis.x(tick.value)))
   const rightOverhang = Math.max(0, ...times.map(tick => axis.x(tick.value) + tick.label.length * 4.3 + 2 - axis.width))
   const width = axis.width + leftOverhang + rightOverhang
-  const label = quantity === 'position' ? tr('Координата x', 'Position x') : tr('Путь s', 'Distance s')
+  const speedAxis = quantity === 'position' && !!unitConversion(lesson.scene.unit, 'km/h')
+  const label = speedAxis ? tr('Скорость v', 'Speed v') : quantity === 'position' ? tr('Координата x', 'Position x') : tr('Путь s', 'Distance s')
+  const symbol = speedAxis ? 'v' : quantity === 'position' ? 'x' : 's'
   const unit = displayQuantityUnit(lesson.scene.unit)
   const timeLabel = tr('Время t, мин', 'Time t, min')
   const caption = actor.name + ' · ' + label + ', ' + unit
@@ -100,7 +105,7 @@ function PaperMotionGraph({ lesson, actor, quantity }: { lesson: Lesson; actor: 
     <p className="paper-graph-axis">{timeLabel}</p>
     {needsVertices && <p className="paper-graph-vertices">
       {tr('Вершины (t, {{0}} / {{1}}, {{2}})', 'Vertices (t, {{0}} / {{1}}, {{2}})',
-        displayQuantityUnit('min'), quantity === 'position' ? 'x' : 's', unit)}{' '}
+        displayQuantityUnit('min'), symbol, unit)}{' '}
       {points.map(({ minutes, value }) => '(' + exact(q(minutes)) + '; ' + exact(q(value)) + ')').join(', ')}
     </p>}
   </figure>
