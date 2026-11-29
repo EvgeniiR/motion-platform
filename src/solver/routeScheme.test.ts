@@ -49,7 +49,10 @@ describe('school route constructions from independent givens', () => {
 
   it('uses complementary lengths in the inverse speed problem without assuming the unknown or a derived speed', () => {
     const lesson = fixture('fipi-mr2026-basic-20.3')
+    lesson.scene.landmarks.push({id:'computed',label:'Hidden marker',at:{op:'mul',
+      left:{param:'distance'},right:{op:'div',left:{param:'firstSpeed'},right:{param:'firstSpeed'}}}})
     const result = scheme(lesson)!
+    expect(result.panels[0].marks.every(mark=>!mark.label.includes('Hidden marker'))).toBe(true)
     expect(JSON.stringify(result)).not.toContain('85 км/ч')
     expect(result.panels[0].arrows[0].label).toContain('v = ?')
     expect(arithmetic(lesson)).toMatch(/320 − 170 = 150.*150 ÷ 2 = 75/)

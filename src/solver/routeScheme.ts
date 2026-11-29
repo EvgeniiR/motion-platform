@@ -81,9 +81,12 @@ function bankSpeed(name: string, own: Rational, current: Rational, units: Units)
 }
 
 function landingMarks(panel: SchemePanel, lesson: Lesson) {
+  const stated = (value: Scalar): boolean => typeof value === 'string' || ('param' in value
+    ? lesson.parameters.some(p=>p.id===value.param && p.given) : stated(value.left) && stated(value.right))
   const read = reader(project(lesson))
   const coordinates = new Set(panel.arrows.flatMap(arrow => [arrow.from,arrow.to]))
   for (const mark of lesson.scene.landmarks) {
+    if (!stated(mark.at)) continue
     const value = read(mark.at,lesson.scene.unit)
     if (!value.terms.size && coordinates.has(value.constant.toString())) addMark(panel,value.constant,mark.label)
   }
@@ -220,7 +223,8 @@ function inverseSpeed(lesson: Lesson, result: Solution, evidence: EncounterParam
   if (times.some(t => t.cmp(0) <= 0)) return
   const givenPath = statedTravel(actors[other],lesson,times[other],paths[other])
   const title = tr('Путь каждого до встречи', 'Each journey to the meeting')
-  const panel = panelAt(title,'0')
+  const departure = evidence.series.map(s=>q(s.startMinutes)).sort((a,b)=>a.cmp(b))[0]
+  const panel = panelAt(title,departure.toString())
   for (const i of [0,1]) {
     const label = i === index ? 'v = ?' : givenPath ? measured(paths[other],units.length) : speedLabel(speed[i],units)
     arrow(panel,actors[i],from[i],to,tr('{{0}} · старт в {{1}} мин','{{0}} · start at {{1}} min',label,format(q(evidence.series[i].startMinutes))))
