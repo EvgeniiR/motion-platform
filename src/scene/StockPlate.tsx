@@ -138,7 +138,8 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
   const rows = Math.max(1,Math.ceil(lesson.scene.actors.length/cols));
   const band = 52+18*(labelScale-1);
   const rowHeight = 128+32*(labelScale-1);
-  const height = 115 + rows*rowHeight+18*(labelScale-1);
+  const independent = lesson.scene.independentStocks;
+  const height = (independent ? 76 : 115) + rows*rowHeight+18*(labelScale-1);
   const amount = frame.stock ?? q(0);
   const full = Math.min(1, Math.max(0,amount.div(simulation.extent).toNumber()));
   return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
@@ -161,13 +162,19 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
             <span>{activityLabel[activity]}{amountText && ' · '+amountText}</span>
           </div>
         </foreignObject>
+        {independent && <g data-work-progress={actor.id} transform={`translate(${-cell*.39} ${55*labelScale})`}>
+          <rect width={cell*.78} height="6" rx="3" fill="var(--plate-card, #f8f4e3)" stroke="var(--plate-axis, #9b9e86)"/>
+          <rect width={cell*.78*Math.max(0, Math.min(1,state.position.div(simulation.extent).toNumber()))} height="6" rx="3" fill="currentColor"/>
+        </g>}
         <rect x="-46" y="-57" width="92" height="85" fill="transparent"/>
       </g>;
     })}
+    {!independent && <g>
     <rect x="17" y={height-band} width={width-34} height={band-13} rx="5" fill="var(--plate-card, #f8f4e3)" stroke="var(--plate-axis, #b6b69c)"/>
     <text className="mp-plate-mark" x="29" y={height-35}>Выполнено</text>
     {!playing && <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{givens ? givens.stock(frame.time) : pausedReading(amount)+' '+unit}</text>}
     <rect x="29" y={height-27} width={width-58} height="5" stroke={schematic ? 'var(--plate-axis)' : 'none'} strokeWidth="1.5" fill="var(--plate-card, #d8decc)"/><rect x="29" y={height-27} width={(width-58)*full} height="5" fill="var(--plate-accent, #418b7c)"/>
+    </g>}
   </svg>;
 }
 

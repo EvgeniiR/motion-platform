@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest'
+import {resolveStatement} from '../content/statementBindings'
 import {generateStatement} from '../content/statement'
 import {decodeLessonDocument, requiredLessonDocumentVersion} from '../library/storage'
 import {createTaskSnapshot, decodeTaskSnapshot} from '../sharing/snapshot'
@@ -30,6 +31,13 @@ describe('whole-number premises in the original unit', () => {
     expect(snapshot.version).toBe(7)
     expect(decodeTaskSnapshot(snapshot).lesson.parameters[0].domain?.integer).toBe(true)
     expect(() => decodeTaskSnapshot({...snapshot,version:6})).toThrow()
+    const statement = {version:1 as const,nodes:[{id:'integer',kind:'reference' as const,
+      reference:{kind:'parameter' as const,paramId:'n',field:'integer' as const}}]}
+    expect(resolveStatement({lesson,statement}).text).toContain('целые')
+    delete lesson.parameters[0].domain
+    expect(resolveStatement({lesson,statement}).text).toBe('')
+    expect(requiredLessonDocumentVersion({...doc,statement})).toBe(9)
+    expect(decodeTaskSnapshot(createTaskSnapshot({...doc,statement}, {publicIllustrations:{n:'4'}})).statement).toEqual(statement)
     lesson.parameters[0].domain = {integer:false} as unknown as ParameterDomain
     expect(() => validateLesson(lesson)).toThrow()
   })

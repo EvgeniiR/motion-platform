@@ -180,6 +180,10 @@ export function reduceGivens(problem: Problem): Reduction {
         const pivot = row.terms.keys().next().value;
         const description = label(left, projected) + ' = ' + label(right, projected);
         impose(row, bindings, 'Равенство ' + description);
+        if (pivot && relation.authored?.label) algebra.push({
+          title:relation.authored.label,
+          body:expressionText(relation.left,problem) + ' = ' + expressionText(relation.right,problem) + '.',
+        });
         if (pivot && relation.method) algebra.push(relation.method);
         if (pivot) algebra.push({ title: 'Выражаем неизвестную', body: description + '. Переносим слагаемые и делим на коэффициент неизвестной. '
           + (problem.parameters.find(p => p.id === pivot)?.label ?? pivot) + ' = ' + label(bindings.get(pivot)!, projected) + '.' });
@@ -213,7 +217,7 @@ export function reduceGivens(problem: Problem): Reduction {
         const equation = expressionText(left, projected, roots.id, denominators) + ' = ' + expressionText(right, projected, roots.id, denominators);
         const definition = work?.meaning && symbolFor(param) === param.label.trim() ? '' : introduce(param);
         const meaning = relation.method ? relation.method.body + ' ' : work?.meaning ?? '';
-        projected.observationSteps.push({ title: relation.method?.title ?? 'Составляем уравнение', body: definition + meaning + equation + '.' });
+        projected.observationSteps.push({ title: relation.method?.title ?? relation.authored?.label ?? 'Составляем уравнение', body: definition + meaning + equation + '.' });
         const hasDenominators = denominators.size > 0;
         const rates = relation.towardMark ?? [];
         const domain = passageDomain(projected, param.id, rates);

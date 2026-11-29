@@ -32,7 +32,7 @@ export function ParameterDomainFields({parameter, set}: {
           {lower ? 'Строго больше' : 'Строго меньше'}</label>
       </div>
     })}</div>
-    <label className="wb-check"><input type="checkbox" checked={!!domain.integer} onChange={e => {
+    <label className="wb-check" data-field={parameter.id + '.integer'}><input type="checkbox" checked={!!domain.integer} onChange={e => {
       const next = {...domain}
       if (e.target.checked) next.integer = true
       else delete next.integer
@@ -48,6 +48,7 @@ export function RelationFields({lesson, set}: {lesson: Lesson; set: (next: Relat
   }
   return <>
     {relations.map((relation, index) => <fieldset className="wb-group" key={relation.id}><legend>Равенство {index + 1}</legend>
+      <TextField path={relation.id + '.label'} label="Что связывает равенство" value={relation.label ?? ''} required={false} set={label => update(relation.id, {label:label || undefined})}/>
       <UnitField path={relation.id + '.unit'} label="Единица обеих частей" value={relation.unit} required={false} set={unit => update(relation.id, {unit})}/>
       <div className="wb-fields">
         <ScalarField path={relation.id + '.left'} unit={relation.unit} label="Левая часть"  value={relation.left} parameters={lesson.parameters} set={left => update(relation.id, {left})}/>

@@ -27,6 +27,8 @@ export interface Parameter {
   domain?: ParameterDomain
 }
 export interface Relation {
+  /** An optional classroom caption for this equality. */
+  label?: string
   id: string
   left: Scalar
   right: Scalar

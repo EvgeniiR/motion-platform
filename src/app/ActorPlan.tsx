@@ -72,7 +72,7 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
     <span>Начальное положение, {displayUnit(units.quantity)}</span>
     <button type="button" className="wb-secondary" onClick={() => editGraph({actorId:actor.id,stageId:firstStage.id,quantity:'position'})}>
       {firstStage.graph!.from} · Первая вершина графика</button>
-    </div> : actor && scalar(actor.id + '.initial', 'Начальное положение, ' + displayUnit(units.quantity), actor.initial, units.quantity, v => edit(a => { a.initial = v }))
+    </div> : actor && scalar(actor.id + '.initial', (env === 'work' && scene.independentStocks ? 'Выполнено в начале, ' : 'Начальное положение, ') + displayUnit(units.quantity), actor.initial, units.quantity, v => edit(a => { a.initial = v }))
   return <div className="aw-actor-plan">
     <div className="aw-participants">
       {choices.length > 1 && <Choice label="Выбранный участник" value={actor?.id ?? ''} options={choices} set={select}/>}

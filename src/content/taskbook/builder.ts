@@ -52,8 +52,8 @@ export class SceneBuilder {
     return {param:id}
   }
 
-  eq(left: Scalar, right: Scalar, unit: string): void {
-    this.relations.push({id:'equation-' + (this.relations.length + 1), left, right, unit})
+  eq(left: Scalar, right: Scalar, unit: string, label?: string): void {
+    this.relations.push({id:'equation-' + (this.relations.length + 1), left, right, unit, ...(label && {label})})
   }
 
   lesson(scene: Scene, question: Question): Lesson {

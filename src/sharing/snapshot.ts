@@ -192,7 +192,7 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
       ...(lesson.eventFacts?.length ? { eventFacts: lesson.eventFacts.map(eventFact) } : {}),
       ...(lesson.observations === undefined ? {} : { observations: lesson.observations.map(observation) }),
       ...(lesson.relations === undefined ? {} : {
-        relations: lesson.relations.map(({ id, left, right, unit }) => ({ id, left: scalar(left), right: scalar(right), unit })),
+        relations: lesson.relations.map(({ id, left, right, unit, label }) => ({ id, left: scalar(left), right: scalar(right), unit, ...(label && {label}) })),
       }),
     },
     ...(notes.length ? { notes } : {}),

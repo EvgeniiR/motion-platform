@@ -120,6 +120,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     for (const item of list(lesson.relations, 'relations')) {
       const relation = record(item, 'relation')
       const id = unique(relation.id, 'relation.id', relationIds)
+      if (relation.label !== undefined) text(relation.label, id + '.label')
       const unit = text(relation.unit, id + '.unit', true)
       for (const side of ['left', 'right'] as const) {
         const expression = relation[side]
@@ -184,12 +185,14 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     text(actor.color, id + '.color')
     oneOf(actor.glyph, glyphs, id + '.glyph')
     if (actor.vessel !== undefined) oneOf(actor.vessel, vesselStyles, id + '.vessel')
-    scalar(actor.initial, id + '.initial', units.quantity)
+    const initial = scalar(actor.initial, id + '.initial', units.quantity)
+    if (env === 'work' && scene.independentStocks && initial.cmp(0) < 0) fail('nonnegative', id + '.initial')
     if (actor.length !== undefined && scalar(actor.length, id + '.length', units.quantity).cmp(0) <= 0) fail('positive', id + '.length')
     for (const [index, item] of list(actor.stages, id + '.stages').entries()) {
       const stage = record(item, id + '.stage')
       const sid = unique(stage.id, 'stage.id', stages)
       const rate = scalar(stage.rate, sid + '.rate', units.rate)
+      if (env === 'work' && scene.independentStocks && rate.cmp(0) < 0) fail('nonnegative', sid + '.rate')
       if (stage.docked !== undefined && typeof stage.docked !== 'boolean') fail('shape', sid + '.docked')
       if (stage.docked && ((env !== 'lake' && env !== 'river') || rate.cmp(0) !== 0)) fail('medium', sid + '.docked')
       const trigger = record(stage.start, sid + '.start')

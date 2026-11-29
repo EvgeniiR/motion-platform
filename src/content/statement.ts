@@ -222,6 +222,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
       case 'clock':
         return join(['Углы отсчитываются от отметки «12» по часовой стрелке.', line(phrase`Полный оборот — ${amount(scene.extent, units.quantity, false, { kind: 'scene', field: 'extent' })}`), data], ' ')
       case 'work':
+        if (scene.independentStocks) return 'Объём выполненной работы учитывают отдельно для каждого заказа.'
         return known(scene.initialStock ?? '0', units.quantity)?.cmp(0) === 0
           ? 'Работу начинают с нуля.'
           : line(phrase`К началу выполнено ${amount(scene.initialStock ?? '0', units.quantity, false, { kind: 'scene', field: 'initialStock' })}`)
@@ -378,7 +379,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     const max = domain.max !== undefined
       ? line(phrase`${label}${domain.maxExclusive ? ' < ' : ' ≤ '}${amount(domain.max, entry.unit)}`)
       : ''
-    const integer = domain.integer ? line(phrase`${label} принимает целые значения в выбранной единице`) : ''
+    const integer = domain.integer ? bind({kind:'parameter', paramId:entry.id, field:'integer'}) : ''
     return join([min, max, integer], ' ')
   }
 

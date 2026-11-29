@@ -100,6 +100,21 @@ local time. A proof cue selects that run before seeking its clock. The classroom
 compares the proved rates and elapsed times in a table and plots their finite stock
 trajectories from a shared origin. Unknown rates contribute no line or reading.
 
+For independent workshop assignments each actor tracks the completed amount of one order.
+Each change of team or operator changes that order’s rate on the same clock. The workshop
+shows progress separately for each order. When the absolute duration is unknown, a private
+trial clock animates the two assignments while the solver can still prove relative durations
+and shares. A team comparison can use person-hours when the common output per person-hour
+cancels from equal orders.
+
+A quantity can require whole values in its own authored unit. A change of display or scene
+unit keeps the restriction attached to the original quantity. The solver checks candidate roots
+against this premise, and tightens integer intervals to their included whole endpoints.
+A linked statement can refer to the integrality premise through its parameter ID. A teacher can
+also caption an equality to explain the contributions or times it compares. The proof uses
+the current expression under that caption. Integral domains, their statement references and
+equality captions use private document version 9 and public snapshot version 7.
+
 ## Statement, solver and measurement
 
 `src/content/catalog.ts` supplies built-in lessons. `src/content/statement.ts` generates Russian
