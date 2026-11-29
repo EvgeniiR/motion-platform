@@ -50,10 +50,10 @@ export function DisplayPreferencesButton({className}: {className?: string}) {
   }, [open])
 
   function selectLanguage(locale: AppLocale) {
-    const reason = canReload() ?? (pendingEdits ? tr(
+    const reason = pendingEdits ? tr(
       'Завершите редактирование поля, затем смените язык.',
       'Finish editing the field before changing language.',
-    ) : undefined)
+    ) : canReload()
     if (reason) setIssue(reason)
     else changeLocale(locale)
   }

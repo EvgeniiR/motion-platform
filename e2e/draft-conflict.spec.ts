@@ -130,3 +130,55 @@ test('warns before reload when tab storage is full and lets the teacher download
   await expect(step(second)).toHaveValue(sharedText);
   expect(await deviceData(second)).toEqual({ active: original, saved: [] });
 });
+
+test('changing language keeps a stale tab’s draft and the newer device draft', async ({ page, context }) => {
+  await page.goto('/motion/?lang=ru');
+  await notebook(page);
+  await button(page, 'Добавить шаг').click();
+  await step(page).fill(sharedText);
+
+  const other = await context.newPage();
+  await other.goto('/motion/?lang=ru');
+  await notebook(other);
+  await expect(step(other)).toHaveValue(sharedText);
+  await step(other).fill(tabText);
+  const durable = await deviceData(other);
+
+  await expect(step(page)).toHaveValue(sharedText);
+  await button(page, 'Вид').click();
+  await page.getByRole('radio', { name: 'English', exact: true }).click();
+
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  const recovery = page.getByRole('region', { name: 'The draft changed in another tab' });
+  await expect(recovery).toBeVisible();
+  await button(page, 'Solution').click();
+  await expect(page.getByRole('textbox', { name: 'Step 1', exact: true })).toHaveValue(sharedText);
+  expect(await deviceData(page)).toEqual(durable);
+  await expect(step(other)).toHaveValue(tabText);
+});
+
+test('a device draft written after the language check does not displace the visible draft', async ({ page }) => {
+  await page.goto('/motion/?lang=ru');
+  await notebook(page);
+  await button(page, 'Добавить шаг').click();
+  await step(page).fill(sharedText);
+
+  await page.evaluate(({ key, replacement }) => {
+    const raw = JSON.parse(localStorage.getItem(key)!);
+    raw.notes[0].text = replacement;
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      // Inject a competing write after App's validation when the preference is saved.
+      if (this === localStorage && name === 'mathplatform.motion.locale') write.call(this, key, JSON.stringify(raw));
+      return write.call(this, name, value);
+    };
+  }, { key: DRAFT_STORAGE_KEY, replacement: tabText });
+
+  await button(page, 'Вид').click();
+  await page.getByRole('radio', { name: 'English', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('region', { name: 'The draft changed in another tab' })).toBeVisible();
+  await button(page, 'Solution').click();
+  await expect(page.getByRole('textbox', { name: 'Step 1', exact: true })).toHaveValue(sharedText);
+  expect(JSON.parse((await deviceData(page)).active!).notes[0].text).toBe(tabText);
+});

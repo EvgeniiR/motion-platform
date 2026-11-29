@@ -18,8 +18,8 @@ import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
 import { DraftConflictRecovery, DraftRecovery, type DraftConflict } from '../library/DraftRecovery'
 import { downloadLessonFile, lessonFileErrorMessage } from '../library/lessonFile'
 import { ACCOUNT_EXIT_KEY, accountDeviceHasDraft, accountDeviceWorkspace, accountWorkspaceInvalidated,
-  announceAccountExit, clearAccountDeviceCopies, clearConflictingDraft, clearGuestDraft, LessonStorageError, readConflictingDraft, writeConflictingDraft, openVariantDocument, readDraft, recoverUnreadableDraft,
-  replaceDraft, sameLessonDocument, saveLesson, saveLessonCopy, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
+  announceAccountExit, clearAccountDeviceCopies, clearConflictingDraft, clearGuestDraft, LessonStorageError, matchesDeviceDraft, readConflictingDraft, writeConflictingDraft, openVariantDocument, readDraft, recoverUnreadableDraft,
+  replaceDraft, sameLessonDocument, saveLesson, saveLessonCopy, stageGuestDraftForLanguageReload, takeGuestDraftForLanguageReload, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { parseTaskLink } from '../taskbook/links'
 import { ClassVariantsDialog } from '../variants/ClassVariantsDialog'
@@ -72,12 +72,25 @@ function deviceDocument(): { doc: LessonDocument; saved: boolean; error: string;
   }
 }
 
+function storeConflictingDraft(doc: LessonDocument): DraftConflict {
+  try {
+    writeConflictingDraft(doc)
+    return { persisted: true, wasPersisted: true }
+  } catch (failure) {
+    return { persisted: false, wasPersisted: false, error: storageErrorMessage(failure) }
+  }
+}
+
 function initialDocument(): ReturnType<typeof deviceDocument> & { conflict?: DraftConflict } {
+  let handoff: LessonDocument | undefined
+  try { handoff = takeGuestDraftForLanguageReload() } catch { /* Fall back to durable drafts. */ }
   try {
     const draft = readConflictingDraft()
     if (draft) return { doc: draft, saved: false, error: '', conflict: { persisted: true, wasPersisted: true } }
   } catch { /* Device drafts remain available when tab storage cannot be read. */ }
-  return deviceDocument()
+  const device = deviceDocument()
+  if (!handoff || (device.saved && sameLessonDocument(handoff, device.doc))) return device
+  return { doc: handoff, saved: false, error: '', conflict: storeConflictingDraft(handoff) }
 }
 
 function draftNeedsRecovery(doc: LessonDocument, saved: boolean, conflict?: DraftConflict): boolean {
@@ -147,6 +160,7 @@ export default function App() {
   const localConflict = activeWorkspace ? priorLocal.current?.conflict : conflict
   const legacyDraft = !localConflict && localDraft && !isOriginalBuiltin(localDraft, catalog) ? localDraft : undefined
   const saveAttempts = useRef<SaveAttempts>(new WeakMap())
+  const latestNamedCopy = useRef<{document: LessonDocument; workspace: AccountDeviceWorkspace}>(undefined)
   const accountRevision = useRef(0)
   const lessonHeading = useRef<HTMLHeadingElement>(null)
   const variantTrigger = useRef<HTMLButtonElement>(null)
@@ -354,18 +368,15 @@ export default function App() {
   }
 
   function preserveConflictingDraft(next: LessonDocument) {
-    let error: string | undefined
-    try { writeConflictingDraft(next) }
-    catch (failure) { error = storageErrorMessage(failure) }
+    const recovery = storeConflictingDraft(next)
     setSaved(false)
     setIssue('')
     setUnreadableDraft(undefined)
     setConflict(current => ({
-      persisted: !error,
-      wasPersisted: !error || Boolean(current?.wasPersisted),
-      error,
+      ...recovery,
+      wasPersisted: recovery.wasPersisted || Boolean(current?.wasPersisted),
     }))
-    return error
+    return recovery.error
   }
   function commit(next: LessonDocument) {
     latestDoc.current = next
@@ -536,12 +547,40 @@ export default function App() {
       unsavedAccountEdits.current.size > 0 || (activeWorkspace && !saved)) {
       return tr('Завершите сохранение правок перед сменой языка.', 'Finish saving your changes before switching languages.')
     }
-    if (activeWorkspace && storedWorkspace() !== activeWorkspace.uid) {
-      rememberWorkspace(activeWorkspace.uid)
+    if (activeWorkspace) {
       if (storedWorkspace() !== activeWorkspace.uid) {
-        return tr('Браузер не может открыть этот черновик автоматически после смены языка.', 'The browser cannot reopen this draft automatically after a language change.')
+        rememberWorkspace(activeWorkspace.uid)
+        if (storedWorkspace() !== activeWorkspace.uid) {
+          return tr('Браузер не может открыть этот черновик автоматически после смены языка.', 'The browser cannot reopen this draft automatically after a language change.')
+        }
+      }
+      try {
+        const copy = latestNamedCopy.current
+        const hasCopy = copy?.document === latestDoc.current && sameWorkspace(copy.workspace, activeWorkspace)
+        if (!matchesDeviceDraft(latestDoc.current, activeWorkspace) && !hasCopy) {
+          return tr('Черновик аккаунта изменился в другой вкладке. Сохраните отдельную версию перед сменой языка.',
+            'Your account draft changed in another tab. Save a separate version before switching languages.')
+        }
+      } catch (failure) {
+        return storageErrorMessage(failure)
       }
     }
+
+    const guest = activeWorkspace ? suspendedGuest : { doc: latestDoc.current, saved }
+    if (!guest?.saved) return
+    let matches = false
+    try { matches = matchesDeviceDraft(guest.doc) } catch { /* Recover the visible draft from this tab. */ }
+    if (matches) {
+      try { stageGuestDraftForLanguageReload(guest.doc) }
+      catch (failure) { return storageErrorMessage(failure) }
+      return
+    }
+    if (activeWorkspace) {
+      const recovery = storeConflictingDraft(guest.doc)
+      priorLocal.current = { ...suspendedGuest!, saved: false, conflict: recovery }
+      return recovery.error
+    }
+    return preserveConflictingDraft(guest.doc)
   }
   return <LocaleChangeGuard.Provider value={languageChangeWarning}><div className="wb-app" ref={workspaceRoot}>
     <header className="wb-topbar"><div className="wb-topbar-inner">
@@ -618,7 +657,8 @@ export default function App() {
       onClose={() => setModal(undefined)}
       onSignIn={title => setModal({ kind: 'library', entry: 'account', account: { destination: 'save', title } })}
       onSaved={destination => {
-        if (!activeWorkspace && conflict) markConflictCopy(doc, destination)
+        if (activeWorkspace) latestNamedCopy.current = { document: doc, workspace: activeWorkspace }
+        else if (conflict) markConflictCopy(doc, destination)
         setModal(undefined)
         notify(destination === 'account' ? tr('Версия сохранена в аккаунте', 'Version saved to your account') : tr('Версия добавлена в библиотеку на устройстве', 'Version added to the library on this device'))
       }}/>}

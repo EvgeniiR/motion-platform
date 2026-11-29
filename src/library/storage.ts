@@ -55,6 +55,7 @@ export class UnreadableDraftError extends LessonStorageError {
 
 export const DRAFT_STORAGE_KEY = 'mathplatform.motion.draft';
 export const CONFLICTING_DRAFT_KEY = 'mathplatform.motion.conflicting-draft';
+const languageReloadDraftKey = 'mathplatform.motion.language-reload-draft';
 export const SAVED_LESSON_PREFIX = 'mathplatform.motion.lesson.';
 export const DRAFT_BACKUP_PREFIX = 'mathplatform.motion.draft-backup.';
 const accountPrefix = 'mathplatform.motion.account-device.';
@@ -303,6 +304,30 @@ export function readDraft(scope?: AccountDeviceWorkspace): LessonDocument | unde
       throw error;
     }
   });
+}
+
+/** Verify the visible draft without accepting another tab's writes as this tab's baseline. */
+export function matchesDeviceDraft(doc: LessonDocument, scope?: AccountDeviceWorkspace): boolean {
+  return accessStorage(store => {
+    assertScope(store, scope);
+    const stored = parseDraft(store.getItem(scopePrefix(scope) + DRAFT_STORAGE_KEY));
+    return stored !== undefined && sameLessonDocument(stored, doc);
+  });
+}
+
+/** Keep a guest draft in this tab during the interval between verification and navigation. */
+export function stageGuestDraftForLanguageReload(doc: LessonDocument): void {
+  const text = encodeDocument(doc);
+  accessStorage(store => store.setItem(languageReloadDraftKey, text), 'sessionStorage');
+}
+
+export function takeGuestDraftForLanguageReload(): LessonDocument | undefined {
+  return accessStorage(store => {
+    const text = store.getItem(languageReloadDraftKey);
+    if (text === null) return;
+    store.removeItem(languageReloadDraftKey);
+    return parseDraft(text);
+  }, 'sessionStorage');
 }
 
 export function readConflictingDraft(): LessonDocument | undefined {
