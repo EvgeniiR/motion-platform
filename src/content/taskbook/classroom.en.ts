@@ -1,0 +1,207 @@
+export const classroomTitlesEnglish: Readonly<Record<string, string>> = {
+  "cyclist-pursuit": "Cyclist pursuit",
+  "tank-valves": "Filling a tank",
+  "shared-order": "An order at the workshop",
+  "river-turn": "A motorboat on the river",
+  "lake-crossing": "A boat on the lake",
+  "track-lap": "Meeting on a circular track",
+  "ring-repeated-meetings": "Repeated meetings on the running track",
+  "clock-hands": "When clock hands coincide",
+  "clock-right-angle": "Clock hands at right angles",
+  "train-bridge": "A train crossing a bridge",
+  "train-length-observation": "Finding train length from the last carriage",
+  "inverse-shared-order": "Time to complete an order alone",
+  "road-meeting-stop": "Meeting after a rest stop",
+  "river-raft-meeting": "A motorboat meets a raft",
+  "lake-return-stop": "A boat returns after a stop",
+  "tank-fill-and-drain": "Draining a tank after it overflows",
+  "train-pole-slowdown": "A train passing a pole",
+  "road-second-checkpoint": "A second visit to the checkpoint",
+  "river-pier-return": "When will the motorboat return to the pier?",
+  "lake-paddling-distance": "A kayak stops at a buoy",
+  "road-walking-gap": "The gap between two walkers",
+  "river-raft-gap": "The distance between a motorboat and a raft",
+  "road-graph-cyclist": "Finding a cyclist’s speed from a graph",
+  "river-current-from-return": "Finding river current speed from journey time",
+  "river-boat-from-raft": "Finding motorboat speed from a raft’s journey",
+  "tank-compared-inlets": "Two pipes working alone and together",
+  "work-compared-machinists": "Two machinists with different completion times",
+}
+
+export const additionalEnglish: Readonly<Record<string, { title: string; family: string; statementTemplate: string }>> = {
+  "road-courier-rider-duration": {
+    title: "From the station to the mill",
+    family: "Travel time from a meeting and an arrival time difference",
+    statementTemplate: "A delivery driver left the station for the mill just as a cyclist left the mill for the station. Both travelled at constant speeds without stopping. They met {meeting} after setting out. The driver reached the mill {lead} before the cyclist reached the station. {question}",
+  },
+  "road-saddle-descent": {
+    title: "The trail over the pass",
+    family: "Uphill and downhill speeds",
+    statementTemplate: "A guide walked {distance} from the valley over a mountain pass to a hut in {totalTime}. The descent took {descentTime}. The guide maintained a constant speed on each slope and walked {gain} faster downhill than uphill. {question}",
+  },
+  "road-gap-after-pass": {
+    title: "Overtaking at the road sign",
+    family: "Separation after overtaking",
+    statementTemplate: "A van drew level with a bus at a road sign and overtook it. The clock starts at that instant. Both continue along a straight highway in the same direction. The van travels at {van} and the bus at {bus}. {question}",
+  },
+  "road-training-two-meetings": {
+    title: "Two cycling training plans",
+    family: "Meetings at different speeds",
+    statementTemplate: "The garden and the pier are {distance} apart. Olya started from the garden and Timur from the pier. They set off towards each other at the same time and met after {actualTime}. Their coach considered a different plan with the same starts. If Olya increases her speed by {increase} and Timur multiplies his speed by {factor}, they will meet after {alternateTime}. Each rider keeps a constant speed within each plan. {question}",
+  },
+  "practice-encounter-ridge": {
+    title: "Meeting on a mountain trail",
+    family: "Meeting after a turnaround",
+    statementTemplate: "Two walkers set off together from camp towards a mountain pass. The trail to the pass is {span} long. The first walks at {firstSpeed} and the second at {secondSpeed}. At the pass the second immediately turns back at the same speed. Coordinates along the trail are measured from camp. {question}",
+  },
+  "practice-encounter-lighthouse": {
+    title: "Along the shore to the lighthouse",
+    family: "Meeting after a turnaround",
+    statementTemplate: "Two walkers start together from a pier towards a lighthouse {span} away. Their constant speeds are {firstSpeed} and {secondSpeed}, respectively. At the lighthouse the second immediately turns back towards the first. The pier is the origin. {question}",
+  },
+  "practice-encounter-lookout-stop": {
+    title: "A stop at the lookout",
+    family: "Meeting after a stop",
+    statementTemplate: "Two walkers set off together from the station for a lookout {span} away. The first walks at {firstSpeed} and the second at {secondSpeed}. The second stops at the lookout for {pause} and then returns along the same path at the same speed. Distance is measured from the station. {question}",
+  },
+  "practice-encounter-returning-courier": {
+    title: "A courier returns to the warehouse",
+    family: "Catching up and arriving simultaneously",
+    statementTemplate: "A van leaves a warehouse for a pickup point on a straight road {span} long. After {delay}, a motorcycle courier leaves the warehouse in pursuit at {riderSpeed}. On catching the van the courier immediately turns back. Both maintain constant speed magnitudes. The courier returns to the warehouse just as the van arrives at the pickup point. {question}",
+  },
+  "practice-encounter-three-riders": {
+    title: "Two passes on a forest highway",
+    family: "Two successive passes",
+    statementTemplate: "Three cyclists leave the same sign and ride along a highway in the same direction at constant speeds. The first rides at {firstSpeed}. The second sets off {secondDelay} later at {secondSpeed}. The third starts {thirdDelay} after the second. The third passes the second cyclist and then, {interval} later, the first. {question}",
+  },
+  "practice-route-river-first": {
+    title: "Ships at Beacon Pier: the first ship’s speed",
+    family: "Same arrival after a later departure",
+    statementTemplate: "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream between them and docked at the same time. The second left Pines {delay} later. Its speed relative to shore was {difference} greater than the first ship’s. The current speed was {current}. {question}",
+  },
+  "practice-route-river-second": {
+    title: "Ships at Beacon Pier: the second ship’s speed",
+    family: "Same arrival after a later departure",
+    statementTemplate: "Pines and Beacon piers are {distance} apart. Two passenger ships travelled downstream between them and docked at the same time. The second left Pines {delay} later. Its speed relative to shore was {difference} greater than the first ship’s. The current speed was {current}. {question}",
+  },
+  "practice-route-barge-return": {
+    title: "Two barge trips with an island stop",
+    family: "Equal outbound and return times",
+    statementTemplate: "A barge travelled {distance} across a lake from the Shipyard to the Mill. On the return trip its cruising speed was {difference} higher. Halfway back it stopped at an island for {stop} to unload. The return trip, including the stop, took as long as the outward trip. {question}",
+  },
+  "practice-route-lake-service": {
+    title: "A new motorboat on the lake route",
+    family: "Comparing journey times",
+    statementTemplate: "On a lake route of length {distance}, a new motorboat replaced the old one. The new boat is {difference} faster and completes the route in {saving} less time. Both trips are timed from departure. {question}",
+  },
+  "practice-route-rail-freight": {
+    title: "A freight train and an express on the same line",
+    family: "Comparing train times at different speeds",
+    statementTemplate: "An express and a freight train made separate journeys of {distance}, each at a constant speed. The express travelled {difference} faster. The freight train took {saving} longer. {question}",
+  },
+  "practice-route-rail-midpoint": {
+    title: "Two trains at the midpoint",
+    family: "Late departure and meeting halfway",
+    statementTemplate: "Meadow and Fir stations are {distance} apart. Two trains travelled towards each other on parallel tracks. The train from Fir left {delay} later and travelled {difference} faster. They drew level exactly halfway between the stations. {question}",
+  },
+  "practice-route-road-transfer": {
+    title: "A bus and a van head for the station",
+    family: "Arrival by different roads with a stop",
+    statementTemplate: "The station lies {westRoad} from the western village and {eastRoad} from the eastern one. A bus and a van set off at the same time towards each other. The bus travelled from the west at {busSpeed}. The van stopped for {stop} at a warehouse halfway along its road to the station. Both arrived at the station together. {question}",
+  },
+  "work-equal-contributions": {
+    title: "Assembling a batch",
+    family: "Equal contributions",
+    statementTemplate: "Anna and Vera work together to assemble a batch of {batch} in {joint}. In {firstTime} Anna does as much work as Vera does in {secondTime}. The scene shows Anna assembling another batch of the same size alone. {question}",
+  },
+  "work-unknown-print-run": {
+    title: "How many sheets in a print run?",
+    family: "Finding the order size from a time difference",
+    statementTemplate: "Two machines began printing identical runs at the same time. The first prints at {fast} and the second at {slow}. The second run was ready {gap} after the first. {question}",
+  },
+  "work-solo-joint-time-gap": {
+    title: "A test batch at the workshop",
+    family: "Solo and joint completion times",
+    statementTemplate: "{integer-slow} Yura produces {difference} more per hour than Lada. Together they finish a test batch of {batch} in {gap} less time than Yura takes alone. Lada now works alone on a new order of {target}. {question}",
+  },
+  "work-transfer-between-teams": {
+    title: "Two teams of bookbinders",
+    family: "Transferring workers between teams",
+    statementTemplate: "Two teams from one workshop take on identical orders. The first starts with {first} and the second with {second}. All bookbinders work at the same rate. After {before}, the workshop moves {moved} from the second team to the first. The teams start and finish at the same time. The graph shows each team’s work in person-hours. {question}",
+  },
+  "work-simultaneous-swap": {
+    title: "Cards and ribbon for an exhibition",
+    family: "Swapping assignments",
+    statementTemplate: "An exhibition needs a set of {sheets} and a length of ribbon marked out. Ira starts on the cards and Lena on the ribbon. They swap jobs once, having started together, and finish at the same time. The ratio of Ira’s rate to Lena’s is {factor} for either job. Each marks half the ribbon. Each line shows the percentage of one job completed. {question}",
+  },
+  "practice-flow-matching-cisterns": {
+    title: "Two identical cisterns",
+    family: "Comparing flow rates in separate trials",
+    statementTemplate: "Two identical empty cisterns each hold {firstVolume}. A separate pipe fills each cistern. The second pipe has a flow rate {rateGap} higher than the first and finishes {timeGap} earlier. {question}",
+  },
+  "practice-flow-greenhouse-lines": {
+    title: "Testing irrigation lines",
+    family: "Comparing flow rates in separate trials",
+    statementTemplate: "In an irrigation test the first line filled a separate container of {firstVolume} and the second filled another of {secondVolume}. The second line’s flow rate is {rateGap} higher. The first filling took {timeGap} longer. {question}",
+  },
+  "practice-flow-wash-station": {
+    title: "Measuring tanks at the wash station",
+    family: "Comparing flow rates in separate trials",
+    statementTemplate: "A wash station compares two pipes with constant flow rates. The first fills an empty tank of {firstVolume} and the second its own tank of {secondVolume}. The second pipe’s flow rate is {rateGap} higher and its filling time {timeGap} shorter. {question}",
+  },
+  "practice-flow-reservoir-inspection": {
+    title: "Measurements at the pumping station",
+    family: "Comparing flow rates in separate trials",
+    statementTemplate: "The first pipe filled a measuring tank of {firstVolume}. The second was tested separately with a tank of {secondVolume}. The first pipe’s flow rate is {rateGap} lower than the second’s. The first trial took {timeGap} longer. {question}",
+  },
+  "practice-flow-orchard-pumps": {
+    title: "Water for the nursery",
+    family: "Pipes working together",
+    statementTemplate: "An empty cistern needs {volume} of water for irrigation. Three pumps have each been tested separately on that volume. The first delivered it in {timeA}, the second in {timeB} and the third in {timeC}. All three now start together. Their rates are constant and add together. {question}",
+  },
+  "practice-flow-rock-pool": {
+    title: "Filling the ornamental pond",
+    family: "Pipes working together",
+    statementTemplate: "Three pumps fill an empty ornamental pond to a volume of {volume}. Working alone, they would take {timeA}, {timeB} and {timeC}, respectively. They start together and each maintains its own flow rate. {question}",
+  },
+  "practice-flow-paired-pump-tests": {
+    title: "Testing pumps in pairs",
+    family: "Pipes working together",
+    statementTemplate: "Each test adds {volume} to an empty reservoir. The first and second pipes together take {timeAB}, the first and third take {timeAC}, and the second and third take {timeBC}. Each open pipe supplies water at its usual constant rate. All three are now opened together. {question}",
+  },
+  "practice-flow-aquarium-tests": {
+    title: "Three supply lines for an aquarium",
+    family: "Pipes working together",
+    statementTemplate: "An aquarium needs another {volume} of water. Lines one and two together take {timeAB}, one and three take {timeAC}, and two and three take {timeBC}. Each line has a constant flow rate. All three lines now open together. {question}",
+  },
+  "practice-flow-calibrated-pumps": {
+    title: "From a measuring can to a barrel",
+    family: "Pipes working together",
+    statementTemplate: "The first pump fills a measuring can of {sample} in {timeA}. The second fills an identical can in {timeB}. Each has a constant flow rate. Both start together to fill an empty barrel of {volume}. {question}",
+  },
+  "practice-flow-cistern-time-gap": {
+    title: "Timing the second pipe at the water tower",
+    family: "Pipes working together",
+    statementTemplate: "Two constant-flow pipes were tested at a water tower. {setup} {fact-joint} {fact-gap} {question}",
+  },
+  "ring-finish-gap": {
+    title: "Two teams at the velodrome",
+    family: "Gaining a lap and the difference in finishing times",
+    statementTemplate: "Two teams started together at the same line and raced in the same direction at constant speeds. Each lap was {lap} and each team rode {laps} laps. The blue team first gained a whole lap on the green team {overtake} after the start. The green team finished {gap} after the blue team. {question}",
+  },
+  "road-repeated-inspection": {
+    title: "An inspection trolley",
+    family: "First arrival on a repeating route",
+    statementTemplate: "A trolley inspects a straight seam. The signal marker is {target} from the start of the seam. In each cycle the trolley moves forward for {forwardTime} at {forwardRate}, then back for {returnTime} at {returnRate}. It stops the first time it reaches the marker. {question}",
+  },
+  "river-seasonal-speed-ratios": {
+    title: "One motorboat in two seasons",
+    family: "Seasonal river currents",
+    statementTemplate: "A motorboat was tested on the same river in spring and summer. Its speed in still water was the same in both trials. The ratio of downstream speed to upstream speed was {springRatio} in spring and {summerRatio} in summer. The current speed fell by {drop} between the trials. {question}",
+  },
+  "sea-cargo-overtaking": {
+    title: "Clearance between cargo ships",
+    family: "One vessel passing another",
+    statementTemplate: "The cargo ships Beacon and Wave travel parallel in the same direction. Beacon is {leadLength} long and Wave is {fastLength} long. Initially Wave’s bow is {before} behind Beacon’s stern. After {elapsed}, Wave’s stern is {after} ahead of Beacon’s bow. {question}",
+  },
+}
