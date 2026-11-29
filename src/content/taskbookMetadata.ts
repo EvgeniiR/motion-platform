@@ -12,7 +12,7 @@ export function taskbookMetadataFor(lessonId: string) {
   if (!problem) return
   const family = families.get(problem.family)!
   return {
-    family:family.title, source:family.source,
+    family:family.title, source:family.sources[0], sources:family.sources,
     attribution:'Авторская задача для подготовки к ЕГЭ',
     difficulty:problem.level === 'basic' ? 'Базовый' : 'Профильный',
   } as const

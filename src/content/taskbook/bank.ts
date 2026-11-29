@@ -809,7 +809,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-basic-20.1",
-    "title": "Средняя скорость поездки на яхте и самолёте · пример 20.1",
+    "title": "Средняя скорость поездки на яхте и самолёте · пример 20.1 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=35",
     "level": "Базовый",
     "family": "Средняя скорость по длинам участков",
@@ -819,7 +819,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-basic-20.2",
-    "title": "Средняя скорость по трём равным участкам дороги · пример 20.2",
+    "title": "Средняя скорость по трём равным участкам дороги · пример 20.2 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=35",
     "level": "Базовый",
     "family": "Средняя скорость по длинам участков",
@@ -830,7 +830,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-basic-20.3",
-    "title": "Скорость автомобиля по месту встречи · пример 20.3",
+    "title": "Скорость автомобиля по месту встречи · пример 20.3 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=36",
     "level": "Базовый",
     "family": "Встречное движение со сдвигом старта",
@@ -840,7 +840,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-basic-20.4",
-    "title": "Место встречи после выезда второго автомобиля · пример 20.4",
+    "title": "Место встречи после выезда второго автомобиля · пример 20.4 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=36",
     "level": "Базовый",
     "family": "Встречное движение со сдвигом старта",
@@ -851,7 +851,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-9.1",
-    "title": "Расстояние разгона по заданной формуле · пример 9.1",
+    "title": "Расстояние разгона по заданной формуле · пример 9.1 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=62",
     "level": "Профильный",
     "family": "Изменение скорости на дороге",
@@ -861,7 +861,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-9.6",
-    "title": "Время движения после начала торможения · пример 9.6",
+    "title": "Время движения после начала торможения · пример 9.6 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=63",
     "level": "Профильный",
     "family": "Изменение скорости на дороге",
@@ -871,7 +871,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.1",
-    "title": "Производительность второго рабочего по разнице времён и скоростей · пример 10.1",
+    "title": "Производительность второго рабочего по разнице времён и скоростей · пример 10.1 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Определение производительности",
@@ -881,7 +881,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.2",
-    "title": "Скорость первого автомобиля при общем прибытии · пример 10.2",
+    "title": "Скорость первого автомобиля при общем прибытии · пример 10.2 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Равенство времени на разных этапах",
@@ -892,7 +892,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.3",
-    "title": "Скорость возвращения с остановкой · пример 10.3",
+    "title": "Скорость возвращения с остановкой · пример 10.3 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Компенсация задержки",
@@ -903,7 +903,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.4",
-    "title": "Расход трубы по времени заполнения одной ёмкости · пример 10.4",
+    "title": "Расход трубы по времени заполнения одной ёмкости · пример 10.4 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Определение расхода труб",
@@ -913,7 +913,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.5",
-    "title": "Скорость первого финишировавшего велосипедиста · пример 10.5",
+    "title": "Скорость первого финишировавшего велосипедиста · пример 10.5 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Разность времён на одном маршруте",
@@ -924,7 +924,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.6",
-    "title": "Скорость течения при двустороннем рейсе со стоянкой · пример 10.6",
+    "title": "Скорость течения при двустороннем рейсе со стоянкой · пример 10.6 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=64",
     "level": "Профильный",
     "family": "Речной рейс со стоянкой",
@@ -935,7 +935,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2026-profile-10.8",
-    "title": "Скорость яхты по месту плота к концу рейса · пример 10.8",
+    "title": "Скорость яхты по месту плота к концу рейса · пример 10.8 (2026)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2026.pdf#page=65",
     "level": "Профильный",
     "family": "Возвращение катера и отметка плывущего предмета",
@@ -946,7 +946,7 @@ export const bankProblems: readonly BankProblem[] = [
   },
   {
     "id": "fipi-mr2025-profile-10.1",
-    "title": "Время отдельной работы по суммарной производительности и времени напарника · пример 10.1",
+    "title": "Время отдельной работы по суммарной производительности и времени напарника · пример 10.1 (2025)",
     "url": "https://doc.fipi.ru/navigator-podgotovki/navigator-ege/MR_matematika_ege_2025.pdf#page=53",
     "level": "Профильный",
     "family": "Совместная работа",
