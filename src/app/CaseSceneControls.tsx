@@ -1,29 +1,45 @@
+import {useMemo} from 'react'
 import type {Lesson} from '../domain/model'
-import {q, type Rational} from '../domain/rational'
-import type {Simulation} from '../domain/simulation'
+import {q} from '../domain/rational'
+import {resolveScene, type SceneResolution} from '../solver/sceneInference'
+import type {ProofMoment} from '../solver/evidence'
+import {extendForProof} from './proofPlayback'
 import {displayUnit, unitConversion} from '../domain/units'
 import type {ProvenCase} from '../solver/facts'
 import {exact} from '../timeline/labels'
 
 interface Choice {index:number; evidence:ProvenCase}
 
-export function CaseSceneControls({selected, choices, select, close, lesson, simulation, seek}: {
-  selected:Choice; choices:Choice[]; select:(value:ProvenCase) => void; close:() => void
-  lesson:Lesson; simulation:Simulation; seek:(time:Rational) => void
-}) {
-  const completions = selected.evidence.checks.flatMap(check => check.soloTimes.flatMap((term, index) => {
+type DisplayCase = Choice & {projection: Extract<SceneResolution,{kind:'absolute'}>}
+
+function completionMoments(source: Lesson, {projection, evidence}: DisplayCase) {
+  const {lesson,simulation} = projection
+  return evidence.checks.flatMap(check => check.soloTimes.flatMap((term, index) => {
     const actor = lesson.scene.actors.find(person => person.id === term.actorId)
-    const start = simulation.events.find(event => event.actorId === term.actorId)
+    const event = simulation.events.find(event => event.actorId === term.actorId)
+    const trigger = actor?.stages[0]?.start
+    const start = event?.time ?? (trigger?.kind === 'time' && typeof trigger.minutes === 'string' ? q(trigger.minutes) : undefined)
     const factor = unitConversion(term.unit, 'min')
     if (!actor || !start || !factor) return []
-    const time = start.time.add(q(term.duration).mul(factor))
-    if (time.cmp(simulation.duration) > 0) return []
-    const frame = simulation.stateAt(time).actors.find(person => person.id === actor.id)
+    const time = start.add(q(term.duration).mul(factor))
+    // The original horizon only proves the visible trajectory. Later events require
+    // a fresh absolute projection of this same branch before the jump is offered.
+    const view = time.cmp(simulation.duration) <= 0 ? projection :
+      resolveScene(extendForProof(source,time.toString()), undefined, {bindings:evidence.bindings})
+    if (view.kind !== 'absolute') return []
+    const frame = view.simulation.stateAt(time).actors.find(person => person.id === actor.id)
     if (!frame || frame.distance.cmp(term.amount) !== 0) return []
     const amount = exact(q(term.amount)) + ' ' + displayUnit(lesson.scene.unit)
     const duration = exact(q(term.duration)) + ' ' + displayUnit(term.unit)
     return [{key:check.relationId + '/' + index, amount, label:actor.name + ' · ' + duration, time}]
   }))
+}
+
+export function CaseSceneControls({selected, choices, select, close, source, replay}: {
+  selected:DisplayCase; choices:Choice[]; select:(value:ProvenCase) => void; close:() => void
+  source:Lesson; replay:(moment:ProofMoment) => void
+}) {
+  const completions = useMemo(() => completionMoments(source,selected), [source,selected])
   const sameAmount = completions.every(cue => cue.amount === completions[0].amount)
   return <div className="cp-case-toolbar">
     <label>Проверка варианта
@@ -35,7 +51,7 @@ export function CaseSceneControls({selected, choices, select, close, lesson, sim
     <button type="button" className="wb-text" onClick={close}>К условию</button>
     {completions.length > 0 && <div className="cp-case-times" role="group" aria-label="Показать готовую партию на сцене">
       <span>{sameAmount ? 'Время на ' + completions[0].amount : 'Время на партию'}</span>
-      {completions.map(cue => <button key={cue.key} type="button" className="cp-replay" onClick={() => seek(cue.time)}>
+      {completions.map(cue => <button key={cue.key} type="button" className="cp-replay" onClick={() => replay({minutes:cue.time.toString(),caption:cue.label + ' · ' + cue.amount})}>
         {cue.label}{!sameAmount && ' · ' + cue.amount}
       </button>)}
     </div>}

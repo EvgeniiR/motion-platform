@@ -34,11 +34,11 @@ export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
     setDisclosure(undefined)
     closeReplay()
   }
-  function leaveForNotes() {
+  function fold() {
     setDisclosure(previous => previous?.lesson === lesson
       ? {...previous, mode:'hidden'} : previous)
   }
-  return { visible, reveal, hide, read, leaveForNotes, getResult }
+  return { visible, reveal, hide, read, fold, getResult }
 }
 
 export type Automatic = ReturnType<typeof useAutomaticSolution>

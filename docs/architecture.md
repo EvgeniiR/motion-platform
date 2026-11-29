@@ -378,10 +378,13 @@ the proof step carries exact parameter bindings through the algebraic branch and
 that follow from them. Workspace resolves the scene again from those bindings and the
 disclosed premises. A unique absolute projection enables a temporary case preview. A work
 case can seek an individual batch completion when its proved duration, stage start and
-simulated production agree within the lesson window. A
+simulated production agree. For a later completion the resolver must prove the absolute
+trajectory again on the extended interval before playback can offer the jump. A
 partially determined case retains its numerical checks, while numerical counterexamples
-used to establish ambiguity carry no branch preview. Closing the proof or editing the lesson
-releases the preview without writing to the lesson, notebook, or sample values. The editable notebook and answer-only view
+used to establish ambiguity carry no branch preview. Closing the proof preserves the selected
+branch across the scene, graph and table. Returning to the condition or editing the lesson
+releases the preview. Conditional observations explicitly recorded in the notebook identify
+the selected branch. Authored samples and duration stay intact. The editable notebook and answer-only view
 remain available independently of solver status and retain the learner's work. A proved
 event can move the cursor to its exact time and mark the corresponding location. When the
 event is beyond the lesson horizon, playback temporarily extends the authored scene and

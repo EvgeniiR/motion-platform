@@ -145,3 +145,89 @@ test('editing a given discards the chosen case and resolves the corrected proble
   await expect(page.getByTestId('solver-answer')).toHaveText('5 шт./ч')
   await expect(button(page,'Проверить на сцене')).toHaveCount(0)
 })
+
+
+test('the river case stays on the graph, table and scene until the class returns to the condition', async ({page}) => {
+  await open(page,{
+    id:'two-currents', title:'Два течения по одному следу',
+    parameters:[{id:'flow',label:'c',value:'4',unit:'km/h',given:false,domain:{min:'0',max:'10'}}],
+    scene:{environment:'river',unit:'km',period:'hour',extent:'12',duration:'60',current:{param:'flow'},landmarks:[],
+      actors:[{id:'v',name:'Лодка',glyph:'boat',color:'#316c8f',initial:'4',
+        stages:[{id:'rowing',rate:'-5',start:{kind:'time',minutes:'0'}}]}]},
+    observations:[{id:'logged',quantity:{kind:'distance',actorId:'v'},minutes:'60',value:'2'}],
+    question:{kind:'parameter',paramId:'flow'},
+  })
+  const original = await draft(page)
+  await button(page,'Разобрать задачу').click()
+  await page.getByRole('article').filter({hasText:/c = 3 км\/ч\./}).getByRole('button',{name:'Проверить на сцене'}).click()
+  await button(page,'Скрыть').click()
+  await button(page,'График').click()
+  const graph = page.getByRole('region',{name:'График',exact:true})
+  await graph.getByRole('slider',{name:'График движения'}).press('End')
+  const reading = graph.locator('.mv-reading[data-series="v"]')
+  await expect(reading).toHaveAttribute('title',/2 км$/)
+  await expect(graph.locator('g[data-series="v"] path').first()).toHaveAttribute('d',/L/)
+  await capture(page,'current-3-graph')
+  await button(page,'Таблица').click()
+  const position = page.locator('tr[data-time="60"] td[data-series="v"][data-quantity="position"]')
+  await expect(position).toHaveAttribute('title','2')
+  await picker(page).selectOption({label:'c = 7 км/ч'})
+  await expect(position).toHaveAttribute('title','6')
+  await capture(page,'current-7-table')
+  await button(page,'График').click()
+  await expect(reading).toHaveAttribute('title',/6 км$/)
+  await button(page,'К сцене').click()
+  await expect(page.locator('[data-scene-basis="case"] [data-actor-id="v"]').first()).toHaveAttribute('data-position','6')
+  await button(page,'К графику').click()
+  await button(page,'Условие').click()
+  await button(page,'Разобрать задачу').click()
+  await expect(picker(page).locator('option:checked')).toHaveText('c = 7 км/ч')
+  await button(page,'К условию').click()
+  await expect(picker(page)).toHaveCount(0)
+  await button(page,'График').click()
+  await expect(reading).toHaveCount(0)
+  expect(await draft(page)).toBe(original)
+})
+
+for (const scenario of [
+  {batch:'8',start:'0',root:'8',worker:'Дина',actor:'two',duration:'4',finish:'240'},
+  {batch:'12',start:'30',root:'4',worker:'Лена',actor:'one',duration:'3',finish:'210'},
+]) {
+  test('a proved batch completion extends only the case preview to ' + scenario.finish + ' minutes', async ({page}) => {
+    const lesson = workshop()
+    lesson.parameters.find(parameter => parameter.id === 'batch')!.value = scenario.batch
+    lesson.scene.actors[0].stages[0].start = {kind:'time',minutes:scenario.start}
+    await open(page,lesson)
+    const original = await draft(page)
+    await button(page,'Разобрать задачу').click()
+    const choose = page.getByRole('article').filter({hasText:'x = ' + scenario.root + ' шт./ч.'})
+    await choose.getByRole('button',{name:'Проверить на сцене'}).click()
+    await button(page,scenario.worker + ' · ' + scenario.duration + ' ч').click()
+    const worker = page.locator('[data-scene-basis="case"] [data-actor-id="' + scenario.actor + '"]').first()
+    await expect(worker).toHaveAttribute('data-position',scenario.batch)
+    await expect(page.getByText('Шкала продлена до ' + scenario.finish + ' мин для разбора.')).toBeVisible()
+    await button(page,'Скрыть').click()
+    await expect(worker).toHaveAttribute('data-position',scenario.batch)
+    await capture(page,'completion-' + scenario.finish)
+    await button(page,'К условию').click()
+    await expect(page.getByText(/Шкала продлена/)).toHaveCount(0)
+    await expect(page.locator('[data-scene-basis="underdetermined"]')).toBeVisible()
+    await expect(page.getByRole('slider',{name:'Шкала времени'})).toHaveAttribute('aria-valuetext','180 мин')
+    expect(await draft(page)).toBe(original)
+  })
+}
+
+test('a later completion cannot reveal an undetermined change elsewhere in the extended scene', async ({page}) => {
+  const lesson = workshop()
+  lesson.parameters.find(parameter => parameter.id === 'batch')!.value = '8'
+  lesson.parameters.push({id:'extra',label:'Темп помощника',given:false,unit:'item/h',value:'2',domain:{min:'1',max:'3'}})
+  lesson.scene.actors.push({id:'helper',name:'Помощник',glyph:'worker',color:'#222222',initial:'0',
+    stages:[{id:'late',rate:{param:'extra'},start:{kind:'time',minutes:'190'}}]})
+  await open(page,lesson)
+  await button(page,'Разобрать задачу').click()
+  const branch = page.getByRole('article').filter({hasText:'x = 8 шт./ч.'})
+  await expect(branch).toContainText('Дина4 ч')
+  await branch.getByRole('button',{name:'Проверить на сцене'}).click()
+  await expect(button(page,'Лена · 1 ч')).toBeVisible()
+  await expect(button(page,'Дина · 4 ч')).toHaveCount(0)
+})
