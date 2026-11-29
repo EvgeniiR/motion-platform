@@ -43,3 +43,30 @@
   text-align: center;
   font-size: .85em;
 }
+
+.rail-teaching__snapshot-distance {
+  display: grid;
+  gap: .1em;
+  padding: .2em 0 .1em;
+  border-top: 1px solid #b8b8b8;
+  font-size: .85em;
+  line-height: 1.15;
+}
+
+.rail-teaching__length-sum {
+  position: relative;
+  justify-self: center;
+  padding: .2em .45em 0;
+  border-top: 1px solid currentColor;
+}
+.rail-teaching__length-sum::before,
+.rail-teaching__length-sum::after {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: .25em;
+  background: currentColor;
+  content: '';
+}
+.rail-teaching__length-sum::before { inset-inline-start: 0; }
+.rail-teaching__length-sum::after { inset-inline-end: 0; }

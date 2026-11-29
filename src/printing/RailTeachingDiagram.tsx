@@ -185,6 +185,14 @@ function pairDiagram(props: TeachingDiagramProps, t: Translate) {
               <Arrow from={train.heading > 0 ? 148 : 34} to={train.heading > 0 ? 170 : 20} y={train.y-4}/>
             </g>)}
           </svg>
+          {oncoming && <div className="rail-teaching__snapshot-distance" data-rear-gap={index === 0 ? 'combined-lengths' : 'closed'}>
+            <span>{t('Между хвостами','Between the rears')}</span>
+            {index === 0 ? <strong className="rail-teaching__length-sum">
+              <span aria-label={t('Длина первого поезда','Length of Train 1')}>{t('? м','? m')}</span>
+              {' + '}
+              <span aria-label={t('Длина второго поезда','Length of Train 2')}>{last}</span>
+            </strong> : <strong>{t('0 м','0 m')}</strong>}
+          </div>}
         </div>)}
     </div>
     <p className="rail-teaching__snapshot-note">{t('У каждой схемы своя точка отсчёта.','Each snapshot has its own reference point.')}{' '}
