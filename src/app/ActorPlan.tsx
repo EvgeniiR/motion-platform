@@ -5,6 +5,7 @@ import type { GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { useState } from 'react'
 import type { Actor, Environment, Glyph, Lesson, Scalar, Stage, Trigger } from '../domain/model'
 import { isAccumulation, isLinearRoute, vesselStyle } from '../domain/model'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { Choice, Field, ScalarField, TextField } from './Fields'
 import { defaultGlyph, glyphLabels, vesselLabels, newId } from './labels'
@@ -50,16 +51,17 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
   const stock = isAccumulation(env)
   const water = env === 'river' || env === 'lake'
   const units = sceneUnits(scene)
+  const velocity = !!velocitySceneUnits(scene)
   const rateName = env === 'tank' ? tr('Расход: + приток, − слив', 'Flow rate (+ inflow, − outflow)')
     : stock ? tr('Производительность', 'Work rate')
     : water ? tr('Скорость относительно воды', 'Velocity relative to the water')
-    : tr('Скорость со знаком', 'Signed velocity')
+    : velocity ? tr('Ускорение', 'Acceleration') : tr('Скорость со знаком', 'Signed velocity')
   const pauseAction = env === 'tank' ? tr('Закрыть трубу', 'Close pipe')
     : env === 'work' ? tr('Прервать работу', 'Pause work')
     : water ? tr('Причалить к берегу', 'Moor at the bank')
     : tr('Добавить остановку', 'Add stop')
   const changeAction = env === 'tank' ? tr('Изменить расход', 'Change flow rate')
-    : env === 'work' ? tr('Изменить производительность', 'Change work rate') : tr('Изменить скорость', 'Change speed')
+    : env === 'work' ? tr('Изменить производительность', 'Change work rate') : velocity ? tr('Изменить ускорение', 'Change acceleration') : tr('Изменить скорость', 'Change speed')
   const addAction = env === 'tank' ? tr('Добавить трубу', 'Add pipe')
     : env === 'work' ? tr('Добавить исполнителя', 'Add worker') : tr('Добавить участника', 'Add participant')
   const choices = scene.actors.map(a => [a.id, a.name] as const)
@@ -83,7 +85,7 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
   const quantityUnit = displayUnit(units.quantity)
   const initialLabel = env === 'work' && scene.independentStocks
     ? tr('Выполнено в начале, {{0}}', 'Work completed at the start, {{0}}', quantityUnit)
-    : tr('Начальное положение, {{0}}', 'Initial position, {{0}}', quantityUnit)
+    : velocity ? tr('Начальная скорость, {{0}}', 'Initial velocity, {{0}}', quantityUnit) : tr('Начальное положение, {{0}}', 'Initial position, {{0}}', quantityUnit)
   const position = actor && initialGraph && firstStage ? <div className="wb-field" data-field={actor.id+'.initial'}>
     <span>{initialLabel}</span>
     <button type="button" className="wb-secondary" onClick={() => editGraph({actorId:actor.id,stageId:firstStage.id,quantity:'position'})}>
@@ -107,8 +109,8 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
       </div>
       {actor.stages.map((s,i) => <StageFields key={s.id} {...{s, i, actor, draft, edit, rateName, changeAction, addTimedStop, editGraph}}/>)}
       <div className="wb-actions"><button type="button" className="wb-secondary" onClick={() => addStage(false)}><Icon name="plus"/>{changeAction}</button>
-        <button type="button" className="wb-secondary" onClick={() => addStage(true)}>{pauseAction}</button>
-        {actor.stages.length > 0 && <button type="button" className="wb-secondary" onClick={() => addTimedStop(actor.stages.length - 1)}>{stock ? tr('Перерыв на время', 'Timed break') : tr('Остановка на время', 'Timed stop')}</button>}
+        {!velocity && <button type="button" className="wb-secondary" onClick={() => addStage(true)}>{pauseAction}</button>}
+        {!velocity && actor.stages.length > 0 && <button type="button" className="wb-secondary" onClick={() => addTimedStop(actor.stages.length - 1)}>{stock ? tr('Перерыв на время', 'Timed break') : tr('Остановка на время', 'Timed stop')}</button>}
       </div>
       <details className="aw-details"><summary>{tr('Другие настройки', 'More settings')}</summary>
         <div className="wb-fields">
@@ -171,6 +173,7 @@ function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimed
   const env = scene.environment
   const water = env === 'river' || env === 'lake'
   const units = sceneUnits(scene)
+  const velocity = !!velocitySceneUnits(scene)
   const choices = scene.actors.filter(other => !differentRouteTrials(scene, actor.id, other.id)).map(a => [a.id, a.name] as const)
   function scalar(path: string, label: string, value: Scalar, unit: string, set: (v: Scalar) => void) {
     return <ScalarField {...{path, label, value, unit, set}} parameters={draft.parameters}/>
@@ -179,16 +182,18 @@ function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimed
   const fromStart = start.kind === 'time' && start.minutes === '0'
   const [hideTime] = useState(fromStart)
   const [hideRate] = useState(i > 0 && s.rate === '0')
-  const label = s.rate === '0' ? (env === 'tank' ? tr('Труба закрыта', 'Pipe closed') : env === 'work' ? tr('Перерыв', 'Break') : water && !s.docked ? tr('Дрейф', 'Drift') : tr('Остановка', 'Stop')) :
+  const label = velocity ? s.rate === '0' ? tr('Ускорение равно нулю', 'Zero acceleration') : changeAction : s.rate === '0' ? (env === 'tank' ? tr('Труба закрыта', 'Pipe closed') : env === 'work' ? tr('Перерыв', 'Break') : water && !s.docked ? tr('Дрейф', 'Drift') : tr('Остановка', 'Stop')) :
     i === 0 ? (env === 'tank' ? tr('Подача или слив воды', 'Inflow or outflow') : env === 'work' ? tr('Начало работы', 'Start of work') : tr('Начало движения', 'Start of motion')) : changeAction
   if (s.graph && start.kind === 'time' && typeof start.minutes === 'string') {
     const graph = s.graph
     const source = () => editGraph({actorId:actor.id,stageId:s.id,quantity:graph.quantity})
     return <fieldset className="aw-stage"><legend>{tr('Этап {{0}} · Участок ломаной', 'Stage {{0}} · Graph segment', i + 1)}</legend>
       <div data-field={s.id+'.start'}><span data-field={s.id+'.minutes'}>{tr('{{0}}–{{1}} мин', '{{0}}–{{1}} min', start.minutes, graph.endMinutes)}</span>
-        <p>{graph.quantity === 'position' ? tr('Координата', 'Position') : tr('Путь', 'Distance traveled')}: {graph.from} → {graph.to} {displayUnit(units.quantity)}</p></div>
+        <p>{graph.quantity === 'position'
+          ? velocity ? tr('Скорость', 'Velocity') : tr('Координата', 'Position')
+          : velocity ? tr('Суммарное изменение скорости', 'Total variation in velocity') : tr('Путь', 'Distance traveled')}: {graph.from} → {graph.to} {displayUnit(units.quantity)}</p></div>
       <div className="wb-actions" data-field={s.id+'.rate'}><button type="button" className="wb-secondary" onClick={source}>{tr('Изменить вершины', 'Edit vertices')}</button>
-        <button type="button" className="wb-text" onClick={() => edit(a => {delete a.stages[i].graph})}>{tr('Задать скорость', 'Set velocity directly')}</button></div>
+        <button type="button" className="wb-text" onClick={() => edit(a => {delete a.stages[i].graph})}>{velocity ? tr('Задать ускорение', 'Set acceleration directly') : tr('Задать скорость', 'Set velocity directly')}</button></div>
     </fieldset>
   }
   function changeTrigger(value: Trigger) { edit(a => { a.stages[i].start = value }) }
@@ -221,7 +226,7 @@ function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimed
         {hideRate && rate}
         {water && <label className="wb-check"><input type="checkbox" checked={!!s.docked} onChange={e => edit(a => { a.stages[i].docked = e.target.checked })}/>{tr('Стоит у берега', 'Moored at the bank')}</label>}
       </div>
-      {i < actor.stages.length - 1 && <button type="button" className="wb-secondary" onClick={() => addTimedStop(i)}>
+      {!velocity && i < actor.stages.length - 1 && <button type="button" className="wb-secondary" onClick={() => addTimedStop(i)}>
         {isAccumulation(env) ? tr('Вставить перерыв на время', 'Insert timed break') : tr('Вставить остановку на время', 'Insert timed stop')}
       </button>}
       <button type="button" className="wb-text" onClick={() => edit(a => { a.stages.splice(i,1) })}><Icon name="trash"/>{tr('Удалить этап', 'Remove stage')}</button>

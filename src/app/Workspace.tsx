@@ -13,7 +13,8 @@ import { GraphTimeControl } from '../graphAuthoring/GraphTimeControl'
 import { generateStatementQuestion } from '../content/statement'
 import { resolveStatement } from '../content/statementBindings'
 import { isMeasuredTrain } from '../domain/train'
-import { displayUnit, sceneUnits } from '../domain/units'
+import { displayUnit } from '../domain/units'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { q, type Rational } from '../domain/rational'
 import { type SceneEvent, type Simulation } from '../domain/simulation'
 import type { LessonDocument, NotebookStep } from '../library/storage'
@@ -125,6 +126,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const [graphEditor,setGraphEditor] = useState<GraphChoice>()
   const [stageView, setStageView] = useState<'illustration'|'schematic'|'graph'>('illustration')
   const hasGraph = hasGivenMotionGraph(lesson)
+  const velocityScene = !!velocitySceneUnits(lesson.scene)
   const graphOnStage = hasGraph && stageView === 'graph'
   const lastPlate = useRef<'illustration'|'schematic'>('illustration')
   const graphSwitch = useRef<HTMLButtonElement>(null)
@@ -323,7 +325,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   }
   const modeButton = useRef<HTMLButtonElement>(null)
   const [editingLesson, setEditingLesson] = useState<Lesson>()
-  const canEditMarks = !selectedCase && shown && lesson.scene.landmarks.length > 0 && !isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment)
+  const canEditMarks = !velocityScene && !selectedCase && shown && lesson.scene.landmarks.length > 0 && !isCyclic(lesson.scene.environment) && !isAccumulation(lesson.scene.environment)
   const editing = canEditMarks && editingLesson === lesson && !paused
   const timeline = useRef<TimelineHandle>(null)
   function closeLandmarks() {
@@ -443,23 +445,22 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     const actor = visibleScene.scene.actors.find(a => a.id === reading.actorId)?.name
     const train = isMeasuredTrain(lesson.scene.environment, lesson.scene.actors.find(a => a.id === reading.actorId))
     const quantity = {
-      position: train ? tr('правый конец поезда', 'right end of the train') : tr('координата', 'position'),
+      position: velocityScene ? tr('скорость', 'velocity') : train ? tr('правый конец поезда', 'right end of the train') : tr('координата', 'position'),
       leftEnd: tr('левый конец поезда', 'left end of the train'),
       distance: tr('путь', 'distance traveled'),
-      rate: tr('темп', 'rate'),
+      rate: velocityScene ? tr('ускорение', 'acceleration') : tr('темп', 'rate'),
       stock: tr('количество', 'quantity'),
     }[reading.quantity]
     const frameLabel = selectedCase ? tr('При {{0}}. ', 'For {{0}}. ', selectedCase.evidence.label)
       : run ? tr('Опыт «{{0}}». ', 'Trial “{{0}}”. ', workRunLabel(visibleLesson, run))
       : reference ? tr('Относительно участника «{{0}}». ', 'Relative to “{{0}}”. ', reference)
       : trial ? tr('Пробная подстановка. ', 'Trial values. ') : ''
-    const text = frameLabel + (actor ? actor + ', ' : '') + tr('{{0}} в {{1}} мин — {{2}} {{3}}', '{{0}} at {{1}} min — {{2}} {{3}}', quantity, reading.time, reading.value, reading.unit)
+    const text = frameLabel + (actor && (!velocityScene || lesson.scene.actors.length > 1) ? actor + ', ' : '') + tr('{{0}} в {{1}} мин — {{2}} {{3}}', '{{0}} at {{1}} min — {{2}} {{3}}', quantity, reading.time, reading.value, reading.unit)
     const anchor = !selectedCase && q(reading.time).cmp(run ? simulation.duration : lesson.scene.duration) <= 0 ? { at: reading.time, ...(run && {workRun:run}) } : {}
     const observationBasis = totalThrough && reading.quantity === 'stock' ? 'absolute' : basis
     if (observationBasis !== 'absolute' && observationBasis !== 'relative' && observationBasis !== 'trial') return
-    const units = sceneUnits(lesson.scene)
     const observation = {view:reading.view, metric:reading.quantity, time:reading.time, value:reading.value,
-      environment:lesson.scene.environment, unit:reading.quantity === 'rate' ? units.rate : units.quantity, basis:observationBasis,
+      environment:lesson.scene.environment, unit:reading.sourceUnit, basis:observationBasis,
       ...(reading.actorId && {actorId:reading.actorId, actorName:actor}),
       ...(referenceActorId && {referenceActorId}), ...(run && {workRun:run})}
     changeNotes([...doc.notes, { id: crypto.randomUUID(), ...anchor, text, ...(!selectedCase && {observation}) }])
@@ -576,8 +577,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
           }}>
             <Icon name="compass" size={17}/>{tr('К сцене', 'Back to scene')}
           </button> : <div className="wb-toggle" aria-label={tr('Вид сцены', 'Scene view')}>
-            <button type="button" aria-pressed={stageView !== 'schematic' && !graphOnStage} onClick={() => selectPlate('illustration')}><Icon name="landscape"/>{tr('Иллюстрация', 'Illustration')}</button>
-            <button type="button" aria-pressed={stageView === 'schematic'} onClick={() => selectPlate('schematic')}><Icon name="diagram"/>{tr('Схема', 'Diagram')}</button>
+            <button type="button" aria-pressed={stageView !== 'schematic' && !graphOnStage} onClick={() => selectPlate('illustration')}><Icon name="landscape"/>{velocityScene ? tr('Показания', 'Readings') : tr('Иллюстрация', 'Illustration')}</button>
+            {!velocityScene && <button type="button" aria-pressed={stageView === 'schematic'} onClick={() => selectPlate('schematic')}><Icon name="diagram"/>{tr('Схема', 'Diagram')}</button>}
             {hasGraph && !selectedCase && <button ref={graphSwitch} type="button" aria-pressed={graphOnStage} onClick={() => {
               setEditingLesson(undefined)
               setStageView('graph')

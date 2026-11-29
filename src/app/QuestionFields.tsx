@@ -2,7 +2,7 @@ import { tr } from '../i18n/messages'
 import { differentRouteTrials, routeTrialGroups } from '../domain/routeTrials'
 import { isAccumulation, isCyclic, isLinearRoute, parameterIds, type Lesson, type Question, type Scalar } from '../domain/model'
 import { displayUnit, resolveQuantity } from '../domain/units'
-import { unitConversion } from '../domain/units'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { Choice, Field, ScalarField } from './Fields'
 import { ParameterTargetField } from './RelationFields'
 
@@ -55,6 +55,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
   const markChoices = marks.map((mark): [string, string] => [mark.id, mark.label])
   const linear = isLinearRoute(draft.scene.environment)
   const cyclic = isCyclic(draft.scene.environment)
+  const velocity = !!velocitySceneUnits(draft.scene)
   const graphStages = draft.scene.actors.flatMap(actor => actor.stages.flatMap((stage,i) => stage.graph
     ? [{actorId:actor.id, stageId:stage.id, label:tr('{{0}} · этап {{1}}', '{{0}} · stage {{1}}', actor.name, i + 1)}] : []))
   const previouslySelected = 'actorId' in q ? q.actorId : 'firstId' in q ? q.firstId : selectedActorId
@@ -108,7 +109,8 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     if (kind === 'stockTarget') return stock && !draft.scene.independentStocks
     if (kind === 'position' && draft.scene.independentStocks) return true
     if (stock) return false
-    if (kind === 'speedProfile') return graphStages.length > 0 && !!unitConversion(draft.scene.unit,'km/h')
+    if (kind === 'speedProfile') return velocity && graphStages.length > 0
+    if (velocity) return false
     if (kind === 'graphSpeed') return graphStages.length > 0
     if (kind === 'trainPassage') return rail
     if (['arrival','distance','separation','averageSpeed'].includes(kind)) return linear

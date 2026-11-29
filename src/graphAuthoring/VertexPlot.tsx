@@ -7,8 +7,8 @@ import { q } from '../domain/rational'
 import { dragIncrement, dragPosition } from '../scene/landmarkEditing'
 import { coordinate, graphAxes, GraphGrid, usePlotSize, type Axes } from './GraphPaper'
 
-export function VertexPlot({vertices, selected, quantity, unit, lockStartValue, lockEndValue, select, change, focusRow}: {
-  vertices: readonly GraphVertex[]; selected:number; quantity:'position'|'distance'; unit:string; lockStartValue:boolean; lockEndValue:boolean
+export function VertexPlot({vertices, selected, quantity, unit, velocity, lockStartValue, lockEndValue, select, change, focusRow}: {
+  vertices: readonly GraphVertex[]; selected:number; quantity:'position'|'distance'; unit:string; velocity:boolean; lockStartValue:boolean; lockEndValue:boolean
   select:(index:number) => void; change:(index:number, edit:Partial<GraphVertex>) => void; focusRow:(index:number) => void
 }) {
   const {wrapper,width} = usePlotSize()
@@ -82,7 +82,9 @@ export function VertexPlot({vertices, selected, quantity, unit, lockStartValue, 
     change(i,{[field]:value.toString()})
   }
   return <figure className="gm-figure">
-    <figcaption id={diagram}>{quantity === 'position' ? tr('Координата x', 'Position x') : tr('Путь s', 'Distance s')}, {unit} <span>{tr('Время t, мин', 'Time t, min')}</span></figcaption>
+    <figcaption id={diagram}>{quantity === 'position'
+      ? velocity ? tr('Скорость v', 'Velocity v') : tr('Координата x', 'Position x')
+      : velocity ? tr('Суммарное изменение скорости', 'Total variation in velocity') : tr('Путь s', 'Distance s')}, {unit} <span>{tr('Время t, мин', 'Time t, min')}</span></figcaption>
     <div ref={wrapper} className="gm-plot">
       {!points.some(Boolean) && <p className="gm-interval-note">{tr('Введите координаты вершин, чтобы построить график.', 'Enter the vertex coordinates to plot the graph.')}</p>}
       {points.some(Boolean) && <svg viewBox={`0 0 ${axis.width} ${axis.height}`} aria-labelledby={diagram} role="img">

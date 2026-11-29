@@ -5,6 +5,7 @@ import { usePendingLanguageEdit } from '../display/DisplayPreferences'
 import { describeGraphMotionError, GraphMotionError, applyGraphMotion, graphMotionSpans, graphMotionSubspan, validateGraphMotionVertices, type GraphMotionSource, type GraphMotionSpan, type GraphVertex } from '../domain/graphMotion'
 import { type Lesson } from '../domain/model'
 import { displayQuantityUnit, sceneUnits } from '../domain/units'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { q } from '../domain/rational'
 import { Dialog, Icon } from '../app/ui'
 import type { Destination } from '../app/authoringNavigation'
@@ -27,6 +28,7 @@ export function GraphStageEditor({lesson, initial, apply, close, openSource}:Pro
   const [quantity,setQuantity] = useState(initial.quantity)
   const [chosenSpan,chooseSpan] = useState<string>()
   const [editing,setEditing] = useState(false)
+  const velocity = !!velocitySceneUnits(lesson.scene)
   const shown = useMemo(() => displayLesson(lesson), [lesson])
   const spans = useMemo(() => graphMotionSpans(shown, actorId, quantity), [shown,actorId,quantity])
   const span = spans.find(s => s.id === chosenSpan)
@@ -38,7 +40,8 @@ export function GraphStageEditor({lesson, initial, apply, close, openSource}:Pro
           {shown.scene.actors.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
         <label>{tr('Что показать на графике', 'Graph quantity')}<select disabled={editing} value={quantity}
           onChange={e => {setQuantity(e.target.value as GraphChoice['quantity']); chooseSpan(undefined)}}>
-          <option value="position">{tr('Координата x(t)', 'Position x(t)')}</option><option value="distance">{tr('Пройденный путь s(t)', 'Distance traveled s(t)')}</option></select></label>
+          <option value="position">{velocity ? tr('Скорость v(t)', 'Velocity v(t)') : tr('Координата x(t)', 'Position x(t)')}</option>
+          {(!velocity || quantity === 'distance') && <option value="distance">{velocity ? tr('Суммарное изменение скорости', 'Total variation in velocity') : tr('Пройденный путь s(t)', 'Distance traveled s(t)')}</option>}</select></label>
         {spans.length > 1 && span && <label>{tr('Участок', 'Interval')}<select disabled={editing} value={span.id} onChange={e => chooseSpan(e.target.value)}>
           {spans.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>}
       </div>
@@ -94,6 +97,7 @@ function GraphSpanForm({span,quantity,lesson,actorId,apply,close,markEditing,cho
   const table = useRef<HTMLTableElement>(null)
   const focusNew = useRef(false)
   const unit = displayQuantityUnit(sceneUnits(lesson.scene).quantity)
+  const velocity = !!velocitySceneUnits(lesson.scene)
   const dirty = vertices.length !== span.vertices.length || vertices.some((v,i) => {
     const old = span.vertices[i]
     return v.minutes !== old.minutes || v.value !== old.value || v.direction !== old.direction
@@ -142,10 +146,10 @@ function GraphSpanForm({span,quantity,lesson,actorId,apply,close,markEditing,cho
   }}>
     <div className="gm-scroll">{choices}
     {span.vertices.some(v => v.value === '') && <p className="gm-interval-note">{tr('Для построения не хватает значений на концах участка. Введите их в таблицу, чтобы добавить в условие.', 'The graph needs values at both endpoints. Enter them in the table to add them to the problem.')}</p>}
-    <div className="gm-data-layout"><VertexPlot {...{vertices,selected,quantity,unit,change,focusRow}} select={setSelected} lockStartValue={span.lockStartValue} lockEndValue={!!span.lockEndValue}/>
+    <div className="gm-data-layout"><VertexPlot {...{vertices,selected,quantity,unit,change,focusRow,velocity}} select={setSelected} lockStartValue={span.lockStartValue} lockEndValue={!!span.lockEndValue}/>
     <div className="gm-grid-editor"><table ref={table} className="gm-table">
       <caption>{tr('Вершины ломаной', 'Polyline vertices')}</caption>
-      <thead><tr><th scope="col">№</th><th scope="col">{tr('Время, мин', 'Time, min')}</th><th scope="col">{quantity === 'position' ? 'x' : 's'}, {unit}</th>
+      <thead><tr><th scope="col">№</th><th scope="col">{tr('Время, мин', 'Time, min')}</th><th scope="col">{quantity === 'position' ? velocity ? 'v' : 'x' : 's'}, {unit}</th>
         {quantity === 'distance' && <th scope="col">{tr('Направление', 'Direction along x')}</th>}</tr></thead>
       <tbody>{vertices.map((v,i) => <tr key={v.stageId ?? 'row-'+i} data-selected={i===selected || undefined} onFocus={() => setSelected(i)}>
         <th scope="row"><button type="button" className="gm-index" aria-pressed={selected===i}
@@ -153,7 +157,7 @@ function GraphSpanForm({span,quantity,lesson,actorId,apply,close,markEditing,cho
         <td><input aria-label={tr('Время вершины {{0}}, мин', 'Time at vertex {{0}}, min', i+1)} value={v.minutes} autoComplete="off" spellCheck={false}
           aria-invalid={error?.row===i || undefined} aria-describedby={error?.row===i ? issueId : undefined}
           readOnly={i===0 || i===vertices.length-1} onChange={e => change(i,{minutes:e.target.value})}/></td>
-        <td><input aria-label={quantity === 'position' ? tr('Координата вершины {{0}}, {{1}}', 'Position at vertex {{0}}, {{1}}', i+1, unit) : tr('Пройденный путь в вершине {{0}}, {{1}}', 'Distance traveled at vertex {{0}}, {{1}}', i+1, unit)}
+        <td><input aria-label={quantity === 'position' ? velocity ? tr('Скорость в вершине {{0}}, {{1}}', 'Velocity at vertex {{0}}, {{1}}', i+1, unit) : tr('Координата вершины {{0}}, {{1}}', 'Position at vertex {{0}}, {{1}}', i+1, unit) : tr('Пройденный путь в вершине {{0}}, {{1}}', 'Distance traveled at vertex {{0}}, {{1}}', i+1, unit)}
           autoComplete="off" spellCheck={false} aria-invalid={error?.row===i || undefined} aria-describedby={error?.row===i ? issueId : undefined} readOnly={(i===0 && span.lockStartValue) || (i===vertices.length-1 && span.lockEndValue)} value={v.value}
           onChange={e => change(i,{value:e.target.value})}/></td>
         {quantity === 'distance' && <td>{i < vertices.length-1 && <select aria-label={tr('Направление после вершины {{0}}', 'Direction after vertex {{0}}', i+1)} value={v.direction ?? ''}
@@ -168,7 +172,7 @@ function GraphSpanForm({span,quantity,lesson,actorId,apply,close,markEditing,cho
       <button type="button" className="wb-text" onClick={remove}>{tr('Убрать вершину', 'Remove vertex')} {selected+1}</button>}
     </div>
     </div></div>
-    <p className="gm-interval-note">{tr('Между вершинами скорость постоянна. После последней вершины действуют прежние этапы движения.', 'Velocity is constant between vertices. After the final vertex, the existing stages still apply.')}</p>
+    <p className="gm-interval-note">{velocity ? tr('Между вершинами ускорение постоянно. После последней вершины действуют прежние этапы.', 'Acceleration is constant between vertices. After the final vertex, the existing stages still apply.') : tr('Между вершинами скорость постоянна. После последней вершины действуют прежние этапы движения.', 'Velocity is constant between vertices. After the final vertex, the existing stages still apply.')}</p>
     {(error || applyError) && <p id={issueId} className="wb-error" role="alert">{error?.message || applyError}</p>}
     </div>
     <div className="gm-actions"><button type="button" className="wb-secondary" onClick={close}>{tr('Отмена', 'Cancel')}</button>

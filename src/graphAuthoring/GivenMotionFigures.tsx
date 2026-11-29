@@ -2,10 +2,11 @@ import { tr } from '../i18n/messages'
 import { useId, type ReactNode } from 'react'
 import type { Actor, GraphQuantity, Lesson } from '../domain/model'
 import { declaredGraphSegments } from '../domain/graphMotion'
-import { displayQuantityUnit, unitConversion } from '../domain/units'
+import { displayQuantityUnit } from '../domain/units'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { q } from '../domain/rational'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
-import { graphAxes, GraphGrid, usePlotSize, type Axes } from './GraphPaper'
+import { graphAxes, GraphGrid, speedProfileTicks, usePlotSize, type Axes } from './GraphPaper'
 import './graphAuthoring.css'
 
 type Cursor = (axis:Axes, intervals:readonly {start:string; end:string}[], name:string) => ReactNode
@@ -34,13 +35,17 @@ function GivenMotionFigure({lesson,actor,quantity,cursor}:{
   const endpoints = segments.flatMap(({minutes,graph}) => [{minutes,value:graph.from},{minutes:graph.endMinutes,value:graph.to}])
   const vertices = [...new Map(endpoints.map(v => [v.minutes,v])).values()]
   const axis = graphAxes(vertices,width,labelScale,height)
-  if (cursor) {
+  if (lesson.question.kind === 'speedProfile' && lesson.question.actorId === actor.id && quantity === 'position') {
+    axis.time.ticks = speedProfileTicks(axis,labelScale)
+  } else if (cursor) {
     axis.value.ticks = addVertexTicks(axis.value.ticks, vertices.map(v => v.value), axis.y, 21 * labelScale)
     axis.time.ticks = addVertexTicks(axis.time.ticks, vertices.map(v => v.minutes), axis.x, 54 * labelScale)
   }
   const unit = displayQuantityUnit(lesson.scene.unit)
-  const speedAxis = quantity === 'position' && !!unitConversion(lesson.scene.unit,'km/h')
-  const measure = speedAxis ? tr('Скорость v', 'Speed v') : quantity === 'position' ? tr('Координата x', 'Position x') : tr('Путь s', 'Distance s')
+  const velocity = velocitySceneUnits(lesson.scene)
+  const measure = quantity === 'position'
+    ? velocity ? tr('Скорость v', 'Velocity v') : tr('Координата x', 'Position x')
+    : velocity ? tr('Суммарное изменение скорости', 'Total variation in velocity') : tr('Путь s', 'Distance s')
   return <figure className="gm-figure gm-given">
     <figcaption id={id}><strong>{actor.name} · {measure}, {unit}</strong><span>{cursor ? tr('Время t, мин · выберите момент на графике', 'Time t, min · select a time on the graph') : tr('Время t, мин', 'Time t, min')}</span></figcaption>
     <div ref={wrapper} className="gm-plot"><svg viewBox={`0 0 ${axis.width} ${axis.height}`} aria-labelledby={id} role="img">

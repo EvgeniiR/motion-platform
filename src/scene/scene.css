@@ -25,6 +25,16 @@
 .mp-scene-plate .mp-dial-number { font: 580 calc(19px * var(--display-label-scale)) Georgia, serif; fill: var(--plate-label, #41534a); }
 .mp-plate-pick { cursor: pointer; }
 .mp-plate-pick:hover .mp-plate-traveller-label rect { stroke: var(--plate-axis, #4b685c); }
+.mp-velocity-scene { padding: 16px; border: 1px solid var(--control-line); border-radius: 8px; }
+.mp-velocity-scene h3 { margin: 0 0 12px; }
+.mp-velocity-scene ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.mp-velocity-scene li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; }
+.mp-velocity-scene li > button { justify-self: start; }
+.mp-velocity-scene li > strong { font-variant-numeric: tabular-nums; }
+.mp-velocity-meter { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.mp-velocity-meter meter { flex: 1; inline-size: 100%; block-size: 14px; }
+.mp-velocity-meter meter::-webkit-meter-optimum-value { background: currentColor; }
+.mp-velocity-meter meter::-moz-meter-bar { background: currentColor; }
 .mp-scene-legend {
   display: flex;
   align-items: stretch;
