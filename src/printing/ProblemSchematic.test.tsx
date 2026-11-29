@@ -34,7 +34,15 @@ describe('printable problem schematics', () => {
     expect(markup).toContain('Второй велосипедист · старт')
     expect(markup).toContain('достигнет отметки')
     expect(markup).toContain('без масштаба')
+    expect(markup).toContain('problem-schematic__extension" data-side="right"')
     expect(markup).not.toContain('Место встречи')
+    expect(render('river-turn')).not.toContain('problem-schematic__extension')
+  }))
+
+  it.each(['ru','en'] as const)('labels a given waiting interval as a pause in %s', locale => withAppLocale(locale, () => {
+    const markup = render('practice-encounter-lookout-stop')
+    expect(markup).toContain(locale === 'ru' ? 'после остановки на 15 мин' : 'after a stop of 15 min')
+    expect(markup).not.toContain(locale === 'ru' ? 'после начала этапа' : 'after the previous stage began')
   }))
 
   it.each(['ru','en'] as const)('labels the stated stop on an illustrated route in %s', locale => withAppLocale(locale, () => {
