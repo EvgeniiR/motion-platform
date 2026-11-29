@@ -143,7 +143,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
       trainRate: measuredTrain && !stage.graph && !calculatedRates.has(stage.id) ? trainRate(stage.rate) : undefined,
     })).reverse()
     return {
-      id: actor.id,
+      id: actor.id, length,
       at(time: Rational) {
         const repeated = scene.repeatRoute && simulation.stateAt(time).actors.find(a => a.id === actor.id)?.repeatStageId
         const active = repeated === undefined ? commands.find(command => command.start && command.start.cmp(time) <= 0)
@@ -173,6 +173,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
         commandedRate: rate ? quantityReading(rate, units.rate, String) : '? '+displayUnit(units.rate),
         rateFromGraph:false, waterRate:undefined, shoreRate:undefined}
     },
+    trainLength: (id: string) => actors.find(actor => actor.id === id)?.length,
     stock: (time: Rational) => pointValues.get(key({kind:'stock'}, time.toString())),
     mark: (id: string) => {
       const mark = scene.landmarks.find(m => m.id === id)
