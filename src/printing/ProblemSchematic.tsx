@@ -20,9 +20,9 @@ function Arrow({direction}: {direction: 1 | -1}) {
   </svg>
 }
 
-function Panel({title, type, graphic, rows}: {title: string; type: string; graphic?: ReactNode; rows?: Row[]}) {
+function Panel({title, type, graphic, rows, unscaled = false}: {title: string; type: string; graphic?: ReactNode; rows?: Row[]; unscaled?: boolean}) {
   return <figure className="problem-schematic" data-schematic={type}>
-    <figcaption>{title}</figcaption>
+    <figcaption>{title}{unscaled && tr(' · без масштаба',' · not to scale')}</figcaption>
     {graphic}
     {rows && rows.length > 0 && <dl className="problem-schematic__rows">
       {rows.map(({key, label, value, graphic}) => <div key={key}>
@@ -79,9 +79,17 @@ function stageRows({lesson, premises}: Props, actor: Actor): Row[] {
     const waterDirection = water && direction ? riverDirection(lesson,premises) : undefined
     const closure = accumulation && !rate && direction === undefined && stageStart &&
       zeroLiteral(stage.rate) && index > 0
-    if (!rate && !closure && !stageStart) return []
+    const routeStop = !accumulation && !stage.graph && resolvedStart && index > 0 &&
+      (stage.docked || (!water && zeroLiteral(stage.rate)))
+    const routeDeparture = !accumulation && (resolvedStart || (elapsed && rate)) && index === 0
+    const routeReach = !accumulation && resolvedStart && start.kind === 'reaches'
+    const joins = environment === 'work' && !lesson.scene.independentStocks && index === 0 && elapsed &&
+      /присоединяется|\bjoins\b/iu.test(premises.condition)
+    const action = routeStop ? tr('остановка','stop') : routeDeparture ? tr('старт','departure')
+      : joins ? tr('присоединяется','joins') : routeReach && !rate ? tr('смена этапа','stage change') : undefined
+    if (!rate && !closure && !action) return []
     const label = stageName(lesson,actor,index) + (waterDirection ? ' · ' + (waterDirection === direction ? tr('по течению','downstream') :
-      tr('против течения', 'upstream')) : '')
+      tr('против течения', 'upstream')) : '') + (action ? ' · ' + action : '')
     const addsStage = stageStart || named
     const value = closure
       ? tr('{{0}} прекращает работу', 'stops {{0}}', stageStart)
@@ -157,8 +165,20 @@ function Route(props: Props) {
       const length = actor.length && premises.quantity(actor.length,units.quantity)
       return length ? [{key:actor.id,label:actor.name,value:length, graphic:<TrackGlyph kind="ship" direction={sameDirection ? 1 : undefined}/>}] : []
     })
-    return <Panel title={tr('Параллельные курсы · схема','Parallel courses schematic')} type="ship"
-      rows={[...rows,...remainingParameters(props)]}/>
+    const [lead, fast] = ['lead','fast'].map(id => scene.actors.find(actor => actor.id === id))
+    const measurements = remainingParameters(props)
+    if (lead && fast) {
+      const before = measurements.find(row => row.key === 'before')
+      const after = measurements.find(row => row.key === 'after')
+      if (before && /нос .+ позади корм|bow .+ behind .+ stern/iu.test(premises.condition)) {
+        before.label = tr('До обгона · «{{0}}» (нос) — «{{1}}» (корма)', 'Before passing · {{0}} bow to {{1}} stern',fast.name,lead.name)
+      }
+      if (after && /корма .+ впереди нос|stern .+ ahead of .+ bow/iu.test(premises.condition)) {
+        after.label = tr('После обгона · «{{0}}» (корма) — «{{1}}» (нос)', 'After passing · {{0}} stern to {{1}} bow',fast.name,lead.name)
+      }
+    }
+    return <Panel title={tr('Параллельные курсы','Parallel courses')} type="ship" unscaled
+      rows={[...rows,...measurements]}/>
   }
   if (!separateTrials && !marks.length && river && scene.landmarks.filter(mark => mark.appearance === 'pier').length === 2 &&
     /причал|пристан|piers?|docks?/iu.test(premises.condition) && riverDirection(lesson,premises)) {
@@ -186,7 +206,7 @@ function Route(props: Props) {
   const shown = [...rows, ...remainingParameters(props)]
   if (!marks.length && !shown.length) return null
   const title = river ? tr('Речной маршрут · схема','River journey schematic') : tr('Схема маршрута','Route schematic')
-  return <Panel title={title} type={scene.environment} rows={shown}
+  return <Panel title={title} type={scene.environment} rows={shown} unscaled
     graphic={marks.length > 0 && <VisibleMarks marks={marks.slice(0,6)}/>}/>
 }
 
@@ -205,6 +225,21 @@ function TrackGlyph({kind,direction}: {kind:'train' | 'ship' | 'bridge' | 'pole'
   </svg>
 }
 
+function PassageSketch({direction}: {direction:1|-1}) {
+  return <svg className="problem-schematic__passage" viewBox="0 0 296 54" role="img"
+    aria-label={tr('Положения состава в начале и конце проезда','Train positions at the start and end of passage')}>
+    <text x="4" y="15">{tr('Въезд головы','Front enters')}</text>
+    <text x="4" y="41">{tr('Выход хвоста','Rear clears')}</text>
+    <g transform={direction < 0 ? 'translate(392 0) scale(-1 1)' : undefined}>
+      {[0,26].map((y,index) => <g key={y} transform={'translate(0 ' + y + ')'}>
+        <path d="M103 21h187M103 24h187"/>
+        <path d="M160 21V9h72v12" strokeWidth="2.4"/>
+        <path d={index === 0 ? 'M119 20V12h34l7 5v3Z' : 'M232 20V12h34l7 5v3Z'}/>
+      </g>)}
+    </g>
+  </svg>
+}
+
 function Rail(props: Props) {
   const {lesson, premises} = props
   const {scene, question} = lesson
@@ -219,6 +254,7 @@ function Rail(props: Props) {
       graphic:<TrackGlyph kind="train" direction={motion || undefined}/>,
     }]
   })
+  let passage: ReactNode
   if (question.kind === 'trainPassage') {
     const start = scene.landmarks.find(mark => mark.id === question.entryMarkId)
     const end = scene.landmarks.find(mark => mark.id === question.exitMarkId)
@@ -228,6 +264,13 @@ function Rail(props: Props) {
       const startsAtOrigin = zeroLiteral(start.at)
       if (explicitLength && startsAtOrigin) {
         rows.push({key:'bridge',label:tr('Длина моста','Bridge length'),value:explicitLength,graphic:<TrackGlyph kind="bridge"/>})
+        const train = trains.find(actor => actor.id === question.actorId)
+        const first = train?.stages[0]
+        const speed = train && first && stageRate(lesson,premises,train,first)
+        const direction = speed && first && statementDirection(lesson,first.rate,quantities.rate)
+        if (direction && direction === statementDirection(lesson,end.at,quantities.quantity)) {
+          passage = <PassageSketch direction={direction}/>
+        }
       }
     }
   }
@@ -237,7 +280,7 @@ function Rail(props: Props) {
   rows.push(...remainingParameters(props).map(row => /(?:(?:длина .*(?:участ|мост|туннел|тоннел))|(?:length .* (?:section|bridge|tunnel)))/iu.test(row.label)
     ? {...row, graphic:<TrackGlyph kind="bridge"/>} : row))
   if (!rows.some(row => row.value) || !trains.length) return null
-  return <Panel title={tr('Схема проезда · без масштаба','Train passage schematic · not to scale')} type="rail" rows={rows}/>
+  return <Panel title={tr('Схема проезда','Train passage schematic')} type="rail" rows={rows} graphic={passage} unscaled/>
 }
 
 function Clock({lesson, premises}: Props) {
@@ -256,6 +299,16 @@ function Clock({lesson, premises}: Props) {
   return <Panel title={tr('Начальное положение стрелок · {{0}}','Starting hand positions · {{0}}',time)} type="clock" graphic={graphic}/>
 }
 
+function ReferenceArc({angle}: {angle:number}) {
+  const radius = 30
+  const sin = Math.sin(angle), cos = Math.cos(angle)
+  const x = radius*sin, y = -radius*cos
+  const backX = x - 5*cos, backY = y - 5*sin
+  return <path className="problem-schematic__reference-arc"
+    d={['M',0,-radius,'A',radius,radius,0,angle > Math.PI ? 1 : 0,1,x,y,
+      'M',backX + 2.4*sin,backY - 2.4*cos,'L',x,y,'L',backX - 2.4*sin,backY + 2.4*cos].join(' ')}/>
+}
+
 function Ring(props: Props) {
   const {lesson,premises} = props
   const {scene} = lesson
@@ -269,9 +322,12 @@ function Ring(props: Props) {
     const size = resolveQuantity(scene.extent,lesson.parameters,units.quantity)
     if (size.cmp(0) <= 0) return []
     const angle = resolveQuantity(mark.at,lesson.parameters,units.quantity).div(size).mod(1).toNumber() * 2 * Math.PI
-    return [{mark, x: 24 * Math.sin(angle), y: -24 * Math.cos(angle)}]
+    return [{mark, angle, x: 24 * Math.sin(angle), y: -24 * Math.cos(angle)}]
   }
   const points = marks.flatMap(place)
+  const origin = points.length === 2 ? points.find(point => point.angle === 0) : undefined
+  const destination = origin && /выберем направление обхода|choose the direction around the track/iu.test(premises.condition)
+    ? points.find(point => point.angle > 0) : undefined
   const opposite = /навстречу|противоположн[а-я]+ направлен|opposite direction|toward[ s]+each other/iu.test(premises.condition)
   const same = /одном направлении|same direction/iu.test(premises.condition)
   const twoMarkers = !points.length && same && scene.actors.length === 2 &&
@@ -283,6 +339,7 @@ function Ring(props: Props) {
     ? resolveQuantity(gapSource,lesson.parameters,units.quantity).div(size).mod(1).toNumber() : 0
   const graphic = <svg className="problem-schematic__ring" viewBox="-35 -35 70 70" aria-hidden="true">
     <circle r="24"/>
+    {destination && <ReferenceArc angle={destination.angle}/>}
     {points.slice(0,4).map(({mark,x,y}) => <g key={mark.id}>
       <circle cx={x} cy={y} r="2" className="problem-schematic__ink"/>
       <text x={x*.68} y={y*.72 + 3}>{mark.label.length < 4 ? mark.label : ''}</text>
@@ -297,7 +354,10 @@ function Ring(props: Props) {
   </svg>
   const rows = remainingParameters(props)
   if (givenGap) rows.push({key:'initial-gap',label:tr('Начальный отрыв вдоль круга','Initial gap along the track'),value:givenGap})
-  if (!rows.length && points.length > 1) {
+  if (origin && destination) {
+    const value = premises.quantity(destination.mark.at,units.quantity,{kind:'landmark',markId:destination.mark.id,field:'coordinate'})
+    if (value) rows.push({key:'reference-arc',label:origin.mark.label + ' → ' + destination.mark.label,value})
+  } else if (!rows.length && points.length > 1) {
     for (const mark of marks) {
       const value = premises.quantity(mark.at,units.quantity,{kind:'landmark',markId:mark.id,field:'coordinate'})
       if (value) rows.push({key:mark.id, label:mark.label, value})
@@ -344,15 +404,20 @@ function Accumulation(props: Props) {
   const level = height !== undefined && height >= 0 && height <= 1 ? 40 - height * 28 : undefined
   const intake = commonTank && scene.actors.some(actor => actor.glyph === 'inlet' && actor.stages.some(stage => stageRate(lesson,premises,actor,stage)))
   const drain = commonTank && scene.actors.some(actor => actor.glyph === 'outlet' && actor.stages.some(stage => stageRate(lesson,premises,actor,stage)))
-  const graphic = commonTank && <svg className="problem-schematic__tank" viewBox="0 0 118 46" aria-hidden="true">
+  const twoTanks = tank && scene.independentStocks && scene.actors.length === 2
+  const graphic = commonTank ? <svg className="problem-schematic__tank" viewBox="0 0 118 46" aria-hidden="true">
     {level !== undefined && <path d={'M31 ' + level + 'h56v' + (40-level) + 'H31Z'} className="problem-schematic__water"/>}
     <path d="M31 12v28h56V12"/>
     {intake && <path d="M9 6h40v15m-4-4 4 4 4-4"/>}
     {drain && <path d="M87 35h25m-4-4 4 4-4 4"/>}
-  </svg>
+  </svg> : twoTanks ? <svg className="problem-schematic__separate-tanks" viewBox="0 0 170 35" aria-hidden="true">
+    <path d="M21 3v18h41V3M108 3v18h41V3"/>
+    <text x="41.5" y="32">{tr('Ёмкость 1','Tank 1')}</text><text x="128.5" y="32">{tr('Ёмкость 2','Tank 2')}</text>
+  </svg> : undefined
+  const hasStages = scene.actors.some(actor => actor.stages.length > 1) || rows.some(row => /присоединяется|joins/iu.test(row.label))
   const title = scene.independentStocks ? (tank ? tr('Отдельные ёмкости','Separate tanks') : tr('Отдельные заказы','Separate jobs'))
-    : tank ? tr('Расход и объём воды','Water flow and volume') : tr('Работа по этапам','Work stages')
-  return <Panel title={title}
+    : tank ? tr('Расход и объём воды','Water flow and volume') : hasStages ? tr('Работа по этапам','Work stages') : tr('Данные о работе','Work givens')
+  return <Panel title={title} unscaled={commonTank || twoTanks}
     type={scene.environment} graphic={graphic} rows={rows}/>
 }
 

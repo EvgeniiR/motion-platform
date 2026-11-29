@@ -64,8 +64,11 @@ export function readPrintPremises(lesson: Lesson, condition: string, verifiedSta
   }
   function quantity(scalar: Scalar, unit: string, atom?: StatementAtom, absolute = false) {
     const paramId = parameterId(scalar, absolute)
-    if (!((atom && has(atom)) || (paramId && has({kind:'parameter', paramId, field:'value'})))) return
-    const value = resolveStatementQuantity(lesson, scalar, unit, absolute)
+    const bound = paramId && has({kind:'parameter', paramId, field:'value'})
+    if (!((atom && has(atom)) || bound)) return
+    // A signed stage field can refer to a magnitude printed in a different
+    // unit. Reuse the bound value instead of converting it to the scene unit.
+    const value = resolveStatementQuantity(lesson, bound ? {param:paramId} : scalar, unit, absolute)
     if (value.status === 'resolved') {
       if (paramId) usedParameters.add(paramId)
       return value.text
