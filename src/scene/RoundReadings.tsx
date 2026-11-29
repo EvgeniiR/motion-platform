@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { displayQuantityUnit } from '../domain/units'
 import { tr } from '../i18n/messages'
 import type { Lesson } from '../domain/model'
@@ -27,10 +28,11 @@ export function RoundReadings({lesson, simulation, frame, givens, relative, play
   givens?: StatedReadings; lesson: Lesson; simulation: Simulation; frame: Frame; relative?: boolean; playing?: boolean
   unit: string; rateUnit: string; onSelectActor?: (id: string) => void
 }) {
+  const origin = useId()
   const clock = lesson.scene.environment === 'clock'
   const laps = !clock && !relative && !playing && !givens
   const coordinate = relative ? tr('Относительная координата', 'Relative position') : clock ? tr('Положение стрелки', 'Hand position') : tr('Координата', 'Position')
-  return <div className="mp-round-sheet"><table aria-label={clock ? tr('Показания стрелок', 'Clock hand readings') : tr('Координаты и скорости участников', 'Participant positions and velocities')}>
+  return <div className="mp-round-sheet"><table aria-describedby={clock && !relative ? origin : undefined} aria-label={clock ? tr('Показания стрелок', 'Clock hand readings') : tr('Координаты и скорости участников', 'Participant positions and velocities')}>
     <thead><tr>
       <th scope="col">{clock ? tr('Стрелка', 'Hand') : tr('Участник', 'Participant')}</th>
       {!playing && <th scope="col">{coordinate}<span className="mp-heading-separator">, </span><span className="mp-heading-unit">{unit}</span></th>}
@@ -51,5 +53,7 @@ export function RoundReadings({lesson, simulation, frame, givens, relative, play
         {laps && <td>{state.distance.div(simulation.extent).floor().toString()}</td>}
       </tr>
     })}</tbody>
-  </table></div>
+  </table>
+    {clock && !relative && <p id={origin} className="mp-clock-origin">{tr('Ноль у отметки 12. Положительное направление — по часовой стрелке.', 'Zero is at 12 o’clock. Clockwise is positive.')}</p>}
+  </div>
 }

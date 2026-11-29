@@ -296,7 +296,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
         <button type="button" className="mt-square" aria-label={tr('Шаг вперёд', 'Step forward')} title={tr('Вперёд на {{0}} мин', 'Forward by {{0}} min', exact(step))} disabled={time.cmp(duration) >= 0} onClick={() => moveStep(1)}><Glyph name="next" /></button>
       </div>
       <button type="button" className="mt-reverse" aria-label={tr('Показать в обратном порядке', 'Play backward')} aria-pressed={direction === -1} title={tr('Показать в обратном порядке', 'Play backward')} onClick={() => play(-1)}><Glyph name="reverse" /><span>{tr('Назад', 'Reverse')}</span></button>
-      <label className="mt-speed"><span>{tr('1 с =', '1 s =')}</span><select aria-label={tr('Минут сцены за секунду показа', 'Scene minutes per second of playback')} value={customSpeed?.id ?? ''} onChange={e => changeSpeed(e.target.value)}>
+      <label className="mt-speed"><span>{tr('За 1 с показа', 'Per real second')}</span><select aria-label={tr('Минут сцены за секунду показа', 'Scene minutes per second of playback')} value={customSpeed?.id ?? ''} onChange={e => changeSpeed(e.target.value)}>
         <optgroup label={tr('Автоматически', 'Automatic')}><option value="">{pausedReading(increment)} {tr('мин', 'min')}</option></optgroup>
         <optgroup label={tr('Задать темп', 'Set speed')}>{speedOptions.map(option => <option key={option.id} value={option.id}>{option.label} {tr('мин', 'min')}</option>)}</optgroup>
       </select></label>

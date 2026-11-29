@@ -40,6 +40,7 @@
 }
 .mv-key { display: flex; gap: 16px; margin: 4px 0 9px; color: var(--muted); font-size: 0.75rem; }
 .mv-table-given { display: block; color: var(--notice-ink); margin: 3px 0; font-size: 0.75rem; font-weight: 600; }
+.mv-context { color: var(--muted); font-size: .875rem; line-height: 1.4; margin: .4rem 0; }
 .mv-empty { color: var(--muted); font-size: 0.8125rem; margin: 8px 0 0; }
 
 .mv-number { white-space: nowrap; font-variant-numeric: tabular-nums; }

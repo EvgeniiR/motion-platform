@@ -65,14 +65,19 @@ describe('editable work and circular taskbook scenes', () => {
     lesson.parameters.find(p => p.id === 'secondSpeed')!.value = '400'
     const original = solve(lesson)
     expect(original.answer).toBe('160 м/мин')
+    expect(original.steps[0].moment).toEqual({minutes:'8',caption:'Первый обгон'})
     expect(original.steps[1].body).toContain('первый ещё не прошёл целый круг')
+    expect(original.steps[1].moment).toEqual({minutes:'4',caption:'Старт второго участника'})
     const edited = structuredClone(lesson)
     delete edited.parameters.find(p => p.id === 'leadFraction')!.domain
     const withoutBound = solve(edited)
     expect(withoutBound.answerKey).toBe('160')
     expect(withoutBound.steps.map(s => s.body).join(' ')).not.toContain('ещё не прошёл целый круг')
     lesson.parameters.find(p => p.id === 'firstOvertakeMinutes')!.value = '2'
-    expect(solve(lesson).answer).toBe('120 м/мин')
+    const moved = solve(lesson)
+    expect(moved.answer).toBe('120 м/мин')
+    expect(moved.steps[0].moment?.minutes).toBe('6')
+    expect(moved.steps[1].moment?.minutes).toBe('4')
     const view = resolveScene(lesson)
     expect(view.kind).toBe('absolute')
     if (view.kind === 'absolute') {

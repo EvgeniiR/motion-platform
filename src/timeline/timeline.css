@@ -62,6 +62,7 @@
 .mt-controls .mt-reverse { color: var(--mt-muted); }
 .mt-reverse .mt-icon { width: 15px; }
 .mt-speed { margin-left: auto; gap: 3px; color: var(--mt-muted); }
+.mt-speed span { max-inline-size: 15ch; white-space: normal; text-wrap: balance; }
 .mt-speed select { field-sizing: content; max-width: 10em; font-weight: 650; background-color: transparent; min-height: 48px; color: var(--mt-ink); border: 0; }
 .mt-controls .mt-settings { border: 1px solid var(--mt-line); }
 .mt-details { margin-top: 13px; border-top: 1px solid var(--mt-line); padding-top: 14px; display: grid; gap: 14px; }
@@ -85,6 +86,7 @@
   .mt-controls .mt-settings span, .mt-controls .mt-reverse span { display: none; }
   .mt-controls .mt-settings, .mt-controls .mt-reverse { width: 48px; padding: 0; }
   .mt-controls { gap: 3px; }
+  .mt-speed span { max-inline-size: 9ch; }
   .mt-controls .mt-play { min-width: 75px; padding-inline: 10px; }
 }
 @container (max-width: 390px) {
@@ -95,6 +97,7 @@
   .mt-controls .mt-play { min-width: 48px; }
   .mt-play span { display: none; }
   .mt-controls .mt-speed { font-size: 0.75rem; }
+  .mt-speed span { max-inline-size: 5.5ch; }
 }
 @media (pointer: coarse) {
   .mt-details button, .mt-details input, .mt-details select { min-height: 48px; }

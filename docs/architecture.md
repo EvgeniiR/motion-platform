@@ -117,7 +117,11 @@ movement-triggered commands require participants in the same run. An elapsed obs
 can compare measured times across runs. Two explicit equal current values still represent
 distinct experiments. Named route trials can contain several participants. Their motion
 triggers and spatial questions use the same trial identity, and the scene shows the selected
-trial's participants together.
+trial's participants together. For a comparison of two meetings, the same premise check
+that identifies the two runs in the arithmetic proof also identifies their exact endpoints.
+The calculated graph, table and prediction comparison end each run at its meeting.
+The scene can hold its final illustration as the other run plays. An authored later
+measurement preserves the later portion of that run.
 
 For finite ships in still water with no fixed landmarks, a free common velocity can cancel
 from the relative trajectory. The scene uses the first vessel's right endpoint as its origin.
@@ -658,11 +662,14 @@ At time zero it can identify a rider's departure mark from the authored givens.
 This opening label expires as soon as the time cursor moves.
 Sampled coordinates display short exact values and small fractions directly. Longer samples
 use a decimal approximation with an expandable exact value for touch and keyboard users.
-The table reads the supplied frame. Formatting does not change simulation or proof inputs.
+The table reads the supplied frame. The clock labels position from the 12 o'clock mark
+with clockwise positive. Its coordinate graph includes full turns and its path graph
+measures total rotation from time zero. Formatting does not change simulation or proof inputs.
 
 `src/timeline/Timeline.tsx` owns transport state, range controls and animation time. It
 publishes exact time and whether playback is running through the workspace's frame store.
 The initial pace and single step use a round decimal interval drawn from the lesson duration.
+The pace control labels model minutes advanced per second of playback.
 Buttons and arrow keys on the ruler or graph share the selected step. Explicit pace and step
 choices survive a simulation recalculation. Exact event selection and scrubbing use model time.
 An active repeat is marked on a separate band aligned with the ruler, with exact endpoints

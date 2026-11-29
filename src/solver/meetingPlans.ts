@@ -1,9 +1,11 @@
 import { tr } from '../i18n/messages'
-import { minutesPerPeriod, type Actor, type Scalar } from '../domain/model'
+import { DomainError } from '../domain/errors'
+import type { Simulation } from '../domain/simulation'
+import { minutesPerPeriod, type Actor, type Lesson, type Scalar } from '../domain/model'
 import { routeTrialGroups } from '../domain/routeTrials'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, sceneUnits } from '../domain/units'
-import { format, number, reader, unitName, type Linear, type Problem, type Step } from './facts'
+import { Contradiction, Unproved, format, number, project, reader, unitName, type Linear, type Problem, type Step } from './facts'
 import { divisionText } from './notation'
 
 const equal = (a:Linear,b:Linear) => {
@@ -11,7 +13,7 @@ const equal = (a:Linear,b:Linear) => {
   return difference.terms.size === 0 && difference.constant.cmp(0) === 0
 }
 interface Plan {
-  time:Rational; distance:Rational; leftStart:Rational; speeds:Linear[]; markId:string; caption:string
+  actors:Actor[]; time:Rational; distance:Rational; leftStart:Rational; speeds:Linear[]; markId:string; caption:string
 }
 
 /** Recover a meeting from its stated distance = time × closing speed.
@@ -59,7 +61,7 @@ function meetingPlans(problem:Problem) {
         const time = read(duration,timeUnit).exact()
         if (time.cmp(0) <= 0 || !equal(read(product,units.quantity),closing.times(time)) ||
           !equal(read(mark.at,units.quantity),number(left.start).plus(left.rate.times(time)))) continue
-        return {time,distance,leftStart:left.start,speeds:[left.rate,right.rate.times(q(-1))],markId,caption:mark.label}
+        return {actors,time,distance,leftStart:left.start,speeds:[left.rate,right.rate.times(q(-1))],markId,caption:mark.label}
       }
     }
     let match:Plan | undefined
@@ -72,6 +74,40 @@ function meetingPlans(problem:Problem) {
     plans.push(match)
   }
   return plans
+}
+
+export interface MeetingPlanEnd {
+  time: Rational
+  caption: string
+}
+
+/** These comparison runs state motion up to the meeting. Their final stages
+ * hold the illustration at the endpoint while the other run can still play. */
+export function meetingPlanEnds(lesson:Lesson, simulation:Simulation): ReadonlyMap<string,MeetingPlanEnd> {
+  const ends = new Map<string,MeetingPlanEnd>()
+  if (lesson.scene.environment !== 'road' || lesson.question.kind !== 'parameter' ||
+    lesson.scene.actors.length !== 4 || !lesson.relations?.length) return ends
+  let plans: Plan[]
+  try {
+    plans = meetingPlans(project(lesson))
+  } catch (error) {
+    if (error instanceof Unproved || error instanceof Contradiction || error instanceof DomainError || error instanceof RangeError) return ends
+    throw error
+  }
+  for (const {actors, time, caption} of plans) {
+    const end = {time:time.mul(minutesPerPeriod(lesson.scene.period)), caption}
+    if (end.time.cmp(simulation.duration) > 0 || !actors.every(actor =>
+      simulation.events.some(event => event.stageId === actor.stages[1].id && event.time.cmp(end.time) === 0))) continue
+    // An authored observation after the meeting extends the depicted run.
+    const observedLater = lesson.observations?.some(({quantity,minutes}) => quantity.kind !== 'stock' &&
+      actors.some(actor => actor.id === quantity.actorId) && q(minutes).cmp(end.time) > 0)
+    const measuredLater = lesson.eventFacts?.some(fact => fact.kind === 'distanceAtStage' &&
+      actors.some(actor => actor.id === fact.actorId) &&
+      simulation.events.some(event => event.stageId === fact.stageId && event.time.cmp(end.time) > 0))
+    if (observedLater || measuredLater) continue
+    for (const actor of actors) ends.set(actor.id,end)
+  }
+  return ends
 }
 
 export function compareMeetingPlans(problem:Problem): {steps:Step[]; equationSteps:Step[]} | undefined {
