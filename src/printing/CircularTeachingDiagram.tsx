@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Lesson, Scalar } from '../domain/model'
+import { parameterIds, type Lesson, type Scalar } from '../domain/model'
 import { q } from '../domain/rational'
 import { resolveQuantity, sceneUnits } from '../domain/units'
 import { withAppLocale } from '../i18n/locale'
@@ -154,7 +154,7 @@ function LateStart(props: TeachingDiagramProps, lap: string) {
   const first = bound(props, practice ? 'firstOvertakeMinutes' : 'first')
   const interval = bound(props, practice ? 'nextOvertakeMinutes' : 'lap')
   if (!delay || !first || !interval) return null
-  return <Figure title={title(lap)}>
+  return <Figure title={title(lap) + ' · ' + tr('Порядок событий','Event sequence')}>
     <TimedStrip events={[start1(),start2(),firstPass(),nextPass()]} intervals={[delay,first,interval]}/>
     <div className="ctd-timed-detail">
       <Track marks={[{angle:0}]} label={commonStart()}><Arc from={8} to={67} arrow/></Track>
@@ -176,7 +176,7 @@ function RaceFinish(props: TeachingDiagramProps, lap: string) {
   const pass = bound(props, teams ? 'overtake' : 'lap')
   const finish = bound(props, teams ? 'gap' : 'mins')
   if (!laps || !pass || !finish) return null
-  return <Figure title={title(lap)}>
+  return <Figure title={title(lap) + ' · ' + tr('Порядок событий','Event sequence')}>
     <TimedStrip events={[commonStart(),firstPass(),
       teams ? tr('Финиш синей','Blue finish') : tr('Финиш 1-го','Finish 1'),
       teams ? tr('Финиш зелёной','Green finish') : tr('Финиш 2-го','Finish 2')]}
@@ -211,6 +211,16 @@ function GainOneLap(props: TeachingDiagramProps, lap: string) {
   </Figure>
 }
 
+function strictMeetingCutoff({lesson,premises}: TeachingDiagramProps) {
+  const {question,parameters} = lesson
+  if (!premises.automatic || question.kind !== 'firstCoincidence') return undefined
+  const givens = parameters.filter(parameter => parameter.given)
+  if (parameterIds(question.afterMinutes).some(id => !givens.some(parameter => parameter.id === id))) return undefined
+  const cutoff = resolveQuantity(question.afterMinutes,givens,'min')
+  if (cutoff.cmp(0) > 0) return tr('Время — от старта. Встречи — строго после {{0}} мин.',
+    'Time from the start. Count meetings strictly after {{0}} min.', exact(cutoff))
+}
+
 function DirectionSketch(props: TeachingDiagramProps, lap: string) {
   const {lesson,premises} = props
   const {scene} = lesson
@@ -234,6 +244,7 @@ function DirectionSketch(props: TeachingDiagramProps, lap: string) {
       {kind:'stage',actorId:actor.id,stageId:stage.id,field:'rate',absolute:true}, true)
   })
   const advantage = half ? bound(props,'g') : undefined
+  const cutoff = strictMeetingCutoff(props)
   return <Figure title={title(lap)}>
     <div className="ctd-pair">
       <Track marks={starts} label={angle ? tr('Две точки старта на кольце','Two starting points on the ring') : commonStart()}>
@@ -254,6 +265,7 @@ function DirectionSketch(props: TeachingDiagramProps, lap: string) {
         {advantage && <div><dt>{tr('Разность скоростей','Speed difference')}</dt><dd>{advantage}</dd></div>}
       </dl>
     </div>
+    {cutoff && <p className="ctd-cutoff">{cutoff}</p>}
   </Figure>
 }
 

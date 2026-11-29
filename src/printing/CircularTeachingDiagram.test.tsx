@@ -56,6 +56,7 @@ describe('printed diagrams for rings and clocks', () => {
     expect(opposite).toContain('data-point="Старт"')
     expect(opposite).toContain('150 м/мин')
     expect(opposite).toContain('100 м/мин')
+    expect(opposite).toContain('Время — от старта. Встречи — строго после 3 мин.')
   })
 
   it('places the stated intervals on the separate start and pass events without labeling unknown positions', () => {
