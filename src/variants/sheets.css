@@ -59,6 +59,15 @@
 .variant-page-4 .variant-card:nth-child(2) { border-top-color: #89938e; }
 .variant-page-4 .variant-card:nth-child(even) { border-left-color: transparent; }
 .variant-page-full .variant-card { height: 100%; }
+.variant-page-4 .variant-card header:has(.variant-name) {
+  display: grid;
+  grid-template-columns: max-content minmax(0,1fr);
+  gap: 1.5mm 3mm;
+}
+.variant-page-4 header:has(.variant-name) h3 { grid-area: 1 / 1; }
+.variant-page-4 header:has(.variant-name) .variant-card-title { grid-area: 1 / 2; }
+.variant-page-4 .variant-name { grid-column: 1 / -1; }
+
 .variant-card header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1.2mm 5mm; margin-bottom: 3mm; }
 .variant-card .variant-card-title { flex: 0 0 100%; margin: 0; font: 9pt/1.16 Arial, sans-serif; color: #38463e; }
 .variant-card header h3 { color: inherit; margin: 0; font: bold 15pt/1.15 Arial, sans-serif; letter-spacing: -.02em; }
