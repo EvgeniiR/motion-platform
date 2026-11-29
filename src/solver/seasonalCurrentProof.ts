@@ -1,6 +1,5 @@
 import { sceneUnits } from '../domain/units'
 import { riverCurrent, type Scalar } from '../domain/model'
-import { q } from '../domain/rational'
 import { tr } from '../i18n/messages'
 import { format as f, type Problem, reader, type Solution, type Step, unitName } from './facts'
 

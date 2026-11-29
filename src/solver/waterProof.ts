@@ -36,7 +36,8 @@ function lakeReadings(problem:Problem, result:Solved): Step[] | undefined {
   const native = typeof stage.rate==='object' && 'param' in stage.rate ? stage.rate.param : undefined
   const parameter = problem.parameters.find(p=>p.id===native)
   const scale = parameter && unitConversion(scene.unit+'/min',parameter.unit)
-  const hourly = scale && parameter ? ' '+parameter.label+' = '+f(rate.mul(scale))+' '+unitName(parameter.unit)+'.' : ''
+  const hourly = scale && parameter ? ' '+parameter.label+' = '+f(rate.mul(scale))+' '+unitName(parameter.unit)+
+    (scale.cmp(1)===0 ? '' : ' ('+f(rate)+' × '+f(scale)+')')+'.' : ''
   const reading = tr('Две отметки положения','Two position readings')
   const slope = tr('Скорость по графику координаты','Change in position per minute')
   const final = tr('Положение через {{0}} мин','Position at {{0}} min',f(time))
@@ -141,11 +142,11 @@ function approachingBoats(problem:Problem, result:Solved): Step[] | undefined {
   const initialTitle = tr('Расстояние до второго старта','Separation before the second departure')
   if (late.start.cmp(0)>0) steps.push({title:initialTitle,
     moment:separationMoment(q(0),initialTitle,question,gap),
-    body:tr('{{0}} ещё в точке старта. За первые {{1}} мин {{2}} проходит {{3}} × {{4}} = {{5}} {{6}} со скоростью {{3}} {{7}}. Расстояние уменьшается с {{8}} до {{8}} − {{5}} = {{9}} {{6}}.',
+    body:tr('{{0}} ещё в точке старта. {{2}} за первые {{1}} мин проходит {{3}} × {{4}} = {{5}} {{6}} со скоростью {{3}} {{7}}. Расстояние уменьшается с {{8}} до {{8}} − {{5}} = {{9}} {{6}}.',
       '{{0}} is still at the starting point. In the first {{1}} min, {{2}} covers {{3}} × {{4}} = {{5}} {{6}} at {{3}} {{7}}. The gap narrows from {{8}} to {{8}} − {{5}} = {{9}} {{6}}.',
       actorProseName(late.actor,'start'),f(late.start),actorProseName(early.actor),f(earlySpeed),f(late.start.div(period)),f(spent),unit,rateUnit,f(gap),f(rest))})
   const rateTitle = tr('Скорость сближения','Closing speed')
-  const rateBody = driven ? tr('Скорость против течения относительно берега равна {{0}} − {{1}} = {{2}} {{3}}. Плот плывёт навстречу со скоростью {{1}} {{3}}, поэтому расстояние сокращается на {{2}} + {{1}} = {{4}} {{3}}.',
+  const rateBody = driven ? tr('Скорость против течения относительно берега равна {{0}} − {{1}} = {{2}} {{3}}. Плот плывёт навстречу со скоростью {{1}} {{3}}, поэтому скорость сближения равна {{2}} + {{1}} = {{4}} {{3}}.',
     'The upstream speed relative to shore is {{0}} − {{1}} = {{2}} {{3}}. The raft drifts towards the vessel at {{1}} {{3}}, so their closing speed is {{2}} + {{1}} = {{4}} {{3}}.',
     f(late.own.abs()),f(late.current.abs()),f(lateSpeed),rateUnit,f(closing))
     : tr('Оба судна сносит одним течением. При сложении встречных скоростей относительно берега прибавка на одном пути равна потере на другом. Поэтому скорость сближения равна сумме собственных скоростей, {{0}} + {{1}} = {{2}} {{3}}.',

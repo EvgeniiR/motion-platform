@@ -1,5 +1,5 @@
 import { type Scalar } from '../domain/model'
-import { sceneUnits, unitConversion } from '../domain/units'
+import { displayUnit, sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, reader, unitName, type Problem, type Solution, type Step } from './facts'
 
@@ -37,6 +37,16 @@ export function relativeVessels(problem:Problem,result:Extract<Solution,{status:
   }
   const faster = ownRate(fast.actor), slower = ownRate(lead.actor)
   if (!faster || !slower || faster.minus(slower).minus(read({param:question.paramId},units.rate)).exact().cmp(0)!==0) return
+  // Bow and stern here refer to the forward and rear ends along the positive
+  // axis. A free common speed needs a disclosed lower bound in that direction.
+  let lower = slower.constant
+  for (const [id, coefficient] of slower.terms) {
+    const domain = problem.parameters.find(p=>p.id===id)?.domain
+    const bound = coefficient.cmp(0)>0 ? domain?.min : domain?.max
+    if (bound===undefined) return
+    lower = lower.add(coefficient.mul(bound))
+  }
+  if (lower.cmp(0)<0) return
   const before = lead.front.sub(lead.length).sub(fast.front)
   const remaining = [...terms]
   for (const length of [fast.actor.length!,lead.actor.length!]) {
@@ -53,6 +63,12 @@ export function relativeVessels(problem:Problem,result:Extract<Solution,{status:
   const rate = gain.div(elapsed)
   if (!conversionFactor || after.cmp(0)<0 || rate.mul(conversionFactor).cmp(result.answerKey)!==0) return
   const unit = unitName(units.quantity)
+  const toKmh = displayUnit(units.quantity,'en')==='m' && displayUnit(declared.unit,'en')==='km/h'
+  const converted = toKmh
+    ? tr(' За час выигрыш в метрах в 60 раз больше. Делим метры на 1000, чтобы получить километры. {{0}} × 60 ÷ 1000 = {{1}}.',
+      ' In an hour the distance gained in metres is 60 times as great. Divide by 1000 to convert metres to kilometres. {{0}} × 60 ÷ 1000 = {{1}}.',format(rate),result.answer)
+    : conversionFactor.cmp(1)===0 ? '' : tr(' В единицах ответа {{0}} × {{1}} = {{2}}.',
+      ' In the requested units, {{0}} × {{1}} = {{2}}.',format(rate),format(conversionFactor),result.answer)
   const title = tr('Обгон относительно другого судна','Passing in the other vessel’s frame')
   return [
     {title,body:tr('Рассмотрим движение относительно судна «{{0}}». Сначала нос судна «{{1}}» проходит начальный промежуток {{2}} {{3}}, затем — всю длину судна «{{0}}» ({{4}} {{3}}). Чтобы и корма прошла вперёд на {{5}} {{3}}, нужно прибавить собственную длину {{6}} {{3}} и конечный промежуток {{5}} {{3}}. Получаем {{2}} + {{4}} + {{6}} + {{5}} = {{7}} {{3}}.',
@@ -61,6 +77,6 @@ export function relativeVessels(problem:Problem,result:Extract<Solution,{status:
     {title:tr('Конец измерения','End of the measurement'),moment:result.steps.find(s=>s.moment?.minutes===elapsed.toString())?.moment,
       body:tr('Делим выигрыш в пути на время обгона. {{0}}/{{1}} = {{2}} {{3}}/мин.',
         'Divide the distance gained by the passing time. {{0}}/{{1}} = {{2}} {{3}}/min.',format(gain),format(elapsed),format(rate),unit)
-        +(conversionFactor.cmp(1)===0 ? '' : tr(' В единицах ответа {{0}} × {{1}} = {{2}}.', ' In the requested units, {{0}} × {{1}} = {{2}}.',format(rate),format(conversionFactor),result.answer))},
+        +converted},
   ]
 }

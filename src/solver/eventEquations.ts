@@ -105,6 +105,11 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
   }
   const quantityText = (quantity: Scalar) => expressionText(quantity, problem,
     problem.question.kind === 'parameter' ? problem.question.paramId : undefined)
+  const withUnit = (quantity:Scalar, unit:string) => {
+    const text = quantityText(quantity)
+    const additive = typeof quantity === 'object' && 'op' in quantity && (quantity.op === 'add' || quantity.op === 'sub')
+    return (additive ? '('+text+')' : text)+' '+unitName(unit)
+  }
   const value = (s: Scalar, unit: string) => simplified(normalizeScalar(s, problem.parameters, unit))
   function time(s: Scalar): Scalar {
     const minutes = value(s, units.time)
@@ -185,9 +190,9 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
           if (typeof gap === 'string' && typeof denominator !== 'string') towardMark.push(denominator)
           const elapsed = arithmetic('div', numerator, denominator)
           t = arithmetic('add', t, elapsed)
-          if (!since || afterStart) reasons.add(tr('До отметки «{{0}}» нужно пройти {{1}} {{2}} со скоростью {{3}} {{4}}. Время в пути равно {{5}} {{6}}.',
-            'The leg to {{0}} covers {{1}} {{2}} at {{3}} {{4}}. Its travel time is {{5}} {{6}}.',
-            mark.label, quantityText(numerator), unitName(units.quantity), quantityText(denominator), unitName(units.rate), quantityText(elapsed), periodUnit))
+          if (!since || afterStart) reasons.add(tr('{{0}} проходит до отметки «{{1}}» расстояние {{2}} со скоростью {{3}}. На этот путь уходит {{4}} {{5}}.',
+            '{{0}} covers {{2}} to reach {{1}} at {{3}}. This takes {{4}} {{5}}.',
+            actorProseName(actor,'start'),mark.label,withUnit(numerator,units.quantity),withUnit(denominator,units.rate),quantityText(elapsed),periodUnit))
         }
         position = destination
       } else {
@@ -258,9 +263,9 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
           JSON.stringify(right.left) === JSON.stringify(returnDuration())) {
         const comparison = right.left
         const extra = right.right
-        reasons.add(tr('На обратном пути скорость относительно берега равна {{3}} {{4}}, поэтому на то же расстояние уходит {{2}} {{1}}. Первый переход по условию на {{0}} {{1}} дольше. Вычтем время обратного перехода из времени первого.',
-          'On the return the speed relative to shore is {{3}} {{4}}, so the same distance takes {{2}} {{1}}. The first leg takes {{0}} {{1}} longer. Subtract the return time from the first-leg time.',
-          quantityText(extra), periodUnit, quantityText(comparison),quantityText(comparison.right),unitName(units.rate)))
+        reasons.add(tr('На обратном пути скорость относительно берега равна {{3}}, поэтому на то же расстояние уходит {{2}} {{1}}. Первый переход по условию на {{0}} {{1}} дольше. Вычтем время обратного перехода из времени первого.',
+          'On the return the speed relative to shore is {{3}}, so the same distance takes {{2}} {{1}}. The first leg takes {{0}} {{1}} longer. Subtract the return time from the first-leg time.',
+          quantityText(extra), periodUnit, quantityText(comparison),withUnit(comparison.right,units.rate)))
         left = arithmetic('sub', left, comparison)
         right = extra
       } else reasons.add(fromIndex >= 0 && toIndex >= fromIndex ? tr('Складываем длительности между указанными событиями.', 'Add the durations of the stages between the two events.') : tr('Вычитаем момент первого события из момента второго.', 'Subtract the time of the first event from the time of the second.'))

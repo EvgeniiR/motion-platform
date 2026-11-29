@@ -34,7 +34,7 @@ describe('school derivations for water motion', () => {
     lesson.eventFacts!.reverse()
     lesson.parameters.filter(p=>!p.given).forEach(p=>p.value='900')
     expect(proof(lesson)).toContain('(12 − 8) ÷ 2 = 2 км/ч')
-    Object.assign(lesson.parameters.find(p=>p.id==='current'),{unit:'m/min'})
+    lesson.parameters.find(p=>p.id==='current')!.unit = 'm/min'
     expect(solve(lesson).answerKey).toBe('100/3')
   })
 
