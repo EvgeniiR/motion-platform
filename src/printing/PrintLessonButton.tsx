@@ -1,10 +1,13 @@
 import { useLayoutEffect, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
+import { Icon } from '../app/ui'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import './sourceLessonPrint.css'
 
-export function PrintLessonButton({ subject }: { subject: StatementSource }) {
+const label = 'Печать условия'
+
+export function PrintLessonButton({ subject, compact = false }: { subject: StatementSource; compact?: boolean }) {
   const [sheet, setSheet] = useState<{ lesson: StatementSource['lesson']; paragraphs: string[] }>()
   const printing = sheet !== undefined
 
@@ -24,7 +27,10 @@ export function PrintLessonButton({ subject }: { subject: StatementSource }) {
   }
 
   return <>
-    <button type="button" className="wb-secondary" onClick={print}>Печать условия</button>
+    <button type="button" className={compact ? 'wb-icon' : 'wb-secondary'} onClick={print}
+      aria-label={compact ? label : undefined} title={compact ? label : undefined}>
+      {compact ? <Icon name="print"/> : label}
+    </button>
     {sheet && createPortal(<article className="source-lesson-print">
       <h1>{sheet.lesson.title}</h1>
       <div className="source-lesson-print__statement">
