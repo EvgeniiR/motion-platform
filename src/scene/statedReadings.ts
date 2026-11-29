@@ -1,4 +1,4 @@
-import { resolveStatementAtom, resolveStatementQuantity } from '../content/statementNodes'
+import { isSimpleQuantitySymbol, resolveStatementAtom, resolveStatementQuantity } from '../content/statementNodes'
 import { declaredGraphSegments } from '../domain/graphMotion'
 import { fillExperimentCapacity } from '../domain/fillExperiments'
 import { isLinearRoute, riverCurrent, type Lesson, type Observation, type Scalar, type WorkRun } from '../domain/model'
@@ -135,7 +135,11 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     stock: (time: Rational) => pointValues.get(key({kind:'stock'}, time.toString())),
     mark: (id: string) => {
       const mark = scene.landmarks.find(m => m.id === id)
-      return mark && quantity(mark.at, units.quantity)
+      if (!mark) return
+      const { text, status } = resolveStatementQuantity(lesson, mark.at, units.quantity)
+      const paramId = typeof mark.at === 'object' && 'param' in mark.at ? mark.at.param : undefined
+      const hasSymbol = lesson.parameters.some(p => p.id === paramId && isSimpleQuantitySymbol(p.label))
+      return { text, compact: status === 'resolved' || hasSymbol ? text : undefined }
     },
     capacityGiven: (id: string) => {
       const actor = scene.actors.find(actor => actor.id === id)

@@ -13,7 +13,7 @@ import type { Frame, Simulation } from '../domain/simulation';
 import { LandmarkHandle, type LandmarkControls } from './LandmarkHandle';
 import { landmarkSource } from './landmarkEditing';
 import { Figure, LandmarkFigure, TrainBody } from './Figures';
-import { coordinate, faceLandmarks, measure, routeBounds, scaleTicks, spreadLabels, travellerLabelLeft } from './projection';
+import { coordinate, faceLandmarks, fitLandmarkCaption, measure, routeBounds, scaleTicks, spreadLabels, travellerLabelLeft } from './projection';
 import foothills from './art/foothills.svg';
 
 import type { StatedReadings } from './statedReadings';
@@ -179,10 +179,14 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const at = resolveQuantity(mark.at, lesson.parameters, lesson.scene.unit);
       const original = editing && authoredLesson.scene.landmarks.find(item => item.id === mark.id);
       const source = original ? landmarkSource(authoredLesson, original) : undefined;
-      const text = source && !source.editable && source.reason === 'unknown' ? mark.label : mark.label + ' · ' + (givens?.mark(mark.id) ?? measure(at) + ' ' + unit);
+      const stated = givens?.mark(mark.id);
+      const hidden = source && !source.editable && source.reason === 'unknown';
+      const reading = givens ? stated?.compact : hidden ? undefined : measure(at) + ' ' + unit;
+      const detail = stated?.text ?? reading;
+      const text = detail ? mark.label + ' · ' + detail : mark.label;
       const inset = (source?.editable ? 32 : 16)*labelScale;
       const maxWidth = Math.min(238*labelScale, width-12);
-      const display = text.length > Math.floor((maxWidth-inset)/glyphWidth) ? text.slice(0,Math.floor((maxWidth-inset-10)/glyphWidth))+'…' : text;
+      const display = fitLandmarkCaption(mark.label, reading, Math.max(1, Math.floor((maxWidth-inset)/glyphWidth)));
       return { id: mark.id, inset, label:mark.label, at, origin:at, editable:source?.editable ?? false, role:mark.role, appearance:mark.role ? undefined : mark.appearance, x:x(at), text, display, width:Math.min(maxWidth, Math.max(48,display.length*glyphWidth+inset)) };
     }),width);
     const rows = marks.reduce((n,m) => Math.max(n,m.row+1),0);
@@ -228,9 +232,10 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
     const preview = controls.preview!;
     const bounded = preview.cmp(layout.left) < 0 ? layout.left : preview.cmp(layout.right) > 0 ? layout.right : preview;
     const pos = x(bounded);
-    const text = m.label + ' · ' + measure(preview) + ' ' + unit;
+    const reading = measure(preview) + ' ' + unit;
+    const text = m.label + ' · ' + reading;
     const box = Math.min(width-12, Math.max(48,text.length*glyphWidth+m.inset));
-    const display = text.length*glyphWidth+m.inset > box ? text.slice(0,Math.max(1,Math.floor((box-m.inset-10)/glyphWidth)))+'…' : text;
+    const display = fitLandmarkCaption(m.label, reading, Math.max(1, Math.floor((box-m.inset)/glyphWidth)));
     return {...m, at:preview, x:pos, left:Math.max(3,Math.min(width-box-3,pos-box/2)), width:box, text, display};
   }) : marks;
   const landmarkArt = useMemo(() => {

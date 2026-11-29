@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { resolveStatementQuantity } from '../content/statementNodes'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit } from '../domain/units'
 import { describeDomainError } from '../domain/validation'
@@ -66,6 +67,9 @@ export function LandmarkEditor({actions, ...plate}: LinearPlateProps & {actions:
         {source.editable && <button type="submit" className="wb-primary">Применить</button>}
         <button type="button" className="wb-secondary" onClick={actions.close}>Отмена</button>
       </div>
+      {!source.editable && <p className="mp-landmark-reading" aria-live="polite">
+        <strong>{selected.label}</strong>{' · '}{resolveStatementQuantity(lesson, selected.at, lesson.scene.unit).text}
+      </p>}
       <p>{source.editable ?
         (entry !== undefined ? 'Предпросмотр. Отпустите отметку или нажмите «Применить», чтобы пересчитать сцену.' :
           (source.parameterLabel ? 'Связанная величина «' + source.parameterLabel + '». ' : '') + 'Перетащите отметку или введите точную координату.') :

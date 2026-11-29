@@ -17,6 +17,7 @@
 .mp-landmark-editor input { max-width: 132px; }
 .mp-landmark-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .mp-landmark-editor p { width: 100%; margin: 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
+.mp-landmark-editor .mp-landmark-reading { color: var(--ink); overflow-wrap: anywhere; }
 .mp-landmark-editor p[role="alert"] { color: var(--error-ink); }
 .mp-landmark-canvas { touch-action: pan-y; }
 .mp-mark-handle { cursor: grab; touch-action: none; outline: none; }

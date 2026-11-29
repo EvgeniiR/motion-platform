@@ -16,6 +16,39 @@ function lesson(id: string): Lesson {
 }
 
 describe('classroom playback from proved facts', () => {
+  it('separates a route sign from its undisclosed expression and retains the stated coordinates', () => {
+    const source = lesson('road-training-two-meetings')
+    const {lesson: display, simulation} = presentScene(source, resolveScene(source), false)
+    const props = {lesson:display, simulation, frame:simulation.stateAt(0), schematic:true, width:500, unit:'км'}
+    const givens = statedReadings(source, simulation)
+    const hidden = renderToStaticMarkup(<LinearPlate {...props} givens={givens}/>)
+    expect(hidden).toContain('>План · встреча</text>')
+    expect(hidden).toContain('>Тренировка · встреча</text>')
+    expect(hidden).toContain('>Сад · 0 км</text>')
+    expect(hidden).toContain('>Причал · 90 км</text>')
+    expect(hidden).not.toContain('>План · встреча · 34 км</text>')
+    expect(hidden).not.toContain('>Тренировка · встреча · 48 км</text>')
+    expect(givens.mark('alternate-meeting')).toMatchObject({
+      text:'(2 · («Скорость Оли на тренировке» + 1)) км', compact:undefined,
+    })
+    const revealed = renderToStaticMarkup(<LinearPlate {...props}/>)
+    expect(revealed).toContain('>План · встреча · 34 км</text>')
+    expect(revealed).toContain('>Тренировка · встреча · 48 км</text>')
+  })
+
+  it('leaves a direct short symbol in its original unit on the route sign', () => {
+    const source = lesson('cyclist-pursuit')
+    const position = source.parameters.find(parameter => parameter.id === 'marker-m')!
+    Object.assign(position, { label:'x₀', unit:'m', given:false })
+    Object.defineProperty(position, 'value', {get() {throw Error('Private coordinate accessed')}})
+    const display = lesson('cyclist-pursuit')
+    const {lesson: numeric, simulation} = presentScene(display, resolveScene(display), false)
+    const props = {lesson:numeric, simulation, frame:simulation.stateAt(0), schematic:true, width:500, unit:'км'}
+    const hidden = renderToStaticMarkup(<LinearPlate {...props} givens={statedReadings(source, simulation)}/>)
+    expect(hidden).toContain('>М · x₀ м</text>')
+    expect(hidden).not.toContain('>М · 6 км</text>')
+  })
+
   it('opens the inferred train without replacing its private sample or revealing the answer', () => {
     const source = lesson('train-length-observation')
     const original = structuredClone(source)

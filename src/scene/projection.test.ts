@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Lesson } from '../domain/model';
 import { q } from '../domain/rational';
 import { compileScene } from '../domain/simulation';
-import { angle, coordinate, faceLandmarks, measure, routeBounds, scaleTicks, spreadLabels, travellerLabelLeft } from './projection';
+import { angle, coordinate, faceLandmarks, fitLandmarkCaption, measure, routeBounds, scaleTicks, spreadLabels, travellerLabelLeft } from './projection';
 
 describe('scene projection', () => {
   it('frames both ends of a train throughout forward travel and reversal', () => {
@@ -34,6 +34,13 @@ describe('scene projection', () => {
   it('keeps distinct labels at coincident coordinates and confines both edges', () => {
     const labels = spreadLabels([{id:'A',x:0,width:70},{id:'B',x:0,width:60},{id:'C',x:300,width:50}],300);
     expect(labels.map(l => [l.id,l.left,l.row])).toEqual([['A',3,0],['B',3,1],['C',247,0]]);
+  });
+
+  it('fits the name at a word boundary and keeps a known reading visible', () => {
+    const name = 'Отметка на длинной лесной дороге у старого причала';
+    expect(fitLandmarkCaption(name, '48 км', 28)).toBe('Отметка на длинной… · 48 км');
+    expect(fitLandmarkCaption(name, 'x₀ м', 28)).toBe('Отметка на длинной… · x₀ м');
+    expect(fitLandmarkCaption('Тренировка · встреча', undefined, 28)).toBe('Тренировка · встреча');
   });
 
   it('keeps close buildings apart at a route end and at a shared coordinate', () => {

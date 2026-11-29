@@ -159,3 +159,17 @@ export function spreadLabels<T extends { x: number; width: number }>(labels: T[]
     return { ...label, left, row };
   });
 }
+
+/** Give the coordinate space on a route sign even when its name is long. */
+export function fitLandmarkCaption(label: string, coordinate: string | undefined, limit: number): string {
+  function shorten(text: string, room: number) {
+    if (text.length <= room) return text;
+    const prefix = text.slice(0, room - 1);
+    const boundary = prefix.lastIndexOf(' ');
+    return (boundary >= room / 2 && text[room - 1] !== ' ' ? prefix.slice(0, boundary) : prefix).trimEnd() + '…';
+  }
+  if (!coordinate) return shorten(label, limit);
+  if (limit < 5) return shorten(coordinate, limit);
+  const value = shorten(coordinate, limit - 4);
+  return shorten(label, limit - value.length - 3) + ' · ' + value;
+}
