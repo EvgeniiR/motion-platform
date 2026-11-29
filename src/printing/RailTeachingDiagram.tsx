@@ -84,25 +84,38 @@ function Arrow({from,to,y}: {from:number; to:number; y:number}) {
   return <path d={`M${from} ${y}H${to}m${-6*sign} -4 ${6*sign} 4 ${-6*sign} 4`} fill="none"/>
 }
 
-function Train({left,right,y,heading,unknown,label}: {
-  left:number; right:number; y:number; heading:Direction; unknown?:boolean; label?:string
-}) {
+function Train({left,right,y,heading}: { left:number; right:number; y:number; heading:Direction }) {
   return <g data-rail-train="" data-left={left} data-right={right} data-heading={heading}>
     <g transform={`translate(${heading > 0 ? left : right} ${y}) scale(${heading} 1)`}>
-      <path className="rail-teaching__body" strokeDasharray={unknown ? '3 2' : undefined}
-        d={`M0 0v-10h${right-left-7}l7 5v5Z`}/>
+      <path className="rail-teaching__body" d={`M0 0v-10h${right-left-7}l7 5v5Z`}/>
       <circle cx="9" cy="2" r="2"/><circle cx={right-left-9} cy="2" r="2"/>
     </g>
-    {label && <text x={(left+right)/2} y={y-14}>{label}</text>}
   </g>
+}
+
+function TrainEnd({at,y,heading,end}: { at:number; y:number; heading:Direction; end:'front'|'rear' }) {
+  const front = end === 'front'
+  const extension = front ? -1 : 1
+  return <g data-rail-train="" data-train-end={end} data-at={at} data-heading={heading}
+    transform={`translate(${at} ${y}) scale(${heading} 1)`}>
+    <path className="rail-teaching__body" d={front
+      ? 'M-31 -10H-7L0 -5V0H-31l3-2-3-3 3-3Z'
+      : 'M0 0V-10H31l-3 2 3 3-3 3 3 2Z'}/>
+    <circle cx={12*extension} cy="2" r="2"/>
+    {[36,42,48].map(x => <circle className="problem-schematic__ink" key={x} cx={x*extension} cy="-5" r=".8"/>)}
+  </g>
+}
+
+function TrainEndNote({t}: {t:Translate}) {
+  return <p className="rail-teaching__snapshot-note">{t('Показаны только концы поезда у отметок.','Only the train ends at the marks are shown.')}</p>
 }
 
 function Guide({at,top,bottom,label}: {at:number; top:number; bottom:number; label?:string}) {
   return <path data-contact={label} data-at={at} className="rail-teaching__guide" d={`M${at} ${top}V${bottom}`}/>
 }
 
-function Passage({t,heading,knownLength,sections}: {
-  t:Translate; heading:Direction; knownLength?:string;
+function Passage({t,heading,sections}: {
+  t:Translate; heading:Direction;
   sections:{name:string; span?:string; time?:string; longer?:boolean; art?:string}[]
 }) {
   return <>{sections.map(({name,span,time,longer,art},index) => {
@@ -114,27 +127,25 @@ function Passage({t,heading,knownLength,sections}: {
     const far = 360-near
     const segment = pole ? undefined : [Math.min(near,far),Math.max(near,far)]
     const events = [
-      {name:entry, at:near, offset:-66*heading},
-      {name:exit + (time ? ' · ' + time : ''), at:far, offset:66*heading},
-    ]
+      {name:entry, at:near, end:'front'},
+      {name:exit + (time ? ' · ' + time : ''), at:far, end:'rear'},
+    ] as const
     return <Drawing key={index} height={104} label={name + ' · ' + events.map(event => event.name).join(' → ')}>
       <text x="180" y="12">{name}{span && ' · ' + span}</text>
-      {events.map(({name:event,at,offset},i) => {
-        const tail = at+offset
+      {events.map(({name:event,at,end},i) => {
         const y = 46+i*43
-        const left = Math.min(at,tail), right = Math.max(at,tail)
         return <g key={event} data-passage-phase={i === 0 ? 'entry' : 'clearance'}>
           <path className="rail-teaching__track" d={`M14 ${y+4}H346`}/>
           <Guide at={at} top={y-14} bottom={y+8} label={i === 0 ? 'front-entry' : 'rear-clearance'}/>
           {segment ? <path data-track-drawing={art} className="rail-teaching__section" d={`M${segment[0]} ${y+7}v-7m0 7H${segment[1]}v-7`}/>
             : <path data-track-drawing={art} d={`M180 ${y-14}v18m-4 -18h8`}/>}
-          <Train left={left} right={right} y={y} heading={heading} unknown={!knownLength}/>
+          <TrainEnd at={at} y={y} heading={heading} end={end}/>
           <text x="180" y={y-17}>{event}</text>
           <Arrow from={heading > 0 ? 307 : 53} to={heading > 0 ? 337 : 23} y={y+9}/>
         </g>
       })}
     </Drawing>
-  })}</>
+  })}<TrainEndNote t={t}/></>
 }
 
 function pairDiagram(props: TeachingDiagramProps, t: Translate) {
@@ -167,15 +178,17 @@ function pairDiagram(props: TeachingDiagramProps, t: Translate) {
               {left:!firstOnLeft,y:43,heading:secondDirection,unknown:false,label:'2'},
             ] as const).map(train => <g key={train.label}>
               <path className="rail-teaching__track" d={`M38 ${train.y+4}H143`}/>
-              <Train left={train.left ? 45 : 90} right={train.left ? 90 : 135} y={train.y}
-                heading={train.heading} unknown={train.unknown}/>
+              {train.unknown
+                ? <TrainEnd at={90} y={train.y} heading={train.heading} end={train.left === (train.heading > 0) ? 'front' : 'rear'}/>
+                : <Train left={train.left ? 45 : 90} right={train.left ? 90 : 135} y={train.y} heading={train.heading}/>}
               <text x="11" y={train.y}>{train.label}</text>
               <Arrow from={train.heading > 0 ? 148 : 34} to={train.heading > 0 ? 170 : 20} y={train.y-4}/>
             </g>)}
           </svg>
         </div>)}
     </div>
-    <p className="rail-teaching__snapshot-note">{t('У каждой схемы своя точка отсчёта.','Each snapshot has its own reference point.')}</p>
+    <p className="rail-teaching__snapshot-note">{t('У каждой схемы своя точка отсчёта.','Each snapshot has its own reference point.')}{' '}
+      {t('У первого поезда показан только совмещённый конец.','Only the aligned end of Train 1 is shown.')}</p>
   </Panel>
 }
 
@@ -209,7 +222,7 @@ function fixedSections(props: TeachingDiagramProps,t: Translate) {
   const knownLength = trainLength(props,train)
   return <Panel kind={pole ? 'pole' : pair ? 'two-sections' : 'section'} title={t('Проезд поезда','Train passage')} t={t}
     rows={[[train.name,[rate,t('длина ','length ') + (knownLength ?? '?')].filter(Boolean).join(' · ')]]}>
-    <Passage t={t} heading={1} sections={passages} knownLength={knownLength}/>
+    <Passage t={t} heading={1} sections={passages}/>
   </Panel>
 }
 
@@ -315,12 +328,12 @@ function nativePassage(props: TeachingDiagramProps,t: Translate) {
     {approach && <Drawing height={40} label={t('Начальное расстояние от головы до столба','Initial distance from the front to the pole') + ' · ' + near}>
       <text x="180" y="12">{t('До столба в начале','Initial distance to the pole')} · {near}</text>
       <path className="rail-teaching__track" d="M14 33H346"/>
-      <Train left={44} right={110} y={29} heading={1}/>
+      <TrainEnd at={110} y={29} heading={1} end="front"/>
       <Guide at={250} top={16} bottom={37}/>
       <path d="M250 17v16m-4-16h8"/>
       <Arrow from={110} to={250} y={26}/>
     </Drawing>}
-    <Passage t={t} sections={[{name:label,span,art:pole ? 'pole' : 'bridge'}]} heading={heading} knownLength={knownLength}/>
+    <Passage t={t} sections={[{name:label,span,art:pole ? 'pole' : 'bridge'}]} heading={heading}/>
   </Panel>
 }
 
@@ -337,13 +350,13 @@ function tailObservation(props: TeachingDiagramProps,t: Translate) {
     !sentence.endsWith('?') && sentence.includes(candidate) && sentence.includes(position)))
   if (!time) return null
   const title = t('Положение хвоста','Position of the rear')
-  return <Panel kind="rear-observation" title={title} t={t} rows={[]}>
+  return <Panel kind="rear-observation" title={title} t={t} rows={[[train.name,t('длина ?','length ?')]]}>
     <Drawing height={65} label={title + ' · ' + time + ' · ' + position}>
       <text x="180" y="12">{t('Через ','After ') + time}</text>
       <path className="rail-teaching__track" d="M20 40H340"/>
       <Guide at={34} top={21} bottom={52}/>
       <Guide at={230} top={21} bottom={52} label="observed-rear"/>
-      <Train left={230} right={302} y={36} heading={1} unknown label="?"/>
+      <TrainEnd at={230} y={36} heading={1} end="rear"/>
       <path className="rail-teaching__section" d="M34 44v5h196v-5"/>
       <text x="130" y="59">{position}</text>
       <text className="rail-teaching__start" x="35" y="28">{lesson.scene.landmarks[0]?.label ?? t('Начало моста','Bridge start')}</text>

@@ -39,12 +39,24 @@ describe('rail worksheet teaching diagrams', () => {
     const pole = render('exercise-train-pole','en')
     expect(pole).toContain('36 s')
     expect(pole).not.toContain('800 m')
-    expect(pole.match(/data-at="180"/gu)).toHaveLength(2)
+    expect(pole.match(/data-contact="[^"]+" data-at="180"/gu)).toHaveLength(2)
     const bridge = render('train-bridge','en')
     expect(bridge).toContain('540 m')
     expect(bridge).not.toContain('72 s')
     expect(bridge).toContain('data-contact="front-entry" data-at="127"')
     expect(bridge).toContain('data-contact="rear-clearance" data-at="233"')
+  })
+
+  it('shows only the relevant train ends for the same tunnel at different stated speeds', () => {
+    for (const speed of ['72','108']) {
+      const tunnel = render('ege-rail-passage-05','en',{'parameter:speed':speed,'parameter:lengthObstruction':'525'})
+      expect(tunnel).toContain('525 m')
+      expect(tunnel).toContain('data-train-end="front" data-at="127"')
+      expect(tunnel).toContain('data-train-end="rear" data-at="233"')
+      expect(tunnel).not.toContain('data-left=')
+      expect(tunnel).not.toContain('945 m')
+      expect(tunnel).toContain('Only the train ends at the marks are shown.')
+    }
   })
 
   it.each([
@@ -94,7 +106,8 @@ describe('rail worksheet teaching diagrams', () => {
     expect(oncoming).toContain('Each snapshot has its own reference point.')
     expect(oncoming).toContain('length 700 m')
     expect(oncoming).not.toContain('300 m')
-    expect(oncoming).toMatch(/data-left="45" data-right="90" data-heading="1"/u)
+    expect(snapshots[0]).toContain('data-train-end="front" data-at="90" data-heading="1"')
+    expect(snapshots[1]).toContain('data-train-end="rear" data-at="90" data-heading="1"')
     expect(oncoming).toMatch(/data-left="90" data-right="135" data-heading="-1"/u)
     const overtaking = render('exercise-train-overtake','en')
     expect(overtaking).toContain('Faster train’s front at the slower train’s rear')
