@@ -171,6 +171,19 @@ describe('inverse algebra from stated equations', () => {
     expect(result.steps[0].body).toContain('Действительных корней нет');
   });
 
+  it('states both boundaries on a speed root in its units and distinguishes an independent quantity bound', () => {
+    const speed = {...parameter('speed','km/h'),label:'Скорость велосипедиста',domain:{min:'0',minExclusive:true,max:'20'}};
+    const problem = inverse([speed], 'speed');
+    const v = variable('speed');
+    given(problem, operation('mul', operation('sub',v,'25'), operation('sub',v,'15')), '0', 'km/h*km/h');
+    const rejection = solve(problem).steps.find(step => step.title === 'Исключаем корень 25');
+    expect(rejection?.body).toContain('Требуется 0 км/ч < x ≤ 20 км/ч.');
+    const amount = {...parameter('amount','item'),label:'Размер партии',domain:{min:'2',max:'8',maxExclusive:true}};
+    const order = inverse([amount], 'amount');
+    given(order, variable('amount'), '8', 'item');
+    expect(solve(order).steps[0].body).toContain('Размер партии = 8 шт. По условию это значение должно быть не меньше 2 шт. и меньше 8 шт.');
+  });
+
   it('uses the original authored units for the requested parameter and rejects incompatible units', () => {
     const problem = inverse([parameter('speed', 'km/h')], 'speed');
     given(problem, variable('speed'), '10', 'm/s');

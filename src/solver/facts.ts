@@ -31,6 +31,8 @@ export interface Problem {
   observations?: Lesson['observations'];
   graphAnchors?: Lesson['observations'];
   relations?: Lesson['relations'];
+  /** Variable named in the equation currently being checked against the original bounds. */
+  equationVariable?: {id:string; symbol:string};
   substitutions?: ReadonlyMap<string, Linear>;
   observationSteps?: Step[];
 }
