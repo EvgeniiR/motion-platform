@@ -1,3 +1,4 @@
+import { illustrateCatalogLesson } from './catalogArtwork'
 import { practiceLessons, sourceLessons } from './taskbook'
 import type { Lesson, Parameter, Scalar, Scene, Trigger } from '../domain/model'
 
@@ -46,7 +47,7 @@ function clockAtThree(): Scene {
   }
 }
 
-export const catalog: readonly Lesson[] = [
+const lessons: readonly Lesson[] = [
   {
     id: 'cyclist-pursuit',
     title: 'Погоня велосипедистов',
@@ -635,3 +636,5 @@ export const catalog: readonly Lesson[] = [
   ...practiceLessons,
   ...sourceLessons,
 ]
+
+export const catalog = lessons.map(illustrateCatalogLesson)

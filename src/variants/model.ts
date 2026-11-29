@@ -75,7 +75,7 @@ export function variantBasis(
     question, eventFacts, observations, relations, workComparison,
     scene: {
       environment, unit, period, extent, current, initialStock, finiteWork:scene.finiteWork, independentStocks:scene.independentStocks, repeatRoute:scene.repeatRoute,
-      actors: scene.actors.map(({ id, name, glyph, initial, length, stages, current, trialId }) => ({ id, name, glyph, initial, length, stages, current, trialId })),
+      actors: scene.actors.map(({ id, name, glyph, initial, length, stages, current, trialId }) => ({ id, name, glyph, initial, length, stages: stages.map(({artwork: _art, ...stage}) => stage), current, trialId })),
       landmarks: scene.landmarks.map(({ id, label, at, role }) => ({ id, label, at, role })),
     },
     parameters: parameters.map(({ id, label, unit, given, role, domain, value }) => ({

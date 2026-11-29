@@ -1,3 +1,4 @@
+import { withoutSceneArtwork } from '../domain/sceneArtwork'
 import { legacyExercises } from '../content/exercises/legacy'
 import { builtinDocument } from '../content/taskbookMetadata'
 import { readLessonLink } from '../app/lessonLinks'
@@ -26,8 +27,8 @@ export function isOriginalBuiltinCondition(doc: Pick<LessonDocument,'lesson'|'st
   catalog: readonly Lesson[]): boolean {
   const lesson = catalog.find(item => item.id === doc.lesson.id)
   if (!lesson || doc.statementOverride !== undefined) return false
-  const original = builtinDocument(lesson)
-  const candidate = {...original, lesson:{...doc.lesson,title:lesson.title}, statement:doc.statement}
+  const original = builtinDocument(withoutSceneArtwork(lesson))
+  const candidate = {...original, lesson:{...withoutSceneArtwork(doc.lesson),title:lesson.title}, statement:doc.statement}
   candidate.version = requiredLessonDocumentVersion(candidate)
   return sameLessonDocument(candidate, original)
 }

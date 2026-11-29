@@ -663,11 +663,17 @@ flow rates and valve times identified separately.
 and foreground objects carry visual meaning for the environment. SVG anchors place actors and
 landmarks on measured positions. A route landmark can carry an optional pier, station or sign.
 Its illustrated contact post follows the same projected coordinate and live drag preview as
-its guide. Boat actors can carry a barge or ship illustration. Their signed stage rates,
-heading and shore motion use the same physics as the ordinary boat. A name edit changes
-the authored label independently of these choices. The two named roles on rail landmarks define the physical
-span of the bridge. The schematic switch keeps the scale and removes decorative
-layers. HTML controls and readings make actions and quantities available through accessibility
+its guide. `src/content/catalogArtwork.ts` assigns the built-in scenes' illustrations by lesson,
+participant, landmark and stage identity. Optional artwork is saved with the scene and its shared
+copies. The artwork fields leave rates, coordinates and statement verification independent of the
+rendered setting. An explicit icon or landmark appearance change replaces the corresponding
+catalog artwork. Renaming keeps it. The illustrated participant can change at a compiled stage
+transition, as on a yacht trip with a flight back. Measured hulls and trains retain their exact ends.
+The two named roles on rail landmarks define the physical span of a bridge. Other rail structures
+use the same projected entry and exit guides and have a separate illustration when either coordinate
+is hidden. The schematic switch keeps the quantities and removes decorative layers.
+Work scenes can show equipment or task-specific objects in place of a workshop bench. A fill scene
+shows vertical level, and a filtration scene shows the amount cleaned on a horizontal scale. HTML controls and readings make actions and quantities available through accessibility
 roles and keyboard focus. The explicit landmark editor pauses playback and holds the route
 projection steady during a drag. Keyboard activation and exact value entry use the same edit
 path, preserving the unit and identity of a referenced given. Formula and hidden sources stay

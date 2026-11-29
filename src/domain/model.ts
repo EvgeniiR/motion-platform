@@ -1,4 +1,5 @@
 import { q, type Rational } from './rational'
+import type { ActorArtwork, LandmarkArtwork, SettingArtwork } from './sceneArtwork'
 
 export const environments = ['road', 'rail', 'river', 'lake', 'ring', 'clock', 'work', 'tank'] as const
 export type Environment = typeof environments[number]
@@ -34,7 +35,7 @@ export interface Relation {
   right: Scalar
   unit: string
 }
-export interface Landmark {id: string; label: string; at: Scalar; role?: 'bridgeStart' | 'bridgeEnd'; appearance?: LandmarkAppearance}
+export interface Landmark {id: string; label: string; at: Scalar; role?: 'bridgeStart' | 'bridgeEnd'; appearance?: LandmarkAppearance; artwork?: LandmarkArtwork}
 export type Trigger =
   | {kind: 'time'; minutes: Scalar}
   | {kind: 'afterPrevious'; minutes: Scalar}
@@ -49,11 +50,12 @@ export interface GraphSegment {
   /** Coordinate direction on an increasing path segment. */
   direction?: 1 | -1
 }
-export interface Stage {id: string; start: Trigger; rate: Scalar; docked?: boolean; graph?: GraphSegment}
+export interface Stage {id: string; start: Trigger; rate: Scalar; docked?: boolean; graph?: GraphSegment; artwork?: ActorArtwork}
 export interface Actor {
   id: string
   name: string
   glyph: Glyph
+  artwork?: ActorArtwork
   vessel?: VesselStyle
   color: string
   initial: Scalar
@@ -69,6 +71,7 @@ export function vesselStyle(actor: Actor): VesselStyle | undefined {
 }
 export interface Scene {
   environment: Environment
+  artwork?: SettingArtwork
   repeatRoute?: {stopMarkId:string; returnMinutes:Scalar}
   unit: string
   period: 'hour' | 'minute'

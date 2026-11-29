@@ -131,6 +131,7 @@ function parameter({ id, label, value, unit, given, role, domain }: Parameter): 
 function scene(input: Scene): Scene {
   return {
     environment: input.environment,
+    ...(input.artwork === undefined ? {} : { artwork: input.artwork }),
     unit: input.unit,
     period: input.period,
     extent: scalar(input.extent),
@@ -140,9 +141,10 @@ function scene(input: Scene): Scene {
     ...(input.current === undefined ? {} : { current: scalar(input.current) }),
     ...(input.initialStock === undefined ? {} : { initialStock: scalar(input.initialStock) }),
     ...(input.repeatRoute && {repeatRoute:{stopMarkId:input.repeatRoute.stopMarkId, returnMinutes:scalar(input.repeatRoute.returnMinutes)}}),
-    landmarks: input.landmarks.map(({ id, label, at, role, appearance }) => ({
+    landmarks: input.landmarks.map(({ id, label, at, role, appearance, artwork }) => ({
       id, label, at: scalar(at),
       ...(appearance === undefined ? {} : { appearance }),
+      ...(artwork === undefined ? {} : { artwork }),
       ...(role === undefined ? {} : { role }),
     })),
     actors: input.actors.map(actor => {
@@ -153,13 +155,15 @@ function scene(input: Scene): Scene {
       }
       return {
         id, name, glyph, color, initial: scalar(initial),
+        ...(actor.artwork === undefined ? {} : { artwork: actor.artwork }),
         ...(vessel === undefined ? {} : { vessel }),
         ...(length === undefined ? {} : { length: scalar(length) }),
         ...(actor.trialId === undefined ? {} : { trialId: actor.trialId }),
         ...(actor.current === undefined ? {} : { current: scalar(actor.current) }),
-        stages: stages.map(({ id, start, rate, docked, graph }) => ({
+        stages: stages.map(({ id, start, rate, docked, graph, artwork }) => ({
           id, start: trigger(start), rate: scalar(rate),
           ...(docked === undefined ? {} : { docked }),
+          ...(artwork === undefined ? {} : { artwork }),
           ...(graph && { graph: { quantity:graph.quantity, from:graph.from, to:graph.to, endMinutes:graph.endMinutes,
             ...(graph.direction !== undefined && {direction:graph.direction}) } }),
         })),

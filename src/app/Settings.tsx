@@ -122,6 +122,14 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
         const [unit, period, extent] = defaults[value]
         Object.assign(n.scene, {unit, period, extent})
       }
+      if (n.scene.environment !== value) {
+        delete n.scene.artwork
+        for (const mark of n.scene.landmarks) delete mark.artwork
+        for (const actor of n.scene.actors) {
+          delete actor.artwork
+          for (const stage of actor.stages) delete stage.artwork
+        }
+      }
       n.scene.environment = value
       if (value !== 'road' && n.scene.repeatRoute) {
         delete n.scene.repeatRoute
@@ -312,8 +320,11 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
           {scene.landmarks.map((m,i) => <fieldset key={m.id} className="wb-group aw-landmark"><legend>{m.label || tr('Отметка', 'Landmark')}</legend><div className="wb-fields">
             <TextField path={m.id + '.label'} label={tr('Название отметки', 'Landmark name')} value={m.label} set={v => update(n => { n.scene.landmarks[i].label=v })} />
             {scalar(m.id + '.at', tr('Координата отметки, ', 'Landmark position, ') + displayUnit(units.quantity), m.at, units.quantity, v => update(n => { n.scene.landmarks[i].at=v }))}
-            {isLinearRoute(scene.environment) && !m.role && <Choice path={m.id + '.appearance'} label={tr('Вид отметки', 'Landmark appearance')} value={m.appearance ?? ''}
-              options={[['', tr('Обычная отметка', 'Standard landmark')], ...Object.entries(landmarkAppearanceLabels)]} set={v => update(n => {
+            {isLinearRoute(scene.environment) && !m.role && <Choice path={m.id + '.appearance'} label={tr('Вид отметки', 'Landmark appearance')} value={m.artwork ? 'artwork' : m.appearance ?? ''}
+              options={[...(m.artwork ? [['artwork', tr('Рисунок задачи', 'Lesson artwork')] as const] : []),
+                ['', tr('Обычная отметка', 'Standard landmark')], ...Object.entries(landmarkAppearanceLabels)]} set={v => update(n => {
+                if (v === 'artwork') return
+                delete n.scene.landmarks[i].artwork
                 if (v) n.scene.landmarks[i].appearance = v as Landmark['appearance']
                 else delete n.scene.landmarks[i].appearance
               })}/>}

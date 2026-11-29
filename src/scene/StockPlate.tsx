@@ -9,7 +9,9 @@ import { fillExperimentCapacity } from '../domain/fillExperiments';
 import { displayUnit, resolveQuantity } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import type { Frame, Simulation, WorkActivity } from '../domain/simulation';
-import { Figure } from './Figures';
+import { TankSetting, WaterEquipment, WorkMachine, WorkPerson, WorkProps } from './StockArtwork';
+import { actorArtworkAt } from './actorArtworkAt';
+import type { ActorArtwork, SettingArtwork } from '../domain/sceneArtwork';
 import { quantityReading, workContributionReading } from '../timeline/readings';
 import type { StatedReadings } from './statedReadings';
 import { measure } from './projection';
@@ -59,9 +61,18 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
     ? chartScale([capacity]).ticks.filter(value => value.cmp(capacity) <= 0)
     : [0,1,2,3,4].map(quarter => capacity.mul(quarter).div(4)), [regularTicks, capacity]);
   const level = Math.max(0,Math.min(1,amount.div(capacity).toNumber()));
+  const pond = !schematic && lesson.scene.artwork === 'pond';
+  const pondBowl = `M${x-14} ${top+11}q${w*.12} -23 ${w*.25} -7t${w*.35} 1t${w*.4+28} 2l-15 39q-13 27 -18 48t-34 33H${x+63}q-20-2-34-26Z`;
+  const filtering = lesson.scene.actors.length > 0 && lesson.scene.actors.every(actor => actor.artwork === 'filter');
   const y = bottom - level * (bottom-top);
   return <svg className="mp-scene-plate" data-testid="scene-plate" role="img" aria-label={lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
-    <Room width={width} height={height} schematic={schematic} tank/>
+    {pond ? <g aria-hidden="true" data-pond-bank="">
+      <rect width={width} height={height} fill="#cdd6ae"/>
+      <path d={`M0 94q${width*.26} 19 ${width*.49} -5t${width*.51} 16V0H0Z`} fill="#abc097"/>
+      <path d={`M0 204q${width*.23} -30 ${width*.43} 5t${width*.57} -13v78H0Z`} fill="#b8c69c"/>
+      <path d={pondBowl} fill="#b2a68a" stroke="#83826a" strokeWidth="3" strokeLinejoin="round"/>
+      <defs><clipPath id={id+'pond'}><path d={pondBowl}/></clipPath></defs>
+    </g> : <Room width={width} height={height} schematic={schematic} tank/>}
     <defs>{schematic
       ? <pattern id={id+'water'} width="22" height="12" patternUnits="userSpaceOnUse">
           <rect width="22" height="12" fill="var(--plate-water)"/>
@@ -69,19 +80,24 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
         </pattern>
       : <linearGradient id={id+'water'} x2="0" y2="1"><stop stopColor="#83c5db"/><stop offset="1" stopColor="#40869e"/></linearGradient>}
     </defs>
-    <path d={`M${x-3} ${bottom+6}h${w+6}l8 6h${-w-11}Z`} fill="var(--plate-track, #a3ac98)"/>
+    {!pond && <><path d={`M${x-3} ${bottom+6}h${w+6}l8 6h${-w-11}Z`} fill="var(--plate-track, #a3ac98)"/>
     <rect x={x} y={top} width={w} height={bottom-top}
-      fill={schematic ? 'var(--plate-card)' : '#fffef4'} fillOpacity={schematic ? 1 : .38}/>
-    {level > 0 && <g data-tank-water="">
-      <rect x={x} y={y} width={w} height={bottom-y} fill={`url(#${id}water)`}/>
-      <path className="mp-waterline" d={`M${x} ${y}h${w}`} stroke="var(--plate-waterline, #276e8b)" strokeWidth={schematic ? 3 : 2}/>
+      fill={schematic ? 'var(--plate-card)' : '#fffef4'} fillOpacity={schematic ? 1 : .38}/></>}
+    {filtering && <g data-filter-progress="" aria-hidden="true">
+      <rect x={x+3} y={top+4} width={w-6} height={bottom-top-7} fill={schematic ? 'var(--plate-track)' : '#aeb18d'}/>
+      <rect x={x+3} y={top+4} width={(w-6)*level} height={bottom-top-7} fill={`url(#${id}water)`}/>
+      <path d={`M${x+12} ${top+10}h${Math.max(0,w-24)}m-5 4 5-4-5-4`} fill="none" stroke="var(--plate-axis, #647d70)" strokeWidth="1.6"/>
+    </g>}
+    {!filtering && level > 0 && <g data-tank-water="" clipPath={pond ? `url(#${id}pond)` : undefined}>
+      <rect x={pond ? x-14 : x} y={y} width={pond ? w+28 : w} height={bottom-y} fill={`url(#${id}water)`}/>
+      <path className="mp-waterline" d={`M${pond ? x-14 : x} ${y}h${pond ? w+28 : w}`} stroke="var(--plate-waterline, #276e8b)" strokeWidth={schematic ? 3 : 2}/>
       {!schematic && bottom-y > 9 && <path d={`M${x+w*.08} ${y+5}q8 2 16 0t16 0m${w*.2} 0q8 2 16 0t16 0`}
         fill="none" stroke="#e3f6f7" strokeWidth="1.7"/>}
     </g>}
-    {!schematic && <path d={`M${x+7} ${top+6}v${bottom-top-17}m${w-14} -90v65`}
+    {!schematic && !pond && <path d={`M${x+7} ${top+6}v${bottom-top-17}m${w-14} -90v65`}
       fill="none" stroke="#fffdf7" strokeOpacity=".7" strokeWidth="2"/>}
-    <path d={`M${x} ${top-4}v${bottom-top+4}h${w}V${top-4}`} stroke="var(--plate-axis, #596b64)" strokeWidth="5" fill="none"/>
-    <path d={`M${x-4} ${top-4}h8m${w-8} 0h8`} stroke="var(--plate-axis, #596b64)" strokeWidth="3.2"/>
+    {!pond && <><path d={`M${x} ${top-4}v${bottom-top+4}h${w}V${top-4}`} stroke="var(--plate-axis, #596b64)" strokeWidth="5" fill="none"/>
+    <path d={`M${x-4} ${top-4}h8m${w-8} 0h8`} stroke="var(--plate-axis, #596b64)" strokeWidth="3.2"/></>}
     {overflow && overflow.cmp(0) > 0 && <g data-overflow={overflow.toString()} transform={`translate(${x} ${top})`} aria-label={tr('Перелив через край', 'Overflow')}>
       {schematic ? <path d="M12 -1H-3q-11 0-11 12v29m-5-7 5 8 5-8" fill="none"
         stroke="var(--plate-waterline, #246e70)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/> : <>
@@ -91,8 +107,14 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
         <path d="M-15 61q-5 8-1 9t1-9m5-17q-4 5-1 6t1-6" fill="var(--plate-waterline, #3d8482)"/>
       </>}
     </g>}
+    {!schematic && <TankSetting art={lesson.scene.artwork} x={x} top={top} width={w} bottom={bottom} level={level}/>}
     <g className="mp-plate-axis">{ticks.map(value => {
-      const ay = bottom-value.div(capacity).toNumber()*(bottom-top);
+      const fraction = value.div(capacity).toNumber();
+      const ay = bottom-fraction*(bottom-top);
+      if (filtering) {
+        const tickX = x + fraction*w;
+        return <g key={value.toString()}><path d={`M${tickX} ${bottom}v7`} stroke="var(--plate-axis, #536c5d)"/><text x={tickX} y={bottom+17} textAnchor="middle">{measure(value)}</text></g>;
+      }
       return <g key={value.toString()}><path d={`M${x+w+1} ${ay}h7`} stroke="var(--plate-axis, #536c5d)" strokeWidth="var(--plate-axis-width, 1)"/><text x={x+w+12} y={ay+4*labelScale}>{measure(value)}</text></g>;
     })}<text x={x+w+12} y={top-13*labelScale}>{unit}</text></g>
     {indices.map((i, slot) => {
@@ -101,20 +123,23 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
       const state = frame.actors[i];
       const direction = state.rate.cmp(0);
       const outlet = actor.glyph==='outlet';
-      const pipe = outlet ? `M${px-15} ${bottom-10}h15v-128q0-6 5-6h9v-7` : `M${px-14} ${top-38}h10q5 0 5 6v29`;
+      const pipe = filtering ? `M${px-16} ${top+21}v-50q0-7 7-7h15q7 0 7 7v35` : outlet ? `M${px-15} ${bottom-10}h15v-128q0-6 5-6h9v-7` : `M${px-14} ${top-38}h10q5 0 5 6v29`;
       return <g key={actor.id} data-scene-actor={actor.id} style={{color:schematic ? seriesColor(actor.color) : actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
         <path d={pipe} fill="none" stroke="var(--plate-waterline, #647d70)" strokeWidth="7" strokeLinejoin="round"/>
         <path d={pipe} fill="none" stroke="var(--plate-pipe, #b2c3b1)" strokeWidth="3" strokeLinejoin="round"/>
+        {!schematic && (actor.artwork === 'pump' || actor.artwork === 'filter') && <g transform={`translate(${px-9} ${top-43}) scale(${Math.min(.96,w/indices.length/44)})`}><WaterEquipment art={actor.artwork}/></g>}
         <g transform={`translate(${px} ${top-24})`}><circle r="7.3" fill="var(--plate-card, #e7e7cd)" stroke="currentColor" strokeWidth="2.8"/><path d={direction ? 'M-6 0H6M0-6V6' : 'm-5-5 10 10m-10 0 10-10'} stroke="currentColor" strokeWidth="2.2"/><circle r="2" fill="currentColor"/></g>
         {direction !== 0 && !(direction < 0 && dryWithoutSupply) && <g data-flow-direction={direction}
-          transform={`translate(${px+8} ${top+13}) scale(1 ${direction>0?1:-1})`} fill="none" stroke="currentColor" strokeWidth="2">
+          transform={`translate(${px+(filtering ? 14 : 8)} ${top+13}) scale(1 ${direction>0?1:-1})`} fill="none" stroke="currentColor" strokeWidth="2">
           {schematic && <rect className="mp-flow-arrow-field" x="-7" y="-11" width="14" height="21" rx="4" fill="var(--plate-card)" stroke="none"/>}
           <path d="M0-8V6m-4-4 4 5 4-5"/>
         </g>}
         <rect x={px-15*labelScale} y={top-45} width={30*labelScale} height={50+11*(labelScale-1)} fill="transparent"/>
       </g>;
     })}
-    {!playing && <text x={x+w/2} y={bottom+30*labelScale} textAnchor="middle" className="mp-plate-readout">{givens ? statedVolume : quantityReading(amount,unit)}</text>}
+    {!playing && <text x={x+w/2} y={bottom+(filtering ? 35 : 30)*labelScale} textAnchor="middle" className="mp-plate-readout">
+      {filtering && tr('Очищено', 'Filtered')}{filtering && (!givens || statedVolume) && ' · '}{givens ? statedVolume : quantityReading(amount,unit)}
+    </text>}
   </svg>;
 }
 
@@ -125,16 +150,13 @@ function activityLabel(activity: WorkActivity) {
   }[activity];
 }
 
-function Workbench({activity}: {activity:WorkActivity}) {
+function Workbench({activity,art,setting}: {activity:WorkActivity;art?:ActorArtwork;setting?:SettingArtwork}) {
   const working = activity === 'adding' || activity === 'removing';
+  if (art === 'printer' || art === 'packingLine' || art === 'testBench') return <WorkMachine art={art} active={working}/>;
   return <>
     <ellipse cx="0" cy="3" rx="49" ry="4" fill="#9fa38a" opacity=".65"/>
-    {working ? <g transform="translate(-23 0) scale(1.18)">
-      <Figure glyph="worker"/>
-      {activity === 'adding' && <g strokeLinejoin="round">
-        <path d="m17-27 6-9" stroke="#755d47" strokeWidth="2.5"/>
-        <path d="m19-37 3-3 8 6-3 3Z" fill="#5b6c6a" stroke="#334643"/>
-      </g>}
+    {working || art ? <g transform="translate(-23 0) scale(1.18)">
+      <WorkPerson art={art} active={working} activity={activity} contextual={!!setting}/>
     </g> : <g transform="translate(-32)" strokeLinecap="round" strokeLinejoin="round">
       <path d="M-9-18h20v3H-9Zm2 3h3v16h-3Zm13 0h3v16H6Z" fill="#8c785c" stroke="#665f4c"/>
       <path d="m-4-23 14 3 4 18 6 1m-24-20 8 3L3-2h5" fill="none" stroke="#364b48" strokeWidth="4.4"/>
@@ -144,7 +166,7 @@ function Workbench({activity}: {activity:WorkActivity}) {
       <path d="M-8-47q0-9 9-7l3 5 3 1Z" fill="#d7a24f" stroke="#856f48"/>
     </g>}
     <path d="M-11-23h49v5h-49Zm4 5h4v19h-4Zm36 0h4v19h-4Z" fill="#968466" stroke="#6f705c" strokeWidth="1.3"/>
-    <path d="M-2-25v-6H9v6m5 0v-10h12v10" fill="#d7b87d" stroke="#897c5e"/><path d="M-3-26h13m4-6h12" stroke="#edcea1"/>
+    <WorkProps art={art} setting={setting}/>
     {activity === 'removing' && <path d="M24-41H3m6-5-6 5 6 5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/>}
   </>;
 }
@@ -171,9 +193,11 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
       const py = 117+rowHeight*Math.floor(i/cols);
       const state = frame.actors[i];
       const activity = state.workActivity!;
+      const art = actorArtworkAt(actor,simulation.events,frame.time);
+      const inKitchen = art === 'bearJam' || art === 'studentJam';
       const amountText = !playing && (givens ? givens.actor(actor.id,frame.time)?.position : contribution(state.position));
       return <g key={actor.id} data-work-activity={activity} data-scene-actor={actor.id} transform={`translate(${px} ${py})`} style={{color:schematic ? seriesColor(actor.color) : actor.color}} onClick={() => onSelectActor?.(actor.id)} className={onSelectActor?'mp-plate-pick':undefined}>
-        {!schematic ? <Workbench activity={activity}/> : <g fill="currentColor" transform="translate(0 -22)">
+        {!schematic ? <Workbench activity={activity} art={art} setting={lesson.scene.artwork}/> : <g fill="currentColor" transform="translate(0 -22)">
           <ActorMark index={i} radius={11}/>
           <path d={activity === 'adding' ? 'M-5 0H5M0-5V5' : activity === 'removing' ? 'M-5 0H5' : 'M-3-4v8m6-8v8'}
             fill="none" stroke="var(--plate-card)" strokeWidth="2.6"/>
@@ -181,7 +205,7 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
         <foreignObject x={-cell/2+2} y={schematic ? -5 : 8} width={cell-4} height={45*labelScale}>
           <div className="mp-work-caption">
             <strong>{actor.name}</strong>
-            <span>{activityLabel(activity)}{amountText && ' · '+amountText}</span>
+            <span>{inKitchen ? tr('Варенье', 'Jam') : activityLabel(activity)}{amountText && ' · '+amountText}</span>
           </div>
         </foreignObject>
         {independent && <g data-work-progress={actor.id} transform={`translate(${-cell*.39} ${55*labelScale})`}>

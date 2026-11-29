@@ -1,4 +1,6 @@
 import { memo } from 'react';
+import type { ActorArtwork } from '../domain/sceneArtwork';
+import { TravellerArtwork } from './TravellerArtwork';
 import type { Glyph, LandmarkAppearance, VesselStyle } from '../domain/model';
 
 const ink = '#344947';
@@ -56,16 +58,30 @@ function Car() {
   </>;
 }
 
-export function TrainBody({ width }: { width: number }) {
+export function TrainBody({ width, artwork }: { width: number; artwork?: ActorArtwork }) {
   // The art and its end faces occupy exactly the projected length, at every zoom.
-  const cars = Math.max(1, Math.min(32, Math.ceil(width / 68)));
+  const freight = artwork === 'freightTrain' || artwork === 'containerTrain';
+  const minimumCars = width >= 28 && (freight || artwork === 'mailTrain') ? 2 : 1;
+  const cars = Math.max(minimumCars, Math.min(32, Math.ceil(width / 68)));
   const gap = cars === 1 ? 0 : Math.min(2, width / cars * .08);
   const car = (width - gap * (cars - 1)) / cars;
-  return <g>
+  return <g data-figure={artwork ?? 'train'}>
     {Array.from({ length: cars }, (_, i) => <svg key={i} x={i*(car+gap)} y="-24" width={car} height="24" viewBox="0 0 58 24" preserveAspectRatio="none">
-      <path d={i === cars-1 ? 'M1 17V5q0-3 4-3h41q4 0 6 5l5 7v5H1Z' : 'M1 19V5q0-3 4-3h48q4 0 4 3v14Z'} fill="currentColor" stroke={ink} strokeWidth="1.4" />
+      {freight && i !== cars-1 ? <>
+        <path d="M1 18h56v3H1Z" fill={ink}/>
+        {artwork === 'containerTrain' ? <>
+          <path d="M2 4h27v14H2Z" fill="currentColor" stroke={ink}/>
+          <path d="M29 4h26v14H29Z" fill="#b37a5d" stroke={ink}/>
+          <path d="M7 7v8m5-8v8m5-8v8m5-8v8m12-8v8m5-8v8m5-8v8m5-8v8" stroke={cream} strokeWidth=".85"/>
+        </> : <>
+          <path d="M2 6h54l-4 12H6Z" fill="currentColor" stroke={ink}/>
+          <path d="M4 6h50m-42 1 2 9m9-9 1 9m10-9-1 9m10-9-2 9" fill="none" stroke={cream} strokeWidth="1.05"/>
+        </>}
+      </> : <>
+      <path d={artwork === 'expressTrain' && i === cars-1 ? 'M1 19V4q0-2 4-2h35q6 0 9 4l8 10v3Z' : i === cars-1 ? 'M1 17V5q0-3 4-3h41q4 0 6 5l5 7v5H1Z' : 'M1 19V5q0-3 4-3h48q4 0 4 3v14Z'} fill="currentColor" stroke={ink} strokeWidth="1.4" />
       <path d="M3 15h51" stroke={cream} strokeWidth="2"/>
-      <path d="M5 5h6v6H5Zm9 0h7v6h-7Zm10 0h7v6h-7Zm10 0h7v6h-7Zm10 0h3l4 6h-7Z" fill="#d0e1de" stroke="#48616a" strokeWidth=".7"/>
+      {artwork === 'mailTrain' && i !== cars-1 ? <path d="M15 6h28v9H15Zm0 0 14 5 14-5" fill={cream} stroke={ink} strokeWidth="1.25"/> : <path d="M5 5h6v6H5Zm9 0h7v6h-7Zm10 0h7v6h-7Zm10 0h7v6h-7Zm10 0h3l4 6h-7Z" fill="#d0e1de" stroke="#48616a" strokeWidth=".7"/>}
+      </>}
       <path d="M7 19h43" stroke={ink} strokeWidth="3" />
       <g fill={ink}><circle cx="9" cy="20" r="3"/><circle cx="17" cy="20" r="3"/><circle cx="41" cy="20" r="3"/><circle cx="49" cy="20" r="3"/></g>
     </svg>)}
@@ -124,17 +140,23 @@ function Runner({ worker }: { worker: boolean }) {
   </>;
 }
 
-export const Figure = memo(function Figure({ glyph, vessel, touring = false, wake = false }: { glyph: Glyph; vessel?: VesselStyle; touring?: boolean; wake?: boolean }) {
+export const Figure = memo(function Figure({ glyph, vessel, artwork, touring = false, wake = false }: { glyph: Glyph; vessel?: VesselStyle; artwork?: ActorArtwork; touring?: boolean; wake?: boolean }) {
+  if (artwork && glyph !== 'train' && artwork !== 'bicycleRacer' && artwork !== 'barge') {
+    return <g data-figure={artwork} strokeLinecap="round" strokeLinejoin="round">
+      <TravellerArtwork art={artwork}/>
+      {wake && artwork !== 'airplane' && <path d="M-35 1q-6 3-15 1m7 4q-8 1-12-1" fill="none" stroke="#f3f4de" strokeWidth="1.7"/>}
+    </g>;
+  }
   let body;
-  switch (glyph) {
-    case 'cyclist': body = <Cyclist touring={touring}/>; break;
+  switch (artwork === 'bicycleRacer' ? 'cyclist' : glyph) {
+    case 'cyclist': body = <Cyclist touring={!artwork && touring}/>; break;
     case 'car': body = <Car/>; break;
-    case 'train': body = <g transform="translate(-30)"><TrainBody width={60}/></g>; break;
-    case 'boat': case 'raft': body = <Boat raft={glyph === 'raft'} wake={wake} vessel={vessel}/>; break;
+    case 'train': body = <g transform="translate(-30)"><TrainBody width={60} artwork={artwork}/></g>; break;
+    case 'boat': case 'raft': body = <Boat raft={glyph === 'raft'} wake={wake} vessel={artwork === 'barge' ? 'barge' : vessel}/>; break;
     case 'worker': case 'runner': body = <Runner worker={glyph === 'worker'}/>; break;
     default: body = <path d="m0-23 9 12-9 11-9-11Z" fill="currentColor" stroke={ink}/>;
   }
-  return <g data-figure={vessel ?? glyph} strokeLinecap="round" strokeLinejoin="round">{body}</g>;
+  return <g data-figure={glyph === 'train' ? undefined : artwork ?? vessel ?? glyph} strokeLinecap="round" strokeLinejoin="round">{body}</g>;
 });
 
 export function LandmarkFigure({ appearance, x, bank, direction, width }: {

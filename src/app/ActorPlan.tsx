@@ -115,9 +115,13 @@ export function ActorPlan({draft, actor, select, add, remove, edit, focusField, 
       <details className="aw-details"><summary>{tr('Другие настройки', 'More settings')}</summary>
         <div className="wb-fields">
           {isLinearRoute(env) && actor.current === undefined && <ParticipantTrialField {...{draft, actor, edit}}/>}
-          <Choice label={tr('Значок', 'Icon')} value={vesselStyle(actor) ?? actor.glyph}
-            options={Object.entries(water || actor.vessel ? {...glyphLabels, ...vesselLabels} : glyphLabels)}
+          <Choice label={tr('Значок', 'Icon')} value={actor.artwork || actor.stages.some(stage => stage.artwork) ? 'artwork' : vesselStyle(actor) ?? actor.glyph}
+            options={[...(actor.artwork || actor.stages.some(stage => stage.artwork) ? [['artwork', tr('Рисунок задачи', 'Lesson artwork')] as const] : []),
+              ...Object.entries(water || actor.vessel ? {...glyphLabels, ...vesselLabels} : glyphLabels)]}
             set={v => edit(a => {
+              if (v === 'artwork') return
+              delete a.artwork
+              for (const stage of a.stages) delete stage.artwork
               if (v === 'barge' || v === 'ship') { a.glyph = 'boat'; a.vessel = v }
               else { a.glyph = v as Glyph; delete a.vessel }
             })}/>

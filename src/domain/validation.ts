@@ -1,3 +1,4 @@
+import { actorArtwork, landmarkArtwork, settingArtwork } from './sceneArtwork'
 import { validateExperimentInteractions } from './experimentInteractions'
 import { DomainError, type DomainErrorCode } from './errors'
 import { environments, glyphs, landmarkAppearances, vesselStyles, workRuns, isAccumulation, isLinearRoute, type Lesson, type Parameter, type Scalar } from './model'
@@ -140,6 +141,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
   }
   const scene = record(lesson.scene, 'scene')
   const env = oneOf(scene.environment, environments, 'environment')
+  if (scene.artwork !== undefined) oneOf(scene.artwork, settingArtwork, 'scene.artwork')
   const period = oneOf(scene.period, ['hour', 'minute'] as const, 'period')
   const units = sceneUnits({period, unit: text(scene.unit, 'unit')})
   const extent = scalar(scene.extent, 'extent', units.quantity)
@@ -170,6 +172,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     text(mark.label, id + '.label')
     const at = scalar(mark.at, id + '.at', units.quantity)
     coordinates.set(id, at)
+    if (mark.artwork !== undefined) oneOf(mark.artwork, landmarkArtwork, id + '.artwork')
     if (mark.appearance !== undefined) oneOf(mark.appearance, landmarkAppearances, id + '.appearance')
     if (mark.role !== undefined) {
       const role = oneOf(mark.role, ['bridgeStart', 'bridgeEnd'] as const, id + '.role')
@@ -192,6 +195,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     text(actor.name, id + '.name')
     text(actor.color, id + '.color')
     oneOf(actor.glyph, glyphs, id + '.glyph')
+    if (actor.artwork !== undefined) oneOf(actor.artwork, actorArtwork, id + '.artwork')
     if (actor.vessel !== undefined) oneOf(actor.vessel, vesselStyles, id + '.vessel')
     if (actor.trialId !== undefined) {
       if (!isLinearRoute(env) || actor.current !== undefined) fail('medium', id + '.trialId')
@@ -207,6 +211,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     for (const [index, item] of list(actor.stages, id + '.stages').entries()) {
       const stage = record(item, id + '.stage')
       const sid = unique(stage.id, 'stage.id', stages)
+      if (stage.artwork !== undefined) oneOf(stage.artwork, actorArtwork, sid + '.artwork')
       const rate = scalar(stage.rate, sid + '.rate', units.rate)
       if (env === 'work' && (scene.independentStocks || scene.finiteWork) && rate.cmp(0) < 0) fail('nonnegative', sid + '.rate')
       if (stage.docked !== undefined && typeof stage.docked !== 'boolean') fail('shape', sid + '.docked')
