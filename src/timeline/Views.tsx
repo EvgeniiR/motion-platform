@@ -36,7 +36,7 @@ interface Props {
   relative?: boolean
   seedMeasurements?: boolean
   showMeasurements?: boolean
-  allowRate?: boolean
+  statedPoints?: GivenObservation[]
   onRecord?: (observation: Observation) => void
   onEditGraph?: (choice:GraphChoice) => void
   onObservationsChange?: (observations: GivenObservation[]) => void
@@ -298,7 +298,7 @@ export default function Views(props: Props) {
   return <MeasurementView key={props.lesson.id + '/' + props.lesson.scene.environment} {...props} />
 }
 
-function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, allowRate = true, relative = false, seedMeasurements = true}: Props) {
+function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onRecord, onObservationsChange, onEditGraph, showMeasurements = true, statedPoints, relative = false, seedMeasurements = true}: Props) {
   const hasStock = isAccumulation(lesson.scene.environment)
   const hasTrain = lesson.scene.actors.some(actor => isMeasuredTrain(lesson.scene.environment, actor))
   const initialMetric: Metric = hasStock ? 'stock' : hasTrain && lesson.observations?.[0]?.quantity.kind === 'leftEnd' ? 'leftEnd' : 'position'
@@ -306,7 +306,7 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
   const [selectedId, setSelectedId] = useState<string>()
   const metrics: Metric[] = hasStock ? ['stock'] : ['position','distance']
   if (hasTrain) metrics.push('leftEnd')
-  if (showMeasurements && allowRate) metrics.push('rate')
+  if (showMeasurements) metrics.push('rate')
   const metric = metrics.includes(selectedMetric) ? selectedMetric : initialMetric
   const series = useMemo<Series[]>(() => metric === 'stock' ? [{
     id: 'stock', label: lesson.scene.environment === 'tank' ? 'В баке' : 'Общий результат', index: -1, color: 'var(--teal)',
@@ -315,12 +315,13 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
     return [{id: actor.id, label: actor.name, color: seriesColor(actor.color), index, dash: dashStyles[index % dashStyles.length]}]
   }), [lesson.scene.actors, lesson.scene.environment, metric])
   const facts = useMemo(() => graphFacts(lesson,metric,series,simulation.duration),[lesson,metric,series,simulation.duration])
-  const isolated = useMemo(() => pointsForMetric(lesson.observations ?? [], metric, series, simulation.duration),
-    [lesson.observations, metric, series, simulation.duration])
+  const isolated = useMemo(() => pointsForMetric([...(lesson.observations ?? []), ...(statedPoints ?? [])], metric, series, simulation.duration),
+    [lesson.observations, statedPoints, metric, series, simulation.duration])
   const points = useMemo(() => [...facts.vertices,...isolated],[facts,isolated])
   const selected = series.find(s => s.id === selectedId) ?? series[0]
   const actorEvents = useMemo(() => simulation.events.filter(event => event.actorId === selected?.id).reverse(), [simulation,selected])
-  const active = showMeasurements ? actorEvents.find(event => event.time.cmp(frame.time) <= 0) : undefined
+  const active = actorEvents.find(event => event.time.cmp(frame.time) <= 0 && (showMeasurements ||
+    facts.lines.some(line => line.id === event.stageId && frame.time.cmp(line.end) < 0)))
   const stageOrdinal = active && lesson.scene.actors.find(a => a.id === active.actorId)?.stages.findIndex(s => s.id === active.stageId)
   const liveScale = useMemo(() => {
     if (!selected || !showMeasurements) return readingScale(q(1))

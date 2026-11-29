@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import type { Actor } from '../domain/model'
 import type { Rational } from '../domain/rational'
 import { velocityThroughWater, type Frame, type TankFlow } from '../domain/simulation'
+import type { StatedReadings } from './statedReadings'
 import { exact } from '../timeline/labels'
 import { pausedReading } from '../timeline/readings'
 import { seriesColor } from './seriesColor'
@@ -14,23 +15,23 @@ function signed(value: Rational, precise: boolean) {
   return magnitude.startsWith('≈') ? '≈' + prefix + magnitude.slice(1) : prefix + magnitude
 }
 
-function Velocity({label, shortLabel = label, value, precise}: {label: string; shortLabel?: string; value?: Rational; precise: boolean}) {
+function Velocity({label, shortLabel = label, value, precise, stated}: {stated?: string; label: string; shortLabel?: string; value?: Rational; precise: boolean}) {
   const direction = value?.cmp(0)
   return <div className="mp-water-cell">
     <span className="mp-water-cell-label">{label}</span>
     <span className="mp-water-short-label" title={label} aria-hidden="true">{shortLabel}</span>
-    <strong>{value ? signed(value, precise) : '—'}</strong>
+    <strong>{stated ?? (value ? signed(value, precise) : '—')}</strong>
     {direction ? <span className="mp-water-direction">{direction > 0 ? 'вправо →' : '← влево'}</span> : null}
   </div>
 }
 
 interface WaterProps {
   actors: Actor[]; frame: Frame; playing?: boolean; unit: string; rateUnit: string
-  hiddenRateActor?: string; onSelectActor?: (id: string) => void; children: ReactNode
+  givens?: StatedReadings; onSelectActor?: (id: string) => void; children: ReactNode
 }
 const columns = ['Относительно воды', 'Течение', 'Относительно берега']
 
-export function WaterSpeeds({actors, frame, playing, unit, rateUnit, hiddenRateActor, onSelectActor, children}: WaterProps) {
+export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onSelectActor, children}: WaterProps) {
   const [open, setOpen] = useState(false)
   const [precise, setPrecise] = useState(false)
   const id = useId()
@@ -39,7 +40,7 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, hiddenRateA
   return <div className="mp-water-instruments" data-open={open || undefined}>
     <div className="mp-water-bar">
       {open ? <span className="mp-water-unit">Скорости, {rateUnit}</span> : children}
-      {open && <label className="mp-water-exact"><input type="checkbox" checked={precise} onChange={e => setPrecise(e.target.checked)}/>Точные значения</label>}
+      {open && !givens && <label className="mp-water-exact"><input type="checkbox" checked={precise} onChange={e => setPrecise(e.target.checked)}/>Точные значения</label>}
       <button type="button" className="mp-water-toggle" aria-label="Скорости" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M2 6h15m-4-4 4 4-4 4M18 14H3m4-4-4 4 4 4"/>
@@ -51,22 +52,22 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, hiddenRateA
         <div className="mp-water-columns" aria-hidden="true"><span>Участник</span>{columns.map(label => <span key={label}>{label}</span>)}</div>
         {actors.map((actor,i) => {
           const state = frame.actors[i]
-          const hideRate = actor.id === hiddenRateActor
-          const relative = hideRate ? undefined : velocityThroughWater(state, current)
+          const given = givens?.actor(actor.id, frame.time)
+          const relative = velocityThroughWater(state, current)
           const phase = state.waterMotion === 'waiting' ? 'До старта' : state.waterMotion === 'moored' ? 'У причала' :
             relative?.cmp(0) === 0 ? (current.cmp(0) === 0 ? 'Стоит' : 'Дрейфует') : undefined
           const heading = <>
             <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:seriesColor(actor.color)}}/>
             <b>{actor.name}</b>
-            <small>{[phase, !playing && read(state.position)+' '+unit].filter(Boolean).join(' · ')}</small>
+            <small>{[phase, !playing && (givens ? given?.position : read(state.position)+' '+unit)].filter(Boolean).join(' · ')}</small>
           </>
           return <div className="mp-water-row" key={actor.id} data-actor-id={actor.id} data-position={state.position.toString()}
-            data-rate={hideRate ? undefined : state.rate.toString()} data-distance={state.distance.toString()}>
+            data-rate={state.rate.toString()} data-distance={state.distance.toString()}>
             {onSelectActor ? <button type="button" className="mp-water-actor" aria-label={'Выбрать: '+actor.name} onClick={() => onSelectActor(actor.id)}>{heading}</button>
               : <span className="mp-water-actor">{heading}</span>}
-            <Velocity label={columns[0]} shortLabel="Отн. воды" value={relative} precise={precise}/>
-            <Velocity label={columns[1]} value={current} precise={precise}/>
-            <Velocity label={columns[2]} shortLabel="Отн. берега" value={hideRate ? undefined : state.rate} precise={precise}/>
+            <Velocity label={columns[0]} shortLabel="Отн. воды" stated={given?.waterRate} value={givens ? undefined : relative} precise={precise}/>
+            <Velocity label={columns[1]} stated={givens?.current} value={givens ? undefined : current} precise={precise}/>
+            <Velocity label={columns[2]} shortLabel="Отн. берега" stated={given?.shoreRate} value={givens ? undefined : state.rate} precise={precise}/>
           </div>
         })}
       </>}

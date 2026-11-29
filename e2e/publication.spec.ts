@@ -393,6 +393,8 @@ test('a river preview opens the same proved scene as the recipient and labels th
     await expect(scene).toHaveAttribute('data-scene-basis', 'absolute')
     await expect(rate).toHaveAttribute('data-rate', '20')
     await scene.getByRole('button', {name:'Скорости', exact:true}).click()
+    await expect(speeds.getByText('c км/ч', {exact:true})).toBeVisible()
+    await scene.getByRole('checkbox',{name:'Показать вычисленные значения'}).check()
     await expect(speeds.getByText('+5', {exact:true})).toBeVisible()
     await screenshot(page, 'river-share-preview-proved-desktop')
     await scene.getByRole('button', {name:'Показать пробную сцену', exact:true}).click()

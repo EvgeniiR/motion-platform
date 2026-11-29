@@ -4,6 +4,7 @@ import { ActorMark } from './ActorMark';
 import { MotionArrow, RingRacer } from './RingRacer';
 import { seriesColor } from './seriesColor';
 import { ClockAngleControl, ClockArc, clockMeasurement, measuredHands } from './ClockAngle';
+import type { StatedReadings } from './statedReadings';
 import { resolveQuantity } from '../domain/units';
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Lesson } from '../domain/model';
@@ -131,7 +132,7 @@ const RoundBase = memo(function RoundBase({ clock, schematic, relative, width, h
   </g>;
 });
 
-export function CyclicPlate({ lesson, simulation, frame, playing, schematic, relative = false, unit, onSelectActor }: { lesson: Lesson; simulation: Simulation; frame: Frame; playing?: boolean; schematic: boolean; relative?: boolean; width: number; unit: string; onSelectActor?: (id: string) => void }) {
+export function CyclicPlate({ lesson, simulation, frame, givens, playing, schematic, relative = false, unit, onSelectActor }: { givens?: StatedReadings; lesson: Lesson; simulation: Simulation; frame: Frame; playing?: boolean; schematic: boolean; relative?: boolean; width: number; unit: string; onSelectActor?: (id: string) => void }) {
   const clock = lesson.scene.environment === 'clock';
   const labelScale = useDisplayLabelScale();
   const markHeight = 18*labelScale;
@@ -160,13 +161,13 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
   const width = Math.max(264, size.width * height / size.height);
   const [measureAngle, setMeasureAngle] = useState(false);
   const pair = useMemo(() => measuredHands(lesson), [lesson]);
-  const measurement = measureAngle && pair
+  const measurement = !givens && measureAngle && pair
     ? clockMeasurement(frame.actors[pair.first].position, frame.actors[pair.second].position, simulation.extent)
     : undefined;
   const marks = useMemo(() => relative ? [] : lesson.scene.landmarks.map(m => {
     const value = resolveQuantity(m.at, lesson.parameters, lesson.scene.unit);
-    return { id:m.id, text:m.label+' · '+measure(value)+' '+unit, angle:angle(value,simulation.extent) };
-  }), [lesson,simulation,unit,relative]);
+    return { id:m.id, text:m.label+' · '+(givens?.mark(m.id) ?? measure(value)+' '+unit), angle:angle(value,simulation.extent) };
+  }), [lesson,simulation,unit,relative,givens]);
   // Long hands go beneath short hands, so both outlines survive a coincidence.
   const actors = useMemo(() => lesson.scene.actors.map((actor,i) => ({actor,i})).sort((a,b) =>
     clock ? Number(a.actor.glyph === 'hourHand') - Number(b.actor.glyph === 'hourHand') : 0),[lesson,clock]);
@@ -191,7 +192,7 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
   const hitRadius = Math.max(14,22*labelScale / scale);
   return <><div className="mp-round-viewport" ref={viewport}><svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 ${-extraTop} ${width} ${height+extraTop+extraBottom}`}>
     {(extraTop>0 || extraBottom>0) && <rect x="0" y={-extraTop} width={width} height={height+extraTop+extraBottom} fill="var(--plate-paper, #e5ede4)"/>}
-    <RoundBase sideLabels={sideLabels} clock={clock} height={height} width={width} schematic={schematic} relative={relative} extentText={measure(simulation.extent)+' '+unit} labelScale={labelScale}/>
+    <RoundBase sideLabels={sideLabels} clock={clock} height={height} width={width} schematic={schematic} relative={relative} extentText={givens?.extent ?? measure(simulation.extent)+' '+unit} labelScale={labelScale}/>
     <g transform={`translate(${width/2} ${height/2})`}>
       {sideLabels && relative && <path d="M0 -117v-7" stroke="var(--plate-axis, #526f60)" strokeWidth="1.5"/>}
       {marks.map(m => <g key={m.id} data-landmark-id={m.id}><title>{m.text}</title><path transform={`rotate(${m.angle})`} d="M0-115v-9" stroke="var(--plate-axis, #4f665c)" strokeWidth="2.2"/></g>)}
@@ -238,7 +239,7 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
       {clock && <><circle r="5.5" fill="var(--plate-label, #827958)" stroke="var(--plate-card, #f0deb0)" strokeWidth="1.5"/><circle r="2.2" fill="var(--plate-card, #f6df9f)"/></>}
     </g>
   </svg></div>
-    {pair && <ClockAngleControl playing={playing} enabled={measureAngle} set={setMeasureAngle} sweep={measurement?.sweep}
+    {pair && !givens && <ClockAngleControl playing={playing} enabled={measureAngle} set={setMeasureAngle} sweep={measurement?.sweep}
       names={actors.length>2 ? lesson.scene.actors[pair.first].name+' и '+lesson.scene.actors[pair.second].name : undefined}/>}
   </>;
 }

@@ -71,3 +71,10 @@
     scroll-margin-block-start: calc(2 * var(--display-control-size) + 12px);
   }
 }
+
+.wb-reading-switch {
+  display: flex; align-items: center; gap: .55em; min-height: 44px;
+  padding: 5px 16px; font-size: .94rem; color: var(--ink); cursor: pointer;
+}
+.wb-reading-switch input { width: 1.2em; height: 1.2em; margin: 0; accent-color: var(--teal); }
+.wb-view > .wb-reading-switch, .wb-disclosure .wb-reading-switch { padding-inline: 0; }

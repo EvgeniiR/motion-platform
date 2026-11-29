@@ -399,6 +399,7 @@ test('graph and table givens update a proved scene and preserve the authored not
   await givens.getByRole('textbox', { name: 'Время, мин', exact: true }).fill('50')
   await value.fill('13')
   await givens.getByRole('button', { name: 'Добавить в условие', exact: true }).click()
+  await page.getByRole('checkbox',{name:'Показать вычисленные значения'}).check()
   const table = page.getByRole('table', { name: 'Таблица наблюдений', exact: true })
   const lastGiven = table.getByRole('row').filter({
     has: page.getByRole('button', { name: 'Перейти к моменту 50 мин', exact: true }),

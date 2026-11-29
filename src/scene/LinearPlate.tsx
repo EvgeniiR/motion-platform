@@ -13,7 +13,9 @@ import { Figure, LandmarkFigure, TrainBody } from './Figures';
 import { coordinate, faceLandmarks, measure, routeBounds, scaleTicks, spreadLabels, travellerLabelLeft } from './projection';
 import foothills from './art/foothills.svg';
 
-export type LinearPlateProps = { lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; proofMoment?: ProofMoment; onSelectActor?: (id: string) => void };
+import type { StatedReadings } from './statedReadings';
+
+export type LinearPlateProps = { givens?: StatedReadings; lesson: Lesson; simulation: Simulation; frame: Frame; schematic: boolean; width: number; unit: string; proofMoment?: ProofMoment; onSelectActor?: (id: string) => void };
 type GroundProps = { environment: Environment; width: number; horizon: number; floor: number; schematic: boolean; lanes: number[]; bridge?: readonly [number,number] };
 
 const Ground = memo(function Ground({ environment, width, horizon, floor, schematic, lanes, bridge }: GroundProps) {
@@ -131,7 +133,7 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
   </g>;
 }
 
-export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, onSelectActor, controls, proofMoment, authoredLesson = lesson }: LinearPlateProps & {controls?: LandmarkControls; authoredLesson?: Lesson}) {
+export function LinearPlate({ lesson, simulation, frame, width, schematic, unit, givens, onSelectActor, controls, proofMoment, authoredLesson = lesson }: LinearPlateProps & {controls?: LandmarkControls; authoredLesson?: Lesson}) {
   const editing = !!controls;
   const labelScale = useDisplayLabelScale();
   const markHeight = 21*labelScale;
@@ -144,7 +146,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const at = resolveQuantity(mark.at, lesson.parameters, lesson.scene.unit);
       const original = editing && authoredLesson.scene.landmarks.find(item => item.id === mark.id);
       const source = original ? landmarkSource(authoredLesson, original) : undefined;
-      const text = source && !source.editable && source.reason === 'unknown' ? mark.label : mark.label + ' · ' + measure(at) + ' ' + unit;
+      const text = source && !source.editable && source.reason === 'unknown' ? mark.label : mark.label + ' · ' + (givens?.mark(mark.id) ?? measure(at) + ' ' + unit);
       const inset = (source?.editable ? 32 : 16)*labelScale;
       const maxWidth = Math.min(238*labelScale, width-12);
       const display = text.length > Math.floor((maxWidth-inset)/glyphWidth) ? text.slice(0,Math.floor((maxWidth-inset-10)/glyphWidth))+'…' : text;
@@ -170,7 +172,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       length: actor.length === undefined ? undefined : resolveQuantity(actor.length, lesson.parameters, lesson.scene.unit).div(span).toNumber() * (width - margin*2 - 12),
     }));
     return {x,marks,horizon,lanes,floor,axis,actors,bridge,left,right,rowHeight,markTop,scale:span.div(width-margin*2-12),ticks:scaleTicks(left,right,(width-margin*2-12)/labelScale)};
-  }, [lesson,authoredLesson,simulation,width,schematic,unit,editing,labelScale,glyphWidth,markHeight]);
+  }, [lesson,authoredLesson,givens,simulation,width,schematic,unit,editing,labelScale,glyphWidth,markHeight]);
   const {x,marks,horizon,lanes,floor,axis,actors,ticks} = layout;
   const height = axis+34*labelScale;
   const current = frame.current;

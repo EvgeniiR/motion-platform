@@ -1,8 +1,10 @@
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { IllustrationNotice } from '../app/RelationFields';
+import { ReadingChoice } from '../app/ReadingChoice';
 import { SceneBasis } from '../app/SceneBasis';
-import { graphSpeedMask, presentScene } from '../app/scenePresentation';
+import { offersReadingChoice, statedReadings } from '../scene/statedReadings';
+import { presentScene } from '../app/scenePresentation';
 import { resolveStatement, type ResolvedStatement } from '../content/statementBindings';
 import { describeDomainError, DomainError } from '../domain/errors';
 import { displayUnit } from '../domain/units';
@@ -74,16 +76,19 @@ function reviewSnapshot(doc: LessonDocument, samples: Record<string, string>, in
 }
 
 function PublicScene({ lesson }: { lesson: TaskSnapshot['lesson'] }) {
+  const [measured, setMeasured] = useState(false);
   const [trial, setTrial] = useState(false);
   const proof = useMemo(() => resolveScene(lesson), [lesson]);
   const display = useMemo(() => presentScene(lesson, proof, trial), [lesson, proof, trial]);
   const { basis, simulation } = display;
+  const canChoose = !trial && offersReadingChoice(lesson, proof);
+  const givens = useMemo(() => canChoose && !measured ? statedReadings(lesson,simulation) : undefined, [canChoose, measured, lesson, simulation]);
   const frame = simulation.stateAt(0);
   const shown = basis === 'absolute' || basis === 'relative' || basis === 'trial';
   return (
     <div className="publish-scene" data-scene-basis={basis}>
-      <SceneBasis lesson={lesson} proof={proof} trial={trial} toggle={() => setTrial(value => !value)} publicPreview />
-      {shown && <SceneView lesson={display.lesson} simulation={simulation} frame={frame} hiddenRateActor={graphSpeedMask(lesson)?.(frame.time)}
+      <SceneBasis readingChoice={canChoose && <ReadingChoice measured={measured} change={setMeasured}/>} lesson={lesson} proof={proof} trial={trial} toggle={() => setTrial(value => !value)} publicPreview />
+      {shown && <SceneView lesson={display.lesson} simulation={simulation} frame={frame} givens={givens}
         schematic relative={basis === 'relative'} />}
       {trial && <IllustrationNotice lesson={lesson} simulation={simulation} />}
     </div>

@@ -46,6 +46,16 @@ rotation, the relative frame keeps one actor at zero and shows proved displaceme
 frame. Relative readings can be written in the notebook with their frame named. An absolute
 observation still needs explicitly supplied data. A trial scene remains visibly labeled.
 
+In an absolute scene with inferred parameters, graph-defined rates or independent work
+experiments, the class initially reads the authored quantities and observations. The
+animation and its axes still use the proved trajectory. `src/scene/statedReadings.ts`
+selects labels from the original commands, parameters, measured points and graph vertices.
+The graph and table show the stated samples until the teacher enables calculated values.
+This switches readings for all three views at their current time. A worked answer or an
+explicit proof cue opens the calculated readings for checking that result. Reading choices
+belong to the current lesson session and do not change the problem, its private sample
+values, the notebook or the solver's premises.
+
 The compiled water frame carries the signed current and each actor's state before departure,
 while moored or afloat. The optional velocity comparison derives motion through the water from
 the shore velocity and current. A pending departure has no through-water reading. The boat

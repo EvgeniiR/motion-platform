@@ -50,7 +50,7 @@ test('a graphical law updates its adjoining segments together, preserves noteboo
   await expect.poll(async () => (await readDraft(page)).scene.actors[0].stages.map((s:{rate:string}) => s.rate)).toEqual(['12','6','-36','0'])
   await expect(graph.getByRole('slider')).toHaveAttribute('aria-valuenow','10')
   await button(page,'Таблица').click()
-  const measured = page.getByRole('table',{name:'Таблица наблюдений'})
+  const measured = page.getByRole('table',{name:'Данные из условия'})
   await expect(measured.locator('tr[data-time="10"] td')).toContainText('4')
   await button(page,'Условие').click()
   await expect(statement).toContainText('(0 мин, 2 км), (10 мин, 4 км), (20 мин, 5 км) и (30 мин, −1 км)')

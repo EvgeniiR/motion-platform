@@ -1,0 +1,77 @@
+import { expect, test, type Page } from '@playwright/test'
+import { join } from 'node:path'
+
+async function open(page: Page, id: string) {
+  await page.goto('/motion/?lesson=' + id)
+  await page.getByRole('dialog').getByRole('button', {name:'Открыть урок',exact:true}).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+}
+const button = (page: Page, name: string) => page.getByRole('button', {name, exact:true})
+const reveal = (page: Page) => page.getByRole('checkbox', {name:'Показать вычисленные значения'})
+async function capture(page: Page, id: string) {
+  if (process.env.MOTION_QA_DIR) await page.screenshot({path:join(process.env.MOTION_QA_DIR,id + '.png'),animations:'disabled'})
+}
+
+test.use({viewport:{width:1440,height:900}})
+
+test('the observation lesson keeps the solved trajectory while students work from its two points', async ({page}) => {
+  await open(page,'lake-crossing')
+  const scene = page.getByTestId('scene-view')
+  const boat = scene.locator('[data-actor-id="boat"]')
+  await expect(boat).toHaveAttribute('data-position','1')
+  await expect(boat).toContainText('x₀')
+  await expect(boat).toContainText('v')
+  await expect(boat).not.toContainText('12 км/ч')
+  await capture(page,'lake-stated-scene')
+  await button(page,'Таблица').click()
+  const table = page.getByRole('table',{name:'Данные из условия'})
+  await expect(table.locator('tbody tr')).toHaveCount(2)
+  await table.getByRole('button',{name:'Перейти к моменту 10 мин'}).click()
+  await expect(boat).toContainText('3 км')
+  await button(page,'К сцене').click()
+  await reveal(page).check()
+  await expect(boat).toContainText('3 км · 12 км/ч')
+  await expect(page.locator('[data-scene-basis="absolute"]')).toBeVisible()
+  await button(page,'К таблице').click()
+  await expect(page.getByRole('table',{name:'Таблица наблюдений'})).toBeVisible()
+  await button(page,'График').click()
+  await reveal(page).uncheck()
+  await expect(page.locator('[data-given]')).toHaveCount(2)
+  await expect(page.locator('.mv-reading')).toHaveCount(0)
+  await capture(page,'lake-stated-observations')
+  await reveal(page).check()
+  await expect(page.locator('.mv-reading')).toContainText('3 км')
+  await capture(page,'lake-measured-graph')
+})
+
+test('the water comparison retains the given engine rate without printing the solved current', async ({page}) => {
+  await open(page,'river-current-from-return')
+  await button(page,'Скорости').click()
+  const cells = page.locator('.mp-water-row .mp-water-cell strong')
+  await expect(cells).toHaveText(['15 км/ч','c км/ч','—'])
+  await capture(page,'river-current-stated')
+  await reveal(page).check()
+  await expect(cells).toHaveText(['+15','+3','+18'])
+  await capture(page,'river-current-measured')
+  await reveal(page).uncheck()
+  await button(page,'Разобрать задачу').click()
+  await expect(reveal(page)).toBeChecked()
+  await expect(cells).toHaveText(['+15','+3','+18'])
+  await button(page,'Своё решение').click()
+  await expect(reveal(page)).not.toBeChecked()
+  await expect(cells).toHaveText(['15 км/ч','c км/ч','—'])
+})
+
+test('graph vertices remain givens while other segment slopes stay available on request', async ({page}) => {
+  await open(page,'road-graph-cyclist')
+  await button(page,'График').click()
+  const graph = page.getByRole('region',{name:'График',exact:true})
+  await expect(graph.locator('[data-graph-stage]')).toHaveCount(3)
+  await graph.locator('[data-graph-vertex]').nth(2).click()
+  const actor = page.getByTestId('scene-view').locator('[data-actor-id="rider"]')
+  await expect(actor).toContainText('5 км · Скорость по графику')
+  await expect(actor).not.toContainText('36')
+  await reveal(page).check()
+  await expect(actor).toContainText('36 км/ч')
+  await expect(graph.locator('[data-graph-stage]')).toHaveCount(3)
+})

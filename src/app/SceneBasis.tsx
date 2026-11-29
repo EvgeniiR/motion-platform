@@ -1,11 +1,12 @@
+import type { ReactNode } from 'react'
 import type { Lesson } from '../domain/model'
 import type { SceneResolution } from '../solver/sceneInference'
 
-export function SceneBasis({lesson, proof, trial, toggle, publicPreview = false}: {
-  lesson: Lesson; proof: SceneResolution; trial: boolean; toggle: () => void; publicPreview?: boolean
+export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicPreview = false}: {
+  readingChoice?: ReactNode; lesson: Lesson; proof: SceneResolution; trial: boolean; toggle: () => void; publicPreview?: boolean
 }) {
   const hidden = lesson.parameters.some(parameter => !parameter.given)
-  if (!hidden && proof.kind === 'absolute') return null
+  if (!hidden && proof.kind === 'absolute') return readingChoice ?? null
   let title: string
   let description: string
   if (trial) {
@@ -24,7 +25,7 @@ export function SceneBasis({lesson, proof, trial, toggle, publicPreview = false}
       unsupported: 'Расчёт сцены по условию пока недоступен' }[proof.kind]
     description = proof.reason
   }
-  return <div className="wb-disclosure"><div><strong>{title}</strong><p>{description}</p></div>
+  return <div className="wb-disclosure"><div><strong>{title}</strong>{readingChoice || <p>{description}</p>}</div>
     {!lesson.workComparison && <button type="button" className="wb-secondary" aria-pressed={trial} onClick={toggle}>
       {trial ? 'Скрыть подстановку' : 'Показать пробную сцену'}
     </button>}
