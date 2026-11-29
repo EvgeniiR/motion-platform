@@ -1,4 +1,5 @@
 import { appLocale, tr } from '../i18n/messages'
+import { statementSubjectName } from './statementNames'
 import { eventActorName, eventStages } from './eventStage'
 import { comparisonFactText, comparisonSetupText } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
@@ -321,10 +322,16 @@ function resolveStageStart(lesson: Lesson, start: Trigger, previous?: Stage): Re
   if (!actor) return missing()
   if (start.kind === 'reaches') {
     const mark = lesson.scene.landmarks.find((entry) => entry.id === start.markId)
-    return mark ? resolved(tr('в момент, когда участник «{{0}}» достигнет отметки «{{1}}»', 'when {{0}} reaches landmark {{1}}', actor.name, mark.label)) : missing()
+    return mark ? resolved(tr('когда {{0}} достигнет отметки «{{1}}»', 'when {{0}} reaches landmark {{1}}', statementSubjectName(lesson, actor), mark.label)) : missing()
   }
   const distance = resolveStatementQuantity(lesson, start.distance, units.quantity)
-  return distance.status === 'missing' ? distance : { ...distance, text: tr('в момент, когда участник «{{0}}» пройдёт суммарно {{1}}', 'when {{0}} has travelled a total of {{1}}', actor.name, distance.text) }
+  if (distance.status === 'missing') return distance
+  const text = lesson.scene.environment === 'tank'
+    ? tr('когда через «{{0}}» пройдёт {{1}} воды', 'when a total of {{1}} of water has flowed through {{0}}', actor.name, distance.text)
+    : lesson.scene.environment === 'work'
+      ? tr('когда суммарный объём работы участника «{{0}}» достигнет {{1}}', 'when the total work done by {{0}} reaches {{1}}', actor.name, distance.text)
+      : tr('когда {{0}} пройдёт в общей сложности {{1}}', 'when {{0}} has travelled a total of {{1}}', statementSubjectName(lesson, actor), distance.text)
+  return { ...distance, text }
 }
 
 type GraphStage = Stage & {graph:GraphSegment; start:{kind:'time'; minutes:string}}
@@ -358,7 +365,7 @@ function graphRunText(lesson:Lesson, actor:Actor, first:number, untilStageId:str
   const axis = start.graph.quantity === 'position' ? tr('координаты x(t)', 'position x(t)') : tr('пути s(t)', 'distance travelled s(t)')
   const frame = ['river','lake'].includes(lesson.scene.environment) ? tr(' относительно берега', ' relative to the bank') : ''
   const who = appLocale() === 'ru' && actor.glyph === 'cyclist' && actor.name === 'Велосипедист'
-    ? 'велосипедиста' : eventActorName(actor)
+    ? 'велосипедиста' : eventActorName(actor, lesson)
   const text = tr('График {{0}} {{1}}{{2}} проходит через точки {{3}} и {{4}}. Соседние точки соединены отрезками.',
     'The graph of {{0}} for {{1}}{{2}} passes through {{3}} and {{4}}. Consecutive points are joined by straight lines.',
     axis, who, frame, points.slice(0,-1).join(', '), points.at(-1)!)
@@ -405,7 +412,7 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       const actor = lesson.scene.actors.find(actor => actor.id === fact.actorId)
       const amount = resolveStatementQuantity(lesson, fact.distance, lesson.scene.unit)
       if (!to || !actor || amount.status === 'missing') return missing()
-      return {...amount, text: tr('К моменту {{0}} путь {{1}} составил {{2}}.', 'By {{0}}, {{1}} has travelled {{2}}.', to, eventActorName(actor), amount.text)}
+      return {...amount, text: tr('К моменту {{0}} путь {{1}} составил {{2}}.', 'By {{0}}, {{1}} has travelled {{2}}.', to, eventActorName(actor, lesson), amount.text)}
     }
     case 'workComparisonSetup':
       return lesson.workComparison ? resolved(comparisonSetupText(lesson)) : missing()
@@ -421,19 +428,21 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       if (dependencies.some((entry) => !entry)) return missing()
       const formula = (value: Scalar) => expression(normalizeScalar(value, lesson.parameters, relation.unit), parameter)
       const unit = displayUnit(relation.unit)
-      const units = unit ? tr(' (единицы «{{0}}»)', ' (in {{0}})', unit) : ''
-      const text = (relation.label ? relation.label + '. ' : '') + tr('Дано равенство {{0}} = {{1}}{{2}}.',
-        'The given equality is {{0}} = {{1}}{{2}}.', formula(relation.left), formula(relation.right), units)
+      const units = unit && unit !== '1' ? tr(' (в {{0}})', ' (in {{0}})', unit) : ''
+      const caption = relation.label ? relation.label + (/[.!?…]$/u.test(relation.label) ? ' ' : '. ') : ''
+      const text = caption + tr('По условию {{0}} = {{1}}{{2}}.',
+        'We are given {{0}} = {{1}}{{2}}.', formula(relation.left), formula(relation.right), units)
       return { text, status: dependencies.every((entry) => entry?.given) ? 'resolved' : 'unknown' }
     }
     case 'parameter': {
       const param = lesson.parameters.find((entry) => entry.id === ref.paramId)
       if (!param) return missing()
       if (ref.field === 'value') return resolveStatementQuantity(lesson, { param: ref.paramId }, param.unit, ref.absolute)
-      if (ref.field === 'integer') return resolved(param.domain?.integer
-        ? tr('{{0}} принимает целые значения{{1}}.', '{{0}} takes integer values{{1}}.', param.label,
-          param.unit && param.unit !== '1' ? tr(' в {{0}}', ' in {{0}}', displayUnit(param.unit)) : '')
-        : '')
+      if (ref.field === 'integer') {
+        if (!param.domain?.integer) return resolved('')
+        const unit = param.unit && param.unit !== '1' ? tr(' (в {{0}})', ' (in {{0}})', displayUnit(param.unit)) : ''
+        return resolved(tr('{{0}}{{1}} — целое число.', '{{0}}{{1}} is an integer.', symbol(param.label), unit))
+      }
       return resolved(ref.field === 'unit' ? displayUnit(param.unit) : param.label)
     }
     case 'actor': {

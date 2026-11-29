@@ -86,8 +86,8 @@ it('allows paired journeys within a named trial and compares elapsed times acros
   const question = {kind:'catch',firstId:boat.id,secondId:raft.id,afterStageId:'release',answerQuantity:'position'} as const
   lesson.eventFacts = [{id:'offset',kind:'elapsed',fromStageId:'release',toStageId:'again-start',minutes:'2'}]
   const condition = generateStatement({...lesson,question})
-  expect(condition).toContain('Время в каждом опыте отсчитывают от его собственного начала')
-  expect(condition).toContain('Состав опыта «Первый заезд» — «Катер», «Плот»')
+  expect(condition).toContain('В каждом опыте время отсчитывают заново')
+  expect(condition).toContain('В опыте «Первый заезд» участвуют «Катер», «Плот»')
   expect(solve({...lesson,question}).answer).toBe('4 м')
   expect(solve({...lesson,question:{...question,secondId:'again'}}).status).toBe('inconsistent')
   expect(solve({...lesson,question:{...question,afterStageId:'again-start'}}).status).toBe('inconsistent')

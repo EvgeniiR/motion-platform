@@ -23,7 +23,7 @@ describe('whole-number premises in the original unit', () => {
   it('states, preserves and versions the choice through a lesson and a public copy', () => {
     const lesson = sample({integer:true})
     const doc = {version:9 as const,lesson,notes:[]}
-    expect(generateStatement(lesson)).toContain('целые значения')
+    expect(generateStatement(lesson)).toContain('n — целое число.')
     expect(requiredLessonDocumentVersion(doc)).toBe(9)
     expect(decodeLessonDocument(doc).lesson).toEqual(lesson)
     expect(() => decodeLessonDocument({...doc,version:8})).toThrow()
@@ -33,7 +33,7 @@ describe('whole-number premises in the original unit', () => {
     expect(() => decodeTaskSnapshot({...snapshot,version:6})).toThrow()
     const statement = {version:1 as const,nodes:[{id:'integer',kind:'reference' as const,
       reference:{kind:'parameter' as const,paramId:'n',field:'integer' as const}}]}
-    expect(resolveStatement({lesson,statement}).text).toContain('целые')
+    expect(resolveStatement({lesson,statement}).text).toBe('n — целое число.')
     delete lesson.parameters[0].domain
     expect(resolveStatement({lesson,statement}).text).toBe('')
     expect(requiredLessonDocumentVersion({...doc,statement})).toBe(9)

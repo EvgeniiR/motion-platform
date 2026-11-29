@@ -1,9 +1,9 @@
-import { actorProseName } from './actorProseName'
+import { statementSubjectName } from './statementNames'
 import type { Actor, Lesson } from '../domain/model'
 import { appLocale, tr } from '../i18n/messages'
 
-export function eventActorName(actor: Actor): string {
-  if (appLocale() === 'en') return actorProseName(actor)
+export function eventActorName(actor: Actor, lesson: Lesson): string {
+  if (appLocale() === 'en') return statementSubjectName(lesson, actor)
   if (actor.glyph === 'boat' && actor.name === 'Катер') return 'катера'
   if (actor.glyph === 'boat' && actor.name === 'Лодка') return 'лодки'
   if (actor.glyph === 'raft' && actor.name === 'Плот') return 'плота'
@@ -18,7 +18,7 @@ export function eventStages(lesson: Lesson) {
     const number = index + 1
     const mark = start.kind === 'reaches' && start.actorId === actor.id
       ? lesson.scene.landmarks.find(mark => mark.id === start.markId) : undefined
-    const actorName = eventActorName(actor)
+    const actorName = eventActorName(actor, lesson)
     const visits = mark && actor.stages.filter(({start}) =>
       start.kind === 'reaches' && start.actorId === actor.id && start.markId === mark.id)
     const qualifier = visits && visits.length > 1 ? tr(' (этап {{0}})', ' (stage {{0}})', number) : ''

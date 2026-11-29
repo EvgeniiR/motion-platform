@@ -66,7 +66,7 @@ describe('a repeating two-stage route until first contact', () => {
     const lesson = build(repeated)
     const result = solve(lesson)
     expect(result).toMatchObject({status:'solved',answer:'4',moment:{minutes:'65/3',markId:'signal'}})
-    expect(generateStatement(lesson)).toContain('повторяются до первого касания')
+    expect(generateStatement(lesson)).toContain('повторяются, пока участник впервые не достигнет отметки')
     const display = resolveScene(lesson)
     if (display.kind !== 'absolute') throw new Error(display.kind)
     const {simulation} = display

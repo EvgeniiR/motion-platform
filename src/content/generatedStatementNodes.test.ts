@@ -3,6 +3,8 @@ import { withAppLocale } from '../i18n/locale'
 import type { Lesson } from '../domain/model'
 import { createTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
 import { solve } from '../solver/solve'
+import { builtinDocument } from './taskbookMetadata'
+import { documentForIndependentCopy } from './builtinLocale'
 import { catalog, generateStatement } from './catalog'
 import { generatedStatementNodes } from './generatedStatementNodes'
 import { generateStatementQuestion } from './statement'
@@ -138,13 +140,13 @@ describe('editing an automatic statement', () => {
     const task = lesson('inverse-shared-order')
     task.question = { kind: 'stockTarget', target: { param: 'whole-order' } }
     const statement = linked(task)
-    const question = 'Сколько времени от начала потребуется, чтобы выполнить весь заказ?'
+    const question = 'Сколько времени потребуется на весь заказ?'
     expect(generateStatementQuestion(task)).toBe(question)
     expect(resolveStatement({ lesson: task, statement }).text.endsWith(question)).toBe(true)
 
     task.question.target = '1/2'
     expect(resolveStatement({ lesson: task, statement }).text).toBe(generateStatement(task))
-    expect(generateStatementQuestion(task)).toContain('выполнить 1/2 работы?')
+    expect(generateStatementQuestion(task)).toContain('объём выполненной работы достигнет 1/2 работы?')
   })
 
   it('tracks actor and landmark names as well as both authored stage rates', () => {
@@ -157,7 +159,7 @@ describe('editing an automatic statement', () => {
     task.parameters.find(entry => entry.id === 'second-speed')!.value = '21'
     const result = resolveStatement({ lesson: task, statement })
     expect(result.text).toContain('Саша выезжает от отметки «А» со скоростью 13 км/ч.')
-    expect(result.text).toContain('со скоростью 21 км/ч, когда первый велосипедист достигнет отметки «Старый дуб».')
+    expect(result.text).toContain('со скоростью 21 км/ч, когда Саша достигнет отметки «Старый дуб».')
   })
 
   it('keeps the authored units when a quantity uses a different unit than the scene', () => {
@@ -233,7 +235,7 @@ describe('editing an automatic statement', () => {
     expect(statement.nodes).toContainEqual(expect.objectContaining({
       kind: 'reference', reference: { kind: 'relation', relationId: 'shared-duration' },
     }))
-    const equation = () => resolveStatement({ lesson: task, statement }).text.split('\n\n').find(paragraph => paragraph.startsWith('Дано равенство'))
+    const equation = () => resolveStatement({ lesson: task, statement }).text.split('\n\n').find(paragraph => paragraph.startsWith('По условию'))
     expect(equation()).toContain('t + 5')
     expect(JSON.stringify(statement)).not.toContain('t + 5')
     const delay = task.parameters.find(entry => entry.id === 'extra-time')!
@@ -291,11 +293,11 @@ describe('editing an automatic statement', () => {
     const statement = linked(task)
     const doc = openTaskCopy(createTaskSnapshot({version: 3, lesson: task, statement, notes: []}))
     expect(doc.statement?.nodes.at(-1)).toMatchObject({kind: 'reference', reference: {kind: 'question'}})
-    expect(resolveStatement(doc).text).toContain('через 1 ч от начала отсчёта')
+    expect(resolveStatement(doc).text).toContain('через 1 ч после начала отсчёта')
     const reading = doc.lesson.parameters.find(parameter => parameter.id === 'reading')!
     reading.unit = 'min'
     reading.value = '90'
-    expect(resolveStatement(doc).text).toContain('через 90 мин от начала отсчёта')
+    expect(resolveStatement(doc).text).toContain('через 90 мин после начала отсчёта')
     expect(solve(doc.lesson)).toMatchObject({status: 'solved', answer: '4 км'})
     doc.lesson.question = {kind: 'arrival', actorId: 'boat', markId: 'upper', afterMinutes: '10'}
     expect(resolveStatement(doc).text).toContain('достигнет отметки «Верхняя пристань»')
@@ -319,15 +321,15 @@ describe('river headings from disclosed speeds and bounds', () => {
     engine.label = 'Собственная скорость катера'
     Object.defineProperty(engine, 'value', { get() { throw Error('Private boat speed accessed') } })
     const text = generateStatement(task)
-    expect(text).toContain('по течению с неизвестной собственной скоростью')
-    expect(text).toContain('курсом против течения с неизвестной собственной скоростью')
+    expect(text).toContain('по течению с неизвестной скоростью относительно воды')
+    expect(text).toContain('курс против течения с неизвестной скоростью относительно воды')
     expect(text).not.toContain('с собственной скоростью «Собственная скорость катера»')
     expect(resolveStatement({ lesson: task, statement: linked(task) }).text).toBe(text)
 
     delete engine.domain
     const unbounded = generateStatement(task)
     expect(unbounded).toContain('с неизвестной скоростью относительно воды')
-    expect(unbounded).not.toContain('курсом против течения')
+    expect(unbounded).not.toContain('курс против течения')
   })
 
   it('uses a positive unknown boat speed for both headings and retains the exact stage bindings', () => {
@@ -335,14 +337,14 @@ describe('river headings from disclosed speeds and bounds', () => {
     const engine = task.parameters.find(p => p.id === 'engine')!
     Object.defineProperty(engine, 'value', {get() {throw Error('Private speed accessed')}, configurable:true})
     const text = generateStatement(task)
-    expect(text).toContain('по течению с собственной скоростью v км/ч')
-    expect(text).toContain('курсом против течения с собственной скоростью v км/ч')
+    expect(text).toContain('по течению со скоростью v км/ч относительно воды')
+    expect(text).toContain('курс против течения со скоростью v км/ч относительно воды')
     const statement = linked(task)
     expect(resolveStatement({lesson:task,statement}).text).toBe(text)
     expect(statement.nodes).toContainEqual(expect.objectContaining({kind:'reference',
       reference:{kind:'stage',actorId:'boat',stageId:'turn',field:'rate',absolute:true}}))
     engine.label = 'u'
-    expect(resolveStatement({lesson:task,statement}).text).toContain('курсом против течения с собственной скоростью u км/ч')
+    expect(resolveStatement({lesson:task,statement}).text).toContain('курс против течения со скоростью u км/ч относительно воды')
     expect(resolveStatement({lesson:task,statementOverride:'Условие учителя: 0 − v'}).text).toBe('Условие учителя: 0 − v')
   })
 
@@ -356,23 +358,23 @@ describe('river headings from disclosed speeds and bounds', () => {
     task.scene.landmarks[1].at = '-24'
     const reflected = generateStatement(task)
     expect(reflected).toContain('течения в сторону уменьшения координаты')
-    expect(reflected).toContain('по течению с собственной скоростью v км/ч')
-    expect(reflected).toContain('курсом против течения с собственной скоростью v км/ч')
+    expect(reflected).toContain('по течению со скоростью v км/ч относительно воды')
+    expect(reflected).toContain('курс против течения со скоростью v км/ч относительно воды')
     const engine = task.parameters.find(p => p.id === 'engine')!
     delete engine.domain
     const text = generateStatement(task)
     expect(text).toContain('с направленной скоростью относительно воды −v км/ч')
     expect(text).not.toContain('0 − v')
-    expect(text).not.toContain('курсом против течения')
+    expect(text).not.toContain('курс против течения')
     expect(resolveStatement({lesson:task,statement:linked(task)}).text).toBe(text)
   })
 
   it('names the destination of each heading when the current may be zero', () => {
     const task = lesson('river-current-from-return')
     const text = generateStatement(task)
-    expect(text).toContain('берёт курс от отметки «Набережная» к отметке «Мельница» с собственной скоростью 15 км/ч')
-    expect(text).toContain('берёт курс к отметке «Набережная» с собственной скоростью 15 км/ч')
-    expect(text).not.toContain('курсом против течения')
+    expect(text).toContain('берёт курс от отметки «Набережная» к отметке «Мельница» со скоростью 15 км/ч относительно воды')
+    expect(text).toContain('берёт курс к отметке «Набережная» со скоростью 15 км/ч относительно воды')
+    expect(text).not.toContain('курс против течения')
     expect(resolveStatement({lesson:task,statement:linked(task)}).text).toBe(text)
     task.scene.current = {op:'sub',left:'0',right:{param:'current'}}
     task.scene.landmarks[1].at = '-36'
@@ -381,7 +383,7 @@ describe('river headings from disclosed speeds and bounds', () => {
     task.scene.actors[0].stages[2].rate = rate
     const reflected = generateStatement(task)
     expect(reflected).toContain('Проекция скорости течения на ось — −c км/ч')
-    expect(reflected).toContain('берёт курс к отметке «Набережная» с собственной скоростью 15 км/ч')
+    expect(reflected).toContain('берёт курс к отметке «Набережная» со скоростью 15 км/ч относительно воды')
     expect(reflected).not.toContain('против течения')
   })
 })
@@ -420,4 +422,26 @@ it('reads the pursuit with live names and landmarks without changing its stored 
     expect(text).toContain('after rIVER {{0}} sets off does Cyclist 2 first catch up')
     expect(openTaskCopy(createTaskSnapshot(edited)).statement).toEqual(edited.statement)
   })
+})
+
+
+it.each(['ru','en'] as const)('retains the visible catalog wording when published and reopened in %s', locale => {
+  withAppLocale(locale, () => {
+    for (const task of catalog) {
+      const doc = builtinDocument(task)
+      const visible = resolveStatement(doc).text
+      const publicIllustrations = Object.fromEntries(task.parameters.filter(p => !p.given).map(p => [p.id, p.value]))
+      const snapshot = createTaskSnapshot(documentForIndependentCopy(doc), {publicIllustrations})
+      expect(resolveStatement(openTaskCopy(snapshot)).text, task.id).toBe(visible)
+    }
+  })
+})
+
+it('describes the volume flowing through a pipe and follows a renamed pipe', () => {
+  const task = lesson('practice-flow-matching-cisterns')
+  const ref = linked(task)
+  const pipe = task.scene.actors[0]
+  pipe.name = 'A → B {{0}}'
+  expect(resolveStatement({lesson:task, statement:ref}).text).toContain('когда через «A → B {{0}}» пройдёт 144 л воды')
+  expect(withAppLocale('en', () => generateStatement(task))).toContain('when a total of 144 L of water has flowed through A → B {{0}}')
 })
