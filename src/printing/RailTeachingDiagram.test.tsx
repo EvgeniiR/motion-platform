@@ -46,6 +46,26 @@ describe('rail worksheet teaching diagrams', () => {
     expect(bridge).toContain('data-contact="rear-clearance" data-at="233"')
   })
 
+  it('mirrors a verified reverse bridge passage and keeps its span unsigned', () => withAppLocale('en', () => {
+    const lesson = displayLesson(structuredClone(rail.find(item => item.id === 'train-bridge')!))
+    lesson.parameters.find(parameter => parameter.id === 'train-speed')!.value = '-36'
+    lesson.parameters.find(parameter => parameter.id === 'bridge-end')!.value = '-540'
+    const premises = readPrintPremises(lesson,resolveStatement({lesson}).text)!
+    const bridge = renderToStaticMarkup(<RailTeachingDiagram lesson={lesson} language="en" premises={premises}/>)
+    expect(bridge.match(/scale\(-1 1\)/gu)).toHaveLength(2)
+    expect(bridge).toContain('Bridge length</dt><dd>540 m')
+    expect(bridge).toContain('data-contact="front-entry" data-at="233"')
+  }))
+
+  it('uses verified obstruction names when the scenery artwork has changed', () => {
+    const pole = render('exercise-train-pole','en',undefined,lesson => {
+      lesson.scene.landmarks[0].artwork = 'tunnel'
+    })
+    expect(pole).toContain('data-track-drawing="pole"')
+    expect(pole).toContain('Pole')
+    expect(pole).not.toContain('Tunnel')
+  })
+
   it('switches coincident ends using the motion directions and shows only given lengths', () => {
     const oncoming = render('exercise-train-crossing','en')
     expect(oncoming).toContain('Fronts align')
@@ -55,8 +75,8 @@ describe('rail worksheet teaching diagrams', () => {
     expect(oncoming).toMatch(/data-left="109" data-right="180" data-heading="1"/u)
     expect(oncoming).toMatch(/data-left="180" data-right="251" data-heading="-1"/u)
     const overtaking = render('exercise-train-overtake','en')
-    expect(overtaking).toContain('Faster train reaches the rear')
-    expect(overtaking).toContain('Faster train’s rear clears the front')
+    expect(overtaking).toContain('Faster train’s front at the slower train’s rear')
+    expect(overtaking).toContain('Faster train’s rear at the slower train’s front')
     expect(overtaking).not.toContain('data-heading="-1"')
   })
 
@@ -64,6 +84,8 @@ describe('rail worksheet teaching diagrams', () => {
     const midpoint = render('practice-route-rail-midpoint','ru',{'parameter:distance':'120'})
     expect(midpoint).toContain('120 км')
     expect(midpoint).toContain('Место встречи')
+    expect(midpoint).toContain('Еловой · отправился позже')
+    expect(midpoint).toContain('Еловой · быстрее')
     expect(midpoint).not.toContain('60 км/ч')
     const timed = render('exercise-train-times','en',{'parameter:gap':'3'})
     expect(timed).toContain('Travel time')
