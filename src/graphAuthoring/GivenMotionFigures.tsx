@@ -55,7 +55,13 @@ function GivenMotionFigure({lesson,actor,quantity,cursor,paper}:{
   </figure>
 }
 
-export function GivenMotionFigures({lesson,cursor,paper = false}:{lesson:Lesson;cursor?:Cursor;paper?:boolean}) {
-  return <>{lesson.scene.actors.flatMap(actor => [...new Set(actor.stages.flatMap(s => s.graph ? [s.graph.quantity] : []))]
-    .map(quantity => <GivenMotionFigure key={JSON.stringify([actor.id,quantity])} {...{actor,lesson,quantity,cursor,paper}}/>))}</>
+export function GivenMotionFigures({lesson,cursor,paper = false,withFirstFigure}:{
+  lesson:Lesson; cursor?:Cursor; paper?:boolean; withFirstFigure?:ReactNode
+}) {
+  const figures = lesson.scene.actors.flatMap(actor => [...new Set(actor.stages.flatMap(s => s.graph ? [s.graph.quantity] : []))]
+    .map(quantity => <GivenMotionFigure key={JSON.stringify([actor.id,quantity])} {...{actor,lesson,quantity,cursor,paper}}/>))
+  const [first, ...rest] = figures
+  return withFirstFigure && first ? <>
+    <div className="gm-figure-with-lead">{withFirstFigure}{first}</div>{rest}
+  </> : <>{withFirstFigure}{figures}</>
 }

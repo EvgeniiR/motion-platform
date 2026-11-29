@@ -33,10 +33,11 @@ export function PrintLessonButton({ subject, compact = false }: { subject: State
     </button>
     {sheet && createPortal(<article className="source-lesson-print">
       <h1>{sheet.lesson.title}</h1>
-      <div className="source-lesson-print__statement">
-        {sheet.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-      </div>
-      <GivenMotionFigures lesson={sheet.lesson} paper/>
+      {sheet.paragraphs.slice(0, -1).map((paragraph, index) =>
+        <p className="source-lesson-print__paragraph" key={index}>{paragraph}</p>)}
+      <GivenMotionFigures lesson={sheet.lesson} paper withFirstFigure={
+        <p className="source-lesson-print__paragraph">{sheet.paragraphs.at(-1)}</p>
+      }/>
     </article>, document.body)}
   </>
 }
