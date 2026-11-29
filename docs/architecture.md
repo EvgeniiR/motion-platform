@@ -431,6 +431,11 @@ The timed departure identifies whose journey duration is stated. A delay gives t
 journey duration by addition or subtraction. The requested speed stays unknown until
 its distance and travel time have been established. River arrows carry shore speeds and
 show how the current modifies a through-water speed.
+Each phase carries the computations for its arrows and distance brackets. A shared-origin
+pursuit marks the equal path once. For a meeting inside the initial interval, an inverse
+speed diagram can partition the whole distance into the two journeys. A stationary solo
+phase shows the stop, its duration and its location. The route reader keeps the same spatial
+reference across phases and presents any total path or unit conversion below them.
 The diagram uses the proved coordinates only for its geometry and labels its requested
 quantity according to the question. An unproved trajectory supplies no diagram.
 

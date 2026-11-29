@@ -106,36 +106,61 @@ function Direction({arrow, x, second}: {arrow: SchemePanel['arrows'][number]; x:
   </div>
 }
 
+function RoutePartition({panel,x}: {panel:SchemePanel; x:(at:string)=>number}) {
+  const [whole,...parts] = panel.spans
+  const ordered = parts.sort((a,b)=>Math.min(x(a.from),x(a.to))-Math.min(x(b.from),x(b.to)))
+  const widths = ordered.map(part => Math.abs(x(part.to)-x(part.from)))
+  return <div className="rs-partition" data-direct={widths.every(width=>width >= 24)}
+    style={{'--rs-parts':widths.map(width=>width+'fr').join(' ')} as CSSProperties}>
+    <strong>{diagramText(whole.label)}</strong>
+    <div className="rs-partition-bar" aria-hidden="true">{ordered.map(part =>
+      <i key={part.from} data-second={part.from === panel.arrows[1].from} style={{flexGrow:Math.abs(x(part.to)-x(part.from))}}/>)}</div>
+    <div className="rs-part-labels">{ordered.map(part => <div className="rs-part-key" data-second={part.from === panel.arrows[1].from} key={part.from}>
+      <i aria-hidden="true"/>{diagramText(part.label)}</div>)}</div>
+  </div>
+}
+
 function DiagramPanel({panel, x, secondActor, onSeekMoment}: {
   panel: SchemePanel; x: (at: string) => number; secondActor?: string; onSeekMoment?: (moment: ProofMoment) => void
 }) {
   const title = useId()
   const endpoints = [...panel.marks.map(mark => mark.at), ...panel.arrows.flatMap(arrow => [arrow.from,arrow.to]),
     ...panel.spans.flatMap(span => [span.from,span.to])].map(x)
-  return <figure className="rs-panel" aria-labelledby={title}>
-    <figcaption id={title}>{diagramText(panel.title)}</figcaption>
-    <div className="rs-drawing">
-      {panel.arrows.map((arrow,i) => <Direction key={i} arrow={arrow} x={x} second={arrow.actorId === secondActor}/>)}
-      <svg className="rs-baseline" aria-hidden="true" focusable="false">
-        <line x1={Math.min(...endpoints) + '%'} x2={Math.max(...endpoints) + '%'} y1="12" y2="12"/>
-        {Array.from(new Set(endpoints)).map(at => <line key={at} x1={at + '%'} x2={at + '%'} y1="7" y2="17"/>)}
-      </svg>
+  const replayLabel = tr('К началу этапа на сцене · {{0}} мин', 'Show scene at stage start · {{0}} min', exact(q(panel.moment.minutes)))
+  return <figure className={'rs-panel' + (panel.stop ? ' rs-stop' : '')} aria-labelledby={title}>
+    <figcaption><span id={title}>{diagramText(panel.title)}</span>
+      {onSeekMoment && <button type="button" className="rs-cue" aria-label={replayLabel} title={replayLabel} onClick={() => onSeekMoment(panel.moment)}>
+        <Icon name="landscape" size={18}/>{tr('На сцене','Scene')}
+      </button>}
+    </figcaption>
+    {panel.stop ? <div className="rs-stop-place">
+      <strong>{panel.stop}</strong>
+      <span>{panel.marks.map(mark=>mark.label).join(' · ') || panel.arrows[0].label}</span>
+    </div> : <div className="rs-drawing">
+      <div className="rs-tracks">
+        {[...new Set(endpoints)].map(at=><i key={at} aria-hidden="true" className="rs-projection" style={{left:at+'%'}}/>)}
+        {panel.arrows.map((arrow,i) => <Direction key={i} arrow={arrow} x={x} second={arrow.actorId === secondActor}/>)}
+        <svg className="rs-baseline" aria-hidden="true" focusable="false">
+          <line x1={Math.min(...endpoints) + '%'} x2={Math.max(...endpoints) + '%'} y1="12" y2="12"/>
+          {Array.from(new Set(endpoints)).map(at => <line key={at} x1={at + '%'} x2={at + '%'} y1="7" y2="17"/>)}
+        </svg>
+      </div>
       {panel.marks.length > 0 && <NamedMarks marks={panel.marks} x={x}/>}
-      {panel.spans.map((span,i) => {
+      {panel.partition ? <RoutePartition panel={panel} x={x}/> : panel.spans.map((span,i) => {
         const from = x(span.from) + '%', to = x(span.to) + '%'
         const middle = (x(span.from) + x(span.to)) / 2
-        return <div className="rs-span" key={i} style={captionAt(middle)}>
+        return <div className="rs-span" data-carried={span.carried || undefined} key={i} style={captionAt(middle)}>
           <svg aria-hidden="true" focusable="false">
+            {span.carried && <rect x={Math.min(x(span.from),x(span.to))+'%'} width={Math.abs(x(span.to)-x(span.from))+'%'} y="3" height="7" fill="currentColor" opacity=".23"/>}
             <line x1={from} x2={from} y1="2" y2="10"/><line x1={from} x2={to} y1="10" y2="10"/>
             <line x1={to} x2={to} y1="10" y2="2"/><line x1={middle+'%'} x2={middle+'%'} y1="10" y2="15"/>
           </svg>
           <strong className="rs-caption">{diagramText(span.label)}</strong>
         </div>
       })}
-    </div>
-    {onSeekMoment && panel.moment && <button type="button" className="rs-cue cp-replay" onClick={() => onSeekMoment(panel.moment)}>
-      <Icon name="compass" size={16}/><span>{tr('К началу этапа на сцене · {{0}} мин', 'Show scene at stage start · {{0}} min', exact(q(panel.moment.minutes)))}</span>
-    </button>}
+    </div>}
+    {panel.readings.length > 0 && <dl className="rs-readings">{panel.readings.map(({label,value},i)=>
+      <div key={i}><dt>{label}</dt><dd>{diagramText(value)}</dd></div>)}</dl>}
   </figure>
 }
 
@@ -143,12 +168,10 @@ export function RouteSchemeReader({scheme, onSeekMoment}: {scheme: RouteScheme; 
   const layout = routeLayout(scheme.panels)
   const actorIds = [...new Set(scheme.panels.flatMap(panel => panel.arrows.map(arrow => arrow.actorId)))]
   return <section className="rs-reader" aria-label={tr('Решение по схеме', 'Diagram solution')}>
-    <header><h3>{scheme.title}</h3><p className="rs-question">{diagramText(scheme.question)}</p></header>
+    <header><h3 className="rs-question">{diagramText(scheme.question || scheme.title)}</h3></header>
     {layout.schematic && <p className="rs-scale">{tr('Длины показаны не в масштабе.', 'Lengths are not drawn to scale.')}</p>}
     <div className="rs-panels">{scheme.panels.map((panel,i) => <DiagramPanel key={i} panel={panel}
       x={layout.x} secondActor={actorIds[1]} onSeekMoment={onSeekMoment}/>)}</div>
-    <ol className="rs-steps" aria-label={tr('Рассуждение по схеме', 'Reasoning from the diagram')}>
-      {scheme.steps.map((step,i) => <li key={i}><h4>{step.title}</h4><p>{diagramText(step.body)}</p></li>)}
-    </ol>
+    {scheme.conclusion && <p className="rs-conclusion"><span>{scheme.conclusion.label}</span><strong>{diagramText(scheme.conclusion.value)}</strong></p>}
   </section>
 }

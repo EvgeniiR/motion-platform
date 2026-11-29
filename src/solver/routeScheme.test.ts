@@ -8,7 +8,11 @@ import { solve } from './solve'
 
 const fixture = (id:string) => structuredClone(catalog.find(item => item.id===id)!)
 function scheme(lesson: Lesson) { return routeScheme(lesson,solve(lesson)) }
-const arithmetic = (lesson:Lesson) => scheme(lesson)?.steps.map(step=>step.body).join(' ')
+function arithmetic(lesson:Lesson) {
+  const result = scheme(lesson)!
+  return result.panels.flatMap(panel => [...panel.spans.map(span=>span.label),...panel.readings.map(row=>row.value)])
+    .concat(result.conclusion?.value ?? '').join(' ')
+}
 
 describe('school route constructions from independent givens', () => {
   it.each([false,true])('keeps a river head start and shore velocities on the route (reverse axis %s)', reverse => {
@@ -22,23 +26,23 @@ describe('school route constructions from independent givens', () => {
       const result = scheme(source)!
       const [head,meet] = result.panels
       expect(result.answer).toContain('75 мин')
-      expect(head.spans.map(v=>v.label)).toEqual(['На старте между ними 12 км','Плот · путь 1 км','Через 20 мин между ними 11 км'])
-      expect(meet.spans[0].label).toBe(head.spans[2].label)
+      expect(head.spans.map(v=>v.label)).toEqual(['На старте между ними 12 км','Плот · путь 3 × 1/3 = 1 км','Через 20 мин между ними 12 − 1 = 11 км'])
+      expect(meet.spans[0]).toEqual({...head.spans[2],label:'Через 20 мин между ними 11 км'})
       const raft = meet.arrows.find(a=>a.actorId==='raft')!, boat = meet.arrows.find(a=>a.actorId==='boat')!
       expect(raft.to).toBe(boat.to)
       expect(raft.from).toBe(reverse?'11':'1')
       expect(boat.from).toBe(reverse?'0':'12')
       expect(boat.label).toContain('9 км/ч')
-      expect(meet.title).toContain('? мин')
+      expect(meet.title).toContain('С 20 мин до встречи')
       expect(boat.label).toContain('12 − 3 = 9')
-      expect(result.steps.map(s=>s.body).join(' ')).toMatch(/9 \+ 3 = 12.*11 ÷ 12.*20 \+ 55 = 75/)
+      expect(meet.readings.map(row=>row.value).join(' ')).toMatch(/9 \+ 3 = 12.*11 ÷ 12.*20 \+ 55 = 75/)
     }
     lesson.parameters.find(p=>p.id==='boat-start')!.value='30'
     expect(scheme(lesson)!.panels[1].moment.minutes).toBe('30')
     expect(arithmetic(lesson)).toContain('12 − 1,5 = 10,5')
     withAppLocale('en',()=>{
       const [a,b] = scheme(displayLesson(lesson))!.panels
-      expect(a.spans[1].label).toMatch(/travelled 1\.5 km/)
+      expect(a.spans[1].label).toMatch(/travelled .* = 1\.5 km/)
       expect(b.spans[0].label).toBe('At 30 min, 10.5 km apart')
     })
   })
@@ -51,8 +55,8 @@ describe('school route constructions from independent givens', () => {
     expect(result.panels[1].marks).toContainEqual({at:'18',label:expect.stringContaining('x = ?')})
     expect(arithmetic(lesson)).toMatch(/6 ÷ 12.*18 − 12 = 6.*30 \+ 60 = 90.*6 \+ 12 = 18/)
     const road = scheme(fixture('road-meeting-stop'))!
-    expect(road.panels[1].spans).toContainEqual({from:'10',to:'7',label:'Илья · путь 3 км'})
-    expect(road.panels[1].spans).toContainEqual({from:'4',to:'7',label:expect.stringContaining('3 км')})
+    expect(road.panels[1].spans).toContainEqual({from:'10',to:'7',label:'Илья · путь 18 × 1/6 = 3 км'})
+    expect(road.panels[1].spans).toContainEqual(expect.objectContaining({from:'4',to:'7',label:expect.stringContaining('3 км'),carried:true}))
     expect(road.panels.at(-1)?.arrows[0].label).toContain('стоит')
   })
 
@@ -116,7 +120,7 @@ describe('school route constructions from independent givens', () => {
     expect(arithmetic(river)).toContain('9 + 5 = 14 км')
     withAppLocale('en',()=>{
       const lake = displayLesson(fixture('lake-return-stop'))
-      expect(scheme(lake)?.steps.at(-1)?.body).toContain('8 − 4.5 = 3.5 km')
+      expect(scheme(lake)?.panels.at(-1)?.readings.at(-1)?.value).toContain('8 − 4.5 = 3.5 km')
     })
   })
 
