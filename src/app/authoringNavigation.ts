@@ -1,7 +1,7 @@
 import { isCyclic, parameterIds, type Lesson, type Parameter, type Scalar } from '../domain/model'
 import { workerForOrderRate } from '../domain/workRate'
 import type { StatementReference } from '../content/statementBindings'
-import { DomainError } from '../domain/errors'
+import { describeDomainError, DomainError } from '../domain/errors'
 
 export const sections = ['Сцена', 'Участники', 'Отметки', 'Величины', 'Равенства', 'Вопрос'] as const
 export type Section = typeof sections[number]
@@ -141,6 +141,10 @@ export function quantityCardLabel(lesson: Lesson, parameter: Parameter): string 
     entry.direct && (entry.section === 'Сцена' || entry.section === 'Участники' || entry.section === 'Отметки'))
   const meaning = use?.label ?? (parameter.role === 'duration' ? 'длительность' : undefined)
   return meaning ? label + ' — ' + meaning : label
+}
+
+export function fieldErrorSummary(error: DomainError) {
+  return describeDomainError(error).slice(0, -error.detail.length - 2)
 }
 
 export function errorDestination(error: unknown, draft: Lesson): Destination | undefined {

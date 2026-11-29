@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { isLinearRoute } from '../domain/model'
 import type { Actor, Environment, Landmark, Lesson, Scalar } from '../domain/model'
 import type { StatementSource } from '../content/statementBindings'
@@ -7,7 +7,7 @@ import { storageErrorMessage } from '../library/storageMessages'
 import { compileScene } from '../domain/simulation'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { describeDomainError, DomainError, validateLesson } from '../domain/validation'
-import { Choice, formulaText, QuantityContext, ScalarField, TextField } from './Fields'
+import { Choice, FieldIssueContext, formulaText, QuantityContext, ScalarField, TextField } from './Fields'
 import { ActorPlan, createActor, participantHeading } from './ActorPlan'
 import { EnvironmentPicker } from './EnvironmentPicker'
 import { newWorkComparison, WorkComparisonEditor } from './WorkComparisonEditor'
@@ -22,7 +22,7 @@ import { QuestionFields } from './QuestionFields'
 import { Dialog, Icon } from './ui'
 import { ParameterDomainFields, RelationFields } from './RelationFields'
 
-import { errorDestination, extentName, initialStockName, parameterUses, sections, type Destination, type Section } from './authoringNavigation'
+import { errorDestination, extentName, fieldErrorSummary, initialStockName, parameterUses, sections, type Destination, type Section } from './authoringNavigation'
 import './authoring.css'
 
 const headings: Record<Section, string> = {
@@ -50,6 +50,8 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
   const [actorId, setActorId] = useState(initialDestination?.actor ?? initialActor ?? draft.scene.actors[0]?.id)
   const [unitNotice, setUnitNotice] = useState('')
   const [error, setError] = useState('')
+  const [errorPath, setErrorPath] = useState<string>()
+  const errorId = useId()
   const [parameterId, setParameterId] = useState(initialDestination?.parameter ?? initialParameter ?? draft.parameters[0]?.id)
   const [target, setTarget] = useState<Destination | undefined>(initialDestination ?? (initialParameter
     ? {section:'Величины', parameter:initialParameter, path:initialParameter + '.value'} : undefined))
@@ -98,6 +100,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
     try { setDraft(projectGraphMotion(next)) }
     catch { setDraft(next) } // Incomplete draft fields stay editable until Apply.
     setError('')
+    setErrorPath(undefined)
   }
   function editActor(edit: (a: Actor) => void) {
     update(next => edit(next.scene.actors.find(a => a.id === actor.id)!))
@@ -130,6 +133,13 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
       if (value !== 'work' && value !== 'tank') delete n.scene.initialStock
     })
   }
+  function locateError(error: unknown) {
+    const destination = draft.workComparison ? undefined : errorDestination(error, draft)
+    if (destination) navigate(destination)
+    setErrorPath(destination?.path)
+    setError(destination && error instanceof DomainError ? fieldErrorSummary(error) : describeDomainError(error))
+  }
+
   function submit() {
     if (choosing) {
       body.current?.querySelector<HTMLButtonElement>('.aw-subjects button')?.focus()
@@ -142,10 +152,12 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
       compileScene(next)
       onApply(next)
     } catch (err) {
-      if (err instanceof LessonStorageError) { setError(storageErrorMessage(err)); return }
-      const destination = errorDestination(err, draft)
-      if (destination) navigate(destination)
-      setError(describeDomainError(err))
+      if (err instanceof LessonStorageError) {
+        setErrorPath(undefined)
+        setError(storageErrorMessage(err))
+        return
+      }
+      locateError(err)
     }
   }
   const planActors = <ActorPlan draft={draft} actor={actor} select={setActorId} edit={editActor} editGraph={choice => {
@@ -165,7 +177,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
   const pickingSubject = choosing && section === 'Сцена'
   const navSections = sections.filter(s => s !== 'Отметки' || !stock || scene.landmarks.length || section === s)
   const navLabel = (s: Section) => s === 'Сцена' ? 'План урока' : s === 'Равенства' && scene.environment === 'river' ? 'Равенства и события' : s
-  const preview = <PreparationPreview draft={draft} authored={authoredStatement}/>
+  const preview = <PreparationPreview draft={draft} authored={authoredStatement} locate={draft.workComparison ? undefined : locateError}/>
   function startComparison(environment: 'tank'|'work') {
     const [unit,period,extent] = defaults[environment]
     beforeComparison.current = draft
@@ -191,6 +203,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
         navigate(to)
       }, uses:id => parameterUses(draft, id),
     }}>
+    <FieldIssueContext.Provider value={errorPath && error ? {path:errorPath,id:errorId,message:error} : undefined}>
     <form className={'aw-workbench' + (pickingSubject ? ' aw-picking' : '') + (focusedQuantity ? ' aw-focus-quantity' : '')}
       ref={form} noValidate onSubmit={e => { e.preventDefault(); submit() }}>
       {!focusedQuantity && !pickingSubject && <nav className="aw-nav" aria-label="Разделы настройки">
@@ -316,12 +329,12 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
         {freshPlan && <section className="aw-side-question"><h3>Вопрос задачи</h3>{questionFields}</section>}
         {preview}
       </aside>}
-      <div className="aw-footer">{(error || unitNotice) && <div role="alert" className="wb-error">{error || unitNotice}</div>}
+      <div className="aw-footer">{(error || unitNotice) && <div role="alert" className={error && errorPath ? 'wb-error aw-submit-error' : 'wb-error'}>{error || unitNotice}</div>}
       <div className="wb-dialog-actions">
         {!pickingSubject && <button type="button" className="wb-text aw-preview-toggle" aria-expanded={previewOpen}
           onClick={() => setPreviewOpen(!previewOpen)}>{previewOpen ? 'К полям' : 'Условие'}</button>}
         <button type="button" className="wb-secondary" onClick={onClose}>Отмена</button>{!pickingSubject && <button className="wb-primary" type="submit">Применить</button>}</div></div>
-    </form></QuantityContext.Provider>
+    </form></FieldIssueContext.Provider></QuantityContext.Provider>
     {graphEdit && <GraphStageEditor lesson={draft} initial={graphEdit} close={() => setGraphEdit(undefined)}
       openSource={source => {setGraphEdit(undefined); navigate(source)}} apply={next => {setDraft(next); setError(''); setGraphEdit(undefined)}}/>}
   </Dialog>
