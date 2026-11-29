@@ -30,7 +30,10 @@ describe('road proofs from the disclosed journey',() => {
     const solution = solve(lesson)
     expect(solution.answerKey).toBe('63')
     expect(solution.steps.map(s => s.body).join(' ')).toContain('x > 30 км/ч')
-    expect(solution.steps.at(-1)?.body).toContain('16')
+    expect(solution.steps.at(-1)?.body).toContain('16 км/ч меньше 30 км/ч')
+    expect(solution.steps[1].body).toContain('(x − 63)(x − 16) = 0')
+    lesson.parameters.find(p => p.id === 'lower')!.value = '15'
+    expect(solve(lesson).status).toBe('underdetermined')
     expect(solution.steps.at(-1)?.established).toEqual({parameterId:'firstSpeed',value:'63'})
   })
 

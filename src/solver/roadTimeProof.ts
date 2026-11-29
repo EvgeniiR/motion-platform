@@ -1,14 +1,32 @@
-import type { Scalar } from '../domain/model'
+import { containsParameterValue, type Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { normalizeScalar, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, reader, type Linear, type Problem, type Solution, type Step, unitName } from './facts'
-import { divisionText, introduce, signedValue, symbolFor } from './notation'
+import { divisionText, signedValue, symbolFor } from './notation'
 import { polynomialRoots } from './polynomial'
 
 type Operation = Extract<Scalar,{op:string}>
 export const operation = (v:Scalar, op:Operation['op']): v is Operation => typeof v === 'object' && 'op' in v && v.op === op
 const reference = (v:Scalar, id:string) => typeof v === 'object' && 'param' in v && v.param === id
+
+const factor = (value:string) => value.includes(' ') ? '('+value+')' : value
+
+function speedProduct(slower:string,faster:string,distance:Rational,gain:Rational,delay:Rational) {
+  return tr('Умножаем уравнение на обе скорости. Слева остаётся длина пути, умноженная на разность скоростей. Получаем {{0}}·{{1}} = ({{2}} × {{3}}) ÷ {{4}} = {{5}}. ',
+    'Multiply the equation by both speeds. The difference of the two distance terms becomes route length times speed difference. This gives {{0}}·{{1}} = ({{2}} × {{3}}) ÷ {{4}} = {{5}}. ',factor(slower),factor(faster),format(distance),format(gain),format(delay),format(distance.mul(gain).div(delay)))
+}
+
+/** For small integral roots Vieta's factorization is shorter than a discriminant calculation. */
+function easyFactors(symbol:string, roots:Rational[]) {
+  if (roots.length !== 2 || roots.some(r => r.denominator !== 1n || r.abs().cmp(100) > 0)) return
+  const [a,b] = roots, sum = a.add(b), product = a.mul(b)
+  const term = (r:Rational,variable = '') => r.cmp(0) === 0 ? '' : (r.cmp(0) < 0 ? ' − ' : ' + ')+(r.abs().cmp(1) === 0 && variable ? '' : format(r.abs()))+variable
+  const bracket = (r:Rational) => '('+symbol+term(r.mul(-1))+')'
+  const polynomial = symbol+'²'+term(sum.mul(-1),symbol)+term(product)
+  return tr('Раскрываем скобки и переносим слагаемые влево: {{0}} = 0. Числа {{1}} и {{2}} дают в сумме {{3}}, а в произведении {{4}}. Поэтому {{5}}{{6}} = 0, откуда {{7}} = {{1}} или {{7}} = {{2}}.',
+    'Expand and move the terms to the left: {{0}} = 0. The numbers {{1}} and {{2}} have sum {{3}} and product {{4}}. Hence {{5}}{{6}} = 0, giving {{7}} = {{1}} or {{7}} = {{2}}.',polynomial,format(a),format(b),format(sum),format(product),bracket(a),bracket(b),symbol)
+}
 
 /** Work in the unit of the requested speed and in the same time unit on both sides. */
 export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefined {
@@ -54,11 +72,11 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
       })
       if (!member) return
       const speed = signedValue(v,problem,target!.id), dText = f(d.constant)
-      return {d:d.constant, v, text:dText+' / '+(v.terms.size && v.constant.cmp(0) !== 0 ? '('+speed+')' : speed)}
+      return {d:d.constant, v, speed, text:dText+' / '+(v.terms.size && v.constant.cmp(0) !== 0 ? '('+speed+')' : speed)}
     }
     type Leg = NonNullable<ReturnType<typeof leg>>
     const legs:Leg[] = []
-    let equation:string | undefined, meaning:string | undefined
+    let equation:string | undefined, meaning:string | undefined, clearing:string | undefined
     for (const [a,b] of [[relation.left,relation.right],[relation.right,relation.left]]) {
       if (operation(a,'sub') && operation(a.left,'div') && operation(a.right,'div')) {
         const first = leg(a.left), second = leg(a.right), gap = read(b,time)
@@ -67,6 +85,12 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
         meaning = tr('Путь один и тот же, {{0}} {{1}}. Делим его на каждую скорость. Время более медленной поездки на {{2}} {{3}} больше.',
           'Each traveller covers {{0}} {{1}}. Divide this distance by each speed. The slower traveller takes {{2}} {{3}} longer.',f(first.d),lengthUnit,f(gap.constant),timeUnit)
         equation = first.text+' − '+second.text+' = '+f(gap.constant)
+        const gain = second.v.minus(first.v)
+        if (!gain.terms.size && gain.constant.cmp(0) > 0) {
+          meaning = tr('Скорости равны {{0}} и {{1}} {{2}}. На весь путь {{3}} {{4}} медленному участнику нужно {{5}} {{6}}, а быстрому — {{7}} {{6}}. Разность равна {{8}} {{6}}.',
+            'The speeds are {{0}} and {{1}} {{2}}. For the {{3}} {{4}} route, the slower traveller takes {{5}} {{6}} and the faster one {{7}} {{6}}. Their times differ by {{8}} {{6}}.',first.speed,second.speed,speedUnit,f(first.d),lengthUnit,first.text,timeUnit,second.text,f(gap.constant),timeUnit)
+          clearing = speedProduct(first.speed,second.speed,first.d,gain.constant,gap.constant)
+        }
       } else if (operation(a,'div') && operation(b,'add')) {
         const whole = leg(a)
         if (!whole) continue
@@ -105,6 +129,8 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
             if (includesStop) meaning = tr('Делим длину дороги {{0}} {{1}} на скорость в каждом направлении. Обе поездки заняли одинаковое время, поэтому выигрыш во времени движения равен длительности остановки во время более быстрой поездки: {{2}} {{3}}.',
               'Divide the {{0}} {{1}} route by each speed. The total journey times are equal, so the moving time saved on the faster trip equals the {{2}} {{3}} stop.',f(whole.d),lengthUnit,f(delay),timeUnit)
             equation = whole.text+' = '+first.text+' + '+f(delay)
+            const gain = first.v.minus(whole.v)
+            if (!gain.terms.size && gain.constant.cmp(0) > 0) clearing = speedProduct(whole.speed,first.speed,whole.d,gain.constant,delay)
           } else {
             const second = leg(other)
             if (!second || first.d.add(second.d).cmp(whole.d) !== 0) continue
@@ -113,6 +139,20 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
               tr('Один участник проходит все {{0}} {{1}} с постоянной скоростью. Для другого складываем время двух участков, {{2}} и {{3}} {{1}}. На каждом участке время равно пути, делённому на скорость. Участники прибыли одновременно.',
                 'One traveller covers all {{0}} {{1}} at constant speed. For the other, add the travel times for the {{2}} and {{3}} {{1}} legs. Each time equals distance divided by speed. Both journeys take the same time.',f(whole.d),lengthUnit,f(first.d),f(second.d))
             equation = whole.text+' = '+first.text+' + '+second.text
+            const fixed = !first.v.terms.size ? first : !second.v.terms.size ? second : undefined
+            if (fixed && whole.v.terms.size) {
+              const changing = fixed === first ? second : first
+              if (changing.v.terms.size) {
+                const tFixed = fixed.d.div(fixed.v.constant)
+                // Multiplied by both moving-speed denominators, then divided by the known time.
+                const u = factor(whole.speed), w = factor(changing.speed)
+                clearing = tr('Умножаем обе части на {{0}}·{{1}}. ', 'Multiply both sides by {{0}}·{{1}}. ',u,w)
+                  + (tFixed.cmp(1) === 0 ? '' : tr('Делим обе части на {{0}}. ', 'Divide both sides by {{0}}. ', f(tFixed)))
+                  + f(whole.d.div(tFixed))+'·'+w+' = '+u+'·'+w+' + '+f(changing.d.div(tFixed))+'·'+u+'. '
+              }
+            }
+            meaning += tr(' Скорость на всём пути у первого — {{0}} {{1}}, скорости на двух участках у второго — {{2}} и {{3}} {{1}}.',
+              ' The first traveller maintains {{0}} {{1}}. The two legs for the second traveller use {{2}} and {{3}} {{1}}.',whole.speed,speedUnit,first.speed,second.speed)
           }
           break
         }
@@ -125,7 +165,7 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
     const roots = polynomialRoots(problem,left,right)
     if (!roots || roots.id !== target.id) continue
     const positive = (r:Rational, v:Linear) => v.constant.add(r.mul(v.terms.get(target.id) ?? 0)).cmp(0) > 0
-    const valid = (r:Rational) => velocities.every(v => positive(r,v)) && (!lower || r.cmp(lower.min) > 0 || (r.cmp(lower.min) === 0 && !lower.strict))
+    const valid = (r:Rational) => containsParameterValue(target.domain,r) && velocities.every(v => positive(r,v)) && (!lower || r.cmp(lower.min) > 0 || (r.cmp(lower.min) === 0 && !lower.strict))
     const viable = roots.roots.filter(valid)
     if (viable.length !== 1 || viable[0].cmp(result.answerKey) !== 0) continue
     let range = lower
@@ -136,11 +176,30 @@ export function roadTimeProof(problem:Problem, result:Solution): Step[] | undefi
       if (!range || range.min.cmp(min) <= 0) range = {min,strict:true}
     }
     if (!range) continue
-    const restriction = range ? ' '+x+(range.strict ? ' > ' : ' ≥ ')+f(range.min)+' '+speedUnit+'.' : ''
+    const inequality = x+(range.strict ? ' > ' : ' ≥ ')+f(range.min)+' '+speedUnit
     const rejected = roots.roots.filter(r => !valid(r))
-    const last = rejected.length ? tr('Корень {{0}} не удовлетворяет ограничению на скорость. Остаётся {{1}} {{2}}.', 'The root {{0}} falls outside the speed range. The remaining speed is {{1}} {{2}}.',rejected.map(f).join(', '),f(viable[0]),speedUnit) : tr('Искомая скорость равна {{0}} {{1}}.', 'The required speed is {{0}} {{1}}.',f(viable[0]),speedUnit)
-    return [{title:tr('Сравниваем время в пути','Compare travel times'),body:introduce(target)+meaning+' '+equation+'.'},
-      {title:tr('Решаем уравнение','Solve the equation'),body:tr('Скорости на всех участках положительны. С учётом условия задачи получаем', 'Every leg has positive speed. The givens require')+restriction+' '+tr('Умножаем на общий знаменатель и приводим подобные слагаемые. ', 'Multiply by the common denominator and collect like terms. ')+roots.explanation},
-      {title:tr('Выбираем скорость','Select the speed'),body:last,established:{parameterId:target.id,value:viable[0].toString()}}]
+    const reason = rejected.map(r => {
+      const number = f(r).replace(/^-/, '−')+' '+speedUnit
+      if (r.cmp(0) < 0) return tr('Значение {{0}} отрицательно, а искомая скорость положительна.', 'The value {{0}} is negative, whereas the speed being sought is positive.',number)
+      if (r.cmp(0) === 0) return tr('При нулевой скорости участник не прошёл бы заданный путь.', 'At zero speed the traveller could not cover the stated distance.')
+      const badLeg = legs.find(l => !positive(r,l.v))
+      if (badLeg) {
+        const impossible = badLeg.v.constant.add(r.mul(badLeg.v.terms.get(target.id) ?? 0))
+        return tr('При {{0}} = {{1}} скорость на участке {{2}} равна {{3}} {{4}}. С такой скоростью нельзя пройти его положительную длину.',
+          'If {{0}} = {{1}}, the speed {{2}} on one leg would be {{3}} {{4}}. Covering that leg requires a positive speed.',x,number,badLeg.speed,f(impossible),speedUnit)
+      }
+      if (target.domain?.max !== undefined && r.cmp(target.domain.max) >= 0) {
+        const upper = x+(target.domain.maxExclusive ? ' < ' : ' ≤ ')+f(q(target.domain.max))+' '+speedUnit
+        return tr('По условию {{0}}. Значение {{1}} этому не удовлетворяет.', 'The stated upper bound is {{0}}, which rules out {{1}}.',upper,number)
+      }
+      if (target.domain?.integer && r.denominator !== 1n) return tr('По условию скорость выражается целым числом, а {{0}} — дробное значение.', 'The given speed must be a whole number, so the fractional value {{0}} is ruled out.',number)
+      return tr('По условию {{0}}. Значение {{1}} {{2}} {{3}} {{4}}, поэтому оно не подходит.',
+        'The problem requires {{0}}. The value {{1}} is {{2}} {{3}} {{4}}, so it cannot be the requested speed.',inequality,f(r)+' '+speedUnit,r.cmp(range.min) === 0 ? tr('равно','equal to') : tr('меньше','less than'),f(range.min),speedUnit)
+    }).join(' ')
+    const label = target.label.trim() || tr('искомая скорость','the requested speed')
+    const introduction = symbolFor(target) === label ? '' : tr('Пусть {{0}} — {{1}} ({{2}}). ', 'Let {{0}} denote {{1}}, in {{2}}. ',x,label[0].toLocaleLowerCase()+label.slice(1),speedUnit)
+    return [{title:tr('Сравниваем время в пути','Compare travel times'),body:introduction+meaning+' '+equation+'.'},
+      {title:tr('Решаем уравнение','Solve the equation'),body:(clearing ?? tr('Умножаем на общий знаменатель. ', 'Multiply by the common denominator. '))+(easyFactors(x,roots.roots) ?? roots.explanation)},
+      {title:tr('Выбираем скорость','Select the speed'),body:(reason ? reason+' ' : '')+tr('Искомая скорость равна {{0}} {{1}}.', 'The required speed is {{0}} {{1}}.',f(viable[0]),speedUnit),established:{parameterId:target.id,value:viable[0].toString()}}]
   }
 }
