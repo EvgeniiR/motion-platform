@@ -45,6 +45,23 @@ function NamedMarks({marks, x}: {marks: SchemePanel['marks']; x: (at: string) =>
   const names = new Map<string,string[]>()
   for (const mark of marks) names.set(mark.at, [...names.get(mark.at) ?? [], mark.label])
   const ordered = [...names.entries()].sort(([a], [b]) => q(a).cmp(b))
+  // A short physical interval can leave less room than a point's name.
+  // Stagger those names and extend their ticks down to the appropriate row.
+  const rows: (typeof ordered)[] = []
+  for (const point of ordered) {
+    const row = rows.find(lane => {
+      const previous = lane.at(-1)!
+      const long = Math.max(previous[1].join(' · ').length,point[1].join(' · ').length)
+      return x(point[0]) - x(previous[0]) >= Math.min(35, Math.max(6, long * 2.3))
+    })
+    if (row) row.push(point)
+    else rows.push([point])
+  }
+  return <div className="rs-mark-rows">{rows.map((row,i) =>
+    <MarkRow key={i} ordered={row} later={rows.slice(i+1).flat()} x={x}/>)}</div>
+}
+
+function MarkRow({ordered, later, x}: {ordered:[string,string[]][]; later:[string,string[]][]; x: (at:string) => number}) {
   const positions = ordered.map(([at]) => x(at))
   // Short point names can lend the space between adjacent ticks to a longer
   // name. End labels need the full word on the inside of the route.
@@ -55,6 +72,7 @@ function NamedMarks({marks, x}: {marks: SchemePanel['marks']; x: (at: string) =>
     return positions[i] + (at - positions[i]) * share
   }), 100]
   return <div className="rs-marks">
+    {later.map(([at]) => <i className="rs-mark-guide" style={{left:x(at)+'%'}} aria-hidden="true" key={at}/>)}
     {ordered.map(([at, labels], i) => {
       const position = positions[i]
       // A label near the edge of its cell grows inward into the available space.

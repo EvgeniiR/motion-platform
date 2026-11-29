@@ -103,3 +103,21 @@ test('the paddling distance solution opens and shows its route diagram through t
   await expect(diagram.getByRole('figure')).toHaveCount(3)
   await expect(proof.getByTestId('solver-answer')).toHaveText('13 км')
 })
+
+test('the close meeting and turnaround marks each have a readable name in large print', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await page.addInitScript(key => localStorage.setItem(key, JSON.stringify({version:1,theme:'dark',size:'large'})),DISPLAY_KEY)
+  await page.goto('/motion/?lesson=practice-encounter-lookout-stop&lang=en')
+  await page.getByRole('button',{name:'Open lesson',exact:true}).click()
+  await page.getByRole('button',{name:'Show solution',exact:true}).click()
+  const proof = page.getByRole('region',{name:'Automatic solution'})
+  await proof.getByRole('button',{name:'Diagram',exact:true}).click()
+  const last = proof.getByRole('figure').last()
+  const turnaround = last.getByText('Turnaround',{exact:true})
+  await expect(turnaround).toBeVisible()
+  const bounds = await turnaround.evaluate(label => ({
+    height:label.getBoundingClientRect().height, line:parseFloat(getComputedStyle(label).lineHeight),
+  }))
+  expect(bounds.height).toBeLessThanOrEqual(bounds.line + 1)
+  await expect(last.locator('.rs-mark-guide')).toHaveCount(1)
+})

@@ -14,8 +14,11 @@
 .rs-arrow.rs-second { color:var(--terra); }
 .rs-arrow svg { height:18px; }
 .rs-baseline { height:18px; stroke-width:2px; }
-.rs-marks { display:flex; margin-top:-1px; }
+.rs-mark-rows { margin-top:-1px; }
+.rs-marks { display:flex; position:relative; }
+.rs-mark-guide { position:absolute; inset-block:0; border-inline-start:1px solid currentColor; }
 .rs-mark { container-type:inline-size; min-width:0; font-weight:650; font-size:.98rem; line-height:1.2; }
+.rs-mark .rs-caption { position:relative; background:var(--surface); }
 .rs-mark svg { height:10px; stroke-width:1.5px; }
 .rs-caption { display:block; width:fit-content; max-width:100%;
   transform:translateX(clamp(0px,calc(var(--rs-at) - 50%),calc(100cqi - 100%))); }
