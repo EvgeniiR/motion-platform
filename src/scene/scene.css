@@ -237,3 +237,34 @@
   font-size: calc(12px * var(--display-label-scale));
   line-height: 1.25;
 }
+
+.mp-ring-roster {
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(8.25rem, 1fr));
+  gap: 4px 14px;
+  padding: 4px clamp(8px, 3cqw, 24px);
+  background:var(--surface);
+  color:var(--ink);
+  border-bottom:1px solid var(--line);
+}
+.mp-ring-roster > div {
+  min-width:0;
+  display:grid;
+  grid-template-columns:.65em minmax(0,1fr);
+  gap:0 .45em;
+  align-items:center;
+}
+.mp-ring-roster .mp-racer-name {
+  color:inherit;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  font-size:clamp(.82rem, 3.3cqw, 1rem);
+  text-align:start;
+  line-height:1.25;
+}
+.mp-ring-roster strong {
+  grid-column:2;
+  font-size:.81rem;
+  line-height:1.25;
+  font-variant-numeric:tabular-nums;
+}
