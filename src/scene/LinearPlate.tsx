@@ -105,7 +105,7 @@ function Traveller({ actor, artwork, at, state, current, lane, axis, index, leng
   const hasLength = length !== undefined;
   const symbolic = symbolicHeading !== undefined;
   const span = length ?? 0;
-  const air = artwork === 'airplane' && !schematic;
+  const air = artwork === 'airplane';
   const motion = !air && state.waterMotion && current ? waterMotion(state, current) : undefined;
   const heading = motion?.course ?? state.rate.cmp(0);
   const tieSide = at < width / 2 ? 1 : -1;
@@ -368,7 +368,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       const symbolicHeading = headings && (state.rate.cmp(0) ||
         headings.find(entry => entry.time.cmp(frame.time) <= 0)?.heading || headings.at(-1)?.heading || 1);
       const nose = symbolicHeading === -1 ? state.leftEnd ?? state.position : state.position;
-      return <Traveller key={actor.id} actor={actor} artwork={schematic ? undefined : actorArtworkAt(actor, simulation.events, frame.time)} at={x(nose)} symbolicHeading={symbolicHeading} state={state} current={relative ? undefined : state.current ?? current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale} guides={guides}/>;
+      return <Traveller key={actor.id} actor={actor} artwork={actorArtworkAt(actor, simulation.events, frame.time)} at={x(nose)} symbolicHeading={symbolicHeading} state={state} current={relative ? undefined : state.current ?? current} lane={lanes[i]} axis={axis} index={i} length={length} width={width} schematic={schematic} pick={onSelectActor} labelScale={labelScale} guides={guides}/>;
     })}
     {gap && <g className="mp-route-gap" data-proof-distance={gap === clearance ? undefined : gap.distance.toString()} data-vessel-clearance={clearance?.distance.toString()}>
       <path d={`M${x(gap.a)} ${bracketY-5*labelScale}V${bracketY}H${x(gap.b)}V${bracketY-5*labelScale}`}

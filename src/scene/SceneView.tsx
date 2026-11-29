@@ -14,6 +14,7 @@ import { velocitySceneUnits } from '../domain/velocityScene';
 import { q } from '../domain/rational';
 import { RoundReadings } from './RoundReadings';
 import { participantCaption } from './participantCaption';
+import { actorArtworkAt } from './actorArtworkAt';
 import type { RingDeparture } from './projection';
 import { CyclicPlate } from './CyclicPlate';
 import { LandmarkEditor, type EditLandmarks } from './LandmarkEditor';
@@ -147,6 +148,8 @@ function SceneDisplay(props: SceneViewProps) {
     return name === actor.name ? actor : {...actor, name};
   }), [lesson.scene.actors]);
 
+  const showWaterSpeeds = frame.current && !props.relative &&
+    lesson.scene.actors.some(actor => actorArtworkAt(actor, simulation.events, frame.time) !== 'airplane');
   const cue = !props.landmarkEdit && props.proofMoment && frame.time.cmp(props.proofMoment.minutes) === 0 ? props.proofMoment : undefined;
   const legend = cyclic ? null : <div className="mp-scene-legend" role="group" aria-label={tr('Участники · {{0}}', 'Participants · {{0}}', environmentName(env))}>
       {displayActors.map((actor,i) => {
@@ -181,7 +184,7 @@ function SceneDisplay(props: SceneViewProps) {
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} proofMoment={cue} width={plateWidth} unit={unit} rateUnit={rateUnit}/>}
-    {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current && !props.relative ? <WaterSpeeds key={lesson.id} alwaysOpen={props.alwaysShowWaterSpeeds} givens={props.givens} actors={displayActors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
+    {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : showWaterSpeeds ? <WaterSpeeds key={lesson.id} alwaysOpen={props.alwaysShowWaterSpeeds} givens={props.givens} actors={displayActors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
     {props.relative && !!props.givens?.sourceQuantities.length && <details className="mp-source-quantities">
       <summary>{tr('Величины из условия', 'Quantities given in the problem')}</summary><ul>{props.givens.sourceQuantities.map((text,i) => <li key={i}>{text}</li>)}</ul>
     </details>}

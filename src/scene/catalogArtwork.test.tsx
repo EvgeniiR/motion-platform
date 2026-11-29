@@ -33,6 +33,10 @@ describe('catalogue artwork', () => {
     expect(art).toContain('data-figure="airplane"')
     expect(art).not.toContain('data-water-motion=')
     expect(art).not.toContain('data-shore-direction=')
+    const schematic = renderToStaticMarkup(<LinearPlate lesson={source} simulation={simulation} frame={simulation.stateAt(turn)}
+      width={720} unit="km" schematic/>)
+    expect(schematic).not.toContain('data-water-motion=')
+    expect(schematic).not.toContain('data-shore-direction=')
   })
 
   it('keeps the motor circuit in the ordinarily opened relative motorcycle scene', () => {
