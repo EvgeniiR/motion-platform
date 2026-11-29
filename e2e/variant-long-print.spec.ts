@@ -58,3 +58,33 @@ test('a long generated condition keeps its text, variant number and paper order 
   // Chromium writes one PDF page dictionary per physical page.
   expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/gu)).toHaveLength(onScreen.length)
 })
+
+test('a verified schematic with many schedule rows retains all of its givens across A4 continuations', async ({page}) => {
+  const lesson = structuredClone(catalog.find(lesson => lesson.id === 'tank-valves')!)
+  const outlet = lesson.scene.actors[1]
+  lesson.scene.duration = '90'
+  outlet.stages.push(...Array.from({length:65}, (_, index) => ({
+    id: 'scheduled-drain-' + index, start: {kind:'time' as const, minutes:String(12 + index)},
+    rate: index % 2 === 0 ? '-3' : '0',
+  })))
+  const document: LessonDocument = {version:2,lesson,notes:[]}
+  await page.addInitScript(({key,document}) => localStorage.setItem(key,JSON.stringify(document)), {key:DRAFT_STORAGE_KEY,document})
+  await page.goto('/motion/')
+  await page.getByRole('button',{name:'Варианты задачи',exact:true}).click()
+  const dialog = page.getByRole('dialog',{name:'Варианты задачи'})
+  const previewButton = dialog.getByRole('button',{name:'Настроить печать'})
+  await expect(previewButton).toBeEnabled({timeout:20_000})
+  await previewButton.click()
+  const preview = dialog.getByRole('region',{name:'Предпросмотр печати на A4'})
+  const source = page.locator('body > .variant-sheet-source .variant-card[data-variant="1"]')
+  const rows = '.problem-schematic dl > div'
+  const expected = await source.locator(rows).allTextContents()
+  expect(expected.length).toBeGreaterThan(60)
+  const fragments = preview.locator('.variant-card[data-variant="1"]')
+  expect(await fragments.locator('.problem-schematic dl').count()).toBeGreaterThan(1)
+  expect(await fragments.locator(rows).allTextContents()).toEqual(expected)
+  await page.emulateMedia({media:'print'})
+  const print = page.locator('body > .variant-print-root')
+  const pdf = await page.pdf({preferCSSPageSize:true})
+  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/gu)).toHaveLength(await print.locator('.variant-page').count())
+})

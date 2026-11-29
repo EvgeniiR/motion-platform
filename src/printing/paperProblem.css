@@ -1,0 +1,50 @@
+.paper-problem {
+  color: #171717;
+  color-scheme: light;
+  background: white;
+  overflow-wrap: anywhere;
+}
+
+.paper-problem > figure,
+.paper-graph-with-lead > figure {
+  margin: 3mm 0 0;
+  padding: 2mm 0 0;
+  border-top: .25mm solid #a6a6a6;
+  font: 9pt/1.3 Arial, sans-serif;
+}
+
+.paper-problem figcaption {
+  margin: 0 0 1mm;
+  color: #222;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.paper-problem .paper-graph { max-width: 95mm; }
+.paper-graph-plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+  color: #222;
+}
+.paper-graph-plot line { stroke: #c0c0c0; stroke-width: 1; }
+.paper-graph-plot .paper-graph-zero { stroke: #777; stroke-width: 1.3; }
+.paper-graph-axes { fill: none; stroke: #777; stroke-width: 1.15; }
+.paper-graph-plot .paper-graph-segment { stroke: #181818; stroke-width: 2.8; }
+.paper-graph-plot circle,
+.paper-graph-plot text { fill: #171717; }
+.paper-graph-plot text { font: 14.5px Arial, sans-serif; }
+.paper-graph-axis { margin: -1.2mm 2mm 0 0; text-align: right; }
+.paper-graph-vertices { margin: 1.5mm 0 0; font-variant-numeric: tabular-nums; }
+
+.paper-answer-line {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+  width: min(100%, 63mm);
+  margin: 3mm 0 0;
+  color: #333;
+  font: 9pt/1.3 Arial, sans-serif;
+}
+.paper-answer-line span { flex: 1; border-bottom: .2mm solid #777; }

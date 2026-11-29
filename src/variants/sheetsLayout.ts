@@ -14,6 +14,12 @@ function fits(element:HTMLElement) {
   return element.scrollHeight <= element.clientHeight + 1
 }
 
+function addAnswerLine(card: HTMLElement, line: HTMLElement | null) {
+  if (!line) return
+  card.append(line)
+  if (!fits(card)) line.remove()
+}
+
 /** Append the longest prefix that fits, keeping word boundaries when possible. */
 function splitText(page:HTMLElement, node:HTMLElement, content:string) {
   let lo = 0, hi = content.length
@@ -61,39 +67,83 @@ function fullCardPages(root:HTMLElement, source:HTMLElement) {
       card = next()
     }
   }
-  for (const block of Array.from(source.children).slice(1) as HTMLElement[]) {
-    if (block.classList.contains('variant-statement')) {
-      putText(block)
-      continue
+  function putRows(figure: HTMLElement, sourceList: HTMLElement) {
+    const table = sourceList instanceof HTMLTableElement ? sourceList : undefined
+    const rows = table ? table.tBodies[0] : sourceList
+    if (!rows) return
+    function openRows() {
+      const fragment = figure.cloneNode(false) as HTMLElement
+      const list = sourceList.cloneNode(false) as HTMLElement
+      const body = table ? rows!.cloneNode(false) as HTMLElement : list
+      if (table) {
+        if (table.tHead) list.append(clone(table.tHead))
+        list.append(body)
+      }
+      fragment.append(list)
+      card.append(fragment)
+      return {fragment, body}
     }
+    let target = openRows()
+    for (const sourceRow of [...rows.children] as HTMLElement[]) {
+      const row = clone(sourceRow)
+      target.body.append(row)
+      if (fits(card)) continue
+      row.remove()
+      if (!target.body.children.length) target.fragment.remove()
+      if (card.children.length > 1) card = next()
+      target = openRows()
+      target.body.append(row)
+      if (fits(card)) continue
+
+      // Keep even the text of a row too large for a fresh page.
+      target.fragment.remove()
+      const line = document.createElement('p')
+      line.className = 'variant-continued-fact'
+      const headings = table?.tHead?.rows[0]?.cells
+      line.textContent = [...row.children].map((cell, index) => {
+        const heading = headings?.[index]?.textContent?.trim()
+        return heading ? heading + ' — ' + cell.textContent : cell.textContent
+      }).join(' · ')
+      putText(line)
+      target = openRows()
+    }
+    if (!target.body.children.length) target.fragment.remove()
+  }
+
+  function putFigure(figure: HTMLElement) {
+    const parts = [...figure.children] as HTMLElement[]
+    const figureStart = figure.cloneNode(false) as HTMLElement
+    const section = (part: HTMLElement) => part.matches('dl, table, .paper-graph-vertices')
+    figureStart.append(...parts.filter(part => !section(part)).map(clone))
+    card.append(figureStart)
+    if (!fits(card)) {
+      figureStart.remove()
+      for (const child of [...figureStart.children] as HTMLElement[]) putText(child)
+    }
+    for (const part of parts.filter(section)) {
+      if (part.classList.contains('paper-graph-vertices')) putText(part)
+      else putRows(figure, part)
+    }
+  }
+
+  const answer = source.querySelector<HTMLElement>('.paper-answer-line')
+  for (const block of Array.from(source.children).slice(1) as HTMLElement[]) {
+    if (block === answer) continue
     const copy = clone(block)
     card.append(copy)
     if (fits(card)) continue
     copy.remove()
+    if (block.classList.contains('variant-statement')) {
+      putText(block)
+      continue
+    }
     if (card.children.length > 1) card = next()
     card.append(copy)
     if (fits(card)) continue
-    // A figure with hundreds of named marks or vertices has an intrinsically
-    // long legend. Keep the plot, then flow its data with each value's label.
     copy.remove()
-    const caption = copy.querySelector('figcaption')
-    if (caption) putText(caption)
-    const graphic = copy.querySelector<SVGElement>(':scope > svg, .variant-facts-body > svg')
-    if (graphic) {
-      const plot = copy.cloneNode(false) as HTMLElement
-      plot.append(graphic)
-      card.append(plot)
-      if (!fits(card)) { card = next(); card.append(plot) }
-    }
-    for (const label of copy.querySelectorAll<HTMLElement>('.variant-axis-label, .variant-vertices')) putText(label)
-    for (const row of copy.querySelectorAll('dl > div')) {
-      const line = document.createElement('p')
-      line.className = 'variant-continued-fact'
-      line.textContent = row.querySelector('dt')!.textContent + ' — ' + row.querySelector('dd')!.textContent
-      putText(line)
-    }
+    putFigure(copy)
   }
-
+  addAnswerLine(card, answer && clone(answer))
 }
 
 function cardPages(root:HTMLElement, sources:HTMLElement[], plan:readonly number[], perPage:2|4) {
@@ -108,16 +158,15 @@ function cardPages(root:HTMLElement, sources:HTMLElement[], plan:readonly number
     if (!source) continue
     page ??= newGrid()
     const card = clone(source)
+    const answer = card.querySelector<HTMLElement>('.paper-answer-line')
+    answer?.remove()
     page.append(card)
-    if (!fits(card) && perPage === 4) card.classList.add('variant-card-compact')
     let span = 1
     if (!fits(card) && perPage === 4) {
       // Keep both halves of a long card together, on one full-width row.
       card.remove()
       if (slots % 2 === 1) page = newGrid()
       span = 2
-      page.classList.add('variant-page-mixed')
-      card.classList.remove('variant-card-compact')
       card.classList.add('variant-card-wide')
       page.append(card)
     }
@@ -128,6 +177,10 @@ function cardPages(root:HTMLElement, sources:HTMLElement[], plan:readonly number
       page = undefined
       continue
     }
+    const columns = perPage / 2
+    card.dataset.paperRow = String(1 + Math.floor(slots / columns))
+    card.dataset.paperColumn = String(1 + slots % columns)
+    addAnswerLine(card, answer)
     slots += span
     if (slots === perPage) page = undefined
   }

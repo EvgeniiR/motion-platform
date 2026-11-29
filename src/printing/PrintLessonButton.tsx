@@ -4,11 +4,11 @@ import { createPortal, flushSync } from 'react-dom'
 import { displayLesson } from '../content/builtinLocale'
 import { Icon } from '../app/ui'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
-import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
+import { PrintProblemFigures } from './PrintProblemFigures'
 import './sourceLessonPrint.css'
 
 export function PrintLessonButton({ subject, compact = false }: { subject: StatementSource; compact?: boolean }) {
-  const [sheet, setSheet] = useState<{ lesson: StatementSource['lesson']; paragraphs: string[] }>()
+  const [sheet, setSheet] = useState<{ lesson: StatementSource['lesson']; paragraphs: string[]; statement: string }>()
   const label = tr('Печать условия', 'Print problem statement')
   const printing = sheet !== undefined
 
@@ -21,9 +21,10 @@ export function PrintLessonButton({ subject, compact = false }: { subject: State
 
   function print() {
     // Preserve every line break while giving the browser paragraph boundaries.
-    const paragraphs = resolveStatement(subject).text.split(/(?<=\n)(?=\r?\n[^\r\n])/u)
+    const statement = resolveStatement(subject).text
+    const paragraphs = statement.split(/(?<=\n)(?=\r?\n[^\r\n])/u)
     // The browser captures the printable document as soon as print() is called.
-    flushSync(() => setSheet({ lesson: displayLesson(subject.lesson), paragraphs }))
+    flushSync(() => setSheet({ lesson: displayLesson(subject.lesson), paragraphs, statement }))
     window.print()
   }
 
@@ -33,11 +34,11 @@ export function PrintLessonButton({ subject, compact = false }: { subject: State
       <Icon name="print"/>
       {!compact && <span>{label}</span>}
     </button>
-    {sheet && createPortal(<article className="source-lesson-print">
+    {sheet && createPortal(<article className="source-lesson-print paper-problem">
       <h1>{sheet.lesson.title}</h1>
       {sheet.paragraphs.slice(0, -1).map((paragraph, index) =>
         <p className="source-lesson-print__paragraph" key={index}>{paragraph}</p>)}
-      <GivenMotionFigures lesson={sheet.lesson} paper withFirstFigure={
+      <PrintProblemFigures lesson={sheet.lesson} statement={sheet.statement} drawing lead={
         <p className="source-lesson-print__paragraph">{sheet.paragraphs.at(-1)}</p>
       }/>
     </article>, document.body)}

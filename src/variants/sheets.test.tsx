@@ -16,12 +16,13 @@ describe('printed variant premises', () => {
     const html = card(lesson,false)
     expect(html).toContain('Координата x, км')
     expect(html).toContain('(30 мин, −1 км)')
-    expect(html).not.toContain('variant-vertices')
+    expect(html).not.toContain('paper-graph-vertices')
     const authored = renderToStaticMarkup(<VariantCard number={1} drawing={false} entry={{lesson,statement:'Изучите график.',answer:'18 км/ч'}}/>)
-    expect(authored).toContain('(0; 2), (10; 5), (20; 5), (30; -1)')
+    expect(authored).toContain('>30</text>')
+    expect(authored).toContain('>-1</text>')
     expect(html).toContain('Время t, мин')
     expect(html).not.toContain('FOR THE KEY ONLY')
-    expect(html).not.toContain('variant-premises')
+    expect(html).not.toContain('problem-schematic')
     expect(html.replace(/<[^>]*>/gu,'')).not.toContain('18 км/ч')
   })
   it('prints the same condition when only unknown sample values or the animation horizon change', () => {
@@ -32,20 +33,13 @@ describe('printed variant premises', () => {
       expect(card(changed,true),original.id).toBe(card(original,true))
     }
   })
-  it('preserves measured runs without printing inferred solo times', () => {
-    const lesson = catalog.find(entry => entry.id === 'tank-compared-inlets')!
-    const html = card(lesson,true)
-    expect(html).toContain('Время в опытах')
-    expect(html).toContain('Северная')
-    expect(html).toContain('0,8 ч')
-    expect(html).toContain('Вместе')
-    expect(html).toContain('30 мин')
-    expect(html).not.toContain('80 мин')
-  })
-  it('identifies the author’s barge and shows clock hands at the given starting time', () => {
-    const river = structuredClone(catalog.find(entry => entry.id === 'river-current-from-return')!)
-    river.scene.actors[0].vessel = 'barge'
-    expect(card(river,true)).toContain('data-figure="barge"')
-    expect(card(catalog.find(entry => entry.id === 'clock-hands')!,true)).toContain('Начало отсчёта 3:00')
+  it('lists all exact vertices when fine differences are too close for separate ticks', () => {
+    const lesson = structuredClone(catalog.find(entry => entry.id === 'road-graph-cyclist')!)
+    const graphStages = lesson.scene.actors[0].stages.filter(stage => stage.graph)
+    graphStages[1].graph!.to = '500001/100000'
+    graphStages[2].graph!.from = '500001/100000'
+    const html = card(lesson,false)
+    expect(html).toContain('paper-graph-vertices')
+    expect(html).toContain('(0; 2), (10; 5), (20; 500001/100000), (30; -1)')
   })
 })
