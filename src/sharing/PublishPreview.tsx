@@ -7,7 +7,7 @@ import { ReadingChoice } from '../app/ReadingChoice';
 import { SceneBasis } from '../app/SceneBasis';
 import { relativeSource } from '../scene/relativeReadings';
 import { offersReadingChoice, statedReadings } from '../scene/statedReadings';
-import { statedRouteCoordinates } from '../scene/calculatedReadings';
+import { statedReadingReferences } from '../scene/calculatedReadings';
 import { presentScene } from '../app/scenePresentation';
 import { resolveStatement, type ResolvedStatement } from '../content/statementBindings';
 import { describeDomainError, DomainError } from '../domain/errors';
@@ -88,10 +88,10 @@ function PublicScene({ snapshot: { lesson, statement } }: { snapshot: TaskSnapsh
   const display = useMemo(() => presentScene(lesson, proof, trial), [lesson, proof, trial]);
   const { basis, simulation } = display;
   const relative = useMemo(() => proof.kind === 'relative' ? relativeSource(lesson,proof.referenceActorId) : undefined, [lesson,proof]);
-  const coordinates = useMemo(() => statedRouteCoordinates(statement), [statement]);
-  const canChoose = !trial && offersReadingChoice(lesson, proof, relative, coordinates);
-  const givens = useMemo(() => canChoose && !measured ? statedReadings(lesson,simulation,undefined,true,relative,coordinates) : undefined,
-    [canChoose, measured, lesson, simulation, relative, coordinates]);
+  const references = useMemo(() => statedReadingReferences(statement), [statement]);
+  const canChoose = !trial && offersReadingChoice(lesson, proof, relative, references);
+  const givens = useMemo(() => canChoose && !measured ? statedReadings(lesson,simulation,undefined,true,relative,references) : undefined,
+    [canChoose, measured, lesson, simulation, relative, references]);
   const frame = simulation.stateAt(0);
   const shown = basis === 'absolute' || basis === 'relative' || basis === 'trial';
   return (

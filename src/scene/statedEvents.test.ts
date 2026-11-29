@@ -2,10 +2,12 @@ import { expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
 import { compileScene } from '../domain/simulation'
 import type { Lesson } from '../domain/model'
+import { q } from '../domain/rational'
 import { resolveScene } from '../solver/sceneInference'
 import { presentScene } from '../app/scenePresentation'
 import { statedStageEvents } from './statedEvents'
 import { statedReadings } from './statedReadings'
+import { statedReadingReferences } from './calculatedReadings'
 
 function source(id: string) {
   return structuredClone(catalog.find(lesson => lesson.id === id)!)
@@ -50,6 +52,20 @@ it('keeps the measured path to an encounter without plotting its complementary c
   expect(given.marks.map(mark => mark.value.toString())).toEqual(['0','320'])
   expect(given.points).toContainEqual(expect.objectContaining({minutes:'120',quantity:{kind:'distance',actorId:'b-car'},value:'170'}))
   expect(given.points.some(point => point.quantity.kind === 'position' && point.minutes === '120')).toBe(false)
+})
+
+it('separates a calculated rate from a signed given and an explicitly linked rate', () => {
+  const lesson = source('fipi-mr2026-basic-20.3')
+  const proof = resolveScene(lesson)
+  const {simulation} = presentScene(lesson, proof, false)
+  const rate = (references?: ReturnType<typeof statedReadingReferences>) =>
+    statedReadings(lesson, simulation, undefined, true, undefined, references).actor('b-car',q(0))?.commandedRate
+  expect(rate()).toBeUndefined()
+  const references = statedReadingReferences({version:1,nodes:[{id:'reference',kind:'reference',
+    reference:{kind:'stage',actorId:'b-car',stageId:'b-start',field:'rate',absolute:true}}]})
+  expect(rate(references)).toMatch(/[-−]85/u)
+  const knownSpeed = readings(source('fipi-mr2026-basic-20.4')).actor('b-car',q(60))
+  expect(knownSpeed?.commandedRate).toMatch(/[-−]90/u)
 })
 
 it('records the reached train coordinate for the observed actor, not for the participant changing stage', () => {

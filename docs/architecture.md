@@ -96,8 +96,9 @@ also labels regular volume levels. Actor extrema and inferred capacities do not 
 extra numerical tick labels.
 
 `src/scene/calculatedReadings.ts` identifies route coordinates computed from motion or concealed
-answers. The opening scene and coordinate graph omit those marks while keeping linked coordinates,
-route lengths and independently measured points. Teachers can still edit all landmark definitions.
+answers and route speeds computed from separate givens. The opening scene and coordinate graph omit
+those readings while keeping linked quantities, signed given speeds and independently measured points.
+Teachers can still edit all landmark definitions.
 A measurement graph with a participant selector shows that participant's stated points when the
 calculated trajectories are hidden. Zero-only readings use ordinary scale limits.
 

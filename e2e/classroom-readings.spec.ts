@@ -71,6 +71,18 @@ test('the average-speed route marks are disclosed separately from the given stag
   await expect(scene.locator('[data-landmark-id="end-2"] text')).toHaveText('Финиш · 48 км')
 })
 
+test('a given path and duration do not become a speed reading until reveal', async ({page}) => {
+  await open(page,'fipi-mr2026-basic-20.3')
+  const scene = page.getByTestId('scene-view')
+  const car = scene.locator('[data-actor-id="b-car"] .mp-scene-value')
+  await expect(car).toHaveText('320 км')
+  await expect(page.getByTestId('statement')).toContainText('170 км')
+  await reveal(page).check()
+  await expect(car).toContainText('← 85 км/ч')
+  await reveal(page).uncheck()
+  await expect(car).toHaveText('320 км')
+})
+
 test('the observation lesson keeps the solved trajectory while students work from its two points', async ({page}) => {
   await open(page,'lake-crossing')
   const scene = page.getByTestId('scene-view')

@@ -10,7 +10,7 @@ import { LinearPlate } from '../scene/LinearPlate'
 import { statedReadings } from '../scene/statedReadings'
 import { solve } from '../solver/solve'
 import { extendCalculatedWindow, presentScene } from './scenePresentation'
-import { statedRouteCoordinates } from '../scene/calculatedReadings'
+import { statedReadingReferences } from '../scene/calculatedReadings'
 import { SceneBasis } from './SceneBasis'
 
 function lesson(id: string): Lesson {
@@ -34,9 +34,9 @@ describe('classroom playback from proved facts', () => {
   it('keeps a calculated coordinate when an authored condition explicitly gives it', () => {
     const source = lesson('ege-road-average-time-02')
     const {simulation} = presentScene(source, resolveScene(source), false)
-    const coordinates = statedRouteCoordinates({version:1,nodes:[{id:'reference',kind:'reference',
+    const references = statedReadingReferences({version:1,nodes:[{id:'reference',kind:'reference',
       reference:{kind:'landmark',markId:'end-1',field:'coordinate'}}]})
-    const stated = statedReadings(source, simulation, undefined, true, undefined, coordinates)
+    const stated = statedReadings(source, simulation, undefined, true, undefined, references)
     expect(stated.calculatedMarks).toEqual(new Set(['end-2']))
     expect(stated.marks.find(mark => mark.id === 'end-1')?.value.toString()).toBe('36')
   })
