@@ -5,7 +5,7 @@ import { displayBuiltinTitle } from '../src/content/builtinLocale'
 import { catalog } from '../src/content/catalog'
 import { generatedStatementNodes } from '../src/content/statement'
 import { q } from '../src/domain/rational'
-import { DRAFT_STORAGE_KEY, SAVED_LESSON_PREFIX, type LessonDocument } from '../src/library/storage'
+import { DRAFT_STORAGE_KEY, SAVED_LESSON_PREFIX, serializeLessonDocument, type LessonDocument } from '../src/library/storage'
 import { startPublishingHost, teacher, demoPassword } from './support/publishing-host'
 
 const qa = process.env.MOTION_QA_DIR
@@ -129,8 +129,9 @@ test('a linked condition yields an exact fresh answer and the previous lesson ca
   const teacherRow = rows(dialog).last()
   await teacherRow.getByText('Показать условие', { exact: true }).click()
   await expect(teacherRow.getByText('Скрыть условие', { exact: true })).toBeVisible()
-  await expect(teacherRow).toContainText('Координата отметки «М»')
-  await expect(teacherRow).toContainText(/25\s*\/\s*7\s*км/)
+  await expect(teacherRow.getByRole('button', { name: 'Вариант № 5', exact: true }))
+    .toHaveAccessibleDescription(/Координата отметки М 25\/7 км \(изменено\)/)
+  await expect(teacherRow.locator('.variant-statement')).toContainText(/Пункт М находится на отметке 25\s*\/\s*7\s*км/)
   const teacherAnswer = teacherRow.getByText(/375\s*\/\s*7\s*мин/)
   await expect(teacherAnswer).toBeHidden()
   await teacherRow.getByText('Показать ответ', { exact: true }).click()
@@ -481,7 +482,7 @@ test('contradictory linked wording requires an explicit switch to scene cards an
   secondLink.reference = originalFirst
   const introduction = 'Первый велосипедист стоит. Обсудите, что изменилось.'
   nodes.unshift({ id: 'author-introduction', kind: 'text', text: introduction + '\n\n' })
-  await seed(page, { version: 3, lesson, notes: [], statement: { version: 1, nodes } })
+  await seed(page, serializeLessonDocument({ version: 3, lesson, notes: [], statement: { version: 1, nodes } }))
   const statement = page.getByTestId('statement')
   await expect(statement).toContainText(/Первый велосипедист[^.]+18\s*км\/ч/)
   await expect(statement).toContainText(/Второй велосипедист[^.]+12\s*км\/ч/)
