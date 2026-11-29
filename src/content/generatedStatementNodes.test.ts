@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Lesson } from '../domain/model'
 import { createTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
 import { solve } from '../solver/solve'
 import { catalog, generateStatement } from './catalog'
@@ -13,6 +14,73 @@ function lesson(id: string) {
 function linked(task: ReturnType<typeof lesson>) {
   return decodeLinkedStatement({ version: 1, nodes: generatedStatementNodes(task) })
 }
+
+function stagedRoad(lastRate: string): Lesson {
+  return {
+    id: 'staged-road', title: 'Поездка двух спортсменов', parameters: [],
+    scene: {
+      environment: 'road', unit: 'km', period: 'hour', extent: '20', duration: '75', landmarks: [],
+      actors: [
+        { id: 'm', name: 'Маша', glyph: 'cyclist', color: '#316c8f', initial: '10', stages: [
+          { id: 'start', start: { kind: 'time', minutes: '0' }, rate: '-30' },
+          { id: 'change', start: { kind: 'time', minutes: '24' }, rate: lastRate },
+        ] },
+        { id: 'b', name: 'Boris', glyph: 'runner', color: '#b33f28', initial: '0', stages: [
+          { id: 'run', start: { kind: 'time', minutes: '0' }, rate: '10' },
+        ] },
+      ],
+    },
+    question: { kind: 'firstCoincidence', firstId: 'm', secondId: 'b', afterMinutes: '0', ordinal: 3, separation: '4' },
+  }
+}
+
+describe('generated changes of direction', () => {
+  it.each([
+    ['20', 'разворачивается и движется в сторону роста координаты', '36 мин от начала'],
+    ['-20', 'продолжает движение в сторону уменьшения координаты', 'Расстояние 4 км № 3 после 0 мин не наступит.'],
+  ])('preserves the direction and its mathematical result for a second rate of %s', (rate, movement, answer) => {
+    const task = stagedRoad(rate)
+    const text = generateStatement(task)
+    expect(text).toContain('Маша ' + movement + ' со скоростью 20 км/ч через 24 мин от начала отсчёта.')
+    expect(text).toContain('Boris начинает движение')
+    expect(resolveStatement({ lesson: task, statement: linked(task) }).text).toBe(text)
+    expect(solve(task).answer).toBe(answer)
+  })
+
+  it('distinguishes the first movement from resuming after a stop', () => {
+    const task = stagedRoad('20')
+    const rider = task.scene.actors[0]
+    rider.stages.splice(1, 0, { id: 'pause', start: { kind: 'time', minutes: '19' }, rate: '0' })
+    const text = generateStatement(task)
+    expect(text).toContain('Маша останавливается через 19 мин от начала отсчёта.')
+    expect(text).toContain('Маша возобновляет движение в сторону роста координаты со скоростью 20 км/ч через 24 мин')
+    rider.stages.shift()
+    expect(generateStatement(task)).toContain('Маша начинает движение в сторону роста координаты со скоростью 20 км/ч через 24 мин')
+  })
+
+  it('states the next direction even if a previous signed parameter has an unknown sign', () => {
+    const task = stagedRoad('20')
+    const rate = { id: 'pace', label: 'v', unit: 'm/s', value: '15', given: false, domain: { min: '0', minExclusive: true } }
+    task.parameters.push(rate)
+    task.scene.actors[0].stages[0].rate = { op: 'sub', left: '0', right: { param: 'pace' } }
+    Object.defineProperty(rate, 'value', { get() { throw Error('Private rate accessed') } })
+    const text = generateStatement(task)
+    expect(text).toContain('с направленной скоростью −v м/с')
+    expect(text).toContain('разворачивается и движется в сторону роста координаты')
+
+    delete task.parameters[0].domain
+    const unbounded = generateStatement(task)
+    expect(unbounded).toContain('Маша движется в сторону роста координаты со скоростью 20 км/ч')
+    expect(unbounded).not.toContain('разворачивается')
+  })
+
+  it('leaves an authored statement and an explicit signed stage reference as written', () => {
+    const task = stagedRoad('-20')
+    const authored = 'Через 24 минуты Маша сбавляет скорость.\n'
+    expect(resolveStatement({ lesson: task, statementOverride: authored }).text).toBe(authored)
+    expect(resolveStatementReference(task, { kind: 'stage', actorId: 'm', stageId: 'change', field: 'rate' }).text).toBe('−20 км/ч')
+  })
+})
 
 describe('editing an automatic statement', () => {
   it.each(catalog.map(task => [task.id, task] as const))('preserves the generated wording and punctuation for %s', (_id, task) => {

@@ -182,6 +182,9 @@ preserve the stored spelling until the author edits the input.
 Generated stage narration describes a directly referenced undisclosed rate with a descriptive
 label as an unknown rate. Formulas, short symbols and explicitly inserted references keep the
 authored labels.
+On a route, an automatic statement compares successive stated directions to describe a turn or
+a change of speed in the same direction. It identifies the direction of later motion even when
+an earlier rate is unknown or the participant was at rest.
 
 `src/solver/solve.ts` derives answers from the known premises and question. Its event arithmetic
 uses exact numbers. `src/observations/equations.ts` and `src/solver/relations.ts` share affine
