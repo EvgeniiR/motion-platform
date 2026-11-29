@@ -1,4 +1,6 @@
-import { builtinDocument, taskbookMetadataFor } from '../content/taskbookMetadata'
+import { tr } from '../i18n/messages';
+import { builtinDocument, taskbookMetadataFor } from '../content/taskbookMetadata';
+import { displayLesson } from '../content/builtinLocale';
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import { useLayoutEffect, useRef, useState } from 'react';
 import { resolveStatement } from '../content/statementBindings';
@@ -39,6 +41,8 @@ function Handout({ onOpen, onClose, hasDraft, subject, byline, source, reference
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [openError, setOpenError] = useState<string>();
+  const lesson = subject && displayLesson(subject.lesson);
+  const previewLabel = copy ? tr('Предпросмотр задачи', 'Problem preview') : tr('Предпросмотр урока', 'Lesson preview');
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -63,32 +67,32 @@ function Handout({ onOpen, onClose, hasDraft, subject, byline, source, reference
   }
 
   return <dialog ref={dialog} className="lesson-handout"
-    aria-label={copy ? 'Предпросмотр задачи' : 'Предпросмотр урока'}
+    aria-label={previewLabel}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="lesson-handout__brand">
       <Brand/>
-      <span className="lesson-handout__product">Движение и работа</span>
+      <span className="lesson-handout__product">{tr('Движение и работа', 'Motion and Work')}</span>
     </header>
-    <section className="lesson-handout__content" aria-label={copy ? 'Предпросмотр задачи' : 'Предпросмотр урока'}>
+    <section className="lesson-handout__content" aria-label={previewLabel}>
       <div className="lesson-handout__reading" aria-busy={loading || undefined}>
         <p className="lesson-handout__source">{source}{subject && <> <span aria-hidden="true">·</span> {environmentLabels[subject.lesson.scene.environment]}</>}</p>
-        <h1 tabIndex={-1} ref={heading}>{subject?.lesson.title ?? (loading ? 'Загружаем задачу…' : 'Урок недоступен')}</h1>
+        <h1 tabIndex={-1} ref={heading}>{lesson?.title ?? (loading ? tr('Загружаем задачу…', 'Loading problem…') : tr('Урок недоступен', 'Lesson unavailable'))}</h1>
         {reference && <p className="lesson-handout__byline"><a href={reference.url} target="_blank" rel="noreferrer">{reference.label}</a></p>}
         {byline && <p className="lesson-handout__byline">{byline}</p>}
         {message && <p className="lesson-handout__message" role="alert">{message}</p>}
         {subject && <p className="lesson-handout__statement">{resolveStatement(subject).text}</p>}
-        {subject && <GivenMotionFigures lesson={subject.lesson}/>}
-        {copy && Boolean(subject?.notes?.length) && <p className="lesson-handout__byline">В копии доступны авторские записи.</p>}
-        {subject && copy && <p className="lesson-handout__byline">Вы откроете свою копию урока.</p>}
+        {lesson && <GivenMotionFigures lesson={lesson}/>}
+        {copy && Boolean(subject?.notes?.length) && <p className="lesson-handout__byline">{tr('В копии доступны авторские записи.', 'The copy includes the author’s notes.')}</p>}
+        {subject && copy && <p className="lesson-handout__byline">{tr('Вы откроете свою копию урока.', 'You’ll open your own copy of this lesson.')}</p>}
       </div>
       <footer className="lesson-handout__footer">
         {openError && <p role="alert" className="wb-error">{openError}</p>}
         <div className="lesson-handout__actions">
-          <button className="wb-secondary" type="button" onClick={onClose}>{hasDraft ? 'К моему уроку' : 'К редактору'}</button>
+          <button className="wb-secondary" type="button" onClick={onClose}>{hasDraft ? tr('К моему уроку', 'Back to my lesson') : tr('К редактору', 'Back to the editor')}</button>
           {subject && <PrintLessonButton subject={subject}/>}
-          {onRetry && <button className="wb-primary" type="button" onClick={onRetry}>Повторить загрузку</button>}
+          {onRetry && <button className="wb-primary" type="button" onClick={onRetry}>{tr('Повторить загрузку', 'Try loading again')}</button>}
           {makeDocument && <button className="wb-primary" type="button" onClick={accept}>
-            {copy ? 'Открыть копию' : 'Открыть урок'} <Icon name="arrowRight"/>
+            {copy ? tr('Открыть копию', 'Open a copy') : tr('Открыть урок', 'Open lesson')} <Icon name="arrowRight"/>
           </button>}
         </div>
       </footer>
@@ -100,7 +104,7 @@ function SnapshotHandout({ client, target, checking, ...props }: HandoutProps & 
   client?: TaskbookClient; target: TaskLink | 'invalid'; checking: boolean;
 }) {
   const { preview, reload } = useTaskPreview(client, target, checking);
-  const source = target === 'invalid' ? 'Урок по ссылке' : target.kind === 'task' ? 'Задача учителя' : 'Копия по ссылке';
+  const source = target === 'invalid' ? tr('Урок по ссылке', 'Linked lesson') : target.kind === 'task' ? tr('Задача учителя', 'Teacher problem') : tr('Копия по ссылке', 'Copy shared by link');
   const record = preview.kind === 'ready' ? preview.record : undefined;
   return <Handout {...props} copy source={source} subject={record?.snapshot} byline={record?.byline}
     loading={preview.kind === 'loading'}
@@ -114,9 +118,10 @@ export default function LessonHandout({ link, client, checking, ...props }: Hand
 }) {
   if ('snapshot' in link) return <SnapshotHandout {...props} client={client} checking={checking} target={link.snapshot}/>;
   if (link.builtin.kind === 'invalid') {
-    return <Handout {...props} source="Готовый урок" message="Эта ссылка на готовый урок недействительна."/>;
+    return <Handout {...props} source={tr('Готовый урок', 'Ready-to-use lesson')}
+      message={tr('Эта ссылка на готовый урок недействительна.', 'This lesson link is invalid.')}/>;
   }
   const doc = builtinDocument(link.builtin.lesson);
-  const metadata = taskbookMetadataFor(doc.lesson.id)
-  return <Handout {...props} source={metadata?.attribution ?? 'Готовый урок'} reference={metadata?.source} subject={doc} makeDocument={() => structuredClone(doc)}/>;
+  const metadata = taskbookMetadataFor(doc.lesson.id);
+  return <Handout {...props} source={metadata?.attribution ?? tr('Готовый урок', 'Ready-to-use lesson')} reference={metadata?.source} subject={doc} makeDocument={() => structuredClone(doc)}/>;
 }

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages';
 import { useEffect, useState } from 'react';
 import { isUnavailableTaskLink, taskbookError, type TaskbookClient, type TaskDetails } from './client';
 import type { TaskLink } from './links';
@@ -26,9 +27,9 @@ export function useTaskPreview(client: TaskbookClient | undefined, target: TaskL
   }, [client, target, attempt]);
 
   let preview = result;
-  if (target === 'invalid') preview = { kind: 'error', message: 'Эта ссылка больше недоступна.' };
+  if (target === 'invalid') preview = { kind: 'error', message: tr('Эта ссылка больше недоступна.', 'This link is no longer available.') };
   else if (!client && !checking) preview = {
-    kind: 'error', message: 'Не удалось подключиться к задачнику. Обновите страницу после подключения.',
+    kind: 'error', message: tr('Не удалось подключиться к задачнику. Обновите страницу после подключения.', 'Couldn’t reach the problem book. Reload the page after reconnecting.'),
   };
 
   return { preview, reload: () => retry(n => n + 1) };

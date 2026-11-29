@@ -1,6 +1,8 @@
+import { tr } from '../i18n/messages';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CloudError, isAccountChange, type Account } from '../cloud/client';
 import type { LessonDocument } from '../library/storage';
+import { displayDocument } from '../content/builtinLocale';
 import PublishPreview from '../sharing/PublishPreview';
 import type { TaskSnapshot } from '../sharing/snapshot';
 import LinkField from './LinkField';
@@ -17,9 +19,9 @@ interface OwnerProps {
 }
 
 function recordStatus(task: OwnedTask): string {
-  if (task.state === 'revoked') return 'Ссылка отозвана';
-  if (task.state === 'withdrawn') return 'Снята с публикации · доступна по ссылке';
-  return task.kind === 'task' ? 'В задачнике' : 'Копия по ссылке';
+  if (task.state === 'revoked') return tr('Ссылка отозвана', 'Link revoked');
+  if (task.state === 'withdrawn') return tr('Снята с публикации · доступна по ссылке', 'Withdrawn · available by link');
+  return task.kind === 'task' ? tr('В задачнике', 'Published in the problem book') : tr('Копия по ссылке', 'Copy shared by link');
 }
 
 export default function OwnerTaskbook({ client, document, onRequestSignIn }: OwnerProps) {
@@ -99,19 +101,20 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
     reviewTrigger.current = trigger;
     setLinkToken(undefined);
     setStatus('');
-    setTitle(document.lesson.title);
+    const copy = structuredClone(displayDocument(document));
+    setTitle(copy.lesson.title);
     setByline('');
-    setReview({ mode, document: structuredClone(document) });
+    setReview({ mode, document: copy });
   }
 
   async function submit(snapshot: TaskSnapshot) {
     if (!account || !review || checking || running.current) {
-      throw new Error('Проверьте активный сеанс аккаунта.');
+      throw new Error(tr('Проверьте активный сеанс аккаунта.', 'Check your active account session.'));
     }
     const name = title.trim();
-    if (!name || [...name].length > 160) throw new Error('Введите название задачи длиной от 1 до 160 знаков.');
+    if (!name || [...name].length > 160) throw new Error(tr('Введите название задачи длиной от 1 до 160 знаков.', 'Enter a problem title between 1 and 160 characters.'));
     const publicByline = review.mode === 'publish' ? byline.trim() || undefined : undefined;
-    if (publicByline && [...publicByline].length > 100) throw new Error('Имя автора должно содержать не более 100 знаков.');
+    if (publicByline && [...publicByline].length > 100) throw new Error(tr('Имя автора должно содержать не более 100 знаков.', 'The author’s name can contain at most 100 characters.'));
     const key = JSON.stringify([account.uid, review.mode, publicByline, snapshot]);
     if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
     const request = generation.current;
@@ -119,13 +122,13 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
     setBusy(true);
     try {
       const record = await client.create(account, review.mode, attempt.current.id, snapshot, publicByline);
-      if (request !== generation.current) throw new Error('Сеанс требует повторной проверки.');
+      if (request !== generation.current) throw new Error(tr('Сеанс требует повторной проверки.', 'Verify your account session again.'));
       attempt.current = undefined;
       setReview(undefined);
       setLinkToken(record.state !== 'revoked' ? record.token : undefined);
-      if (record.state === 'revoked') setStatus('Ссылка на копию отозвана.');
-      else if (record.state === 'withdrawn') setStatus('Задача снята с публикации. Ссылка продолжит работать.');
-      else setStatus(review.mode === 'publish' ? 'Задача опубликована.' : 'Ссылка на копию создана.');
+      if (record.state === 'revoked') setStatus(tr('Ссылка на копию отозвана.', 'The link to the copy was revoked.'));
+      else if (record.state === 'withdrawn') setStatus(tr('Задача снята с публикации. Ссылка продолжит работать.', 'The problem was withdrawn. Its link will still work.'));
+      else setStatus(review.mode === 'publish' ? tr('Задача опубликована.', 'Problem published.') : tr('Ссылка на копию создана.', 'Link to the copy created.'));
       setPage(previous => ({ items: [record, ...(previous?.items ?? []).filter(item => item.token !== record.token)], nextCursor: previous?.nextCursor ?? null }));
     } catch (failure) {
       if (isAccountChange(failure)) void verify();
@@ -157,7 +160,7 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
       if (action) {
         setConfirmation(undefined);
         if (action.action === 'revoke' && linkToken === action.task.token) setLinkToken(undefined);
-        setStatus(action.action === 'revoke' ? 'Ссылка отозвана.' : 'Задача убрана из задачника. Ссылка продолжит работать.');
+        setStatus(action.action === 'revoke' ? tr('Ссылка отозвана.', 'Link revoked.') : tr('Задача убрана из задачника. Ссылка продолжит работать.', 'The problem was removed from the problem book. Its link will still work.'));
       }
     } catch (failure) {
       if (isAccountChange(failure)) void verify();
@@ -174,25 +177,25 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
   }, [review, title]);
 
   return <>
-    <section className="taskbook-content" aria-label="Мои публикации" hidden={Boolean(review && account && !checking)}
+    <section className="taskbook-content" aria-label={tr('Мои публикации', 'My publications')} hidden={Boolean(review && account && !checking)}
       aria-busy={checking || busy}>
-        {checking && <p role="status">Проверяем сеанс аккаунта…</p>}
+        {checking && <p role="status">{tr('Проверяем сеанс аккаунта…', 'Checking your account session…')}</p>}
         {!checking && error && <p role="alert" className="taskbook-error">{error}</p>}
-        {!checking && account === undefined && <button type="button" className="wb-secondary" onClick={() => void verify()}>Проверить ещё раз</button>}
+        {!checking && account === undefined && <button type="button" className="wb-secondary" onClick={() => void verify()}>{tr('Проверить ещё раз', 'Check again')}</button>}
         {!checking && account === null && <>
-          <p>Войдите в Math Platform, чтобы создавать ссылки и публиковать задачи.</p>
+          <p>{tr('Войдите в Math Platform, чтобы создавать ссылки и публиковать задачи.', 'Sign in to Math Platform to create links and publish problems.')}</p>
           <div className="taskbook-actions">
-            <button type="button" className="wb-primary" onClick={onRequestSignIn}>Перейти ко входу</button>
+            <button type="button" className="wb-primary" onClick={onRequestSignIn}>{tr('Перейти ко входу', 'Go to sign-in')}</button>
           </div>
         </>}
         {!checking && account && <>
           <div className="taskbook-actions">
-            <button type="button" className="wb-secondary" disabled={busy} onClick={event => startReview('share', event.currentTarget)}>Создать ссылку на копию</button>
-            <button type="button" className="wb-primary" disabled={busy} onClick={event => startReview('publish', event.currentTarget)}>Опубликовать задачу</button>
+            <button type="button" className="wb-secondary" disabled={busy} onClick={event => startReview('share', event.currentTarget)}>{tr('Создать ссылку на копию', 'Create a link to a copy')}</button>
+            <button type="button" className="wb-primary" disabled={busy} onClick={event => startReview('publish', event.currentTarget)}>{tr('Опубликовать задачу', 'Publish a problem')}</button>
           </div>
           {status && <p role="status">{status}</p>}
-          <section className="taskbook-owner-section" aria-label="Ваши ссылки и публикации">
-            {page?.items.length === 0 && <p>Здесь появятся созданные вами ссылки и публикации.</p>}
+          <section className="taskbook-owner-section" aria-label={tr('Ваши ссылки и публикации', 'Your links and publications')}>
+            {page?.items.length === 0 && <p>{tr('Здесь появятся созданные вами ссылки и публикации.', 'Your links and publications will appear here.')}</p>}
             {page && page.items.length > 0 && <ul className="taskbook-list">
               {page.items.map((task, index) => <li className="taskbook-record" key={task.token}>
                 <strong>{task.title}</strong>
@@ -201,41 +204,41 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
                   {task.state !== 'revoked' && <button type="button" className="wb-secondary" disabled={busy}
                     aria-expanded={linkToken === task.token}
                     onClick={() => setLinkToken(linkToken === task.token ? undefined : task.token)}>
-                    {linkToken === task.token ? 'Скрыть ссылку' : 'Показать ссылку'}
+                    {linkToken === task.token ? tr('Скрыть ссылку', 'Hide link') : tr('Показать ссылку', 'Show link')}
                   </button>}
                   {task.state === 'active' && task.kind === 'copy' && <button type="button" className="wb-secondary" disabled={busy}
-                    onClick={() => setConfirmation({ action: 'revoke', task })}>Отозвать ссылку</button>}
+                    onClick={() => setConfirmation({ action: 'revoke', task })}>{tr('Отозвать ссылку', 'Revoke link')}</button>}
                   {task.state === 'active' && task.kind === 'task' && <button type="button" className="wb-secondary" disabled={busy}
                     aria-describedby={withdrawalHint + '-' + index}
-                    onClick={() => setConfirmation({ action: 'withdraw', task })}>Убрать из задачника</button>}
+                    onClick={() => setConfirmation({ action: 'withdraw', task })}>{tr('Убрать из задачника', 'Remove from the problem book')}</button>}
                 </div>
                 {task.state === 'active' && task.kind === 'task' && <p id={withdrawalHint + '-' + index} className="taskbook-meta">
-                  После снятия с публикации прямая ссылка останется доступной.
+                  {tr('После снятия с публикации прямая ссылка останется доступной.', 'The direct link will still work after withdrawal.')}
                 </p>}
                 {linkToken === task.token && task.state !== 'revoked' && <LinkField url={taskUrl(task, window.location.origin)}/>}
-                {task.state === 'active' && confirmation?.task.token === task.token && <section className="taskbook-preview" aria-label="Подтверждение">
-                  <p>{confirmation.action === 'revoke' ? 'Копия станет недоступна по этой ссылке.' : 'Задача исчезнет из общего списка. Ссылка продолжит работать.'}</p>
+                {task.state === 'active' && confirmation?.task.token === task.token && <section className="taskbook-preview" aria-label={tr('Подтверждение', 'Confirmation')}>
+                  <p>{confirmation.action === 'revoke' ? tr('Копия станет недоступна по этой ссылке.', 'This link will stop opening the copy.') : tr('Задача исчезнет из общего списка. Ссылка продолжит работать.', 'The problem will disappear from the public list. Its link will still work.')}</p>
                   <div className="taskbook-actions">
-                    <button type="button" className="wb-secondary" disabled={busy} onClick={() => setConfirmation(undefined)}>Отмена</button>
+                    <button type="button" className="wb-secondary" disabled={busy} onClick={() => setConfirmation(undefined)}>{tr('Отмена', 'Cancel')}</button>
                     <button type="button" className="wb-primary" disabled={busy} onClick={() => void update(confirmation)}>
-                      {confirmation.action === 'revoke' ? 'Подтвердить отзыв' : 'Подтвердить снятие'}
+                      {confirmation.action === 'revoke' ? tr('Подтвердить отзыв', 'Confirm revocation') : tr('Подтвердить снятие', 'Confirm withdrawal')}
                     </button>
                   </div>
                 </section>}
               </li>)}
             </ul>}
-            {page?.nextCursor && <button type="button" className="wb-secondary" disabled={busy} onClick={() => void update()}>Показать ещё</button>}
+            {page?.nextCursor && <button type="button" className="wb-secondary" disabled={busy} onClick={() => void update()}>{tr('Показать ещё', 'Show more')}</button>}
           </section>
         </>}
     </section>
     {review && reviewDocument && account && <div hidden={checking}><PublishPreview document={reviewDocument} mode={review.mode}
       onClose={() => setReview(undefined)} onSubmit={submit}>
       <label className="taskbook-field">
-        Название задачи
+        {tr('Название задачи', 'Problem title')}
         <input required maxLength={320} value={title} onChange={event => setTitle(event.target.value)}/>
       </label>
       {review.mode === 'publish' && <label className="taskbook-field">
-        Имя автора (необязательно)
+        {tr('Имя автора (необязательно)', 'Author’s name (optional)')}
         <input maxLength={200} value={byline} onChange={event => setByline(event.target.value)}/>
       </label>}
     </PublishPreview></div>}

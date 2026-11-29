@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages';
 import { CloudError, createCloudClient, isAccountChange, type Account } from '../cloud/client';
 import { decodeTaskSnapshot, type TaskSnapshot } from '../sharing/snapshot';
 import { isToken, type TaskLink } from './links';
@@ -138,18 +139,18 @@ export function isUnavailableTaskLink(error: unknown): boolean {
 }
 
 export function taskbookError(error: unknown): string {
-  if (isAccountChange(error)) return 'Сеанс аккаунта изменился. Проверьте, в какой аккаунт вы вошли.';
-  if (isUnavailableTaskLink(error)) return 'Эта ссылка больше недоступна.';
+  if (isAccountChange(error)) return tr('Сеанс аккаунта изменился. Проверьте, в какой аккаунт вы вошли.', 'Your account session changed. Check which account you’re signed in to.');
+  if (isUnavailableTaskLink(error)) return tr('Эта ссылка больше недоступна.', 'This link is no longer available.');
   if (error instanceof CloudError) {
-    if (error.code === 'invalid-document') return 'Эту задачу нельзя открыть в данной версии приложения.';
-    if (error.code === 'invalid-title') return 'Введите название задачи длиной от 1 до 160 знаков.';
-    if (error.code === 'invalid-byline') return 'Имя автора должно содержать не более 100 знаков.';
-    if (error.status === 413) return 'Урок слишком большой для публикации.';
-    if (error.status === 429) return 'Слишком много запросов. Попробуйте чуть позже.';
-    if (error.code === 'request-id-conflict') return 'С этой попыткой уже связана другая версия. Закройте предпросмотр и начните заново.';
+    if (error.code === 'invalid-document') return tr('Эту задачу нельзя открыть в данной версии приложения.', 'This problem requires a compatible version of the app.');
+    if (error.code === 'invalid-title') return tr('Введите название задачи длиной от 1 до 160 знаков.', 'Enter a problem title between 1 and 160 characters.');
+    if (error.code === 'invalid-byline') return tr('Имя автора должно содержать не более 100 знаков.', 'The author’s name can contain at most 100 characters.');
+    if (error.status === 413) return tr('Урок слишком большой для публикации.', 'The lesson is too large to publish.');
+    if (error.status === 429) return tr('Слишком много запросов. Попробуйте чуть позже.', 'Too many requests. Try again in a moment.');
+    if (error.code === 'request-id-conflict') return tr('С этой попыткой уже связана другая версия. Закройте предпросмотр и начните заново.', 'A different version was submitted with this request. Close the preview and start again.');
     if (error.code === 'offline' || (error.status !== undefined && error.status >= 500)) {
-      return 'Связь с задачником прервалась. Попробуйте ещё раз.';
+      return tr('Связь с задачником прервалась. Попробуйте ещё раз.', 'The connection to the problem book was interrupted. Try again.');
     }
   }
-  return 'Не удалось завершить действие. Попробуйте ещё раз.';
+  return tr('Не удалось завершить действие. Попробуйте ещё раз.', 'Couldn’t complete the action. Try again.');
 }

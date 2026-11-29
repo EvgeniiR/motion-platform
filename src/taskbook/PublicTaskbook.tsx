@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { environmentLabels } from '../app/labels';
 import StatementPreview from '../library/StatementPreview';
@@ -49,7 +50,7 @@ export function BrowseTasks({ client, initialQuery, onQuery, onInspect, selected
     return () => { generation.current += 1; };
   }, [client, query]);
 
-  return <section className="taskbook-content" aria-label="Задачи учителей">
+  return <section className="taskbook-content" aria-label={tr('Задачи учителей', 'Teacher problems')}>
       <form className="taskbook-search" onSubmit={event => {
         event.preventDefault();
         const term = text.trim();
@@ -58,27 +59,27 @@ export function BrowseTasks({ client, initialQuery, onQuery, onInspect, selected
         if (results.current) results.current.scrollTop = 0;
       }}>
         <label className="taskbook-field">
-          Поиск задач учителей
+          {tr('Поиск задач учителей', 'Search teacher problems')}
           <input type="search" maxLength={120} value={text} onChange={event => setText(event.target.value)}/>
         </label>
-        <button className="wb-primary" type="submit">Найти</button>
+        <button className="wb-primary" type="submit">{tr('Найти', 'Search')}</button>
       </form>
-      <section ref={results} className="taskbook-results" aria-label="Опубликованные задачи" aria-busy={busy}>
+      <section ref={results} className="taskbook-results" aria-label={tr('Опубликованные задачи', 'Published problems')} aria-busy={busy}>
         {page && page.items.length > 0 && <ul className="taskbook-list">
           {page.items.map(item => <li key={item.token}>
             <button type="button" className="taskbook-card" aria-label={item.title}
               aria-pressed={selected?.token === item.token}
               onClick={event => onInspect({ kind: 'task', token: item.token }, event.currentTarget)}>
               <span className="taskbook-title">{item.title}</span>
-              <span className="taskbook-meta">{item.byline ?? 'Задача учителя'}</span>
+              <span className="taskbook-meta">{item.byline ?? tr('Задача учителя', 'Teacher problem')}</span>
             </button>
           </li>)}
         </ul>}
-        {busy && <p role="status">Загружаем задачи…</p>}
+        {busy && <p role="status">{tr('Загружаем задачи…', 'Loading problems…')}</p>}
         {error && <p role="alert" className="taskbook-error">{error}</p>}
-        {page?.items.length === 0 && !busy && !error && <p>{query.text ? 'По этому запросу задач нет.' : 'Опубликованных задач пока нет.'}</p>}
+        {page?.items.length === 0 && !busy && !error && <p>{query.text ? tr('По этому запросу задач нет.', 'No problems match this search.') : tr('Опубликованных задач пока нет.', 'There are no published problems yet.')}</p>}
         {!busy && page?.nextCursor && <button type="button" className="wb-secondary"
-          onClick={() => void search(query.text, page.nextCursor!)}>Ещё задачи</button>}
+          onClick={() => void search(query.text, page.nextCursor!)}>{tr('Ещё задачи', 'More problems')}</button>}
       </section>
   </section>;
 }
@@ -110,32 +111,32 @@ export function PreviewTask({ client, target, onOpen, onBack }: PreviewProps) {
 
   useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
 
-  return <section className="lesson-library__preview" aria-label="Предпросмотр задачи" aria-busy={preview.kind === 'loading'}>
+  return <section className="lesson-library__preview" aria-label={tr('Предпросмотр задачи', 'Problem preview')} aria-busy={preview.kind === 'loading'}>
     <header className="lesson-library__preview-header">
       <div className="lesson-library__preview-context">
         <button ref={back} type="button" className="wb-text lesson-library__back" onClick={onBack}>
-          <span aria-hidden="true">←</span> К списку задач
+          <span aria-hidden="true">←</span> {tr('К списку задач', 'Back to problems')}
         </button>
         {snapshot && <p className="lesson-library__preview-topic">
-          Задача учителя · {environmentLabels[snapshot.lesson.scene.environment]}{record?.byline && ' · ' + record.byline}
+          {tr('Задача учителя', 'Teacher problem')} · {environmentLabels[snapshot.lesson.scene.environment]}{record?.byline && ' · ' + record.byline}
         </p>}
       </div>
       {snapshot && <h3 tabIndex={-1} ref={heading}>{snapshot.lesson.title}</h3>}
     </header>
-    <div className="lesson-library__preview-reading" role="group" tabIndex={snapshot ? 0 : undefined} aria-label="Условие задачи">
-      {preview.kind === 'loading' && <p role="status">Загружаем задачу…</p>}
+    <div className="lesson-library__preview-reading" role="group" tabIndex={snapshot ? 0 : undefined} aria-label={tr('Условие задачи', 'Problem statement')}>
+      {preview.kind === 'loading' && <p role="status">{tr('Загружаем задачу…', 'Loading problem…')}</p>}
       {preview.kind === 'error' && <p role="alert" className="taskbook-error">{preview.message}</p>}
       {snapshot && <>
         <StatementPreview subject={snapshot} className="lesson-library__statement" />
-        {snapshot.notes?.length ? <p className="lesson-library__preview-notes">В копии доступны авторские записи.</p> : null}
+        {snapshot.notes?.length ? <p className="lesson-library__preview-notes">{tr('В копии доступны авторские записи.', 'The copy includes the author’s notes.')}</p> : null}
       </>}
     </div>
     {(snapshot || (preview.kind === 'error' && preview.retryable)) && (
       <footer className="lesson-library__preview-footer">
         {openError && <p role="alert" className="taskbook-error">{openError}</p>}
         <div className="lesson-library__preview-actions">
-          {preview.kind === 'error' && preview.retryable && <button type="button" className="wb-secondary" onClick={reload}>Повторить загрузку</button>}
-          {snapshot && <button type="button" className="wb-primary" onClick={openCopy}>Открыть копию</button>}
+          {preview.kind === 'error' && preview.retryable && <button type="button" className="wb-secondary" onClick={reload}>{tr('Повторить загрузку', 'Try loading again')}</button>}
+          {snapshot && <button type="button" className="wb-primary" onClick={openCopy}>{tr('Открыть копию', 'Open a copy')}</button>}
         </div>
       </footer>
     )}

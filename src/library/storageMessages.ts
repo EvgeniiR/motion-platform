@@ -1,15 +1,35 @@
+import { tr } from '../i18n/messages';
 import { LessonStorageError } from './storage';
 
-const messages: Record<LessonStorageError['issue'], string> = {
-  unavailable: 'Хранилище браузера недоступно. Проверьте настройки браузера.',
-  full: 'На устройстве закончилось место для сохранения уроков.',
-  'invalid-document': 'Проверьте данные урока перед сохранением.',
-  'unreadable-draft': 'Эта версия приложения не может прочитать черновик. Его данные сохранены на устройстве.',
-  'unreadable-lesson': 'Эта версия приложения не может прочитать сохранённый урок.',
-  'account-workspace-ended': 'Работа с этим аккаунтом на устройстве завершена. Войдите в аккаунт, чтобы продолжить.',
-  'draft-changed': 'Черновик на устройстве изменился в другой вкладке. Сохраните текущий урок отдельной копией.',
+const messages: Record<LessonStorageError['issue'], readonly [string, string]> = {
+  unavailable: [
+    'Хранилище браузера недоступно. Проверьте настройки браузера.',
+    'Browser storage is unavailable. Check your browser settings.',
+  ],
+  full: [
+    'На устройстве закончилось место для сохранения уроков.',
+    'This device ran out of space for saving lessons.',
+  ],
+  'invalid-document': ['Проверьте данные урока перед сохранением.', 'Check the lesson data before saving.'],
+  'unreadable-draft': [
+    'Эта версия приложения не может прочитать черновик. Его данные сохранены на устройстве.',
+    'This version of the app can’t read the draft. Its data is still saved on this device.',
+  ],
+  'unreadable-lesson': [
+    'Эта версия приложения не может прочитать сохранённый урок.',
+    'This version of the app can’t read the saved lesson.',
+  ],
+  'account-workspace-ended': [
+    'Работа с этим аккаунтом на устройстве завершена. Войдите в аккаунт, чтобы продолжить.',
+    'The account session on this device ended. Sign in to continue.',
+  ],
+  'draft-changed': [
+    'Черновик на устройстве изменился в другой вкладке. Сохраните текущий урок отдельной копией.',
+    'The draft on this device changed in another tab. Save a separate copy of the current lesson.',
+  ],
 };
 
 export function storageErrorMessage(error: unknown): string {
-  return error instanceof LessonStorageError ? messages[error.issue] : 'Ошибка хранилища уроков.';
+  return error instanceof LessonStorageError
+    ? tr(...messages[error.issue]) : tr('Ошибка хранилища уроков.', 'Lesson storage error.');
 }

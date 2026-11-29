@@ -1,3 +1,5 @@
+import { displayBuiltinTitle } from '../content/builtinLocale';
+import { tr } from '../i18n/messages';
 import { compileScene } from '../domain/simulation';
 import { decodeLessonDocument, LATEST_LESSON_DOCUMENT_VERSION, serializeLessonDocument, type LessonDocument } from './storage';
 
@@ -8,24 +10,36 @@ const utf8 = 'application/json;charset=utf-8';
 
 type FileIssue = 'unreadable' | 'format' | 'newer' | 'invalid' | 'too-large' | 'download';
 
-const messages: Record<FileIssue, string> = {
-  unreadable: 'Не удалось прочитать файл. Выберите файл .json, скачанный из «Движение и работа».',
-  format: 'Выберите файл урока .json, скачанный из «Движение и работа».',
-  newer: 'Файл создан в более новой версии приложения. Откройте его в обновлённой версии.',
-  invalid: 'Данные урока повреждены или неполны.',
-  'too-large': 'Размер файла урока должен быть не больше 4 МБ.',
-  download: 'Не удалось скачать файл. Проверьте настройки загрузки в браузере.',
+const messages: Record<FileIssue, readonly [string, string]> = {
+  unreadable: [
+    'Не удалось прочитать файл. Выберите файл .json, скачанный из «Движение и работа».',
+    'Couldn’t read the file. Choose a .json file downloaded from Motion and Work.',
+  ],
+  format: [
+    'Выберите файл урока .json, скачанный из «Движение и работа».',
+    'Choose a .json lesson file downloaded from Motion and Work.',
+  ],
+  newer: [
+    'Файл создан в более новой версии приложения. Откройте его в обновлённой версии.',
+    'This file was created in a newer version of the app. Update the app to open it.',
+  ],
+  invalid: ['Данные урока повреждены или неполны.', 'The lesson data is corrupt or incomplete.'],
+  'too-large': ['Размер файла урока должен быть не больше 4 МБ.', 'Lesson files must be 4 MB or smaller.'],
+  download: [
+    'Не удалось скачать файл. Проверьте настройки загрузки в браузере.',
+    'Couldn’t download the file. Check your browser’s download settings.',
+  ],
 };
 
 class LessonFileError extends Error {
   constructor(readonly issue: FileIssue) {
-    super(messages[issue]);
+    super(tr(...messages[issue]));
     this.name = 'LessonFileError';
   }
 }
 
 export function lessonFileErrorMessage(error: unknown): string {
-  return error instanceof LessonFileError ? error.message : messages.unreadable;
+  return tr(...messages[error instanceof LessonFileError ? error.issue : 'unreadable']);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -104,7 +118,7 @@ function filename(title: string): string {
 }
 
 export function downloadLessonFile(doc: LessonDocument): void {
-  downloadFile(encodeLessonFile(doc), filename(doc.lesson.title));
+  downloadFile(encodeLessonFile(doc), filename(displayBuiltinTitle(doc.lesson.id, doc.lesson.title)));
 }
 
 export function downloadDraftBackup(raw: string): void {

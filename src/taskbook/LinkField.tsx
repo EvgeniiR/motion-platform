@@ -1,6 +1,7 @@
+import { tr } from '../i18n/messages';
 import { useLayoutEffect, useRef, useState } from 'react';
 
-export default function LinkField({ url, label = 'Ссылка на задачу', compact }: {
+export default function LinkField({ url, label = tr('Ссылка на задачу', 'Problem link'), compact }: {
   url: string;
   label?: string;
   compact?: boolean;
@@ -17,7 +18,7 @@ export default function LinkField({ url, label = 'Ссылка на задачу
     try {
       await navigator.clipboard.writeText(url);
       setManualCopy(false);
-      setStatus('Ссылка скопирована.');
+      setStatus(tr('Ссылка скопирована.', 'Link copied.'));
     } catch {
       if (input.current) {
         input.current.focus();
@@ -25,7 +26,7 @@ export default function LinkField({ url, label = 'Ссылка на задачу
       } else {
         setManualCopy(true);
       }
-      setStatus('Ссылка выделена. Скопируйте её в меню устройства или нажмите Ctrl+C.');
+      setStatus(tr('Ссылка выделена. Скопируйте её в меню устройства или нажмите Ctrl+C.', 'The link is selected. Use your device’s copy command or keyboard shortcut.'));
     }
   }
 
@@ -35,9 +36,9 @@ export default function LinkField({ url, label = 'Ссылка на задачу
       <input ref={input} readOnly value={url} onFocus={event => event.currentTarget.select()}/>
     </label>}
     <div className="taskbook-actions">
-      <button type="button" className={compact ? 'wb-text' : 'wb-secondary'} onClick={() => void copy()}>Скопировать ссылку</button>
-      <a href={url} className="wb-text" target="_blank" rel="noopener noreferrer" aria-label="Открыть ссылку" title="Открыть ссылку">
-        {compact ? <span aria-hidden="true">↗</span> : 'Открыть ссылку'}
+      <button type="button" className={compact ? 'wb-text' : 'wb-secondary'} onClick={() => void copy()}>{tr('Скопировать ссылку', 'Copy link')}</button>
+      <a href={url} className="wb-text" target="_blank" rel="noopener noreferrer" aria-label={tr('Открыть ссылку', 'Open link')} title={tr('Открыть ссылку', 'Open link')}>
+        {compact ? <span aria-hidden="true">↗</span> : tr('Открыть ссылку', 'Open link')}
       </a>
     </div>
     {status && <p role="status">{status}</p>}
