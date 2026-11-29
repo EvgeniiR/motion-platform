@@ -116,7 +116,7 @@ test('a teacher and guest share and publish independent snapshots', async ({ pag
     const substitutions = share.preview.getByRole('region', { name: 'Пробные значения в копии', exact: true })
     await expect(markerSample).toHaveValue('')
     await expect(substitutions).toBeHidden()
-    await expect(share.preview.getByText('Введите публичные значения для всех неизвестных величин', { exact: false })).toBeVisible()
+    await expect(share.preview.getByText('Введите пробное значение для каждой неизвестной величины', { exact: false })).toBeVisible()
     await expect(share.submit).toBeDisabled()
     await markerSample.fill('6')
     await expect(substitutions).toContainText('Координата отметки М')
