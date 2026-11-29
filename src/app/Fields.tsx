@@ -4,14 +4,34 @@ import { displayUnit, normalizeScalar, resolveQuantity } from '../domain/units'
 import type { Parameter, Scalar } from '../domain/model'
 import type { Destination } from './authoringNavigation'
 
-export function Field({ label, children, path }: { label: string; children: ReactNode; path?: string }) {
-  return <label className="wb-field" data-field={path}><span>{label}</span>{children}</label>
+interface FieldIssue {
+  path: string
+  id: string
+  message: string
 }
 
-export function TextField({ label, value, set, required = true, path }: {
-  label: string; value: string; set: (value: string) => void; required?: boolean; path?: string
+export const FieldIssueContext = createContext<FieldIssue | undefined>(undefined)
+
+function useFieldIssue(path?: string) {
+  const issue = useContext(FieldIssueContext)
+  return issue?.path === path ? issue : undefined
+}
+
+function FieldIssueMessage({issue}: {issue?: FieldIssue}) {
+  return issue && <span className="aw-field-issue" id={issue.id} role="alert">{issue.message}</span>
+}
+
+export function Field({ label, children, path }: { label: string; children: ReactNode; path?: string }) {
+  const issue = useFieldIssue(path)
+  return <label className="wb-field" data-field={path}><span>{label}</span>{children}<FieldIssueMessage issue={issue}/></label>
+}
+
+export function TextField({ label, value, set, required = true, path, issueId }: {
+  label: string; value: string; set: (value: string) => void; required?: boolean; path?: string; issueId?: string
 }) {
-  return <Field label={label} path={path}><input value={value} required={required} onChange={e => set(e.target.value)} /></Field>
+  const describedBy = useFieldIssue(path)?.id ?? issueId
+  return <Field label={label} path={path}><input aria-label={label} aria-invalid={describedBy ? true : undefined}
+    aria-describedby={describedBy} value={value} required={required} onChange={e => set(e.target.value)}/></Field>
 }
 
 // A native select owns keyboard, touch and accessibility. Its closed value
@@ -27,8 +47,9 @@ export function Choice({ label, value, set, options, path }: {
   label: string; value: string; set: (value: string) => void; options: readonly (readonly [string, string])[]; path?: string
 }) {
   const current = options.find(([id]) => id === value)
+  const issue = useFieldIssue(path)
   return <Field label={label} path={path}><SelectFace text={current?.[1] ?? 'Выберите из списка'}>
-    <select aria-label={label} value={value} onChange={e => set(e.target.value)}>
+    <select aria-label={label} aria-invalid={issue ? true : undefined} aria-describedby={issue?.id} value={value} onChange={e => set(e.target.value)}>
       {!current && <option value={value}>Выберите из списка</option>}
       {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
     </select>
@@ -53,6 +74,7 @@ export function formulaText(value: Scalar, parameters: Parameter[]): string {
 
 export function ScalarField({ label, value, set, parameters, unit, path, depth = 0 }: ScalarProps) {
   const editor = useContext(QuantityContext)
+  const issue = useFieldIssue(depth === 0 ? path : undefined)
   const [changeSource, setChangeSource] = useState(false)
   const [editFormula, setEditFormula] = useState(false)
   const sourceId = useId()
@@ -81,14 +103,15 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
     }
     setChangeSource(false)
   }
-  return <fieldset className="wb-scalar aw-scalar" data-field={depth === 0 ? path : undefined} tabIndex={-1}><legend>{label}</legend>
+  return <fieldset className="wb-scalar aw-scalar" data-field={depth === 0 ? path : undefined} tabIndex={-1}
+    aria-describedby={issue?.id}><legend>{label}</legend>
     {typeof value === 'string' && <div className="aw-literal">
-      <input aria-label={label} value={value} required onChange={e => set(e.target.value)}/>
+      <input aria-label={label} aria-invalid={issue ? true : undefined} aria-describedby={issue?.id} value={value} required onChange={e => set(e.target.value)}/>
       <button type="button" aria-label={'Источник · ' + label} title="Выбрать величину или формулу"
         aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>Число <span aria-hidden="true">⌄</span></button>
     </div>}
     {bound && editor && <div className="aw-linked">
-      <TextField label={bound.label + (bound.unit ? ', ' + displayUnit(bound.unit) : '')} value={bound.value}
+      <TextField label={bound.label + (bound.unit ? ', ' + displayUnit(bound.unit) : '')} value={bound.value} issueId={issue?.id}
         set={amount => editor.change(bound.id, amount)}/>
       <small>{bound.given ? 'Величина из условия' : 'Пробное значение для сцены'}</small>
       {linkedUses.length > 0 && <div className="aw-uses"><small>Также изменится</small>
@@ -114,6 +137,7 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
       {candidates.length > 0 && <optgroup label="Величины задачи">{candidates.map(p => <option key={p.id} value={'p:' + p.id}>{p.label}</option>)}</optgroup>}
       {(depth < 4 || expression) && <option value="formula">Формула</option>}
     </select></SelectFace>}
+    <FieldIssueMessage issue={issue}/>
     {expression && editFormula && <div className="wb-formula" id={formulaId}>
       <ScalarField label="Первое значение" value={expression.left} set={v => set({ ...expression, left: v })} parameters={parameters} depth={depth + 1} path={path}/>
       <Choice label="Действие" value={expression.op} set={op => set({ ...expression, op: op as typeof expression.op })} options={operations}/>

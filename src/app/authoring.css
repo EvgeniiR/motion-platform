@@ -218,3 +218,9 @@
   .aw-participants { justify-content: flex-start; row-gap: .45rem; }
   .aw-participants > .wb-field { flex-basis: 100%; }
 }
+
+
+.aw-field-issue { display: block; margin-top: .3rem; color: var(--error-ink); font-size: .875rem; line-height: 1.4; font-weight: 650; }
+.aw-workbench :is(.wb-field,.wb-scalar) :is(input,select,textarea)[aria-invalid="true"],
+.aw-choice:has(select[aria-invalid="true"]) .aw-choice-face { border-color: var(--terra); }
+.aw-workbench:has(.aw-field-issue) .aw-submit-error { display: none; }

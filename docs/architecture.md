@@ -36,7 +36,8 @@ their fields, including literals independent of named parameters. A named quanti
 directly at its source and lists the fields that consume it. Stage triggers group the condition
 and its operands. The preparation preview reports a contradiction found by the solver's
 reduction of authored equalities. On compact screens the condition and fields share a switch
-within the editor.
+within the editor. If the draft has an invalid value, the preview and Apply can locate
+the affected field and show the error at that control.
 Scene settings keep one lesson draft across sections. Editing a linked field writes the named
 parameter in its original unit. The field identifies other direct uses and can open the quantity's
 definition. Changing a source is explicit. Turning a field into a literal resolves its current
