@@ -388,6 +388,30 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Вместе двое выполняют {job} за {joint}. Первый за {one} выполняет столько же, сколько второй за {two}. {question}",
         "Two workers finish {job} together in {joint}. The first does as much in {one} as the second in {two}. {question}",
       ],
+      derivation: {
+        calculations: {
+          relative: ["one/two", "1"],
+          factor: ["1+relative", "1"],
+          jointRate: ["job/joint", "job/d"],
+          firstRate: ["jointRate/factor", "job/d"],
+          time: ["job/firstRate", "d"],
+        },
+        answer: "time",
+        steps: [
+          [["Сравниваем производительности", "Compare the two work rates"], [
+            "Первый рабочий за {one} выполняет столько же, сколько второй за {two}. Их объёмы равны, поэтому производительность второго составляет {one!} ÷ {two!} = {relative!} от производительности первого.",
+            "The first worker does the same amount in {one} as the second does in {two}. For that same amount, the second worker’s rate is {one!} ÷ {two!} = {relative!} of the first worker’s rate.",
+          ]],
+          [["Находим производительность первого", "Find the first worker’s rate"], [
+            "Вместе они выполняют {job!} ÷ {joint!} = {jointRate}. Если принять производительность первого за единицу, то совместная производительность равна 1 + {relative!} = {factor!}. Поэтому первый выполняет {jointRate!} ÷ {factor!} = {firstRate}.",
+            "Together they complete {job!} ÷ {joint!} = {jointRate}. The combined rate is 1 + {relative!} = {factor!} times the first worker’s rate. Divide to find the first worker’s rate of {jointRate!} ÷ {factor!} = {firstRate}.",
+          ]],
+          [["Находим время работы в одиночку", "Find the first worker’s solo time"], [
+            "Делим весь объём на производительность первого рабочего. Он справится за {job!} ÷ {firstRate!} = {time}.",
+            "Divide the full amount by the first worker’s rate. Working alone takes {job!} ÷ {firstRate!} = {time}.",
+          ]],
+        ],
+      },
       topics: ["math:rates", "math:comparison"],
       equations: [
         ["x", "joint*(1+one/two)", "d"],
@@ -434,6 +458,29 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Каждому рабочему нужно {solo}, чтобы выполнить {job}. Второй присоединяется к первому через {delay} после начала работы. {question}",
         "Each worker takes {solo} to finish {job} alone. The second joins the first after {delay}. {question}",
       ],
+      derivation: {
+        calculations: {
+          soloRemainder: ["solo-delay", "h"],
+          together: ["soloRemainder/2", "h"],
+          time: ["delay+together", "h"],
+        },
+        answer: "time",
+        positive: ["soloRemainder"],
+        steps: [
+          [["Находим время на оставшуюся работу", "Find how long the remaining work would take alone"], [
+            "К приходу второго первый рабочий уже отработал {delay}. Если бы он продолжил один, ему понадобилось бы ещё {solo!} − {delay!} = {soloRemainder}.",
+            "By the time the second worker joins, the first has already worked for {delay}. Finishing alone would take another {solo!} − {delay!} = {soloRemainder}.",
+          ]],
+          [["Учитываем совместную работу", "Account for working together"], [
+            "У рабочих одинаковая производительность. Вдвоём они работают вдвое быстрее, поэтому заканчивают оставшуюся часть за {soloRemainder!} ÷ 2 = {together}.",
+            "The workers have the same rate. Together they work twice as fast, so they finish the rest in {soloRemainder!} ÷ 2 = {together}.",
+          ]],
+          [["Считаем время от начала заказа", "Count from the start of the order"], [
+            "К времени одиночной работы прибавляем время совместной работы. Получаем {delay!} + {together!} = {time}.",
+            "Add the time spent working alone and the time spent working together. The whole order takes {delay!} + {together!} = {time}.",
+          ]],
+        ],
+      },
       topics: ["math:rates", "math:stages"],
       equations: [
         ["x", "(solo+delay)/2", "h"],
@@ -471,6 +518,29 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Два мастера выполняют один заказ ({job}). По отдельности им нужно {A}, {B} соответственно. {question}",
         "Two workers complete an order ({job}). Working separately, they take {A}, {B}, respectively. {question}",
       ],
+      derivation: {
+        calculations: {
+          firstRate: ["job/A", "job/h"],
+          secondRate: ["job/B", "job/h"],
+          combined: ["firstRate+secondRate", "job/h"],
+          time: ["job/combined", "h"],
+        },
+        answer: "time",
+        steps: [
+          [["Находим производительность каждого", "Find each worker’s rate"], [
+            "Делим объём заказа на время работы каждого мастера. Первый выполняет {job!} ÷ {A!} = {firstRate}, второй — {job!} ÷ {B!} = {secondRate}.",
+            "Divide the size of the order by each worker’s solo time. The first completes {job!} ÷ {A!} = {firstRate}, and the second completes {job!} ÷ {B!} = {secondRate}.",
+          ]],
+          [["Складываем производительности", "Add the work rates"], [
+            "За один и тот же час оба мастера выполняют свою часть работы. Вместе это {firstRate!} + {secondRate!} = {combined}.",
+            "In the same hour each worker contributes at their own rate. Together they complete {firstRate!} + {secondRate!} = {combined}.",
+          ]],
+          [["Находим время на весь заказ", "Find the time to finish the order"], [
+            "Делим объём заказа на общую производительность. Вместе мастера справятся за {job!} ÷ {combined!} = {time}.",
+            "Divide the size of the order by the combined rate. Working together takes {job!} ÷ {combined!} = {time}.",
+          ]],
+        ],
+      },
       topics: ["math:rates", "math:comparison"],
       equations: [
         ["x", "job/total", "h"],
@@ -522,6 +592,30 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Три насоса наполняют один бак ({job}). По отдельности им нужно {A}, {B} и {C} соответственно. {question}",
         "Three pumps fill a tank ({job}). Working separately, they take {A}, {B} and {C}, respectively. {question}",
       ],
+      derivation: {
+        calculations: {
+          firstRate: ["job/A", "job/min"],
+          secondRate: ["job/B", "job/min"],
+          thirdRate: ["job/C", "job/min"],
+          combined: ["firstRate+secondRate+thirdRate", "job/min"],
+          time: ["job/combined", "min"],
+        },
+        answer: "time",
+        steps: [
+          [["Сколько подаёт каждый насос за минуту?", "How much does each pump deliver in a minute?"], [
+            "Делим объём бака на время работы каждого насоса. Получаем {job!} ÷ {A!} = {firstRate}, {job!} ÷ {B!} = {secondRate} и {job!} ÷ {C!} = {thirdRate}.",
+            "Divide the tank’s capacity by each pump’s solo time. The rates are {job!} ÷ {A!} = {firstRate}, {job!} ÷ {B!} = {secondRate} and {job!} ÷ {C!} = {thirdRate}.",
+          ]],
+          [["Складываем расходы", "Add the pump rates"], [
+            "Вода поступает из всех трёх насосов одновременно. Общий расход равен {firstRate!} + {secondRate!} + {thirdRate!} = {combined}.",
+            "All three pumps deliver water at the same time. The combined rate is {firstRate!} + {secondRate!} + {thirdRate!} = {combined}.",
+          ]],
+          [["Находим время наполнения", "Find the time to fill the tank"], [
+            "Делим объём бака на общий расход. Бак наполнится за {job!} ÷ {combined!} = {time}.",
+            "Divide the tank’s capacity by the combined rate. The tank fills in {job!} ÷ {combined!} = {time}.",
+          ]],
+        ],
+      },
       topics: ["math:rates", "math:comparison"],
       equations: [
         ["x", "job/total", "min"],
@@ -574,6 +668,31 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Для покраски забора объём работы принят за {job}. Игорь и Паша справляются за {A}, Паша и Володя — за {B}, Игорь и Володя — за {C}. {question}",
         "Take the entire fence as {job}. Pairs 1–2, 2–3 and 1–3 finish in {A}, {B} and {C}, respectively. {question}",
       ],
+      derivation: {
+        calculations: {
+          firstPair: ["job/A", "job/h"],
+          secondPair: ["job/B", "job/h"],
+          thirdPair: ["job/C", "job/h"],
+          pairSum: ["firstPair+secondPair+thirdPair", "job/h"],
+          combined: ["pairSum/2", "job/h"],
+          time: ["job/combined", "h"],
+        },
+        answer: "time",
+        steps: [
+          [["Находим производительность каждой пары", "Find each pair’s work rate"], [
+            "Для каждой пары делим объём работы на её время. Получаем {job!} ÷ {A!} = {firstPair}, {job!} ÷ {B!} = {secondPair} и {job!} ÷ {C!} = {thirdPair}.",
+            "For each pair, divide the whole job by its time. The rates are {job!} ÷ {A!} = {firstPair}, {job!} ÷ {B!} = {secondPair} and {job!} ÷ {C!} = {thirdPair}.",
+          ]],
+          [["Учитываем каждого один раз", "Count each worker once"], [
+            "Каждый из троих входит ровно в две пары. Сумма производительностей пар {firstPair!} + {secondPair!} + {thirdPair!} = {pairSum} учитывает работу каждого дважды. Поэтому производительность троих равна {pairSum!} ÷ 2 = {combined}.",
+            "Each worker appears in exactly two pairs. Adding the pair rates gives {firstPair!} + {secondPair!} + {thirdPair!} = {pairSum} and counts each worker twice. The rate for all three is {pairSum!} ÷ 2 = {combined}.",
+          ]],
+          [["Находим время работы втроём", "Find the time for all three together"], [
+            "При общей производительности {combined} на всю работу уйдёт {job!} ÷ {combined!} = {time}.",
+            "At the combined rate of {combined}, the whole job takes {job!} ÷ {combined!} = {time}.",
+          ]],
+        ],
+      },
       topics: ["math:rates", "math:comparison"],
       equations: [
         ["x", "job/total", "h"],
@@ -626,6 +745,31 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Для заполнения бассейна объём работы принят за {job}. Первый и второй насосы справляются за {A}, второй и третий — за {B}, первый и третий — за {C}. {question}",
         "Take the entire pool as {job}. Pairs 1–2, 2–3 and 1–3 finish in {A}, {B} and {C}, respectively. {question}",
       ],
+      derivation: {
+        calculations: {
+          firstPair: ["job/A", "job/min"],
+          secondPair: ["job/B", "job/min"],
+          thirdPair: ["job/C", "job/min"],
+          pairSum: ["firstPair+secondPair+thirdPair", "job/min"],
+          combined: ["pairSum/2", "job/min"],
+          time: ["job/combined", "min"],
+        },
+        answer: "time",
+        steps: [
+          [["Находим расход каждой пары", "Find each pair’s flow rate"], [
+            "Делим объём бассейна на время наполнения каждой парой. Получаем {job!} ÷ {A!} = {firstPair}, {job!} ÷ {B!} = {secondPair} и {job!} ÷ {C!} = {thirdPair}.",
+            "Divide the pool’s capacity by the time for each pair. The rates are {job!} ÷ {A!} = {firstPair}, {job!} ÷ {B!} = {secondPair} and {job!} ÷ {C!} = {thirdPair}.",
+          ]],
+          [["Учитываем каждый насос один раз", "Count each pump once"], [
+            "Каждый насос входит ровно в две пары. Сумма расходов пар {firstPair!} + {secondPair!} + {thirdPair!} = {pairSum} учитывает каждый насос дважды. Поэтому расход трёх насосов равен {pairSum!} ÷ 2 = {combined}.",
+            "Each pump appears in exactly two pairs. Adding the pair rates gives {firstPair!} + {secondPair!} + {thirdPair!} = {pairSum} and counts each pump twice. The flow rate for all three is {pairSum!} ÷ 2 = {combined}.",
+          ]],
+          [["Находим время наполнения", "Find the time to fill the pool"], [
+            "Делим объём бассейна на расход трёх насосов. Вместе они наполнят бассейн за {job!} ÷ {combined!} = {time}.",
+            "Divide the pool’s capacity by the combined rate. The three pumps fill the pool in {job!} ÷ {combined!} = {time}.",
+          ]],
+        ],
+      },
       topics: ["math:rates", "math:comparison"],
       equations: [
         ["x", "job/total", "min"],
@@ -863,6 +1007,29 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Первый насос перекачивает {sample} за {one}, второй — тот же объём за {two}. Вместе им нужно перекачать {target}. {question}",
         "One pump moves {sample} in {one}. The other moves the same volume in {two}. Together they must pump {target}. {question}",
       ],
+      derivation: {
+        calculations: {
+          firstRate: ["sample/one", "L/min"],
+          secondRate: ["sample/two", "L/min"],
+          combined: ["firstRate+secondRate", "L/min"],
+          time: ["target/combined", "min"],
+        },
+        answer: "time",
+        steps: [
+          [["Находим расход каждого насоса", "Find each pump’s flow rate"], [
+            "Делим один и тот же объём на время работы каждого насоса. Первый перекачивает {sample!} ÷ {one!} = {firstRate}, второй — {sample!} ÷ {two!} = {secondRate}.",
+            "Divide the same volume by each pump’s time. The first pumps {sample!} ÷ {one!} = {firstRate}, and the second pumps {sample!} ÷ {two!} = {secondRate}.",
+          ]],
+          [["Складываем расходы", "Add the flow rates"], [
+            "За каждую минуту оба насоса подают воду. Общий расход равен {firstRate!} + {secondRate!} = {combined}.",
+            "Both pumps move water in the same minute. The combined flow rate is {firstRate!} + {secondRate!} = {combined}.",
+          ]],
+          [["Находим время перекачки", "Find how long pumping takes"], [
+            "Делим нужный объём {target} на общий расход. Получаем {target!} ÷ {combined!} = {time}.",
+            "Divide the required volume of {target} by the combined rate. Pumping takes {target!} ÷ {combined!} = {time}.",
+          ]],
+        ],
+      },
       topics: ["math:rates"],
       equations: [
         ["x", "target/(sample/one+sample/two)", "min"],
@@ -901,6 +1068,30 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Петя и Ваня одновременно приступили к одинаковым тестам. Их темпы равны {a} и {b}. Петя завершил свой тест на {mins} позже. {question}",
         "Petya and Vanya start identical tests together, answering at {a} and {b}, respectively. Petya finishes {mins} later. {question}",
       ],
+      derivation: {
+        calculations: {
+          oneQuestion: ["1", "item"],
+          petyaTime: ["oneQuestion/a", "min"],
+          vanyaTime: ["oneQuestion/b", "min"],
+          difference: ["petyaTime-vanyaTime", "min"],
+          count: ["oneQuestion*mins/difference", "item"],
+        },
+        answer: "count",
+        steps: [
+          [["Переходим от темпа ко времени на вопрос", "Convert each rate to time per question"], [
+            "В часе 60 минут. Время на один вопрос получаем, разделив 60 минут на число вопросов за час. Петя тратит 60 ÷ {a!} = {petyaTime}, а Ваня — 60 ÷ {b!} = {vanyaTime}.",
+            "There are 60 minutes in an hour. Divide 60 minutes by the number of questions each boy answers in an hour. Petya takes 60 ÷ {a!} = {petyaTime}, and Vanya takes 60 ÷ {b!} = {vanyaTime}.",
+          ]],
+          [["Находим отставание на одном вопросе", "Find the difference for one question"], [
+            "Петя тратит на каждый вопрос на {petyaTime!} − {vanyaTime!} = {difference} больше. Эта разница накапливается за весь тест.",
+            "Petya takes {petyaTime!} − {vanyaTime!} = {difference} longer for each question. The difference adds up over the whole test.",
+          ]],
+          [["Находим число вопросов", "Find the number of questions"], [
+            "К концу теста разница во времени составила {mins}. Делим её на разницу для одного вопроса. Число вопросов равно {mins!} ÷ {difference!} = {count!}.",
+            "The total difference is {mins}. Divide that by the difference per question. The number of questions is {mins!} ÷ {difference!} = {count!}.",
+          ]],
+        ],
+      },
       topics: ["math:rates"],
       equations: [
         ["x/a-x/b", "mins", "min"],
@@ -1060,6 +1251,31 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Ученик выполняет {job} за {one}, токарь — за {two}. Ученик начинает первым, затем они заканчивают вместе. Ученик должен сделать в {ratio} раза больше деталей, чем токарь. {question}",
         "An apprentice takes {one} for {job}, a turner takes {two}. The apprentice starts first, then both finish together. The apprentice must produce {ratio} times the turner’s output. {question}",
       ],
+      derivation: {
+        calculations: {
+          parts: ["ratio+1", "1"],
+          apprenticeShare: ["ratio/parts", "1"],
+          turnerShare: ["1/parts", "1"],
+          apprenticeTime: ["one*apprenticeShare", "h"],
+          turnerTime: ["two*turnerShare", "h"],
+          delay: ["apprenticeTime-turnerTime", "h"],
+        },
+        answer: "delay",
+        steps: [
+          [["Делим общий заказ по условию", "Split the order in the stated ratio"], [
+            "Они вместе выполняют {job}. Если объём работы токаря принять за одну долю, то на весь заказ приходится {ratio!} + 1 = {parts!}. Ученик выполняет {ratio!} ÷ {parts!} = {apprenticeShare!} всего заказа, токарь — 1 ÷ {parts!} = {turnerShare!}.",
+            "Together they complete {job}. Count the turner’s contribution as one share. The whole order then contains {ratio!} + 1 = {parts!} shares. The apprentice does {ratio!} ÷ {parts!} = {apprenticeShare!} of the order, and the turner does 1 ÷ {parts!} = {turnerShare!}.",
+          ]],
+          [["Находим время работы каждого", "Find how long each person works"], [
+            "Время пропорционально доле заказа. Ученик работает {one!} × {apprenticeShare!} = {apprenticeTime}, токарь — {two!} × {turnerShare!} = {turnerTime}.",
+            "Time is proportional to the share of the order each person does. The apprentice works for {one!} × {apprenticeShare!} = {apprenticeTime}, and the turner works for {two!} × {turnerShare!} = {turnerTime}.",
+          ]],
+          [["Сравниваем моменты начала", "Compare the starting times"], [
+            "Оба заканчивают одновременно. Значит, токарь начинает через {apprenticeTime!} − {turnerTime!} = {delay} после ученика.",
+            "They finish at the same time. The turner starts {apprenticeTime!} − {turnerTime!} = {delay} after the apprentice.",
+          ]],
+        ],
+      },
       topics: ["math:rates", "math:stages"],
       equations: [
         ["x", "(one*ratio-two)/(ratio+1)", "h"],
@@ -1096,6 +1312,29 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Маша и Медведь съели {total} печенья и банку варенья. Начали и закончили вместе. Сначала Маша ела варенье, Медведь — печенье, потом поменялись. Медведь ест каждый продукт в {ratio} раза быстрее Маши. Варенье разделилось поровну. {question}",
         "Masha and Bear eat {total} cookies and a jar of jam, starting and finishing together. Masha starts on jam, Bear on cookies, then they swap. Bear eats either food {ratio} times as fast as Masha. Each eats half the jam. {question}",
       ],
+      derivation: {
+        calculations: {
+          cookieRatio: ["ratio*ratio", "1"],
+          parts: ["cookieRatio+1", "1"],
+          bearShare: ["cookieRatio/parts", "1"],
+          cookies: ["total*bearShare", "item"],
+        },
+        answer: "cookies",
+        steps: [
+          [["Сравниваем длительность этапов по варенью", "Use the jam to compare the two stages"], [
+            "На первом этапе варенье ест Маша, на втором — Медведь. Они съели поровну. Медведь ест быстрее, поэтому отношение времени Маши ко времени Медведя равно отношению скорости Медведя к скорости Маши, то есть {ratio!}.",
+            "Masha eats jam in the first stage, and Bear eats jam in the second. They eat equal amounts, so the ratio of Masha’s time to Bear’s time equals the ratio of Bear’s eating rate to Masha’s, which is {ratio!}.",
+          ]],
+          [["Сравниваем число печений", "Compare how many cookies they eat"], [
+            "Медведь ест печенье на первом этапе, а Маша — на втором. Отношение их темпов равно {ratio!}, и отношение времени за печеньем тоже равно {ratio!}. Число печений равно произведению темпа и времени, поэтому отношение числа печений Медведя к числу печений Маши равно {ratio!} × {ratio!} = {cookieRatio!}.",
+            "Bear eats cookies in the first stage, and Masha eats them in the second. The ratio of their cookie-eating rates is {ratio!}, and the ratio of their times eating cookies is also {ratio!}. Multiply rate by time to get the amount eaten. Bear ate {ratio!} × {ratio!} = {cookieRatio!} times as many cookies as Masha.",
+          ]],
+          [["Находим долю Медведя", "Find Bear’s share of the cookies"], [
+            "На одну долю Маши приходится {cookieRatio!} долей Медведя. Всего долей {cookieRatio!} + 1 = {parts!}, поэтому доля Медведя равна {cookieRatio!} ÷ {parts!} = {bearShare!}. Число съеденных им печений равно {total!} × {bearShare!} = {cookies!}.",
+            "For every share Masha eats, Bear eats {cookieRatio!} shares. Out of {cookieRatio!} + 1 = {parts!} shares, Bear’s fraction is {cookieRatio!} ÷ {parts!} = {bearShare!}. Bear ate {total!} × {bearShare!} = {cookies!} cookies.",
+          ]],
+        ],
+      },
       topics: ["math:rates", "math:stages"],
       equations: [
         ["x", "(total-x)*ratio*ratio", "item"],
@@ -1138,6 +1377,32 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "Four petrol stations lie on a ring road. The shortest distances along it are AB = {AB}, AC = {AC}, CD = {CD} and DA = {DA}. {question}",
       ],
       topics: ["math:cycle", "math:route"],
+      derivation: {
+        calculations: {
+          circuit: ["AC+CD+DA", "km"],
+          minCircuit: ["2*AB", "km"],
+          gapA: ["AC+DA-CD", "km"],
+          gapC: ["AC+CD-DA", "km"],
+          gapD: ["CD+DA-AC", "km"],
+          distance: ["AB-AC", "km"],
+        },
+        answer: "distance",
+        positive: ["gapA", "gapC", "gapD"],
+        steps: [
+          [["Нижняя граница длины кольца", "Minimum possible lap length"], [
+            "Между А и B кратчайшая дуга имеет длину {AB}. Она занимает не больше половины кольца, поэтому длина кольца не меньше 2 × {AB!} = {minCircuit}.",
+            "The shortest arc from A to B is {AB}. It can take up at most half the ring, so the ring is at least 2 × {AB!} = {minCircuit} long.",
+          ]],
+          [["Оборот по кратчайшим дугам", "One loop along the shortest arcs"], [
+            "Пройдём по кратчайшим дугам А → C → D → А. Их длины {AC}, {CD} и {DA}. Каждая меньше суммы двух других. Поэтому при любом выборе направлений знаковая сумма длин не равна нулю. Мы вернулись в А, значит, эта сумма соответствует целому числу оборотов. Её модуль не больше {AC!} + {CD!} + {DA!} = {circuit}. Вместе с нижней границей получаем длину кольца {circuit}.",
+            "Follow shortest arcs A → C → D → A, of lengths {AC}, {CD} and {DA}. Each arc is shorter than the other two combined, so the signed sum of lengths cannot be zero. The route returns to A, so this sum represents a whole number of laps. Its magnitude is at most {AC!} + {CD!} + {DA!} = {circuit}. With the lower bound, this gives a lap length of {circuit}.",
+          ]],
+          [["Кратчайший путь от B до C", "Shortest distance from B to C"], [
+            "Точка B находится на противоположной от А стороне кольца, в {AB} в любом направлении. В направлении от А к C дуга до B на {AB!} − {AC!} = {distance} длиннее дуги до C. Это и есть кратчайший путь от B до C.",
+            "B is opposite A, {AB} away in either direction. In the direction from A to C, the arc to B is longer than the arc to C by {AB!} − {AC!} = {distance}. This is the shortest distance from B to C.",
+          ]],
+        ],
+      },
       equations: [
         ["2*AB", "AC+CD+DA", "km"],
         ["x", "AB-AC", "km"],
@@ -1238,6 +1503,29 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "A car accelerates from rest at {acc}. Speed and distance satisfy v = √(2as). Its final speed is {v}. {question}",
       ],
       topics: ["math:inference"],
+      derivation: {
+        calculations: {
+          distance: ["v*v/(2*acc)", "km"],
+          elapsed: ["v/acc", "min"],
+          elapsedHours: ["elapsed", "h"],
+          average: ["v/2", "km/h"],
+        },
+        answer: "distance",
+        steps: [
+          [["Выражаем путь из формулы", "Rearrange for distance"], [
+            "Скорость v неотрицательна. Возводим обе части v = √(2as) в квадрат и получаем v² = 2as. Делим на 2a: s = v² ÷ (2a).",
+            "The speed v is nonnegative. Square both sides of v = √(2as) to get v² = 2as. Divide by 2a to obtain s = v² ÷ (2a).",
+          ]],
+          [["Путь за время разгона", "Distance under acceleration"], [
+            "Подставляем v = {v} и a = {acc!} км/ч². Получаем s = {v!}² ÷ (2 × {acc!}) = {distance}. При делении (км/ч)² на км/ч² остаются километры.",
+            "Substitute v = {v} and a = {acc!} km/h². This gives s = {v!}² ÷ (2 × {acc!}) = {distance}. Dividing (km/h)² by km/h² leaves kilometres.",
+          ]],
+          [["Проверка по скорости и времени", "Check using speed and time"], [
+            "При постоянном ускорении скорость растёт равномерно от нуля до {v}. Средняя скорость равна половине конечной, {average}, а длительность разгона v ÷ a равна {elapsed}, или {elapsedHours}. Умножаем среднюю скорость на время в часах и получаем тот же путь {average!} × ({elapsedHours!}) = {distance}.",
+            "With constant acceleration, the speed rises steadily from zero to {v}. The average speed is half the final speed, {average}, and the acceleration takes v ÷ a = {elapsed}, or {elapsedHours}. Multiplying the average speed by the elapsed time in hours gives the same distance, {average!} × ({elapsedHours!}) = {distance}.",
+          ]],
+        ],
+      },
       equations: [
         ["x", "v*v/(2*acc)", "km"],
       ],

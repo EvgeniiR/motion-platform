@@ -39,7 +39,11 @@ export function solveRepeatRoute(lesson: Lesson): Solution {
   const backRate = resolveQuantity(m.actor.stages[1].rate,lesson.parameters,sceneUnits(scene).rate).abs()
   const timeUnit = unitName(scene.period === 'hour' ? 'h' : 'min')
   const steps: Step[] = [{title:tr('Один полный цикл', 'One complete cycle'),
-    body:tr('Вперёд участник движется {{0}} {{1}} и проходит {{2}} × {{0}} = {{3}} {{4}}. Назад за {{5}} {{1}} он проходит {{6}} × {{5}} = {{7}} {{4}}. Смещение за полный цикл равно {{3}} − {{7}} = {{8}} {{4}}.',
+    body:question.answerQuantity === 'cycle'
+      ? tr('В полном цикле участник проходит {{0}} {{3}} вперёд и {{1}} {{3}} назад. За полный цикл он продвигается на {{0}} − {{1}} = {{2}} {{3}}.',
+        'In a complete cycle the participant advances {{0}} {{3}} and goes back {{1}} {{3}}. The net advance per complete cycle is {{0}} − {{1}} = {{2}} {{3}}.',
+        format(m.advance),format(m.retreat),format(m.gain),unit)
+      : tr('Вперёд участник движется {{0}} {{1}} и проходит {{2}} × {{0}} = {{3}} {{4}}. Назад за {{5}} {{1}} он проходит {{6}} × {{5}} = {{7}} {{4}}. Смещение за полный цикл равно {{3}} − {{7}} = {{8}} {{4}}.',
       'The forward leg lasts {{0}} {{1}} and covers {{2}} × {{0}} = {{3}} {{4}}. The return leg lasts {{5}} {{1}} and covers {{6}} × {{5}} = {{7}} {{4}}. The net movement per complete cycle is {{3}} − {{7}} = {{8}} {{4}}.',
       format(m.forwardTime.div(period)),timeUnit,format(m.forwardRate),format(m.advance),unit,format(returnTime.div(period)),format(backRate),format(m.retreat),format(m.gain))}]
   const firstPeak = m.initial.add(m.advance)

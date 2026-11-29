@@ -1,4 +1,5 @@
 import { tr } from '../i18n/messages'
+import { exerciseDerivation } from './exerciseDerivation';
 import { validateExperimentInteractions } from '../domain/experimentInteractions';
 import { shortProof } from './shortProof';
 import type { Lesson } from '../domain/model';
@@ -185,8 +186,9 @@ export function solve(lesson: Lesson): Solution {
     // admissible. Show its direct derivation after existence has been checked.
     const direct = result.status === 'solved' ? localGraphAnswer(problem) : undefined;
     const worked = direct && direct.answerKey === result.answerKey ? {...result, ...direct} : shortProof(problem, result);
-    const evidence = worked.status === 'solved' && !worked.evidence && encounterParameterEvidence(problem, worked);
-    return evidence ? {...worked, evidence} : worked;
+    const explained = exerciseDerivation(lesson, worked);
+    const evidence = explained.status === 'solved' && !explained.evidence && encounterParameterEvidence(problem, explained);
+    return evidence ? {...explained, evidence} : explained;
   } catch (error) {
     return diagnose(error);
   }

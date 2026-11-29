@@ -5,6 +5,23 @@ import type { MathTopicId } from '../catalogTopics'
 
 type Pair = [string, string]
 export type Quantity = [unit: string, russian: string, english: string]
+interface Derivation {
+  /** Intermediate quantities in dependency order. */
+  calculations: Record<string, [expression: string, unit: string]>
+  answer: string
+  /** The explanation uses the stated order of events only in this range. */
+  positive?: string[]
+  /** Interpolate a quantity by name, adding ! to omit its unit in formulas. */
+  steps: [title: Pair, body: Pair][]
+}
+
+interface CompiledDerivation {
+  calculations: [id: string, expression: Scalar, unit: string][]
+  answer: string
+  positive?: string[]
+  steps: Derivation['steps']
+}
+
 export interface Exercise {
   id: string
   title: string
@@ -19,6 +36,7 @@ export interface Exercise {
   answer: string
   lesson: Lesson
   statementEvidence?: 'speed-profile-graph'
+  derivation?: CompiledDerivation
 }
 
 export interface Run {
@@ -36,6 +54,7 @@ export interface Model {
   statement: Pair
   topics: MathTopicId[]
   equations: [left: string, right: string, unit: string][]
+  derivation?: Derivation
   illustration?: Record<string, [Quantity, string]>
   definitions?: Record<string, string>
   environment: Environment
@@ -98,6 +117,23 @@ function expression(source: string, symbols: Map<string, Scalar>): Scalar {
   return result
 }
 
+function compileDerivation(derivation: Derivation, model: Model): CompiledDerivation {
+  const symbols = new Map<string, Scalar>(Object.keys(model.givens).map(id => [id, {param:id}]))
+  const calculations: CompiledDerivation['calculations'] = []
+  for (const [id, [formula, unit]] of Object.entries(derivation.calculations)) {
+    if (symbols.has(id)) throw Error('Duplicate proof quantity ' + id)
+    calculations.push([id, expression(formula, symbols), unit])
+    symbols.set(id, {param:id})
+  }
+  if (!Object.hasOwn(derivation.calculations, derivation.answer)) {
+    throw Error('The proof must calculate its answer')
+  }
+  for (const id of derivation.positive ?? []) {
+    if (!symbols.has(id)) throw Error('Unknown proof quantity ' + id)
+  }
+  return {...derivation, calculations}
+}
+
 export function buildExercise(model: Model, entry: Entry): Exercise {
   const parameters: Parameter[] = []
   const labels: Record<string,string> = {}
@@ -133,5 +169,7 @@ export function buildExercise(model: Model, entry: Entry): Exercise {
       ...(['tank','work'].includes(model.environment) && {initialStock:'0'}),
       ...(model.separateStocks && {independentStocks:true})}}
   return {id:entry.id,title:entry.title[0],englishTitle:entry.title[1],family:entry.category[0],englishFamily:entry.category[1],
-    level:entry.level,setting:entry.setting,topics:model.topics,statement:model.statement,labels,answer:entry.answer,lesson,statementEvidence:model.statementEvidence}
+    level:entry.level,setting:entry.setting,topics:model.topics,statement:model.statement,labels,answer:entry.answer,lesson,
+    ...(model.statementEvidence && {statementEvidence:model.statementEvidence}),
+    ...(model.derivation && {derivation:compileDerivation(model.derivation, model)})}
 }

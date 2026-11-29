@@ -8,6 +8,11 @@ type PupilWording = Readonly<Partial<Record<string, {
   actorNames?: Readonly<Record<string, string>>
 }>>>
 
+const walkToWoods = {
+  russian: "Два пешехода одновременно выходят из дома к опушке, до которой {d}. Первый идёт со скоростью {a}, второй — со скоростью {b}. Второй доходит до опушки и сразу идёт назад с прежней скоростью. {question}",
+  english: "Two walkers leave home at the same time for the edge of the woods, {d} away. The first walks at {a} and the second at {b}. The second turns at the woods and walks back at the same speed. {question}",
+}
+
 export const curatedPupilCopyRussian: PupilWording = {
   ...exercisePupilWording('ru'),
   "road-courier-rider-duration": {
@@ -141,7 +146,26 @@ export const curatedPupilCopyRussian: PupilWording = {
       "timeA": "Время работы первого насоса отдельно",
       "timeB": "Время работы второго насоса отдельно"
     }
-  }
+  },
+  "exercise-apprentice": {
+    "statementTemplate": "Ученик выполняет заказ объёмом {job} за {one}, а токарь — за {two}. Им нужно вместе выполнить заказ такого же объёма. Ученик начинает первым, и оба заканчивают одновременно. Ученик должен сделать в {ratio} раза больше деталей, чем токарь. {question}"
+  },
+  "exercise-alternative-meeting": {
+    "parameterLabels": {"g": "Прибавка к скорости первого велосипедиста"},
+    "statementTemplate": "Два велосипедиста одновременно стартуют навстречу друг другу из пунктов, удалённых на {d}, и встречаются через {h}. При втором заезде они одновременно стартуют из тех же пунктов. Первый увеличивает скорость на {g}, а второй удваивает её. Теперь они встречаются через {j}. {question}"
+  },
+  "exercise-split-speed": {
+    "statementTemplate": "Две машины одновременно выехали на один и тот же маршрут и одновременно его закончили. Первая ехала равномерно. Вторая прошла половину пути со скоростью {v}, а затем ехала на {g} быстрее первой. {question}"
+  },
+  "exercise-walk-to-woods-1": {
+    "statementTemplate": walkToWoods.russian
+  },
+  "exercise-walk-to-woods-2": {
+    "statementTemplate": walkToWoods.russian
+  },
+  "exercise-walk-to-woods-3": {
+    "statementTemplate": walkToWoods.russian
+  },
 }
 
 export const curatedPupilCopyEnglish: PupilWording = {
@@ -284,5 +308,24 @@ export const curatedPupilCopyEnglish: PupilWording = {
       "timeA": "Time for the first pump alone",
       "timeB": "Time for the second pump alone"
     }
-  }
+  },
+  "exercise-apprentice": {
+    "statementTemplate": "Working alone, the apprentice can do {job} in {one}, and the turner can do the same amount in {two}. They must complete an order of that same size together. The apprentice starts first and they finish at the same time. The apprentice must produce {ratio} times the turner’s output. {question}"
+  },
+  "exercise-alternative-meeting": {
+    "parameterLabels": {"g": "Increase in the first cyclist’s speed"},
+    "statementTemplate": "Two cyclists start at the same time, riding towards each other from points {d} apart. They meet after {h}. They start at the same time again from those points. If the first increases speed by {g} and the second doubles speed, they meet after {j}. {question}"
+  },
+  "exercise-split-speed": {
+    "statementTemplate": "Two cars start along the same route at the same time and finish together. The first keeps a constant speed. The second covers half the route at {v} and then travels faster than the first by {g}. {question}"
+  },
+  "exercise-walk-to-woods-1": {
+    "statementTemplate": walkToWoods.english
+  },
+  "exercise-walk-to-woods-2": {
+    "statementTemplate": walkToWoods.english
+  },
+  "exercise-walk-to-woods-3": {
+    "statementTemplate": walkToWoods.english
+  },
 }

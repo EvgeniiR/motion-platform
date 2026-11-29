@@ -243,6 +243,13 @@ show the extreme paths. The proof uses the disclosed number of jumps and counts 
 endpoints by the number of rightward jumps. Descriptive lesson URLs also resolve
 the twelve previously distributed lesson identities.
 
+Direct exercise families can declare a bilingual derivation with named intermediate quantities.
+The expressions use the same unit-aware arithmetic as the lesson. After the full solver verifies
+the answer, the derivation is evaluated from the current disclosed values. It can follow a
+numeric variant or independent copy because recognition checks its equations, question and
+process independently of its catalogue document ID. Changes to those premises use the
+ordinary solver explanation.
+
 A ready task uses its classroom setting for catalogue display, search and filtering
 when that setting differs from the model environment. For example, the yacht and plane problem
 is classified under sea and air, while its model still uses the straight route geometry.
