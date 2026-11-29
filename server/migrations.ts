@@ -51,10 +51,12 @@ export async function migrateMotion(database: MotionDatabase): Promise<void> {
   await database.transaction(async (connection) => {
     // MOTN and 1 identify this migration lock within the shared PostgreSQL database.
     await connection.query('select pg_advisory_xact_lock($1::integer, $2::integer)', [0x4d4f544e, 1])
-    await connection.exec(`
-      create schema if not exists motion;
-      create table if not exists motion.schema_migrations (version integer primary key);
-    `)
+    const { rows: [schema] } = await connection.query<{ exists: boolean }>(
+      "select to_regnamespace('motion') is not null as exists",
+    )
+    // Production can provision this schema for a role without database-wide CREATE.
+    if (!schema.exists) await connection.exec('create schema if not exists motion')
+    await connection.exec('create table if not exists motion.schema_migrations (version integer primary key)')
 
     const { rows } = await connection.query<{ version: number }>(
       'select version from motion.schema_migrations order by version',

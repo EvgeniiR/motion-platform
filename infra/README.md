@@ -58,6 +58,8 @@ for drafts, saved lessons and device settings.
 
 ## Accounts and lesson storage
 
+Use the [production account API guide](account-api.md) to stage the private service.
+
 The private library uses the existing Math Platform sign-in service and PostgreSQL database.
 Enable the feature only after mounting the Motion plugin and installing both same-origin API
 routes. Each subject owns its draft and library for the same account. Motion keeps its

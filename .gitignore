@@ -5,6 +5,7 @@
 
 /node_modules/
 /dist/
+/dist-api/
 /playwright-report/
 /test-results/
 /.motion-demo/
