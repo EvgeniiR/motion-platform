@@ -8,7 +8,7 @@ import {
   type Actor, type Lesson, type Scalar,
 } from '../domain/model'
 import { q } from '../domain/rational'
-import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
+import { displayUnit, resolveQuantity, sceneUnits, unitConversion } from '../domain/units'
 import { workRunLabel } from '../content/workComparisonText'
 
 export interface VariantInput {id: string; label: string; unit: string; value: string}
@@ -28,6 +28,10 @@ function invalid(label: string): never {
 
 /** A vertex owns the next stage's start. Its ordinate continues across a
  * horizontal segment: a declared stop must stay a stop when the height moves. */
+export function graphInputId(stageId: string, field: 'minutes' | 'to') {
+  return 'graph:' + stageId + ':' + field
+}
+
 function graphBindings(lesson: Lesson, actor: Actor, add: Add) {
   const {question, scene} = lesson
   const stages = actor.stages
@@ -36,11 +40,10 @@ function graphBindings(lesson: Lesson, actor: Actor, add: Add) {
     const next = stages[index + 1]
     if (!graph || next?.start.kind !== 'time' || typeof next.start.minutes !== 'string') continue
     const asked = question.kind === 'graphSpeed' ? question.stageId : undefined
-    const prefix = 'graph:' + stage.id
     const label = tr('График «{{0}}», вершина {{1}}', 'Graph for “{{0}}”, vertex {{1}}', actor.name, index + 2)
     if (!asked || asked === stage.id || asked === next.id) {
       const start = next.start
-      add(prefix + ':minutes', label + tr(', время', ', time'), 'min', graph.endMinutes, value => {
+      add(graphInputId(stage.id, 'minutes'), label + tr(', время', ', time'), 'min', graph.endMinutes, value => {
         graph.endMinutes = value
         start.minutes = value
       })
@@ -58,7 +61,9 @@ function graphBindings(lesson: Lesson, actor: Actor, add: Add) {
     const following = stages[end]?.graph
     const joins = following?.quantity === graph.quantity && equalLiterals(following.from, graph.to)
     if (asked && !stages.slice(index, end + (joins ? 1 : 0)).some(s => s.id === asked)) continue
-    add(prefix + ':to', label + (graph.quantity === 'distance' ? tr(', путь', ', distance') : tr(', координата', ', position')), scene.unit, graph.to, value => {
+    const ordinate = graph.quantity === 'distance' ? tr(', путь', ', distance')
+      : unitConversion(scene.unit, 'km/h') ? tr(', скорость', ', speed') : tr(', координата', ', position')
+    add(graphInputId(stage.id, 'to'), label + ordinate, scene.unit, graph.to, value => {
       graph.to = value
       for (const plateau of governed.slice(1)) plateau.from = plateau.to = value
       if (joins) following.from = value

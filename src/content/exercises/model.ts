@@ -18,6 +18,7 @@ export interface Exercise {
   labels: Record<string, string>
   answer: string
   lesson: Lesson
+  statementEvidence?: 'speed-profile-graph'
 }
 
 export interface Run {
@@ -45,6 +46,7 @@ export interface Model {
   current?: string
   runs: Run[]
   separateStocks?: boolean
+  statementEvidence?: 'speed-profile-graph'
 }
 
 export interface Entry {
@@ -131,5 +133,5 @@ export function buildExercise(model: Model, entry: Entry): Exercise {
       ...(['tank','work'].includes(model.environment) && {initialStock:'0'}),
       ...(model.separateStocks && {independentStocks:true})}}
   return {id:entry.id,title:entry.title[0],englishTitle:entry.title[1],family:entry.category[0],englishFamily:entry.category[1],
-    level:entry.level,setting:entry.setting,topics:model.topics,statement:model.statement,labels,answer:entry.answer,lesson}
+    level:entry.level,setting:entry.setting,topics:model.topics,statement:model.statement,labels,answer:entry.answer,lesson,statementEvidence:model.statementEvidence}
 }
