@@ -1,3 +1,4 @@
+import type { StatedReadings } from './statedReadings';
 import { seriesColor } from './seriesColor';
 import { exact } from '../timeline/labels';
 import type { ProofMoment } from '../solver/evidence';
@@ -30,7 +31,7 @@ interface SceneViewProps {
   landmarkEdit?: EditLandmarks;
   relative?: boolean;
   departures?: RingDeparture[];
-  hiddenRateActor?: string;
+  givens?: StatedReadings;
   onSelectActor?: (id: string) => void;
   proofMoment?: ProofMoment;
 }
@@ -71,14 +72,18 @@ export default function SceneView(props: SceneViewProps) {
         const position = state.position;
         const value = props.playing ? '' : pausedReading(position)+' '+unit;
         const amount = env==='tank' ? (state.rate.cmp(0)===0 ? 'кран закрыт' : 'кран открыт') : value;
-        const hideRate = props.hiddenRateActor === actor.id;
-        const rate = hideRate ? '' : pausedReading(state.rate)+' '+rateUnit;
+        const given = props.givens?.actor(actor.id,frame.time);
+        const rate = props.givens
+          ? given?.rateFromGraph ? 'Скорость по графику' : [given?.commandedRate, props.givens.hasCurrent && given?.waterRate && 'отн. воды'].filter(Boolean).join(' ')
+          : pausedReading(state.rate)+' '+rateUnit;
+        const reading = props.givens && env !== 'tank' ? given?.position : amount;
+        const label = [(!props.playing || env === 'tank') && reading, rate].filter(Boolean).join(' · ');
         const content = <>
           <span className={'mp-scene-marker mp-marker-'+i%3} style={{backgroundColor:seriesColor(actor.color)}} aria-hidden="true"/>
           <span className="mp-scene-name">{actor.name}</span>
-          <span className="mp-scene-value" title={props.playing ? undefined : position.toString()+' '+unit}>{(!props.playing || env==='tank') && <>{amount}{rate && ' · '}</>}{rate}</span>
+          <span className="mp-scene-value" title={props.playing || props.givens ? undefined : position.toString()+' '+unit}>{label}</span>
         </>;
-        const metadata = { 'data-actor-id':actor.id, 'data-position': state.position.toString(), 'data-distance':state.distance.toString(), 'data-rate':hideRate ? undefined : state.rate.toString() };
+        const metadata = { 'data-actor-id':actor.id, 'data-position': state.position.toString(), 'data-distance':state.distance.toString(), 'data-rate':state.rate.toString() };
         return onSelectActor ? <button type="button" key={actor.id} {...metadata} aria-label={'Выбрать: '+actor.name} className="mp-scene-legend-item" onClick={() => onSelectActor(actor.id)}>{content}</button> : <span key={actor.id} {...metadata} className="mp-scene-legend-item">{content}</span>;
       })}
     </div>;
@@ -87,7 +92,7 @@ export default function SceneView(props: SceneViewProps) {
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} proofMoment={cue} width={plateWidth} unit={unit} rateUnit={rateUnit}/>}
-    {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current ? <WaterSpeeds key={lesson.id} hiddenRateActor={props.hiddenRateActor} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
-    {frame.tankFlow && <TankBalance flow={frame.tankFlow} unit={rateUnit}/>}
+    {cyclic ? <RoundReadings {...props} unit={unit} rateUnit={rateUnit}/> : frame.current ? <WaterSpeeds key={lesson.id} givens={props.givens} actors={lesson.scene.actors} frame={frame} unit={unit} rateUnit={rateUnit} playing={props.playing} onSelectActor={onSelectActor}>{legend}</WaterSpeeds> : legend}
+    {frame.tankFlow && !props.givens && <TankBalance flow={frame.tankFlow} unit={rateUnit}/>}
   </div>;
 }

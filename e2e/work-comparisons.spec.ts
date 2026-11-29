@@ -29,6 +29,7 @@ test.use({viewport:{width:1440,height:900}})
 
 test('each pipe experiment has its own clock, stock graph, table and notebook anchor', async ({page}) => {
   await openTask(page,'tank-compared-inlets')
+  await page.getByRole('checkbox',{name:'Показать вычисленные значения'}).check()
   const stock = page.getByTestId('scene-view')
   await expect(experiment(page,'Восточная')).toHaveAttribute('aria-pressed','true')
   await seek(page,'12')

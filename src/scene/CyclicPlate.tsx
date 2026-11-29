@@ -6,6 +6,7 @@ import { MotionArrow, RingRacer } from './RingRacer';
 import { seriesColor } from './seriesColor';
 import { ClockAngleControl, ClockArc, clockMeasurement, measuredHands } from './ClockAngle';
 import { q } from '../domain/rational';
+import type { StatedReadings } from './statedReadings';
 import { resolveQuantity } from '../domain/units';
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Lesson } from '../domain/model';
@@ -89,7 +90,7 @@ const RoundBase = memo(function RoundBase({ clock, asphalt, lanes, schematic, re
   </g>;
 });
 
-export function CyclicPlate({ lesson, simulation, frame, playing, schematic, relative = false, departures, unit, rateUnit, onSelectActor }: { lesson: Lesson; simulation: Simulation; frame: Frame; playing?: boolean; schematic: boolean; relative?: boolean; width: number; unit: string; rateUnit: string; departures?: RingDeparture[]; onSelectActor?: (id: string) => void }) {
+export function CyclicPlate({ lesson, simulation, frame, givens, playing, schematic, relative = false, departures, unit, rateUnit, onSelectActor }: { givens?: StatedReadings; lesson: Lesson; simulation: Simulation; frame: Frame; playing?: boolean; schematic: boolean; relative?: boolean; width: number; unit: string; rateUnit: string; departures?: RingDeparture[]; onSelectActor?: (id: string) => void }) {
   const clock = lesson.scene.environment === 'clock';
   const labelScale = useDisplayLabelScale();
   const markHeight = 18*labelScale;
@@ -119,20 +120,20 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
   const width = Math.max(264, size.width * height / size.height);
   const [measureAngle, setMeasureAngle] = useState(false);
   const pair = useMemo(() => measuredHands(lesson), [lesson]);
-  const measurement = measureAngle && pair
+  const measurement = !givens && measureAngle && pair
     ? clockMeasurement(frame.actors[pair.first].position, frame.actors[pair.second].position, simulation.extent)
     : undefined;
   const marks = useMemo(() => {
     if (!relative) return lesson.scene.landmarks.map(m => {
       const value = resolveQuantity(m.at, lesson.parameters, lesson.scene.unit);
-      return {id:m.id, text:m.label+' · '+measure(value)+' '+unit, angle:angle(value,simulation.extent), reference:false};
+      return {id:m.id, text:m.label+' · '+(givens?.mark(m.id) ?? measure(value)+' '+unit), angle:angle(value,simulation.extent), reference:false};
     });
     const starts = (opening ? departures ?? [] : []).map(m => {
       const value = resolveQuantity(lesson.scene.actors[m.actorIndex].initial, lesson.parameters, lesson.scene.unit).mod(simulation.extent);
-      return {id:'departure-'+m.id, text:m.label+' · '+measure(value)+' '+unit, angle:angle(value,simulation.extent), reference:value.cmp(0) === 0};
+      return {id:'departure-'+m.id, text:m.label+' · '+(givens?.mark(m.id) ?? measure(value)+' '+unit), angle:angle(value,simulation.extent), reference:value.cmp(0) === 0};
     });
     return starts.some(m => m.reference) ? starts : [...starts, {id:'relative-origin',text:'0 '+unit,angle:0,reference:true}];
-  }, [lesson,simulation,unit,relative,opening,departures]);
+  }, [lesson,simulation,unit,relative,opening,departures,givens]);
   // Long hands go beneath short hands, so both outlines survive a coincidence.
   const actors = useMemo(() => lesson.scene.actors.map((actor,i) => ({actor,i})).sort((a,b) =>
     clock ? Number(a.actor.glyph === 'hourHand') - Number(b.actor.glyph === 'hourHand') : 0),[lesson,clock]);
@@ -159,10 +160,10 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
   const extraBottom=southRows*markRow;
   const scale = Math.min(size.width / width, size.height / (height+extraTop+extraBottom));
   const hitRadius = Math.max(14,22*labelScale / scale);
-  return <>{!clock && !sideLabels && <CompactRingLabels lesson={lesson} frame={frame} rateUnit={rateUnit} schematic={schematic}/>}
+  return <>{!clock && !sideLabels && <CompactRingLabels lesson={lesson} frame={frame} givens={givens} rateUnit={rateUnit} schematic={schematic}/>}
     <div className="mp-round-viewport" ref={viewport}><svg role="img" className="mp-scene-plate" data-testid="scene-plate" aria-label={lesson.title} viewBox={`0 ${-extraTop} ${width} ${height+extraTop+extraBottom}`}>
     {(extraTop>0 || extraBottom>0) && <rect x="0" y={-extraTop} width={width} height={height+extraTop+extraBottom} fill="var(--plate-paper, #e5ede4)"/>}
-    <RoundBase atStart={frame.time.cmp(0) === 0} meetingText={shared === undefined ? undefined : measure(q(shared))+' '+unit} asphalt={!clock && lesson.scene.actors.some(a => a.glyph === 'car')} lanes={actors.length} sideLabels={sideLabels} clock={clock} height={height} width={width} schematic={schematic} relative={relative} extentText={measure(simulation.extent)+' '+unit} labelScale={labelScale}/>
+    <RoundBase atStart={frame.time.cmp(0) === 0} meetingText={givens || shared === undefined ? undefined : measure(q(shared))+' '+unit} asphalt={!clock && lesson.scene.actors.some(a => a.glyph === 'car')} lanes={actors.length} sideLabels={sideLabels} clock={clock} height={height} width={width} schematic={schematic} relative={relative} extentText={givens?.extent ?? measure(simulation.extent)+' '+unit} labelScale={labelScale}/>
     <g transform={`translate(${width/2} ${height/2})`}>
       {marks.map(m => <g key={m.id} data-landmark-id={relative ? undefined : m.id} data-ring-mark={clock ? undefined : m.id} data-reference-origin={m.reference || undefined} transform={`rotate(${m.angle})`}>
         <title>{m.text}</title>
@@ -179,7 +180,7 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
         </g>;
       })}
       {measurement && <ClockArc {...measurement}/>}
-      {sideLabels && <WideRingLabels lesson={lesson} frame={frame} placements={placements} marks={marks}
+      {sideLabels && <WideRingLabels lesson={lesson} frame={frame} givens={givens} placements={placements} marks={marks}
         rateUnit={rateUnit} schematic={schematic} width={width} height={height} labelScale={labelScale}/>}
       {actors.map(({actor,i}) => {
         const state = frame.actors[i];
@@ -214,7 +215,7 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
       {[...occupied].filter(([, count]) => count > 1).map(([coordinate]) => {
         const pin = point(angle(q(coordinate), simulation.extent), radius);
         return <g key={coordinate} data-ring-meeting={coordinate} transform={`translate(${pin.x} ${pin.y})`} pointerEvents="none">
-          <title>{`В одной точке · ${measure(q(coordinate))} ${unit}`}</title>
+          <title>{givens ? 'В одной точке' : `В одной точке · ${measure(q(coordinate))} ${unit}`}</title>
           <circle r="5.5" fill="var(--plate-card, #fffcf0)" stroke="var(--plate-axis, #253f42)" strokeWidth="2"/>
           <circle r="2" fill="var(--plate-axis, #253f42)"/>
         </g>;
@@ -222,7 +223,7 @@ export function CyclicPlate({ lesson, simulation, frame, playing, schematic, rel
       {clock && <><circle r="5.5" fill="var(--plate-label, #827958)" stroke="var(--plate-card, #f0deb0)" strokeWidth="1.5"/><circle r="2.2" fill="var(--plate-card, #f6df9f)"/></>}
     </g>
   </svg></div>
-    {pair && <ClockAngleControl playing={playing} enabled={measureAngle} set={setMeasureAngle} sweep={measurement?.sweep}
+    {pair && !givens && <ClockAngleControl playing={playing} enabled={measureAngle} set={setMeasureAngle} sweep={measurement?.sweep}
       names={actors.length>2 ? lesson.scene.actors[pair.first].name+' и '+lesson.scene.actors[pair.second].name : undefined}/>}
   </>;
 }

@@ -7,7 +7,9 @@ a PC or interactive whiteboard to change givens, explore the process and record 
 Open a built-in lesson or create a scene with your own participants, landmarks, stage rules and
 question. Edit route landmarks in the scene or enter exact coordinates. Linked settings show
 where a quantity is used and edit its original value. The statement follows those givens.
-The animation, graph and table share a time cursor. Graph and table observations can become
+The animation, graph and table share a time cursor. In lessons with inferred values,
+**Показать вычисленные значения** reveals measurements of the moving scene while the
+condition keeps its givens and unknowns. Graph and table observations can become
 givens. In **График** or **Таблица**, choose **Задать ломаной** to state a motion law from
 exact vertices. The condition includes its graph, and the class can find a speed from its slope.
 
