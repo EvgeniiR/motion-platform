@@ -28,7 +28,7 @@ test('largest tablet view keeps the starting riders, plaque and readings visible
       const stripe = svg.querySelector('[data-track-start]')!.getBoundingClientRect()
       const box = plaque.getBoundingClientRect()
       const rim = svg.querySelector('circle[r="117"]')!.getBoundingClientRect()
-      const localNames = [...svg.querySelectorAll('[data-local-label]')]
+      const localNames = [...el.querySelectorAll('[data-local-label]')]
       const hitNamesFit = localNames.every(label => {
         const name = label.querySelector('.mp-racer-name')!
         return name.clientWidth >= name.scrollWidth
@@ -81,5 +81,36 @@ test('at a relative encounter both lane glyphs point to the same measured track 
     expect(pinDistance).toHaveLength(3)
     for (const distance of pinDistance) expect(distance).toBeLessThan(.1)
     await expect(plate.locator('[data-ring-direction]')).toHaveCount(1)
+  }
+})
+
+test('compact ring separates runners and their speeds at encounters around the circuit', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/motion/?lesson=ring-repeated-meetings')
+  await page.getByRole('dialog').getByRole('button', {name:'Открыть урок',exact:true}).click()
+  const scene = page.getByTestId('scene-view')
+  const plate = scene.getByTestId('scene-plate')
+  const transport = page.getByRole('region',{name:'Управление временем'})
+  await transport.getByRole('button',{name:'Настройки времени'}).click()
+  for (const [time, coordinate] of [['0','0'], ['3','450'], ['6','150']]) {
+    await transport.getByRole('textbox',{name:'Точное время, мин'}).fill(time)
+    await transport.getByRole('button',{name:'Перейти',exact:true}).click()
+    await expect(plate.locator('[data-ring-meeting]')).toHaveAttribute('data-ring-meeting',coordinate)
+    for (const mode of ['Иллюстрация','Схема']) {
+      await page.getByRole('button',{name:mode,exact:true}).click()
+      await expect(scene.locator('[data-local-label="first"]')).toContainText('+150 м/мин')
+      await expect(scene.locator('[data-local-label="second"]')).toContainText('100 м/мин')
+      const geometry = await scene.evaluate(root => {
+        const svg = root.querySelector('svg.mp-scene-plate')!
+        const actorBoxes = [...svg.querySelectorAll('[data-ring-body]')].map(node => node.getBoundingClientRect())
+        const [a,b] = actorBoxes
+        const gap = Math.max(b.left-a.right, a.left-b.right, b.top-a.bottom, a.top-b.bottom)
+        const labels = root.querySelector('.mp-ring-roster')!.getBoundingClientRect()
+        const heading = svg.querySelector('.mp-track-caption')!.getBoundingClientRect()
+        return {gap, labelClearance:heading.top-labels.bottom}
+      })
+      expect(geometry.gap).toBeGreaterThan(4)
+      expect(geometry.labelClearance).toBeGreaterThan(15)
+    }
   }
 })

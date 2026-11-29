@@ -256,9 +256,11 @@ current cursor and notebook remain in place.
 Circular scenes use one centered track or dial and a shared table below it. A wide
 ring viewport places labels in the available side margins, with leaders ending at
 the fixed marks and the current riders, with signed speeds next to their names. Narrow or densely marked rings pack their
-landmark labels above and below the track. Ground
+landmark labels above and below the track and keep participant names and signed speeds
+in a separate row. Ground
 coordinates wrap on one circular centerline. Actor glyphs occupy equal-width visual
-lanes with radial ties to their actual positions. Exact coincidences share a single
+lanes with ties to their actual positions. As travellers approach, their glyphs fan out
+around the course and their measured anchors continue along the centerline. Exact coincidences share a single
 target on that centerline. When all participants meet after departure, the infield
 shows their common coordinate. Asphalt and kerbs distinguish a motor circuit from an athletics
 track. Complete laps use distance traveled.

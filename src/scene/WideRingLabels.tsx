@@ -1,6 +1,6 @@
 import type { Lesson } from '../domain/model'
-import type { Frame, Simulation } from '../domain/simulation'
-import { angle, racingLane, roundPoint } from './projection'
+import type { Frame } from '../domain/simulation'
+import { ringPlacements, roundPoint } from './projection'
 import { pausedReading } from '../timeline/readings'
 import { seriesColor } from './seriesColor'
 
@@ -35,8 +35,26 @@ function packSide(labels: Callout[], halfHeight: number) {
   return positions
 }
 
-export function WideRingLabels({lesson, frame, extent, marks, rateUnit, schematic, width, height, labelScale}: {
-  lesson: Lesson; frame: Frame; extent: Simulation['extent']
+function rateLabel(rate: Frame['actors'][number]['rate'], unit: string) {
+  return (rate.cmp(0) > 0 ? '+' : '') + pausedReading(rate) + ' ' + unit
+}
+
+export function CompactRingLabels({lesson, frame, rateUnit, schematic}: {
+  lesson: Lesson; frame: Frame; rateUnit:string; schematic:boolean
+}) {
+  if (!lesson.scene.actors.length || lesson.scene.actors.length > 2) return null
+  return <div className="mp-ring-roster" aria-label="Участники на трассе">
+    {lesson.scene.actors.map((actor,i) => <div key={actor.id} data-local-label={actor.id}>
+      <i className={'mp-scene-marker mp-marker-'+i%3}
+        style={{backgroundColor:schematic ? seriesColor(actor.color) : actor.color}} aria-hidden="true"/>
+      <span className="mp-racer-name">{actor.name}</span>
+      <strong>{rateLabel(frame.actors[i].rate, rateUnit)}</strong>
+    </div>)}
+  </div>
+}
+
+export function WideRingLabels({lesson, frame, placements, marks, rateUnit, schematic, width, height, labelScale}: {
+  lesson: Lesson; frame: Frame; placements: ReturnType<typeof ringPlacements>
   marks: {id:string; text:string; angle:number; reference:boolean}[]; rateUnit:string; schematic:boolean
   width:number; height:number; labelScale:number
 }) {
@@ -50,13 +68,11 @@ export function WideRingLabels({lesson, frame, extent, marks, rateUnit, schemati
   })
   const participants = lesson.scene.actors
   if (participants.length <= 2) participants.forEach((actor,i) => {
-    const degrees = angle(frame.actors[i].position, extent)
-    const tip = roundPoint(degrees, racingLane(i, participants.length))
+    const {tip} = placements[i]
     // At twelve and six both riders can share an angle. Opposite sides keep
     // their two names and the separate lane glyphs identifiable at a meeting.
     const side = Math.abs(tip.x)<18 ? (i === 0 ? -1 : 1) : Math.sign(tip.x)
-    const speed = frame.actors[i].rate
-    const rate = (speed.cmp(0) > 0 ? '+' : '') + pausedReading(speed) + ' ' + rateUnit
+    const rate = rateLabel(frame.actors[i].rate, rateUnit)
     labels.push({id:actor.id, actor:true, text:actor.name, rate, tip, side,
       color:schematic ? seriesColor(actor.color) : actor.color, height:34*labelScale,
       width:Math.min(available, Math.max(66, Math.max(actor.name.length, rate.length)*7.7*labelScale+19))})

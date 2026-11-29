@@ -2,7 +2,7 @@ import { resolveQuantity } from '../domain/units';
 import { type Lesson } from '../domain/model';
 import { trainLeftEnd } from '../domain/train';
 import { q, type Rational } from '../domain/rational';
-import type { Simulation } from '../domain/simulation';
+import type { Frame, Simulation } from '../domain/simulation';
 
 export function routeBounds(lesson: Lesson, simulation: Simulation) {
   let left = q(0);
@@ -69,6 +69,37 @@ export const ringHalfWidth = 22;
 export function racingLane(index: number, participantCount: number) {
   const count = Math.max(2, participantCount);
   return ringRadius - ringHalfWidth + (index + 0.5) * 2 * ringHalfWidth / count;
+}
+
+/** Draw nearby glyphs apart without moving their measured coordinate. Signed
+ * headings fan opposing travellers in their direction of travel. The offset
+ * fades to zero as a pair separates, including across the wrap at zero. */
+export function ringPlacements(actors: Frame['actors'], extent: Rational) {
+  const measured = actors.map(state => ({
+    degrees: angle(state.position, extent),
+    direction: state.rate.cmp(0),
+    position: state.position.mod(extent).toString(),
+  }));
+  const glyphScale = actors.length > 3 ? Math.max(.43, 3/actors.length) : 1;
+  return measured.map((actor, i) => {
+    const lane = racingLane(i, actors.length);
+    let lateral = 0;
+    let nearest = 0;
+    for (const [j, other] of measured.entries()) {
+      if (i === j) continue;
+      const distance = Math.abs(other.degrees - actor.degrees);
+      const gap = Math.min(distance, 360-distance);
+      const closeness = Math.max(0, 1 - gap/(40*glyphScale));
+      // Smoothstep keeps both the approach and the departure continuous.
+      const weight = closeness*closeness*(3-2*closeness);
+      const order = Math.sign(actor.direction-other.direction || i-j);
+      lateral += order * weight;
+      nearest = Math.max(nearest, weight);
+    }
+    const visualDegrees = actor.degrees + Math.max(-48,Math.min(48,18*glyphScale*lateral));
+    const visualRadius = lane + 6*(lane-ringRadius)/(ringHalfWidth/2)*nearest;
+    return {...actor, visualDegrees, visualRadius, glyphScale, tip:roundPoint(visualDegrees, visualRadius)};
+  });
 }
 
 export function roundPoint(degrees: number, radius: number) {
