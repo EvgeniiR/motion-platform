@@ -3,6 +3,7 @@ import { describeDomainError } from '../domain/errors'
 import { displayUnit, normalizeScalar, resolveQuantity } from '../domain/units'
 import type { Parameter, Scalar } from '../domain/model'
 import type { Destination } from './authoringNavigation'
+import { Icon } from './ui'
 
 interface FieldIssue {
   path: string
@@ -26,10 +27,10 @@ export function Field({ label, children, path }: { label: string; children: Reac
   return <label className="wb-field" data-field={path}><span>{label}</span>{children}<FieldIssueMessage issue={issue}/></label>
 }
 
-export function TextField({ label, value, set, required = true, path, issueId }: {
-  label: string; value: string; set: (value: string) => void; required?: boolean; path?: string; issueId?: string
+export function TextField({ label, value, set, required = true, path }: {
+  label: string; value: string; set: (value: string) => void; required?: boolean; path?: string
 }) {
-  const describedBy = useFieldIssue(path)?.id ?? issueId
+  const describedBy = useFieldIssue(path)?.id
   return <Field label={label} path={path}><input aria-label={label} aria-invalid={describedBy ? true : undefined}
     aria-describedby={describedBy} value={value} required={required} onChange={e => set(e.target.value)}/></Field>
 }
@@ -82,7 +83,13 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
   const source = typeof value === 'string' ? 'number' : 'param' in value ? 'p:' + value.param : 'formula'
   const expression = typeof value === 'object' && 'op' in value ? value : undefined
   const bound = typeof value === 'object' && 'param' in value ? parameters.find(p => p.id === value.param) : undefined
-  const linkedUses = bound && editor ? editor.uses(bound.id).filter(use => use.path !== path) : []
+  const linked = bound && editor
+  const linkedUses = changeSource && bound && editor ? editor.uses(bound.id).filter(use => use.path !== path) : []
+  const fieldUnit = unit && displayUnit(unit)
+  const sourceUnit = bound && displayUnit(bound.unit || unit || '')
+  const unitSuffix = ', ' + fieldUnit
+  const caption = linked && fieldUnit && label.endsWith(unitSuffix) ? label.slice(0, -unitSuffix.length) : label
+  const sourceLabel = 'Источник · ' + label
   let unitIssue = ''
   if (unit !== undefined && typeof value === 'object') {
     try { normalizeScalar(value, parameters, unit) } catch (err) { unitIssue = describeDomainError(err) }
@@ -104,21 +111,26 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
     setChangeSource(false)
   }
   return <fieldset className="wb-scalar aw-scalar" data-field={depth === 0 ? path : undefined} tabIndex={-1}
-    aria-describedby={issue?.id}><legend>{label}</legend>
+    aria-label={caption === label ? undefined : label} aria-describedby={issue?.id}><legend>{caption}</legend>
     {typeof value === 'string' && <div className="aw-literal">
       <input aria-label={label} aria-invalid={issue ? true : undefined} aria-describedby={issue?.id} value={value} required onChange={e => set(e.target.value)}/>
-      <button type="button" aria-label={'Источник · ' + label} title="Выбрать величину или формулу"
+      <button type="button" aria-label={sourceLabel} title="Выбрать величину или формулу"
         aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>Число <span aria-hidden="true">⌄</span></button>
     </div>}
     {bound && editor && <div className="aw-linked">
-      <TextField label={bound.label + (bound.unit ? ', ' + displayUnit(bound.unit) : '')} value={bound.value} issueId={issue?.id}
-        set={amount => editor.change(bound.id, amount)}/>
-      <small>{bound.given ? 'Величина из условия' : 'Пробное значение для сцены'}</small>
-      {linkedUses.length > 0 && <div className="aw-uses"><small>Также изменится</small>
-        {linkedUses.map(use => <button type="button" className="aw-link" key={use.path}
-          onClick={() => editor.navigate(use)}>{use.label}</button>)}
-      </div>}
-      <button type="button" className="aw-link" onClick={() => editor.navigate({section:'Величины', parameter:bound.id, path:bound.id + '.value'})}>Настройки величины</button>
+      {!bound.given && <small>Пробное значение для сцены</small>}
+      <div className="aw-linked-row">
+        <div className="aw-linked-amount">
+          <input aria-label={bound.label + (sourceUnit ? ', ' + sourceUnit : '')}
+            aria-invalid={issue ? true : undefined} aria-describedby={issue?.id} value={bound.value} required
+            onChange={e => editor.change(bound.id, e.target.value)}/>
+          {sourceUnit && <span aria-hidden="true">{sourceUnit}</span>}
+        </div>
+        <button type="button" className="aw-source-toggle aw-linked-source" aria-label={sourceLabel}
+          aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>
+          Источник <Icon name="chevron" size={14}/>
+        </button>
+      </div>
     </div>}
     {unitIssue && <small role="status" className="wb-error">{unitIssue}</small>}
     {source.startsWith('p:') && !bound && <span className="wb-error">Величина удалена. Выберите другой источник.</span>}
@@ -127,16 +139,28 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
       <button type="button" className="wb-text" aria-controls={formulaId} aria-expanded={editFormula}
         onClick={() => setEditFormula(!editFormula)}>{editFormula ? 'Свернуть формулу' : 'Изменить формулу'}</button>
     </div>}
-    {typeof value !== 'string' && <button type="button" className="aw-source-toggle" aria-label={'Источник · ' + label}
+    {typeof value !== 'string' && !linked && <button type="button" className="aw-source-toggle" aria-label={sourceLabel}
       aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>
       {expression ? 'Задано формулой' : 'Связано с величиной'} <span aria-hidden="true">⌄</span>
     </button>}
-    {changeSource && <SelectFace text={source === 'number' ? 'Отдельное число' : expression ? 'Формула' : bound?.label ?? 'Величина удалена'}><select id={sourceId} aria-label={'Источник · ' + label} value={source} onChange={e => choose(e.target.value)}>
-      {source.startsWith('p:') && !bound && <option value={source} disabled>Величина удалена</option>}
-      <option value="number">Отдельное число</option>
-      {candidates.length > 0 && <optgroup label="Величины задачи">{candidates.map(p => <option key={p.id} value={'p:' + p.id}>{p.label}</option>)}</optgroup>}
-      {(depth < 4 || expression) && <option value="formula">Формула</option>}
-    </select></SelectFace>}
+    {changeSource && <div id={sourceId} className="aw-source-panel">
+      {bound && editor && <div className="aw-source-owner">
+        <strong>{bound.label}</strong>
+        <button type="button" className="aw-link" onClick={() => editor.navigate({section:'Величины', parameter:bound.id, path:bound.id + '.value'})}>Настройки величины</button>
+      </div>}
+      <SelectFace text="Сменить привязку"><select aria-label={sourceLabel} value="" onChange={e => choose(e.target.value)}>
+        <option value="" disabled>Сменить привязку</option>
+        {source !== 'number' && <option value="number">Отдельное число</option>}
+        {candidates.some(p => p !== bound) && <optgroup label="Величины задачи">
+          {candidates.filter(p => p !== bound).map(p => <option key={p.id} value={'p:' + p.id}>{p.label}</option>)}
+        </optgroup>}
+        {depth < 4 && !expression && <option value="formula">Формула</option>}
+      </select></SelectFace>
+      {editor && linkedUses.length > 0 && <div className="aw-uses"><small>Также изменится</small>
+        {linkedUses.map(use => <button type="button" className="aw-link" key={use.path}
+          onClick={() => editor.navigate(use)}>{use.label}</button>)}
+      </div>}
+    </div>}
     <FieldIssueMessage issue={issue}/>
     {expression && editFormula && <div className="wb-formula" id={formulaId}>
       <ScalarField label="Первое значение" value={expression.left} set={v => set({ ...expression, left: v })} parameters={parameters} depth={depth + 1} path={path}/>

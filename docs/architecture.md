@@ -39,8 +39,9 @@ reduction of authored equalities. On compact screens the condition and fields sh
 within the editor. If the draft has an invalid value, the preview and Apply can locate
 the affected field and show the error at that control.
 Scene settings keep one lesson draft across sections. Editing a linked field writes the named
-parameter in its original unit. The field identifies other direct uses and can open the quantity's
-definition. Changing a source is explicit. Turning a field into a literal resolves its current
+parameter in its original unit. The field pairs the editable amount with its unit. Its source
+control opens the named quantity's definition, shows other uses and offers changes to the
+binding. Changing a source is explicit. Turning a field into a literal resolves its current
 value in the field's own unit. Top-level source choices use the domain's unit rules, while
 formula operands can carry different dimensions. Independent coordinates stay independent.
 

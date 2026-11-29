@@ -76,11 +76,32 @@
 .aw-body .wb-group legend { font-size: 1.08rem; }
 .aw-body :is(.wb-secondary,.wb-text,.wb-check), .aw-footer button { font-size: .94rem; min-height: var(--display-control-size, 44px); }
 .aw-scalar > legend { max-width: 100%; overflow-wrap: anywhere; }
-.aw-linked, .aw-expression { border-inline-start: 3px solid var(--teal); padding-inline-start: .85rem; }
-.aw-linked .wb-field { margin-bottom: .15rem; }
-.aw-linked .wb-field > span { font-size: .91rem; color: var(--muted); font-weight: 550; }
-.aw-linked small, .aw-uses > strong { color: var(--muted); font-size: .85rem; font-weight: 550; }
-.aw-linked > small { display: block; margin-top: .3rem; }
+.aw-expression { border-inline-start: 3px solid var(--teal); padding-inline-start: .85rem; }
+.aw-linked > small, .aw-uses > strong, .aw-uses > small { color: var(--muted); font-size: .85rem; font-weight: 550; }
+.aw-linked > small { display: block; margin-block-end: .3rem; }
+.aw-linked-row { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+.aw-linked-amount { display: flex; align-items: center; flex: 1 1 6.8rem; min-width: 0; }
+.aw-scalar .aw-linked-amount input { flex: 1; min-width: 0; }
+.aw-linked-amount:has(> span) input { border-start-end-radius: 0; border-end-end-radius: 0; }
+.aw-linked-amount > span {
+  display: grid; align-items: center; align-self: stretch; min-height: var(--display-control-size);
+  padding-inline: .48rem; max-width: 50%; overflow-wrap: anywhere;
+  border: 1px solid var(--control-line); border-inline-start: 0;
+  border-start-end-radius: .4rem; border-end-end-radius: .4rem; background: var(--paper);
+  color: var(--muted); font-size: .9rem; font-weight: 600;
+}
+.aw-linked-row .aw-linked-source {
+  justify-content: center; min-height: var(--display-control-size); padding-inline: .4rem;
+  border: 1px solid transparent; border-radius: .4rem; color: var(--teal);
+}
+.aw-linked-source[aria-expanded="true"] { border-color: var(--control-line); background: var(--selected); }
+.aw-source-panel {
+  display: grid; gap: .35rem; margin-block-start: .35rem; padding: .5rem .6rem;
+  border: 1px solid var(--line); border-radius: .45rem; background: var(--paper);
+}
+.aw-source-owner { display: grid; gap: 0; min-width: 0; overflow-wrap: anywhere; }
+.aw-source-owner > strong { font-size: .88rem; }
+.aw-source-owner > button { justify-self: start; }
 .aw-uses { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .5rem; font-size: .9rem; }
 .aw-link, .aw-source-toggle {
   min-height: 2.15rem; padding: .2rem .15rem; border: none; background: transparent; color: var(--teal);
@@ -130,7 +151,6 @@
   border-inline-start: 0; border-radius: 0 .4rem .4rem 0; background: var(--paper); color: var(--teal); font-size: .9rem; font-weight: 600;
 }
 .aw-literal button:hover, .aw-literal button[aria-expanded="true"] { background: var(--selected); }
-.aw-scalar > .aw-choice { margin-top: .35rem; }
 .aw-body .wb-fields.aw-basics { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .aw-basics > [data-field="lesson.title"]:first-child:not(:nth-last-child(2)) { grid-column: 1 / -1; }
 .aw-stage { padding-top: .5rem; }
@@ -198,6 +218,7 @@
 .aw-named-title { margin-block: .45rem .2rem; }
 
 .aw-stage:has(> .aw-trigger) { display: block; }
+.aw-stage:has(> .aw-trigger) > .wb-fields { align-self: start; }
 .aw-trigger { margin-block: 0 .65rem; border-block-end: 1px solid var(--line); padding-block-end: .35rem; }
 .aw-body .aw-trigger .wb-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .aw-body .aw-landmark { padding-block: .65rem; }
