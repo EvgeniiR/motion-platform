@@ -97,7 +97,9 @@ export function MeetingConstruction({evidence, graph}: {evidence:Meeting; graph:
         {legs.map((leg,i) => {
           if (leg.rate.cmp(0) === 0) return <p key={leg.start}>{i === legs.length-1
             ? tr('С {{0}} мин до встречи координата остаётся равной {{1}} {{2}}.', 'From {{0}} min until the meeting the position stays at {{1}} {{2}}.',n(leg.start),n(leg.value),unit)
-            : tr('С {{0}} до {{1}} мин координата остаётся равной {{2}} {{3}}.', 'From {{0}} to {{1}} min the position stays at {{2}} {{3}}.',n(leg.start),n(leg.end),n(leg.value),unit)}{' '}{graph && tr('Проведите горизонтальный отрезок.', 'Draw a horizontal segment.')}</p>
+            : tr('С {{0}} до {{1}} мин координата остаётся равной {{2}} {{3}}.', 'From {{0}} to {{1}} min the position stays at {{2}} {{3}}.',n(leg.start),n(leg.end),n(leg.value),unit)}{' '}{graph && (i === legs.length-1
+              ? tr('Проведите горизонталь от начала стоянки до пересечения с линией движения второго участника.', 'Draw the horizontal line from the start of the stop until it meets the other traveller’s line.')
+              : tr('Соедините эти моменты горизонтальным отрезком.', 'Join the two times with a horizontal segment.'))}</p>
           const speed = leg.rate.mul(period).abs()
           const water = q(leg.end).cmp(evidence.segmentStart)>0 && line.water
           const still = water && q(water.stillRate), current = water && q(water.current)
@@ -126,7 +128,9 @@ export function MeetingConstruction({evidence, graph}: {evidence:Meeting; graph:
           return <p key={leg.start}>{slope}{' '}
             {period === 60 && tr('{{0}} мин = {{1}} ч. ', '{{0}} min = {{1}} h. ',exact(nextTime.sub(leg.start)),exact(elapsed))}
             {tr('При t = {{0}} мин получаем x = {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}.', 'At t = {{0}} min, x = {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}.',exact(nextTime),n(leg.value),sign,exact(speed),exact(elapsed),exact(nextValue),unit)}{' '}
-            {graph && tr('Соедините эту точку с ({{0}}; {{1}}).', 'Join this point to ({{0}}, {{1}}).',n(leg.start),n(leg.value))}</p>
+            {graph && (finalLeg
+              ? tr('Проведите прямую из ({{0}}; {{1}}) через эту точку и продолжите её до пересечения с другой линией на последнем участке.', 'Draw a line from ({{0}}, {{1}}) through this point and extend it to the intersection with the other line on the final leg.',n(leg.start),n(leg.value))
+              : tr('Соедините эту точку с ({{0}}; {{1}}).', 'Join this point to ({{0}}, {{1}}).',n(leg.start),n(leg.value)))}</p>
         })}
       </div>
     })}

@@ -22,6 +22,13 @@ function proofReason(reason: ProofRow['reason']) {
 const n = (value: string) => exact(q(value))
 function MeetingTable({evidence, duration, onSeek, onReplayProof}: {evidence:Extract<PiecewiseEvidence,{kind:'catch'|'meeting'}>} & Pick<Props,'duration'|'onSeek'|'onReplayProof'>) {
   const {rows,series,unit} = evidence
+  function rowCaption(row:ProofRow) {
+    if (row.reason === 'pursuit' && row.minutes === '0') {
+      const together = row.values[0] === row.values[1] && rows[1]?.values.every((value,i) => value !== row.values[i])
+      return together ? tr('Общий старт','Shared start') : proofReason('start')
+    }
+    return proofReason(row.reason)
+  }
   return <div className="ms-table-method cp-evidence-grid">
     <div className="cp-evidence-figure"><div className="ms-table-scroll"><table aria-label={tr('Табличное решение', 'Solution table')}>
       <thead><tr><th scope="col">{tr('Время, мин', 'Time, min')}</th>{series.map((line,i) =>
@@ -29,8 +36,8 @@ function MeetingTable({evidence, duration, onSeek, onReplayProof}: {evidence:Ext
       <tbody>{rows.map(row => <tr key={row.minutes} data-time={row.minutes} className={row.reason === 'answer' ? 'ms-final-row' : ''}>
         <th scope="row">
           {onReplayProof || (onSeek && q(row.minutes).cmp(duration) <= 0) ? <button type="button" aria-label={tr('Показать на шкале {{0}} мин', 'Go to {{0}} min on the timeline', n(row.minutes))}
-            onClick={() => onReplayProof ? onReplayProof({minutes:row.minutes,caption:proofReason(row.reason)}) : onSeek?.(row.minutes)}>{n(row.minutes)}</button> : n(row.minutes)}
-          <small>{proofReason(row.reason)}</small>
+            onClick={() => onReplayProof ? onReplayProof({minutes:row.minutes,caption:rowCaption(row)}) : onSeek?.(row.minutes)}>{n(row.minutes)}</button> : n(row.minutes)}
+          <small>{rowCaption(row)}</small>
         </th>
         {row.values.map((value,i) => <td key={i}>{n(value)}</td>)}<td>{exact(q(row.values[0]).sub(row.values[1]).abs())}</td>
       </tr>)}</tbody>
@@ -68,20 +75,13 @@ function TrainTable({evidence, duration, onSeek, onReplayProof}: {evidence: Trai
   </div>
 }
 
-function routeReading(quantity: RouteEvidence['quantity']) {
-  return {
-    position:tr('Находим заданное время и читаем координату участника в этот момент.', 'Find the given time and read the participant’s position at that instant.'),
-    landmarkOffset:tr('Вычитаем координату отметки из координаты участника. Ноль означает, что участник находится у отметки.', 'Subtract the landmark position from the participant’s position. Zero means the participant is at the landmark.'),
-    averageSpeed:tr('Делим пройденный за промежуток путь на его длительность. Время остановок входит в эту длительность.', 'Divide the distance traveled during the interval by its duration, including any stops.'),
-    path:tr('Складываем длины участков пути. При развороте пройденный путь продолжает расти, во время остановки остаётся прежним.', 'Add the distances traveled on each segment. The total keeps growing after a turn and stays constant during a stop.'),
-    separation:tr('Расстояние между участниками равно модулю разности их координат.', 'Take the absolute difference of the two positions. Their separation is zero when they meet.'),
-  }[quantity]
-}
-
 function RouteFigure({method,evidence,steps,duration,onReplayProof,onSeek}: {steps:Solution['steps']; method:'table'|'graph'; evidence:RouteEvidence} & Pick<Props,'duration'|'onReplayProof'|'onSeek'>) {
   const {rows,unit,name,target} = evidence
-  const observedLaw = evidence.positionLaw && rows.some(row => row.givenPosition)
-  const construction = evidence.construction?.length ? evidence.construction : observedLaw ? undefined : steps.map(step => step.body)
+  const givenPositions = rows.filter(row => row.givenPosition)
+  const observedLaw = givenPositions.length ? evidence.positionLaw : undefined
+  // Two observations fix one straight line. Other constructions may also depend on a separate proof of the velocity.
+  const fromObservations = observedLaw?.stages.length === 1 && givenPositions.length >= 2
+  const construction = evidence.construction?.length ? evidence.construction : fromObservations ? undefined : steps.map(step => step.body)
   const last = rows[rows.length-1]
   const reading = tr('{{0}} мин · {{1}} {{2}}', '{{0}} min · {{1}} {{2}}', n(last.minutes), n(last.value), unit)
   const knots: ProofRow[] = rows.map((row,i) => ({minutes:row.minutes,values:[row.value], reason:i === rows.length-1 ? 'answer' : i === 0 ? 'start' : 'stage'}))
@@ -113,9 +113,8 @@ function RouteFigure({method,evidence,steps,duration,onReplayProof,onSeek}: {ste
         })}</div>
       </div>}
     <div className="cp-evidence-reading">{construction && <ol>{construction.map((line,i) => <li key={i}>{line}</li>)}</ol>}
-      {observedLaw && evidence.positionLaw && <PositionConstruction evidence={evidence} law={evidence.positionLaw} method={method}/>}
+      {observedLaw && <PositionConstruction evidence={evidence} law={observedLaw} method={method}/>}
       {method === 'graph' && evidence.quantity === 'position' && !observedLaw && <p>{tr('Отметьте начальную координату и координату в конце каждого участка. При постоянной скорости соедините соседние точки отрезком. Во время стоянки он горизонтален, на обратном пути наклон меняет знак.', 'Plot the starting position and the position at the end of each leg. Join adjacent points by a straight segment while the velocity is constant. A stop gives a horizontal segment and reversing changes the sign of the slope.')}</p>}
-      <p>{routeReading(evidence.quantity)}</p>
       {method === 'graph' && evidence.quantity !== 'position' && <p>{evidence.quantity === 'landmarkOffset'
         ? tr('Прибытие видно там, где линия подходит к нулю. Горизонтальный участок на нуле означает стоянку у отметки. Считаем каждое прибытие один раз.', 'An arrival occurs where the line reaches zero. A horizontal segment at zero means the participant stops at the landmark. Count each arrival once.')
         : evidence.quantity === 'averageSpeed' ? tr('Пунктир соединяет первую и последнюю точки. Его наклон равен средней скорости за промежуток в {{0}}/мин.',
@@ -123,7 +122,7 @@ function RouteFigure({method,evidence,steps,duration,onReplayProof,onSeek}: {ste
         : target !== undefined ? tr('Ищем точки на уровне {{0}} {{1}} после указанного в вопросе момента и считаем их по порядку.',
           'Find the points at {{0}} {{1}} after the time stated in the question and count them in order.', n(target), unit)
         : tr('На каждом отрезке величина меняется равномерно. От заданного времени поднимаемся до графика и читаем значение по вертикальной оси.', 'The quantity changes at a constant rate along each segment. At the given time, trace up to the line and read the value from the vertical axis.')}</p>}
-      <p>{last.caption} · {reading}.</p></div>
+    </div>
   </div>
 }
 

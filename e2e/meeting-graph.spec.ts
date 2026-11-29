@@ -36,6 +36,8 @@ for (const lang of ['ru','en'] as const) {
     await expect(reader.locator('.mf-construction')).toContainText(russian ? '1 км' : '1 km')
     await expect(reader.locator('.mf-construction')).toContainText(russian ? '12 − 3 = 9 км/ч' : '12 − 3 = 9 km/h')
     await expect(reader.locator('.mf-construction')).toContainText(russian ? 't = 40 мин' : 't = 40 min')
+    await expect(reader.locator('.mf-construction')).toContainText(russian ? 'до пересечения с другой линией' : 'extend it to the intersection')
+    await expect(reader.locator('.mf-construction')).toContainText(russian ? 'С 0 до 20 мин координата остаётся' : 'From 0 to 20 min the position stays')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
     if (process.env.MOTION_QA_DIR) {
       await reader.screenshot({path:join(process.env.MOTION_QA_DIR,'raft-'+lang+'-reader.png'),animations:'disabled'})
@@ -69,4 +71,6 @@ test('a shared start on the walking graph is excluded when reading the meeting p
   await reader.getByRole('button',{name:'Graph',exact:true}).click()
   await expect(reader.getByText(/To find where they meet/)).toContainText('8 km')
   await expect(reader).toContainText(/Exclude the shared start|strictly after/)
+  await reader.getByRole('button',{name:'Table',exact:true}).click()
+  await expect(reader.locator('tbody tr').first()).toContainText('Shared start')
 })
