@@ -2,7 +2,7 @@ import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { isAccumulation, isCyclic, isLinearRoute, type Question } from '../domain/model';
 import { checkMeetingSeparation, meetingOrdinal } from '../domain/meeting';
-import { differenceText, divisionText, intervalCalculation, rateSumText, rateUnitInProse, signedValue } from './notation';
+import { differenceText, divisionText, intervalCalculation, rateNumber, rateSumText, rateUnitInProse, signedValue, timeAtRate } from './notation';
 import { measuredFlowSteps } from './measuredFlowSteps';
 import { continuousMatch, cyclicMeeting } from './cyclic';
 import { sceneUnits } from '../domain/units';
@@ -124,8 +124,9 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     const rate = netRate(interval).exact();
     const duration = interval.end?.sub(interval.start);
     const wait = rate.cmp(0) !== 0 ? remaining.div(rate).mul(proof.period) : undefined;
-    const sum = rateSumText(contributions, problem);
-    const rateValue = signedValue(number(rate), problem);
+    const sum = contributions.length > 0 && contributions.every(c => !c.terms.size && c.constant.cmp(0) > 0)
+      ? contributions.map(c => rateNumber(rateUnit,c.constant)).join(' + ') : rateSumText(contributions, problem);
+    const rateValue = rateNumber(rateUnit,rate);
     const calculation = (sum === rateValue ? '' : sum + ' = ') + rateValue + ' ' + rateUnitInProse(rateUnit, rate) + '.';
     steps.push({
       title: tank ? tr('Как меняется объём воды с {{0}} {{1}}', 'Net flow from {{0}} {{1}}', clock(interval.start), clockUnit)
@@ -148,8 +149,8 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
         body: (amount.cmp(0) === 0 ? '' : sentence(change + ' = ' + format(remaining.abs()) + ' ' + unitName(scene.unit, remaining.abs())) + ' ')
           + tr('Делим {{0}} {{1}} на {{2}} {{3}}. Получаем {{4}} = {{5}} {{6}}.',
             'Divide {{0}} {{1}} by {{2}} {{3}}. This takes {{4}} = {{5}} {{6}}.',
-            format(remaining.abs()), unitName(scene.unit, remaining.abs()), format(rate.abs()), rateUnitInProse(rateUnit,rate.abs()),
-            divisionText(remaining.abs(), rate.abs()), clock(wait), clockUnit)
+            format(remaining.abs()), unitName(scene.unit, remaining.abs()), rateNumber(rateUnit,rate.abs()), rateUnitInProse(rateUnit,rate.abs()),
+            timeAtRate(remaining.abs(), rate.abs(),rateUnit), clock(wait), clockUnit)
           + (interval.start.cmp(0) === 0 ? '' : tr(' От начала прошло {{0}} + {{1}} = {{2}} {{3}}.',
             ' The elapsed time from the start is {{0}} + {{1}} = {{2}} {{3}}.', clock(interval.start), clock(wait), clock(result), clockUnit)),
       });

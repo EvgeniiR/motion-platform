@@ -11,6 +11,17 @@ type Text = { value: string; precedence: number; numeric?: boolean; symbolic?: b
 const precedence = { add: 1, sub: 1, mul: 2, div: 2 };
 const signs = { add: ' + ', sub: ' − ', mul: '·', div: '/' };
 
+// A fraction of one job stays a fraction when several performers' shares are added.
+export function rateNumber(unit: string, rate: Rational): string {
+  const label = displayUnit(unit,'en');
+  return label === 'job/h' || label === 'job/min' ? rate.toString().replace(/^-/, '−') : format(rate);
+}
+
+export function timeAtRate(amount: Rational, rate: Rational, unit: string): string {
+  const divisor = rateNumber(unit, rate);
+  return format(amount) + ' ÷ ' + (divisor.includes('/') ? '(' + divisor + ')' : divisor);
+}
+
 export function rateUnitInProse(unit: string, rate: Rational): string {
   const label = unitName(unit, rate);
   if (rate.denominator !== 1n && !usesPreviousWorkUnitWording()) {

@@ -3,7 +3,7 @@ import { isAccumulation, minutesPerPeriod, type Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { displayQuantityUnit, displayUnit, sceneUnits } from '../domain/units'
 import { format, reader, type Problem, type Solution, type Step } from './facts'
-import { divisionText, rateUnitInProse } from './notation'
+import { divisionText, rateNumber, rateUnitInProse, timeAtRate } from './notation'
 
 /** Three distinct edges on the three active contributors count every rate twice. */
 export function pairedContributions(problem:Problem, result:Solution): {steps:Step[]; equationSteps:Step[]} | undefined {
@@ -64,17 +64,18 @@ export function pairedContributions(problem:Problem, result:Solution): {steps:St
   const answerUnit = question.answerUnit === 'h' ? 'h' : 'min'
   const answerTime = answerUnit === 'h' ? minutes.div(60) : minutes
   const wholeJob = !liquid && samples.length > 0 && samples[0].amount.cmp(1) === 0 && displayUnit(units.quantity, 'en') === 'job'
+  const showRate = (value:Rational) => rateNumber(units.rate,value)
   const steps:Step[] = [
     {title:liquid ? tr('Расход воды для каждой пары труб', 'Flow rate for each pair of pipes') : tr('Производительность каждой пары', 'Work rate for each pair'), body:(wholeJob ? tr('Примем объём одной работы за 1. Для каждой пары разделим 1 на её время работы. ', 'Count one job as one unit of work. Divide 1 by the time each pair takes. ')
       : samples.length > 0 ? tr('Делим {{0}} {{1}} на время работы в {{2}}. ', 'Divide {{0}} {{1}} by the time in {{2}}. ', format(samples[0].amount), displayQuantityUnit(units.quantity, samples[0].amount),
         period === 60 ? tr('часах', 'hours') : tr('минутах', 'minutes')) : (liquid ? tr('Известен расход воды для каждой пары труб. ', 'The flow rate for each pair of pipes is given. ') : tr('Известна производительность каждой пары. ', 'The work rate for each pair is given. '))) +
-      measurements.map(m => (m.sample ? divisionText(m.sample.amount,m.sample.elapsed) + ' = ' : '') + format(m.rate) + ' ' + rateUnitInProse(units.rate, m.rate)).join('. ') + '.'},
+      measurements.map(m => (m.sample ? divisionText(m.sample.amount,m.sample.elapsed) + ' = ' : '') + showRate(m.rate) + ' ' + rateUnitInProse(units.rate, m.rate)).join('. ') + '.'},
     {title:liquid ? tr('Общий расход трёх труб', 'Combined flow rate of all three pipes') : tr('Общая производительность', 'Combined work rate'), body:
       (liquid ? tr('В трёх парах каждая труба учтена дважды.', 'Each pipe occurs in two of the three pairs.') : tr('В трёх парах каждый участник учтён дважды.', 'Each participant occurs in two of the three pairs.')) +
-      tr(' Складываем три результата и делим сумму пополам. ({{0}}) ÷ 2 = {{1}} {{2}}.', ' Add the three rates and divide the sum by two. ({{0}}) ÷ 2 = {{1}} {{2}}.', rates.map(format).join(' + '), format(combined), rateUnit),
+      tr(' Складываем три результата и делим сумму пополам. ({{0}}) ÷ 2 = {{1}} {{2}}.', ' Add the three rates and divide the sum by two. ({{0}}) ÷ 2 = {{1}} {{2}}.', rates.map(showRate).join(' + '), showRate(combined), rateUnit),
       moment:{minutes:'0',caption:tr('Начало совместной работы', 'Start of joint work')}},
     {title:liquid ? tr('Время наполнения', 'Filling time') : tr('Время совместной работы', 'Time working together'), body:(initial.cmp(0) !== 0 ? tr('Осталось {{0}} − {{1}} = {{2}} {{3}}. ', 'The amount remaining is {{0}} − {{1}} = {{2}} {{3}}. ', format(target), format(initial), format(remaining), unit) : '') +
-      divisionText(remaining,combined) + ' = ' + format(elapsed) + ' ' + displayUnit(timeUnit) +
+      timeAtRate(remaining,combined,units.rate) + ' = ' + format(elapsed) + ' ' + displayUnit(timeUnit) +
       (timeUnit === answerUnit ? '' : ' = ' + format(answerTime) + ' ' + displayUnit(answerUnit)) + '.',
       moment:{minutes:minutes.toString(),caption:liquid ? tr('Набран заданный объём', 'The tank reaches the given volume') : tr('Заданный объём работы выполнен', 'The given amount of work is complete')}}
   ]
@@ -88,16 +89,16 @@ export function pairedContributions(problem:Problem, result:Solution): {steps:St
     {title:liquid ? tr('Расходы трёх труб', 'Flow rates of the three pipes') : tr('Производительность участников', 'The individual work rates'),
       body:tr('Обозначим величины в {{0}} буквами a, b, c в таком порядке: {{1}}. Для каждой пары делим измеренное количество на время или берём известный темп. Получаем a + b = {{2}}, a + c = {{3}}, b + c = {{4}}.',
         'Let a, b and c be the rates in {{0}} for {{1}}, respectively. For each pair use the measured amount divided by its time, or its given rate. This gives a + b = {{2}}, a + c = {{3}} and b + c = {{4}}.',
-        ratesUnit, [...actors.values()].join(', '), format(ab),format(ac),format(bc))},
+        ratesUnit, [...actors.values()].join(', '), showRate(ab),showRate(ac),showRate(bc))},
     {title:tr('Находим a', 'Find a'),
       body:tr('Складываем первые два уравнения и вычитаем третье. Тогда b и c сокращаются. Остаётся 2a = {{0}} + {{1}} − {{2}} = {{3}}, откуда a = {{4}} {{5}}.',
         'Add the first two equations and subtract the third. The b and c terms cancel. This leaves 2a = {{0}} + {{1}} − {{2}} = {{3}}, so a = {{4}} {{5}}.',
-        format(ab),format(ac),format(bc),format(first.mul(2)),format(first),ratesUnit)},
+        showRate(ab),showRate(ac),showRate(bc),showRate(first.mul(2)),showRate(first),ratesUnit)},
     {title:tr('Находим b и c', 'Find b and c'),body:tr('Подставляем a в первые два уравнения. b = {{0}} − {{2}} = {{3}}, c = {{1}} − {{2}} = {{4}} ({{5}}).',
       'Substitute a into the first two equations. Then b = {{0}} − {{2}} = {{3}} and c = {{1}} − {{2}} = {{4}}, both in {{5}}.',
-      format(ab),format(ac),format(first),format(second),format(third),ratesUnit)},
+      showRate(ab),showRate(ac),showRate(first),showRate(second),showRate(third),ratesUnit)},
     {title:steps[1].title, body:tr('Теперь складываем три отдельных темпа. {{0}} + {{1}} + {{2}} = {{3}} {{4}}.',
-      'Add the three individual rates. {{0}} + {{1}} + {{2}} = {{3}} {{4}}.', format(first),format(second),format(third),format(combined),rateUnit)},
+      'Add the three individual rates. {{0}} + {{1}} + {{2}} = {{3}} {{4}}.', showRate(first),showRate(second),showRate(third),showRate(combined),rateUnit)},
     steps[2],
   ]
   return {steps,equationSteps}

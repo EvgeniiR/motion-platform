@@ -30,6 +30,7 @@ describe('editable work and circular taskbook scenes', () => {
 
   it('keeps the requested time unit on private and public round trips and checks its wire version', () => {
     const lesson = workRing(row('work-solo-to-together', 'togetherHours', {soloHours:[4,12]}, {value:'3',unit:'h'}))
+    expect(solve(lesson).steps.map(s => s.body).join(' ')).toContain('1/4 + 1/12 = 1/3')
     const doc = {version:8 as const, lesson, notes:[]}
     expect(requiredLessonDocumentVersion(doc)).toBe(8)
     expect(decodeLessonDocument(doc).lesson.question).toEqual(lesson.question)

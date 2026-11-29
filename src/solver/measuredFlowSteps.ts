@@ -2,7 +2,7 @@ import { tr } from '../i18n/messages'
 import type { Scalar } from '../domain/model'
 import { minutesPerPeriod } from '../domain/model'
 import { displayQuantityUnit, displayUnit, normalizeScalar, sceneUnits } from '../domain/units'
-import { rateUnitInProse } from './notation'
+import { rateNumber, rateUnitInProse } from './notation'
 import { format, reader, type Problem, type Step } from './facts'
 
 /** Explain measured flow rates only when the authored constant pipe commands really are volume / time. All displayed numbers pass through the premise reader. */
@@ -27,7 +27,7 @@ export function measuredFlowSteps(problem: Problem): Step[] {
       const rate = amount.div(elapsed)
       if (read(expression,units.rate).exact().cmp(rate) !== 0) return
       return {rate, whole:!tank && displayUnit(units.quantity,'en') === 'job' && amount.cmp(1) === 0, description:format(amount) + ' ' + displayQuantityUnit(units.quantity, amount) + ' ÷ ' +
-        format(elapsed) + ' ' + displayUnit(timeUnit) + ' = ' + format(rate) + ' ' + rateUnitInProse(units.rate, rate)}
+        format(elapsed) + ' ' + displayUnit(timeUnit) + ' = ' + rateNumber(units.rate,rate) + ' ' + rateUnitInProse(units.rate, rate)}
     } catch { return }
   }
   const steps: Step[] = []
