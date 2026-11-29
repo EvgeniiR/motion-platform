@@ -1,0 +1,210 @@
+import type { Actor, EventFact, Stage } from '../domain/model'
+import { minutesPerPeriod } from '../domain/model'
+import { differentRouteTrials } from '../domain/routeTrials'
+import { q, type Rational } from '../domain/rational'
+import { sceneUnits, unitConversion } from '../domain/units'
+import { tr } from '../i18n/messages'
+import type { ProofRow } from './evidence'
+import { format, type Linear, number, type Problem, reader, type Solution, type Step, unitName } from './facts'
+import { divisionText, intervalCalculation } from './notation'
+
+type Index = 0 | 1
+export interface EncounterParameterEvidence {
+  kind: 'encounterParameter'
+  unit: string
+  series: [EncounterSeries, EncounterSeries]
+  rows: ProofRow[]
+  reading: {kind:'interval'|'position'|'slope'; seriesIndex:Index; fromMinutes:string; toMinutes:string}
+  steps: Step[]
+}
+
+interface EncounterSeries {
+  actorId:string
+  name:string
+  startMinutes:string
+  initial:string
+  perMinute:string
+}
+
+interface Leg {
+  actor: Actor
+  departure: Stage
+  start: Rational
+  initial: Rational
+  rate: Linear
+  arrival?: {stageId:string; markId:string; coordinate:Linear}
+}
+
+function readLeg(problem: Problem, actor: Actor): Leg | undefined {
+  const [departure, next] = actor.stages
+  if (departure?.start.kind !== 'time' || actor.stages.length > 2 || departure.graph || departure.docked) return
+  const read = reader(problem)
+  const units = sceneUnits(problem.scene)
+  const start = read(departure.start.minutes, units.time).exact()
+  if (start.cmp(0) < 0) return
+  let arrival
+  if (next) {
+    const trigger = next.start
+    if (trigger.kind !== 'reaches' || trigger.actorId !== actor.id) return
+    const mark = problem.scene.landmarks.find(m => m.id === trigger.markId)
+    if (!mark) return
+    arrival = {stageId:next.id, markId:mark.id, coordinate:read(mark.at, units.quantity)}
+  }
+  return {actor, departure, start, initial:read(actor.initial, units.quantity).exact(), rate:read(departure.rate, units.rate), arrival}
+}
+
+const zero = (value: Linear) => !value.terms.size && value.constant.cmp(0) === 0
+const other = (index: Index): Index => index === 0 ? 1 : 0
+const indices = [0,1] as const
+
+interface Encounter {
+  mark: Linear
+  /** When stated, the interval starts at the named departure. */
+  timed?: {from:Index; elapsed:Linear}
+}
+
+function commonEndpoint(problem: Problem, legs: [Leg,Leg], fact: EventFact, period: Rational): Encounter | undefined {
+  if (fact.kind !== 'elapsed') return
+  const end = indices.find(i => legs[i].arrival?.stageId === fact.toStageId)
+  if (end === undefined) return
+  const arrival = legs[end].arrival!
+  const peer = legs[other(end)]
+  if (peer.arrival && peer.arrival.markId !== arrival.markId) return
+  const elapsed = reader(problem)(fact.minutes, 'min')
+  if (peer.arrival?.stageId === fact.fromStageId && zero(elapsed)) return {mark:arrival.coordinate}
+  const from = indices.find(i => legs[i].departure.id === fact.fromStageId)
+  if (from === undefined) return
+  // A timed arrival at one landmark need not be a meeting. The second
+  // trajectory must reach that coordinate at the same instant as an
+  // identity in the original givens, before the requested value is known.
+  const duration = elapsed.plus(number(legs[from].start.sub(peer.start))).times(q(1).div(period))
+  const delta = peer.rate.terms.size ? peer.rate.times(duration.exact()) : duration.times(peer.rate.constant)
+  if (!zero(arrival.coordinate.minus(number(peer.initial)).minus(delta))) return
+  return {mark:arrival.coordinate, timed:{from,elapsed}}
+}
+
+function offset(leg: Leg, time: Rational) {
+  return time.cmp(leg.start) > 0 ? time.sub(leg.start) : q(0)
+}
+
+function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>, legs: [Leg,Leg],
+  event: Encounter, period: Rational, target: Problem['parameters'][number]): EncounterParameterEvidence | undefined {
+  const units = sceneUnits(problem.scene)
+  const unit = unitName(units.quantity)
+  // The plotted reading must be the requested quantity itself, in its
+  // authored unit. An arbitrary affine combination would need another proof.
+  function measures(value: Linear, unit: string, magnitude = false) {
+    const factor = unitConversion(target.unit, unit)
+    const coefficient = value.terms.get(target.id)
+    if (!factor || !coefficient || value.terms.size !== 1 || value.constant.cmp(0) !== 0) return false
+    return (magnitude ? coefficient.abs() : coefficient).cmp(factor) === 0
+  }
+  const latest = legs[0].start.cmp(legs[1].start) > 0 ? legs[0].start : legs[1].start
+  const steps: Step[] = []
+  let end: Rational, value: Rational, rawUnit: string, index: Index, kind: EncounterParameterEvidence['reading']['kind']
+  const slopes: [Rational,Rational] = [q(0),q(0)]
+  if (event.timed && !event.timed.elapsed.terms.size) {
+    const asked = indices.find(i => measures(legs[i].rate, units.rate, true))
+    if (asked === undefined || event.timed.elapsed.constant.cmp(0) < 0) return
+    index = asked
+    kind = 'slope'
+    end = legs[event.timed.from].start.add(event.timed.elapsed.constant)
+    if (end.cmp(latest) <= 0) return
+    const known = other(index)
+    const source = legs[known]
+    slopes[known] = source.rate.exact().div(period)
+    const ordinate = source.initial.add(slopes[known].mul(end.sub(source.start)))
+    const run = end.sub(legs[index].start)
+    const rise = ordinate.sub(legs[index].initial)
+    slopes[index] = rise.div(run)
+    value = slopes[index].abs().mul(period)
+    rawUnit = units.rate
+    steps.push({
+      title:tr('Отмечаем время встречи', 'Mark the meeting time'),
+      body:tr('От старта в {{0}} мин отсчитываем заданные {{1}} мин. Встреча лежит на вертикали t = {{2}} мин.',
+        'Count {{1}} min from the departure at {{0}} min. The meeting lies on the vertical line t = {{2}} min.',
+        format(legs[event.timed.from].start), format(event.timed.elapsed.constant), format(end)),
+    },{
+      title:tr('Находим общую точку', 'Locate the shared point'),
+      body:tr('По известной скорости строим линию «{{0}}». На вертикали встречи вычисляем её координату. {{1}} {{2}}. Обе линии проходят через эту точку.',
+        'Draw the line for {{0}} using the given velocity. Calculate its position at the meeting time. {{1}} {{2}}. Both lines pass through that point.',
+        source.actor.name, intervalCalculation(number(source.initial), source.rate, end.sub(source.start), period, problem) + ' = ' + format(ordinate), unit),
+    },{
+      title:tr('Читаем скорость по наклону', 'Read the speed from the slope'),
+      body:tr('Соединяем точку старта «{{0}}» ({{1}} мин, {{2}} {{3}}) с точкой встречи. По горизонтали прошло {{4}} {{5}}, по вертикали координата изменилась на {{6}} {{3}}. Скорость равна {{7}} = {{8}} {{9}}.',
+        'Join the departure of {{0}} at ({{1}} min, {{2}} {{3}}) to the meeting point. The horizontal interval is {{4}} {{5}} and the change in position is {{6}} {{3}}. The speed is {{7}} = {{8}} {{9}}.',
+        legs[index].actor.name, format(legs[index].start), format(legs[index].initial), unit, format(run.div(period)),
+        unitName(period.cmp(1) === 0 ? 'min' : 'h'), format(rise), divisionText(rise.abs(),run.div(period)), format(value), unitName(rawUnit)),
+    })
+  } else {
+    if (event.timed && measures(event.timed.elapsed, 'min')) {
+      kind = 'interval'; index = event.timed.from; rawUnit = 'min'
+    } else if (!event.timed && measures(event.mark, units.quantity)) {
+      kind = 'position'; index = 0; rawUnit = units.quantity
+    } else return
+    for (const i of indices) slopes[i] = legs[i].rate.exact().div(period)
+    const positions = legs.map((leg,i) => leg.initial.add(slopes[i].mul(offset(leg,latest))))
+    const difference = slopes[0].sub(slopes[1])
+    if (difference.cmp(0) === 0) return
+    const gap = positions[1].sub(positions[0])
+    const remaining = gap.div(difference)
+    if (remaining.cmp(0) <= 0) return
+    end = latest.add(remaining)
+    const coordinate = positions[0].add(slopes[0].mul(remaining))
+    value = kind === 'interval' ? end.sub(legs[index].start) : coordinate
+    steps.push({
+      title:tr('Строим две линии движения', 'Draw the two position lines'),
+      body:indices.map(i => tr('«{{0}}» начинает движение в {{1}} мин с координаты {{2}} {{3}}. После старта изменение за минуту равно {{4}} {{3}}.',
+        '{{0}} starts at {{1}} min from position {{2}} {{3}}. After departure the position changes by {{4}} {{3}} per minute.',
+        legs[i].actor.name, format(legs[i].start), format(legs[i].initial), unit, format(slopes[i]))).join(' '),
+    },{
+      title:tr('Находим пересечение', 'Locate the intersection'),
+      body:tr('В {{0}} мин координаты равны {{1}} и {{2}} {{3}}. Расстояние между линиями уменьшается на {{4}} {{3}} за минуту. До пересечения остаётся {{5}} = {{6}} мин. На шкале времени это {{7}} мин.',
+        'At {{0}} min the positions are {{1}} and {{2}} {{3}}. The gap between the lines shrinks by {{4}} {{3}} per minute. They intersect after another {{5}} = {{6}} min, at {{7}} min on the time axis.',
+        format(latest),format(positions[0]),format(positions[1]),unit,format(difference.abs()),divisionText(gap.abs(),difference.abs()),format(remaining),format(end)),
+    },kind === 'interval' ? {
+      title:tr('Читаем промежуток на оси времени', 'Read the interval on the time axis'),
+      body:tr('От старта «{{0}}» до встречи прошло {{1}} − {{2}} = {{3}} мин.',
+        'The interval from the departure of {{0}} to the meeting is {{1}} − {{2}} = {{3}} min.',
+        legs[index].actor.name,format(end),format(legs[index].start),format(value)),
+    } : {
+      title:tr('Читаем координату встречи', 'Read the meeting position'),
+      body:tr('От пересечения проводим горизонталь к оси координат. Вычислим эту координату по линии «{{0}}». {{1}} {{2}}.',
+        'Trace horizontally from the intersection to the position axis. Calculate the coordinate on the line for {{0}}. {{1}} {{2}}.',
+        legs[0].actor.name, intervalCalculation(number(legs[0].initial), legs[0].rate, end.sub(legs[0].start), period, problem) + ' = ' + format(value), unit),
+    })
+  }
+  const conversion = unitConversion(rawUnit, target.unit)
+  if (!conversion || value.mul(conversion).cmp(result.answerKey) !== 0) return
+  if (conversion.cmp(1) !== 0) steps.at(-1)!.body += ' ' + format(value) + ' ' + unitName(rawUnit) + ' = ' + result.answer + '.'
+  const times = [...new Set(['0', ...legs.map(leg => leg.start.toString()), end.toString()])].sort((a,b) => q(a).cmp(b))
+  const rows = times.map((minutes): ProofRow => ({
+    minutes, reason:minutes === end.toString() ? 'answer' : minutes === '0' ? 'start' : 'stage',
+    values:legs.map((leg,i) => leg.initial.add(slopes[i].mul(offset(leg,q(minutes)))).toString()),
+  }))
+  const series = (i: Index): EncounterSeries => ({actorId:legs[i].actor.id, name:legs[i].actor.name,
+    startMinutes:legs[i].start.toString(), initial:legs[i].initial.toString(), perMinute:slopes[i].toString()})
+  return {kind:'encounterParameter', unit, rows, series:[series(0),series(1)],
+    reading:{kind, seriesIndex:index, fromMinutes:legs[index].start.toString(), toMinutes:end.toString()}, steps}
+}
+
+/** Optional independent construction from the original premises. Neither a
+ * solver substitution nor the verified answer supplies a point in this plot. */
+export function encounterParameterEvidence(problem: Problem, result: Solution): EncounterParameterEvidence | undefined {
+  const {scene, question} = problem
+  if (result.status !== 'solved' || question.kind !== 'parameter' || !problem.eventFacts?.length ||
+      scene.environment !== 'road' || scene.actors.length !== 2 || problem.substitutions?.size) return
+  const target = problem.parameters.find(p => p.id === question.paramId)
+  if (!target || target.value !== undefined || differentRouteTrials(scene, scene.actors[0].id, scene.actors[1].id)) return
+  try {
+    const legs = scene.actors.map(actor => readLeg(problem,actor))
+    if (!legs[0] || !legs[1]) return
+    const pair: [Leg,Leg] = [legs[0],legs[1]]
+    const period = q(minutesPerPeriod(scene.period))
+    for (const fact of problem.eventFacts) {
+      const event = commonEndpoint(problem,pair,fact,period)
+      const evidence = event && construct(problem,result,pair,event,period,target)
+      if (evidence) return evidence
+    }
+  } catch { /* An unknown start, coordinate or nonlinear rate leaves this construction unavailable. */ }
+}
