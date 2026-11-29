@@ -81,36 +81,88 @@ test('at a relative encounter both lane glyphs point to the same measured track 
     expect(pinDistance).toHaveLength(3)
     for (const distance of pinDistance) expect(distance).toBeLessThan(.1)
     await expect(plate.locator('[data-ring-direction]')).toHaveCount(1)
+    if (mode === 'Иллюстрация') {
+      const cars = await plate.locator('[data-figure="car"]').evaluateAll(nodes => nodes.map(node => {
+        const rect = node.getBoundingClientRect()
+        return {x:rect.left + rect.width/2, y:rect.top + rect.height/2, height:rect.height}
+      }))
+      expect(cars).toHaveLength(2)
+      expect(Math.abs(cars[0].x-cars[1].x)).toBeLessThan(1)
+      expect(cars[0].y-cars[1].y).toBeGreaterThan(cars[0].height)
+    } else {
+      await expect(plate.locator('[data-ring-body]')).toHaveCount(0)
+      await expect(plate.locator('[data-joint-actor="first"] circle')).toBeVisible()
+      await expect(plate.locator('[data-joint-actor="second"] path')).toBeVisible()
+    }
   }
 })
 
-test('compact ring separates runners and their speeds at encounters around the circuit', async ({page}) => {
+test('on a dark phone each exact encounter reads at one angle around the circuit', async ({page}) => {
   await page.setViewportSize({width:390,height:844})
-  await page.goto('/motion/?lesson=ring-repeated-meetings')
-  await page.getByRole('dialog').getByRole('button', {name:'Открыть урок',exact:true}).click()
+  const source = catalog.find(lesson => lesson.id === 'ring-repeated-meetings')!
+  const lesson = {...source, scene:{...source.scene, extent:'600',
+    actors:source.scene.actors.map((actor,i) => ({...actor,
+      stages:actor.stages.map(stage => ({...stage, rate:i === 0 ? '150' : '-450'}))}))}}
+  await page.addInitScript(({lesson, draft, display}) => {
+    localStorage.setItem(draft, JSON.stringify({version:2, lesson, notes:[]}))
+    localStorage.setItem(display, JSON.stringify({version:1, theme:'dark', size:'normal'}))
+  }, {lesson, draft:DRAFT_STORAGE_KEY, display:DISPLAY_KEY})
+  await page.goto('/motion/')
   const scene = page.getByTestId('scene-view')
   const plate = scene.getByTestId('scene-plate')
   const transport = page.getByRole('region',{name:'Управление временем'})
   await transport.getByRole('button',{name:'Настройки времени'}).click()
-  for (const [time, coordinate] of [['0','0'], ['3','450'], ['6','150']]) {
+  const seek = async (time:string) => {
     await transport.getByRole('textbox',{name:'Точное время, мин'}).fill(time)
     await transport.getByRole('button',{name:'Перейти',exact:true}).click()
-    await expect(plate.locator('[data-ring-meeting]')).toHaveAttribute('data-ring-meeting',coordinate)
+  }
+  for (const [time, coordinate] of [['0','0'], ['1','150'], ['2','300'], ['3','450']]) {
+    await seek(time)
+    const marker = plate.locator('[data-ring-meeting]')
+    await expect(marker).toHaveAttribute('data-ring-meeting',coordinate)
     for (const mode of ['Иллюстрация','Схема']) {
       await page.getByRole('button',{name:mode,exact:true}).click()
       await expect(scene.locator('[data-local-label="first"]')).toContainText('+150 м/мин')
-      await expect(scene.locator('[data-local-label="second"]')).toContainText('100 м/мин')
-      const geometry = await scene.evaluate(root => {
-        const svg = root.querySelector('svg.mp-scene-plate')!
-        const actorBoxes = [...svg.querySelectorAll('[data-ring-body]')].map(node => node.getBoundingClientRect())
-        const [a,b] = actorBoxes
-        const gap = Math.max(b.left-a.right, a.left-b.right, b.top-a.bottom, a.top-b.bottom)
-        const labels = root.querySelector('.mp-ring-roster')!.getBoundingClientRect()
-        const heading = svg.querySelector('.mp-track-caption')!.getBoundingClientRect()
-        return {gap, labelClearance:heading.top-labels.bottom}
+      await expect(scene.locator('[data-local-label="second"]')).toContainText('450 м/мин')
+      const labelClearance = await scene.evaluate(node => {
+        const roster = node.querySelector('.mp-ring-roster')!.getBoundingClientRect()
+        const heading = node.querySelector('.mp-track-caption')!.getBoundingClientRect()
+        return heading.top-roster.bottom
       })
-      expect(geometry.gap).toBeGreaterThan(4)
-      expect(geometry.labelClearance).toBeGreaterThan(15)
+      expect(labelClearance).toBeGreaterThan(15)
+      const illustrated = mode === 'Иллюстрация'
+      const glyphs = illustrated ? plate.locator('[data-ring-body] [data-figure]') : marker.locator('[data-joint-actor] > :is(circle,path)')
+      const boxes = await glyphs.evaluateAll(nodes => nodes.map(node => {
+        const r = node.getBoundingClientRect()
+        return {x:r.left+r.width/2, y:r.top+r.height/2, width:r.width, height:r.height}
+      }))
+      expect(boxes).toHaveLength(2)
+      const pin = await marker.evaluate(node => {
+        const point = new DOMPoint().matrixTransform((node as SVGGElement).getScreenCTM()!)
+        return {x:point.x, y:point.y}
+      })
+      const onVertical = coordinate === '0' || coordinate === '300'
+      const along = onVertical ? 'x' : 'y'
+      const across = onVertical ? 'y' : 'x'
+      for (const box of boxes) {
+        expect(Math.abs(box[along]-pin[along])).toBeLessThan(2)
+        expect(Math.min(box.width,box.height)).toBeGreaterThan(8)
+      }
+      if (illustrated) {
+        const span = onVertical ? 'height' : 'width'
+        const distance = Math.abs(boxes[0][across]-boxes[1][across])
+        expect(distance - (boxes[0][span]+boxes[1][span])/2).toBeGreaterThan(3)
+      } else {
+        for (const box of boxes) expect(Math.abs(box[across]-pin[across])).toBeLessThan(.2)
+        expect(boxes[0].width).toBeGreaterThan(2*boxes[1].width)
+        await expect(plate.locator('[data-ring-body]')).toHaveCount(0)
+      }
     }
+  }
+  for (const time of ['0,99','1,01']) {
+    await seek(time)
+    await expect(plate.locator('[data-ring-meeting]')).toHaveCount(0)
+    await expect(plate.locator('[data-ring-body]')).toHaveCount(2)
+    await expect(plate.locator('[data-ring-position] > :is(circle,path)')).toHaveCount(2)
   }
 })
