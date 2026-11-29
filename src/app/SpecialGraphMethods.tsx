@@ -1,0 +1,163 @@
+import type { ReactNode } from 'react'
+import { useDisplayLabelScale } from '../display/DisplayPreferences'
+import { q, type RationalInput } from '../domain/rational'
+import { graphAxes, GraphGrid, usePlotSize, type Axes } from '../graphAuthoring/GraphPaper'
+import { tr } from '../i18n/messages'
+import type { GraphSpeedEvidence, ProofMoment, TrainEvidence } from '../solver/evidence'
+import { exact } from '../timeline/labels'
+import './specialGraphMethods.css'
+
+interface ReplayProps {
+  duration: string
+  onSeek?: (minutes:string) => void
+  onReplayProof?: (moment:ProofMoment) => void
+}
+
+type Point = {minutes:string; value:string}
+const number = (value:RationalInput) => exact(q(value))
+const operand = (value:RationalInput) => q(value).cmp(0) < 0 ? '(' + number(value) + ')' : number(value)
+const minute = () => tr('мин', 'min')
+
+function Paper({points, ordinate, description, draw}: {
+  points:Point[]; ordinate:string; description:string; draw:(axis:Axes) => ReactNode
+}) {
+  const scale = useDisplayLabelScale()
+  const {wrapper,width} = usePlotSize()
+  const axis = graphAxes(points,width,scale)
+  return <div ref={wrapper} className="special-plot">
+    <div className="ms-axis-names"><span>{ordinate}</span><span>{tr('Время t, мин', 'Time t, min')}</span></div>
+    <svg viewBox={`0 0 ${axis.width} ${axis.height}`} role="img" aria-label={tr('Графическое решение', 'Solution graph')}>
+      <desc>{description}</desc>
+      <g className="special-grid"><GraphGrid axis={axis} labelScale={scale}/></g>
+      {draw(axis)}
+    </svg>
+  </div>
+}
+
+function PointMark({axis, point, letter, lower = false}: {axis:Axes; point:Point; letter:string; lower?:boolean}) {
+  const x = axis.x(q(point.minutes)), y = axis.y(q(point.value))
+  const towardsLeft = x > (axis.left + axis.right)/2
+  return <g className="special-point" data-coordinate={point.minutes + ',' + point.value}>
+    <line x1={x} x2={x} y1={y} y2={axis.bottom}/>
+    <circle cx={x} cy={y} r={5}/>
+    <text textAnchor={towardsLeft ? 'end' : 'start'} x={x+(towardsLeft ? -8 : 8)}
+      y={y+(lower && y+22 < axis.bottom ? 20 : -8)}>{letter}</text>
+  </g>
+}
+
+function Reading({point, letter, unit, moment, duration, onReplayProof, onSeek}: ReplayProps & {
+  point:Point; letter:string; unit:string; moment:ProofMoment
+}) {
+  const label = tr('{{0}} · {{1}} мин · {{2}} {{3}}', '{{0}} · {{1}} min · {{2}} {{3}}',
+    letter, number(point.minutes), number(point.value), unit)
+  const content = <><strong>{moment.caption}</strong><span>{label}</span></>
+  if (onReplayProof || (onSeek && q(point.minutes).cmp(duration) <= 0))
+    return <button type="button" data-proof-knot={point.minutes}
+      aria-label={tr('Показать на сцене · {{0}} · {{1}}', 'Show in the scene · {{0}} · {{1}}', moment.caption, label)}
+      onClick={() => onReplayProof ? onReplayProof(moment) : onSeek?.(point.minutes)}>{content}</button>
+  return <div>{content}</div>
+}
+
+export function GraphSlopeFigure({evidence, ...replay}: ReplayProps & {evidence:GraphSpeedEvidence}) {
+  const {from,to,quantity,unit,rateUnit,period,name} = evidence
+  const position = quantity === 'position'
+  const symbol = position ? 'x' : 's'
+  const delta = q(to.value).sub(from.value), dt = q(to.minutes).sub(from.minutes)
+  const slope = delta.div(dt)
+  const perMinute = unit + '/' + minute()
+  const first = tr('Начало участка', 'Start of the segment'), last = tr('Конец участка', 'End of the segment')
+  const changes = tr('От A до B проходит {{0}} − {{1}} = {{2}} мин.', 'From A to B, {{0}} − {{1}} = {{2}} min elapse.',
+    number(to.minutes), operand(from.minutes), number(dt))
+  return <div className="ms-graph-method cp-evidence-grid">
+    <div className="cp-evidence-figure">
+      <Paper points={[from,to]} ordinate={(position ? tr('Координата x', 'Position x') : tr('Путь s', 'Distance s')) + ', ' + unit}
+        description={tr('Заданный участок {{0}} от A ({{1}}; {{2}}) до B ({{3}}; {{4}}).',
+          'The given segment for {{0}} runs from A ({{1}}, {{2}}) to B ({{3}}, {{4}}).',name,number(from.minutes),number(from.value),number(to.minutes),number(to.value))}
+        draw={axis => {
+          const x1 = axis.x(q(from.minutes)), y1 = axis.y(q(from.value))
+          const x2 = axis.x(q(to.minutes)), y2 = axis.y(q(to.value))
+          return <>
+            <path className="special-triangle" d={`M ${x1} ${y1} H ${x2} V ${y2} Z`}/>
+            <line className="special-line" x1={x1} x2={x2} y1={y1} y2={y2}/>
+            <PointMark axis={axis} point={from} letter="A" lower/>
+            <PointMark axis={axis} point={to} letter="B"/>
+          </>
+        }}/>
+      <div className="ms-knots">
+        <Reading {...replay} point={from} letter="A" unit={unit} moment={{minutes:from.minutes,caption:first}}/>
+        <Reading {...replay} point={to} letter="B" unit={unit} moment={{minutes:to.minutes,caption:last}}/>
+      </div>
+    </div>
+    <div className="cp-evidence-reading">
+      <p>{changes} {position ? tr('За это время координата меняется на', 'The change in position is') : tr('За это время пройден путь', 'The distance travelled during this time is')}
+        {' '}{number(to.value)} − {operand(from.value)} = {number(delta)} {unit}.</p>
+      <p>{tr('Наклон отрезка AB равен', 'The slope of AB is')} Δ{symbol}/Δt = {number(delta)} ÷ {number(dt)} = {number(slope)} {perMinute}.
+        {' '}{slope.cmp(0) === 0 ? tr('Участок горизонтальный, участник стоит.', 'The segment is horizontal, so the participant is stationary.')
+          : position && (slope.cmp(0) < 0 ? tr('Координата убывает. Для скорости берём модуль наклона.', 'Position decreases. Take the magnitude of the slope to find the speed.')
+            : tr('Координата возрастает, поэтому скорость равна наклону.', 'Position increases, so the speed equals the slope.'))}</p>
+      {period === 60 && <p>{tr('В часе 60 минут, поэтому скорость равна', 'There are 60 minutes in an hour, so the speed is')} {number(slope.abs())} × 60 = {number(evidence.speed)} {rateUnit}.</p>}
+      {period === 1 && slope.cmp(0) < 0 && <p>{tr('Скорость равна', 'The speed is')} |{number(slope)}| = {number(evidence.speed)} {rateUnit}.</p>}
+    </div>
+  </div>
+}
+
+function crossingCalculation(evidence:TrainEvidence, point:Point, leftEnd:boolean) {
+  // Use the line arriving at the crossing. A train can stop or turn at that very instant.
+  const segment = evidence.segments.filter(s => q(s.minutes).cmp(point.minutes) < 0).at(-1) ?? evidence.segments[0]
+  const initial = leftEnd ? q(segment.right).sub(evidence.length) : q(segment.right)
+  const rate = q(segment.perMinute), start = q(segment.minutes)
+  if (start.cmp(point.minutes) === 0 || rate.cmp(0) === 0) return 't = ' + number(point.minutes) + ' ' + minute()
+  const wait = q(point.value).sub(initial).div(rate)
+  const delta = '(' + number(point.value) + ' − ' + operand(initial) + ') ÷ ' + operand(rate)
+  return 't = ' + (start.cmp(0) === 0 ? '' : number(start) + ' + ') + delta + ' = ' + number(start.add(wait)) + ' ' + minute()
+}
+
+export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence:TrainEvidence}) {
+  const {segments,length,entryLevel,exitLevel,entryName,exitName,entryMoment,exitMoment,unit} = evidence
+  const entry = {minutes:evidence.entry,value:entryLevel}, exit = {minutes:evidence.exit,value:exitLevel}
+  const last = segments[segments.length-1]
+  const right = [...segments.map(s => ({minutes:s.minutes,value:s.right})), {
+    minutes:exit.minutes, value:q(last.right).add(q(exit.minutes).sub(last.minutes).mul(last.perMinute)).toString(),
+  }]
+  const left = right.map(p => ({minutes:p.minutes,value:q(p.value).sub(length).toString()}))
+  const oneMark = entryMoment.markId === exitMoment.markId
+  const leftFirst = evidence.direction === -1
+  const leftLabel = tr('Левый конец', 'Left end'), rightLabel = tr('Правый конец', 'Right end')
+  const levels = oneMark ? [{name:entryName, value:entryLevel}] : [{name:entryName,value:entryLevel},{name:exitName,value:exitLevel}]
+  const elapsed = q(exit.minutes).sub(entry.minutes)
+  return <div className="ms-graph-method cp-evidence-grid">
+    <div className="cp-evidence-figure">
+      <Paper points={[...left,...right,entry,exit]} ordinate={tr('Координата x, {{0}}', 'Position x, {{0}}', unit)}
+        description={tr('A — первый конец у отметки «{{0}}», B — последний конец у отметки «{{1}}».',
+          'At A the leading end reaches “{{0}}”. At B the trailing end clears “{{1}}”.',entryName,exitName)}
+        draw={axis => <>
+          {levels.map(level => <line key={level.name + level.value} className="special-level" data-level={level.value}
+            x1={axis.left} x2={axis.right} y1={axis.y(q(level.value))} y2={axis.y(q(level.value))}/>)}
+          {[left,right].map((points,i) => <polyline key={i} className={'special-line' + (i ? ' special-right' : '')}
+            aria-label={i ? rightLabel : leftLabel} points={points.map(p => axis.x(q(p.minutes))+','+axis.y(q(p.value))).join(' ')}/>)}
+          <PointMark axis={axis} point={entry} letter="A" lower/>
+          <PointMark axis={axis} point={exit} letter="B"/>
+        </>}/>
+      <ul className="ms-lines special-legend">
+        <li><i className="special-left-key"/>{leftLabel}</li><li><i className="special-right-key"/>{rightLabel}</li>
+        {levels.map(level => <li key={level.name + level.value}><i className="special-level-key"/>{level.name} · {number(level.value)} {unit}</li>)}
+      </ul>
+      <div className="ms-knots">
+        <Reading {...replay} point={entry} letter="A" unit={unit} moment={entryMoment}/>
+        <Reading {...replay} point={exit} letter="B" unit={unit} moment={exitMoment}/>
+      </div>
+    </div>
+    <div className="cp-evidence-reading">
+      {evidence.origin === 'entry' && <p>{tr('Начало координат — у отметки въезда.', 'Measure positions from the entry landmark.')}</p>}
+      <p>{tr('В начальный момент правый конец находится в точке {{0}} {{1}}. Левый конец всё время на {{2}} {{1}} левее.',
+        'The right end starts at {{0}} {{1}}. The left end always stays {{2}} {{1}} to its left.',number(right[0].value),unit,number(length))}
+        {' '}{tr('Наклон обеих линий задаёт скорость со знаком.', 'The signed velocity gives the slope of both lines.')}</p>
+      <ul className="special-rates">{segments.map(s => <li key={s.minutes}>{tr('С {{0}} мин', 'From {{0}} min',number(s.minutes))} · {number(s.perMinute)} {unit}/{minute()}</li>)}</ul>
+      <p><strong>A.</strong> {leftFirst ? tr('Левый конец достигает', 'The left end reaches') : tr('Правый конец достигает', 'The right end reaches')} {tr('«{{0}}»', '“{{0}}”', entryName)}.
+        {' '}{crossingCalculation(evidence,entry,leftFirst)}.</p>
+      <p><strong>B.</strong> {leftFirst ? tr('Правый конец достигает', 'The right end reaches') : tr('Левый конец достигает', 'The left end reaches')} {tr('«{{0}}»', '“{{0}}”', exitName)}.
+        {' '}{tr('Теперь последний вагон прошёл отметку.', 'The last carriage has now cleared the landmark.')} {crossingCalculation(evidence,exit,!leftFirst)}.</p>
+      <p>{tr('Время прохождения между A и B равно', 'The passage time from A to B is')} {number(exit.minutes)} − {number(entry.minutes)} = {number(elapsed)} {minute()} = {number(elapsed.mul(60))} {tr('с', 's')}.</p>
+    </div>
+  </div>
+}

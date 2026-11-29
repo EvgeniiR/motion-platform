@@ -12,6 +12,7 @@ import { AuthoredTextNotice, type Automatic, type ProofMethod } from './Notebook
 import { analyzeWorkComparison } from '../solver/workComparison'
 import { WorkComparisonFigure } from './WorkComparisonFigure'
 import { VerifiedFigure } from './SolutionMethods'
+import { proofMethodAvailability } from './proofMethodAvailability'
 import { Icon } from './ui'
 import './classroomProof.css'
 
@@ -78,6 +79,7 @@ export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, 
   const current = steps[step]
   const content = useRef<HTMLElement>(null)
   const evidence = result.status === 'solved' ? result.evidence : undefined
+  const available = proofMethodAvailability(evidence)
   const comparison = useMemo(() => {
     if (!reading.lesson.workComparison || result.status === 'inconsistent') return undefined
     try {
@@ -120,8 +122,8 @@ export function ClassroomProof({selectedCase, canShowCase, onShowCase, reading, 
   return <section className="wb-card wb-analysis wb-proof-classroom" aria-label={tr('Автоматический разбор', 'Automatic solution')} onKeyDown={keydown}>
     <header className="cp-header"><div className="cp-heading"><Icon name="bulb" size={24}/><h2 ref={headingRef} tabIndex={-1}>{tr('Разбор задачи', 'Worked solution')}</h2></div>
       <div className="cp-methods" role="group" aria-label={tr('Способ решения', 'Solution method')}>{(Object.keys(methodNames) as ProofMethod[])
-        .filter(id => id === 'whole' || (id === 'steps' && (steps.length > 1 || guided)) || (id === 'table' && (evidence || comparison)) ||
-          (id === 'graph' && (comparison || evidence && evidence.kind !== 'trainPassage' && evidence.rows.length > 1)))
+        .filter(id => id === 'whole' || (id === 'steps' && (steps.length > 1 || guided)) || (id === 'table' && (available.table || comparison)) ||
+          (id === 'graph' && (available.graph || comparison)))
         .map(id => <button type="button" key={id} aria-pressed={method === id}
           onClick={() => id === 'steps' ? showStep(step) : read({method:id})}>{methodNames[id]}</button>)}</div>
       {custom && guided && <details className="cp-source">

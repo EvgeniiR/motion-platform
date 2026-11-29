@@ -1,0 +1,15 @@
+.special-plot svg { display:block; width:100%; height:auto; }
+.special-grid line { stroke:var(--chart-grid); }
+.special-grid line.gm-zero { stroke:var(--chart-axis); }
+.special-grid text, .special-point text { font-size:calc(14px * var(--display-label-scale,1)); fill:var(--muted); }
+.special-triangle { fill:var(--selected); stroke:var(--notice-ink); stroke-width:2; stroke-dasharray:3 4; }
+.special-line { fill:none; stroke:var(--teal); stroke-width:3; stroke-linejoin:round; }
+.special-right { stroke:var(--terra); stroke-dasharray:9 4; }
+.special-level { stroke:var(--notice-ink); stroke-width:2; stroke-dasharray:2 4; }
+.special-point line { stroke:var(--chart-axis); stroke-width:1.2; stroke-dasharray:3 4; }
+.special-point circle { fill:var(--surface); stroke:var(--ink); stroke-width:2; }
+.special-point text { fill:var(--ink); font-weight:700; paint-order:stroke; stroke:var(--surface); stroke-width:3px; }
+.special-left-key { border-top:3px solid var(--teal); }
+.special-right-key { border-top:3px dashed var(--terra); }
+.special-level-key { border-top:2px dotted var(--notice-ink); }
+.special-rates { padding-inline-start:1.15em; margin:.35em 0 .65em; color:var(--ink); font-size:1.14rem; }
