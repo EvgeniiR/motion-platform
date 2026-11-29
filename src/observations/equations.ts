@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { isMeasuredTrain, trainLeftEnd } from '../domain/train'
 import { sceneUnits } from '../domain/units'
@@ -48,12 +49,12 @@ function readingName(reading: Observation, problem: Problem) {
   if (!actor) throw new Contradiction(tr('Измерение ссылается на отсутствующего участника.', 'The measurement refers to a missing participant.'))
   if (isMeasuredTrain(problem.scene.environment, actor) && (quantity.kind === 'leftEnd' || quantity.kind === 'position')) {
     return quantity.kind === 'leftEnd'
-      ? tr('Левый конец поезда «{{0}}» {{1}}', 'Left end of {{0}} {{1}}', actor.name, time)
-      : tr('Правый конец поезда «{{0}}» {{1}}', 'Right end of {{0}} {{1}}', actor.name, time)
+      ? tr('Левый конец поезда «{{0}}» {{1}}', 'Left end of {{0}} {{1}}', actorProseName(actor), time)
+      : tr('Правый конец поезда «{{0}}» {{1}}', 'Right end of {{0}} {{1}}', actorProseName(actor), time)
   }
   return quantity.kind === 'distance'
-    ? tr('Путь участника «{{0}}» {{1}}', 'Distance travelled by {{0}} {{1}}', actor.name, time)
-    : tr('Координата участника «{{0}}» {{1}}', 'Position of {{0}} {{1}}', actor.name, time)
+    ? tr('Путь участника «{{0}}» {{1}}', 'Distance travelled by {{0}} {{1}}', actorProseName(actor), time)
+    : tr('Координата участника «{{0}}» {{1}}', 'Position of {{0}} {{1}}', actorProseName(actor), time)
 }
 
 function valueAt(problem: Problem, proof: Premises, reading: Observation, time: Rational) {
@@ -158,7 +159,7 @@ function graphStep(problem: Problem, proof: Premises, observations: Observation[
       return { title: tr('Скорость по графику координаты', 'Find velocity from the position graph'),
         body: tr('На этом этапе скорость участника «{{0}}» постоянна, поэтому график — прямая. По двум заданным точкам её наклон равен {{1}}/мин.',
           '{{0}} moves at constant velocity during this stage, so the position graph is a straight line. Its slope from the two given points is {{1}}/min.',
-          interval.actors.get(id)!.actor.name, calculation) }
+          actorProseName(interval.actors.get(id)!.actor, 'start'), calculation) }
     }
   }
 }

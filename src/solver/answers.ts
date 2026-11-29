@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { isAccumulation, isCyclic, type Question } from '../domain/model';
 import { checkMeetingSeparation, meetingOrdinal } from '../domain/meeting';
@@ -40,8 +41,8 @@ function position(problem: Problem, proof: Premises, question: Extract<Question,
         moment: {minutes:end.toString(), caption:tr('Положение · {{0}}', 'Position · {{0}}', motion.actor.name)},
         title: tr('От {{0}} до {{1}} мин', 'From {{0}} to {{1}} min', format(interval.start), format(end)),
         body: !motion.rate.terms.size && motion.rate.constant.cmp(0) === 0
-          ? tr('{{0}} остаётся на отметке {{1}} {{2}}.', '{{0}} stays at {{1}} {{2}}.', motion.actor.name, label(coordinate, problem), unit)
-          : tr('{{0}} начинает этот участок на отметке {{1}} {{2}}. ', '{{0}} starts this stage at {{1}} {{2}}. ', motion.actor.name, label(motion.position, problem), unit)
+          ? tr('{{0}} остаётся на отметке {{1}} {{2}}.', '{{0}} stays at {{1}} {{2}}.', actorProseName(motion.actor, 'start'), label(coordinate, problem), unit)
+          : tr('{{0}} начинает этот участок на отметке {{1}} {{2}}. ', '{{0}} starts this stage at {{1}} {{2}}. ', actorProseName(motion.actor, 'start'), label(motion.position, problem), unit)
             + intervalCalculation(motion.position, motion.rate, minutes, proof.period, problem) + ' = ' + label(coordinate, problem) + ' ' + unit + '.',
       });
     }
@@ -252,7 +253,7 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     let answer = tr('{{0}} мин от начала', '{{0}} min from the start', format(time));
     if (question.kind === 'catch') {
       const location = at(left, time.sub(interval.start), proof).exact();
-      steps.push({ title: tr('Место встречи', 'Meeting point'), moment, body: tr('{{0}} начинает этот участок на отметке {{1}} {{2}}. ', '{{0}} starts this stage at {{1}} {{2}}. ', left.actor.name, label(left.position, problem), unit) + intervalCalculation(left.position, left.rate, time.sub(interval.start), proof.period, problem) + ' = ' + format(location) + ' ' + unit + '.' });
+      steps.push({ title: tr('Место встречи', 'Meeting point'), moment, body: tr('{{0}} начинает этот участок на отметке {{1}} {{2}}. ', '{{0}} starts this stage at {{1}} {{2}}. ', actorProseName(left.actor, 'start'), label(left.position, problem), unit) + intervalCalculation(left.position, left.rate, time.sub(interval.start), proof.period, problem) + ' = ' + format(location) + ' ' + unit + '.' });
       const coordinate = format(location) + ' ' + unit;
       answer = question.answerQuantity === 'position' ? coordinate : tr('{{0}}, на отметке {{1}}', '{{0}}, at {{1}}', answer, coordinate);
       const evidence = pursuitEvidence(proof, question, interval, after, time, unit);

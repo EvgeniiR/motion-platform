@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { eventFactReading } from '../domain/eventFacts'
 import { riverCurrent, minutesPerPeriod, shoreRate, type Actor, type Lesson, type Stage } from '../domain/model'
@@ -11,11 +12,11 @@ function cue(lesson: Lesson, actor: Actor, stage: Stage, minutes: string) {
   if (trigger.kind === 'reaches') {
     const mark = lesson.scene.landmarks.find(m => m.id === trigger.markId)!
     const source = lesson.scene.actors.find(a => a.id === trigger.actorId)!
-    return {minutes, markId:mark.id, caption:tr('{{0}} у отметки «{{1}}»', '{{0}} at landmark “{{1}}”', source.name, mark.label)}
+    return {minutes, markId:mark.id, caption:tr('{{0}} у отметки «{{1}}»', '{{0}} at landmark {{1}}', actorProseName(source, 'start'), mark.label)}
   }
   if (lesson.scene.environment === 'tank' && lesson.scene.independentStocks && stage === actor.stages.at(-1))
     return {minutes, caption:tr('{{0}} · ёмкость наполнена', '{{0}} · tank full', actor.name)}
-  return {minutes, caption:tr('{{0}} начинает этап {{1}}', '{{0}} starts stage {{1}}', actor.name, actor.stages.indexOf(stage) + 1)}
+  return {minutes, caption:tr('{{0}} начинает этап {{1}}', '{{0}} starts stage {{1}}', actorProseName(actor, 'start'), actor.stages.indexOf(stage) + 1)}
 }
 
 /** On every feasible trajectory the observed stage occurs. Its explicitly
@@ -32,7 +33,7 @@ export function statedMeasurementEnds(problem: Problem): Step[] {
       const at = read(stage.start.minutes, 'min').exact()
       steps.push({title:tr('Конец измерения', 'End of the measurement'),
         body:tr('Последнее положение участника «{{0}}» в этом измерении зафиксировано через {{1}} мин от начала отсчёта.',
-          'The final position of {{0}} in this measurement was recorded at {{1}} min.', actor.name, format(at)),
+          'The final position of {{0}} in this measurement was recorded at {{1}} min.', actorProseName(actor), format(at)),
         moment:{minutes:at.toString(), caption:tr('Конец измерения · {{0}}', 'End of the measurement · {{0}}', actor.name)}})
     } catch (error) {
       if (!(error instanceof Unproved)) throw error
@@ -99,9 +100,9 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
         '{{0}} the two events occur at {{1}} min and {{2}} min. The elapsed time is {{2}} − {{1}} = {{3}} min.',
         context, format(from.time), format(at.time), format(actual))
     } else {
-      const name = lesson.scene.actors.find(a => a.id === fact.actorId)!.name
+      const observed = lesson.scene.actors.find(a => a.id === fact.actorId)!
       body = tr('По движению участников событие наступает на {{0}}-й минуте. К этому моменту «{{1}}» проходит {{2}} {{3}}.',
-        'The event occurs at {{0}} min. By then {{1}} has travelled {{2}} {{3}}.', format(at.time), name, format(actual), unitName(unit))
+        'The event occurs at {{0}} min. By then {{1}} has travelled {{2}} {{3}}.', format(at.time), actorProseName(observed), format(actual), unitName(unit))
     }
     steps.push({title:tr('Проверяем измерение по этапам', 'Check the measurement against the stages'), body, moment:cue(lesson, actor, actor.stages[end], at.time.toString())})
   }

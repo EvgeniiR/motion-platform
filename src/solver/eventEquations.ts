@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { fillExperimentCapacity } from '../domain/fillExperiments'
 import { riverCurrent, isLinearRoute, minutesPerPeriod, type Actor, type EventFact, type ParameterDomain, type Scalar, type Stage } from '../domain/model'
@@ -130,7 +131,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       if (trigger.kind === 'time' && !previous) {
         t = time(trigger.minutes)
         if (t !== '0' && !since) reasons.add(tr('Участник «{{0}}» отправляется через {{1}} {{2}} от начала отсчёта.',
-          '{{0}} sets off {{1}} {{2}} after time zero.', actor.name, quantityText(t), periodUnit))
+          '{{0}} sets off {{1}} {{2}} after time zero.', actorProseName(actor, 'start'), quantityText(t), periodUnit))
       } else if (trigger.kind === 'afterPrevious' && previous && shore(actor, previous) === '0') {
         const wait = time(trigger.minutes)
         if (afterStart && typeof wait === 'string') knownWait = knownWait.add(wait)
@@ -154,7 +155,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
             throw new Unproved(tr('При нулевой скорости нужно установить, совпадают ли отметки.', 'At zero speed, we need to know whether the landmarks coincide.'))
           if (rate === '0' || (typeof gap === 'string' && typeof rate === 'string' && q(gap).cmp(0) !== q(rate).cmp(0)))
             throw new Contradiction(tr('{{0}} не достигнет отметки «{{1}}» с заданной скоростью относительно берега.',
-              '{{0}} cannot reach landmark “{{1}}” at the given velocity relative to the bank.', actor.name, mark.label))
+              '{{0}} cannot reach landmark {{1}} at the given velocity relative to the bank.', actorProseName(actor, 'start'), mark.label))
           let numerator = gap
           let denominator = rate
           if (typeof gap === 'string' && q(gap).cmp(0) < 0) {
@@ -165,7 +166,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
           const elapsed = arithmetic('div', numerator, denominator)
           t = arithmetic('add', t, elapsed)
           if (!since || afterStart) reasons.add(tr('Участник «{{0}}» проходит участок до отметки «{{1}}» за {{2}} {{3}}.',
-            '{{0}} takes {{2}} {{3}} to reach landmark “{{1}}”.', actor.name, mark.label, quantityText(elapsed), periodUnit))
+            '{{0}} takes {{2}} {{3}} to reach landmark {{1}}.', actorProseName(actor, 'start'), mark.label, quantityText(elapsed), periodUnit))
         }
         position = destination
       } else {
@@ -253,7 +254,7 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
       left = arithmetic('mul', magnitude, arithmetic('sub', at, release))
     }
     reasons.add(tr('Путь участника «{{0}}» равен модулю скорости относительно берега, умноженному на время от его старта до наблюдаемого события.',
-      'For {{0}}, multiply the speed relative to the bank by the time from departure to the observed event to find the distance travelled.', actor.name))
+      'For {{0}}, multiply the speed relative to the bank by the time from departure to the observed event to find the distance travelled.', actorProseName(actor)))
   }
   const river = scene.environment === 'river' && scene.actors.some(actor => value(riverCurrent(scene, actor), units.rate) !== '0') ? tr('Складываем собственную скорость и скорость течения с учётом их направлений. ', 'Add the velocity through the water to the velocity of the current, taking their directions into account. ') : ''
   const method = {title:tr('Время и путь по этапам', 'Time and distance for each stage'), body:river + [...reasons].join(' ')}

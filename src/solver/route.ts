@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { divisionText, differenceText, intervalCalculation, signedValue, timeToLevelText, travelText } from './notation'
 import { meetingOrdinal } from '../domain/meeting'
@@ -26,7 +27,7 @@ function timeGiven(problem: Problem, value: Scalar) {
 function point(problem: Problem, id: string) {
   const actor = problem.scene.actors.find(actor => actor.id === id)
   if (!actor) throw new Contradiction(tr('В вопросе указан отсутствующий участник.', 'The participant named in the question is missing.'))
-  return isMeasuredTrain(problem.scene.environment, actor) ? tr('правый конец поезда «{{0}}»', 'the right end of train “{{0}}”', actor.name) : tr('«{{0}}»', '“{{0}}”', actor.name)
+  return isMeasuredTrain(problem.scene.environment, actor) ? tr('правый конец поезда «{{0}}»', 'the right end of {{0}}', actorProseName(actor)) : tr('«{{0}}»', '{{0}}', actorProseName(actor))
 }
 
 function momentAt(time: Rational, caption: string, markId?: string): ProofMoment {
@@ -126,12 +127,12 @@ interface RelativeRoute {
 function relativeRoute(problem: Problem, question: Arrival | Pair): RelativeRoute {
   if (question.kind === 'arrival') {
     const mark = problem.scene.landmarks.find(mark => mark.id === question.markId)
-    if (!mark) throw new Contradiction(tr('В вопросе указана отсутствующая отметка.', 'The marker named in the question is missing.'))
+    if (!mark) throw new Contradiction(tr('В вопросе указана отсутствующая отметка.', 'The landmark named in the question is missing.'))
     const coordinate = reader(problem)(mark.at, sceneUnits(problem.scene).quantity)
     return {
-      quantity:'landmarkOffset', name:tr('Координата относительно отметки «{{0}}»', 'Position relative to marker “{{0}}”', mark.label),
+      quantity:'landmarkOffset', name:tr('Координата относительно отметки «{{0}}»', 'Position relative to landmark {{0}}', mark.label),
       definition:tr('Вычитаем координату отметки «{{0}}» из координаты участника ({{1}}). В момент прибытия разность равна нулю.',
-        'Subtract the coordinate of marker “{{0}}” from the position of {{1}}. The difference is zero on arrival.',
+        'Subtract the coordinate of landmark {{0}} from the position of {{1}}. The difference is zero on arrival.',
         mark.label, point(problem, question.actorId)),
       line(interval) {
         const motion = participant(interval, question.actorId)
@@ -143,7 +144,7 @@ function relativeRoute(problem: Problem, question: Arrival | Pair): RelativeRout
   return {
     quantity:'separation', name:tr('Расстояние между участниками', 'Distance between the participants'),
     definition:tr('Вычитаем из координаты второго участника ({{0}}) координату первого ({{1}}). Модуль этой разности равен расстоянию.',
-      'Take the position of the second participant ({{0}}) and subtract the position of the first ({{1}}). The absolute value of the difference is the distance between them.',
+      'Subtract the position of {{1}} from the position of {{0}}. The absolute value of the difference is the distance between them.',
       point(problem, question.secondId), point(problem, question.firstId)),
     line(interval) {
       const a = participant(interval, question.firstId), b = participant(interval, question.secondId)
@@ -235,7 +236,7 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
     if (speed.cmp(0) === 0) {
       if (!arrival && offset.abs().cmp(target) === 0) return continuousMatch(start, steps)
       step.body += arrival && offset.cmp(0) === 0 ? tr(' Стоянка у отметки не добавляет нового прибытия.',
-        ' Waiting at the marker does not count as another arrival.')
+        ' Waiting at the landmark does not count as another arrival.')
         : tr(' Разность остаётся постоянной.', ' The difference stays constant.')
     } else {
       const contacts = levels.map(level => ({level, time:start.add(level.sub(offset).div(perMinute))}))
@@ -248,7 +249,7 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
       let previousOffset = offset
       for (const {time, level} of contacts) {
         count++
-        const caption = tr('{{0}} № {{1}}', '{{0}} #{{1}}', event, count) + (destination ? tr(' к отметке «{{0}}»', ' at marker “{{0}}”', destination) : '')
+        const caption = tr('{{0}} № {{1}}', '{{0}} #{{1}}', event, count) + (destination ? tr(' к отметке «{{0}}»', ' at landmark {{0}}', destination) : '')
         const moment = arrival ? momentAt(time, caption, question.markId) : separationMoment(time, caption, question, level)
         appendLeg(figure, previous, time, previousOffset, perMinute, caption)
         const wait = time.sub(start)

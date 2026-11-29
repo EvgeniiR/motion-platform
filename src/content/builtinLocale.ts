@@ -1,5 +1,6 @@
 import { type Actor, type Lesson } from '../domain/model'
 import { appLocale } from '../i18n/locale'
+import { registerActorProseName } from './actorProseName'
 import { catalog } from './catalog'
 import type { LinkedStatement } from './statementNodes'
 import { boundStatement, builtinTemplate } from './builtinStatement'
@@ -117,6 +118,9 @@ export function displayLesson(lesson: Lesson): Lesson {
   const displayed = applyWording(lesson, (path, current) => {
     if (baseline.get(path) !== current) return current
     return path === 'title' ? displayBuiltinTitle(lesson.id, current) : translatedLabel(current)
+  })
+  displayed.scene.actors.forEach((actor, index) => {
+    if (actor !== lesson.scene.actors[index]) registerActorProseName(actor)
   })
   if (lesson === original) englishViews.set(original, displayed)
   englishViews.set(displayed, displayed)

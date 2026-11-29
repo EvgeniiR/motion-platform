@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import type { Question } from '../domain/model';
 import { q, Rational } from '../domain/rational';
@@ -104,8 +105,8 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
     const verb = hands ? tr('поворачивается', 'turns') : tr('смещается', 'moves');
     steps.push({ title: hands ? tr('Скорость относительного поворота', 'Relative angular velocity') : tr('Относительная скорость', 'Relative velocity'),
       body: tr('За {{0}} «{{1}}» {{2}} на {{3}}{{4}}, а «{{5}}» — на {{6}}{{4}}. Разность скоростей равна {{7}} = {{8}}{{9}}.',
-        'In one {{0}}, “{{1}}” {{2}} {{3}}{{4}} and “{{5}}” {{2}} {{6}}{{4}}. Their relative velocity is {{7}} = {{8}}{{9}}.',
-        (perHour ? tr('час', 'hour') : tr('минуту', 'minute')), second.actor.name, verb, secondRate, unit, first.actor.name, firstRate, differenceText(second.rate.times(scale), first.rate.times(scale), problem), magnitude(speed), rateUnit) });
+        'In one {{0}}, {{1}} {{2}} {{3}}{{4}} and {{5}} {{2}} {{6}}{{4}}. Their relative velocity is {{7}} = {{8}}{{9}}.',
+        (perHour ? tr('час', 'hour') : tr('минуту', 'minute')), actorProseName(second.actor), verb, secondRate, unit, actorProseName(first.actor), firstRate, differenceText(second.rate.times(scale), first.rate.times(scale), problem), magnitude(speed), rateUnit) });
     if (speed.cmp(0) === 0) {
       if (residues.some(residue => residue.cmp(phase) === 0)) return continuousMatch(start, steps);
       steps.push({ title: tr('Постоянное расстояние', 'Constant separation'), body: tr('При равных скоростях расстояние между участниками сохраняется. На этом промежутке нужное положение не возникнет.',

@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages';
 import { containsParameterValue, integralBounds, type Parameter, type Scalar } from '../domain/model';
 import { workerForOrderRate } from '../domain/workRate';
@@ -137,7 +138,7 @@ function workEquation(problem: Problem, relation: Relation, target: string) {
       const actor = workerForOrderRate(problem.scene, total, rate);
       if (!actor) return { method };
       const denominator = normalizeScalar(rate.right, problem.parameters, parameter.unit);
-      people.push({ id: actor.id, name: actor.name, duration: expressionText(denominator, problem, target) });
+      people.push({ id: actor.id, name: actorProseName(actor), duration: expressionText(denominator, problem, target) });
     }
     if (people[0].id === people[1].id) return { method };
     const unit = unitName(parameter.unit);
