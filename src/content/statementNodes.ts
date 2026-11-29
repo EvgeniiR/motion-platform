@@ -27,9 +27,13 @@ export type StatementReference =
 
 export type StatementAtom = Exclude<StatementReference, { kind: 'question' }>
 
+// A grammatical form is display-only. The source identity stays identical to a
+// manually inserted reference; readers predating forms can still read that source.
+export type StatementForm = 'subject' | 'indefinite' | 'opening' | 'place'
+
 export type StatementNode =
   | { id: string; kind: 'text'; text: string }
-  | { id: string; kind: 'reference'; reference: StatementReference }
+  | { id: string; kind: 'reference'; reference: StatementReference; form?: StatementForm }
 
 export interface LinkedStatement {
   version: 1
@@ -169,7 +173,14 @@ export function decodeLinkedStatement(input: unknown): LinkedStatement {
     }
     if (node.kind === 'reference') {
       exactKeys(node, ['id', 'kind', 'reference'])
-      return { id, kind: 'reference', reference: readReference(node.reference) }
+      const reference = readReference(node.reference)
+      const form = node.form
+      if (form === undefined) return {id, kind:'reference', reference}
+      if (reference.kind === 'actor' && (form === 'subject' || form === 'indefinite') ||
+        reference.kind === 'stage' && reference.field === 'start' && form === 'opening' ||
+        reference.kind === 'landmark' && reference.field === 'name' && form === 'place')
+        return {id, kind:'reference', reference, form}
+      return formatError()
     }
     return formatError()
   })
@@ -384,7 +395,7 @@ function graphRunText(lesson:Lesson, actor:Actor, first:number, untilStageId:str
   return resolved([text,...directions].join(' '))
 }
 
-export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): ResolvedReference {
+export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom, form?: StatementForm): ResolvedReference {
   switch (ref.kind) {
     case 'scene': {
       const scene = lesson.scene
@@ -458,12 +469,18 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
     }
     case 'actor': {
       const actor = lesson.scene.actors.find((entry) => entry.id === ref.actorId)
-      return actor ? resolved(actor.name) : missing()
+      if (!actor) return missing()
+      if (!form) return resolved(actor.name)
+      const name = statementSubjectName(lesson,actor)
+      if (form !== 'indefinite' || appLocale() !== 'en' || !name.startsWith('the ') || name === actor.name) return resolved(name)
+      const role = name.slice(4)
+      return resolved((/^[aeiou]/iu.test(role) ? 'an ' : 'a ') + role)
     }
     case 'landmark': {
       const mark = lesson.scene.landmarks.find((entry) => entry.id === ref.markId)
       if (!mark) return missing()
-      if (ref.field === 'name') return resolved(mark.label)
+      if (ref.field === 'name') return resolved(form === 'place' && !/^[\p{L}\d]$/u.test(mark.label)
+        ? tr('«{{0}}»', '“{{0}}”', mark.label) : mark.label)
       const coordinate = resolveStatementQuantity(lesson, mark.at, lesson.scene.unit)
       if (coordinate.status === 'unknown' && typeof mark.at === 'object' && 'param' in mark.at) {
         const id = mark.at.param
@@ -495,9 +512,14 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
           'The graph of {{0}} for {{1}} ({{2}}{{3}}) is a straight line segment from {{4}} to {{5}}.{{6}}',
           symbol, actor.name, axis, frame, point(stage.start.minutes, g.from), point(g.endMinutes, g.to), direction))
       }
-      return ref.field === 'start'
-        ? resolveStageStart(lesson, stage.start, actor.stages[actor.stages.indexOf(stage) - 1])
-        : resolveStatementQuantity(lesson, stage.rate, sceneUnits(lesson.scene).rate, ref.absolute)
+      if (ref.field === 'rate') return resolveStatementQuantity(lesson, stage.rate, sceneUnits(lesson.scene).rate, ref.absolute)
+      const onset = resolveStageStart(lesson, stage.start, actor.stages[actor.stages.indexOf(stage) - 1])
+      if (form !== 'opening' || onset.status === 'missing') return onset
+      if (stage.start.kind === 'time') {
+        const time = resolveStatementQuantity(lesson, stage.start.minutes, sceneUnits(lesson.scene).time)
+        return {...time, text:tr('Через {{0}} после старта', '{{0}} after the start,', time.text)}
+      }
+      return {...onset, text:onset.text.slice(0,1).toUpperCase() + onset.text.slice(1) + ','}
     }
   }
 }

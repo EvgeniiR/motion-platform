@@ -59,7 +59,7 @@ export function Statement({doc:source, edit, variants, projectGraph, graphProjec
     <div className="wb-statement" data-testid="statement">
       {doc.statement && result.mode === 'linked' ? <p className="sa-reading">{doc.statement.nodes.map(node => {
         if (node.kind === 'text') return <InlineQuantities key={node.id} text={node.text}/>
-        const part = resolveStatementReference(doc.lesson, node.reference)
+        const part = resolveStatementReference(doc.lesson, node.reference, node.form)
         return <span key={node.id} className="sa-chip" data-reference-id={node.id} data-status={part.status}
           title={part.status === 'missing' ? tr('Источник отсутствует', 'Source is missing') : part.status === 'unknown' ? tr('Значение в условии неизвестно', 'Value is unknown in the problem') : tr('Связано с настройками сцены', 'Linked to scene settings')}><InlineQuantities text={part.text}/></span>
       })}</p> : paragraphs.map((p,i) => <p key={i}><InlineQuantities text={p}/></p>)}

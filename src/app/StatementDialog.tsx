@@ -115,7 +115,7 @@ export function StatementDialog({doc, onClose, apply}: {
     else apply({statementOverride:nodes.map(n => n.kind === 'text' ? n.text : '').join('')}, lesson)
   }
   const selectedReference = selected?.kind === 'reference' ? selected.reference : undefined
-  const activePart = selectedReference && resolveStatementReference(lesson,selectedReference)
+  const activePart = selectedReference && resolveStatementReference(lesson,selectedReference,selected?.kind === 'reference' ? selected.form : undefined)
   const sourceDestination = selectedReference && activePart?.status !== 'missing'
     ? statementSourceDestination(lesson,selectedReference) : undefined
 

@@ -1,7 +1,7 @@
 import { displayDocument, displayLesson } from './builtinLocale'
 import type { Lesson } from '../domain/model'
 import { generateStatement, generateStatementQuestion } from './statement'
-import { resolveStatementAtom, statementReferenceOptions as referenceOptions, type LinkedStatement, type ResolvedReference, type StatementReference } from './statementNodes'
+import { resolveStatementAtom, statementReferenceOptions as referenceOptions, type LinkedStatement, type ResolvedReference, type StatementReference, type StatementForm } from './statementNodes'
 
 export * from './statementNodes'
 
@@ -22,14 +22,14 @@ export interface ResolvedStatement {
   unknown: number
 }
 
-function resolveReference(lesson: Lesson, ref: StatementReference): ResolvedReference {
+function resolveReference(lesson: Lesson, ref: StatementReference, form?: StatementForm): ResolvedReference {
   return ref.kind === 'question'
     ? { text: generateStatementQuestion(lesson), status: 'resolved' }
-    : resolveStatementAtom(lesson, ref)
+    : resolveStatementAtom(lesson, ref, form)
 }
 
-export function resolveStatementReference(lesson: Lesson, ref: StatementReference): ResolvedReference {
-  return resolveReference(displayLesson(lesson), ref)
+export function resolveStatementReference(lesson: Lesson, ref: StatementReference, form?: StatementForm): ResolvedReference {
+  return resolveReference(displayLesson(lesson), ref, form)
 }
 
 export function resolveStatement(input: StatementSource): ResolvedStatement {
@@ -45,7 +45,7 @@ export function resolveStatement(input: StatementSource): ResolvedStatement {
   let unknown = 0
   const text = source.statement.nodes.map((node) => {
     if (node.kind === 'text') return node.text
-    const ref = resolveReference(source.lesson, node.reference)
+    const ref = resolveReference(source.lesson, node.reference, node.form)
     if (ref.status === 'missing') missing++
     if (ref.status === 'unknown') unknown++
     return ref.text

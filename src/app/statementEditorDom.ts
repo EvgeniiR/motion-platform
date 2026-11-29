@@ -6,7 +6,7 @@ type ReferenceNode = Extract<StatementNode, {kind:'reference'}>
 export type ReferenceMap = Map<string, ReferenceNode>
 
 function chip(lesson: Lesson, node: ReferenceNode) {
-  const resolved = resolveStatementReference(lesson,node.reference)
+  const resolved = resolveStatementReference(lesson,node.reference,node.form)
   const element = document.createElement('span')
   element.className = 'sa-chip sa-editor-chip'
   element.contentEditable = 'false'

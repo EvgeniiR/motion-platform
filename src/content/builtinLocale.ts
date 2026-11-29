@@ -187,7 +187,7 @@ function sameStatement(left: LinkedStatement, right: LinkedStatement): boolean {
     const other = right.nodes[i]
     if (node.id !== other.id || node.kind !== other.kind) return false
     if (node.kind === 'text') return other.kind === 'text' && other.text === node.text
-    if (other.kind !== 'reference') return false
+    if (other.kind !== 'reference' || node.form !== other.form) return false
     const keys = Object.keys(node.reference)
     return keys.length === Object.keys(other.reference).length &&
       keys.every(key => Reflect.get(node.reference, key) === Reflect.get(other.reference, key))

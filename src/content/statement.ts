@@ -16,56 +16,10 @@ import {
 import { isMeasuredTrain } from '../domain/train'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sameGivenQuantity, sceneUnits } from '../domain/units'
-import { graphRunEnd, isUndisclosedDescription, resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
+import { graphRunEnd, isUndisclosedDescription, resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementForm, type StatementNode } from './statementNodes'
 
-interface AtomPart {
-  reference: StatementReference
-  text: string
-}
-
-type Part = string | AtomPart
-type Phrase = string | Part[]
-
-function parts(value: Phrase): Part[] {
-  return typeof value === 'string' ? [value] : value
-}
-
-function text(value: Phrase): string {
-  return parts(value).map(part => typeof part === 'string' ? part : part.text).join('')
-}
-
-function phrase(template: TemplateStringsArray, ...values: Phrase[]): Part[] {
-  const result: Part[] = []
-  for (let index = 0; index < template.length; index++) {
-    result.push(template[index])
-    if (index < values.length) result.push(...parts(values[index]))
-  }
-  return result
-}
-
-/** Place typed references in the order required by each language. Only the
- * message template is scanned; an author's text can contain any characters. */
-function localPhrase(ru: string, en: string, ...values: Phrase[]): Part[] {
-  const template = tr(ru, en)
-  const result: Part[] = []
-  let end = 0
-  for (const slot of template.matchAll(/\{\{(\d+)\}\}/g)) {
-    result.push(template.slice(end, slot.index), ...parts(values[Number(slot[1])]))
-    end = slot.index + slot[0].length
-  }
-  result.push(template.slice(end))
-  return result
-}
-
-function join(phrases: Phrase[], separator: string): Part[] {
-  const result: Part[] = []
-  for (const value of phrases) {
-    if (!text(value)) continue
-    if (result.length) result.push(separator)
-    result.push(...parts(value))
-  }
-  return result
-}
+import { encounterStory } from './encounterStory'
+import { parts, text, phrase, localPhrase, join, line, type Phrase, type StoryContext, type StatementStory } from './statementStory'
 
 function quote(value: Phrase): Phrase {
   return localPhrase('«{{0}}»', '“{{0}}”', value)
@@ -73,10 +27,6 @@ function quote(value: Phrase): Phrase {
 
 function proseName(value: Phrase): Phrase {
   return appLocale() === 'en' ? value : quote(value)
-}
-
-function line(value: Phrase): Phrase {
-  return text(value).endsWith('.') ? value : phrase`${value}.`
 }
 
 export function generateStatement(lesson: Lesson): string {
@@ -97,7 +47,7 @@ export function generatedStatementNodes(lesson: Lesson): StatementNode[] {
       if (previous?.kind === 'text') previous.text += part
       else nodes.push({ id, kind: 'text', text: part })
     } else {
-      nodes.push({ id, kind: 'reference', reference: part.reference })
+      nodes.push({ id, kind: 'reference', reference: part.reference, ...(part.form && {form:part.form}) })
     }
   }
   return nodes
@@ -114,12 +64,12 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
   const actor = (id: string) => scene.actors.find(entry => entry.id === id)
   const landmark = (id: string) => scene.landmarks.find(entry => entry.id === id)
 
-  function bind(reference: StatementAtom, original?: string): Phrase {
-    const resolved = resolveStatementAtom(lesson, reference)
+  function bind(reference: StatementAtom, original?: string, form?: StatementForm): Phrase {
+    const resolved = resolveStatementAtom(lesson, reference, form)
     // The caller chooses the source. This check only preserves its wording when
     // the live field cannot represent the exact quantity displayed in that phrase.
     return resolved.status !== 'missing' && (original === undefined || resolved.text === original)
-      ? [{ reference, text: resolved.text }]
+      ? [{ reference, text: resolved.text, ...(form && {form}) }]
       : original ?? resolved.text
   }
 
@@ -1019,7 +969,9 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
     return join([bind({kind:'workComparisonSetup'}), ...lesson.workComparison.facts.map(fact =>
       bind({kind:'workComparisonFact', factId:fact.id})), question], '\n\n')
   }
-  if (questionOnly) return ask()
+  const ctx: StoryContext = { lesson, units, bind, amount, known, equals, actorName, stageRate }
+  const story: StatementStory | undefined = encounterStory(ctx)
+  if (questionOnly) return story?.question ?? ask()
   const observations = join(lesson.observations?.map(observationText) ?? [], ' ')
   const bounds = join(parameters.map(domainText), ' ')
   const eventFacts = join(lesson.eventFacts?.map(fact => bind({kind: 'eventFact', factId: fact.id})) ?? [], ' ')
@@ -1043,12 +995,12 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
         label, join(group.map(actor => proseName(actorName(actor))), ', ')))
     }),
   ], ' ') : ''
-  const sceneFacts = clock
+  const sceneFacts = story?.facts ?? (clock
     ? [localPhrase(
       'В начале отсчёта часы показывают {{0}}. Стрелки движутся равномерно.',
       'At the start the clock reads {{0}}. Both hands move at constant speeds.',
       bind({ kind: 'clockStart' }, clock))]
-    : [context(), join(scene.actors.map(actorFacts), ' ')]
+    : [context(), join(scene.actors.map(actorFacts), ' ')])
   // Keeping a generated question together preserves its ordinal, cutoff, pair and target
   // when the teacher edits the surrounding prose and later changes the question.
   const linkedQuestion = question.kind === 'stockTarget' ||
@@ -1057,7 +1009,7 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
     question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
     question.kind === 'parameter' ||
     question.kind === 'firstCoincidence'
-  const wording = ask()
-  const finalQuestion: Phrase = linkedQuestion ? [{ reference: { kind: 'question' }, text: text(wording) }] : wording
-  return join([runSetup, ...sceneFacts, observations, eventFacts, bounds, relations, finalQuestion], '\n\n')
+  const wording = story?.question ?? ask()
+  const finalQuestion: Phrase = story?.question || linkedQuestion ? [{ reference: { kind: 'question' }, text: text(wording) }] : wording
+  return join([runSetup, ...sceneFacts, story?.includesObservations ? '' : observations, story?.includesEventFacts ? '' : eventFacts, story?.includesBounds ? '' : bounds, story?.includesRelations ? '' : relations, finalQuestion], '\n\n')
 }
