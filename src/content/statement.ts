@@ -9,7 +9,7 @@ import {
 import { isMeasuredTrain } from '../domain/train'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sameGivenQuantity, sceneUnits } from '../domain/units'
-import { graphRunEnd, resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
+import { graphRunEnd, isUndisclosedDescription, resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementNode, type StatementReference } from './statementNodes'
 
 interface AtomPart {
   reference: StatementReference
@@ -239,21 +239,29 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     })
   }
 
+  function describeStageRate(
+    subject: Actor, stage: Stage, absolute: boolean, label: string, unknown: string, suffix = '',
+  ): Phrase {
+    if (isUndisclosedDescription(lesson, stage.rate)) return unknown
+    return phrase`${label} ${stageRate(subject, stage, absolute)}${suffix}`
+  }
+
   function accumulationAction(subject: Actor, stage: Stage, isFirst: boolean): Phrase {
     const sign = known(stage.rate, units.rate)?.cmp(0)
     if (sign === 0) {
       if (scene.environment === 'tank' && (subject.glyph === 'inlet' || subject.glyph === 'outlet')) return 'закрывается'
       return isFirst ? 'не работает' : 'прекращает работу'
     }
-    const speed = stageRate(subject, stage, sign !== undefined)
     if (scene.environment === 'tank') {
-      if (sign === 1) return phrase`подаёт воду с расходом ${speed}`
-      if (sign === -1) return phrase`отводит воду с расходом ${speed}`
-      return phrase`работает с расходом ${speed} (положительный знак означает приток)`
+      if (sign === 1) return phrase`подаёт воду с расходом ${stageRate(subject, stage, true)}`
+      if (sign === -1) return phrase`отводит воду с расходом ${stageRate(subject, stage, true)}`
+      return describeStageRate(subject, stage, false, 'работает с расходом', 'работает с неизвестным расходом',
+        ' (положительный знак означает приток)')
     }
-    if (sign === -1) return phrase`уменьшает выполненный объём с темпом ${speed}`
-    const action = isFirst ? 'приступает к работе с производительностью ' : 'работает с производительностью '
-    return phrase`${action}${speed}`
+    if (sign === -1) return phrase`уменьшает выполненный объём с темпом ${stageRate(subject, stage, true)}`
+    const action = isFirst ? 'приступает к работе' : 'работает'
+    const productivity = describeStageRate(subject, stage, sign !== undefined, 'с производительностью', 'с неизвестной производительностью')
+    return phrase`${action} ${productivity}`
   }
 
   function riverCourse(subject: Actor, stage: Stage, sign: number): Phrase {
@@ -284,24 +292,31 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     const verb = subject.glyph === 'cyclist' && isFirst ? 'выезжает' : isFirst ? 'начинает движение' : 'движется'
     const departure = isFirst ? phrase` ${location(subject.initial, true)}` : ''
     const base = phrase`${verb}${departure}`
-    const speed = stageRate(subject, stage, sign !== undefined)
     if (scene.environment === 'river') {
       if (sign === 0) return phrase`дрейфует${departure} вместе с водой`
-      if (sign !== undefined && flow) {
+      if (sign === undefined) {
+        const speed = describeStageRate(subject, stage, false,
+          'с направленной скоростью относительно воды', 'с неизвестной скоростью относительно воды')
+        return phrase`${base} ${speed}`
+      }
+      const speed = describeStageRate(subject, stage, true, 'с собственной скоростью', 'с неизвестной собственной скоростью')
+      if (flow) {
         const direction = sign === flow ? ' по течению' : ' курсом против течения'
-        return phrase`${base}${direction} с собственной скоростью ${speed}`
+        return phrase`${base}${direction} ${speed}`
       }
-      if (sign !== undefined) {
-        return phrase`берёт курс${departure} ${riverCourse(subject, stage, sign)} с собственной скоростью ${speed}`
-      }
-      return phrase`${base} с направленной скоростью относительно воды ${stageRate(subject, stage)}`
+      return phrase`берёт курс${departure} ${riverCourse(subject, stage, sign)} ${speed}`
     }
     if (scene.environment === 'clock') {
       const direction = sign === -1 ? ' против часовой стрелки' : sign === 1 ? ' по часовой стрелке' : ''
       const starts = isFirst ? phrase`в начале находится${initial} и движется` : 'движется'
-      return phrase`${starts}${direction} с угловой скоростью ${speed}`
+      const speed = describeStageRate(subject, stage, sign !== undefined, 'с угловой скоростью', 'с неизвестной угловой скоростью')
+      return phrase`${starts}${direction} ${speed}`
     }
-    if (sign === undefined) return phrase`${base} с направленной скоростью ${speed}`
+    if (sign === undefined) {
+      const speed = describeStageRate(subject, stage, false, 'с направленной скоростью', 'с неизвестной скоростью')
+      return phrase`${base} ${speed}`
+    }
+    const speed = stageRate(subject, stage, true)
     if (!isFirst && sign === 1 && isMeasuredTrain(scene.environment, subject)) return phrase`переходит на скорость ${speed}`
     const direction = sign === -1 ? ' в сторону уменьшения координаты' : ''
     return phrase`${base}${direction} со скоростью ${speed}`
