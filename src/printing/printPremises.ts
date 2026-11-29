@@ -16,18 +16,21 @@ const catalogLessons = new Map(catalog.map(lesson => [lesson.id, lesson]))
 function sameCatalogStructure(lesson: Lesson) {
   const original = catalogLessons.get(lesson.id)
   if (!original) return false
-  const shape = (lesson: Lesson) => ({
-    scene: withoutSceneArtwork(lesson).scene,
-    question: lesson.question,
-    parameters: lesson.parameters.map(({id,label,unit,given,role,domain}) => ({id,label,unit,given,role,domain})),
-    observations: lesson.observations,
-    eventFacts: lesson.eventFacts,
-    relations: lesson.relations,
-    workComparison: lesson.workComparison && {
-      ...lesson.workComparison,
-      facts: lesson.workComparison.facts.map(({value: _value, ...fact}) => fact),
-    },
-  })
+  const shape = (lesson: Lesson) => {
+    const {duration: _duration, ...scene} = withoutSceneArtwork(lesson).scene
+    return {
+      scene,
+      question: lesson.question,
+      parameters: lesson.parameters.map(({id,label,unit,given,role,domain}) => ({id,label,unit,given,role,domain})),
+      observations: lesson.observations,
+      eventFacts: lesson.eventFacts,
+      relations: lesson.relations,
+      workComparison: lesson.workComparison && {
+        ...lesson.workComparison,
+        facts: lesson.workComparison.facts.map(({value: _value, ...fact}) => fact),
+      },
+    }
+  }
   return canonicalJson(shape(lesson)) === canonicalJson(shape(displayLesson(original)))
 }
 

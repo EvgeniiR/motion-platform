@@ -261,8 +261,12 @@ function encodeDocument(doc: LessonDocument): string {
   }
 }
 
+function canonicalDocument(text: string): string {
+  return canonicalJson(JSON.parse(text));
+}
+
 export function sameLessonDocument(left: LessonDocument, right: LessonDocument): boolean {
-  return canonicalJson(JSON.parse(encodeDocument(left))) === canonicalJson(JSON.parse(encodeDocument(right)));
+  return canonicalDocument(encodeDocument(left)) === canonicalDocument(encodeDocument(right));
 }
 
 function parseDraft(text: string | null): LessonDocument | undefined {
