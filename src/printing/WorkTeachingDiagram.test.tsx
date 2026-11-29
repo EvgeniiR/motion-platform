@@ -1,0 +1,81 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { displayLesson } from '../content/builtinLocale'
+import { catalog } from '../content/catalog'
+import { resolveStatement, type StatementSource } from '../content/statementBindings'
+import { builtinDocument } from '../content/taskbookMetadata'
+import { withAppLocale, type AppLocale } from '../i18n/locale'
+import { openVariantDocument } from '../library/storage'
+import { catalogVariantSource } from '../variants/catalogVariantStatement'
+import { runVariants } from '../variants/engine'
+import { readPrintPremises } from './printPremises'
+import { WorkTeachingDiagram } from './WorkTeachingDiagram'
+
+const workCatalog = catalog.filter(lesson => lesson.scene.environment === 'work')
+
+function source(id: string) {
+  return builtinDocument(structuredClone(workCatalog.find(lesson => lesson.id === id)!))
+}
+
+function render(doc: StatementSource, language: AppLocale, verifiedCatalogId?: string) {
+  return withAppLocale(language, () => {
+    const lesson = displayLesson(doc.lesson)
+    const condition = resolveStatement(doc).text
+    const premises = readPrintPremises(lesson,condition,doc.statement,verifiedCatalogId)
+    return premises ? renderToStaticMarkup(<WorkTeachingDiagram {...{lesson,language,premises}}/>) : ''
+  })
+}
+
+describe('print teaching diagrams for work', () => {
+  it.each(workCatalog.map(({id}) => id))('uses only the disclosed work model for %s in both languages', id => {
+    const doc = source(id)
+    for (const language of ['ru','en'] as const) {
+      const before = render(doc,language)
+      expect(before, language).toContain('data-work-diagram=')
+      expect(before, language).toContain('figcaption')
+    }
+    for (const parameter of doc.lesson.parameters) if (!parameter.given) {
+      Object.defineProperty(parameter,'value',{get() { throw new Error('Work card reads a private sample') }})
+    }
+    for (const language of ['ru','en'] as const) {
+      expect(render(doc,language),language).toContain('data-work-diagram=')
+    }
+  })
+
+  it('keeps a hypothetical full solo order separate from the actual work phases and updates it for a checked variant', async () => {
+    const original = source('exercise-staggered-workers')
+    const result = await runVariants(original,{kind:'teacher',values:{'parameter:delay':'6','parameter:solo':'30'}})
+    const entry = result.added[0]
+    expect(entry,result.message).toBeDefined()
+    const html = render({lesson:entry.lesson,statement:entry.verifiedStatement},'ru',entry.verifiedCatalogId)
+    expect(html).toContain('Через 6 ч')
+    expect(html).toContain('Если бы один рабочий делал весь заказ')
+    expect(html).toContain('за 30 ч')
+    expect(html).not.toContain(entry.answer)
+    const detached = openVariantDocument(original,entry.lesson)
+    const copy = render(detached,'en',catalogVariantSource(detached))
+    // An independently opened card retains the authored language even when
+    // the surrounding app changes language.
+    expect(copy).toContain('If one worker did the entire job')
+  })
+
+  it('keeps the team that receives workers and the two task assignments explicit', () => {
+    const transfer = render(source('exercise-team-transfer'),'ru')
+    expect(transfer).toContain('Переход из второй бригады в первую')
+    expect(transfer).toContain('+ 8 чел.')
+    expect(transfer).toContain('− 8 чел.')
+    const swap = render(source('work-simultaneous-swap'),'en')
+    expect(swap).toContain('Swapping tasks')
+    expect(swap.match(/½ the ribbon/gu)).toHaveLength(2)
+  })
+
+  it('keeps condition-derived work for edited generated lessons and declines unsupported authored roles', () => {
+    const edited = source('shared-order')
+    edited.lesson.id = 'my-workshop'
+    edited.lesson.scene.actors[0].name = 'Леонид'
+    expect(render(edited,'ru')).toContain('Леонид')
+    const authored = source('exercise-bear-cookies')
+    authored.statement!.nodes[0] = {id:'teacher-note',kind:'text',text:'Другая работа на печатной карточке. '}
+    expect(render(authored,'ru')).toBe('')
+  })
+})
