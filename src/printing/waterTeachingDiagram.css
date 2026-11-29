@@ -71,6 +71,22 @@
   margin-inline-start: auto;
 }
 
+.water-teaching__turn-pause {
+  width: fit-content;
+  max-width: 92%;
+  margin: .12em 2.5% .18em;
+  padding-inline: .42em;
+  border-inline-start: 2px solid var(--water-ink);
+  font-weight: 600;
+}
+
+.water-teaching__turn-pause[data-side="right"] {
+  margin-inline-start: auto;
+  border-inline-start: 0;
+  border-inline-end: 2px solid var(--water-ink);
+  text-align: right;
+}
+
 .water-teaching__current {
   display: flex;
   align-items: center;
@@ -123,7 +139,7 @@
   gap: 1px;
 }
 
-.water-teaching__time-track > span {
+.water-teaching__time-track > [data-phase] {
   flex: 1 1 0%;
   padding: .14em .22em;
   border: 1px solid var(--water-ink);
@@ -132,19 +148,43 @@
   line-height: 1.12;
 }
 
-.water-teaching__time-track > span[data-phase="pause"] {
-  flex: 0 1 auto;
-  border-style: dashed;
-  background: white;
-}
-
-.water-teaching__time-track > span[data-phase="wait"],
-.water-teaching__time-track > span[data-phase="gap"] {
+.water-teaching__time-track > [data-phase="wait"],
+.water-teaching__time-track > [data-phase="gap"] {
   flex: 0 1 23%;
   min-width: max-content;
   border-style: dashed;
   border-color: var(--water-gap);
   background: white;
+}
+
+.water-teaching__sequence {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .18em .38em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.water-teaching__sequence > li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .38em;
+}
+
+.water-teaching__sequence-arrow {
+  color: var(--water-ink);
+}
+
+.water-teaching__observation-clock,
+.water-teaching__voyage-time {
+  margin-block: .35em .22em;
+}
+
+.water-teaching__observation-clock .water-teaching__sequence,
+.water-teaching__voyage-time .water-teaching__sequence {
+  justify-content: flex-start;
 }
 
 .water-teaching__note {

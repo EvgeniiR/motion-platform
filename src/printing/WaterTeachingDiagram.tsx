@@ -1,5 +1,5 @@
 import { type ReactElement, type ReactNode } from 'react'
-import { statementDirection } from '../content/statementNodes'
+import { resolveStatementQuantity, statementDirection } from '../content/statementNodes'
 import { DomainError } from '../domain/errors'
 import { minutesPerPeriod, parameterIds, riverCurrent, sameScalar, type Actor, type Landmark, type Scalar, type Stage } from '../domain/model'
 import { q } from '../domain/rational'
@@ -14,7 +14,8 @@ type Direction = 1 | -1
 type Slot = 'whole' | 'left' | 'right'
 type Mark = {name: string; measure?: string}
 type Lane = {direction: Direction; label: string; measure?: string; slot?: Slot}
-type TimeBand = {name: string; segments: {label: string; kind?: 'pause' | 'wait' | 'gap'}[]}
+type TimeBand = {name: string; segments: {label: ReactNode; kind?: 'wait' | 'gap'}[]}
+type PlacePause = {text: string; side: 'left' | 'right'}
 type Detail = {label: string; value: string}
 
 const zero = (term: Scalar) => typeof term === 'string' && q(term).cmp(0) === 0
@@ -114,9 +115,9 @@ function Arrow({direction,slot='whole',short,inset}: {
   </svg>
 }
 
-function WaterRoute({marks,lanes,distance,current,origin,throughOrigin,language}: {
+function WaterRoute({marks,lanes,distance,current,origin,throughOrigin,pause,language}: {
   marks: [Mark, Mark]; lanes: Lane[]; distance?: string;
-  current?: Water['current']; origin?: boolean; throughOrigin?: boolean; language: TeachingDiagramProps['language']
+  current?: Water['current']; origin?: boolean; throughOrigin?: boolean; pause?: PlacePause; language: TeachingDiagramProps['language']
 }) {
   return <div className="water-teaching__route" data-through-origin={throughOrigin || undefined}>
     {current && <div className="water-teaching__current" data-direction={current.direction}>
@@ -130,25 +131,43 @@ function WaterRoute({marks,lanes,distance,current,origin,throughOrigin,language}
     </div>
     {distance && <div className="problem-schematic__span">{distance}</div>}
     {origin && <div className="water-teaching__current" data-direction="1"><Arrow direction={1} short/><span>{language === 'ru' ? 'Ось x' : 'Positive x'}</span></div>}
-    {lanes.map(({direction,label,measure,slot},i) => <div key={i} className="water-teaching__lane" data-direction={direction}>
-      <div data-slot={slot ?? 'whole'}><Joined values={[label,measure]}/></div>
-      <Arrow direction={direction} slot={slot} inset={throughOrigin && direction === 1}/>
+    {lanes.map(({direction,label,measure,slot},i) => <div key={i}>
+      <div className="water-teaching__lane" data-direction={direction}>
+        <div data-slot={slot ?? 'whole'}><Joined values={[label,measure]}/></div>
+        <Arrow direction={direction} slot={slot} inset={throughOrigin && direction === 1}/>
+      </div>
+      {i === 0 && pause && <p className="water-teaching__turn-pause" data-side={pause.side}>{pause.text}</p>}
     </div>)}
   </div>
 }
 
-function Timeline({bands,start,end,sharedEnd}: {bands: TimeBand[]; start?: string; end?: string; sharedEnd?: boolean}) {
+function Timeline({bands,start,end,sharedEnd,caption}: {
+  bands: TimeBand[]; start?: string; end?: string; sharedEnd?: boolean; caption: string
+}) {
   return <div className="water-teaching__timeline" data-shared-end={sharedEnd || undefined}>
+    <strong>{caption}</strong>
     {(start || end) && <div className="water-teaching__time-ends"><span>{start}</span><span>{end}</span></div>}
     <div className="water-teaching__time-bands">
       {bands.map(({name,segments},i) => <div key={i} className="water-teaching__time-band">
         <strong>{name}</strong>
         <div className="water-teaching__time-track">
-          {segments.map(({label,kind},j) => <span key={j} data-phase={kind ?? 'moving'}>{label}</span>)}
+          {segments.map(({label,kind},j) => <div key={j} data-phase={kind ?? 'moving'}>{label}</div>)}
         </div>
       </div>)}
     </div>
   </div>
+}
+
+function EventSequence({labels}: {labels: ReactNode[]}) {
+  return <ol className="water-teaching__sequence">
+    {labels.map((label,i) => <li key={i}>{i > 0 && <span className="water-teaching__sequence-arrow" aria-hidden="true">→</span>}
+      <span>{label}</span>
+    </li>)}
+  </ol>
+}
+
+function schematicTime() {
+  return tr('Время · без масштаба','Time · not to scale')
 }
 
 function Details({items}: {items: Detail[]}) {
@@ -307,8 +326,10 @@ function returnTrip(w: Water) {
   const note = timing.gap && tr('Против течения на {{0}} дольше','Upstream takes {{0}} longer',timing.gap)
   const allTime = timing.total ? tr('Весь рейс · {{0}}','Trip duration including the stop · {{0}}',timing.total)
     : timing.clock ? timing.clock[0] + ' → ' + timing.clock[1] : undefined
-  const stopMark = pause && allTime ? {...farMark,measure:tr('Стоянка','Stop')} : farMark
-  const marks: [Mark,Mark] = sense === 1 ? [startMark,stopMark] : [stopMark,startMark]
+  const turnPause: PlacePause | undefined = pause ? {
+    text:destination.name + ' · ' + pause, side:sense === 1 ? 'right' : 'left',
+  } : undefined
+  const marks: [Mark,Mark] = sense === 1 ? [startMark,farMark] : [farMark,startMark]
   const routeLanes: Lane[] = [
     {direction:sense,label:outName,measure:[outRate,timing.knownOut].filter(Boolean).join(' · ')},
     {direction:sense === 1 ? -1 : 1,label:backName,measure:[backRate,timing.knownIn].filter(Boolean).join(' · ')},
@@ -316,20 +337,48 @@ function returnTrip(w: Water) {
   return <Panel water={w} kind={delay ? 'drift-return' : timing.knownIn ? 'measured-legs' : 'return-trip'}
     title={timing.knownIn ? tr('Расстояние и время переходов','Distance and time for each leg') : tr('Маршрут туда и обратно','Outward and return route')}>
     <WaterRoute marks={marks} distance={span} lanes={routeLanes} current={w.current} origin={drawCoordinate}
-      throughOrigin={throughOrigin} language={w.language}/>
+      throughOrigin={throughOrigin} pause={turnPause} language={w.language}/>
     {delay && raft
-      ? <Timeline start={startMark.name} end={tr('Судно вернулось','Boat returns')} sharedEnd
+      ? <Timeline start={startMark.name} end={tr('Судно вернулось','Boat returns')} sharedEnd caption={schematicTime()}
         bands={[
           {name:raft.name,segments:[{label:tr('Путь {{0}}','Distance {{0}}',drift!)}]},
-          {name:boatName,segments:[{label:tr('Задержка {{0}}','Delay {{0}}',delay),kind:'wait'},{label:outward},{label:returning}]},
+          {name:boatName,segments:[
+            {label:tr('Задержка {{0}}','Delay {{0}}',delay),kind:'wait'},
+            {label:<EventSequence labels={[outward,returning]}/>},
+          ]},
         ]}/>
-      : pause && allTime
-      ? <Timeline start={timing.clock?.[0]} end={timing.clock?.[1] ?? allTime} bands={[
-          {name:tr('Рейс','Voyage'),segments:[{label:outward},{label:pause,kind:'pause'},{label:returning}]},
-        ]}/>
-        : pause && <p className="water-teaching__note">{destination.name} · {pause}</p>}
+      : pause && allTime && <div className="water-teaching__voyage-time">
+        <strong>{allTime}</strong>
+        <EventSequence labels={[outward,tr('Стоянка','Stop'),returning]}/>
+      </div>}
     {note && <p className="water-teaching__note">{note}</p>}
   </Panel>
+}
+
+function observationClock(w: Water, raft: Actor, boat: Actor) {
+  const {question} = w.lesson
+  if (question.kind !== 'separation' || !w.premises.automatic) return null
+  const [launch] = raft.stages, [departure] = boat.stages
+  if (launch.start.kind !== 'time' || departure.start.kind !== 'time' ||
+    ![launch.start.minutes,departure.start.minutes,question.minutes].every(w.disclosed)) return null
+  const minutes = (term: Scalar) => resolveQuantity(term,w.lesson.parameters,'min')
+  if (minutes(launch.start.minutes).cmp(0) !== 0) return null
+  const delay = w.time(departure)
+  const observation = resolveStatementQuantity(w.lesson,question.minutes,'min')
+  if (!delay || observation.status !== 'resolved') return null
+  const moment = [
+    {at:q(0),caption:tr('Старт плота','Raft leaves'),value:'0 ' + displayQuantityUnit('min')},
+    {at:minutes(departure.start.minutes),caption:tr('Старт катера','Boat leaves'),value:delay},
+    {at:minutes(question.minutes),caption:tr('Замер расстояния','Measure the gap'),value:observation.text},
+  ].sort((a,b) => a.at.cmp(b.at))
+  const labels = [...new Set(moment.map(event => event.at.toString()))].map(at => {
+    const events = moment.filter(event => event.at.toString() === at)
+    return <>{events.map(event => event.caption).join(' / ')} <strong>{[...new Set(events.map(event => event.value))].join(' = ')}</strong></>
+  })
+  return <div className="water-teaching__observation-clock">
+    <strong>{tr('От отправления плота','Time since the raft left')}</strong>
+    <EventSequence labels={labels}/>
+  </div>
 }
 
 function encounter(w: Water) {
@@ -351,10 +400,13 @@ function encounter(w: Water) {
   if (gap !== 1) return null
   const distance = w.distance(leftMark,rightMark)
   if (!distance) return null
+  const raft = rafts[0]
+  const other = raft === left.actor ? right.actor : left.actor
+  const clock = raft && observationClock(w,raft,other)
   const label = (actor: Actor, stage: Stage) => {
-    const departs = w.time(stage)
+    const departs = !clock && w.time(stage)
     const departure = departs ? tr('старт через {{0}}','leaves after {{0}}',departs)
-      : rafts.length === 1 && actor.glyph === 'raft' ? tr('старт отсчёта','starts the clock') : undefined
+      : !clock && rafts.length === 1 && actor.glyph === 'raft' ? tr('старт отсчёта','starts the clock') : undefined
     return [actor.name,w.rate(actor,stage),departure].filter(Boolean).join(' · ')
   }
   return <Panel water={w} kind="converging" title={tr('Движение от двух причалов','Approach from opposite docks')}>
@@ -362,9 +414,9 @@ function encounter(w: Water) {
       {direction:1,slot:'left',label:label(left.actor,left.stage)},
       {direction:-1,slot:'right',label:label(right.actor,right.stage)},
     ]} marks={[w.mark(leftMark,berth(w,-1)),w.mark(rightMark,berth(w,1))]}/>
-    <p className="water-teaching__note">{question.kind === 'separation'
+    {clock || <p className="water-teaching__note">{question.kind === 'separation'
       ? tr('Искомое расстояние между участниками','Find the gap between them')
-      : tr('Отправление навстречу друг другу','They travel toward each other')}</p>
+      : tr('Отправление навстречу друг другу','They travel toward each other')}</p>}
   </Panel>
 }
 
@@ -392,7 +444,8 @@ function journeyComparison(w: Water) {
     : tr('Скорость второго больше на','Second vessel is faster by')
   const details = fasterBy ? [{label:fasterLabel,value:fasterBy}] : []
   if (sameArrival) return <Panel water={w} kind="same-arrival" title={tr('Два старта и одно прибытие','Different departures, same arrival')}>
-    <Timeline sharedEnd start={w.mark(from,tr('Отправление','Departure')).name} end={w.mark(to,tr('Общее прибытие','Shared arrival')).name}
+    <Timeline sharedEnd caption={schematicTime()} start={w.mark(from,tr('Отправление','Departure')).name}
+      end={w.mark(to,tr('Общее прибытие','Shared arrival')).name}
       bands={[
         {name:first.name,segments:[lane]},
         {name:second.name,segments:[{label:tr('Задержка {{0}}','Delay {{0}}',delay),kind:'wait'},lane]},
@@ -402,7 +455,7 @@ function journeyComparison(w: Water) {
   const saving = fact && w.singleton(fact.id,fact.minutes,'min') || comparisonDelay
   if (!saving || !zero(second.stages[0].start.minutes)) return null
   return <Panel water={w} kind="duration-comparison" title={tr('Длительности двух рейсов','Duration of each trip')}>
-    <Timeline start={tr('Начало каждого рейса','Start of each trip')} bands={[
+    <Timeline caption={schematicTime()} start={tr('Начало каждого рейса','Start of each trip')} bands={[
       {name:first.name,segments:[{label:distance}]},
       {name:second.name,segments:[{label:distance},{label:'Δ ' + saving,kind:'gap'}]},
     ]}/>
@@ -431,14 +484,14 @@ function bargeComparison(w: Water) {
   const island = w.reach(returning.stages[stopIndex])
   const stop = island ? w.mark(island,tr('Остров','Island')).name + ' · ' + duration : tr('Стоянка {{0}}','Stop {{0}}',duration)
   return <Panel water={w} kind="equal-durations" title={tr('Равное время на путь туда и обратно','Equal outward and return durations')}>
-    <Timeline sharedEnd start={tr('Начало каждого пути','Start of each trip')} end={tr('Равная длительность','Same duration')}
+    <Timeline sharedEnd caption={schematicTime()} start={tr('Начало каждого пути','Start of each trip')} end={tr('Равная длительность','Same duration')}
       bands={[
         {name:tr('Туда','Outward'),segments:[{label:distance}]},
-        {name:tr('Обратно','Return'),segments:[
-          {label:island ? tr('½ пути','Halfway') : tr('Ход','Travel')},
-          {label:stop,kind:'pause'},
-          {label:island ? tr('½ пути','Halfway') : tr('Ход','Travel')},
-        ]},
+        {name:tr('Обратно','Return'),segments:[{label:<EventSequence labels={[
+          island ? tr('½ пути','Halfway') : tr('Ход','Travel'),
+          stop,
+          island ? tr('½ пути','Halfway') : tr('Ход','Travel'),
+        ]}/>}]},
       ]}/>
     <Details items={[{label:tr('Скорость обратно выше на','Return speed is higher by'),value:faster}]}/>
   </Panel>

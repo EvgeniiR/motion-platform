@@ -40,7 +40,25 @@ describe('printed water figures', () => {
     expect(output).toContain('Distance 92 km')
     expect(output).toContain('Delay 3 h')
     expect(output).toContain('192 km')
+    expect(output).toContain('Time · not to scale')
+    expect(output).toMatch(/data-phase="moving"><ol class="water-teaching__sequence"><li><span>Outward<\/span><\/li>.*<span>Return<\/span>/u)
   })
+
+  it('places the river stop at the named destination between the opposing arrows', () => {
+    expect(render('river-pier-return')).toMatch(
+      /data-direction="1"><div data-slot="whole">Outward.*water-teaching__turn-pause" data-side="right">Island · Stop 15 min.*data-direction="-1"><div data-slot="whole">Return/u,
+    )
+  })
+
+  it('puts both starts and the given observation on the same clock without computing a travel duration', () => withAppLocale('ru', () => {
+    const native = source('river-raft-gap')
+    const lesson = displayLesson(varyLesson(native,{'parameter:delay':'15','parameter:reading':'1/2'}))
+    const condition = resolveStatement({lesson}).text
+    const premises = readPrintPremises(lesson,condition,undefined,native.id)!
+    const diagram = renderToStaticMarkup(<WaterTeachingDiagram lesson={lesson} premises={premises} language="ru"/>)
+    expect(diagram).toMatch(/От отправления плота.*Старт плота <strong>0 мин.*Старт катера <strong>15 мин.*Замер расстояния <strong>0,5 ч/u)
+    expect(diagram).not.toContain('Время хода катера')
+  }))
 
   it('recognizes delay and origin from native scene statements and keeps the stop at its given time', () => {
     expect(render('river-raft-meeting')).toContain('leaves after 20 min')
@@ -89,6 +107,7 @@ describe('printed water figures', () => {
     const output = renderCurrent()
     expect(output).toMatch(/Buoy<\/strong><span>[−-]4 km.*Boathouse<\/strong><span>0 km/u)
     expect(output).toMatch(/data-direction="-1"><div data-slot="whole">Outward · 9 km\/h/u)
+    expect(output).toMatch(/water-teaching__turn-pause" data-side="left">Buoy · Wait until 75 min/u)
     expect(output).not.toContain('problem-schematic__span')
     lesson.parameters.find(p => p.id === 'restart')!.value = '20'
     expect(renderCurrent()).toBe('')
