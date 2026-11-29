@@ -22,7 +22,8 @@ describe('school route constructions from independent givens', () => {
       const result = scheme(source)!
       const [head,meet] = result.panels
       expect(result.answer).toContain('75 мин')
-      expect(head.spans.map(v=>v.label)).toEqual(expect.arrayContaining(['1 км',expect.stringContaining('12 км'),expect.stringContaining('11 км')]))
+      expect(head.spans.map(v=>v.label)).toEqual(['На старте между ними 12 км','Плот · путь 1 км','Через 20 мин между ними 11 км'])
+      expect(meet.spans[0].label).toBe(head.spans[2].label)
       const raft = meet.arrows.find(a=>a.actorId==='raft')!, boat = meet.arrows.find(a=>a.actorId==='boat')!
       expect(raft.to).toBe(boat.to)
       expect(raft.from).toBe(reverse?'11':'1')
@@ -34,15 +35,22 @@ describe('school route constructions from independent givens', () => {
     lesson.parameters.find(p=>p.id==='boat-start')!.value='30'
     expect(scheme(lesson)!.panels[1].moment.minutes).toBe('30')
     expect(arithmetic(lesson)).toContain('12 − 1,5 = 10,5')
+    withAppLocale('en',()=>{
+      const [a,b] = scheme(displayLesson(lesson))!.panels
+      expect(a.spans[1].label).toMatch(/travelled 1\.5 km/)
+      expect(b.spans[0].label).toBe('At 30 min, 10.5 km apart')
+    })
   })
 
   it('constructs the head start and the meeting coordinate in the pursuit', () => {
     const lesson = fixture('cyclist-pursuit')
     const result = scheme(lesson)!
+    expect(result.panels[0].spans[0].label).toBe('Через 30 мин отрыв — 6 км')
+    expect(result.panels[1].spans[0].label).toBe(result.panels[0].spans[0].label)
     expect(result.panels[1].marks).toContainEqual({at:'18',label:expect.stringContaining('x = ?')})
     expect(arithmetic(lesson)).toMatch(/6 ÷ 12.*18 − 12 = 6.*30 \+ 60 = 90.*6 \+ 12 = 18/)
     const road = scheme(fixture('road-meeting-stop'))!
-    expect(road.panels[1].spans).toContainEqual({from:'10',to:'7',label:'3 км'})
+    expect(road.panels[1].spans).toContainEqual({from:'10',to:'7',label:'Илья · путь 3 км'})
     expect(road.panels[1].spans).toContainEqual({from:'4',to:'7',label:expect.stringContaining('3 км')})
     expect(road.panels.at(-1)?.arrows[0].label).toContain('стоит')
   })

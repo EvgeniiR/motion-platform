@@ -5,7 +5,7 @@ import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { positionFigure } from './coordinateEvidence'
 import type { EncounterParameterEvidence } from './encounterParameter'
-import type { PiecewiseEvidence, ProofMoment, RouteEvidence } from './evidence'
+import type { PiecewiseEvidence, ProofMoment, ProofRow, RouteEvidence } from './evidence'
 import { format, project, reader, type Solution, type Step, unitName } from './facts'
 import { premises, type Premises } from './intervals'
 import { divisionText } from './notation'
@@ -51,8 +51,27 @@ function span(from: Rational, to: Rational, label: string) {
   return {from:from.toString(), to:to.toString(), label}
 }
 
+function pathLabel(actor: Actor, length: string) {
+  return tr('{{0}} · путь {{1}}', '{{0}} travelled {{1}}', actor.name, length)
+}
+
+function gapLabel(minutes: Rational, length: string, pursuit: boolean) {
+  if (!minutes.cmp(0)) return pursuit
+    ? tr('Начальный отрыв — {{0}}', 'Initial lead · {{0}}', length)
+    : tr('На старте между ними {{0}}', 'At the start, {{0}} apart', length)
+  return pursuit
+    ? tr('Через {{0}} мин отрыв — {{1}}', 'Lead at {{0}} min · {{1}}', format(minutes), length)
+    : tr('Через {{0}} мин между ними {{1}}', 'At {{0}} min, {{1}} apart', format(minutes), length)
+}
+
+function sameDirection(from: ProofRow, to: ProofRow | undefined) {
+  if (!to) return false
+  const first = q(to.values[0]).cmp(from.values[0])
+  return first !== 0 && q(to.values[1]).cmp(from.values[1]) === first
+}
+
 function panelAt(title: string, minutes: string): SchemePanel {
-  return {title, moment:{minutes,caption:title}, marks:[], arrows:[], spans:[]}
+  return {title, moment:{minutes,caption:tr('Начало этапа','Stage start')}, marks:[], arrows:[], spans:[]}
 }
 
 function arrow(panel: SchemePanel, actor: Actor, from: Rational, to: Rational, label: string) {
@@ -130,7 +149,7 @@ function meetingPanels(lesson: Lesson, result: Solution, evidence: Meeting, acto
     const panel = panelAt(title,a.minutes)
     actors.forEach((actor,i) => arrow(panel,actor,from[i],to[i],speedLabel(rates[i],units)))
     landingMarks(panel,lesson)
-    if (gap.cmp(0)) panel.spans.push(span(from[0],from[1],tr('Между участниками · {{0}}', 'Gap · {{0}}', measured(gap.abs(),units.length))))
+    if (gap.cmp(0)) panel.spans.push(span(from[0],from[1],gapLabel(start,measured(gap.abs(),units.length),sameDirection(a,b))))
     if (final) {
       namedMeeting(panel,to[0])
       const asksPosition = evidence.kind === 'catch' || (evidence.kind === 'encounterParameter' && evidence.reading.kind === 'position')
@@ -177,7 +196,7 @@ function meetingPanels(lesson: Lesson, result: Solution, evidence: Meeting, acto
       rates.forEach((rate,i) => {
         if (!rate.cmp(0)) return
         parts.push(actors[i].name+' · '+travel(rate,elapsed,units)+'.')
-        if (!sameSpan(from[i],to[i],from[0],from[1]) && !sameSpan(from[i],to[i],to[0],to[1])) panel.spans.push(span(from[i],to[i],measured(paths[i],units.length)))
+        if (!sameSpan(from[i],to[i],from[0],from[1]) && !sameSpan(from[i],to[i],to[0],to[1])) panel.spans.push(span(from[i],to[i],pathLabel(actors[i],measured(paths[i],units.length))))
       })
       const change = next.abs().sub(gap.abs())
       const gapCalc = gap.cmp(0) === 0 ? measured(next.abs(),units.length)
@@ -188,7 +207,7 @@ function meetingPanels(lesson: Lesson, result: Solution, evidence: Meeting, acto
           equation(large,rates[0].cmp(0)===rates[1].cmp(0)?'−':'+',small,change.abs(),units.length)))
       }
       parts.push(tr('К {{0}} мин между участниками {{1}}.', 'At {{0}} min the gap is {{1}}.', format(stop),gapCalc))
-      if (next.cmp(0) && next.abs().cmp(gap.abs())) panel.spans.push(span(to[0],to[1],tr('К {{0}} мин · {{1}}', 'At {{0}} min · {{1}}',format(stop),measured(next.abs(),units.length))))
+      if (next.cmp(0) && next.abs().cmp(gap.abs())) panel.spans.push(span(to[0],to[1],gapLabel(stop,measured(next.abs(),units.length),sameDirection(b,rows[index+1]))))
       steps.push({title,body:parts.join(' '),moment:{minutes:b.minutes,caption:title}})
     }
     panels.push(panel)
@@ -232,10 +251,10 @@ function inverseSpeed(lesson: Lesson, result: Solution, evidence: EncounterParam
   landingMarks(panel,lesson)
   namedMeeting(panel,to)
   if (gap.cmp(0)) {
-    panel.spans.push(span(from[0],from[1],measured(gap,units.length)))
-    if (paths[other].cmp(0)) panel.spans.push(span(from[other],to,actors[other].name+' · '+measured(paths[other],units.length)))
+    panel.spans.push(span(from[0],from[1],gapLabel(departure,measured(gap,units.length),false)))
+    if (paths[other].cmp(0)) panel.spans.push(span(from[other],to,pathLabel(actors[other],measured(paths[other],units.length))))
   }
-  if (paths[index].cmp(0)) panel.spans.push(span(from[index],to,actors[index].name+' · ? '+units.length))
+  if (paths[index].cmp(0)) panel.spans.push(span(from[index],to,pathLabel(actors[index],'? '+units.length)))
   const steps: Step[] = []
   const unitsFor = (i: number) => duration(times[i],units)
   const startKnown = q(evidence.series[other].startMinutes), startAsked = q(evidence.series[index].startMinutes)
@@ -290,7 +309,7 @@ function singleRoute(lesson: Lesson, result: Solution, evidence: RouteEvidence, 
     landingMarks(panel,lesson)
     if (i === 1) addMark(panel,from,tr('Старт · {{0}}','Start · {{0}}',measured(from,units.length)))
     if (final && question.kind === 'position') addMark(panel,to,'x = ?')
-    if (rate.cmp(0)) panel.spans.push(span(from,to,question.kind === 'distance' && coords.rows.length===2 ? '? '+units.length : measured(change.abs(),units.length)))
+    if (rate.cmp(0)) panel.spans.push(span(from,to,pathLabel(actor,question.kind === 'distance' && coords.rows.length===2 ? '? '+units.length : measured(change.abs(),units.length))))
     const done = {minutes:b.minutes,caption:title}
     const event = actorEvent(proof,[actor],stop)
     const calculation = rate.cmp(0) ? travel(rate,minutes,units)+'.' : tr('Остановка. Пройденный путь за это время равен нулю.', 'During this stop no distance is travelled.')
