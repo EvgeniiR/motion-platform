@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import { generateStatementQuestion } from '../statement'
+import { requiredLessonDocumentVersion, decodeLessonDocument } from '../../library/storage'
+import { createTaskSnapshot, decodeTaskSnapshot } from '../../sharing/snapshot'
+import { solve } from '../../solver/solve'
+import { resolveScene } from '../../solver/sceneInference'
+import { validateLesson } from '../../domain/validation'
+import { workRing } from './workRing'
+import type { TaskRow } from './builder'
+
+function row(family: string, question: string, givens: TaskRow['givens'], answer: TaskRow['answer']): TaskRow {
+  return {id:family, title:family, family, question, givens, answer}
+}
+
+describe('editable work and circular taskbook scenes', () => {
+  it('recalculates completion when the first worker finishes before the second can join', () => {
+    const lesson = workRing(row('work-stagger', 'completionHours', {
+      target:130, firstRate:20, secondRate:10, delayHours:2,
+    }, {value:'5', unit:'h'}))
+    expect(solve(lesson).answer).toBe('5 ч от начала')
+    lesson.parameters.find(p => p.id === 'target')!.value = '30'
+    const result = solve(lesson)
+    expect(result.answer).toBe('1,5 ч от начала')
+    expect(result.evidence?.rows.at(-1)?.minutes).toBe('90')
+    expect(generateStatementQuestion(lesson)).toContain('Сколько часов')
+    expect(result.steps.at(-1)?.body).toContain('90 мин')
+    lesson.scene.initialStock = '30'
+    expect(solve(lesson).answer).toBe('0 ч от начала')
+  })
+
+  it('keeps the requested time unit on private and public round trips and checks its wire version', () => {
+    const lesson = workRing(row('work-solo-to-together', 'togetherHours', {soloHours:[4,12]}, {value:'3',unit:'h'}))
+    const doc = {version:8 as const, lesson, notes:[]}
+    expect(requiredLessonDocumentVersion(doc)).toBe(8)
+    expect(decodeLessonDocument(doc).lesson.question).toEqual(lesson.question)
+    expect(() => decodeLessonDocument({...doc, version:7})).toThrow()
+    const snapshot = createTaskSnapshot(doc)
+    expect(snapshot.version).toBe(6)
+    expect(decodeTaskSnapshot(snapshot).lesson.question).toEqual(lesson.question)
+    expect(() => decodeTaskSnapshot({...snapshot, version:5})).toThrow()
+    expect(() => validateLesson({...lesson, question:{...lesson.question, answerUnit:'day'}})).toThrow()
+    lesson.question = {kind:'stockTarget', target:{param:'order'}}
+    expect(solve(lesson).answer).toBe('180 мин от начала')
+  })
+
+  it('changes rate after either observed ring overtake is moved', () => {
+    const lesson = workRing(row('ring-observed-overtakes', 'secondSpeed', {
+      lapLength:480, delayMinutes:4, firstOvertakeMinutes:4, nextOvertakeMinutes:6,
+    }, {value:'160',unit:'m/min'}))
+    lesson.parameters.find(p => p.id === 'secondSpeed')!.value = '400'
+    expect(solve(lesson).answer).toBe('160 м/мин')
+    lesson.parameters.find(p => p.id === 'firstOvertakeMinutes')!.value = '2'
+    expect(solve(lesson).answer).toBe('120 м/мин')
+    const view = resolveScene(lesson)
+    expect(view.kind).toBe('absolute')
+    if (view.kind === 'absolute') {
+      const [first, second] = view.simulation.stateAt('6').actors
+      expect(first.position.mod(480).toString()).toBe(second.position.mod(480).toString())
+    }
+    lesson.parameters.find(p => p.id === 'firstOvertakeMinutes')!.value = '7'
+    expect(solve(lesson).status).toBe('inconsistent')
+  })
+
+  it('checks that the three observed pairs imply three positive individual contributions', () => {
+    const lesson = workRing(row('work-pairs', 'togetherHours', {
+      firstSecondHours:9, firstThirdHours:12, secondThirdHours:18,
+    }, {value:'8',unit:'h'}))
+    expect(solve(lesson).answer).toBe('8 ч от начала')
+    lesson.parameters.find(p => p.id === 'firstSecondHours')!.value = '1'
+    expect(solve(lesson).status).toBe('inconsistent')
+  })
+
+  it('honors a changed answer unit independently of the comparison rate period', () => {
+    const lesson = workRing(row('work-together-difference', 'slowerHours', {
+      togetherHours:2, timeDifferenceHours:3,
+    }, {value:'6',unit:'h'}))
+    expect(solve(lesson).answer).toBe('6 ч')
+    lesson.question = {kind:'stockTarget', target:'1', answerUnit:'min'}
+    expect(solve(lesson).answer).toBe('360 мин')
+    expect(solve(lesson).steps.at(-1)?.body).toContain('6 ч = 360 мин')
+    expect(generateStatementQuestion(lesson)).toContain('За сколько минут')
+  })
+})

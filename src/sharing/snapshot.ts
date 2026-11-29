@@ -20,8 +20,8 @@ interface TaskSnapshotContent {
 export type TaskSnapshot = TaskSnapshotContent & (
   | { version: 1; statementOverride?: string; statement?: never }
   | { version: 2; statement: LinkedStatement; statementOverride?: never }
-  | { version: 3 | 4 | 5; statementOverride?: string; statement?: never }
-  | { version: 3 | 4 | 5; statement: LinkedStatement; statementOverride?: never }
+  | { version: 3 | 4 | 5 | 6; statementOverride?: string; statement?: never }
+  | { version: 3 | 4 | 5 | 6; statement: LinkedStatement; statementOverride?: never }
 );
 
 export interface TaskSnapshotOptions {
@@ -59,6 +59,10 @@ function trigger(input: Trigger): Trigger {
 
 function question(input: Question): Question {
   switch (input.kind) {
+    case 'averageSpeed': return {
+      kind: input.kind, actorId: input.actorId, fromMinutes: scalar(input.fromMinutes),
+      ...('toMinutes' in input ? {toMinutes:scalar(input.toMinutes)} : {toStageId:input.toStageId}),
+    };
     case 'graphSpeed': return {kind:input.kind, actorId:input.actorId, stageId:input.stageId};
     case 'trainPassage': return {
       kind: input.kind, actorId: input.actorId, entryMarkId: input.entryMarkId, exitMarkId: input.exitMarkId,
@@ -66,7 +70,8 @@ function question(input: Question): Question {
     case 'parameter': return { kind: input.kind, paramId: input.paramId };
     case 'custom': return { kind: input.kind, text: input.text };
     case 'catch': return { kind: input.kind, firstId: input.firstId, secondId: input.secondId, afterStageId: input.afterStageId };
-    case 'stockTarget': return { kind: input.kind, target: scalar(input.target) };
+    case 'stockTarget': return { kind: input.kind, target: scalar(input.target),
+      ...(input.answerUnit !== undefined && { answerUnit: input.answerUnit }) };
     case 'arrival': return { kind: input.kind, actorId: input.actorId, markId: input.markId, afterMinutes: scalar(input.afterMinutes),
       ...(input.ordinal === undefined ? {} : { ordinal: input.ordinal }),
     };
@@ -167,7 +172,7 @@ function projectDocument(doc: LessonDocument): TaskSnapshot {
   const required = requiredLessonDocumentVersion({ lesson, statement, notes });
   const routeArtwork = lesson.scene.landmarks.some(mark => mark.appearance !== undefined)
     || lesson.scene.actors.some(vesselStyle);
-  const semanticVersion = routeArtwork || required === 6 ? 5 as const : required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
+  const semanticVersion = required === 8 ? 6 as const : routeArtwork || required === 6 ? 5 as const : required === 5 ? 4 as const : required === 4 ? 3 as const : undefined;
   const statementContent = statement === undefined
     ? { version: semanticVersion ?? 1 as const, ...(statementOverride === undefined ? {} : { statementOverride }) }
     : { version: semanticVersion ?? 2 as const, statement };
@@ -259,7 +264,7 @@ function assertPublicShape(input: unknown, projected: unknown, path: string): vo
 }
 
 export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
-  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4 && input.version !== 5)) {
+  if (!isObject(input) || input.format !== format || (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4 && input.version !== 5 && input.version !== 6)) {
     throw new Error('Unsupported public lesson format');
   }
   const content = {
@@ -268,7 +273,7 @@ export function decodeTaskSnapshot(input: unknown): TaskSnapshot {
     statement: input.statement,
     notes: input.notes === undefined ? [] : input.notes,
   };
-  const doc = input.version === 5 ? decodeLessonContent(content)
+  const doc = input.version === 6 || input.version === 5 ? decodeLessonContent(content)
     : decodeLessonDocument({ ...content, version: documentVersions[input.version] });
   const snapshot = projectDocument(doc);
   assertPublicShape(input, snapshot, 'snapshot');

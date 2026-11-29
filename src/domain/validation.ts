@@ -252,7 +252,21 @@ export function validateLesson(input: unknown): asserts input is Lesson {
     }
   }
   const question = record(lesson.question, 'question')
-  switch (oneOf(question.kind, ['graphSpeed','trainPassage','catch','stockTarget','position','firstCoincidence','custom','parameter','arrival','distance','separation'], 'question.kind')) {
+  switch (oneOf(question.kind, ['averageSpeed','graphSpeed','trainPassage','catch','stockTarget','position','firstCoincidence','custom','parameter','arrival','distance','separation'], 'question.kind')) {
+    case 'averageSpeed': {
+      if (!isLinearRoute(env)) fail('medium', 'question.averageSpeed')
+      reference(question.actorId, 'question.actorId', actorIds)
+      const from = scalar(question.fromMinutes, 'question.fromMinutes', units.time)
+      if (from.cmp(0) < 0) fail('nonnegative', 'question.fromMinutes')
+      if (question.toStageId !== undefined) {
+        if (question.toMinutes !== undefined) fail('shape', 'question.toMinutes')
+        const actor = typedLesson.scene.actors.find(a => a.id === question.actorId)
+        if (!actor?.stages.some(s => s.id === question.toStageId)) fail('reference', 'question.toStageId')
+      } else if (scalar(question.toMinutes, 'question.toMinutes', units.time).cmp(from) <= 0) {
+        fail('interval', 'question.toMinutes')
+      }
+      break
+    }
     case 'graphSpeed': {
       reference(question.actorId, 'question.actorId', actorIds)
       const actor = typedLesson.scene.actors.find(a => a.id === question.actorId)
@@ -315,6 +329,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       if (scalar(question.minutes, 'question.minutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.minutes')
       break
     case 'stockTarget':
+      if (question.answerUnit !== undefined) oneOf(question.answerUnit, ['min', 'h'], 'question.answerUnit')
       scalar(question.target, 'question.target', units.quantity)
       if (!isAccumulation(env)) fail('medium', 'question.stockTarget')
   }

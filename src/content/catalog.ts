@@ -1,3 +1,4 @@
+import { practiceLessons } from './taskbook'
 import type { Lesson, Parameter, Scalar, Scene, Trigger } from '../domain/model'
 
 export { generateStatement } from './statement'
@@ -629,4 +630,5 @@ export const catalog: readonly Lesson[] = [
     ]},
     question:{kind:'stockTarget', target:'96'},
   },
+  ...practiceLessons,
 ]

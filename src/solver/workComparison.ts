@@ -3,6 +3,7 @@ import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
 import { validateLesson } from '../domain/validation'
 import { Contradiction, format, project, type Solution, type Step, Unproved } from './facts'
+import { stockAnswerUnit } from '../domain/workRate'
 import { divisionText } from './notation'
 import { polynomialRoots } from './polynomial'
 
@@ -154,11 +155,12 @@ export function solveWorkComparison(lesson: Lesson): Solution {
       steps: [...steps, {title: 'Сопоставляем условия', body: 'Можно выбрать разные положительные производительности, при которых выполняются все указанные условия.'}]}
   }
   const period = minutesPerPeriod(lesson.scene.period)
-  const answer = format(time.div(period)) + (period === 60 ? ' ч' : ' мин')
+  const inSceneUnits = format(time.div(period)) + (period === 60 ? ' ч' : ' мин')
+  const answer = stockAnswerUnit(lesson) === 'h' ? format(time.div(60)) + ' ч' : format(time) + ' мин'
   const moment = {minutes: time.toString(), workRun: run, caption: 'Цель достигнута'}
   const amount = rates[run]!.mul(time.div(period))
   return {status: 'solved', answer, moment, steps: [...steps, {
-    title: 'Определяем время опыта', body: divisionText(amount, rates[run]!) + ' = ' + answer + '.', moment,
+    title: 'Определяем время опыта', body: divisionText(amount, rates[run]!) + ' = ' + inSceneUnits + (answer === inSceneUnits ? '' : ' = ' + answer) + '.', moment,
   }]}
 }
 

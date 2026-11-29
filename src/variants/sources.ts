@@ -180,6 +180,11 @@ function bindings(lesson: Lesson): Binding[] {
       scalar('landmark:' + mark.id + ':at', 'Координата «' + mark.label + '»', units.quantity, mark.at, v => { mark.at = v })
     }
   }
+  if (question.kind === 'averageSpeed') {
+    scalar('question:fromMinutes', 'Начало промежутка', 'min', question.fromMinutes, v => { question.fromMinutes = v })
+    if ('toMinutes' in question)
+      scalar('question:toMinutes', 'Конец промежутка', 'min', question.toMinutes, v => { question.toMinutes = v })
+  }
   if ('minutes' in question) scalar('question:minutes', 'Время в вопросе', 'min', question.minutes, v => { question.minutes = v })
   if ('afterMinutes' in question) scalar('question:afterMinutes', 'Начало поиска события', 'min', question.afterMinutes, v => { question.afterMinutes = v })
   if (question.kind === 'firstCoincidence') {

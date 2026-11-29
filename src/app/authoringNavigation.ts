@@ -116,6 +116,10 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
   })
   if (question.kind === 'parameter' && question.paramId === id)
     uses.push({section: 'Вопрос', path: 'question.paramId', label: 'Искомая величина'})
+  if (question.kind === 'averageSpeed') {
+    add(question.fromMinutes, 'Вопрос', 'question.fromMinutes', 'Вопрос · начало промежутка')
+    if ('toMinutes' in question) add(question.toMinutes, 'Вопрос', 'question.toMinutes', 'Вопрос · конец промежутка')
+  }
   if ('minutes' in question) add(question.minutes, 'Вопрос', 'question.minutes', 'Вопрос · момент времени')
   if (question.kind === 'stockTarget') add(question.target, 'Вопрос', 'question.target', 'Вопрос · целевое количество')
   if ('afterMinutes' in question)

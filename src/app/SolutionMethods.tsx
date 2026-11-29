@@ -82,18 +82,20 @@ function equation(series: ProofSeries, start: string) {
   return exact(intercept) + (slope.cmp(0) < 0 ? ' − ' : ' + ') + factor
 }
 
-function EvidencePlot({rows,series,unit,target,description}: {
-  rows:ProofRow[]; series:{name:string}[]; unit:string; target?:string; description:string
+function EvidencePlot({rows,series,unit,target,description,averageSpeed}: {
+  rows:ProofRow[]; series:{name:string}[]; unit:string; target?:string; description:string; averageSpeed?:boolean
 }) {
   const labelScale = useDisplayLabelScale()
   const last = rows[rows.length - 1]
-  const answerTime = q(last.minutes)
+  const first = rows[0]
+  const origin = averageSpeed ? q(first.minutes) : q(0)
+  const span = q(last.minutes).sub(origin)
   const values = rows.flatMap(row => row.values.map(value => q(value)))
   if (target !== undefined) values.push(q(target))
   const scale = chartScale(values)
   const left = Math.min(102, Math.max(40, ...scale.ticks.map(t => compact(t).length * 7 * labelScale + 10)))
   const right = 360 - 27 * labelScale, top = 12 * labelScale, bottom = 170 - 24 * labelScale
-  const x = (t: string) => left + q(t).div(answerTime).toNumber() * (right - left)
+  const x = (t: string) => left + (span.cmp(0) === 0 ? 0 : q(t).sub(origin).div(span).toNumber()) * (right - left)
   const y = (value: string) => bottom - q(value).sub(scale.min).div(scale.max.sub(scale.min)).toNumber() * (bottom - top)
   const labels = proofGraphLabels(rows,x,y,{left,right,top,bottom},unit,labelScale)
   return <svg viewBox="0 0 360 170" role="img" aria-label="Графическое решение">
@@ -111,6 +113,8 @@ function EvidencePlot({rows,series,unit,target,description}: {
       {series.map((line,i) => <polyline key={i} fill="none" stroke={colors[i]} strokeWidth={2.8} strokeLinejoin="round"
         strokeDasharray={i ? '7 3' : undefined} aria-label={line.name}
         points={rows.map(row => x(row.minutes) + ',' + y(row.values[i])).join(' ')} />)}
+      {averageSpeed && <line className="ms-target" aria-label="Средняя скорость за промежуток"
+        x1={x(first.minutes)} x2={x(last.minutes)} y1={y(first.values[0])} y2={y(last.values[0])}/>}
       <line x1={right} x2={right} y1={y(last.values[0])} y2={bottom} stroke="var(--chart-axis)" strokeDasharray="2 3"/>
       {rows.map(row => <g key={row.minutes} data-knot-time={row.minutes}>
         {Array.from(new Set(row.values)).map(value => <circle key={value} cx={x(row.minutes)} cy={y(value)}
@@ -176,6 +180,7 @@ function ProofGraph({evidence, duration, onSeek, onReplayProof}: FigureProps) {
 
 const routeReading: Record<RouteEvidence['quantity'],string> = {
   landmarkOffset:'Вычитаем координату отметки из координаты участника. Ноль означает, что участник находится у отметки.',
+  averageSpeed:'Делим пройденный за промежуток путь на его длительность. Время остановок входит в эту длительность.',
   path:'Складываем длины участков пути. При развороте пройденный путь продолжает расти, во время остановки остаётся прежним.',
   separation:'Берём модуль разности координат. При встрече расстояние равно нулю. На участке после разворота расстояние может снова увеличиться или уменьшиться.',
 }
@@ -197,7 +202,7 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
       <tbody>{rows.map((row,i) => <tr key={row.minutes} data-time={row.minutes} className={i === rows.length-1 ? 'ms-final-row' : undefined}>
         <th scope="row">{point(row)}<small>{row.caption}</small></th><td>{n(row.value)}</td></tr>)}</tbody></table></div> :
       <div className="cp-evidence-figure"><div className="ms-axis-names"><span>{name}, {unit}</span><span>Время, мин</span></div>
-        <EvidencePlot rows={knots} series={[{name}]} unit={unit} target={target} description={last.caption + ': ' + reading}/>
+        <EvidencePlot rows={knots} series={[{name}]} unit={unit} target={target} averageSpeed={evidence.quantity === 'averageSpeed'} description={last.caption + ': ' + reading}/>
         {target !== undefined && <ul className="ms-lines"><li><i className="ms-goal-line"/>Уровень {n(target)} {unit}</li></ul>}
         <div className="ms-knots">{rows.map(row => {
           const content = <><strong>{row.caption}</strong><span>{n(row.minutes)} мин · {n(row.value)} {unit}</span></>
@@ -211,6 +216,7 @@ function RouteFigure({method,evidence,duration,onReplayProof,onSeek}: {method:'t
     <div className="cp-evidence-reading"><p>{routeReading[evidence.quantity]}</p>
       {method === 'graph' && <p>{evidence.quantity === 'landmarkOffset'
         ? 'Прибытие видно там, где линия подходит к нулю. Горизонтальный участок на нуле означает стоянку у отметки. Считаем каждое прибытие один раз.'
+        : evidence.quantity === 'averageSpeed' ? 'Пунктир соединяет первую и последнюю точки. Его наклон равен средней скорости за промежуток в ' + unit + '/мин.'
         : target !== undefined ? 'Ищем точки на уровне ' + n(target) + ' ' + unit + ' после указанного в вопросе момента и считаем их по порядку.'
         : 'Между соседними точками величина меняется равномерно. Значение в заданный момент читаем по вертикальной оси.'}</p>}
       <p>{last.caption} · {reading}.</p></div>

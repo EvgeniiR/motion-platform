@@ -1,4 +1,4 @@
-import { differenceText, intervalCalculation, signedValue, timeToLevelText, travelText } from './notation'
+import { divisionText, differenceText, intervalCalculation, signedValue, timeToLevelText, travelText } from './notation'
 import { meetingOrdinal } from '../domain/meeting'
 import { isLinearRoute, type Question, type Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -11,7 +11,7 @@ import { participant, type Interval, type Premises } from './intervals'
 
 type Arrival = Extract<Question, {kind:'arrival'}>
 type Pair = Extract<Question, {kind:'firstCoincidence' | 'separation'}>
-type Distance = Extract<Question, {kind:'distance'}>
+type Distance = Extract<Question, {kind:'distance' | 'averageSpeed'}>
 type Separation = Extract<Question, {kind:'separation'}>
 type RelativeQuantity = 'landmarkOffset' | 'separation'
 
@@ -46,24 +46,36 @@ function stageTitle(start: Rational, end?: Rational) {
 }
 
 function pathAt(problem: Problem, proof: Premises, question: Distance): Solution {
-  const time = timeGiven(problem, question.minutes)
+  const average = question.kind === 'averageSpeed'
+  const from = average ? timeGiven(problem, question.fromMinutes) : q(0)
+  const time = 'toStageId' in question ? proof.starts.get(question.toStageId)?.time
+    : timeGiven(problem, average ? question.toMinutes : question.minutes)
+  if (!time) return {status:'unreachable', answer:'Этап, которым заканчивается поездка, не наступит.',
+    steps:[{title:'Проверяем конец промежутка', body:'При заданных скоростях и правилах начала этапов участник не достигает указанного события.'}]}
+  if (average && time.cmp(from) <= 0) throw new Contradiction('Для средней скорости нужен промежуток положительной длительности.')
   const unit = unitName(problem.scene.unit)
-  const figure = evidence(problem, 'path', 'Пройденный путь')
+  const figure = average ? evidence(problem, 'averageSpeed', 'Путь с начала промежутка') : evidence(problem, 'path', 'Пройденный путь')
   const steps: Step[] = []
   let total = q(0)
-  append(figure.rows, q(0), total, 'Начало пути')
-  const moment = momentAt(time, 'Пройденный путь')
+  append(figure.rows, from, total, average ? 'Начало промежутка' : 'Начало пути')
+  const moment = momentAt(time, average ? 'Путь за весь промежуток' : 'Пройденный путь')
   for (const interval of proof.intervals) {
     if (time.cmp(interval.start) <= 0) break
+    if (interval.end && interval.end.cmp(from) <= 0) continue
+    const start = interval.start.cmp(from) < 0 ? from : interval.start
     const end = interval.end && interval.end.cmp(time) < 0 ? interval.end : time
-    const elapsed = end.sub(interval.start)
+    const elapsed = end.sub(start)
     const motion = participant(interval, question.actorId)
     const speed = motion.rate.exact()
     const increment = speed.abs().mul(elapsed).div(proof.period)
     const previous = total
     total = total.add(increment)
     const endMoment = end.cmp(time) === 0 ? moment : momentAt(end, 'Путь к концу этапа')
-    steps.push({title:stageTitle(interval.start, end), moment:endMoment, body:speed.cmp(0) === 0
+    const next = motion.actor.stages[motion.next]
+    const event = next && proof.starts.get(next.id)
+    if (average && event?.reason && event.time.cmp(end) === 0 && (next.start.kind === 'reaches' || next.start.kind === 'distance'))
+      steps.push(event.reason)
+    steps.push({title:stageTitle(start, end), moment:endMoment, body:speed.cmp(0) === 0
       ? 'Участник стоит. Пройденный путь остаётся равным ' + format(total) + ' ' + unit + '.'
       : (speed.cmp(0) < 0 ? 'Для пути берём модуль скорости ' + format(speed.abs()) + ' ' + unitName(sceneUnits(problem.scene).rate) + '. ' : '')
         + travelText(speed, elapsed, proof.period) + ' = ' + format(increment) + ' ' + unit + '.'
@@ -72,6 +84,18 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
     if (end.cmp(time) === 0) break
   }
   if (!steps.length) steps.push({title:'Начало пути', body:'В начальный момент пройденный путь равен нулю при любой начальной координате.', moment})
+  if (average) {
+    const minutes = time.sub(from)
+    const elapsed = minutes.div(proof.period)
+    const periodUnit = problem.scene.period === 'hour' ? 'ч' : 'мин'
+    const answer = format(total.div(elapsed)) + ' ' + unitName(sceneUnits(problem.scene).rate)
+    const duration = (from.cmp(0) === 0 ? '' : format(time) + ' − ' + format(from) + ' = ') + format(minutes) + ' мин'
+      + (proof.period.cmp(1) === 0 ? '' : ' = ' + format(elapsed) + ' ' + periodUnit)
+    steps.push({title:'Делим весь путь на всё время', moment,
+      body:'Время поездки с учётом остановок равно ' + duration + '. Весь путь равен ' + format(total) + ' ' + unit + '. '
+        + 'Средняя скорость v = S / t = ' + divisionText(total, elapsed) + ' = ' + answer + '.'})
+    return {status:'solved', answer, steps, moment, evidence:figure}
+  }
   return {status:'solved', answer:format(total) + ' ' + unit, steps, moment, evidence:figure}
 }
 
@@ -218,6 +242,7 @@ export function routeAnswer(problem: Problem, proof: Premises, question: Arrival
   if (!isLinearRoute(problem.scene.environment)) throw new Contradiction('Этот вопрос требует линейного маршрута.')
   switch (question.kind) {
     case 'arrival': return contactTime(problem, proof, question, q(0))
+    case 'averageSpeed':
     case 'distance': return pathAt(problem, proof, question)
     case 'separation': return separationAt(problem, proof, question)
   }

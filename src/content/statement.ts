@@ -423,13 +423,15 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         return phrase`Когда и где участники ${name(question.firstId)} и ${name(question.secondId)} впервые встретятся после ${bound}? Время укажите от начала отсчёта.`
       }
       case 'stockTarget': {
+        const duration = question.answerUnit === 'h' ? 'часов' : question.answerUnit === 'min' ? 'минут' : 'времени'
         if (scene.environment === 'tank') {
-          if (known(question.target, units.quantity)?.cmp(0) === 0) return 'Через сколько времени от начала ёмкость опустеет?'
+          if (known(question.target, units.quantity)?.cmp(0) === 0) return phrase`Через сколько ${duration} от начала ёмкость опустеет?`
           return equals(question.target, scene.extent, units.quantity)
-            ? 'Через сколько времени от начала ёмкость заполнится полностью?'
-            : phrase`Через сколько времени от начала объём воды впервые достигнет ${amount(question.target, units.quantity)}?`
+            ? phrase`Через сколько ${duration} от начала ёмкость заполнится полностью?`
+            : phrase`Через сколько ${duration} от начала объём воды впервые достигнет ${amount(question.target, units.quantity)}?`
         }
-        return phrase`Сколько времени от начала потребуется, чтобы выполнить ${amount(question.target, units.quantity)}?`
+        const wholeJob = displayUnit(scene.unit, 'en') === 'job' && known(question.target, units.quantity)?.cmp(1) === 0
+        return phrase`Сколько ${duration} от начала потребуется, чтобы выполнить ${wholeJob ? 'весь заказ' : amount(question.target, units.quantity)}?`
       }
       case 'parameter': {
         const entry = param(question.paramId)
@@ -465,6 +467,18 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
         const cutoff = known(question.afterMinutes, units.time)?.cmp(0) === 0 ? ''
           : phrase` Учитывайте только прибытия строго после момента ${amount(question.afterMinutes, units.time)}.`
         return phrase`Через сколько минут от начала отсчёта ${traveller} ${occurrence} ${action}?${cutoff}`
+      }
+      case 'averageSpeed': {
+        const subject = actor(question.actorId)
+        const stage = 'toStageId' in question ? subject?.stages.find(s => s.id === question.toStageId) : undefined
+        const from = known(question.fromMinutes, units.time)?.cmp(0) === 0 ? 'с начала отсчёта' : phrase`с момента ${amount(question.fromMinutes, units.time)}`
+        const finalStop = stage && subject?.stages.at(-1) === stage && (stage.docked ||
+          (scene.environment !== 'river' && known(stage.rate, units.rate)?.cmp(0) === 0))
+        const end = 'toMinutes' in question ? phrase`до момента ${amount(question.toMinutes, units.time)}`
+          : finalStop ? (stage.start.kind === 'reaches' ? phrase`до конечной остановки у отметки ${markName(stage.start.markId, 'финиш')}` : 'до конечной остановки')
+          : subject && stage ? phrase`до начала этапа ${String(subject.stages.indexOf(stage) + 1)} (${trigger(stage, subject)})` : 'до начала выбранного этапа'
+        const frame = scene.environment === 'river' || scene.environment === 'lake' ? ' относительно берега' : ''
+        return phrase`Найдите среднюю скорость участника ${name(question.actorId)}${frame} ${from} ${end}. Ответ дайте в ${displayUnit(units.rate)}.`
       }
       case 'distance':
         return phrase`Какой путь пройдёт участник ${name(question.actorId)} с начала отсчёта до момента ${amount(question.minutes, units.time)}?`
@@ -551,7 +565,7 @@ function composeStatement(lesson: Lesson, questionOnly = false): Phrase {
     : [context(), join(scene.actors.map(actorFacts), ' ')]
   // Keeping a route question together preserves its ordinal, cutoff, pair and target
   // when the teacher edits the surrounding prose and later changes the question.
-  const linkedRouteQuestion = question.kind === 'graphSpeed' || question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
+  const linkedRouteQuestion = (question.kind === 'stockTarget' && question.answerUnit !== undefined) || question.kind === 'averageSpeed' || question.kind === 'graphSpeed' || question.kind === 'distance' || question.kind === 'arrival' || question.kind === 'separation' ||
     (question.kind === 'parameter' && Boolean(lesson.eventFacts?.length)) ||
     (question.kind === 'firstCoincidence' && question.separation !== undefined && isLinearRoute(scene.environment))
   const wording = ask()

@@ -50,7 +50,7 @@ export interface TrainEvidence {
 
 export interface RouteEvidence {
   kind: 'route'
-  quantity: 'landmarkOffset' | 'path' | 'separation'
+  quantity: 'landmarkOffset' | 'path' | 'separation' | 'averageSpeed'
   unit: string
   name: string
   target?: string

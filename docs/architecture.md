@@ -79,6 +79,9 @@ solo run. The base actors have no stages. `src/solver/workComparison.ts` derives
 rates from the shared remaining amount, converts fact units before comparing times,
 and uses the exact polynomial solver for a duration difference. The selected run is
 projected to an ordinary constant-rate scene ending at its first target contact.
+An explicit stock-target answer unit controls the displayed elapsed time in both staged and
+comparison lessons. Playback and proof cues always use minutes. Without an explicit unit, staged
+stock targets use minutes and comparisons follow the scene period.
 When only the joint rate is proved, its aggregate curve is available without a split.
 Proof moments include the run identifier. Existing staged lessons continue to model
 signed flows, staggered starts, and changes in productivity on one clock.
@@ -104,6 +107,20 @@ can return to the generated statement. A selected reference can open its source 
 editor. Source edits stay in the statement draft until the author applies it. Generated text
 is rebuilt from the edited scene, and authored nodes keep their identities and wording.
 UI labels live in presentation modules and documents preserve authored words and spacing.
+
+The exam practice catalog lives in `src/content/taskbook/`. Each practice record describes an
+original exercise with a teaching level, numeric givens, story and independent answer key.
+A family adapter builds ordinary participants, stages, parameters and observations or relations.
+The answer key can supply an illustration value for a hidden parameter. The solver proves the
+answer from the disclosed premises. Catalog tests compare that result in its requested unit and
+repeat the proof with different illustration values. The built-in document composer binds the
+story to the same editable parameters, native comparison facts and current question used by the
+sandbox. The library, direct handout and personal copy use the same document.
+
+The external bank contains links and source descriptions. Each entry records its publisher and
+exam level. A verified match can point to a practice scene with its own data. The source material
+opens on the publisher's site. FIPI methodological examples retain their document page and
+example number, including when several examples share a PDF page.
 
 Editing generated text preserves its semantic references. Existing authored strings retain their wording.
 
@@ -173,6 +190,15 @@ time, separation at a time, and time at a selected separation. Time and separati
 accept numbers, parameters in the author's units and expressions. When editing the surrounding
 generated statement, a linear route question retains a typed question reference. Renaming the
 selected mark or changing the time, ordinal or question type then updates the question in place.
+
+An `averageSpeed` question specifies a participant and a positive interval on a linear route.
+The interval starts at an authored time and ends at another time or the start of a named stage
+of that participant. The proof clips each ground-speed interval to these bounds and divides
+the sum of the travelled distances by the full elapsed time in the scene's rate period.
+The proof table and graph measure path from the start of the requested interval.
+For a single participant whose timed rules and distances each scale with one positive unknown,
+`scaledRouteAverage.ts` proves that their ratio is invariant. The derivation uses distance or
+time fractions and supplies no absolute event times for the undetermined trajectory.
 
 A meeting question can specify a positive safe-integer ordinal and a target separation. On
 rings and clocks the target is the smaller arc. On a linear route it is the absolute difference
@@ -396,7 +422,7 @@ wording. Version 3 requires typed statement nodes. The reader upgrades version 1
 load. Version 4 carries event facts or typed references to them. Version 5 carries graph givens,
 independent work comparisons, their typed references, or notebook bookmarks scoped to a work run.
 Version 6 is required when an authored graph reference stores both the starting stage and
-the first stage after the graph group. Private version 7 carries a saved set of problem variants.
+the first stage after the graph group. Private version 7 carries a saved set of problem variants. Version 8 carries average-speed questions and stock targets with an explicitly selected answer unit.
 Private writers choose the earliest compatible version, including when a reference or bookmark
 survives removal of its target. Playback and automatic solution disclosure are kept in memory.
 
@@ -478,7 +504,7 @@ wording. Version 2 carries typed statement nodes and opens as a version 3 docume
 carries event facts or typed references to them and opens as a version 4 document. Snapshot
 version 4 carries graph givens, independent work comparisons, or their typed references and
 opens as a version 5 document. Snapshot version 5 covers grouped authored graph references and
-optional route artwork. A recipient's private document uses the version required by its content.
+optional route artwork. Public version 6 carries average-speed questions and explicit stock-target answer units. A recipient's private document uses the version required by its content.
 Public version selection uses the projected notebook, whose entries carry no work-run playback
 anchors. Earlier snapshots retain their shape and original
 tokens.

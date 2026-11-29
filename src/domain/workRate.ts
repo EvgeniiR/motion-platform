@@ -1,4 +1,4 @@
-import type { Scalar, Scene } from './model'
+import type { Lesson, Scalar, Scene } from './model'
 
 function sameScalar(a: Scalar, b: Scalar): boolean {
   if (typeof a === 'string' || typeof b === 'string') return a === b
@@ -13,4 +13,10 @@ export function workerForOrderRate(scene: Scene, order: Scalar, rate: Scalar) {
   const matches = scene.actors.filter(actor =>
     actor.stages.length === 1 && sameScalar(actor.stages[0].rate, rate))
   return matches.length === 1 ? matches[0] : undefined
+}
+
+/** Historically, comparison experiments report their scene period and single-clock stock targets report minutes. */
+export function stockAnswerUnit({question, workComparison, scene}: Pick<Lesson, 'question' | 'workComparison' | 'scene'>): 'h' | 'min' {
+  if (question.kind === 'stockTarget' && question.answerUnit) return question.answerUnit
+  return workComparison && scene.period === 'hour' ? 'h' : 'min'
 }

@@ -72,6 +72,7 @@ export interface Scene {
 }
 export type Question =
   | {kind: 'graphSpeed'; actorId: string; stageId: string}
+  | ({kind: 'averageSpeed'; actorId: string; fromMinutes: Scalar} & ({toMinutes: Scalar} | {toStageId: string}))
   | {kind: 'arrival'; actorId: string; markId: string; afterMinutes: Scalar; ordinal?: number}
   | {kind: 'distance'; actorId: string; minutes: Scalar}
   | {kind: 'separation'; firstId: string; secondId: string; minutes: Scalar}
@@ -79,7 +80,7 @@ export type Question =
   | {kind: 'parameter'; paramId: string}
   | {kind: 'custom'; text: string}
   | {kind: 'catch'; firstId: string; secondId: string; afterStageId: string}
-  | {kind: 'stockTarget'; target: Scalar}
+  | {kind: 'stockTarget'; target: Scalar; answerUnit?: 'min' | 'h'}
   | {kind: 'position'; actorId: string; minutes: Scalar}
   | {kind: 'firstCoincidence'; firstId: string; secondId: string; afterMinutes: Scalar; ordinal?: number; separation?: Scalar}
 export interface Observation {
