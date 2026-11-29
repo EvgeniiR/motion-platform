@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
+import { displayLesson } from '../content/builtinLocale'
 import type { Lesson } from '../domain/model'
 import { setAppLocale } from '../i18n/locale'
 import { solve } from './solve'
@@ -70,4 +71,21 @@ it('explains multiple roots, irrational roots and contradictions with the author
   const inconsistent = solve(lesson)
   expect(inconsistent.status).toBe('inconsistent')
   expect(inconsistent.steps[0].body).toContain('no real roots')
+})
+
+it('uses role names in sentences while keeping legend labels and authored names intact', () => {
+  const chase = catalog.find(lesson => lesson.id === 'cyclist-pursuit')!
+  setAppLocale('en')
+  const view = displayLesson(chase)
+  const proof = solve(view)
+  const [first, second] = view.scene.actors.map(actor => actor.name)
+  expect(proof.steps[0].body).toMatch(/^(?:The first cyclist|Cyclist 1) travels 6 km to reach landmark M\./)
+  expect(proof.steps[0].body).toMatch(/(?:The second cyclist|Cyclist 2) starts moving at this time\./)
+  expect(proof.steps.at(-1)?.body).toMatch(/^(?:The first cyclist|Cyclist 1) starts this stage at 6 km\./)
+  expect(proof.evidence).toMatchObject({series:[{name:first}, {name:second}]})
+  const clock = displayLesson(catalog.find(lesson => lesson.id === 'clock-hands')!)
+  expect(solve(clock).steps[1].body).toContain('the minute hand turns 6° and the hour hand turns 0.5°')
+  const authored = structuredClone(chase)
+  authored.scene.actors[0].name = 'Boat'
+  expect(solve(displayLesson(authored)).steps[0].body).toMatch(/^Boat travels 6 km/)
 })

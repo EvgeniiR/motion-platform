@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { isAccumulation } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -53,8 +54,8 @@ export function pathReadingRoots(problem: Problem): RootSet | undefined {
         'Depending on the direction of travel, the displacement is +{{0}} or −{{0}} {{1}}.',
         format(remaining), unit)
     const explanation = tr('К {{0}} мин путь участника «{{1}}» равен {{2}} {{3}}.{{4}} {{5}} {{6}} Поэтому |{{7}}| = {{8}}. Получаем {{9}} = {{10}}.',
-      'At {{0}} min, “{{1}}” has travelled {{2}} {{3}}.{{4}} {{5}} {{6}} Thus |{{7}}| = {{8}}, giving {{9}} = {{10}}.',
-      format(till), actor.name, format(q(reading.value)), unit, otherLegs, leg, direction, label(delta,problem), format(remaining), symbol, roots.map(format).join(tr(' или ', ' or ')))
+      'At {{0}} min, {{1}} has travelled {{2}} {{3}}.{{4}} {{5}} {{6}} Thus |{{7}}| = {{8}}, giving {{9}} = {{10}}.',
+      format(till), actorProseName(actor), format(q(reading.value)), unit, otherLegs, leg, direction, label(delta,problem), format(remaining), symbol, roots.map(format).join(tr(' или ', ' or ')))
     return {id, symbol, roots, explanation}
   }
 }

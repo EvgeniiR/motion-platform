@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages';
 import { divisionText } from './notation';
 import { riverCurrent, isAccumulation, isCyclic, minutesPerPeriod, type Actor, type Stage } from '../domain/model';
@@ -71,7 +72,7 @@ export function premises(problem: Problem): Premises {
         title: tr('Длительность предыдущего этапа', 'Duration of the previous stage'),
         body: tr('Участник «{{0}}» начнёт следующий этап через {{1}} мин после предыдущего. От начала отсчёта пройдёт {{2}} + {{1}} = {{3}} мин.',
           '{{0}} starts the next stage {{1}} min after the previous stage began. The time since the start is {{2}} + {{1}} = {{3}} min.',
-          motion.actor.name, format(duration), format(previous), format(end)),
+          actorProseName(motion.actor, 'start'), format(duration), format(previous), format(end)),
       } };
     }
     if (trigger.kind === 'time') {
@@ -114,7 +115,7 @@ export function premises(problem: Problem): Premises {
       moment: {minutes: now.add(delay).toString(), caption: tr('Начало этапа · {{0}}', 'Start of the stage · {{0}}', motion.actor.name), ...(trigger.kind === 'reaches' && {markId: trigger.markId})},
       body: tr('{{0}} пройдёт {{1}} {{2}} до {{3}} за {{4}} = {{5}} мин.',
         '{{0}} travels {{1}} {{2}} to reach {{3}}. This takes {{4}} = {{5}} min.',
-        source.actor.name, format(gap.abs()), unit, destination, calculation, format(delay))
+        actorProseName(source.actor, 'start'), format(gap.abs()), unit, destination, calculation, format(delay))
         + (now.cmp(0) === 0 ? '' : tr(' От начала отсчёта {{0}} + {{1}} = {{2}} мин.',
           ' The time since the start is {{0}} + {{1}} = {{2}} min.', format(now), format(delay), format(now.add(delay)))),
     };
@@ -151,8 +152,8 @@ export function premises(problem: Problem): Premises {
         const startsMoving = !isAccumulation(scene.environment) && !motion.rate.terms.size && motion.rate.constant.cmp(0) === 0
           && !rate.terms.size && rate.constant.cmp(0) !== 0;
         reason.body += startsMoving
-          ? tr(' {{0}} начинает движение в этот момент.', ' {{0}} starts moving at this time.', motion.actor.name)
-          : tr(' {{0}} переходит к следующему этапу.', ' {{0}} starts the next stage.', motion.actor.name);
+          ? tr(' {{0}} начинает движение в этот момент.', ' {{0}} starts moving at this time.', actorProseName(motion.actor, 'start'))
+          : tr(' {{0}} переходит к следующему этапу.', ' {{0}} starts the next stage.', actorProseName(motion.actor, 'start'));
       }
       starts.set(stage.id, { time: now, reason });
     }

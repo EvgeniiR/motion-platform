@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { minutesPerPeriod, type Actor, type Lesson, type Scene, type SoloRun, type WorkComparisonFact, type WorkRun } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -114,7 +115,7 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
           } else {
             setTime(shorter, root)
             setTime(longer, root.add(gap))
-            steps.push({title: tr('Время каждого участника', 'Individual completion times'), body: tr('{{0}} — {{1}} мин, {{2}} — {{3}} мин.', '{{0}} takes {{1}} min and {{2}} takes {{3}} min.', names[shorter], format(root), names[longer], format(root.add(gap)))})
+            steps.push({title: tr('Время каждого участника', 'Individual completion times'), body: tr('{{0}} — {{1}} мин, {{2}} — {{3}} мин.', '{{0}} takes {{1}} min and {{2}} takes {{3}} min.', actorProseName(participants[shorter], 'start'), format(root), actorProseName(participants[longer]), format(root.add(gap)))})
           }
         }
       } catch (error) {

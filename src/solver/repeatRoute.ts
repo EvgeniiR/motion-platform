@@ -41,21 +41,21 @@ export function solveRepeatRoute(lesson: Lesson): Solution {
   const firstPeak = m.initial.add(m.advance)
   if (m.finish === undefined || !m.completed || !m.remaining || !m.lastStart) {
     steps.push({title:tr('Проверяем ближайшую точку к цели', 'Find the closest point to the target'), body:tr('В первом цикле наибольшая координата равна {{0}} {{1}}, а метка находится на {{2}} {{1}}. При неположительном смещении за цикл следующие максимумы не выше первого.',
-      'The greatest coordinate in the first cycle is {{0}} {{1}}. The marker is at {{2}} {{1}}. Each cycle has zero or negative net displacement, so no later cycle goes any farther forward.',
+      'The greatest coordinate in the first cycle is {{0}} {{1}}. The landmark is at {{2}} {{1}}. Each cycle has zero or negative net displacement, so no later cycle goes any farther forward.',
       format(firstPeak), unit, format(m.target))})
-    return {status:'unreachable',answer:tr('Участник не достигнет отметки.', 'The participant never reaches the marker.'),steps}
+    return {status:'unreachable',answer:tr('Участник не достигнет отметки.', 'The participant never reaches the landmark.'),steps}
   }
   const extra = m.target.sub(firstPeak)
   steps.push({title:tr('Сколько циклов пройдёт до последнего хода', 'Count the full cycles before the final advance'),
     body:m.completed.cmp(0) === 0 ? tr('Уже на первом ходе участник может достичь координаты {{0}} {{1}}. Отметка лежит на этом участке.',
-      'The first advance can reach {{0}} {{1}}. The marker lies on this leg.',
+      'The first advance can reach {{0}} {{1}}. The landmark lies on this leg.',
       format(firstPeak), unit)
       : tr('Наибольшая координата в первом цикле — {{0}} {{1}}. Не хватает {{2}} {{1}}. Ищем наименьшее целое число n, при котором n · {{3}} ≥ {{2}}. Получаем n = {{4}} полных циклов перед последним ходом.',
-        'The greatest coordinate in the first cycle is {{0}} {{1}}, which is {{2}} {{1}} short of the marker. Find the smallest integer n for which n · {{3}} ≥ {{2}}. There are n = {{4}} complete cycles before the final advance.',
+        'The greatest coordinate in the first cycle is {{0}} {{1}}, which is {{2}} {{1}} short of the landmark. Find the smallest integer n for which n · {{3}} ≥ {{2}}. There are n = {{4}} complete cycles before the final advance.',
         format(firstPeak), unit, format(extra), format(m.gain), format(m.completed)),
     moment:{minutes:m.lastStart.toString(),caption:tr('Начало заключительного хода', 'Start of the final advance')}})
   const ordinal = m.completed.add(1)
-  const moment = {minutes:m.finish.toString(), markId:m.mark.id, caption:tr('Первое касание метки', 'First contact with the marker')}
+  const moment = {minutes:m.finish.toString(), markId:m.mark.id, caption:tr('Первое касание метки', 'First contact with the landmark')}
   steps.push({title:tr('Останавливаемся при первом касании', 'Stop at the first contact'), moment,
     body:tr('На ходе № {{0}} остаётся пройти {{1}} {{2}}. Это займёт {{3}} мин. От начала движения пройдёт {{4}} + {{3}} = {{5}} мин.',
       'On advance {{0}}, the participant needs to cover another {{1}} {{2}}. This takes {{3}} min. The total time from the start is {{4}} + {{3}} = {{5}} min.',
