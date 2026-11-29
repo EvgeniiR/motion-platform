@@ -375,14 +375,19 @@ keeps all grid lines and the stored coordinates of its points.
 ## Lesson library
 
 `src/library/Library.tsx` owns the single library dialog and its primary navigation. The
-taskbook includes two sources. Ready tasks are indexed in the browser by title, statement,
-environment and curated mathematical topics. Topic selection and text search can overlap.
-Assignments belong to the ready catalogue and can place a lesson in several topics. Teachers' tasks use the public catalogue on an enabled host. Personal
+taskbook includes ready lessons, links to external preparation banks and teacher publications.
+Ready tasks are indexed in the browser by title, statement, environment and curated mathematical
+topics. A lesson can appear under several topics. Practice previews identify the platform's
+authored tasks and link to related source material. The external bank section indexes titles,
+topics, environments and publisher data. Its links open the source in a separate tab. A verified
+model relation can lead to the preview of an authored lesson using its own givens. Teachers'
+tasks use the public catalogue on an enabled host. Personal
 tasks switch between device saves and the account panel, and the publications section manages
 the signed-in teacher's links and listings. Ready tasks can be narrowed by mathematical topic and environment at the same time, alongside
 text search and difficulty where the catalog supplies it. Search uses the displayed statement.
 The result count and filters stay above the scrollable ready list. On wider screens the preview
-opens beside the results. On narrow screens it takes the result area and returning restores
+opens alongside a compact result column. Its statement and figures scroll independently of the
+open and link actions. On narrow screens the preview takes the result area. Returning restores
 focus to the selected card with its filters intact. The account action in
 the workbench opens the account panel inside the same library. `src/library/LessonHandout.tsx`
 renders a focused, read-only preview for direct built-in, publication and copy URLs.

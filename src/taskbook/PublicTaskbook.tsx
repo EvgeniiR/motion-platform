@@ -105,30 +105,39 @@ export function PreviewTask({ client, target, onOpen, onBack }: PreviewProps) {
   }
 
   useLayoutEffect(() => {
-    if (snapshot) heading.current?.focus();
+    if (snapshot) heading.current?.focus({ preventScroll: true });
   }, [snapshot]);
 
   useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
 
-  return <section className="lesson-library__preview taskbook-selected" aria-label="Предпросмотр задачи" aria-busy={preview.kind === 'loading'}>
-      {snapshot && <>
-        <p className="lesson-library__preview-topic">
+  return <section className="lesson-library__preview" aria-label="Предпросмотр задачи" aria-busy={preview.kind === 'loading'}>
+    <header className="lesson-library__preview-header">
+      <div className="lesson-library__preview-context">
+        <button ref={back} type="button" className="wb-text lesson-library__back" onClick={onBack}>
+          <span aria-hidden="true">←</span> К списку задач
+        </button>
+        {snapshot && <p className="lesson-library__preview-topic">
           Задача учителя · {environmentLabels[snapshot.lesson.scene.environment]}{record?.byline && ' · ' + record.byline}
-        </p>
-        <h3 tabIndex={-1} ref={heading}>{snapshot.lesson.title}</h3>
-      </>}
-
-      <div className="lesson-library__preview-actions">
-        <button ref={back} type="button" className="wb-secondary" onClick={onBack}>К списку задач</button>
-        {preview.kind === 'error' && preview.retryable && <button type="button" className="wb-secondary" onClick={reload}>Повторить загрузку</button>}
-        {snapshot && <button type="button" className="wb-primary" onClick={openCopy}>Открыть копию</button>}
+        </p>}
       </div>
+      {snapshot && <h3 tabIndex={-1} ref={heading}>{snapshot.lesson.title}</h3>}
+    </header>
+    <div className="lesson-library__preview-reading" role="group" tabIndex={snapshot ? 0 : undefined} aria-label="Условие задачи">
       {preview.kind === 'loading' && <p role="status">Загружаем задачу…</p>}
       {preview.kind === 'error' && <p role="alert" className="taskbook-error">{preview.message}</p>}
-      {openError && <p role="alert" className="taskbook-error">{openError}</p>}
-      {snapshot && <article aria-label="Условие задачи">
+      {snapshot && <>
         <StatementPreview subject={snapshot} className="lesson-library__statement" />
         {snapshot.notes?.length ? <p className="lesson-library__preview-notes">В копии доступны авторские записи.</p> : null}
-      </article>}
+      </>}
+    </div>
+    {(snapshot || (preview.kind === 'error' && preview.retryable)) && (
+      <footer className="lesson-library__preview-footer">
+        {openError && <p role="alert" className="taskbook-error">{openError}</p>}
+        <div className="lesson-library__preview-actions">
+          {preview.kind === 'error' && preview.retryable && <button type="button" className="wb-secondary" onClick={reload}>Повторить загрузку</button>}
+          {snapshot && <button type="button" className="wb-primary" onClick={openCopy}>Открыть копию</button>}
+        </div>
+      </footer>
+    )}
   </section>;
 }

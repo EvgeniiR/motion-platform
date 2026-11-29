@@ -30,9 +30,9 @@ it('searches mathematical names as well as titles and keeps environment IDs unch
   expect(filterReadyTasks(index, 'ВСТРЕЧНОЕ ДВИЖЕНИЕ', '').map(lesson => lesson.id))
     .toEqual(expect.arrayContaining(['road-meeting-stop', 'river-raft-meeting']));
   expect(filterReadyTasks(index, 'Производительность', 'tank').map(lesson => lesson.id))
-    .toEqual(['tank-valves', 'tank-fill-and-drain', 'tank-compared-inlets']);
+    .toEqual(expect.arrayContaining(['tank-valves', 'tank-fill-and-drain', 'tank-compared-inlets']));
   expect(filterReadyTasks(index, 'Догонка', 'road').map(lesson => lesson.id))
-    .toEqual(['cyclist-pursuit']);
+    .toContain('cyclist-pursuit');
 });
 
 

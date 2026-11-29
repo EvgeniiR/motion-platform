@@ -34,17 +34,6 @@
   line-height: 1.45;
 }
 
-.lesson-file-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-block-start: 12px;
-}
-
-.lesson-library .lesson-file-actions > button {
-  white-space: normal;
-}
-
 .lesson-library .lesson-file-status:not(:empty) {
   margin-block-end: 8px;
 }
@@ -56,15 +45,4 @@
 .lesson-library button.lesson-library__open:disabled {
   opacity: .6;
   cursor: wait;
-}
-
-@media (max-width: 640px) {
-  .lesson-file-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .lesson-library .lesson-file-actions > button {
-    justify-content: center;
-  }
 }

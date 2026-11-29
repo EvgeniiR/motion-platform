@@ -26,8 +26,12 @@ interface ReadyFilters {
   difficulty?: PracticeDifficulty | '';
 }
 
-function normalized(value: string): string {
+export function normalizedSearchText(value: string): string {
   return value.toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
+}
+
+export function searchTerms(value: string): string[] {
+  return normalizedSearchText(value).trim().split(/\s+/).filter(Boolean);
 }
 
 export function indexReadyTasks(catalog: readonly Lesson[], { documentFor, metadataFor }: ReadyContent = {}) {
@@ -40,7 +44,7 @@ export function indexReadyTasks(catalog: readonly Lesson[], { documentFor, metad
       ...topics.map(topic => topic.label),
     ];
     if (metadata) text.push('Практика к ЕГЭ', metadata.family, metadata.difficulty ?? '', metadata.source.label);
-    return { lesson, text: normalized(text.join(' ')), topics, metadata };
+    return { lesson, text: normalizedSearchText(text.join(' ')), topics, metadata };
   });
 }
 
@@ -55,7 +59,7 @@ export function offeredMathTopics(index: ReadyIndex) {
 }
 
 export function matchReadyTasks(index: ReadyIndex, { query, topic, environment, difficulty }: ReadyFilters): ReadyIndex {
-  const terms = normalized(query).trim().split(/\s+/).filter(Boolean);
+  const terms = searchTerms(query);
   return index.filter(({ lesson, text, topics, metadata }) =>
     (!environment || lesson.scene.environment === environment)
     && (!topic || topics.some(item => item.id === topic))

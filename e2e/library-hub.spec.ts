@@ -63,6 +63,9 @@ test('a built-in handout keeps the task statement and actions in view', async ({
 
 test('wide browse uses the library width and preserves the filtered selection when returning', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
+  await page.context().addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('Unavailable')) } });
+  });
   await page.goto('/motion/');
   await page.getByRole('button', { name: 'Библиотека', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Библиотека', exact: true });
@@ -76,7 +79,7 @@ test('wide browse uses the library width and preserves the filtered selection wh
   });
   expect(visibleCards).toBeGreaterThanOrEqual(10);
   const search = library.getByRole('searchbox', { name: 'Поиск готовых задач' });
-  const listing = library.locator('.lesson-library__listing');
+  const listing = library.locator('.lesson-library__listing:visible');
   await listing.evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect.poll(() => listing.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   await expect(search).toBeInViewport({ ratio: 1 });
@@ -88,14 +91,30 @@ test('wide browse uses the library width and preserves the filtered selection wh
   await expect(library.getByRole('heading', { name: 'Встреча после остановки', exact: true })).toBeFocused();
   await expect(search).toBeInViewport({ ratio: 1 });
   await expect(library.getByRole('button', { name: 'Открыть урок', exact: true })).toBeInViewport({ ratio: 1 });
-  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
   const back = library.getByRole('button', { name: 'К списку', exact: false });
   await expect(back).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(theme).toHaveValue('math:opposite');
   await expect(card).toBeFocused();
-});
 
+  await theme.selectOption('');
+  await search.fill('Скорость велосипедиста по графику');
+  const graphCard = ready.getByRole('button', { name: 'Скорость велосипедиста по графику', exact: true });
+  await graphCard.click();
+  const preview = library.getByRole('region', { name: 'Предпросмотр урока' });
+  await expect(preview.getByRole('img', { name: /Координата x/ })).toBeVisible();
+  const listingWidth = await listing.evaluate(element => element.getBoundingClientRect().width);
+  const previewWidth = await preview.evaluate(element => element.getBoundingClientRect().width);
+  expect(previewWidth).toBeGreaterThan(listingWidth * 2);
+  const opening = preview.getByRole('button', { name: 'Открыть урок', exact: true });
+  await expect(opening).toBeInViewport({ ratio: 1 });
+  await preview.getByRole('button', { name: 'Скопировать ссылку' }).click();
+  const manualCopy = preview.getByRole('textbox', { name: 'Ссылка на готовый урок' });
+  await expect(manualCopy).toBeFocused();
+  await expect(manualCopy).toHaveValue(/lesson=road-graph-cyclist/);
+  await expect(opening).toBeInViewport({ ratio: 1 });
+});
 
 test('a narrow library keeps filters above results and returns from a preview to the task', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
