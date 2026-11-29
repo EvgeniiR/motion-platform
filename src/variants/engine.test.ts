@@ -221,6 +221,42 @@ describe('variant languages', () => {
     expect(invalid.message).not.toMatch(/[А-Яа-яЁё]/u)
   })
 
+  it('rechecks a saved linked graph condition from the previous release', async () => {
+    const doc = subject('road-graph-cyclist')
+    doc.lesson.id = 'a-teachers-graph'
+    doc.lesson.title = 'График для 7Б'
+    doc.statement = {version:1, nodes:[
+      {id:'generated-1', kind:'text', text:'Движение происходит по прямой дороге.\n\n'},
+      {id:'generated-2', kind:'reference', reference:{kind:'stage', actorId:'rider', stageId:'out', field:'graph', untilStageId:'finish'}},
+      {id:'generated-3', kind:'text', text:' '},
+      {id:'generated-4', kind:'reference', reference:{kind:'actor', actorId:'rider'}},
+      {id:'generated-5', kind:'text', text:' останавливается '},
+      {id:'generated-6', kind:'reference', reference:{kind:'stage', actorId:'rider', stageId:'finish', field:'start'}},
+      {id:'generated-7', kind:'text', text:'.\n\n'},
+      {id:'generated-8', kind:'reference', reference:{kind:'question'}},
+    ]}
+    const saved = newVariantSet(variantBasis(doc), defaultVariantSettings, [
+      {source:'generated', values:{'graph:out:minutes':'5', 'graph:out:to':'5/2'}},
+      {source:'generated', values:{'graph:out:minutes':'9'}},
+    ])
+    const original = structuredClone(doc)
+    for (const locale of ['ru', 'en'] as const) {
+      setAppLocale(locale)
+      const checked = await runVariants(doc, {kind:'check', existing:saved.variants})
+      expect(checked.status).toBe('ok')
+      expect(checked.invalid).toEqual([])
+      expect(checked.entries.map(row => row.solution.answerKey)).toEqual(['6', '20'])
+      expect(checked.entries[0].statement).toContain('Движение происходит по прямой дороге.')
+      expect(doc).toEqual(original)
+      expect(variantBasis(doc)).toBe(saved.basis)
+    }
+
+    doc.statement.nodes.push({id:'extra', kind:'text', text:' Скорость равна нулю.'})
+    const rejected = await runVariants(doc, {kind:'check', existing:saved.variants})
+    expect(rejected.status).toBe('unavailable')
+    expect(rejected.entries).toEqual([])
+  })
+
   it('rechecks author-language linked fields without rewriting the author’s wording', async () => {
     const doc = subject('cyclist-pursuit')
     doc.statement = {version:1,nodes:generatedStatementNodes(doc.lesson)}

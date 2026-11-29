@@ -51,11 +51,25 @@ export function splitUnit(text: string): string[] {
   return text.trim().split(/\s*([*/·⋅×⁄])\s*/u)
 }
 
+let previousWorkUnitWording = false
+
+export function usesPreviousWorkUnitWording(): boolean {
+  return previousWorkUnitWording
+}
+
+/** Historical Russian unit display for exact comparisons against saved statements. */
+export function withPreviousWorkUnitWording<T>(render: () => T): T {
+  const before = previousWorkUnitWording
+  previousWorkUnitWording = true
+  try { return render() } finally { previousWorkUnitWording = before }
+}
+
 function localizedUnit(unit: string, locale: AppLocale, quantity?: {value?: Rational}): string {
   const parts = splitUnit(unit)
   const countNumerator = quantity && (parts.length === 1 || parts[1] === '/' || parts[1] === '⁄')
   return parts.map((token, i) => {
     const entry = i % 2 === 0 ? aliases.get(key(token)) : undefined
+    if (previousWorkUnitWording && locale === 'ru' && entry?.en === 'job') return 'работы'
     if (i === 0 && countNumerator) {
       if (locale === 'en' && quantity.value?.abs().cmp(1) !== 0 && entry?.plural) return entry.plural
       if (locale === 'ru' && entry?.en === 'job' && quantity.value && quantity.value.denominator !== 1n) return 'работы'

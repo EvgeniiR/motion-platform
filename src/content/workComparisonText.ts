@@ -1,3 +1,4 @@
+import { statementWording, usesPreviousStatementWording } from './statementWording'
 import { stockAnswerUnit } from '../domain/workRate'
 import { workRuns, type Lesson, type WorkRun, type WorkComparisonFact } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -19,11 +20,14 @@ function actorMode(lesson: Lesson, run: WorkRun) {
   const pool = lesson.scene.environment === 'tank'
   if (run === 'together') return pool
     ? tr('открыты обе трубы', 'both pipes are open')
-    : tr('они работают вместе', 'they work together')
+    : tr(...statementWording(['работают оба мастера', 'both people work together'], ['они работают вместе', 'they work together']))
   const id = lesson.workComparison?.actorIds[run === 'first' ? 0 : 1]
   const actor = lesson.scene.actors.find(actor => actor.id === id)
-  const name = actor && !pool ? statementSubjectName(lesson, actor) : workRunLabel(lesson, run)
-  return pool ? tr('открыта только «{{0}}»', 'only “{{0}}” is open', name)
+  const name = actor && !pool && !usesPreviousStatementWording() ? statementSubjectName(lesson, actor) : workRunLabel(lesson, run)
+  return pool ? tr(...statementWording(
+    ['открыта только труба «{{0}}»', 'only pipe “{{0}}” is open'],
+    ['открыта только «{{0}}»', 'only “{{0}}” is open'],
+  ), name)
     : tr('работает только {{0}}', '{{0}} works alone', name)
 }
 
@@ -46,22 +50,31 @@ export function comparisonSetupText(lesson: Lesson): string {
   const start = typeof scene.initialStock === 'string' ? scene.initialStock : '0'
   const pool = scene.environment === 'tank'
   const first = workRunLabel(lesson, 'first'), second = workRunLabel(lesson, 'second')
+  const previous = usesPreviousStatementWording()
   const worker = scene.actors.find(actor => actor.id === lesson.workComparison!.actorIds[1])
   const context = pool
-    ? tr('Бассейн наполняют две трубы — «{{0}}» и «{{1}}». Расход воды в каждой трубе постоянен.',
-      'Two pipes, “{{0}}” and “{{1}}”, fill a pool. Each pipe has a constant flow rate.', first, second)
-    : tr('{{0}} и {{1}} выполняют одинаковые задания. Производительность каждого постоянна.',
-      '{{0}} and {{1}} do identical jobs, each at a constant rate.', first,
-      worker ? statementSubjectName(lesson, worker) : second)
+    ? tr(...statementWording(
+      ['Две трубы «{{0}}» и «{{1}}» наполняют один бассейн с постоянными расходами.', 'Two pipes, “{{0}}” and “{{1}}”, fill the same pool at constant rates.'],
+      ['Бассейн наполняют две трубы — «{{0}}» и «{{1}}». Расход воды в каждой трубе постоянен.', 'Two pipes, “{{0}}” and “{{1}}”, fill a pool. Each pipe has a constant flow rate.'],
+    ), first, second)
+    : tr(...statementWording(['{{0}} и {{1}} выполняют одинаковые заказы. Производительность каждого мастера постоянна.', '{{0}} and {{1}} carry out identical jobs. Each person works at a constant rate.'], ['{{0}} и {{1}} выполняют одинаковые задания. Производительность каждого постоянна.', '{{0}} and {{1}} do identical jobs, each at a constant rate.']), first,
+      worker && !previous ? statementSubjectName(lesson, worker) : second)
   const initial = q(start).cmp(0) === 0
-    ? pool ? tr('В начале каждого опыта бассейн пуст.', 'The pool starts empty each time.')
-      : tr('В каждом случае работу начинают с нуля.', 'Each time they start from scratch.')
-    : sentence(pool ? tr('В начале каждого опыта в бассейне {{0}} воды', 'The pool starts with {{0}} of water each time', amount(start, scene.unit))
-      : tr('В начале каждого опыта уже готово {{0}}', 'Each trial begins with {{0}} already complete', amount(start, scene.unit)))
-  const size = !pool && isWholeOrder(scene.unit, q(question.target), q(scene.extent)) ? ''
-    : sentence(pool ? tr('Бассейн вмещает {{0}}', 'The pool holds {{0}}', amount(scene.extent, scene.unit))
-      : tr('Объём каждого задания — {{0}}', 'Each job amounts to {{0}}', amount(scene.extent, scene.unit)))
-  return [context, size, initial].filter(Boolean).join(' ')
+    ? pool ? tr(...statementWording(['В начале каждого опыта бассейн пуст.', 'The pool is empty at the start of each trial.'], ['В начале каждого опыта бассейн пуст.', 'The pool starts empty each time.']))
+      : tr(...statementWording(['Каждый раз работу начинают с нуля.', 'In every trial, work begins from scratch.'], ['В каждом случае работу начинают с нуля.', 'Each time they start from scratch.']))
+    : sentence(pool ? tr(...statementWording(['В начале каждого опыта в бассейне {{0}}', 'The pool initially contains {{0}} in each trial'], ['В начале каждого опыта в бассейне {{0}} воды', 'The pool starts with {{0}} of water each time']), amount(start, scene.unit))
+      : tr(...statementWording(['К началу каждого опыта уже выполнено {{0}}', 'Each trial begins with {{0}} already complete'], ['В начале каждого опыта уже готово {{0}}', 'Each trial begins with {{0}} already complete']), amount(start, scene.unit)))
+  const target = q(question.target), extent = q(scene.extent)
+  const wholeOrder = isWholeOrder(scene.unit, target, extent)
+  const hideSize = previous ? target.cmp(extent) === 0 : !pool && wholeOrder
+  const size = hideSize ? ''
+    : sentence(pool ? tr(...statementWording(['Вместимость бассейна — {{0}}', 'The pool holds {{0}}'], ['Бассейн вмещает {{0}}', 'The pool holds {{0}}']), amount(scene.extent, scene.unit))
+      : tr(...statementWording(['Размер заказа — {{0}}', 'The total for each job is {{0}}'], ['Объём каждого задания — {{0}}', 'Each job amounts to {{0}}']), amount(scene.extent, scene.unit)))
+  const threshold = !previous ? '' : pool
+    ? sentence(tr('Время измеряют до достижения объёма {{0}}', 'Timing stops when the pool contains {{0}}', amount(question.target, scene.unit)))
+    : wholeOrder ? tr('Время измеряют до выполнения всего заказа.', 'Timing stops when the whole job is complete.')
+      : sentence(tr('Время измеряют до выполнения {{0}}', 'Timing stops when the completed work reaches {{0}}', amount(question.target, scene.unit)))
+  return [context, size, initial, threshold].filter(Boolean).join(' ')
 }
 
 /** Express exactly the same threshold for a measured run and for the question. */
@@ -83,6 +96,10 @@ function targetAction(lesson: Lesson): string {
 export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): string {
   const duration = amount(fact.value, fact.unit)
   if (fact.kind === 'completion') {
+    if (usesPreviousStatementWording()) {
+      return tr('Когда {{0}}, до цели проходит {{1}}.', 'When {{0}}, it takes {{1}} to reach the target.',
+        actorMode(lesson, fact.run), duration)
+    }
     if (lesson.scene.environment === 'work' && targetsFullAmount(lesson)) {
       const remaining = typeof lesson.scene.initialStock === 'string' && q(lesson.scene.initialStock).cmp(0) !== 0
       const work = remaining ? tr('оставшуюся работу', 'the remaining work') : tr('всю работу', 'the job')
@@ -93,10 +110,16 @@ export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): st
     return tr('Чтобы {{1}}, требуется {{2}}, если {{0}}.', 'It takes {{2}} to {{1}} if {{0}}.',
       actorMode(lesson, fact.run), targetAction(lesson), duration)
   }
-  if (q(fact.value).cmp(0) === 0) return tr('По отдельности им требуется одинаковое время. Разница — {{0}}.',
-    'Both take the same time working separately. The difference is {{0}}.', duration)
+  if (q(fact.value).cmp(0) === 0) return tr(...statementWording(
+    ['Отдельные опыты длятся одинаково. Разница во времени — {{0}}.', 'The two separate trials take the same time. The difference is {{0}}.'],
+    ['По отдельности им требуется одинаковое время. Разница — {{0}}.', 'Both take the same time working separately. The difference is {{0}}.'],
+  ), duration)
   const longer = workRunLabel(lesson, fact.longer)
   const shorter = workRunLabel(lesson, fact.longer === 'first' ? 'second' : 'first')
+  if (usesPreviousStatementWording()) {
+    return tr('Опыт «{{0}}» длится на {{1}} дольше, чем опыт «{{2}}».', 'The trial for “{{0}}” takes {{1}} longer than the trial for “{{2}}”.',
+      longer, duration, shorter)
+  }
   return lesson.scene.environment === 'tank'
     ? tr('Если открыть только «{{0}}», потребуется на {{1}} больше времени, чем с трубой «{{2}}».',
       'With only “{{0}}” open, it takes {{1}} longer than with only “{{2}}” open.', longer, duration, shorter)
@@ -108,6 +131,10 @@ export function comparisonQuestionText(lesson: Lesson): string {
   const comparison = lesson.workComparison
   if (!comparison) return ''
   const unit = stockAnswerUnit(lesson) === 'h' ? tr('часов', 'hours') : tr('минут', 'minutes')
+  if (usesPreviousStatementWording()) {
+    return tr('За сколько {{0}} будет достигнута цель, если {{1}}?', 'How many {{0}} will it take to reach the target if {{1}}?',
+      unit, actorMode(lesson, comparison.questionRun))
+  }
   if (lesson.scene.environment === 'work' && targetsFullAmount(lesson)) {
     if (comparison.questionRun === 'together') return tr('За сколько {{0}} они вместе закончат работу?', 'How many {{0}} will they need to finish the job together?', unit)
     const id = comparison.actorIds[comparison.questionRun === 'first' ? 0 : 1]

@@ -1,5 +1,6 @@
 import { tr } from '../i18n/messages'
 import { displayUnit } from '../domain/units';
+import { usesPreviousWorkUnitWording } from '../domain/unitRegistry';
 import type { Parameter, Scalar } from '../domain/model';
 import { q, type Rational } from '../domain/rational';
 import { format, number, type Linear, type Problem, rawParameter, unitName } from './facts';
@@ -12,7 +13,7 @@ const signs = { add: ' + ', sub: ' − ', mul: '·', div: '/' };
 
 export function rateUnitInProse(unit: string, rate: Rational): string {
   const label = unitName(unit, rate);
-  if (rate.denominator !== 1n) {
+  if (rate.denominator !== 1n && !usesPreviousWorkUnitWording()) {
     const recognized = displayUnit(unit, 'en');
     if (recognized === 'job/min') return tr('работы в минуту', label);
     if (recognized === 'job/h') return tr('работы в час', label);

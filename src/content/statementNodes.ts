@@ -1,3 +1,4 @@
+import { statementWording, usesPreviousStatementWording } from './statementWording'
 import { appLocale, tr } from '../i18n/messages'
 import { statementSubjectName } from './statementNames'
 import { eventActorName, eventStages } from './eventStage'
@@ -322,10 +323,16 @@ function resolveStageStart(lesson: Lesson, start: Trigger, previous?: Stage): Re
   if (!actor) return missing()
   if (start.kind === 'reaches') {
     const mark = lesson.scene.landmarks.find((entry) => entry.id === start.markId)
+    if (usesPreviousStatementWording()) {
+      return mark ? resolved(tr('в момент, когда участник «{{0}}» достигнет отметки «{{1}}»',
+        'when {{0}} reaches landmark {{1}}', actor.name, mark.label)) : missing()
+    }
     return mark ? resolved(tr('когда {{0}} достигнет отметки «{{1}}»', 'when {{0}} reaches landmark {{1}}', statementSubjectName(lesson, actor), mark.label)) : missing()
   }
   const distance = resolveStatementQuantity(lesson, start.distance, units.quantity)
   if (distance.status === 'missing') return distance
+  if (usesPreviousStatementWording()) return {...distance, text:tr(
+    'в момент, когда участник «{{0}}» пройдёт суммарно {{1}}', 'when {{0}} has travelled a total of {{1}}', actor.name, distance.text)}
   const text = lesson.scene.environment === 'tank'
     ? tr('когда через «{{0}}» пройдёт {{1}} воды', 'when a total of {{1}} of water has flowed through {{0}}', actor.name, distance.text)
     : lesson.scene.environment === 'work'
@@ -428,10 +435,12 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       if (dependencies.some((entry) => !entry)) return missing()
       const formula = (value: Scalar) => expression(normalizeScalar(value, lesson.parameters, relation.unit), parameter)
       const unit = displayUnit(relation.unit)
-      const units = unit && unit !== '1' ? tr(' (в {{0}})', ' (in {{0}})', unit) : ''
-      const caption = relation.label ? relation.label + (/[.!?…]$/u.test(relation.label) ? ' ' : '. ') : ''
-      const text = caption + tr('По условию {{0}} = {{1}}{{2}}.',
-        'We are given {{0}} = {{1}}{{2}}.', formula(relation.left), formula(relation.right), units)
+      const units = unit && (usesPreviousStatementWording() || unit !== '1') ? tr(...statementWording([' (единицы «{{0}}»)', ' (in {{0}})'], [' (в {{0}})', ' (in {{0}})']), unit) : ''
+      const caption = relation.label ? relation.label + (!usesPreviousStatementWording() && /[.!?…]$/u.test(relation.label) ? ' ' : '. ') : ''
+      const text = caption + tr(...statementWording(
+        ['Дано равенство {{0}} = {{1}}{{2}}.', 'The given equality is {{0}} = {{1}}{{2}}.'],
+        ['По условию {{0}} = {{1}}{{2}}.', 'We are given {{0}} = {{1}}{{2}}.'],
+      ), formula(relation.left), formula(relation.right), units)
       return { text, status: dependencies.every((entry) => entry?.given) ? 'resolved' : 'unknown' }
     }
     case 'parameter': {
@@ -440,7 +449,9 @@ export function resolveStatementAtom(lesson: Lesson, ref: StatementAtom): Resolv
       if (ref.field === 'value') return resolveStatementQuantity(lesson, { param: ref.paramId }, param.unit, ref.absolute)
       if (ref.field === 'integer') {
         if (!param.domain?.integer) return resolved('')
-        const unit = param.unit && param.unit !== '1' ? tr(' (в {{0}})', ' (in {{0}})', displayUnit(param.unit)) : ''
+        const unit = param.unit && param.unit !== '1' ? tr(...statementWording([' в {{0}}', ' in {{0}}'], [' (в {{0}})', ' (in {{0}})']), displayUnit(param.unit)) : ''
+        if (usesPreviousStatementWording()) return resolved(tr('{{0}} принимает целые значения{{1}}.',
+          '{{0}} takes integer values{{1}}.', param.label, unit))
         return resolved(tr('{{0}}{{1}} — целое число.', '{{0}}{{1}} is an integer.', symbol(param.label), unit))
       }
       return resolved(ref.field === 'unit' ? displayUnit(param.unit) : param.label)

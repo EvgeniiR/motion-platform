@@ -1,9 +1,11 @@
+import { usesPreviousStatementWording } from './statementWording'
+import { actorProseName } from './actorProseName'
 import { statementSubjectName } from './statementNames'
 import type { Actor, Lesson } from '../domain/model'
 import { appLocale, tr } from '../i18n/messages'
 
 export function eventActorName(actor: Actor, lesson: Lesson): string {
-  if (appLocale() === 'en') return statementSubjectName(lesson, actor)
+  if (appLocale() === 'en') return usesPreviousStatementWording() ? actorProseName(actor) : statementSubjectName(lesson, actor)
   if (actor.glyph === 'boat' && actor.name === 'Катер') return 'катера'
   if (actor.glyph === 'boat' && actor.name === 'Лодка') return 'лодки'
   if (actor.glyph === 'raft' && actor.name === 'Плот') return 'плота'

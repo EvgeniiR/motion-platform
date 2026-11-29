@@ -1,8 +1,9 @@
-import { appLocale, withAppLocale } from '../i18n/locale'
-import { displayLesson } from '../content/builtinLocale'
+import { withAppLocale, type AppLocale } from '../i18n/locale'
+import { displayLesson, withCanonicalCatalogWording } from '../content/builtinLocale'
 import { tr } from '../i18n/messages'
 import { generateStatement, generateStatementQuestion } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
+import { withPreviousStatementWording } from '../content/statementWording'
 import { isAccumulation, type Lesson } from '../domain/model'
 import { describeDomainError, DomainError } from '../domain/errors'
 import { q, Rational } from '../domain/rational'
@@ -170,24 +171,30 @@ function normalizeCondition(text:string):string {
   return text.normalize('NFC').replace(/\s+/gu, ' ').replace(/[−–]/gu, '-').trim()
 }
 
-function inspectStatement(doc:StatementSource) {
-  const rendered = withAppLocale('ru', () => resolveStatement(doc))
+function verificationWording<T>(locale:AppLocale, previous:boolean, render:() => T):T {
+  return withAppLocale(locale, () => previous
+    ? withCanonicalCatalogWording(() => withPreviousStatementWording(render))
+    : render())
+}
+
+function inspectStatement(doc:StatementSource, prior?:boolean) {
+  const previous = prior ?? false
+  const rendered = verificationWording('ru', previous, () => resolveStatement(doc))
   if (rendered.mode === 'plain') throw new VariantValueError(tr('Числа в вашем условии не связаны с данными сцены. Используйте условие по сцене или вставьте в свой текст ссылки на данные.', 'The numbers in your statement aren’t linked to the scene data. Use the statement from the scene or insert links to the givens in your text.'))
   if (rendered.missing) throw new VariantValueError(tr('В условии есть ссылки на данные, которых уже нет. Исправьте ссылки, чтобы подготовить варианты.', 'Your statement refers to data that’s no longer available. Fix those references to prepare variants.'))
-  if (doc.statement) {
-    // Exact agreement is checked again with each substitution. A roster of
-    // references cannot tell whether a rider's speed was put in another
-    // rider's sentence or an independent unbound condition was appended.
-    // A linked statement retains its author's words across language switches.
-    // Compare in the original language of the template, including legacy sets.
-    const agrees = (text:string) => normalizeCondition(text) === normalizeCondition(generateStatement(displayLesson(doc.lesson)))
-    if (!doc.statement.nodes.some(n => n.kind === 'reference') ||
-        !(withAppLocale('ru', () => agrees(rendered.text)) ||
-          withAppLocale('en', () => agrees(resolveStatement(doc).text)))) {
-      throw new VariantValueError(tr('Не удалось проверить, что ваше условие совпадает с данными сцены. Для карточек можно использовать условие по сцене.', 'Couldn’t verify that your statement matches the scene data. You can use the statement from the scene for the cards.'))
+  if (!doc.statement) return {text:rendered.text, previous}
+
+  // Check full agreement for each substitution. References can be attached to
+  // the wrong sentence or combined with an extra claim in the stored prose.
+  const agrees = (old:boolean) => (['ru', 'en'] as const).some(locale =>
+    verificationWording(locale, old, () => normalizeCondition(resolveStatement(doc).text) === normalizeCondition(generateStatement(doc.lesson))))
+  if (doc.statement.nodes.some(node => node.kind === 'reference')) {
+    if (agrees(previous)) return {text:rendered.text, previous}
+    if (prior === undefined && agrees(true)) {
+      return {text:verificationWording('ru', true, () => resolveStatement(doc).text), previous:true}
     }
   }
-  return rendered.text
+  throw new VariantValueError(tr('Не удалось проверить, что ваше условие совпадает с данными сцены. Для карточек можно использовать условие по сцене.', 'Couldn’t verify that your statement matches the scene data. You can use the statement from the scene for the cards.'))
 }
 
 interface Basis {
@@ -195,6 +202,7 @@ interface Basis {
   inputs:VariantInput[]
   original:VariantValues
   statement:string
+  previous:boolean
   solution:Solution
   method:string
   answerForm:ReturnType<typeof answerProfile>
@@ -202,16 +210,16 @@ interface Basis {
 }
 
 function prepare(doc:StatementSource):Basis {
-  const statement = inspectStatement(doc)
-  const solution = withAppLocale('ru', () => solve(doc.lesson))
+  const {text:statement, previous} = inspectStatement(doc)
+  const solution = verificationWording('ru', true, () => solve(doc.lesson))
   if (solution.status !== 'solved') throw new VariantValueError(proofFailure()[solution.status])
   const inputs = variantInputs(doc.lesson)
   if (!inputs.length) throw new VariantValueError(tr('В условии нет числовых данных, которые можно менять в вариантах.', 'The statement has no numerical givens that can vary.'))
   const original = Object.fromEntries(inputs.map(i => [i.id, i.value]))
   if (variantBasis(doc).length > variantStorageLimits.basisLength)
     throw new VariantValueError(tr('В условии слишком много изменяемых величин для сохранения набора.', 'The problem has too many editable quantities to save a set of variants.'))
-  return {doc, inputs, original, statement, solution,
-    method:withAppLocale('ru', () => methodProfile(solution, doc.lesson)), answerForm:answerProfile(solution.answer),
+  return {doc, inputs, original, statement, previous, solution,
+    method:verificationWording('ru', true, () => methodProfile(solution, doc.lesson)), answerForm:answerProfile(solution.answer),
     warnings:doc.statement?.nodes.some(n => n.kind === 'text' && /\d/u.test(n.text)) ? [fixedNumberWarning()] : []}
 }
 
@@ -239,31 +247,31 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   if (used.numbers.has(variantValuesKey(values))) throw new VariantValueError(sameNumbers())
   const lesson = varyLesson(base.doc.lesson, values)
   const doc = {...base.doc, lesson}
-  const statement = inspectStatement(doc)
+  const {text:statement} = inspectStatement(doc, base.previous)
   if (used.statements.has(statement)) throw new VariantValueError(tr('При этих числах условие на карточке совпадает с уже имеющимся.', 'These numbers produce a problem statement already in the set.'))
   if (Object.keys(values).length > 1) {
     // Simultaneous edits must not hide a changed premise behind another visible edit.
     for (const id of Object.keys(values)) {
       const without = varyLesson(base.doc.lesson, {...values, [id]:base.original[id]})
-      if (withAppLocale('ru', () => resolveStatement({...base.doc, lesson:without}).text) === statement)
+      if (verificationWording('ru', base.previous, () => resolveStatement({...base.doc, lesson:without}).text) === statement)
         throw new VariantValueError(tr('Одно из изменённых чисел не отражается в условии на карточке.', 'One of the changed numbers has no effect on the printed problem.'))
     }
   }
-  const solution = withAppLocale('ru', () => solve(lesson))
+  const solution = verificationWording('ru', true, () => solve(lesson))
   if (solution.status !== 'solved') throw new VariantValueError(proofFailure()[solution.status])
   if (used.answers.has(solution.answer)) throw new VariantValueError(sameAnswer())
-  const changedMethod = withAppLocale('ru', () => methodProfile(solution, lesson)) !== base.method
+  const changedMethod = verificationWording('ru', true, () => methodProfile(solution, lesson)) !== base.method
   const changedForm = !balancedAnswer(base.answerForm, solution.answer)
   if (stored.source === 'generated' && (changedMethod || changedForm))
     throw new VariantValueError(tr('Способ решения или сложность точного ответа отличается от исходной задачи.', 'The solution method or the complexity of the exact answer differs from the source problem.'))
   const warnings = [...base.warnings]
   if (changedMethod) warnings.push(methodWarning())
   if (changedForm) warnings.push(formatWarning())
-  // Validate and deduplicate in the historical rules language. Localized
-  // proofs and statements are disposable views; the checked lesson is raw.
-  const proof = appLocale() === 'ru' ? solution : solve(displayLesson(lesson))
+  // Render the accepted card for the current reader. The saved lesson and
+  // the source's exact statement comparison retain their own wording.
+  const proof = solve(displayLesson(lesson))
   if (proof.status !== 'solved') throw new VariantValueError(proofFailure()[proof.status])
-  const text = appLocale() === 'ru' ? statement : resolveStatement(doc).text
+  const text = resolveStatement(doc).text
   used.numbers.add(variantValuesKey(values))
   used.statements.add(statement)
   used.answers.add(solution.answer)
