@@ -130,3 +130,17 @@ test.describe('direct handout at classroom and phone sizes', () => {
     }
   })
 })
+
+test('the English handout prints translated givens and exact graph coordinates', async ({ page }) => {
+  await page.goto('/motion/?lesson=road-graph-cyclist&lang=en')
+  const preview = page.getByRole('dialog')
+  await beginPrint(page, preview.getByRole('button', {name:'Print problem', exact:true}))
+  const sheet = printSheet(page)
+  await expect(sheet).not.toContainText(/[А-Яа-яЁё]/u)
+  await expect(sheet.locator('.gm-vertices')).toContainText('30 min')
+  await expect(sheet.locator('.gm-vertices')).toContainText('-1 km')
+  await expect(sheet).not.toContainText('18 km/h')
+  expect(await makePdf(page, 'source-print-graph-en')).toBe(1)
+  await finishPrint(page)
+  await expect(preview).toBeVisible()
+})

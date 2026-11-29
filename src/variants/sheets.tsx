@@ -1,6 +1,8 @@
+import { tr } from '../i18n/messages'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Lesson } from '../domain/model'
+import { displayLesson } from '../content/builtinLocale'
 import { CardFigures } from './sheetsFigures'
 import { paginateVariants } from './sheetsLayout'
 import './sheets.css'
@@ -29,21 +31,23 @@ function cardTitle(title:string) {
 export function VariantCard({entry,number,drawing,nameLine = false}:{
   entry:SheetEntry; number:number; drawing:boolean; nameLine?:boolean
 }) {
+  const lesson = displayLesson(entry.lesson)
   return <article className="variant-card" data-variant={number}>
-    <header><p className="variant-card-title">{cardTitle(entry.lesson.title)}</p><h3>Вариант {number}</h3>
-      {nameLine && <p className="variant-name">Фамилия, имя <span/></p>}
+    <header><p className="variant-card-title">{cardTitle(lesson.title)}</p><h3>{tr('Вариант', 'Variant')} {number}</h3>
+      {nameLine && <p className="variant-name">{tr('Фамилия, имя', 'Name')} <span/></p>}
     </header>
     <p className="variant-statement">{entry.statement.split(/(?<![\p{L}\p{N}])([\p{L}°%]{1,12}\/[\p{L}]{1,8})(?!\p{L})/u)
       .map((part,index) => index % 2 ? <span className="variant-unit" key={index}>{part}</span> : part)}</p>
-    <CardFigures lesson={entry.lesson} statement={entry.statement} drawing={drawing}/>
+    <CardFigures lesson={lesson} statement={entry.statement} drawing={drawing}/>
   </article>
 }
 
 function AnswerKey({entries,decimals}:{entries:readonly SheetEntry[]; decimals:boolean}) {
-  return <section className="variant-answer-key" data-short-title={cardTitle(entries[0].lesson.title)}>
-    <h2>Ответы для учителя</h2>
-    <p>{entries[0].lesson.title}</p>
-    <table><thead><tr><th scope="col">Вариант</th><th scope="col">Точный ответ</th></tr></thead>
+  const title = displayLesson(entries[0].lesson).title
+  return <section className="variant-answer-key" data-short-title={cardTitle(title)}>
+    <h2>{tr('Ответы для учителя', 'Teacher answer key')}</h2>
+    <p>{title}</p>
+    <table><thead><tr><th scope="col">{tr('Вариант', 'Variant')}</th><th scope="col">{tr('Точный ответ', 'Exact answer')}</th></tr></thead>
       <tbody>{entries.map((entry,i) => <tr key={i}><th scope="row">{i+1}</th><td>{entry.answer}
         {decimals && entry.approximation && <span className="variant-approximation">≈ {entry.approximation}</span>}
       </td></tr>)}</tbody>
@@ -128,15 +132,15 @@ export function VariantSheets({entries,plan,settings,preview}:{
       </div>
       <div ref={print} className="variant-print-root"/>
     </>,document.body)}
-    {preview && <section role="region" aria-label="Предварительный просмотр листов A4">
-      <div className="variant-preview-toolbar"><span>Листов A4 — {pageCount}</span>
-      <label className="variant-preview-scale">Масштаб просмотра
+    {preview && <section role="region" aria-label={tr('Предварительный просмотр листов A4', 'A4 print preview')}>
+      <div className="variant-preview-toolbar"><span>{tr('Листов A4 —', 'A4 sheets —')} {pageCount}</span>
+      <label className="variant-preview-scale">{tr('Масштаб просмотра', 'Preview zoom')}
         <select value={zoomMode} onChange={event => setZoomMode(event.target.value)}>
-          <option value="page">Лист целиком</option><option value="width">По ширине</option><option value="actual">100 %</option>
+          <option value="page">{tr('Лист целиком', 'Whole page')}</option><option value="width">{tr('По ширине', 'Fit width')}</option><option value="actual">100 %</option>
         </select>
       </label></div>
-      {scrollsSideways && <p className="variant-preview-hint" id={scrollHint}>Прокрутите лист в стороны, чтобы увидеть его края.</p>}
-      <div ref={viewport} className="variant-sheet-preview" role="group" aria-label="Прокрутка листов A4"
+      {scrollsSideways && <p className="variant-preview-hint" id={scrollHint}>{tr('Прокрутите лист в стороны, чтобы увидеть его края.', 'Scroll sideways to see the edges of the page.')}</p>}
+      <div ref={viewport} className="variant-sheet-preview" role="group" aria-label={tr('Прокрутка листов A4', 'Scroll A4 sheets')}
         aria-describedby={scrollsSideways ? scrollHint : undefined} tabIndex={0}>
         <div ref={screen} className="variant-preview-pages" style={{zoom:scale}}/>
       </div>

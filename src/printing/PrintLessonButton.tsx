@@ -1,14 +1,15 @@
+import { tr } from '../i18n/messages'
 import { useLayoutEffect, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
+import { displayLesson } from '../content/builtinLocale'
 import { Icon } from '../app/ui'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
 import { GivenMotionFigures } from '../graphAuthoring/GivenMotionFigures'
 import './sourceLessonPrint.css'
 
-const label = 'Печать условия'
-
 export function PrintLessonButton({ subject, compact = false }: { subject: StatementSource; compact?: boolean }) {
   const [sheet, setSheet] = useState<{ lesson: StatementSource['lesson']; paragraphs: string[] }>()
+  const label = tr('Печать условия', 'Print problem')
   const printing = sheet !== undefined
 
   useLayoutEffect(() => {
@@ -22,7 +23,7 @@ export function PrintLessonButton({ subject, compact = false }: { subject: State
     // Preserve every line break while giving the browser paragraph boundaries.
     const paragraphs = resolveStatement(subject).text.split(/(?<=\n)(?=\r?\n[^\r\n])/u)
     // The browser captures the printable document as soon as print() is called.
-    flushSync(() => setSheet({ lesson: subject.lesson, paragraphs }))
+    flushSync(() => setSheet({ lesson: displayLesson(subject.lesson), paragraphs }))
     window.print()
   }
 
