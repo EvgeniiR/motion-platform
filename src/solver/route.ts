@@ -218,7 +218,7 @@ function routeBoundary(problem:Problem, proof:Premises, index:number, ids:string
     if (starts.length > 1) {
       const difference = first.position.minus(starts[1].position)
       return !difference.terms.size && difference.constant.cmp(0) === 0
-        ? tr('Общий старт','Common start') : tr('Одновременный старт','Both set off')
+        ? tr('В одной точке','At the same point') : tr('Одновременный старт','Both set off')
     }
     const locations = problem.scene.landmarks.filter(m => sameScalar(m.at,first.actor.initial))
     return tr('Отправление','Departure')+(locations.length === 1 ? ' · '+locations[0].label : '')

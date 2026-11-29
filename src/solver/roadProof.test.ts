@@ -124,7 +124,11 @@ describe('road proofs from the disclosed journey',() => {
     try {
       const walk = solve(copy('road-walking-gap'))
       if (walk.evidence?.kind !== 'route') throw new Error('Expected the gap table')
-      expect(walk.evidence.rows.map(r => r.caption)).toEqual(['Common start','The gap first reaches 0.45 km'])
+      expect(walk.evidence.rows.map(r => r.caption)).toEqual(['At the same point','The gap first reaches 0.45 km'])
+      const pass = solve(copy('road-gap-after-pass'))
+      if (pass.evidence?.kind !== 'route') throw new Error('Expected the gap after passing')
+      expect(pass.evidence.rows[0]).toMatchObject({minutes:'0',value:'0',caption:'At the same point'})
+      expect(pass.answerKey).toBe('12')
     } finally { setAppLocale('ru') }
   })
 

@@ -24,8 +24,7 @@ function MeetingTable({evidence, duration, onSeek, onReplayProof}: {evidence:Ext
   const {rows,series,unit} = evidence
   function rowCaption(row:ProofRow) {
     if (row.reason === 'pursuit' && row.minutes === '0') {
-      const together = row.values[0] === row.values[1] && rows[1]?.values.every((value,i) => value !== row.values[i])
-      return together ? tr('Общий старт','Shared start') : proofReason('start')
+      return row.values[0] === row.values[1] ? tr('В одной точке','At the same point') : proofReason('start')
     }
     return proofReason(row.reason)
   }
