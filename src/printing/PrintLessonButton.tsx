@@ -34,7 +34,7 @@ export function PrintLessonButton({ subject, compact = false }: { subject: State
     const paragraphs = (resolved.mode === 'automatic' ? graphReadingPrintStatement(displayLesson(subject.lesson),statement) : statement)
       .split(/(?<=\n)(?=\r?\n[^\r\n])/u)
     const verifiedCatalogId = subject.statement ? catalogVariantSource(subject) : undefined
-    const verifiedStatement = verifiedCatalogId ? subject.statement : undefined
+    const verifiedStatement = subject.statementOverride === undefined ? subject.statement : undefined
     // The browser captures the printable document as soon as print() is called.
     flushSync(() => setSheet({ lesson: displayLesson(subject.lesson), paragraphs, statement, verifiedStatement, verifiedCatalogId }))
     window.print()

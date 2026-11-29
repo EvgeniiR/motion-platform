@@ -3,12 +3,12 @@ import { displayLesson } from '../content/builtinLocale'
 import { statementDirection, type LinkedStatement } from '../content/statementNodes'
 import { workRunLabel } from '../content/workComparisonText'
 import { sameGivenQuantity, sceneUnits, displayQuantityUnit, resolveQuantity, unitConversion } from '../domain/units'
-import { riverCurrent, sameScalar, type Actor, type Landmark, type Lesson, type Observation, type Scalar, type Stage } from '../domain/model'
-import { conventionalClockStart } from '../domain/clock'
+import { riverCurrent, sameScalar, type Actor, type Landmark, type Lesson, type Scalar, type Stage } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { exact } from '../timeline/labels'
 import { appLocale } from '../i18n/locale'
 import { tr } from '../i18n/messages'
+import { CircularTeachingDiagram } from './CircularTeachingDiagram'
 import { RailTeachingDiagram } from './RailTeachingDiagram'
 import { BoundGivens, RecordedMeasurements } from './TeachingDiagramFallback'
 import type { TeachingDiagramProps } from './teachingDiagramTypes'
@@ -317,89 +317,6 @@ function TrackGlyph({kind,direction}: {kind:TrackDrawing; direction?:1|-1}) {
   </svg>
 }
 
-function Clock({lesson, premises}: Props) {
-  const time = premises.valueOf({kind:'clockStart'})
-  if (!time || time !== conventionalClockStart(lesson)) return null
-  const [hour, minute] = time.split(':').map(Number)
-  const graphic = <svg className="problem-schematic__clock" viewBox="-38 -38 76 76" role="img"
-    aria-label={tr('На часах {{0}}','Clock face showing {{0}}', time)}>
-    <circle r="33"/>
-    {Array.from({length:12},(_,i) => <path key={i} d={i % 3 === 0 ? 'M0-31v5' : 'M0-31v3'} transform={'rotate(' + i * 30 + ')'}/>)}
-    <text y="-19">12</text><text x="22" y="3">3</text><text y="24">6</text><text x="-22" y="3">9</text>
-    <path d="M0 0v-15" transform={'rotate(' + (hour*30 + minute/2) + ')'} strokeWidth="2.8"/>
-    <path d="M0 0v-24" transform={'rotate(' + minute*6 + ')'}/>
-    <circle r="2" className="problem-schematic__ink"/>
-  </svg>
-  return <Panel title={tr('Начальное положение стрелок · {{0}}','Starting hand positions · {{0}}',time)} type="clock" graphic={graphic}/>
-}
-
-function ReferenceArc({angle}: {angle:number}) {
-  const radius = 30
-  const sin = Math.sin(angle), cos = Math.cos(angle)
-  const x = radius*sin, y = -radius*cos
-  const backX = x - 5*cos, backY = y - 5*sin
-  return <path className="problem-schematic__reference-arc"
-    d={['M',0,-radius,'A',radius,radius,0,angle > Math.PI ? 1 : 0,1,x,y,
-      'M',backX + 2.4*sin,backY - 2.4*cos,'L',x,y,'L',backX - 2.4*sin,backY + 2.4*cos].join(' ')}/>
-}
-
-function Ring(props: Props) {
-  const {lesson,premises} = props
-  const {scene} = lesson
-  const units = sceneUnits(scene)
-  const extent = premises.quantity(scene.extent, units.quantity, {kind:'scene', field:'extent'})
-  if (!extent) return null
-  const marks = scene.landmarks.filter(mark => markName(premises,mark))
-  const place = (mark: Landmark) => {
-    const recorded = premises.quantity(mark.at, units.quantity,{kind:'landmark', markId:mark.id, field:'coordinate'})
-    if (!recorded && !zeroLiteral(mark.at)) return []
-    const size = resolveQuantity(scene.extent,lesson.parameters,units.quantity)
-    if (size.cmp(0) <= 0) return []
-    const angle = resolveQuantity(mark.at,lesson.parameters,units.quantity).div(size).mod(1).toNumber() * 2 * Math.PI
-    return [{mark, angle, x: 24 * Math.sin(angle), y: -24 * Math.cos(angle)}]
-  }
-  const points = marks.flatMap(place)
-  const origin = points.length === 2 ? points.find(point => point.angle === 0) : undefined
-  const destination = origin && /выберем направление обхода|choose the direction around the track/iu.test(premises.condition)
-    ? points.find(point => point.angle > 0) : undefined
-  const opposite = /навстречу|противоположн[а-я]+ направлен|opposite direction|toward[ s]+each other/iu.test(premises.condition)
-  const same = /одном направлении|same direction/iu.test(premises.condition)
-  const twoMarkers = !points.length && same && scene.actors.length === 2 &&
-    /впереди|отрыв|ahead of|initial (lead|gap)/iu.test(premises.condition)
-  const gapSource = twoMarkers && zeroLiteral(scene.actors[0].initial) ? scene.actors[1].initial : undefined
-  const givenGap = gapSource === undefined ? undefined : premises.quantity(gapSource,units.quantity)
-  const size = resolveQuantity(scene.extent,lesson.parameters,units.quantity)
-  const separation = givenGap && gapSource !== undefined && size.cmp(0) > 0
-    ? resolveQuantity(gapSource,lesson.parameters,units.quantity).div(size).mod(1).toNumber() : 0
-  const graphic = <svg className="problem-schematic__ring" viewBox="-35 -35 70 70" aria-hidden="true">
-    <circle r="24"/>
-    {destination && <ReferenceArc angle={destination.angle}/>}
-    {points.slice(0,4).map(({mark,x,y}) => <g key={mark.id}>
-      <circle cx={x} cy={y} r="2" className="problem-schematic__ink"/>
-      <text x={x*.58} y={y*.58} dominantBaseline="central">{mark.label.length < 4 ? mark.label : ''}</text>
-    </g>)}
-    {!points.length && /из одной точки|same point|same spot/iu.test(premises.condition) && <circle cy="-24" r="2.4" className="problem-schematic__ink"/>}
-    {separation && <>
-      <circle cy="-24" r="2.4" className="problem-schematic__ink"/>
-      <circle cx={24 * Math.sin(separation * 2 * Math.PI)} cy={-24 * Math.cos(separation * 2 * Math.PI)} r="2.4" className="problem-schematic__ink"/>
-    </>}
-    {(opposite || same) && <path d="M8-29a30 30 0 0 1 21 23m-4-4 4 4 2-5"/>}
-    {opposite && <path d="M-8-29a30 30 0 0 0-21 23m4-4-4 4-2-5"/>}
-  </svg>
-  const rows = remainingParameters(props)
-  if (givenGap) rows.push({key:'initial-gap',label:tr('Начальный отрыв вдоль круга','Initial gap along the track'),value:givenGap})
-  if (origin && destination) {
-    const value = premises.quantity(destination.mark.at,units.quantity,{kind:'landmark',markId:destination.mark.id,field:'coordinate'})
-    if (value) rows.push({key:'reference-arc',label:origin.mark.label + ' → ' + destination.mark.label,value})
-  } else if (!rows.length && points.length > 1) {
-    for (const mark of marks) {
-      const value = premises.quantity(mark.at,units.quantity,{kind:'landmark',markId:mark.id,field:'coordinate'})
-      if (value) rows.push({key:mark.id, label:mark.label, value})
-    }
-  }
-  return <Panel title={tr('Длина круга · {{0}}','Lap length · {{0}}',extent)} type="ring" graphic={graphic} rows={rows}/>
-}
-
 function WorkComparison({lesson, premises}: Props) {
   const rows = (lesson.workComparison?.facts ?? []).flatMap(fact => {
     if (!premises.has({kind:'workComparisonFact',factId:fact.id})) return []
@@ -491,47 +408,6 @@ function Accumulation(props: Props) {
     type={scene.environment} graphic={graphic} rows={rows}/>
 }
 
-function observedName({lesson,premises}: Props, quantity: Observation['quantity']) {
-  const {scene} = lesson
-  if (quantity.kind === 'stock') return scene.environment === 'tank' ? tr('Объём воды','Water volume') : tr('Объём работы','Work completed')
-  const actor = scene.actors.find(item => item.id === quantity.actorId)
-  const name = actor?.name
-  const trainEnd = actor?.glyph === 'train' && actor.length && quantity.kind !== 'distance'
-  const stage = trainEnd && actor.stages.length === 1 ? actor.stages[0] : undefined
-  const direction = actor && stage && stageRate(lesson,premises,actor,stage) ? motionDirection(lesson,actor,stage) : undefined
-  const label = quantity.kind === 'distance' ? tr('Путь','Distance') :
-    direction ? ((quantity.kind === 'leftEnd') === (direction > 0) ? tr('Хвост','Rear') : tr('Голова','Front')) :
-    quantity.kind === 'leftEnd' ? tr('Левый конец','Left end') : trainEnd ? tr('Правый конец','Right end') : tr('Координата','Position')
-  return name ? name + ' · ' + label : label
-}
-
-function Observations(props: Props) {
-  const {lesson,premises} = props
-  const units = sceneUnits(lesson.scene)
-  const records = (lesson.observations ?? []).flatMap(observation => {
-    const minutes = q(observation.minutes)
-    const seconds = minutes.mul(60)
-    const timeLabels = [amount(minutes,units.time)]
-    if (premises.automatic && observation.quantity.kind === 'leftEnd' && seconds.denominator === 1n)
-      timeLabels.push(amount(seconds, 's'))
-    const value = amount(q(observation.value),units.quantity)
-    // Match the time and reading within one declarative sentence of the condition.
-    const time = timeLabels.find(label => premises.condition.split(/(?<=[.!?])\s+/u).some(line =>
-      !line.trim().endsWith('?') && includesTerm(line,label) && includesTerm(line,value)))
-    return time ? [{observation,time,value}] : []
-  })
-  if (!records.length) return null
-  return <figure className="problem-schematic" data-schematic="observations">
-    <figcaption>{tr('Данные измерений','Recorded measurements')}</figcaption>
-    <table className="problem-schematic__observations">
-      <thead><tr><th scope="col">{tr('Время','Time')}</th><th scope="col">{tr('Что измеряли','Quantity')}</th><th scope="col">{tr('Значение','Reading')}</th></tr></thead>
-      <tbody>{records.map(({observation,time,value}) => <tr key={observation.id}>
-        <td>{time}</td><td>{observedName(props,observation.quantity)}</td><td>{value}</td>
-      </tr>)}</tbody>
-    </table>
-  </figure>
-}
-
 function teachingFallback(props: TeachingDiagramProps) {
   props.premises.usedParameters.clear()
   return RecordedMeasurements(props) ?? BoundGivens(props)
@@ -544,23 +420,18 @@ export function ProblemSchematic({lesson: source, statement, verifiedStatement, 
   const premises = readPrintPremises(lesson,statement,verifiedStatement,verifiedCatalogId)
   if (!premises) return null
   const props = {lesson,premises,language:appLocale()}
-  if (lesson.scene.environment === 'rail') {
-    return RailTeachingDiagram(props) ?? teachingFallback(props)
-  }
+  if (!premises.automatic && !premises.catalogId) return teachingFallback(props)
+  if (lesson.scene.environment === 'rail') return RailTeachingDiagram(props) ?? teachingFallback(props)
+  if (lesson.scene.environment === 'ring' || lesson.scene.environment === 'clock')
+    return CircularTeachingDiagram(props) ?? teachingFallback(props)
   if (lesson.workComparison) return <WorkComparison {...props}/>
-  if (lesson.observations?.length) {
-    const measured = Observations(props)
-    if (measured) return measured
-  }
+  const measured = RecordedMeasurements(props)
+  if (measured) return measured
   switch (lesson.scene.environment) {
     case 'road':
     case 'river':
     case 'lake':
       return <Route {...props}/>
-    case 'ring':
-      return <Ring {...props}/>
-    case 'clock':
-      return <Clock {...props}/>
     case 'work':
     case 'tank':
       return <Accumulation {...props}/>
