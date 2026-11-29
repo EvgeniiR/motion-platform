@@ -189,6 +189,7 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
   const arrival = question.kind === 'arrival'
   const measure = format(target) + ' ' + unitName(problem.scene.unit)
   const event = arrival ? 'Прибытие' : 'Расстояние ' + measure
+  const destination = arrival ? problem.scene.landmarks.find(mark => mark.id === question.markId)?.label : undefined
   const figure = evidence(problem, route.quantity, route.name, target, arrival ? undefined : question)
   const steps: Step[] = []
   const levels = target.cmp(0) === 0 ? [q(0)] : [target.mul(-1), target]
@@ -220,7 +221,7 @@ function contactTime(problem: Problem, proof: Premises, question: Arrival | Extr
       let previousOffset = offset
       for (const {time, level} of contacts) {
         count++
-        const caption = event + ' № ' + count
+        const caption = event + ' № ' + count + (destination ? ' к отметке «' + destination + '»' : '')
         const moment = arrival ? momentAt(time, caption, question.markId) : separationMoment(time, caption, question, level)
         appendLeg(figure, previous, time, previousOffset, perMinute, caption)
         const wait = time.sub(start)

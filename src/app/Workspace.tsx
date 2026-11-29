@@ -21,10 +21,11 @@ import { Notebook, useAutomaticSolution } from './Notebook'
 import { ClassroomProof } from './ClassroomProof'
 import { ReadingChoice } from './ReadingChoice'
 import { SceneBasis } from './SceneBasis'
+import { statedStageEvents } from '../scene/statedEvents'
 import { offersReadingChoice, statedReadings, type StatedReadings } from '../scene/statedReadings'
 import { presentScene } from './scenePresentation'
 import { useProofPlayback } from './proofPlayback'
-import type { ProofMoment } from '../solver/evidence'
+import { proofMoments, type ProofMoment } from '../solver/evidence'
 import { resolveScene } from '../solver/sceneInference'
 import ObservationEditor from '../observations/ObservationEditor'
 import './workspaceBasis.css'
@@ -185,6 +186,20 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const readingSwitch = canChooseReadings && <ReadingChoice measured={measured}
     change={value => setReadingChoice({lesson, proofOpen, measured:value})}/>
   const events = useMemo(() => relative ? [] : givens?.events ?? simulation.events, [relative, simulation, givens])
+  const [eventChoice, setEventChoice] = useState<{lesson:Lesson; enabled:boolean}>()
+  const guidedStep = automatic.visible?.mode === 'proof' && automatic.visible.method === 'steps' && !automatic.visible.answerVisible
+    ? automatic.visible.step : undefined
+  const canShowMoments = canSeekProof && !givens && lesson.question.kind !== 'custom'
+  const showMoments = canShowMoments && (eventChoice?.lesson === lesson ? eventChoice.enabled
+    : !!disclosed || guidedStep !== undefined || (canChooseReadings && measured))
+  const timelineMoments = useMemo(() => {
+    if (!showMoments) return []
+    const result = automatic.getResult()
+    return result.status === 'solved' ? proofMoments(result, guidedStep).filter(moment => moment.workRun === run) : []
+  }, [showMoments, automatic.getResult, guidedStep, run])
+  const statedEventIds = useMemo(() => new Set(
+    (stated?.events ?? statedStageEvents(lesson, simulation, shown)).map(event => event.id)
+  ), [stated, lesson, simulation, shown])
   const notebookEvents = useMemo(() => basis === 'absolute'
     ? simulation.events.filter(event => event.time.cmp(lesson.scene.duration) <= 0) : undefined, [basis, simulation, lesson.scene.duration])
   const analysisHeading = useRef<HTMLHeadingElement>(null)
@@ -353,14 +368,20 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       </div>
   const controlsFirst = isCyclic(lesson.scene.environment) && (transportLayout === 'phone' ||
     (transportLayout === 'shortDesktop' && pane === 'statement' && !expanded && !reading))
-  const transport = <div key="transport" className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}/></div>
+  const transport = <div key="transport" className="wb-transport" hidden={editing}><Timeline {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}
+    stageOrigin={event => statedEventIds.has(event.id) ? 'Из условия' : trial ? 'Пробная сцена' : 'По расчёту'}
+    proofMoments={timelineMoments} onMoment={replayProof}
+    eventChoice={canShowMoments && <><label className="mt-event-choice"><input type="checkbox" checked={showMoments}
+      onChange={e => setEventChoice({lesson,enabled:e.target.checked})}/>События из разбора</label>
+      {showMoments && !timelineMoments.length && <p>В разборе пока нет моментов для этой шкалы.</p>}</>}/></div>
+  const sceneMoment = canSeekProof && !givens && (reading || showMoments) ? playback.moment : undefined
   const picture = <Fragment key="picture">
     {graphOnStage ? <div className="wb-projected-graph">
       {graphPrompt && <p className="wb-graph-question">{graphPrompt}</p>}
-      <GivenMotionFigures lesson={lesson} cursor={axis => <ProjectedGraphCursor axis={axis} store={store} proofMoment={playback.moment}/>}/>
+      <GivenMotionFigures lesson={lesson} cursor={axis => <ProjectedGraphCursor axis={axis} store={store} proofMoment={sceneMoment}/>}/>
     </div> : shown && <>
       {trial && <IllustrationNotice lesson={lesson} simulation={simulation}/>}
-      <SceneFrame projected={expanded} departures={display.departures} givens={givens} relative={relative} proofMoment={canSeekProof && reading ? playback.moment : undefined} lesson={display.lesson} simulation={simulation} store={store} schematic={stageView === 'schematic'} onSelectActor={editActor}
+      <SceneFrame projected={expanded} departures={display.departures} givens={givens} relative={relative} proofMoment={sceneMoment} lesson={display.lesson} simulation={simulation} store={store} schematic={stageView === 'schematic'} onSelectActor={editActor}
         landmarkEdit={editing ? {authoredLesson: lesson, apply: changeLesson, close: closeLandmarks} : undefined}/>
       {!relative && simulation.unreached.length > 0 && <details className="wb-unreached"><summary>Есть этапы без старта</summary>
         <ul>{lesson.scene.actors.flatMap(a => a.stages.flatMap((s,i) => simulation.unreached.includes(s.id) ?

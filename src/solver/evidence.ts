@@ -1,5 +1,6 @@
-import type { Rational } from '../domain/rational'
+import { q, type Rational } from '../domain/rational'
 
+import type { Solution } from './facts'
 import type { WorkRun } from '../domain/model'
 
 export interface ParticipantPair {firstId: string; secondId: string}
@@ -11,6 +12,19 @@ export interface ProofMoment {
   minutes: string
   caption: string
   markId?: string
+}
+
+/** A result can refer to the same instant in several steps. The final cue carries
+ * the definitive caption and scene annotation for its run at that instant. */
+export function proofMoments(result: Solution, throughStep?: number): ProofMoment[] {
+  const moments = new Map<string, ProofMoment>()
+  const key = (moment: ProofMoment) => (moment.workRun ?? '') + '/' + q(moment.minutes).toString()
+  const steps = throughStep === undefined ? result.steps : result.steps.slice(0, throughStep + 1)
+  for (const {moment} of steps) {
+    if (moment && !moments.has(key(moment))) moments.set(key(moment), moment)
+  }
+  if (throughStep === undefined && result.moment) moments.set(key(result.moment), result.moment)
+  return [...moments.values()]
 }
 
 export function separationMoment(time: Rational, caption: string, {firstId, secondId}: ParticipantPair, signed: Rational): ProofMoment {

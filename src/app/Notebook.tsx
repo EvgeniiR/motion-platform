@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Lesson, WorkRun } from '../domain/model'
 import type { SceneEvent } from '../domain/simulation'
 import StudentNotebook from '../notebook/Notebook'
@@ -11,6 +11,10 @@ interface Reading { step: number; method: ProofMethod; wide: boolean; answerVisi
 interface Disclosure extends Reading { lesson: Lesson; result: Solution; mode: 'hidden' | 'answer' | 'proof' }
 
 export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
+  const getResult = useMemo(() => {
+    let result: Solution | undefined
+    return () => result ??= solve(lesson)
+  }, [lesson])
   const [disclosure, setDisclosure] = useState<Disclosure>()
   useEffect(() => {
     setDisclosure(previous => previous?.lesson === lesson ? previous : undefined)
@@ -18,7 +22,7 @@ export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
   const current = disclosure?.lesson === lesson ? disclosure : undefined
   const visible = current?.mode !== 'hidden' ? current : undefined
   function reveal(detailed: boolean, method?: 'steps'|'whole') {
-    setDisclosure({lesson, result: current?.result ?? solve(lesson), mode: detailed ? 'proof' : 'answer',
+    setDisclosure({lesson, result: getResult(), mode: detailed ? 'proof' : 'answer',
       step: method === 'steps' ? 0 : current?.step ?? 0, method: method ?? current?.method ?? 'whole', wide: current?.wide ?? false,
       answerVisible: !detailed || (method !== 'steps' && (current?.answerVisible ?? false))})
   }
@@ -33,7 +37,7 @@ export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
     setDisclosure(previous => previous?.lesson === lesson
       ? {...previous, mode:'hidden'} : previous)
   }
-  return { visible, reveal, hide, read, leaveForNotes }
+  return { visible, reveal, hide, read, leaveForNotes, getResult }
 }
 
 export type Automatic = ReturnType<typeof useAutomaticSolution>

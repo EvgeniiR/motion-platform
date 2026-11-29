@@ -24,7 +24,7 @@ it('shows the cursor event, the next or earlier visible group, and the boundary 
   const window = {start:q(0), end:q(25)}
   function render(cursor: string, direction: 1 | -1 | null = null, start = '0') {
     return renderToStaticMarkup(<EventPicker groups={groups} window={{...window,start:q(start)}} time={q(cursor)}
-      direction={direction} seek={() => {}}/>)
+      duration={q(30)} direction={direction} select={() => {}}/>)
   }
   expect(render('0')).toContain('<span>Сейчас · Выезд</span>')
   expect(render('1')).toContain('<span>Далее · 10/3 мин · Привал Нади +1</span>')

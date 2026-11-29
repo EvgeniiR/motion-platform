@@ -1,6 +1,7 @@
 import { forwardRef, memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
-import type { CSSProperties, FormEvent, KeyboardEvent } from 'react'
+import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from 'react'
+import type { ProofMoment } from '../solver/evidence'
 import { q, type Rational } from '../domain/rational'
 import type { SceneEvent, Simulation } from '../domain/simulation'
 import { compact, exact, parseTime } from './labels'
@@ -12,12 +13,22 @@ import type { Direction, Interval, TimeInput } from './transport'
 import './timeline.css'
 
 export interface TimelineHandle { seek: (time: TimeInput) => void; stepBy: (direction: Direction) => void }
-interface Props { simulation: Simulation; onTime: (time: Rational, playing: boolean) => void; events?: readonly SceneEvent[]; eventLabel?: (event: SceneEvent) => string }
+interface Props {
+  simulation: Simulation
+  onTime: (time: Rational, playing: boolean) => void
+  events?: readonly SceneEvent[]
+  eventLabel?: (event: SceneEvent) => string
+  stageOrigin?: (event: SceneEvent) => string
+  proofMoments?: readonly ProofMoment[]
+  onMoment?: (moment: ProofMoment) => void
+  eventChoice?: ReactNode
+}
+const noMoments: readonly ProofMoment[] = []
 const emptyEvents: readonly SceneEvent[] = []
 const fixedSpeeds = ['0.25', '0.5', '1', '2', '5', '10', '30'].map(id => ({id, pace:q(id)}))
 const zero = q(0)
 
-const RulerMarks = memo(function RulerMarks({window, times}: {window: Interval; times: Rational[]}) {
+const RulerMarks = memo(function RulerMarks({window, groups}: {window: Interval; groups: EventGroup[]}) {
   const labelScale = useDisplayLabelScale()
   const labels = useRef<HTMLDivElement>(null)
   const [divisions, setDivisions] = useState(5)
@@ -34,8 +45,10 @@ const RulerMarks = memo(function RulerMarks({window, times}: {window: Interval; 
   return <>
     <div className="mt-ticks" ref={labels} aria-hidden="true">{ticks.map(time =>
       <span key={time.toString()} style={{left: toSlider(time, window) / 100 + '%'}}>{compact(time)}</span>)}</div>
-    <div className="mt-markers" aria-hidden="true">{times.filter(t => t.cmp(window.start) > 0 && t.cmp(window.end) < 0)
-      .map(t => <i key={t.toString()} style={{left: toSlider(t, window) / 100 + '%'}} />)}</div>
+    <div className="mt-markers" aria-hidden="true">{groups.filter(({time, moment}) =>
+      moment ? time.cmp(window.start) >= 0 && time.cmp(window.end) <= 0 : time.cmp(window.start) > 0 && time.cmp(window.end) < 0)
+      .map(({time,moment}) => <i key={time.toString()} data-proof={moment ? true : undefined}
+        style={{left: toSlider(time, window) / 100 + '%'}} />)}</div>
   </>
 })
 
@@ -62,7 +75,7 @@ interface Playback {
   repeating: boolean
 }
 
-export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, onTime, events = emptyEvents, eventLabel}, ref) {
+export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, onTime, events = emptyEvents, eventLabel, stageOrigin, proofMoments = noMoments, onMoment, eventChoice}, ref) {
   const duration = simulation.duration
   const scale = useMemo(() => readingScale(duration), [duration])
   const whole = useMemo(() => ({start: zero, end: duration}), [duration])
@@ -121,7 +134,9 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   }, [clock, stop, publish])
   const seek = useCallback((value: TimeInput) => {
     stop()
-    publish(clampTime(q(value), whole))
+    const target = clampTime(q(value), whole)
+    publish(target)
+    setJumpText(target.toString())
     setError('')
   }, [publish, stop, whole])
   const moveStep = useCallback((dir: Direction) => seek(current.current.add(step.mul(dir))), [seek, step])
@@ -160,17 +175,33 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   }, [pause])
   const eventGroups = useMemo(() => {
     const grouped = new Map<string, EventGroup>()
+    function add(time: Rational, label: string, origin?: string, moment?: ProofMoment) {
+      const key = time.toString()
+      const group: EventGroup = grouped.get(key) ?? {time, labels:[], origins:new Map<string,string>()}
+      if (!group.labels.includes(label)) {
+        group.labels.push(label)
+        if (origin) group.origins?.set(label, origin)
+      }
+      if (moment) group.moment = moment
+      grouped.set(key,group)
+    }
     for (const event of events) {
-      if (event.time.cmp(0) < 0 || event.time.cmp(duration) > 0) continue
-      const key = event.time.toString()
-      const group = grouped.get(key) ?? {time: event.time, labels: []}
-      const label = eventLabel?.(event) ?? 'Начало этапа'
-      if (!group.labels.includes(label)) group.labels.push(label)
-      grouped.set(key, group)
+      if (event.time.cmp(0) >= 0 && event.time.cmp(duration) <= 0) {
+        add(event.time, eventLabel?.(event) ?? 'Начало этапа', stageOrigin?.(event))
+      }
+    }
+    for (const moment of proofMoments) {
+      const time = q(moment.minutes)
+      if (time.cmp(0) >= 0) add(time, moment.caption, 'По разбору', moment)
     }
     return [...grouped.values()].sort((a,b) => a.time.cmp(b.time))
-  }, [events, duration, eventLabel])
-  const eventTimes = useMemo(() => eventGroups.map(group => group.time), [eventGroups])
+  }, [events, duration, eventLabel, stageOrigin, proofMoments])
+  const seekEvent = useCallback((group: EventGroup) => {
+    if (group.moment && onMoment) {
+      pause()
+      onMoment(group.moment)
+    } else seek(group.time)
+  }, [pause, onMoment, seek])
 
   function start(dir: Direction, pace: Rational) {
     const bounds = repeat ? range : whole
@@ -220,8 +251,8 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     setRepeat(true)
     if (current.current.cmp(start) < 0 || current.current.cmp(end) > 0) seek(start)
   }
-  const prior = expanded && eventTimes.filter(t => t.cmp(time) < 0).at(-1)
-  const next = expanded && eventTimes.find(t => t.cmp(time) > 0)
+  const prior = expanded && eventGroups.filter(group => group.time.cmp(time) < 0).at(-1)
+  const next = expanded && eventGroups.find(group => group.time.cmp(time) > 0)
   const sliderValue = Math.round(toSlider(time, window))
 
   const timeLabel = direction ? scale.live(time) : pausedReading(time)
@@ -242,7 +273,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
       <div className="mt-ruler-column">
         {repeat && <RepeatBand range={range} window={window} id={detailsId + '-repeat'}/>}
         <div className="mt-ruler">
-        <RulerMarks window={window} times={eventTimes} />
+        <RulerMarks window={window} groups={eventGroups} />
         <input type="range" aria-label="Шкала времени" aria-describedby={repeat ? detailsId + '-repeat' : undefined} aria-valuetext={timeLabel + ' мин'} min="0" max={fractionSteps} step="1"
           style={{'--mt-progress': sliderValue / 100 + '%'} as CSSProperties}
           value={sliderValue} onKeyDown={keyboard} onChange={e => seek(fromSlider(Number(e.target.value), window))} />
@@ -265,7 +296,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
         onClick={() => { if (!expanded) setJumpText(current.current.toString()); setExpanded(!expanded) }}>
         <Glyph name="adjust" /><span>Настройки</span></button>
     </div>
-    <EventPicker groups={eventGroups} window={window} time={time} direction={direction} seek={seek} />
+    <EventPicker groups={eventGroups} window={window} time={time} direction={direction} duration={duration} select={seekEvent} choice={eventChoice} />
     {expanded && <div className="mt-details" id={detailsId}>
       <div className="mt-inputs">
         <form onSubmit={e => applyInput(e, () => seek(getMinute(jumpText)), 'Введите время от 0 до ' + exact(duration) + ' мин. Можно использовать дробь.')}>
@@ -291,9 +322,9 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
           <p className="mt-repeat-info">{repeat ? <>Повтор от {exact(range.start)} до {exact(range.end)} мин · Длительность {exact(range.end.sub(range.start))} мин</> : 'Повтор выключен'}</p>
         </fieldset>
       </form>
-      {eventTimes.length > 0 && <div className="mt-events"><span>События</span>
-        <button type="button" disabled={!prior} onClick={() => prior && seek(prior)}>Предыдущее</button>
-        <button type="button" disabled={!next} onClick={() => next && seek(next)}>Следующее</button>
+      {eventGroups.length > 0 && <div className="mt-events"><span>События</span>
+        <button type="button" disabled={!prior} onClick={() => prior && seekEvent(prior)}>Предыдущее</button>
+        <button type="button" disabled={!next} onClick={() => next && seekEvent(next)}>Следующее</button>
       </div>}
       {error && <p className="mt-error" role="alert">{error}</p>}
     </div>}
