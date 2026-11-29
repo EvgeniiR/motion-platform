@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { withAppLocale } from '../i18n/locale'
+import { routeTrialGroups } from '../domain/routeTrials'
+import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing/snapshot'
+import { openVariantDocument } from '../library/storage'
 import { catalog } from './catalog'
-import { displayBuiltinTitle, displayDocument, displayLesson, displayTrialName, restoreLessonWording } from './builtinLocale'
+import { displayBuiltinTitle, displayDocument, displayLesson, displayTrialName, documentForIndependentCopy, restoreLessonWording } from './builtinLocale'
 import { mathTopicsFor } from './catalogTopics'
 import { bankProblems, builtinDocument, difficultyLabel, taskbookMetadataFor } from './taskbookMetadata'
 
@@ -78,6 +81,49 @@ describe('viewer wording for built-in documents', () => {
     expect(result.scene.actors.map(a => a.name)).toEqual(['Train', raw.scene.actors[0].name])
     expect(result.scene.landmarks[0]).toEqual({...raw.scene.landmarks[0], at:'3'})
     expect(result.parameters[0]).toEqual({...raw.parameters[0], value:'9'})
+  }))
+
+  it('retains the displayed trial captions and groups in detached variants and published copies', () => english(() => {
+    const grouped = catalog.filter(lesson => lesson.scene.actors.some(actor => actor.trialId !== undefined))
+    expect(grouped.map(row => row.id)).toContain('fipi-mr2026-profile-10.3')
+    for (const lesson of grouped) {
+      const doc = builtinDocument(lesson)
+      const raw = lesson.scene.actors.map(a => a.trialId)
+      const shown = lesson.scene.actors.map(a => displayTrialName(lesson, a))
+      expect(shown.filter(label => label && cyrillic.test(label))).toEqual([])
+      const copy = documentForIndependentCopy(doc)
+      const publicIllustrations = Object.fromEntries(lesson.parameters.filter(p => !p.given).map(p => [p.id, p.value]))
+      const snapshot = createTaskSnapshot(copy, {publicIllustrations})
+      const published = openTaskCopy(decodeTaskSnapshot(JSON.parse(JSON.stringify(snapshot))))
+      const variant = openVariantDocument(copy, copy.lesson)
+      for (const detached of [published, variant]) {
+        expect(detached.lesson.id).not.toBe(lesson.id)
+        expect(detached.lesson.scene.actors.map(a => a.trialId)).toEqual(shown)
+        expect(routeTrialGroups(detached.lesson.scene).map(group => group.map(a => a.id))).toEqual(
+          routeTrialGroups(lesson.scene).map(group => group.map(a => a.id)))
+        expect(withAppLocale('ru', () => displayDocument(detached))).toBe(detached)
+      }
+      expect(lesson.scene.actors.map(a => a.trialId)).toEqual(raw)
+      expect(withAppLocale('ru', () => documentForIndependentCopy(doc))).toBe(doc)
+    }
+  }))
+
+  it('preserves teacher trial names and distinguishes a catalog group with the same English caption', () => english(() => {
+    const doc = structuredClone(builtinDocument(byId('fipi-mr2026-profile-10.3')))
+    const [dayOne, dayTwo] = doc.lesson.scene.actors
+    const added = {...dayOne, id:'teacher', trialId:'Day one'}
+    doc.lesson.scene.actors.push(added, {...added, id:'teacher-two', trialId:'Day one (2)'})
+    dayTwo.trialId = 'План'
+    const detached = documentForIndependentCopy(doc)
+    expect(detached.lesson.scene.actors.map(a => a.trialId)).toEqual(['Day one (3)', 'План', 'Day one', 'Day one (2)'])
+    expect(doc.lesson.scene.actors.map(a => displayTrialName(doc.lesson, a))).toEqual(
+      detached.lesson.scene.actors.map(a => a.trialId))
+    added.trialId = dayOne.trialId
+    expect(documentForIndependentCopy(doc).lesson.scene.actors.map(a => a.trialId)).toEqual([
+      'Первый день', 'План', 'Первый день', 'Day one (2)',
+    ])
+    doc.lesson.id = 'private'
+    expect(documentForIndependentCopy(doc)).toBe(doc)
   }))
 
   it('can translate labels without consulting the private trial value', () => english(() => {

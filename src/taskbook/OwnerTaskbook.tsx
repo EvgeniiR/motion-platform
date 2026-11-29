@@ -2,7 +2,7 @@ import { tr } from '../i18n/messages';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CloudError, isAccountChange, type Account } from '../cloud/client';
 import type { LessonDocument } from '../library/storage';
-import { displayDocument } from '../content/builtinLocale';
+import { documentForIndependentCopy } from '../content/builtinLocale';
 import PublishPreview from '../sharing/PublishPreview';
 import type { TaskSnapshot } from '../sharing/snapshot';
 import LinkField from './LinkField';
@@ -101,7 +101,7 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
     reviewTrigger.current = trigger;
     setLinkToken(undefined);
     setStatus('');
-    const copy = structuredClone(displayDocument(document));
+    const copy = structuredClone(documentForIndependentCopy(document));
     setTitle(copy.lesson.title);
     setByline('');
     setReview({ mode, document: copy });
