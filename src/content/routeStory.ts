@@ -160,8 +160,8 @@ function sightings(ctx: StoryContext, actor: Actor): StatementStory | undefined 
   if (usesCurrentStatementWording()) {
     if (actor.glyph !== 'boat') return
     const name = ctx.bind({kind:'actor',actorId:actor.id},undefined,'indefinite')
-    const facts = [say('По озеру вдоль прямой линии с постоянной скоростью плывёт {{0}}. На карте вдоль этой линии нанесена шкала расстояний.',
-      'On a lake, {{0}} travels in a straight line at a constant speed. A map of the route shows distance marks.',name),
+    const facts = [say('По озеру вдоль прямой линии с постоянной скоростью плывёт {{0}}. На карте вдоль этой линии проведена координатная ось с делениями в километрах. Ноль оси выбран произвольно.',
+      'On a lake, {{0}} travels in a straight line at a constant speed. The map shows a coordinate axis along this line, marked in kilometres. The zero point can be anywhere on the line.',name),
       ...[...observations].sort((a,b) => q(a.minutes).cmp(q(b.minutes))).map(o => say('Через {{0}} после выхода судно было у отметки {{1}}.',
         'The boat was at the {{1}} mark {{0}} after setting off.',ctx.amount(o.minutes,ctx.units.time),ctx.amount(o.value,ctx.units.quantity)))]
     return {facts:[join(facts,' ')],includesObservations:true,question:say('У какой отметки будет судно через {{0}} после выхода?',
@@ -319,7 +319,15 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
     'On arrival, {{3}} turns back {{0}} and travels at {{1}}{{2}} on the return trip.', atAway,secondRate,frame,ctx.bind({kind:'actor',actorId:subject.id},undefined,'subject')))
   else facts.push(say('Судно разворачивается {{0}} и идёт обратно со скоростью {{2}}{{1}}.',
     'The boat turns back {{0}}. Its speed{{1}} on the return leg is {{2}}.', atAway,frame,secondRate))
-  if (finish && usesCurrentStatementWording()) facts.push(say('Рейс заканчивается {{0}}.', 'The trip ends {{0}}.',location(home,'atPlace')))
+  const fixedTime = question.kind === 'position' || question.kind === 'distance'
+  if (fixedTime && usesCurrentStatementWording()) {
+    const traveller = ctx.bind({kind:'actor',actorId:subject.id},undefined,'subject')
+    facts.push(finish
+      ? say('По возвращении {{0}} {{1}} останавливается.', 'On returning to {{2}}, {{1}} stops.',
+        location(home,'towardsPlace'),traveller,ctx.bind({kind:'landmark',markId:home.id,field:'name'},undefined,'ofPlace'))
+      : say('На обратном пути {{0}} проходит исходную отметку без остановки.',
+        'On the return leg, {{0}} passes the starting mark without stopping.',traveller))
+  } else if (finish && usesCurrentStatementWording()) facts.push(say('Рейс заканчивается {{0}}.', 'The trip ends {{0}}.',location(home,'atPlace')))
   else if (finish) facts.push(tr('По возвращении в исходный пункт судно останавливается.', 'The boat stops on returning to its starting point.'))
   if (originIsFixedZero && question.kind === 'position') facts.push(say('Положение отсчитывайте от {{0}} в сторону {{1}}.',
     'Measure position from {{0}} towards {{1}}.', a,b))

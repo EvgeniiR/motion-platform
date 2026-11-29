@@ -1,3 +1,4 @@
+import { actorProseName } from '../content/actorProseName'
 import { minutesPerPeriod, riverCurrent } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
@@ -11,8 +12,8 @@ export function simpleWaterTrip(problem:Problem,result:Extract<Solution,{status:
   const {scene,question} = problem
   if (scene.actors.length!==1 || (question.kind!=='arrival' && question.kind!=='position' && question.kind!=='distance')) return
   const [actor] = scene.actors
-  const [out,turn,resume] = actor.stages
-  if (actor.id!==question.actorId || !turn || actor.stages.length>3 || actor.stages.some(s=>s.graph) ||
+  const [out,turn,third,fourth] = actor.stages
+  if (actor.id!==question.actorId || !turn || actor.stages.length>4 || actor.stages.some(s=>s.graph) ||
       out.start.kind!=='time' || turn.start.kind!=='reaches' || turn.start.actorId!==actor.id || out.docked) return
   const read = reader(problem), units = sceneUnits(scene)
   if (read(out.start.minutes,'min').exact().cmp(0)!==0) return
@@ -23,15 +24,23 @@ export function simpleWaterTrip(problem:Problem,result:Extract<Solution,{status:
   const direction = destination.cmp(origin), distance = destination.sub(origin).abs()
   const period = minutesPerPeriod(scene.period), unit = unitName(units.quantity), rateUnit = unitName(units.rate)
   const current = scene.environment==='river' ? read(riverCurrent(scene,actor),units.rate).exact() : q(0)
-  const outbound = read(out.rate,units.rate).exact(), back = resume ?? turn
-  if (back.docked) return
+  const pause = turn.docked || read(turn.rate,units.rate).exact().add(current).cmp(0) === 0
+  const resume = pause ? third : undefined
+  const finish = pause ? fourth : third
+  const outbound = read(out.rate,units.rate).exact(), back = pause ? resume : turn
+  if (!back || back.docked || (!pause && fourth)) return
+  const finishStart = finish?.start
+  const home = finishStart?.kind === 'reaches' && finishStart.actorId === actor.id
+    ? scene.landmarks.find(m => m.id === finishStart.markId) : undefined
+  if (finish && (!home || read(home.at,units.quantity).exact().cmp(origin)!==0 ||
+      (!finish.docked && read(finish.rate,units.rate).exact().add(current).cmp(0)!==0))) return
   const returning = read(back.rate,units.rate).exact()
   const speed = outbound.add(current).mul(direction), returnSpeed = returning.add(current).mul(-direction)
   if (outbound.mul(direction).cmp(0)<=0 || returning.mul(-direction).cmp(0)<=0 || speed.cmp(0)<=0 || returnSpeed.cmp(0)<=0) return
   const turnAt = distance.div(speed).mul(period)
   let departAt = turnAt
   if (resume) {
-    if (turn.docked ? read(turn.rate,units.rate).exact().cmp(0)!==0 : read(turn.rate,units.rate).exact().add(current).cmp(0)!==0) return
+    if (turn.docked && read(turn.rate,units.rate).exact().cmp(0)!==0) return
     if (resume.start.kind==='time') departAt = read(resume.start.minutes,'min').exact()
     else if (resume.start.kind==='afterPrevious') departAt = turnAt.add(read(resume.start.minutes,'min').exact())
     else return
@@ -65,19 +74,36 @@ export function simpleWaterTrip(problem:Problem,result:Extract<Solution,{status:
     steps.push({title:stop,moment:{minutes:departAt.toString(),caption:stop},body})
   }
   const framing = shore(returning,-direction,returnSpeed)
+  const returnMinutes = distance.div(returnSpeed).mul(period)
+  const returnAt = departAt.add(returnMinutes)
   if (question.kind==='arrival') {
     if ((question.ordinal ?? 1)!==1 || read(question.afterMinutes,'min').exact().cmp(0)!==0) return
     const home = scene.landmarks.find(m=>m.id===question.markId)
     if (!home || read(home.at,units.quantity).exact().cmp(origin)!==0) return
-    const elapsed = distance.div(returnSpeed).mul(period), total = departAt.add(elapsed)
-    if (total.cmp(result.answerKey)!==0) return
+    if (returnAt.cmp(result.answerKey)!==0) return
     steps.push({title:tr('Первое возвращение','First return'),moment:result.moment,body:framing+tr('Обратно до отметки «{{0}}» судно проходит те же {{5}} {{6}}. На это уйдёт {{1}} = {{2}} мин. Всего пройдёт {{3}} + {{2}} = {{4}} мин.',
-      'The return to {{0}} covers the same {{5}} {{6}}. This takes {{1}} = {{2}} min. The first return is at {{3}} + {{2}} = {{4}} min.',home.label,minutes(distance,returnSpeed),format(elapsed),format(departAt),format(total),format(distance),unit)})
+      'The return to {{0}} covers the same {{5}} {{6}}. This takes {{1}} = {{2}} min. The first return is at {{3}} + {{2}} = {{4}} min.',home.label,minutes(distance,returnSpeed),format(returnMinutes),format(departAt),format(returnAt),format(distance),unit)})
   } else {
     const at = read(question.minutes,'min').exact(), elapsed = at.sub(departAt)
     if (elapsed.cmp(0)<=0) return
-    const length = returnSpeed.mul(elapsed).div(period)
     const path = question.kind==='distance'
+    if (home && at.cmp(returnAt)>=0) {
+      const answer = path ? distance.mul(2) : origin
+      if (answer.cmp(result.answerKey)!==0) return
+      const title = tr('Возвращение к месту старта','Return to the starting point')
+      steps.push({title, moment:{minutes:returnAt.toString(),caption:title,markId:home.id}, body:framing+tr(
+        'Обратный путь тоже составляет {{0}} {{1}}. Он занимает {{2}} = {{3}} мин. {{6}} возвращается через {{4}} + {{3}} = {{5}} мин от начала и останавливается.',
+        'The return leg also covers {{0}} {{1}}. It takes {{2}} = {{3}} min. {{6}} returns and stops at {{4}} + {{3}} = {{5}} min.',
+        format(distance),unit,minutes(distance,returnSpeed),format(returnMinutes),format(departAt),format(returnAt),actorProseName(actor,'start'))})
+      const reading = path ? tr('Путь к заданному моменту','Distance by the stated time') : tr('Положение к заданному моменту','Position at the stated time')
+      steps.push({title:reading, moment:result.moment, body:path
+        ? tr('К моменту {{0}} мин путь больше не увеличивается. Общий путь равен {{1}} + {{1}} = {{2}}.',
+          'By {{0}} min the distance has stopped increasing. The total distance is {{1}} + {{1}} = {{2}}.',format(at),format(distance),result.answer)
+        : tr('В момент {{0}} мин координата совпадает с исходной и равна {{1}}.',
+          'At {{0}} min the coordinate is back at its starting value of {{1}}.',format(at),result.answer)})
+      return steps
+    }
+    const length = returnSpeed.mul(elapsed).div(period)
     const answer = path ? distance.add(length) : destination.sub(length.mul(direction))
     if (answer.cmp(result.answerKey)!==0) return
     const title = path ? tr('Путь за оба участка','Distance over both legs') : tr('Положение на обратном пути','Position on the return leg')

@@ -231,7 +231,12 @@ label as an unknown rate. Formulas, short symbols and explicitly inserted refere
 authored labels.
 On a route, an automatic statement compares successive stated directions to describe a turn or
 a change of speed in the same direction. It identifies the direction of later motion even when
-an earlier rate is unknown or the participant was at rest.
+an earlier rate is unknown or the participant was at rest. For fixed-time questions about a
+water journey with a recognized outward and return leg, the condition explains whether the
+traveller stops on reaching the starting point or continues past it. A terminal stop is an
+ordinary landmark-triggered stage. The simulator and solver both apply it at the exact return
+time, and a distance reading after that stop includes only the two moving legs. Map sightings
+use a coordinate axis with an arbitrary zero so a marked coordinate can be negative.
 
 `src/solver/solve.ts` derives answers from the known premises and question. Its event arithmetic
 uses exact numbers. `src/observations/equations.ts` and `src/solver/relations.ts` share affine
@@ -523,7 +528,9 @@ must visibly affect the rendered condition on its own, and all linked references
 Catalog variants, including teacher-entered rows, preserve the solution branch that supports the
 conditions described in the edited text. Other linked conditions qualify through exact agreement with the full generated condition in a
 supported edition and language. The engine verifies that agreement before and after substitution.
-The teacher can explicitly prepare cards from the scene when authored wording cannot be checked.
+For fixed-time water journeys with a proved terminal stop at the starting point, every variant
+must still reach that stop. A teacher-entered variant can place the reading on either side of
+the return. The teacher can explicitly prepare cards from the scene when authored wording cannot be checked.
 This uses the generated condition for the checked cards and lessons opened from them while the
 source lesson retains its authored wording. The search runs in a browser worker with progress,
 cancellation and a bounded candidate budget. It may return fewer cards than requested.

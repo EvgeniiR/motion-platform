@@ -43,6 +43,27 @@ describe('classroom journey narratives', () => {
     expect(generateStatement(lesson)).toContain('8 км')
   })
 
+  it('states the map coordinates in kilometres and allows a separate origin from the departure point', () => {
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      const condition = generateStatement(example('lake-crossing'))
+      expect(condition).toContain(locale === 'ru' ? 'координатная ось с делениями в километрах' : 'coordinate axis along this line, marked in kilometres')
+      expect(condition).toContain(locale === 'ru' ? 'Ноль оси выбран произвольно.' : 'The zero point can be anywhere on the line.')
+    })
+  })
+
+  it('states the modeled last stage of a water journey without changing saved authored prose', () => {
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      const lesson = example('lake-paddling-distance')
+      const authored = 'Условие учителя.'
+      const terminal = locale === 'ru' ? 'По возвращении к лодочной станции байдарка останавливается.' : 'On returning to the boathouse, the kayak stops.'
+      const continues = locale === 'ru' ? 'проходит исходную отметку без остановки.' : 'passes the starting mark without stopping.'
+      expect(generateStatement(lesson)).toContain(terminal)
+      lesson.scene.actors[0].stages.pop()
+      expect(generateStatement(lesson)).toContain(continues)
+      expect(resolveStatement({lesson, statementOverride:authored}).text).toBe(authored)
+    })
+  })
+
   it('keeps a course with unknown signed speed and rejects an unsupported change of direction', () => {
     const lesson = example('track-lap')
     Object.defineProperty(lesson.parameters.find(p => p.id === 'pace')!, 'value', {get() {throw Error('Read hidden example speed')}})
