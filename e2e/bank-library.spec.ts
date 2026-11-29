@@ -50,13 +50,14 @@ test('a narrow bank result can preview a related authored lesson and return to t
   const bank = library.getByRole('region', { name: 'Задания из банков', exact: true });
   const search = bank.getByRole('searchbox');
   await search.fill(sample.title);
-  await expect(bank.getByText('В сцене свои числовые данные.')).toBeVisible();
+  await expect(bank.getByText(/свои числовые данные/)).toHaveCount(0);
   const related = bank.getByRole('button', { name: 'Похожая задача' });
   await related.click();
   const preview = bank.getByRole('region', { name: 'Предпросмотр урока' });
   await expect(preview.getByRole('heading', { name: relatedLesson.title })).toBeFocused();
   await expect(preview.getByRole('button', { name: 'Открыть урок', exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(preview).toContainText('Авторская задача для подготовки к ЕГЭ');
+  await expect(preview).toContainText('В похожей задаче свои числовые данные.');
+  await expect(preview.getByRole('link', { name: 'Условие из банка' })).toHaveAttribute('href', sample.url);
   await preview.getByRole('button', { name: 'К списку' }).click();
   await expect(search).toHaveValue(sample.title);
   await expect(related).toBeFocused();
@@ -73,7 +74,7 @@ test('a verified source scene retains its original numbers and still links to it
   const bank = library.getByRole('region', { name: 'Задания из банков', exact: true });
   await bank.getByRole('searchbox').fill(sample.title);
   await expect(bank.getByRole('link', { name: /На сайт источника/ })).toHaveAttribute('href', sample.url);
-  await expect(bank.getByText('В сцене исходные числовые данные.')).toBeVisible();
+  await expect(bank.getByText(/исходные числовые данные/)).toHaveCount(0);
   await expect(bank.getByRole('button', { name: 'Похожая задача' })).toHaveCount(0);
   await bank.getByRole('button', { name: 'Разобрать в песочнице' }).click();
   const preview = bank.getByRole('region', { name: 'Предпросмотр урока' });

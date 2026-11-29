@@ -43,7 +43,7 @@ interface LibraryProps {
 }
 
 type LibraryPreview =
-  | { id: string; doc: LessonDocument; installed?: string }
+  | { id: string; doc: LessonDocument; installed?: string; comparedSourceId?: string }
   | { fromFile: true; doc: LessonDocument };
 
 interface LibraryListing {
@@ -199,15 +199,15 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     setDifficulty('');
   }
 
-  function inspectReadyLesson(lesson: Lesson) {
+  function inspectReadyLesson(lesson: Lesson, comparedSourceId?: string) {
     setPreviewError(undefined);
-    setPreview({ id: lesson.id, doc: builtinDocument(lesson) });
+    setPreview({ id: lesson.id, doc: builtinDocument(lesson), comparedSourceId });
   }
 
-  function inspectBankLesson(lesson: Lesson, card: HTMLButtonElement) {
+  function inspectBankLesson(lesson: Lesson, card: HTMLButtonElement, comparedSourceId?: string) {
     lastCard.current = card;
     setOpenError(undefined);
-    inspectReadyLesson(lesson);
+    inspectReadyLesson(lesson, comparedSourceId);
   }
 
   function changeSection(next: Section) {
@@ -309,6 +309,8 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
 
   const builtIn = collection === 'built-in';
   const previewMetadata = builtIn && indexedPreview ? taskbookMetadataFor(indexedPreview.id) : undefined;
+  const comparedSource = indexedPreview?.comparedSourceId
+    ? bankProblems.find(problem => problem.id === indexedPreview.comparedSourceId) : undefined;
   const previewSource = previewMetadata?.origin === 'source-model' ? 'Модель с данными источника'
     : previewMetadata ? 'Практика к ЕГЭ' : builtIn ? 'Готовая задача' : undefined;
   const selectedFilters = Boolean(query || topic || environment || difficulty);
@@ -352,6 +354,10 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       <div className="lesson-library__preview-reading" role="group" ref={detailPane} tabIndex={0} aria-label="Условие и материалы урока">
         {indexedPreview?.installed && <p className="lesson-file-status" role="status">{indexedPreview.installed}</p>}
         <StatementPreview subject={preview.doc} className="lesson-library__statement" showAuthoredNotice={!previewMetadata} />
+        {comparedSource && <p className="lesson-library__attribution">
+          В похожей задаче свои числовые данные.{' '}
+          <a href={comparedSource.url} target="_blank" rel="noreferrer">Условие из банка</a>
+        </p>}
         {previewMetadata && <p className="lesson-library__attribution">
           {previewMetadata.attribution} <span aria-hidden="true">·</span>{' '}
           <a href={previewMetadata.source.url} target="_blank" rel="noreferrer">{previewMetadata.source.label}</a>

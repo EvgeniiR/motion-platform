@@ -355,18 +355,9 @@
 }
 
 .lesson-library__bank-related {
-  display: grid;
-  justify-items: start;
-  gap: 5px;
   margin: 0 12px;
   padding: 8px 0 10px;
   border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: .875rem;
-}
-
-.lesson-library__bank-related p {
-  margin: 0;
 }
 
 .lesson-library__preview {

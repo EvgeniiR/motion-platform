@@ -12,7 +12,7 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
   catalog: readonly Lesson[];
   hidden: boolean;
   preview?: ReactNode;
-  onPreview: (lesson: Lesson, card: HTMLButtonElement) => void;
+  onPreview: (lesson: Lesson, card: HTMLButtonElement, comparedSourceId?: string) => void;
   onFilter: () => void;
 }) {
   const [query, setQuery] = useState('');
@@ -105,10 +105,10 @@ export default function BankCatalog({ problems, catalog, hidden, preview, onPrev
               <span className="lesson-library__bank-action">На сайт источника <span aria-hidden="true">↗</span></span>
             </a>
             {represented && <div className="lesson-library__bank-related">
-              <button type="button" className="wb-secondary" onClick={event => onPreview(represented, event.currentTarget)}>
+              <button type="button" className="wb-secondary"
+                onClick={event => onPreview(represented, event.currentTarget, exact ? undefined : problem.id)}>
                 {exact ? 'Разобрать в песочнице' : 'Похожая задача'}
               </button>
-              <p>{exact ? 'В сцене исходные числовые данные.' : 'В сцене свои числовые данные.'}</p>
             </div>}
           </li>;
         })}
