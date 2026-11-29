@@ -34,7 +34,8 @@ type StorageIssue =
   | 'invalid-document'
   | 'unreadable-draft'
   | 'unreadable-lesson'
-  | 'draft-changed';
+  | 'draft-changed'
+  | 'account-workspace-ended';
 
 export class LessonStorageError extends Error {
   readonly issue: StorageIssue;
@@ -56,9 +57,89 @@ export const DRAFT_STORAGE_KEY = 'mathplatform.motion.draft';
 export const CONFLICTING_DRAFT_KEY = 'mathplatform.motion.conflicting-draft';
 export const SAVED_LESSON_PREFIX = 'mathplatform.motion.lesson.';
 export const DRAFT_BACKUP_PREFIX = 'mathplatform.motion.draft-backup.';
+const accountPrefix = 'mathplatform.motion.account-device.';
+export const ACCOUNT_EXIT_KEY = 'mathplatform.motion.account-exit';
+
+/** Device-only provenance. This is never part of a lesson file or account payload. */
+export interface AccountDeviceWorkspace {
+  uid: string;
+  generation: string;
+}
+
+function accountRoot(uid: string) { return accountPrefix + encodeURIComponent(uid).replaceAll('.', '%2E') + '.'; }
+function generationKey(uid: string) { return accountRoot(uid) + 'generation'; }
+function scopePrefix(scope?: AccountDeviceWorkspace) {
+  return scope ? accountRoot(scope.uid) + scope.generation + '.' : '';
+}
+const initialGeneration = '00000000-0000-0000-0000-000000000000';
+function generation(store: Storage, uid: string) { return store.getItem(generationKey(uid)) ?? initialGeneration; }
+function assertScope(store: Storage, scope?: AccountDeviceWorkspace) {
+  if (scope && generation(store, scope.uid) !== scope.generation) throw new LessonStorageError('account-workspace-ended');
+}
+
+function writeScoped(store: Storage, key: string, text: string, scope?: AccountDeviceWorkspace) {
+  assertScope(store, scope);
+  store.setItem(key, text);
+  if (scope && generation(store, scope.uid) !== scope.generation) {
+    store.removeItem(key);
+    throw new LessonStorageError('account-workspace-ended');
+  }
+}
+
+export function accountDeviceWorkspace(uid: string): AccountDeviceWorkspace {
+  return accessStorage(store => ({ uid, generation: generation(store, uid) }));
+}
+
+export function accountWorkspaceInvalidated(key: string | null, scope: AccountDeviceWorkspace) {
+  return (key === null || key === generationKey(scope.uid))
+    && accessStorage(store => generation(store, scope.uid) !== scope.generation);
+}
+
+export function accountDeviceHasDraft(scope: AccountDeviceWorkspace) {
+  return accessStorage(store => {
+    assertScope(store, scope);
+    return store.getItem(scopePrefix(scope) + DRAFT_STORAGE_KEY) !== null;
+  });
+}
+
+export function clearAccountDeviceCopies(scope: AccountDeviceWorkspace): void {
+  accessStorage(store => {
+    if (generation(store, scope.uid) !== scope.generation) return;
+    // Advance the generation before removal, so an old tab cannot restore its draft or archives.
+    const base = accountRoot(scope.uid);
+    const next = crypto.randomUUID();
+    try {
+      store.setItem(generationKey(scope.uid), next);
+    } catch (failure) {
+      if (!(failure instanceof Error && failure.name === 'QuotaExceededError')) throw failure;
+      const owned = [...storageRecords(store, base)].find(({ id }) => id !== 'generation');
+      if (!owned) throw failure;
+      // Free space from the confirmed copies only, then invalidate outstanding writes.
+      store.removeItem(base + owned.id);
+      store.setItem(generationKey(scope.uid), next);
+    }
+    for (const { id } of [...storageRecords(store, base)]) {
+      if (id !== 'generation' && !id.startsWith(generation(store, scope.uid) + '.')) store.removeItem(base + id);
+    }
+  });
+}
+
+export function announceAccountExit(uid: string, clearedGuest: boolean) {
+  accessStorage(store => store.setItem(ACCOUNT_EXIT_KEY, JSON.stringify({ uid, clearedGuest, nonce: crypto.randomUUID() })));
+}
+
+export function clearGuestDraft(expected: LessonDocument): void {
+  accessStorage(store => {
+    const current = store.getItem(DRAFT_STORAGE_KEY);
+    const durable = parseDraft(current);
+    if (durable && !sameLessonDocument(durable, expected)) throw new LessonStorageError('draft-changed');
+    store.removeItem(DRAFT_STORAGE_KEY);
+    observedDraft.set(DRAFT_STORAGE_KEY, { store, text: null });
+  });
+}
 
 // Remember our tab's last draft read or write so stale tabs can detect intervening changes.
-let observedDraft: { store: Storage; text: string | null; error?: UnreadableDraftError } | undefined;
+const observedDraft = new Map<string, { store: Storage; text: string | null; error?: UnreadableDraftError }>();
 
 function accessStorage<T>(
   action: (store: Storage) => T, scope: 'localStorage' | 'sessionStorage' = 'localStorage',
@@ -208,15 +289,17 @@ function parseSavedLesson(text: string): { updated: string; doc: LessonDocument 
   }
 }
 
-export function readDraft(): LessonDocument | undefined {
+export function readDraft(scope?: AccountDeviceWorkspace): LessonDocument | undefined {
+  const key = scopePrefix(scope) + DRAFT_STORAGE_KEY;
   return accessStorage((store) => {
-    const text = store.getItem(DRAFT_STORAGE_KEY);
+    assertScope(store, scope);
+    const text = store.getItem(key);
     try {
       const doc = parseDraft(text);
-      observedDraft = { store, text };
+      observedDraft.set(key, { store, text });
       return doc;
     } catch (error) {
-      if (error instanceof UnreadableDraftError) observedDraft = { store, text, error };
+      if (error instanceof UnreadableDraftError) observedDraft.set(key, { store, text, error });
       throw error;
     }
   });
@@ -235,8 +318,9 @@ export function clearConflictingDraft(): void {
   accessStorage(store => store.removeItem(CONFLICTING_DRAFT_KEY), 'sessionStorage');
 }
 
-function checkDraftConflict(store: Storage, current: string | null, retry?: string): void {
-  const observed = observedDraft?.store === store ? observedDraft : undefined;
+function checkDraftConflict(store: Storage, key: string, current: string | null, retry?: string): void {
+  const last = observedDraft.get(key);
+  const observed = last?.store === store ? last : undefined;
   if (observed?.text === current) {
     if (observed.error) throw observed.error;
     return;
@@ -245,13 +329,15 @@ function checkDraftConflict(store: Storage, current: string | null, retry?: stri
   parseDraft(current);
 }
 
-export function writeDraft(doc: LessonDocument): void {
+export function writeDraft(doc: LessonDocument, scope?: AccountDeviceWorkspace): void {
   const text = encodeDocument(doc);
+  const key = scopePrefix(scope) + DRAFT_STORAGE_KEY;
   accessStorage((store) => {
-    const current = store.getItem(DRAFT_STORAGE_KEY);
-    checkDraftConflict(store, current, text);
-    if (current !== text) store.setItem(DRAFT_STORAGE_KEY, text);
-    observedDraft = { store, text };
+    assertScope(store, scope);
+    const current = store.getItem(key);
+    checkDraftConflict(store, key, current, text);
+    if (current !== text) writeScoped(store, key, text, scope);
+    observedDraft.set(key, { store, text });
   });
 }
 
@@ -264,39 +350,45 @@ function* storageRecords(store: Storage, prefix: string) {
   }
 }
 
-export function listDraftBackups() {
-  return accessStorage(store => [...storageRecords(store, DRAFT_BACKUP_PREFIX)]
-    .map(({ id, text }) => ({ id, raw: text, savedAt: Number(id.split('.')[0]) }))
-    .sort((left, right) => right.savedAt - left.savedAt || left.id.localeCompare(right.id)));
+export function listDraftBackups(scope?: AccountDeviceWorkspace) {
+  return accessStorage(store => {
+    assertScope(store, scope);
+    return [...storageRecords(store, scopePrefix(scope) + DRAFT_BACKUP_PREFIX)]
+      .map(({ id, text }) => ({ id, raw: text, savedAt: Number(id.split('.')[0]) }))
+      .sort((left, right) => right.savedAt - left.savedAt || left.id.localeCompare(right.id));
+  });
 }
 
 /** Keep an exact copy before changing the active draft. A retry reuses the same backup. */
 export async function recoverUnreadableDraft(
-  draft: UnreadableDraftError, currentLesson: () => LessonDocument,
+  draft: UnreadableDraftError, currentLesson: () => LessonDocument, scope?: AccountDeviceWorkspace,
 ): Promise<void> {
+  const key = scopePrefix(scope) + DRAFT_STORAGE_KEY;
+  const backupPrefix = scopePrefix(scope) + DRAFT_BACKUP_PREFIX;
   const recover = async () => accessStorage((store) => {
-    const current = store.getItem(DRAFT_STORAGE_KEY);
+    assertScope(store, scope);
+    const current = store.getItem(key);
     if (current !== draft.raw) throw new LessonStorageError('draft-changed');
 
     const next = currentLesson();
     const text = encodeDocument(next);
     compileScene(next.lesson);
-    const backedUp = [...storageRecords(store, DRAFT_BACKUP_PREFIX)].some(entry => entry.text === current);
+    const backedUp = [...storageRecords(store, backupPrefix)].some(entry => entry.text === current);
     if (!backedUp) {
-      const key = unusedStorageKey(store, DRAFT_BACKUP_PREFIX + Date.now() + '.');
-      store.setItem(key, current);
+      const backup = unusedStorageKey(store, backupPrefix + Date.now() + '.');
+      writeScoped(store, backup, current, scope);
     }
 
-    if (store.getItem(DRAFT_STORAGE_KEY) !== current) throw new LessonStorageError('draft-changed');
-    store.setItem(DRAFT_STORAGE_KEY, text);
-    observedDraft = { store, text };
+    if (store.getItem(key) !== current) throw new LessonStorageError('draft-changed');
+    writeScoped(store, key, text, scope);
+    observedDraft.set(key, { store, text });
   });
   const locks = globalThis.navigator?.locks;
   return locks ? locks.request('mathplatform.motion.draft-recovery', recover) : recover();
 }
 
-function findSavedVersion(store: Storage, canonical: string): string | undefined {
-  for (const { id, text } of storageRecords(store, SAVED_LESSON_PREFIX)) {
+function findSavedVersion(store: Storage, canonical: string, prefix = SAVED_LESSON_PREFIX): string | undefined {
+  for (const { id, text } of storageRecords(store, prefix)) {
     try {
       if (canonicalDocument(JSON.stringify(parseSavedLesson(text).doc)) === canonical) return id;
     } catch {
@@ -306,28 +398,31 @@ function findSavedVersion(store: Storage, canonical: string): string | undefined
 }
 
 /** Prepare a replacement only after the active authored lesson has a named copy. */
-export function replaceDraft(next: LessonDocument, previousToPreserve?: LessonDocument): boolean {
+export function replaceDraft(next: LessonDocument, previousToPreserve?: LessonDocument, scope?: AccountDeviceWorkspace): boolean {
+  const key = scopePrefix(scope) + DRAFT_STORAGE_KEY;
+  const prefix = scopePrefix(scope) + SAVED_LESSON_PREFIX;
   const text = encodeDocument(next);
   const previous = previousToPreserve && encodeDocument(previousToPreserve);
   const canonicalPrevious = previous && canonicalDocument(previous);
   const shouldPreserve = !!canonicalPrevious && canonicalPrevious !== canonicalDocument(text);
 
   return accessStorage((store) => {
-    const current = store.getItem(DRAFT_STORAGE_KEY);
-    checkDraftConflict(store, current);
-    const backupId = previous && canonicalPrevious && shouldPreserve && findSavedVersion(store, canonicalPrevious) === undefined
-      ? storeSavedLesson(store, previous)
+    assertScope(store, scope);
+    const current = store.getItem(key);
+    checkDraftConflict(store, key, current);
+    const backupId = previous && canonicalPrevious && shouldPreserve && findSavedVersion(store, canonicalPrevious, prefix) === undefined
+      ? storeSavedLesson(store, previous, scope)
       : undefined;
 
     try {
-      if (store.getItem(DRAFT_STORAGE_KEY) !== current) throw new LessonStorageError('draft-changed');
-      if (current !== text) store.setItem(DRAFT_STORAGE_KEY, text);
+      if (store.getItem(key) !== current) throw new LessonStorageError('draft-changed');
+      if (current !== text) writeScoped(store, key, text, scope);
     } catch (error) {
       if (backupId) {
         try {
-          const storedDraft = parseDraft(store.getItem(DRAFT_STORAGE_KEY));
+          const storedDraft = parseDraft(store.getItem(key));
           if (storedDraft && canonicalDocument(encodeDocument(storedDraft)) === canonicalPrevious) {
-            store.removeItem(SAVED_LESSON_PREFIX + backupId);
+            store.removeItem(prefix + backupId);
           }
           // Otherwise the backup may hold the only complete version of the teacher's work.
         } catch {
@@ -336,17 +431,18 @@ export function replaceDraft(next: LessonDocument, previousToPreserve?: LessonDo
       }
       throw error;
     }
-    observedDraft = { store, text };
+    observedDraft.set(key, { store, text });
     return shouldPreserve;
   });
 }
 
-export function listLessons(onUnreadable?: (count: number) => void): SavedLesson[] {
+export function listLessons(onUnreadable?: (count: number) => void, scope?: AccountDeviceWorkspace): SavedLesson[] {
   const { entries, unreadable } = accessStorage((store) => {
     const entries: SavedLesson[] = [];
     let unreadable = 0;
 
-    for (const { id, text } of storageRecords(store, SAVED_LESSON_PREFIX)) {
+    assertScope(store, scope);
+    for (const { id, text } of storageRecords(store, scopePrefix(scope) + SAVED_LESSON_PREFIX)) {
       try {
         const { doc, updated } = parseSavedLesson(text);
         entries.push({ id, title: doc.lesson.title, environment: doc.lesson.scene.environment, updated });
@@ -371,19 +467,22 @@ function unusedStorageKey(store: Storage, prefix: string): string {
   return key;
 }
 
-function storeSavedLesson(store: Storage, text: string): string {
-  const key = unusedStorageKey(store, SAVED_LESSON_PREFIX);
+function storeSavedLesson(store: Storage, text: string, scope?: AccountDeviceWorkspace): string {
+  const prefix = scopePrefix(scope) + SAVED_LESSON_PREFIX;
+  const key = unusedStorageKey(store, prefix);
   const updated = new Date().toISOString();
-  store.setItem(key, JSON.stringify({ updated, doc: JSON.parse(text) }));
-  return key.slice(SAVED_LESSON_PREFIX.length);
+  writeScoped(store, key, JSON.stringify({ updated, doc: JSON.parse(text) }), scope);
+  return key.slice(prefix.length);
 }
 
 // A saved lesson is a snapshot. An exact retry can reuse its ID, and revisions get a new ID.
-export function saveLesson(doc: LessonDocument, id?: string): string {
+export function saveLesson(doc: LessonDocument, id?: string, scope?: AccountDeviceWorkspace): string {
   const text = encodeDocument(doc);
+  const prefix = scopePrefix(scope) + SAVED_LESSON_PREFIX;
   return accessStorage((store) => {
+    assertScope(store, scope);
     if (id !== undefined) {
-      const existing = store.getItem(SAVED_LESSON_PREFIX + id);
+      const existing = store.getItem(prefix + id);
       if (existing !== null) {
         try {
           if (JSON.stringify(parseSavedLesson(existing).doc) === text) return id;
@@ -392,7 +491,7 @@ export function saveLesson(doc: LessonDocument, id?: string): string {
         }
       }
     }
-    return storeSavedLesson(store, text);
+    return storeSavedLesson(store, text, scope);
   });
 }
 
@@ -413,9 +512,10 @@ export async function saveLessonCopy(doc: LessonDocument): Promise<{ id: string;
 
 export const installLessonFile = saveLessonCopy;
 
-export function loadLesson(id: string): LessonDocument | undefined {
+export function loadLesson(id: string, scope?: AccountDeviceWorkspace): LessonDocument | undefined {
   return accessStorage((store) => {
-    const text = store.getItem(SAVED_LESSON_PREFIX + id);
+    assertScope(store, scope);
+    const text = store.getItem(scopePrefix(scope) + SAVED_LESSON_PREFIX + id);
     return text === null ? undefined : parseSavedLesson(text).doc;
   });
 }

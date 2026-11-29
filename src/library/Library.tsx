@@ -6,8 +6,9 @@ import { bankProblems, builtinDocument, taskbookMetadataFor } from '../content/t
 import { describeDomainError, DomainError } from '../domain/validation';
 import StatementPreview from './StatementPreview';
 import { environmentLabels } from '../app/labels';
-import { DRAFT_BACKUP_PREFIX, installLessonFile, listDraftBackups, listLessons, loadLesson,
-  SAVED_LESSON_PREFIX, type LessonDocument } from './storage';
+import { installLessonFile, listDraftBackups, listLessons, loadLesson,
+  type AccountDeviceWorkspace, type LessonDocument } from './storage';
+import type { Account } from '../cloud/client';
 import { DraftBackups } from './DraftRecovery';
 import LinkField from '../taskbook/LinkField';
 import CloudLibrary, { type CloudConnection } from '../cloud/CloudLibrary';
@@ -35,7 +36,10 @@ interface LibraryProps {
   entry?: LibraryEntry;
   cloud: CloudConnection;
   taskbook?: TaskbookClient;
-  onOpen: (doc: LessonDocument) => void;
+  onOpen: (doc: LessonDocument, workspace?: AccountDeviceWorkspace) => void;
+  deviceWorkspace?: AccountDeviceWorkspace;
+  onRequestSignOut: (user: Account) => void;
+  onResumeDeviceDraft?: () => void;
   accountEntry?: AccountDestination;
   providerOutcome?: ProviderReturn;
   onSaveCurrent: () => void;
@@ -43,11 +47,11 @@ interface LibraryProps {
 }
 
 type LibraryPreview =
-  | { id: string; doc: LessonDocument; installed?: string; comparedSourceId?: string }
+  | { id: string; doc: LessonDocument; installed?: string; comparedSourceId?: string; workspace?: AccountDeviceWorkspace }
   | { fromFile: true; doc: LessonDocument };
 
 interface LibraryListing {
-  lessons: ReturnType<typeof listLessons>;
+  lessons: (ReturnType<typeof listLessons>[number] & { workspace?: AccountDeviceWorkspace })[];
   draftBackups: ReturnType<typeof listDraftBackups>;
   unreadable: number;
   error?: string;
@@ -65,17 +69,23 @@ const noteLabels: Record<Intl.LDMLPluralRule, string> = {
   other: 'шагов решения',
 };
 
-function readListing(): LibraryListing {
+function readListing(workspace?: AccountDeviceWorkspace): LibraryListing {
   let unreadable = 0;
   try {
-    const lessons = listLessons((count) => { unreadable = count; });
-    return { lessons, draftBackups: listDraftBackups(), unreadable };
+    const lessons: LibraryListing['lessons'] = listLessons((count) => { unreadable = count; });
+    const draftBackups = listDraftBackups();
+    if (workspace) {
+      lessons.push(...listLessons(count => { unreadable += count; }, workspace).map(record => ({ ...record, workspace })));
+      draftBackups.push(...listDraftBackups(workspace));
+      lessons.sort((left, right) => right.updated.localeCompare(left.updated));
+    }
+    return { lessons, draftBackups, unreadable };
   } catch (error) {
     return { lessons: [], draftBackups: [], unreadable, error: storageErrorMessage(error) };
   }
 }
 
-export default function Library({ catalog, document, open, entry, cloud, taskbook, onOpen, accountEntry, providerOutcome, onSaveCurrent, onClose }: LibraryProps) {
+export default function Library({ catalog, document, open, entry, cloud, taskbook, onOpen, deviceWorkspace, onRequestSignOut, onResumeDeviceDraft, accountEntry, providerOutcome, onSaveCurrent, onClose }: LibraryProps) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
@@ -157,17 +167,21 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     }
   }, [open, preview]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || section !== 'mine' || personal !== 'device') return;
-    setListing(readListing());
+    if (preview && 'workspace' in preview && preview.workspace &&
+      (preview.workspace.uid !== deviceWorkspace?.uid || preview.workspace.generation !== deviceWorkspace.generation)) {
+      resetPreview();
+    }
+    setListing(readListing(deviceWorkspace));
     function refresh(event: StorageEvent) {
-      if (event.key === null || event.key.startsWith(SAVED_LESSON_PREFIX) || event.key.startsWith(DRAFT_BACKUP_PREFIX)) {
-        setListing(readListing());
+      if (event.key === null || event.key.startsWith('mathplatform.motion.')) {
+        setListing(readListing(deviceWorkspace));
       }
     }
     window.addEventListener('storage', refresh);
     return () => window.removeEventListener('storage', refresh);
-  }, [open, section, personal]);
+  }, [open, section, personal, deviceWorkspace]);
 
   function clearFileRead() {
     fileRequest.current += 1;
@@ -266,7 +280,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
     setInstallingFile(true);
     try {
       const { id, added } = await installLessonFile(doc);
-      setListing(readListing());
+      setListing(readListing(deviceWorkspace));
       if (request !== fileRequest.current) return;
       const installed = added ? 'Урок добавлен на это устройство.' : 'Такая версия урока уже есть на этом устройстве.';
       setPreview({ id, doc, installed });
@@ -280,25 +294,26 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
   function previewSaved(id: string) {
     setPreviewError(undefined);
     try {
-      const doc = loadLesson(id);
+      const workspace = listing.lessons.find(record => record.id === id)?.workspace;
+      const doc = loadLesson(id, workspace);
       if (doc) {
-        setPreview({ id, doc });
+        setPreview({ id, doc, workspace });
       } else {
         setPreview(undefined);
         setPreviewError('Этот урок больше недоступен на устройстве.');
-        setListing(readListing());
+        setListing(readListing(deviceWorkspace));
       }
     } catch (error) {
       setPreview(undefined);
       setPreviewError(storageErrorMessage(error));
-      setListing(readListing());
+      setListing(readListing(deviceWorkspace));
     }
   }
 
-  function openPreview(doc: LessonDocument) {
+  function openPreview(doc: LessonDocument, workspace?: AccountDeviceWorkspace) {
     setOpenError(undefined);
     try {
-      onOpen(structuredClone(doc));
+      onOpen(structuredClone(doc), workspace);
     } catch (error) {
       setOpenError(error instanceof DomainError ? describeDomainError(error) : storageErrorMessage(error));
     }
@@ -385,7 +400,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
             </>
           ) : (
             <>
-              <button className="lesson-library__open" type="button" onClick={() => openPreview(preview.doc)}>
+              <button className="lesson-library__open" type="button" onClick={() => openPreview(preview.doc, indexedPreview?.workspace)}>
                 Открыть урок <span aria-hidden="true">→</span>
               </button>
               {builtIn && indexedPreview && <LinkField compact
@@ -561,6 +576,7 @@ export default function Library({ catalog, document, open, entry, cloud, taskboo
       )}
       {connection && <CloudLibrary document={document} open={showAccount} {...connection}
         sessionControl={cloud} destination={signInDestination} providerOutcome={providerOutcome} onOpen={onOpen}
+        onRequestSignOut={onRequestSignOut} onResumeDeviceDraft={onResumeDeviceDraft}
         onSignedIn={() => {
           if (signInDestination === 'publications') changeSection('publications');
         }}/>}

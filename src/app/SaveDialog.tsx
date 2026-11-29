@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { cloudErrorMessage, type CloudConnection } from '../cloud/CloudLibrary';
 import { isAccountChange } from '../cloud/client';
 import { LessonFileDownload } from '../library/LessonFiles';
-import { saveLesson, saveLessonCopy, type LessonDocument } from '../library/storage';
+import { saveLesson, saveLessonCopy, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
 import { TextField } from './Fields';
 import { Dialog } from './ui';
@@ -20,6 +20,7 @@ export type SaveAttempts = WeakMap<LessonDocument, Map<string, string>>;
 
 interface SaveProps {
   doc: LessonDocument;
+  deviceWorkspace?: AccountDeviceWorkspace;
   cloud: CloudConnection;
   initial?: SaveFields;
   conflict?: boolean;
@@ -31,7 +32,7 @@ interface SaveProps {
 }
 
 export default function SaveDialog({
-  doc, cloud, initial, conflict, attempts, onClose, onSignIn, onSaved, onDownloaded,
+  doc, deviceWorkspace, cloud, initial, conflict, attempts, onClose, onSignIn, onSaved, onDownloaded,
 }: SaveProps) {
   const [name, setName] = useState(initial?.name ?? doc.lesson.title);
   const [destination, setDestination] = useState<Destination>(initial?.destination ?? 'device');
@@ -58,7 +59,7 @@ export default function SaveDialog({
       if (conflict) setBusy(true);
       try {
         if (conflict) await saveLessonCopy(named);
-        else saveLesson(named);
+        else saveLesson(named, undefined, deviceWorkspace);
         onSaved('device');
       } catch (error) {
         setError(storageErrorMessage(error));
@@ -116,7 +117,9 @@ export default function SaveDialog({
         </fieldset>}
       </fieldset>
       <p className="wb-hint wb-save-destination-note">
-        {destination === 'device' ? (conflict
+        {destination === 'device' ? (deviceWorkspace
+          ? 'Локальная копия будет доступна после входа в этот аккаунт.'
+          : conflict
           ? 'Сохраните правки этой вкладки отдельной версией в библиотеке.'
           : 'Условие и решение сохранятся в библиотеке этого браузера.')
           : !connection ? (cloud.checking ? 'Проверяем хранилище аккаунта…' : 'Хранилище аккаунта сейчас недоступно.')

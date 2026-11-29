@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { LessonFileDownload } from '../library/LessonFiles';
 import StatementPreview from '../library/StatementPreview';
-import { LessonStorageError, saveLesson, type LessonDocument } from '../library/storage';
+import { accountDeviceWorkspace, LessonStorageError, saveLesson, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage';
 import { storageErrorMessage } from '../library/storageMessages';
 import { CloudError, createCloudClient, isAccountChange,
   type Account, type AuthCapabilities, type CloudCapabilities, type CloudMutation, type LessonPage, type RemoteLesson } from './client';
@@ -21,7 +21,9 @@ type PreviewAction = 'replace' | 'delete';
 
 interface CloudLibraryProps {
   document: LessonDocument;
-  onOpen: (document: LessonDocument) => void;
+  onOpen: (document: LessonDocument, workspace: AccountDeviceWorkspace) => void;
+  onRequestSignOut: (user: Account) => void;
+  onResumeDeviceDraft?: () => void;
 }
 
 export function cloudErrorMessage(error: unknown): string {
@@ -39,9 +41,9 @@ export function cloudErrorMessage(error: unknown): string {
   return 'Не удалось завершить действие в аккаунте. Проверьте подключение и попробуйте ещё раз.';
 }
 
-function preserveOnDevice(document: LessonDocument): void {
+function preserveOnDevice(document: LessonDocument, account: Account): void {
   try {
-    saveLesson(document);
+    saveLesson(document, undefined, accountDeviceWorkspace(account.uid));
   } catch (error) {
     throw new Error(storageErrorMessage(error), { cause: error });
   }
@@ -194,7 +196,7 @@ export function AccountPanel({
 }
 
 export default function CloudLibrary({
-  document, onOpen, open, client, capabilities, sessionControl, destination = 'account', providerOutcome, onSignedIn,
+  document, onOpen, onRequestSignOut, onResumeDeviceDraft, open, client, capabilities, sessionControl, destination = 'account', providerOutcome, onSignedIn,
 }: CloudLibraryProps & {
   open: boolean;
   client: Client;
@@ -405,7 +407,7 @@ export default function CloudLibrary({
       await client.verifyAccount(user);
       if (generation !== viewGeneration.current) return;
       try {
-        onOpen(item.record.document);
+        onOpen(item.record.document, accountDeviceWorkspace(user.uid));
       } catch (failure) {
         setError(failure instanceof LessonStorageError ? storageErrorMessage(failure) : cloudErrorMessage(failure));
       }
@@ -492,19 +494,15 @@ export default function CloudLibrary({
                   }}>{account.hasPassword ? 'Изменить пароль' : 'Задать пароль'}</button>
                 )}
                 {capabilities.scopedLogout ? (
-                  <button type="button" disabled={busy} onClick={() => void run(async () => {
-                    forgetView();
-                    try {
-                      await client.signOut(account);
-                    } finally {
-                      await refresh();
-                    }
-                  })}>Выйти из аккаунта</button>
+                  <button type="button" disabled={busy} onClick={() => onRequestSignOut(account)}>Выйти из аккаунта</button>
                 ) : (
                   <button type="button" disabled={busy} onClick={pause}>Приостановить доступ в этой вкладке</button>
                 )}
               </div>
             </div>
+            {onResumeDeviceDraft && <div className="motion-cloud__actions">
+              <button type="button" disabled={busy} onClick={onResumeDeviceDraft}>Продолжить локальный черновик</button>
+            </div>}
             {pending && (
               <section className="motion-cloud__pending" aria-label="Незавершённое действие" data-conflict={pending.conflict}>
                 {pending.conflict ? <>
@@ -525,7 +523,7 @@ export default function CloudLibrary({
                     }))}>Сохранить отдельным уроком в аккаунте</button>}
                   {pendingDocument && <button type="button" disabled={busy} onClick={() => {
                     try {
-                      preserveOnDevice(pendingDocument);
+                      preserveOnDevice(pendingDocument, account);
                       setError('');
                       setMessage('Версия сохранена в библиотеке на устройстве.');
                     } catch (failure) {
@@ -600,7 +598,7 @@ export default function CloudLibrary({
                     Открыть в редакторе на этом устройстве
                   </button>
                 </div>
-                <p className="motion-cloud__hint">Черновик с правками сохранится отдельной копией на устройстве.</p>
+                <p className="motion-cloud__hint">Урок откроется в локальном редакторе этого аккаунта.</p>
                 <StatementPreview subject={selected.record.document} />
                 <LessonFileDownload doc={selected.record.document} />
                 <section className="motion-cloud__manage" aria-label="Управление версией в аккаунте">

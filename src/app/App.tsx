@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DisplayPreferencesButton } from '../display/DisplayPreferences'
 import { catalog } from '../content/catalog'
 import type { Lesson, Observation } from '../domain/model'
@@ -7,15 +7,17 @@ import { describeDomainError } from '../domain/validation'
 import Library, { type LibraryEntry } from '../library/Library'
 import LessonHandout, { type LessonLink } from '../library/LessonHandout'
 import { AccountPanel, useCloudConnection } from '../cloud/CloudLibrary'
+import { SignOutDialog, type SignOutChoice } from '../cloud/SignOutDialog'
+import type { Account } from '../cloud/client'
 import { discardPendingSaveReturn, takeAccountLink, takeAccountReturn, takeProviderReturn,
   type AccountLink, type AccountReturn, type ProviderReturn } from '../cloud/accountLink'
 import { createTaskbookClient } from '../taskbook/client'
 import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
 import { DraftConflictRecovery, DraftRecovery, type DraftConflict } from '../library/DraftRecovery'
 import { downloadLessonFile, lessonFileErrorMessage } from '../library/lessonFile'
-import { clearConflictingDraft, LessonStorageError, openVariantDocument, readConflictingDraft, readDraft,
-  recoverUnreadableDraft, replaceDraft, UnreadableDraftError, writeConflictingDraft,
-  writeDraft, type LessonDocument } from '../library/storage'
+import { ACCOUNT_EXIT_KEY, accountDeviceHasDraft, accountDeviceWorkspace, accountWorkspaceInvalidated,
+  announceAccountExit, clearAccountDeviceCopies, clearConflictingDraft, clearGuestDraft, LessonStorageError, readConflictingDraft, writeConflictingDraft, openVariantDocument, readDraft, recoverUnreadableDraft,
+  replaceDraft, saveLesson, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { parseTaskLink } from '../taskbook/links'
 import { ClassVariantsDialog } from '../variants/ClassVariantsDialog'
@@ -35,6 +37,7 @@ type Modal =
   | { kind: 'library'; entry?: LibraryEntry; account?: AccountEntry }
   | { kind: 'handout'; link: LessonLink; url: string }
   | { kind: 'save'; initial?: SaveFields }
+  | { kind: 'sign-out'; user: Account; workspace?: AccountDeviceWorkspace }
   | { kind: 'statement' }
   | { kind: 'variants' }
   | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; destination?: Destination; fresh?: Lesson; fromVariants?: boolean }
@@ -76,11 +79,32 @@ function initialDocument(): ReturnType<typeof deviceDocument> & { conflict?: Dra
   return deviceDocument()
 }
 
+const workspaceKey = 'mathplatform.motion.active-account-workspace'
+
+function storedWorkspace(): string | null {
+  try { return window.sessionStorage.getItem(workspaceKey) } catch { return null }
+}
+
+function rememberWorkspace(uid?: string) {
+  try {
+    if (uid) window.sessionStorage.setItem(workspaceKey, uid)
+    else window.sessionStorage.removeItem(workspaceKey)
+  } catch { /* The draft remains available in the verified account library. */ }
+}
+
+function sameWorkspace(left?: AccountDeviceWorkspace, right?: AccountDeviceWorkspace) {
+  return left?.uid === right?.uid && left?.generation === right?.generation
+}
+
 export default function App() {
   const [initial] = useState(initialDocument)
   const [doc, setDoc] = useState(initial.doc)
   const latestDoc = useRef(initial.doc)
+  const workspaceRoot = useRef<HTMLDivElement>(null)
   const [saved,setSaved] = useState(initial.saved)
+  const [activeWorkspace,setActiveWorkspace] = useState<AccountDeviceWorkspace>()
+  const [deviceEpoch,setDeviceEpoch] = useState(0)
+  const priorLocal = useRef<ReturnType<typeof initialDocument>>(undefined)
   const [issue,setIssue] = useState(initial.error)
   const [conflict,setConflict] = useState(initial.conflict)
   const [unreadableDraft,setUnreadableDraft] = useState(initial.unreadableDraft)
@@ -93,8 +117,19 @@ export default function App() {
   const account = modal?.kind === 'library' ? modal.account : undefined
   const accountPanel = account?.link || account?.destination === 'save' ? account : undefined
   const cloud = useCloudConnection(Boolean(accountPanel))
+  const signedInUid = cloud.paused ? undefined : cloud.session?.uid
+  const deviceWorkspace = useMemo(() => {
+    if (!signedInUid) return
+    try { return accountDeviceWorkspace(signedInUid) } catch { return undefined }
+  }, [signedInUid, deviceEpoch])
+  const hasDeviceDraft = Boolean(deviceWorkspace && !sameWorkspace(activeWorkspace, deviceWorkspace) && (() => {
+    try { return accountDeviceHasDraft(deviceWorkspace) } catch { return false }
+  })())
   const taskbook = useMemo(() => cloud.connection?.capabilities.taskbook
     ? createTaskbookClient(cloud.connection.client) : undefined, [cloud.connection])
+  const localDraft = activeWorkspace ? priorLocal.current?.doc : doc
+  const localConflict = activeWorkspace ? priorLocal.current?.conflict : conflict
+  const legacyDraft = !localConflict && localDraft && !isOriginalBuiltin(localDraft, catalog) ? localDraft : undefined
   const saveAttempts = useRef<SaveAttempts>(new WeakMap())
   const accountRevision = useRef(0)
   const lessonHeading = useRef<HTMLHeadingElement>(null)
@@ -130,7 +165,7 @@ export default function App() {
     if (!account?.providerReturn || account.outcome || !cloud.session) return
     resumeAccountDestination(account)
   }, [account, cloud.session])
-  const needsUnloadWarning = Boolean(conflict && !conflict.persisted && (!conflict.copy || conflict.copy === 'file'))
+  const needsUnloadWarning = Boolean(activeWorkspace ? !saved : conflict && !conflict.persisted && (!conflict.copy || conflict.copy === 'file'))
   useEffect(() => {
     if (!needsUnloadWarning) return
     function warnAboutUnsavedConflict(event: BeforeUnloadEvent) {
@@ -145,6 +180,138 @@ export default function App() {
     setMessage(text)
     timer.current=setTimeout(() => setMessage(''), 4500)
   }, [])
+  function restoreGuest(clearedDraft = false) {
+    const previous = priorLocal.current
+    const guest = previous && !previous.saved && !clearedDraft ? previous : initialDocument()
+    priorLocal.current = undefined
+    useDocument(guest.doc, undefined, guest.saved)
+    setUnreadableDraft(guest.unreadableDraft)
+    setConflict(guest.conflict)
+    setIssue(guest.error)
+    setModal(undefined)
+    resetWorkspace()
+  }
+
+  function useDocument(next: LessonDocument, workspace: AccountDeviceWorkspace | undefined, written: boolean) {
+    latestDoc.current = next
+    setDoc(next)
+    setActiveWorkspace(workspace)
+    setConflict(undefined)
+    setSaved(written)
+    setUnreadableDraft(undefined)
+    setIssue('')
+  }
+
+  function resumeDeviceDraft(workspace: AccountDeviceWorkspace, close = true) {
+    try {
+      const next = readDraft(workspace)
+      if (!next) return
+      priorLocal.current = { doc, saved, error: issue, unreadableDraft, conflict }
+      rememberWorkspace(workspace.uid)
+      useDocument(next, workspace, true)
+      resetWorkspace()
+      if (close) setModal(undefined)
+    } catch (failure) {
+      rememberWorkspace()
+      setIssue(storageErrorMessage(failure))
+      if (close) setModal(undefined)
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (activeWorkspace) {
+      if (cloud.paused || (cloud.session !== undefined && signedInUid !== activeWorkspace.uid)) {
+        restoreGuest()
+      }
+    } else if (deviceWorkspace?.uid === storedWorkspace()) {
+      resumeDeviceDraft(deviceWorkspace, false)
+    }
+  }, [cloud.session, cloud.paused, deviceWorkspace, activeWorkspace])
+
+  useEffect(() => {
+    function receiveExit(event: StorageEvent) {
+      try {
+        const exit = event.key === ACCOUNT_EXIT_KEY && event.newValue ? JSON.parse(event.newValue) : undefined
+        if (exit && (exit.uid === signedInUid || exit.uid === activeWorkspace?.uid)) {
+          if (activeWorkspace || (exit.clearedGuest && saved)) restoreGuest(exit.clearedGuest)
+          else setModal(undefined)
+          cloud.acceptAccount(null)
+          setDeviceEpoch(value => value + 1)
+        } else if (activeWorkspace && accountWorkspaceInvalidated(event.key, activeWorkspace)) {
+          rememberWorkspace()
+          restoreGuest()
+          setDeviceEpoch(value => value + 1)
+        }
+      } catch { /* Account data stays scoped when storage is temporarily unavailable. */ }
+    }
+    window.addEventListener('storage', receiveExit)
+    return () => window.removeEventListener('storage', receiveExit)
+  }, [activeWorkspace, signedInUid, saved, cloud.acceptAccount])
+
+  useEffect(() => {
+    const uid = activeWorkspace?.uid ?? signedInUid
+    if (!uid) return
+    function hidePrivateWorkspace() {
+      if (workspaceRoot.current) workspaceRoot.current.style.visibility = 'hidden'
+    }
+    async function verifyRestoredWorkspace(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      async function stillVerified() {
+        try {
+          const user = await cloud.checkAccount()
+          return user?.uid === uid && (!activeWorkspace || !accountWorkspaceInvalidated(null, activeWorkspace))
+        } catch { return false }
+      }
+      if (!await stillVerified()) {
+        if (activeWorkspace) restoreGuest()
+        else setModal(undefined)
+        setDeviceEpoch(value => value + 1)
+      }
+      requestAnimationFrame(() => { if (workspaceRoot.current) workspaceRoot.current.style.visibility = '' })
+    }
+    window.addEventListener('pagehide', hidePrivateWorkspace)
+    window.addEventListener('pageshow', verifyRestoredWorkspace)
+    return () => {
+      window.removeEventListener('pagehide', hidePrivateWorkspace)
+      window.removeEventListener('pageshow', verifyRestoredWorkspace)
+    }
+  }, [activeWorkspace, signedInUid, cloud.checkAccount])
+
+  function requestSignOut(user: Account) {
+    let workspace: AccountDeviceWorkspace | undefined
+    try {
+      workspace = accountDeviceWorkspace(user.uid)
+    } catch { /* Report storage cleanup independently from server sign-out. */ }
+    setModal({ kind: 'sign-out', user, workspace })
+  }
+
+  async function signOut(user: Account, workspace: AccountDeviceWorkspace | undefined, choice: SignOutChoice, localDraft?: LessonDocument) {
+    try {
+      await cloud.client.signOut(user)
+    } catch (failure) {
+      if (await cloud.client.account().catch(() => undefined) !== null) throw failure
+    }
+    let cleanupIssue = ''
+    let clearedGuest = false
+    try {
+      if (choice.removeCopies) clearAccountDeviceCopies(workspace ?? accountDeviceWorkspace(user.uid))
+      if (choice.removeGuest && localDraft) {
+        clearGuestDraft(localDraft)
+        clearedGuest = true
+      }
+    } catch (failure) {
+      cleanupIssue = 'Вы вышли из аккаунта. Не удалось удалить все выбранные копии. ' + storageErrorMessage(failure)
+    }
+    try { announceAccountExit(user.uid, clearedGuest) } catch { /* Other tabs also recheck the shared session on return. */ }
+    if (choice.removeCopies) rememberWorkspace()
+    if (activeWorkspace || clearedGuest) restoreGuest(clearedGuest)
+    else setModal(undefined)
+    cloud.acceptAccount(null)
+    setDeviceEpoch(value => value + 1)
+    if (cleanupIssue) setIssue(cleanupIssue)
+    else notify(choice.removeCopies ? 'Вы вышли из аккаунта. Локальные копии аккаунта удалены.' : 'Вы вышли из аккаунта. Локальные копии сохранены до следующего входа.')
+  }
+
   function preserveConflictingDraft(next: LessonDocument) {
     let error: string | undefined
     try { writeConflictingDraft(next) }
@@ -162,15 +329,15 @@ export default function App() {
   function commit(next: LessonDocument) {
     latestDoc.current = next
     setDoc(next)
-    if (conflict) return preserveConflictingDraft(next)
+    if (!activeWorkspace && conflict) return preserveConflictingDraft(next)
     try {
-      writeDraft(next)
+      writeDraft(next, activeWorkspace)
       setSaved(true)
       setUnreadableDraft(undefined)
       setIssue('')
     }
     catch (err) {
-      if (err instanceof LessonStorageError && err.issue === 'draft-changed') return preserveConflictingDraft(next)
+      if (!activeWorkspace && err instanceof LessonStorageError && err.issue === 'draft-changed') return preserveConflictingDraft(next)
       const message = storageErrorMessage(err)
       setSaved(false)
       if (err instanceof UnreadableDraftError) {
@@ -225,7 +392,7 @@ export default function App() {
     setContinuing(true)
     setRecoveryError('')
     try {
-      await recoverUnreadableDraft(unreadableDraft, () => latestDoc.current)
+      await recoverUnreadableDraft(unreadableDraft, () => latestDoc.current, activeWorkspace)
     } catch (error) {
       setRecoveryError(storageErrorMessage(error))
       return
@@ -265,22 +432,30 @@ export default function App() {
     if (accountPanel?.destination === 'save') resumeAccountDestination(accountPanel)
     else setModal(undefined)
   }
-  function installLesson(next: LessonDocument, source = doc) {
-    if (conflict) throw new LessonStorageError('draft-changed')
+  function installLesson(next: LessonDocument, workspace?: AccountDeviceWorkspace, source = doc) {
+    if (!activeWorkspace && !workspace && conflict) throw new LessonStorageError('draft-changed')
     compileScene(next.lesson)
-    const previous = isOriginalBuiltin(source, catalog) ? undefined : source
+    const changingWorkspace = !sameWorkspace(workspace, activeWorkspace)
+    let previous = isOriginalBuiltin(source, catalog) ? undefined : source
     let archived: boolean
     try {
-      archived = replaceDraft(next, previous)
+      if (changingWorkspace) {
+        if (activeWorkspace && !saved) saveLesson(source, undefined, activeWorkspace)
+        if (!workspace && priorLocal.current?.conflict) throw new LessonStorageError('draft-changed')
+        if (!workspace && priorLocal.current && !priorLocal.current.saved && !isOriginalBuiltin(priorLocal.current.doc, catalog)) {
+          saveLesson(priorLocal.current.doc)
+        }
+        previous = readDraft(workspace)
+      }
+      archived = replaceDraft(next, previous, workspace)
     } catch (error) {
-      if (error instanceof UnreadableDraftError) setUnreadableDraft(error)
+      if (error instanceof UnreadableDraftError && !changingWorkspace) setUnreadableDraft(error)
       throw error
     }
-    latestDoc.current = next
-    setDoc(next)
-    setSaved(true)
-    setUnreadableDraft(undefined)
-    setIssue('')
+    if (changingWorkspace && workspace && !activeWorkspace) priorLocal.current = { doc, saved, error: issue, unreadableDraft, conflict }
+    if (!workspace) priorLocal.current = undefined
+    rememberWorkspace(workspace?.uid)
+    useDocument(next, workspace, true)
     resetWorkspace()
     if (archived) notify('Предыдущий урок доступен в разделе «Мои задачи»')
     if (modal?.kind === 'handout') closeHandout()
@@ -313,7 +488,7 @@ export default function App() {
       commitLesson(next)
     } catch (err) { setIssue(describeDomainError(err)) }
   }
-  return <div className="wb-app">
+  return <div className="wb-app" ref={workspaceRoot}>
     <header className="wb-topbar"><div className="wb-topbar-inner">
       <div className="wb-product"><Brand/><span className="wb-product-name">Движение и работа</span></div>
       <div className="wb-global-actions" data-account={cloud.connection ? 'available' : undefined}>
@@ -327,7 +502,7 @@ export default function App() {
       </div>
     </div></header>
     <main className="wb-main">
-      {conflict && <DraftConflictRecovery conflict={conflict} onSave={() => setModal({kind:'save'})}
+      {!activeWorkspace && conflict && <DraftConflictRecovery conflict={conflict} onSave={() => setModal({kind:'save'})}
         onDownload={downloadConflict} onOpenDraft={openDeviceDraft}/>}
       {unreadableDraft && <DraftRecovery raw={unreadableDraft.raw} error={recoveryError}
         continuing={continuing} onContinue={continueWithCurrentLesson}/>}
@@ -350,15 +525,17 @@ export default function App() {
           commitLesson(lesson)
           notify(message ?? 'Положение отметки изменено')
         }} notify={notify}/>
-      <footer className="wb-footer"><span><Icon name={saved ? 'check' : 'file'} size={15}/>{saved ? 'Черновик сохранён на устройстве' : 'Локальный урок'}</span>
+      <footer className="wb-footer"><span><Icon name={saved ? 'check' : 'file'} size={15}/>{saved ? (activeWorkspace ? 'Локальный черновик аккаунта' : 'Черновик сохранён на устройстве') : 'Локальный урок'}</span>
         {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify('Изменение сцены отменено') }}><Icon name="undo" size={15}/>Отменить изменение сцены</button>}
       </footer>
     </main>
-    <Library catalog={catalog} document={doc}
+    <Library key={deviceEpoch} catalog={catalog} document={doc}
       open={modal?.kind === 'library' && !accountPanel}
       entry={modal?.kind === 'library' ? modal.entry : undefined}
       cloud={cloud} taskbook={taskbook} accountEntry={account?.destination === 'save' ? undefined : account?.destination}
-      providerOutcome={account?.outcome} onOpen={installLesson} onSaveCurrent={() => setModal({kind:'save'})}
+      providerOutcome={account?.outcome} onOpen={installLesson} deviceWorkspace={deviceWorkspace}
+      onRequestSignOut={requestSignOut} onResumeDeviceDraft={hasDeviceDraft && deviceWorkspace ? () => resumeDeviceDraft(deviceWorkspace) : undefined}
+      onSaveCurrent={() => setModal({kind:'save'})}
       onClose={() => setModal(undefined)}/>
     {modal?.kind === 'handout' && <LessonHandout key={modal.url} link={modal.link} client={taskbook} checking={cloud.checking}
       hasDraft={saved || !isOriginalBuiltin(doc, catalog)} onOpen={installLesson} onClose={closeHandout}/>}
@@ -376,13 +553,18 @@ export default function App() {
     </Dialog>}
     {modal?.kind === 'settings' && <Settings authoredStatement={modal.fresh ? undefined : doc} lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter} initialDestination={modal.destination}
       onApply={applyLesson} onClose={() => setModal(modal.fromVariants ? {kind:'variants'} : undefined)}/>}
-    {modal?.kind === 'save' && <SaveDialog doc={doc} cloud={cloud} initial={modal.initial}
-      conflict={Boolean(conflict)} attempts={saveAttempts.current}
-      onDownloaded={conflict ? () => markConflictCopy(doc, 'file') : undefined}
+    {modal?.kind === 'sign-out' && <SignOutDialog account={modal.user}
+      current={activeWorkspace?.uid === modal.user.uid ? doc : undefined}
+      legacy={legacyDraft}
+      onClose={() => setModal({ kind: 'library', entry: 'account' })}
+      onConfirm={choice => signOut(modal.user, modal.workspace, choice, legacyDraft)}/>}
+    {modal?.kind === 'save' && <SaveDialog doc={doc} deviceWorkspace={activeWorkspace} cloud={cloud} initial={modal.initial}
+      conflict={Boolean(!activeWorkspace && conflict)} attempts={saveAttempts.current}
+      onDownloaded={!activeWorkspace && conflict ? () => markConflictCopy(doc, 'file') : undefined}
       onClose={() => setModal(undefined)}
       onSignIn={title => setModal({ kind: 'library', entry: 'account', account: { destination: 'save', title } })}
       onSaved={destination => {
-        if (conflict) markConflictCopy(doc, destination)
+        if (!activeWorkspace && conflict) markConflictCopy(doc, destination)
         setModal(undefined)
         notify(destination === 'account' ? 'Версия сохранена в аккаунте' : 'Версия добавлена в библиотеку на устройстве')
       }}/>}
@@ -390,7 +572,7 @@ export default function App() {
       onEditSource={() => setModal({kind:'settings',fromVariants:true})}
       onOpen={(lesson,classVariants,number) => {
         const source = {...doc,classVariants}
-        installLesson(openVariantDocument(source,{...lesson,title:`${lesson.title} — вариант № ${number}`}),source)
+        installLesson(openVariantDocument(source,{...lesson,title:`${lesson.title} — вариант № ${number}`}),activeWorkspace,source)
       }}
       onStore={classVariants => {
         const next = {...doc}
