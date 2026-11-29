@@ -46,3 +46,47 @@ test('changing a linked source from the English statement editor keeps the origi
   await expect.poll(async () => (await draft(page)).statement).toEqual(before.statement)
   expect((await draft(page)).lesson.parameters.find(p => p.id === 'speeds0')?.value).toBe('41')
 })
+
+test('an English trial caption stays distinct from a teacher-entered name and joins the selected group by identity', async ({page}) => {
+  const lessonId = 'ege-road-recover-delay-01'
+  await page.goto('/motion/?lesson=' + lessonId + '&lang=en')
+  await page.getByRole('button', {name:'Open lesson', exact:true}).click()
+  await expect.poll(async () => (await draft(page)).lesson.id).toBe(lessonId)
+  const editor = page.getByRole('dialog', {name:'Scene settings'})
+  const trial = editor.getByRole('textbox', {name:'Participant trial', exact:true})
+  const existing = editor.getByRole('combobox', {name:'Existing trial', exact:true})
+  async function editTrial(actor: string) {
+    await page.getByRole('button', {name:'Edit scene', exact:true}).click()
+    await editor.getByRole('button', {name:'Participants', exact:true}).click()
+    await editor.getByRole('combobox', {name:'Selected participant', exact:true}).selectOption(actor)
+    await editor.getByText('Appearance and removal', {exact:true}).click()
+  }
+  async function apply() {
+    await editor.getByRole('button', {name:'Apply', exact:true}).click()
+    await expect(editor).toBeHidden()
+  }
+  const trialIds = async () => (await draft(page)).lesson.scene.actors.map(actor => actor.trialId)
+  const original = await trialIds()
+
+  await editTrial('plan')
+  await expect(trial).toHaveValue('On schedule')
+  await expect(existing.locator('option')).toContainText(['On schedule', 'Actual journey'])
+  await trial.focus()
+  await apply()
+  await expect.poll(trialIds).toEqual(original)
+
+  await editTrial('actual')
+  await trial.fill('On schedule')
+  await expect(trial).toHaveValue('On schedule')
+  await expect(existing.locator('option')).toContainText(['On schedule (2)', 'On schedule'])
+  await apply()
+  await expect.poll(trialIds).toEqual([original[0], 'On schedule'])
+
+  await editTrial('actual')
+  await existing.focus()
+  await existing.selectOption({label:'On schedule (2)'})
+  await expect(existing).toBeFocused()
+  await expect(trial).toHaveValue('On schedule')
+  await apply()
+  await expect.poll(trialIds).toEqual([original[0], original[0]])
+})
