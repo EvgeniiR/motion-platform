@@ -199,6 +199,13 @@ Distances, rates and times are normalized before entering the same affine and ra
 equation reduction used for authored equalities. Every concrete candidate must also realize
 the named events and the stated measurement in the physical scene.
 
+A zero elapsed observation between the arrivals of two participants equates their
+arrival times on the shared clock, including staggered departures. For a linear route,
+a relative wait after a proved zero ground speed adds elapsed time at the same position.
+This includes stops on roads and railways. Independent comparison trips can use a
+common departure origin to compare the durations between their own departure and arrival.
+These rules support inverse speed problems without storing an expected answer in the scene.
+
 In the question editor, linear routes offer arrival at a named mark, cumulative path by a
 time, separation at a time, and time at a selected separation. Time and separation fields
 accept numbers, parameters in the author's units and expressions. When editing the surrounding
