@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { chartScale } from '../timeline/chart';
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { ActorMark } from './ActorMark';
@@ -131,7 +132,7 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
       {motion && motion.shore !== 0 && <g data-shore-direction={motion.shore}
         transform={`translate(0 ${schematic ? 12*labelScale : 8}) scale(${motion.shore} 1)`}
         fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
-        <title>Движение относительно берега</title>
+        <title>{tr('Движение относительно берега', 'Motion relative to the shore')}</title>
         <path d="M-11 0h22m-5-4 5 4-5 4" stroke="var(--plate-paper, #fffaf0)" strokeWidth="5.2"/>
         <path d="M-11 0h22m-5-4 5 4-5 4" stroke="currentColor" strokeWidth="2.6"/>
       </g>}
@@ -140,7 +141,7 @@ function Traveller({ actor, at, state, current, lane, axis, index, length, schem
         <text x={7*labelScale} y={14*labelScale}>{name}</text>
         {motion && <text data-water-motion={state.waterMotion} x={7*labelScale} y={27*labelScale}
           style={{fontSize:10.5*labelScale, fontWeight:650}}>{motion.caption}</text>}
-        {motion && <title>Курс относительно воды, ход относительно берега</title>}
+        {motion && <title>{tr('Курс относительно воды, ход относительно берега', 'Heading through the water and motion relative to the shore')}</title>}
       </g>
       <rect x={hasLength ? -span-10 : -hitRadius*labelScale} y={-40*labelScale} width={hasLength ? span+20 : 2*hitRadius*labelScale} height={48*labelScale} fill="transparent"/>
     </g>
@@ -223,7 +224,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
   const gap = (!givens && !playing && !editing ? proofGap(frame,proofMoment) : undefined) ?? clearance;
   const bracketY = axis + 33*labelScale;
   const height = axis + (gap ? 61 : 34)*labelScale;
-  const gapLabel = gap && (gap === clearance ? 'Между корпусами · ' : '') + pausedReading(gap.distance)+' '+unit;
+  const gapLabel = gap && (gap === clearance ? tr('Между корпусами · ', 'Hull clearance · ') : '') + pausedReading(gap.distance)+' '+unit;
   const labelInset = Math.min(width/2, (gapLabel?.length ?? 0)*5.8*labelScale + 6);
   const gapLabelX = gap && Math.max(labelInset,Math.min(width-labelInset,(x(gap.a)+x(gap.b))/2));
   const current = relative ? undefined : frame.current;
@@ -248,7 +249,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       <LandmarkFigure key={id} appearance={appearance} x={x} bank={horizon} direction={direction} width={width}/>);
   }, [displayed, simulation.extent, horizon, width, schematic]);
   const guides = useMemo(() => displayed.map(mark => mark.x), [displayed]);
-  return <svg className="mp-scene-plate" data-testid="scene-plate" role={editing ? 'group' : 'img'} aria-label={gapLabel ? lesson.title+' · расстояние между участниками '+gapLabel : lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
+  return <svg className="mp-scene-plate" data-testid="scene-plate" role={editing ? 'group' : 'img'} aria-label={gapLabel ? tr('{{0}} · расстояние между участниками {{1}}', '{{0}} · distance between participants {{1}}', lesson.title, gapLabel) : lesson.title} viewBox={`0 0 ${width} ${height}`} style={{height}}>
     <Ground environment={lesson.scene.environment} width={width} horizon={horizon} floor={floor} schematic={schematic} lanes={lanes} bridge={layout.bridge}/>
     {landmarkArt}
     <Ordinate ticks={ticks} x={x} y={axis} width={width} unit={unit} labelScale={labelScale}/>
@@ -272,7 +273,7 @@ export function LinearPlate({ lesson, simulation, frame, width, schematic, unit,
       transform={`translate(8 5) scale(${labelScale})`}>
       <rect width="119" height="23" rx="5" fill="var(--plate-card, #eef6f2)" stroke="var(--plate-axis, #7a958f)"/>
       <path d="M7 10q3-3 6 0t6 0m-12 5q3-3 6 0t6 0" fill="none" stroke="var(--plate-waterline, #427e84)" strokeWidth="1.7"/>
-      <text x="69" y="16" textAnchor="middle" style={{fontSize:12}}>{current.cmp(0) > 0 ? 'Течение →' : current.cmp(0) < 0 ? '← Течение' : 'Без течения'}</text>
+      <text x="69" y="16" textAnchor="middle" style={{fontSize:12}}>{current.cmp(0) > 0 ? tr('Течение →', 'Current →') : current.cmp(0) < 0 ? tr('← Течение', '← Current') : tr('Без течения', 'No current')}</text>
     </g>}
     {actors.map(({actor,length},i) => {
       const state = frame.actors[i];

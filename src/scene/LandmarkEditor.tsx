@@ -1,3 +1,6 @@
+import { displayLesson } from '../content/builtinLocale'
+import { usePendingLanguageEdit } from '../display/DisplayPreferences'
+import { tr } from '../i18n/messages'
 import { useRef, useState } from 'react'
 import { resolveStatementQuantity } from '../content/statementNodes'
 import { q, type Rational } from '../domain/rational'
@@ -13,15 +16,23 @@ export interface EditLandmarks {
   close: () => void
 }
 
-const errors = { 'read-only': 'Измените источник координаты в настройках сцены.', number: 'Введите число или дробь, например 3/2.', bounds: 'Значение выходит за заданные границы величины.' }
+function errorMessage(reason: LandmarkEditError['reason']) {
+  switch (reason) {
+    case 'read-only': return tr('Измените источник координаты в настройках сцены.', 'Change the source of this coordinate in scene settings.')
+    case 'number': return tr('Введите число или дробь, например 3/2.', 'Enter a number or a fraction such as 3/2.')
+    case 'bounds': return tr('Значение выходит за заданные границы величины.', 'This value is outside the allowed range.')
+  }
+}
 
 export function LandmarkEditor({actions, ...plate}: LinearPlateProps & {actions: EditLandmarks}) {
   const lesson = actions.authoredLesson
-  const marks = lesson.scene.landmarks
+  const display = displayLesson(lesson)
+  const marks = display.scene.landmarks
   const [choice,setChoice] = useState(marks[0].id)
   const selected = marks.find(m => m.id === choice) ?? marks[0]
-  const source = landmarkSource(lesson, selected)
+  const source = landmarkSource(display, selected)
   const [entry,setEntry] = useState<string>()
+  usePendingLanguageEdit(source.editable && entry !== undefined && entry !== source.value)
   const [error,setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const text = entry ?? (source.editable ? source.value : '')
@@ -36,7 +47,7 @@ export function LandmarkEditor({actions, ...plate}: LinearPlateProps & {actions:
       const next = moveLandmark(lesson, id, amount)
       if (next !== lesson) actions.apply(next)
       actions.close()
-    } catch (e) { setError(e instanceof LandmarkEditError ? errors[e.reason] : describeDomainError(e)) }
+    } catch (e) { setError(e instanceof LandmarkEditError ? errorMessage(e.reason) : describeDomainError(e)) }
   }
   function fromScene(id: string, coordinate: Rational, commit: boolean) {
     const mark = marks.find(m => m.id === id)
@@ -54,27 +65,27 @@ export function LandmarkEditor({actions, ...plate}: LinearPlateProps & {actions:
     try { preview = q(entry).mul(source.scenePerUnit) } catch { /* The field may contain an unfinished fraction. */ }
   }
   return <>
-    <form className="mp-landmark-editor" aria-label="Перемещение отметки" onSubmit={e => { e.preventDefault(); save(selected.id, text) }}
+    <form className="mp-landmark-editor" aria-label={tr('Перемещение отметки', 'Move landmark')} onSubmit={e => { e.preventDefault(); save(selected.id, text) }}
       onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); actions.close() } }}>
-      <label>Выбранная отметка<select aria-label="Выбранная отметка" value={selected.id} onChange={e => select(e.target.value)}>
+      <label>{tr('Выбранная отметка', 'Selected landmark')}<select aria-label={tr('Выбранная отметка', 'Selected landmark')} value={selected.id} onChange={e => select(e.target.value)}>
         {marks.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
       </select></label>
-      {source.editable && <label>Координата, {displayUnit(source.unit)}<input ref={input} value={text} onChange={e => {
+      {source.editable && <label>{tr('Координата,', 'Position,')} {displayUnit(source.unit)}<input ref={input} value={text} onChange={e => {
         setEntry(e.target.value)
         setError('')
       }} autoComplete="off" spellCheck={false}/></label>}
       <div className="mp-landmark-actions">
-        {source.editable && <button type="submit" className="wb-primary">Применить</button>}
-        <button type="button" className="wb-secondary" onClick={actions.close}>Отмена</button>
+        {source.editable && <button type="submit" className="wb-primary">{tr('Применить', 'Apply')}</button>}
+        <button type="button" className="wb-secondary" onClick={actions.close}>{tr('Отмена', 'Cancel')}</button>
       </div>
       {!source.editable && <p className="mp-landmark-reading" aria-live="polite">
-        <strong>{selected.label}</strong>{' · '}{resolveStatementQuantity(lesson, selected.at, lesson.scene.unit).text}
+        <strong>{selected.label}</strong>{' · '}{resolveStatementQuantity(display, selected.at, display.scene.unit).text}
       </p>}
       <p>{source.editable ?
-        (entry !== undefined ? 'Предпросмотр. Отпустите отметку или нажмите «Применить», чтобы пересчитать сцену.' :
-          (source.parameterLabel ? 'Связанная величина «' + source.parameterLabel + '». ' : '') + 'Перетащите отметку или введите точную координату.') :
-        source.reason === 'formula' ? 'Координата вычисляется по формуле. Измените её в настройках сцены.' :
-          'Координата зависит от неизвестной величины. Её источник доступен в настройках сцены.'}</p>
+        (entry !== undefined ? tr('Предпросмотр. Отпустите отметку или нажмите «Применить», чтобы пересчитать сцену.', 'Preview. Release the landmark or select Apply to recalculate the scene.') :
+          (source.parameterLabel ? tr('Связанная величина «{{0}}». ', 'Linked quantity “{{0}}”. ', source.parameterLabel) : '') + tr('Перетащите отметку или введите точную координату.', 'Drag the landmark or enter its exact position.')) :
+        source.reason === 'formula' ? tr('Координата вычисляется по формуле. Измените её в настройках сцены.', 'A formula determines this position. Edit it in scene settings.') :
+          tr('Координата зависит от неизвестной величины. Её источник доступен в настройках сцены.', 'This position depends on an unknown quantity. Open scene settings to see its source.')}</p>
       {error && <p role="alert" className="wb-error">{error}</p>}
     </form>
     <div className="mp-landmark-canvas"><LinearPlate {...plate} authoredLesson={lesson} controls={{selected: selected.id, preview, select,

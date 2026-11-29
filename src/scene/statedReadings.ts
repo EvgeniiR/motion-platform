@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { isSimpleQuantitySymbol, resolveStatementAtom, resolveStatementQuantity } from '../content/statementNodes'
 import { declaredGraphSegments } from '../domain/graphMotion'
 import { fillExperimentCapacity } from '../domain/fillExperiments'
@@ -84,8 +85,8 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
         const observer = scene.actors.find(actor => actor.id === start.actorId)
         if (!mark || !observer) continue
         add({kind:'position',actorId:observer.id},mark.value.toString(),time)
-        const label = isMeasuredTrain(scene.environment, observer) ? 'Правый конец поезда «'+observer.name+'»' : observer.name
-        eventLabels.set(event.id,label+' у отметки «'+mark.label+'»')
+        const label = isMeasuredTrain(scene.environment, observer) ? tr('Правый конец поезда «{{0}}»', 'Right end of train “{{0}}”', observer.name) : observer.name
+        eventLabels.set(event.id,tr('{{0}} у отметки «{{1}}»', '{{0}} at landmark “{{1}}”', label, mark.label))
       } else if (start.kind === 'distance') {
         add({kind:'distance',actorId:start.actorId},known(start.distance,units.quantity),time)
       }
@@ -104,7 +105,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
     }
     if (relative && fact.kind === 'elapsed') {
       const end = byStage.get(fact.toStageId)
-      if (end) eventLabels.set(end.id,'Конец измерения · ' + scene.actors.find(actor => actor.id === end.actorId)!.name)
+      if (end) eventLabels.set(end.id,tr('Конец измерения · {{0}}', 'End of measurement · {{0}}', scene.actors.find(actor => actor.id === end.actorId)!.name))
     }
     eventNotes.push(resolveStatementAtom(lesson,{kind:'eventFact',factId:fact.id}).text)
   }

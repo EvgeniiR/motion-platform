@@ -1,3 +1,4 @@
+import { withAppLocale } from '../i18n/locale'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Lesson } from '../domain/model'
@@ -81,4 +82,20 @@ describe('classroom ring readings', () => {
     expect(html).not.toContain('Полных кругов')
     expect(html).not.toContain('data-landmark-id')
   })
+})
+
+it('renders English ring measurements without changing the authored names or exact positions', () => {
+  const source = structuredClone(lesson)
+  source.title = 'Задача класса'
+  source.scene.actors[1].name = 'Группа Б'
+  source.scene.actors[1].initial = '1/16'
+  const simulation = compileScene(source)
+  const html = withAppLocale('en', () => renderToStaticMarkup(<SceneView lesson={source}
+    simulation={simulation} frame={simulation.stateAt(0)} schematic={false}/>))
+  expect(html).toContain('Participant readings')
+  expect(html).toContain('Full laps')
+  expect(html).toContain('Exactly 0.0625 km')
+  expect(html).toContain('data-position="1/16"')
+  expect(html).toContain('Задача класса')
+  expect(html).toContain('Группа Б')
 })

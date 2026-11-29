@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { chartScale } from '../timeline/chart';
 import { useDisplayLabelScale } from '../display/DisplayPreferences';
 import { ActorMark } from './ActorMark';
@@ -81,7 +82,7 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
       fill="none" stroke="#fffdf7" strokeOpacity=".7" strokeWidth="2"/>}
     <path d={`M${x} ${top-4}v${bottom-top+4}h${w}V${top-4}`} stroke="var(--plate-axis, #596b64)" strokeWidth="5" fill="none"/>
     <path d={`M${x-4} ${top-4}h8m${w-8} 0h8`} stroke="var(--plate-axis, #596b64)" strokeWidth="3.2"/>
-    {overflow && overflow.cmp(0) > 0 && <g data-overflow={overflow.toString()} transform={`translate(${x} ${top})`} aria-label="Перелив через край">
+    {overflow && overflow.cmp(0) > 0 && <g data-overflow={overflow.toString()} transform={`translate(${x} ${top})`} aria-label={tr('Перелив через край', 'Overflow')}>
       {schematic ? <path d="M12 -1H-3q-11 0-11 12v29m-5-7 5 8 5-8" fill="none"
         stroke="var(--plate-waterline, #246e70)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/> : <>
         <path d="M18 -1C6 -1 -2 -5 -8 -1S-15 9 -16 21l-1 21 4 15 1-28 3 10 1-20C-6 6 -4 2 9 2Z"
@@ -117,9 +118,12 @@ function Tank({lesson, simulation, frame, givens, playing, width, unit, schemati
   </svg>;
 }
 
-const activityLabel: Record<WorkActivity, string> = {
-  waiting:'Ждёт начала', paused:'Не работает', adding:'Работает', removing:'Уменьшает объём',
-};
+function activityLabel(activity: WorkActivity) {
+  return {
+    waiting:tr('Ждёт начала', 'Waiting to start'), paused:tr('Не работает', 'Idle'),
+    adding:tr('Работает', 'Working'), removing:tr('Уменьшает объём', 'Reducing output'),
+  }[activity];
+}
 
 function Workbench({activity}: {activity:WorkActivity}) {
   const working = activity === 'adding' || activity === 'removing';
@@ -173,7 +177,7 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
         <foreignObject x={-cell/2+2} y={schematic ? -5 : 8} width={cell-4} height={45*labelScale}>
           <div className="mp-work-caption">
             <strong>{actor.name}</strong>
-            <span>{activityLabel[activity]}{amountText && ' · '+amountText}</span>
+            <span>{activityLabel(activity)}{amountText && ' · '+amountText}</span>
           </div>
         </foreignObject>
         {independent && <g data-work-progress={actor.id} transform={`translate(${-cell*.39} ${55*labelScale})`}>
@@ -185,7 +189,7 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
     })}
     {!independent && <g>
     <rect x="17" y={height-band} width={width-34} height={band-13} rx="5" fill="var(--plate-card, #f8f4e3)" stroke="var(--plate-axis, #b6b69c)"/>
-    <text className="mp-plate-mark" x="29" y={height-35}>Выполнено</text>
+    <text className="mp-plate-mark" x="29" y={height-35}>{tr('Выполнено', 'Work completed')}</text>
     {!playing && <text className="mp-plate-readout" x={width-29} y={height-35} textAnchor="end">{givens ? givens.stock(frame.time) : pausedReading(amount)+' '+unit}</text>}
     <rect x="29" y={height-27} width={width-58} height="5" stroke={schematic ? 'var(--plate-axis)' : 'none'} strokeWidth="1.5" fill="var(--plate-card, #d8decc)"/><rect x="29" y={height-27} width={(width-58)*full} height="5" fill="var(--plate-accent, #418b7c)"/>
     </g>}
@@ -195,7 +199,7 @@ function Workshop({lesson,simulation,frame,givens,playing,width,schematic,unit,o
 export function StockPlate(props: Props) {
   if (props.lesson.scene.environment === 'tank' && props.lesson.scene.independentStocks) {
     const columns = Math.min(props.lesson.scene.actors.length, Math.max(1, Math.floor(props.width / 265)));
-    return <div className="mp-fill-experiments" role="group" aria-label="Независимые наполнения"
+    return <div className="mp-fill-experiments" role="group" aria-label={tr('Независимые наполнения', 'Separate filling experiments')}
       style={{display:'grid', gridTemplateColumns:'repeat('+columns+',minmax(0,1fr))',gap:8}}>
       {props.lesson.scene.actors.map((actor, index) => <section key={actor.id} aria-label={actor.name}>
         <h3>{actor.name}</h3>

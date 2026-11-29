@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { smallerClockArc } from '../domain/clock'
 import type { Lesson } from '../domain/model'
 import { readingScale } from '../timeline/readings'
@@ -59,11 +60,11 @@ export function ClockAngleControl({ enabled, set, sweep, names, playing }: {
     <button type="button" aria-pressed={enabled} onClick={() => set(!enabled)}>
       <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
         <path d="M17 15H3L14 4m-5 11a6 6 0 0 0-1.8-4.3"/>
-      </svg>Измерить угол
+      </svg>{tr('Измерить угол', 'Measure angle')}
     </button>
     {enabled && degrees && <div className="mp-angle-reading" data-testid="clock-angle" data-degrees={exact}>
-      <span>{names || 'Меньший угол'}</span>
-      {playing ? <strong className="mp-live-angle">{display}°</strong> : long ? <details><summary>{display}°</summary><span>Точно {exact}°</span></details> :
+      <span>{names || tr('Меньший угол', 'Smaller angle')}</span>
+      {playing ? <strong className="mp-live-angle">{display}°</strong> : long ? <details><summary>{display}°</summary><span>{tr('Точно', 'Exactly')} {exact}°</span></details> :
         <strong>{display?.startsWith('≈') ? exact : display}°</strong>}
     </div>}
   </div>

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import type { Lesson } from '../domain/model'
 import type { Frame } from '../domain/simulation'
 import type { StatedReadings } from './statedReadings'
@@ -44,7 +45,7 @@ export function CompactRingLabels({lesson, frame, givens, rateUnit, schematic}: 
   lesson: Lesson; frame: Frame; givens?: StatedReadings; rateUnit:string; schematic:boolean
 }) {
   if (!lesson.scene.actors.length || lesson.scene.actors.length > 2) return null
-  return <div className="mp-ring-roster" aria-label="Участники на трассе">
+  return <div className="mp-ring-roster" aria-label={tr('Участники на трассе', 'Participants on the track')}>
     {lesson.scene.actors.map((actor,i) => <div key={actor.id} data-local-label={actor.id}>
       <i className={'mp-scene-marker mp-marker-'+i%3}
         style={{backgroundColor:schematic ? seriesColor(actor.color) : actor.color}} aria-hidden="true"/>

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { useEffect, useRef, type PointerEvent } from 'react'
 import type { Rational } from '../domain/rational'
 import { dragIncrement, dragPosition } from './landmarkEditing'
@@ -42,7 +43,7 @@ export function LandmarkHandle({id, label, left, y, width, svgWidth, labelScale 
     if (gesture.current) controls.select(id)
     gesture.current = null
   }
-  return <g ref={handle} className="mp-mark-handle" data-landmark-id={id} aria-label={'Отметка ' + label} role="button" tabIndex={0}
+  return <g ref={handle} className="mp-mark-handle" data-landmark-id={id} aria-label={tr('Отметка {{0}}', 'Landmark {{0}}', label)} role="button" tabIndex={0}
     aria-pressed={controls.selected === id} onClick={e => { if (e.detail === 0) controls.select(id, true) }}
     onPointerDown={e => {
       if (!e.isPrimary || e.button !== 0) return

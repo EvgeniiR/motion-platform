@@ -1,3 +1,4 @@
+import { tr } from '../i18n/messages'
 import { useId, useState, type ReactNode } from 'react'
 import type { Actor } from '../domain/model'
 import type { Rational } from '../domain/rational'
@@ -22,7 +23,7 @@ function Velocity({label, shortLabel = label, value, precise, stated}: {stated?:
     <span className="mp-water-cell-label">{label}</span>
     <span className="mp-water-short-label" title={label} aria-hidden="true">{shortLabel}</span>
     <strong>{stated ?? (value ? signed(value, precise) : '—')}</strong>
-    {direction ? <span className="mp-water-direction">{direction > 0 ? 'вправо →' : '← влево'}</span> : null}
+    {direction ? <span className="mp-water-direction">{direction > 0 ? tr('вправо →', 'right →') : tr('← влево', '← left')}</span> : null}
   </div>
 }
 
@@ -30,9 +31,9 @@ interface WaterProps {
   actors: Actor[]; frame: Frame; playing?: boolean; unit: string; rateUnit: string
   givens?: StatedReadings; onSelectActor?: (id: string) => void; children: ReactNode; alwaysOpen?: boolean
 }
-const columns = ['Относительно воды', 'Течение', 'Относительно берега']
 
 export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onSelectActor, children, alwaysOpen}: WaterProps) {
+  const columns = [tr('Относительно воды', 'Relative to water'), tr('Течение', 'Current'), tr('Относительно берега', 'Relative to shore')]
   const [expanded, setExpanded] = useState(false)
   const open = alwaysOpen || expanded
   const [precise, setPrecise] = useState(false)
@@ -41,17 +42,17 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onS
   const read = precise ? exact : pausedReading
   return <div className="mp-water-instruments" data-open={open || undefined}>
     <div className="mp-water-bar">
-      {open ? <span className="mp-water-unit">Скорости, {rateUnit}</span> : children}
-      {open && !givens && <label className="mp-water-exact"><input type="checkbox" checked={precise} onChange={e => setPrecise(e.target.checked)}/>Точные значения</label>}
-      {!alwaysOpen && <button type="button" className="mp-water-toggle" aria-label="Скорости" aria-expanded={open} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+      {open ? <span className="mp-water-unit">{tr('Скорости,', 'Velocities,')} {rateUnit}</span> : children}
+      {open && !givens && <label className="mp-water-exact"><input type="checkbox" checked={precise} onChange={e => setPrecise(e.target.checked)}/>{tr('Точные значения', 'Exact values')}</label>}
+      {!alwaysOpen && <button type="button" className="mp-water-toggle" aria-label={tr('Скорости', 'Velocities')} aria-expanded={open} aria-controls={id} onClick={() => setExpanded(!expanded)}>
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M2 6h15m-4-4 4 4-4 4M18 14H3m4-4-4 4 4 4"/>
-        </svg>{open ? 'Свернуть' : 'Скорости'}
+        </svg>{open ? tr('Свернуть', 'Collapse') : tr('Скорости', 'Velocities')}
       </button>}
     </div>
-    <div id={id} hidden={!open} role="group" aria-label="Скорости относительно воды и берега">
+    <div id={id} hidden={!open} role="group" aria-label={tr('Скорости относительно воды и берега', 'Velocities relative to water and shore')}>
       {open && <>
-        <div className="mp-water-columns" aria-hidden="true"><span>Участник</span>{columns.map(label => <span key={label}>{label}</span>)}</div>
+        <div className="mp-water-columns" aria-hidden="true"><span>{tr('Участник', 'Participant')}</span>{columns.map(label => <span key={label}>{label}</span>)}</div>
         {actors.map((actor,i) => {
           const state = frame.actors[i]
           const given = givens?.actor(actor.id, frame.time)
@@ -63,11 +64,11 @@ export function WaterSpeeds({actors, frame, playing, unit, rateUnit, givens, onS
           </>
           return <div className="mp-water-row" key={actor.id} data-actor-id={actor.id} data-position={state.position.toString()}
             data-rate={state.rate.toString()} data-distance={state.distance.toString()}>
-            {onSelectActor ? <button type="button" className="mp-water-actor" aria-label={'Выбрать: '+actor.name} onClick={() => onSelectActor(actor.id)}>{heading}</button>
+            {onSelectActor ? <button type="button" className="mp-water-actor" aria-label={tr('Выбрать: {{0}}', 'Select {{0}}', actor.name)} onClick={() => onSelectActor(actor.id)}>{heading}</button>
               : <span className="mp-water-actor">{heading}</span>}
-            <Velocity label={columns[0]} shortLabel="Отн. воды" stated={given?.waterRate} value={givens ? undefined : relative} precise={precise}/>
+            <Velocity label={columns[0]} shortLabel={tr('Отн. воды', 'Water frame')} stated={given?.waterRate} value={givens ? undefined : relative} precise={precise}/>
             <Velocity label={columns[1]} stated={given?.current} value={givens ? undefined : state.current ?? current} precise={precise}/>
-            <Velocity label={columns[2]} shortLabel="Отн. берега" stated={given?.shoreRate} value={givens ? undefined : state.rate} precise={precise}/>
+            <Velocity label={columns[2]} shortLabel={tr('Отн. берега', 'Shore frame')} stated={given?.shoreRate} value={givens ? undefined : state.rate} precise={precise}/>
           </div>
         })}
       </>}
@@ -83,9 +84,9 @@ function FlowReading({rate, unit, oriented}: {rate: Rational; unit: string; orie
 }
 
 export function TankBalance({flow, unit}: {flow: TankFlow; unit: string}) {
-  return <div className="mp-tank-balance" role="group" aria-label="Баланс воды">
-    <span>Изменение объёма <FlowReading rate={flow.retained} unit={unit} oriented/></span>
-    {flow.overflow.cmp(0) > 0 && <span className="mp-tank-spill">Через край <FlowReading rate={flow.overflow} unit={unit}/></span>}
-    {flow.dry && <span className="mp-tank-dry">Бак пуст</span>}
+  return <div className="mp-tank-balance" role="group" aria-label={tr('Баланс воды', 'Tank flow balance')}>
+    <span>{tr('Изменение объёма', 'Volume change')} <FlowReading rate={flow.retained} unit={unit} oriented/></span>
+    {flow.overflow.cmp(0) > 0 && <span className="mp-tank-spill">{tr('Через край', 'Overflow')} <FlowReading rate={flow.overflow} unit={unit}/></span>}
+    {flow.dry && <span className="mp-tank-dry">{tr('Бак пуст', 'Tank empty')}</span>}
   </div>
 }
