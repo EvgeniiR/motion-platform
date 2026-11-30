@@ -101,7 +101,7 @@ describe('printed road journey diagrams', () => {
     expect(html.match(/class="road-jump-example"/gu) ?? []).toHaveLength(n === '1' ? 0 : 2)
     const workspace = html.match(/<svg class="road-jump-line".*?<\/svg>/u)?.[0]
     expect(workspace).toContain('Blank number line with the start at zero')
-    expect(workspace?.match(/<circle /gu)).toHaveLength(1)
+    expect(workspace).not.toContain('<circle')
     expect(workspace?.match(/ 7v6"/gu)).toHaveLength(ticks)
   })
 

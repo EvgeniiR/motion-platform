@@ -322,7 +322,6 @@ function jumps(props: Props): ReactElement | null {
         const x = 150 + tick*17
         return <g key={tick}>
           <path d={`M${x} 7v6`}/>
-          {tick === 0 && <circle cx={x} cy="10" r="2"/>}
           {Math.abs(tick) <= 1 && <text x={x} y="27" textAnchor="middle">{tick < 0 ? '−1' : tick}</text>}
         </g>
       })}
