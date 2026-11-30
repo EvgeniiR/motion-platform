@@ -85,6 +85,9 @@ describe('printed road journey diagrams', () => {
       expect(html).toContain(`<th scope="row">${motor}</th><td>T₁</td>`)
       expect(html).toContain(`<th scope="row">${cycle}</th><td>T₂</td>`)
       expect(html).toContain(`T₂ − T₁ = 3 ${hours}`)
+      expect(html).toContain(language === 'ru'
+        ? 'Доля дороги на каждой стрелке = время до встречи ÷ время на всю дорогу'
+        : 'Share of the route on each arrow = time to meet ÷ time for the full route')
       expect(html).not.toContain(`>4 ${hours}<`)
     }
   })

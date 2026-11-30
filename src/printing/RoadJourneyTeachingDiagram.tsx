@@ -240,6 +240,10 @@ function meetingDuration(props: Props): ReactElement | null {
     <DataTable columns={[text(language,['Участник','Traveller']),text(language,['Время на всю дорогу','Time for the full route'])]}
       rows={[[left,'T₁'],[right,'T₂']]}/>
     <p>{text(language,['Разность полных времён','Difference in full-route times'])} · <strong>T₂ − T₁ = {gap}</strong></p>
+    <p>{text(language,[
+      'Доля дороги на каждой стрелке = время до встречи ÷ время на всю дорогу',
+      'Share of the route on each arrow = time to meet ÷ time for the full route',
+    ])}</p>
   </Panel>
 }
 
