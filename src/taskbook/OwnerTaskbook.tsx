@@ -1,4 +1,5 @@
 import { tr } from '../i18n/messages';
+import { reportTelemetry } from '../app/telemetry';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CloudError, isAccountChange, type Account } from '../cloud/client';
 import type { LessonDocument } from '../library/storage';
@@ -124,6 +125,7 @@ export default function OwnerTaskbook({ client, document, onRequestSignIn }: Own
       const record = await client.create(account, review.mode, attempt.current.id, snapshot, publicByline);
       if (request !== generation.current) throw new Error(tr('Не удалось подтвердить вход. Попробуйте ещё раз.', 'Couldn’t confirm sign-in. Try again.'));
       attempt.current = undefined;
+      if (review.mode === 'share' && record.state === 'active') reportTelemetry('share-created');
       setReview(undefined);
       setLinkToken(record.state !== 'revoked' ? record.token : undefined);
       if (record.state === 'revoked') setStatus(tr('Ссылка на копию отозвана.', 'The link to the copy was revoked.'));

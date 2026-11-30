@@ -46,6 +46,15 @@ Successful sign-in, email completion and password changes return `204` and, when
 continuing to a private area. A retry of that session check does not repeat a one-time link
 submission. The authenticated account response omits session tokens.
 
+## Usage analytics
+
+The hosted client sends a best-effort `POST /api/telemetry/motion` to the shared Stereometry API
+with credentials omitted. The body is `{"event":"application-opened","browserId":"<uuid>"}`.
+The optional browser UUID is generated on the device for Motion analytics. The fixed event codes
+are `application-opened`, `scene-edited`, `solution-prepared`, `share-created`, and
+`playback-started`. The shared API checks origin and returns `204` on acceptance.
+See `3d-platform/docs/backend-api.md` for retention and the private report contract.
+
 ## Draft and named lessons
 
 Paths below are relative to `/motion/api`.

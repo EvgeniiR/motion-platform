@@ -112,6 +112,9 @@ configured OAuth provider across success, cancellation and error.
   guest, and verify that withdrawing the published task hides it from search while its link
   still opens the same snapshot.
 - Verify the existing root behavior, an existing stereometry share link and `/api/health`.
+  Release the shared Stereometry analytics API before the hosted Motion build. Verify that
+  `/api/telemetry/motion` reaches the shared API and that the operator's `/stereometry/#analytics`
+  shows Motion activity.
 - With one account, save a draft in each app and reopen both. Check the return from sign-in and
   recovery for each subject, along with links that were issued before motion launched.
 - Check both apps in a fresh browser profile and in one with stereometry already installed. Verify

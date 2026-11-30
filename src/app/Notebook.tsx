@@ -10,6 +10,7 @@ import type { NotebookProps } from '../notebook/Notebook'
 import type { NotebookStep } from '../library/storage'
 import { solve, type Solution } from '../solver/solve'
 import { Icon } from './ui'
+import { reportTelemetry } from './telemetry'
 
 export type ProofMethod = 'whole' | 'table' | 'graph' | 'scheme'
 interface Reading { method: ProofMethod; wide: boolean }
@@ -28,6 +29,7 @@ export function useAutomaticSolution(lesson: Lesson, closeReplay: () => void) {
   const current = disclosure?.lesson === lesson ? disclosure : undefined
   const visible = useMemo(() => current && {...current, result:getResult()}, [current, getResult])
   function reveal(detailed: boolean) {
+    if (detailed && getResult().status === 'solved') reportTelemetry('solution-prepared')
     setDisclosure({lesson, mode:detailed ? 'proof' : 'answer', method:'whole', wide:false})
   }
   function read(update: Partial<Reading>) {

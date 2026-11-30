@@ -28,6 +28,7 @@ import { StatementDialog } from './StatementDialog'
 import { blankLesson, Settings } from './Settings'
 import type { Destination } from './authoringNavigation'
 import { Workspace } from './Workspace'
+import { reportTelemetry } from './telemetry'
 import { readLessonLink, withoutLessonLink } from './lessonLinks'
 import { Brand, Dialog, Icon } from './ui'
 import './workbench.css'
@@ -379,6 +380,7 @@ export default function App() {
     return recovery.error
   }
   function commit(next: LessonDocument) {
+    reportTelemetry('scene-edited')
     latestDoc.current = next
     setDoc(next)
     if (!activeWorkspace && conflict) return preserveConflictingDraft(next)
@@ -525,6 +527,7 @@ export default function App() {
   function applyLesson(lesson: Lesson) {
     if (modal?.kind === 'settings' && modal.fresh) {
       installLesson({version:2,lesson,notes:[]})
+      reportTelemetry('scene-edited')
       return
     } else {
       commitLesson(lesson)

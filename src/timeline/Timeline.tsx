@@ -1,6 +1,7 @@
 import { tr } from '../i18n/messages'
 import { forwardRef, memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
+import { reportTelemetry } from '../app/telemetry'
 import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from 'react'
 import type { ProofMoment } from '../solver/evidence'
 import { q, type Rational } from '../domain/rational'
@@ -228,6 +229,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     if (direction === dir) return pause()
     if (direction) pause()
     start(dir, speed)
+    reportTelemetry('playback-started')
   }
   function changeSpeed(choice: string) {
     if (direction) pause()

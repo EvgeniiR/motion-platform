@@ -1085,6 +1085,14 @@ schema, and uses conditional revisions for writes and deletes. Duplicate writes 
 with the original document and revision. See the [API contract](api.md) and the
 [private library guide](account-library.md).
 
+## Usage analytics
+
+The hosted client sends fixed usage events to the shared host's analytics service using a
+Motion-specific browser token kept in local storage. Visits and edit activity are sampled per
+page and UTC day. Opening a successful automatic walkthrough, starting playback and creating a
+share link count on confirmed actions. The shared Stereometry operator dashboard reports totals
+and distinct browsers for both subjects. See the [shared endpoint](api.md#usage-analytics).
+
 ## Publication snapshots
 
 `src/sharing/snapshot.ts` projects the device document into a versioned public snapshot.
