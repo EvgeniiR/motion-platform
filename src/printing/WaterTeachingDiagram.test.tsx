@@ -167,6 +167,20 @@ describe('printed water figures', () => {
     expect(timing).not.toContain(route.split(' · ').at(-1))
   })
 
+  it.each([
+    ['practice-route-lake-service', '84 km', '60 min'],
+    ['exercise-hydrofoil', '40 km', '36 min'],
+  ])('separates the shared route and the duration difference in %s', (id, distance, difference) => {
+    const output = render(id)
+    const [route,timing] = output.split('class="water-teaching__timeline"')
+    expect(route).toContain('Shared route')
+    expect(route).toContain(distance)
+    expect(timing).toContain('Start of each trip')
+    expect(timing.match(/data-phase="moving">Under way/gu)).toHaveLength(2)
+    expect(timing).toContain('data-phase="gap">Difference ' + difference)
+    expect(timing).not.toContain(distance)
+  })
+
   it('does not show a zero current arrow or a route against a known shore direction', () => withAppLocale('en', () => {
     const diagram = (flow: string) => {
       const edited = source('river-turn')

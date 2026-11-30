@@ -441,14 +441,15 @@ function journeyComparison(w: Water) {
     ? tr('Береговая скорость второго больше на','Second vessel’s shore speed is higher by')
     : tr('Скорость второго больше на','Second vessel is faster by')
   const details = fasterBy ? [{label:fasterLabel,value:fasterBy}] : []
+  const start = w.mark(from,'').name, finish = w.mark(to,'').name
+  const sharedRoute = start && finish ? start + ' → ' + finish : undefined
+  const route = <p className="water-teaching__shared-route"><strong>{tr('Общий маршрут','Shared route')}</strong> ·
+    {' '}<Joined values={[sharedRoute,distance]}/>
+  </p>
+  const underway = {label:tr('В пути','Under way')}
   if (sameArrival) {
-    const start = w.mark(from,'').name, finish = w.mark(to,'').name
-    const sharedRoute = start && finish ? start + ' → ' + finish : undefined
-    const underway = {label:tr('В пути','Under way')}
     return <Panel water={w} kind="same-arrival" title={tr('Отправление и прибытие','Departures and arrival')}>
-      <p className="water-teaching__shared-route"><strong>{tr('Общий маршрут','Shared route')}</strong> ·
-        {' '}<Joined values={[sharedRoute,distance]}/>
-      </p>
+      {route}
       <Timeline sharedEnd caption={schematicTime()} start={tr('Старт первого','First departure')}
         end={tr('Одновременное прибытие','Simultaneous arrival')}
         bands={[
@@ -461,9 +462,10 @@ function journeyComparison(w: Water) {
   const saving = fact && w.singleton(fact.id,fact.minutes,'min') || comparisonDelay
   if (!saving || !zero(second.stages[0].start.minutes)) return null
   return <Panel water={w} kind="duration-comparison" title={tr('Длительности двух рейсов','Duration of each trip')}>
+    {route}
     <Timeline caption={schematicTime()} start={tr('Начало каждого рейса','Start of each trip')} bands={[
-      {name:first.name,segments:[{label:distance}]},
-      {name:second.name,segments:[{label:distance},{label:'Δ ' + saving,kind:'gap'}]},
+      {name:first.name,segments:[underway]},
+      {name:second.name,segments:[underway,{label:tr('Разница {{0}}','Difference {{0}}',saving),kind:'gap'}]},
     ]}/>
     <Details items={details}/>
   </Panel>
