@@ -160,11 +160,19 @@ function compareRuns(props: TeachingDiagramProps): WorkTeachingModel | undefined
   const targetLabel = premises.catalogId === 'work-compared-machinists'
     ? tr('Остаток партии','Remaining batch')
     : tr('Общий объём','Combined output')
-  if (difference) return durations(sameTarget,[
-    {label:names[0],time:times.get('first')},
-    {label:names[1],time:times.get('second')},
-  ], quantityLabel(difference.value,difference.unit),q(difference.value).cmp(0) === 0 ? undefined : difference.longer === 'first' ? 0 : 1,
-  notes,timeTogether ? jointWork(contributionLabel(timeTogether),targetLabel) : undefined)
+  if (difference) {
+    const isWorkshopKit = premises.catalogId === 'ege-work-together-difference-05'
+    if (isWorkshopKit && timeTogether) notes.push(tr(
+      'Доля мастерской = {{0}} ÷ её время на весь комплект',
+      'Each workshop’s share = {{0}} ÷ its time for the full set',
+      timeTogether,
+    ))
+    return durations(sameTarget,[
+      {label:names[0],time:times.get('first')},
+      {label:names[1],time:times.get('second')},
+    ], quantityLabel(difference.value,difference.unit),q(difference.value).cmp(0) === 0 ? undefined : difference.longer === 'first' ? 0 : 1,
+    notes,timeTogether ? jointWork(contributionLabel(timeTogether),isWorkshopKit ? tr('Один комплект','One set') : targetLabel) : undefined)
+  }
   if (premises.catalogId === 'fipi-mr2025-profile-10.1') {
     const garden = gardenTrials(names.slice(0,2),times.get('second'),timeTogether)
     if (garden) return garden

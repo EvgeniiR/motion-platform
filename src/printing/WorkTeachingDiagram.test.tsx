@@ -150,6 +150,25 @@ describe('print teaching diagrams for work', () => {
     }
   })
 
+  it('links the workshop shares to the stated joint time without evaluating them', async () => {
+    const original = source('ege-work-together-difference-05')
+    const result = await runVariants(original,{kind:'search',count:4})
+    expect(result.added,result.message).toHaveLength(4)
+    for (const entry of result.added) {
+      const joint = entry.lesson.workComparison?.facts.find(fact => fact.kind === 'completion' && fact.run === 'together')
+      expect(joint).toBeDefined()
+      for (const language of ['ru','en'] as const) {
+        const html = render({lesson:entry.lesson,statement:entry.verifiedStatement},language,entry.verifiedCatalogId)
+        const time = withAppLocale(language,() => resolveStatementQuantity(entry.lesson,joint!.value,joint!.unit).text)
+        expect(html).toContain((language === 'ru' ? 'Доля мастерской = ' : 'Each workshop’s share = ') + time +
+          (language === 'ru' ? ' ÷ её время на весь комплект' : ' ÷ its time for the full set'))
+        expect(html).toContain(language === 'ru' ? 'Один комплект' : 'One set')
+        expect(html).toMatch(/work-teaching__matching-merge" aria-hidden="true"><span>\?<\/span><span>\?<\/span>/u)
+      }
+    }
+    expect(render(source('ege-work-together-difference-01'),'ru')).not.toContain(' ÷ ')
+  })
+
   it('keeps early and exactly-at-join checked variants off the post-join timeline', async () => {
     const original = source('shared-order')
     for (const size of ['6','12']) {
