@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
 import { documentForIndependentCopy } from '../content/builtinLocale'
 import { builtinDocument } from '../content/taskbookMetadata'
-import { withReleasedStatementWording } from '../content/statementWording'
+import { withPreSceneStoryWording, withReleasedStatementWording } from '../content/statementWording'
 import { decodeLessonDocument, openVariantDocument } from '../library/storage'
 import { isDetachedCatalogVariantCondition } from './catalogVariantStatement'
 import { generatedStatementNodes } from '../content/statement'
@@ -27,6 +27,21 @@ function teacher(id:string, values:VariantValues) {
 }
 
 describe('individual checked problems', () => {
+  it('keeps checking a saved pursuit condition from before the scene stories revision', async () => {
+    const doc = subject('cyclist-pursuit')
+    doc.lesson.id = 'saved-pursuit'
+    doc.lesson.scene.landmarks.push({id:'stop', label:'Остановка', at:'25'})
+    doc.statement = {version:1,nodes:withPreSceneStoryWording(() => generatedStatementNodes(doc.lesson))}
+    const savedText = resolveStatement(doc).text
+    expect(savedText).toContain('Остановка')
+    expect(resolveStatement({lesson:doc.lesson}).text).not.toContain('Остановка')
+
+    const changed = await runVariants(doc, {kind:'teacher', values:{'parameter:marker-m':'9'}})
+    expect(changed.added[0]?.solution.answerKey, changed.message).toBe('135,27')
+    expect(changed.added[0].statement).toContain('Остановка')
+    expect(resolveStatement(doc).text).toBe(savedText)
+  })
+
   it.each([['47','330'],['49','342']])('keeps the shared item premise for an order of %s', async (size,minutes) => {
     const result = await teacher('shared-order', {'parameter:order-size':size})
     expect(result.added[0]?.statement, result.message).toContain('При совместной работе их производительности складываются.')

@@ -5,7 +5,7 @@ import { registerActorProseName } from './actorProseName'
 import { catalog } from './catalog'
 import type { LinkedStatement } from './statementNodes'
 import { boundStatement, builtinTemplate } from './builtinStatement'
-import { usesCurrentStatementWording } from './statementWording'
+import { usesCurrentStatementWording, usesWorkAndRouteStoryWording } from './statementWording'
 import { additionalEnglish, classroomTitlesEnglish } from './taskbook/classroom.en'
 import { fipiEnglish } from './taskbook/bank.en'
 import { practiceEnglish, practiceLabelsEnglish } from './taskbook/practice.en'
@@ -24,10 +24,12 @@ function originalLesson(id: string): Lesson | undefined {
   return originals.get(id)
 }
 
-export type CatalogWording = 'canonical' | 'english' | 'editedRussian' | 'editedEnglish' | 'pupilRussian' | 'pupilEnglish'
+export type CatalogWording = 'canonical' | 'english' | 'editedRussian' | 'editedEnglish' | 'pupilRussian' | 'pupilEnglish' | 'currentRussian' | 'currentEnglish'
 
-function editedRussian(mode:CatalogWording):boolean { return mode === 'editedRussian' || mode === 'pupilRussian' }
-function editedEnglish(mode:CatalogWording):boolean { return mode === 'editedEnglish' || mode === 'pupilEnglish' }
+function pupilRussian(mode: CatalogWording): boolean { return mode === 'pupilRussian' || mode === 'currentRussian' }
+function pupilEnglish(mode: CatalogWording): boolean { return mode === 'pupilEnglish' || mode === 'currentEnglish' }
+function editedRussian(mode:CatalogWording):boolean { return mode === 'editedRussian' || pupilRussian(mode) }
+function editedEnglish(mode:CatalogWording):boolean { return mode === 'editedEnglish' || pupilEnglish(mode) }
 
 let applyEditorialWording = true
 
@@ -41,6 +43,7 @@ export function withCanonicalCatalogWording<T>(run: () => T): T {
 export function catalogWording(): CatalogWording {
   const russian = appLocale() === 'ru'
   if (!applyEditorialWording) return russian ? 'canonical' : 'english'
+  if (usesWorkAndRouteStoryWording()) return russian ? 'currentRussian' : 'currentEnglish'
   if (usesCurrentStatementWording()) return russian ? 'pupilRussian' : 'pupilEnglish'
   return russian ? 'editedRussian' : 'editedEnglish'
 }
@@ -57,8 +60,8 @@ function editorialRecord(id: string, mode: CatalogWording) {
 }
 
 function pupilRecord(id:string, mode:CatalogWording) {
-  if (mode === 'pupilRussian') return {...pupilPracticeCopyRussian[id], ...curatedPupilCopyRussian[id]}
-  if (mode === 'pupilEnglish') return {...pupilPracticeCopyEnglish[id], ...curatedPupilCopyEnglish[id]}
+  if (pupilRussian(mode)) return {...pupilPracticeCopyRussian[id], ...curatedPupilCopyRussian[id]}
+  if (pupilEnglish(mode)) return {...pupilPracticeCopyEnglish[id], ...curatedPupilCopyEnglish[id]}
 }
 
 function translatedLabel(label: string, mode: CatalogWording): string {
@@ -158,6 +161,8 @@ const views = {
   editedEnglish:new WeakMap<Lesson, Lesson>(),
   pupilRussian:new WeakMap<Lesson, Lesson>(),
   pupilEnglish:new WeakMap<Lesson, Lesson>(),
+  currentRussian:new WeakMap<Lesson, Lesson>(),
+  currentEnglish:new WeakMap<Lesson, Lesson>(),
 }
 
 /** View of product wording. A saved field must still match its own catalog field by ID and text. */
@@ -179,13 +184,15 @@ export function lessonWithCatalogWording(lesson: Lesson, mode: CatalogWording): 
   }
   const changes = new Map<string, string>()
   const pupil = pupilRecord(lesson.id, mode)
+  const fieldEdition = mode === 'currentRussian' || mode === 'currentEnglish' ? 'current'
+    : pupilRussian(mode) || pupilEnglish(mode) ? 'pupil' : 'edited'
   for (const [path, current] of wording(lesson)) {
     if (fields.get(path) !== current) continue
     const [field,id] = path.split('/',2)
     const pupilLabel = field === 'parameter' ? pupil?.parameterLabels?.[id]
       : field === 'actor' ? pupil?.actorNames?.[id] : undefined
     const editedField = editedRussian(mode) || editedEnglish(mode)
-      ? practiceFieldWording(lesson.id, path, editedRussian(mode) ? 'ru' : 'en', mode === 'pupilRussian' || mode === 'pupilEnglish') : undefined
+      ? practiceFieldWording(lesson.id, path, editedRussian(mode) ? 'ru' : 'en', fieldEdition) : undefined
     const next = path === 'title' ? localizedTitle(lesson.id, current, mode) : pupilLabel ?? editedField ?? ((mode === 'english' || editedEnglish(mode)) ? exerciseById.get(lesson.id)?.labels[current] : undefined) ?? translatedLabel(current, mode)
     if (next !== current) changes.set(path, next)
   }

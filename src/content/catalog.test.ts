@@ -237,7 +237,7 @@ describe('the classroom problem book', () => {
 
   it('distinguishes encounter count from a shorter arc between runners', () => {
     const task = lesson('ring-repeated-meetings')
-    expect(generateStatement(task)).toContain('Не учитывайте встречи за первые 3 мин после старта. Сколько минут пройдёт от старта до третьей встречи после этого времени')
+    expect(generateStatement(task)).toContain('Считайте только встречи, которые произойдут строго позже чем через 3 мин после старта. Сколько минут пройдёт от старта до третьей из этих встреч')
     task.question = {
       kind: 'firstCoincidence', firstId: 'first', secondId: 'second',
       afterMinutes: '3', ordinal: 3, separation: '375',

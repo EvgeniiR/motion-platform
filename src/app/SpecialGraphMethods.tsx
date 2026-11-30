@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
 import { q, Rational, type RationalInput } from '../domain/rational'
+import { displayUnit } from '../domain/units'
 import { graphAxes, GraphGrid, usePlotSize, type Axes } from '../graphAuthoring/GraphPaper'
 import { tr } from '../i18n/messages'
 import { proofPositionLabel } from './proofPositionLabel'
 import type { GraphSpeedEvidence, ProofMoment, TrainEvidence } from '../solver/evidence'
 import { chartScale } from '../timeline/chart'
-import { compact, exact } from '../timeline/labels'
+import { compact, exact, sceneTimeReading, timeInUnit, type SceneTimeUnit } from '../timeline/labels'
 import './specialGraphMethods.css'
 
 interface ReplayProps {
@@ -33,16 +34,20 @@ function plotRange(full:ReturnType<typeof chartScale>, values:Rational[]) {
   return {min:origin,max:ticks[ticks.length-1],ticks}
 }
 
-function readingTicks(ticks:Rational[], readings:Rational[], pixel:(n:Rational) => number, gap:number) {
+function readingTicks(ticks:Rational[], readings:Rational[], pixel:(n:Rational) => number, gap:number, timeUnit:SceneTimeUnit = 'min') {
   const kept:Rational[] = []
-  for (const value of [...readings.filter(n => compact(n) === exact(n)), ...ticks]) {
+  const shortReadings = readings.filter(n => {
+    const value = timeInUnit(n, timeUnit)
+    return compact(value) === exact(value)
+  })
+  for (const value of [...shortReadings, ...ticks]) {
     if (kept.every(tick => Math.abs(pixel(value) - pixel(tick)) > gap)) kept.push(value)
   }
   return kept.sort((a,b) => a.cmp(b))
 }
 
-function Paper({points, readings, ordinate, description, draw}: {
-  points:Point[]; readings:Point[]; ordinate:string; description:string; draw:(axis:Axes) => ReactNode
+function Paper({points, readings, ordinate, description, draw, timeUnit = 'min'}: {
+  points:Point[]; readings:Point[]; ordinate:string; description:string; draw:(axis:Axes) => ReactNode; timeUnit?:SceneTimeUnit
 }) {
   const scale = useDisplayLabelScale()
   const {wrapper,width} = usePlotSize()
@@ -51,13 +56,13 @@ function Paper({points, readings, ordinate, description, draw}: {
   axis.value = plotRange(axis.value,points.map(p => q(p.value)))
   axis.x = t => axis.left + t.sub(axis.time.min).div(axis.time.max.sub(axis.time.min)).toNumber() * (axis.right-axis.left)
   axis.y = v => axis.bottom - v.sub(axis.value.min).div(axis.value.max.sub(axis.value.min)).toNumber() * (axis.bottom-axis.top)
-  axis.time.ticks = readingTicks(axis.time.ticks,readings.map(p => q(p.minutes)),axis.x,44*scale)
+  axis.time.ticks = readingTicks(axis.time.ticks,readings.map(p => q(p.minutes)),axis.x,44*scale,timeUnit)
   axis.value.ticks = readingTicks(axis.value.ticks,readings.map(p => q(p.value)),axis.y,20*scale)
   return <div ref={wrapper} className="special-plot">
-    <div className="ms-axis-names"><span>{ordinate}</span><span>{tr('Время t, мин', 'Time t, min')}</span></div>
+    <div className="ms-axis-names"><span>{ordinate}</span><span>{tr('Время t, {{0}}', 'Time t, {{0}}', displayUnit(timeUnit))}</span></div>
     <svg viewBox={`0 0 ${axis.width} ${axis.height}`} role="img" aria-label={tr('Графическое решение', 'Solution graph')}>
       <desc>{description}</desc>
-      <g className="special-grid"><GraphGrid axis={axis} labelScale={scale}/></g>
+      <g className="special-grid"><GraphGrid axis={axis} labelScale={scale} timeLabel={time => compact(timeInUnit(time, timeUnit))}/></g>
       {draw(axis)}
     </svg>
   </div>
@@ -74,11 +79,11 @@ function PointMark({axis, point, letter, lower = false}: {axis:Axes; point:Point
   </g>
 }
 
-function Reading({point, letter, unit, moment, caption=moment.caption, duration, onReplayProof, onSeek}: ReplayProps & {
-  point:Point; letter:string; unit:string; moment:ProofMoment; caption?:string
+function Reading({point, letter, unit, moment, caption=moment.caption, duration, onReplayProof, onSeek, timeUnit = 'min'}: ReplayProps & {
+  point:Point; letter:string; unit:string; moment:ProofMoment; caption?:string; timeUnit?:SceneTimeUnit
 }) {
-  const label = tr('{{0}} · {{1}}\u00a0мин · {{2}}\u00a0{{3}}', '{{0}} · {{1}}\u00a0min · {{2}}\u00a0{{3}}',
-    letter, number(point.minutes), number(point.value), unit)
+  const label = tr('{{0}} · {{1}}\u00a0{{2}} · {{3}}\u00a0{{4}}', '{{0}} · {{1}}\u00a0{{2}} · {{3}}\u00a0{{4}}',
+    letter, exact(timeInUnit(q(point.minutes), timeUnit)), displayUnit(timeUnit), number(point.value), unit)
   const content = <><strong>{caption}</strong><span>{label}</span></>
   if (onReplayProof || (onSeek && q(point.minutes).cmp(duration) <= 0))
     return <button type="button" data-proof-knot={point.minutes}
@@ -195,7 +200,7 @@ export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence
   const levels = oneMark ? [{name:entryName, value:entryLevel}] : [{name:entryName,value:entryLevel},{name:exitName,value:exitLevel}]
   return <div className="ms-graph-method cp-evidence-grid">
     <div className="cp-evidence-figure">
-      <Paper points={[...left,...right,entry,exit]} readings={[entry,exit]} ordinate={proofPositionLabel(evidence)}
+      <Paper points={[...left,...right,entry,exit]} readings={[entry,exit]} ordinate={proofPositionLabel(evidence)} timeUnit="s"
         description={tr('A — первый конец у отметки «{{0}}», B — последний конец у отметки «{{1}}».',
           'At A the leading end reaches “{{0}}”. At B the trailing end clears “{{1}}”.',entryName,exitName)}
         draw={axis => <>
@@ -204,7 +209,7 @@ export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence
           {[left,right].map((points,i) => <polyline key={i} className={'special-line' + (i ? ' special-right' : '')}
             aria-label={i ? rightLabel : leftLabel} points={points.map(p => axis.x(q(p.minutes))+','+axis.y(q(p.value))).join(' ')}/>)}
           {segments.slice(1).map(s => <g key={s.minutes} data-stage-time={s.minutes}>
-            <title>{tr('Смена скорости при t = {{0}} мин', 'Speed changes at t = {{0}} min', number(s.minutes))}</title>
+            <title>{tr('Смена скорости при t = {{0}}', 'Speed changes at t = {{0}}', sceneTimeReading(s.minutes, 's'))}</title>
             {[q(s.right), q(s.right).sub(length)].map((value,i) => <circle key={i} cx={axis.x(q(s.minutes))}
               cy={axis.y(value)} r={3.4} className={i ? 'special-left-knot' : 'special-right-knot'}/>)}
           </g>)}
@@ -216,8 +221,8 @@ export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence
         {levels.map(level => <li key={level.name + level.value}><i className="special-level-key"/>{level.name} · {number(level.value)} {unit}</li>)}
       </ul>
       <div className="ms-knots">
-        <Reading {...replay} point={entry} letter="A" unit={unit} moment={entryMoment} caption={captions.entry}/>
-        <Reading {...replay} point={exit} letter="B" unit={unit} moment={exitMoment} caption={captions.exit}/>
+        <Reading {...replay} point={entry} letter="A" unit={unit} moment={entryMoment} caption={captions.entry} timeUnit="s"/>
+        <Reading {...replay} point={exit} letter="B" unit={unit} moment={exitMoment} caption={captions.exit} timeUnit="s"/>
       </div>
     </div>
     <TrainPassageReading evidence={evidence} graph/>

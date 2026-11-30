@@ -1,5 +1,6 @@
 import { tr } from '../i18n/messages'
 import { exerciseDerivation } from './exerciseDerivation';
+import { checkShortestRingDistances } from './shortestRingDistances';
 import { validateExperimentInteractions } from '../domain/experimentInteractions';
 import { shortProof } from './shortProof';
 import type { Lesson } from '../domain/model';
@@ -169,6 +170,7 @@ function branch(problem: Problem, path: CaseBinding[] = []): Solution {
 export function solve(lesson: Lesson): Solution {
   try {
     validateExperimentInteractions(lesson);
+    checkShortestRingDistances(lesson);
     if (lesson.scene.repeatRoute) return solveRepeatRoute(lesson);
     if (lesson.workComparison) return solveWorkComparison(lesson);
     if (velocitySceneUnits(lesson.scene) && !['speedProfile','parameter','custom'].includes(lesson.question.kind))

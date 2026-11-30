@@ -73,6 +73,7 @@ export interface StoryContext {
 export interface StatementStory {
   facts: Phrase[]
   question?: Phrase
+  includesRunSetup?: boolean
   includesObservations?: boolean
   includesEventFacts?: boolean
   includesRelations?: boolean

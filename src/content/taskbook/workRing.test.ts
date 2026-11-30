@@ -17,7 +17,9 @@ describe('editable work and circular taskbook scenes', () => {
     const lesson = workRing(row('work-stagger', 'completionHours', {
       target:130, firstRate:20, secondRate:10, delayHours:2,
     }, {value:'5', unit:'h'}))
-    expect(solve(lesson).answer).toBe('5 ч от начала')
+    const delayed = solve(lesson)
+    expect(delayed.answer).toBe('5 ч от начала')
+    expect(delayed.steps.some(step => step.methodKey?.startsWith('simultaneous-work:'))).toBe(false)
     lesson.parameters.find(p => p.id === 'target')!.value = '30'
     const result = solve(lesson)
     expect(result.answer).toBe('1,5 ч от начала')
@@ -30,7 +32,9 @@ describe('editable work and circular taskbook scenes', () => {
 
   it('keeps the requested time unit on private and public round trips and checks its wire version', () => {
     const lesson = workRing(row('work-solo-to-together', 'togetherHours', {soloHours:[4,12]}, {value:'3',unit:'h'}))
-    expect(solve(lesson).steps.map(s => s.body).join(' ')).toContain('1/4 + 1/12 = 1/3')
+    const solution = solve(lesson)
+    expect(solution.steps.slice(-2).map(s => s.title)).toEqual(['Складываем производительности','Находим время совместной работы'])
+    expect(solution.steps.map(s => s.body).join(' ')).toContain('1/4 + 1/12 = 1/3')
     const doc = {version:8 as const, lesson, notes:[]}
     expect(requiredLessonDocumentVersion(doc)).toBe(8)
     expect(decodeLessonDocument(doc).lesson.question).toEqual(lesson.question)

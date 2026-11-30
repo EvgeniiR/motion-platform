@@ -90,6 +90,12 @@ test('a teacher builds a new tank with a stop and a target in litres', async ({p
   expect(scene.actors[0].stages.map(s => [s.start, s.rate])).toEqual([
     [{kind:'time',minutes:'0'}, '8'], [{kind:'time',minutes:'4'}, '0'],
   ])
+  await expect(page.getByTestId('statement')).toContainText(/закры.*4\s*мин|4\s*мин.*закры/iu)
+  await page.getByRole('button', {name:'Разобрать задачу',exact:true}).click()
+  const proof = page.getByRole('region', {name:'Автоматический разбор'})
+  await expect(proof.getByTestId('solver-answer')).toHaveText(/4\s*мин от начала/u)
+  await proof.getByRole('button', {name:/Показать на сцене · 4 мин/}).last().click()
+  await expect(page.getByRole('slider', {name:'Шкала времени'})).toHaveAttribute('aria-valuetext', '4 мин')
 })
 
 test('a new workshop uses a whole-order question and accepts a custom unit', async ({page}) => {

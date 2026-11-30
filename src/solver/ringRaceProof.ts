@@ -1,55 +1,26 @@
 import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
-import { sameScalar, type Actor, type Scalar } from '../domain/model'
-import { displayUnit } from '../domain/units'
+import { minutesPerPeriod, sameScalar, type Actor } from '../domain/model'
+import { compactRingFinishSources, lapGainByFinish, stagedRingFinishSources } from '../domain/ringFinishRace'
+import { ringOvertakeSources } from '../domain/ringOvertakes'
+import { displayUnit, sceneUnits } from '../domain/units'
 import { q } from '../domain/rational'
 import { format, reader, unitName, type Problem, type Solution, type Step } from './facts'
-import { divisionText } from './notation'
-
-const op = (s:Scalar, kind:'add'|'sub'|'mul'|'div'): s is Extract<Scalar,{op:string}> => typeof s === 'object' && 'op' in s && s.op === kind
-const expr = (op:'add'|'sub'|'mul'|'div', left:Scalar, right:Scalar):Scalar => ({op,left,right})
-function otherFactor(product:Scalar, factor:Scalar) {
-  if (!op(product, 'mul')) return
-  if (sameScalar(product.left, factor)) return product.right
-  if (sameScalar(product.right, factor)) return product.left
-}
-function hasEquality(problem:Problem, a:Scalar, b:Scalar) {
-  return problem.relations?.some(r => (sameScalar(a,r.left) && sameScalar(b,r.right)) || (sameScalar(a,r.right) && sameScalar(b,r.left)))
-}
-
-// Match the stated fractional-lap bound independently of a particular set of
-// numbers. A coincidentally short distance is insufficient for this argument.
-function statesLeadBelowOneLap(problem:Problem, lead:Scalar) {
-  return problem.parameters.some(p => {
-    if (p.unit !== '1' || p.domain?.max === undefined) return false
-    const upper = q(p.domain.max).cmp(1)
-    if (upper > 0 || (upper === 0 && !p.domain.maxExclusive)) return false
-    const fraction:Scalar = {param:p.id}
-    return hasEquality(problem,expr('mul',fraction,problem.scene.extent),lead) ||
-      hasEquality(problem,expr('mul',problem.scene.extent,fraction),lead)
-  })
-}
+import { divisionText, symbolFor } from './notation'
 
 type Solved = Extract<Solution,{status:'solved'}>
 
 /** The initial advantage equals both the early starter's distance before the
  * second start and the gain made by the late starter before their first pass. */
 function observedPasses(problem:Problem, result:Solved, late:Actor, early:Actor):Step[] | undefined {
-  if (late.stages.length !== 1 || early.stages.length !== 1) return
   const {scene} = problem, read = reader(problem)
-  const a = early.stages[0], b = late.stages[0]
-  if (a.start.kind !== 'time' || read(a.start.minutes,'min').exact().cmp(0) !== 0 || b.start.kind !== 'time' ||
-      !op(a.rate,'sub') || !sameScalar(a.rate.left,b.rate) || !op(a.rate.right,'div') || !sameScalar(a.rate.right.left,scene.extent)) return
-  const advantage = a.rate.right
-  const delay = read(b.start.minutes,'min').exact(), interval = read(advantage.right,'min').exact()
-  const lap = read(scene.extent,scene.unit).exact(), rateUnit = unitName(scene.unit + '/min')
-  if (delay.cmp(0) <= 0 || interval.cmp(0) <= 0) return
-  const gain = lap.div(interval)
-  for (const r of problem.relations ?? []) {
-    for (const [headStart,catchUp] of [[r.left,r.right],[r.right,r.left]]) {
-      const delayTerm = otherFactor(headStart, a.rate), timeTerm = otherFactor(catchUp, advantage)
-      if (!delayTerm || !sameScalar(delayTerm,b.start.minutes) || !timeTerm || !statesLeadBelowOneLap(problem,catchUp)) continue
-      const first = read(timeTerm,'min').exact(), lead = gain.mul(first)
+  for (const terms of ringOvertakeSources(problem, early, late)) {
+      if (read(terms.firstStart,'min').exact().cmp(0) !== 0) continue
+      const delay = read(terms.delay,'min').exact(), interval = read(terms.nextPass,'min').exact()
+      if (delay.cmp(0) <= 0 || interval.cmp(0) <= 0) continue
+      const lap = read(scene.extent,scene.unit).exact(), rateUnit = unitName(scene.unit + '/min')
+      const gain = lap.div(interval)
+      const first = read(terms.firstPass,'min').exact(), lead = gain.mul(first)
       if (lead.cmp(0) <= 0 || lead.cmp(lap) >= 0) continue
       const slower = lead.div(delay), faster = slower.add(gain)
       if (faster.toString() !== result.answerKey) continue
@@ -67,32 +38,19 @@ function observedPasses(problem:Problem, result:Solved, late:Actor, early:Actor)
           body:tr('Первый прошёл это расстояние за {{0}} мин до старта второго. Его скорость равна {{1}} = {{2}} {{3}}. Второй двигался быстрее на {{4}} {{3}}, значит, его скорость равна {{2}} + {{4}} = {{5}} {{3}}.',
             'The early starter covered that distance in {{0}} min, at {{1}} = {{2}} {{3}}. The late starter was {{4}} {{3}} faster, so their speed was {{2}} + {{4}} = {{5}} {{3}}.',
             format(delay), divisionText(lead,delay), format(slower), rateUnit, format(gain), format(faster))}]
-    }
   }
 }
 
 /** Recognize a common course and two full-race times joined by the stated
  * finish gap. The first full-lap gain must occur while both are still racing. */
 function finishGap(problem:Problem, result:Solved, slow:Actor, fast:Actor):Step[] | undefined {
-  if (fast.stages.length !== 3 || slow.stages.length !== 2) return
   const read = reader(problem), {scene} = problem
-  const [start, pass, finish] = fast.stages, [otherStart, otherFinish] = slow.stages
-  if (start.start.kind !== 'time' || otherStart.start.kind !== 'time' || read(start.start.minutes,'min').exact().cmp(0) !== 0 ||
-      read(otherStart.start.minutes,'min').exact().cmp(0) !== 0 || pass.start.kind !== 'time' || finish.start.kind !== 'afterPrevious' ||
-      !sameScalar(start.rate, pass.rate) || !op(start.rate,'div') || !op(start.rate.right,'add') ||
-      !sameScalar(start.rate.right.left,pass.start.minutes) || !sameScalar(start.rate.right.right,finish.start.minutes) ||
-      otherFinish.start.kind !== 'distance' || otherFinish.start.actorId !== slow.id || !sameScalar(otherFinish.start.distance,start.rate.left) ||
-      read(finish.rate,scene.unit+'/min').exact().cmp(0) !== 0 || read(otherFinish.rate,scene.unit+'/min').exact().cmp(0) !== 0) return
-  const observed = problem.eventFacts?.find(f => f.kind === 'elapsed' && f.fromStageId === finish.id && f.toStageId === otherFinish.id)
-  if (!observed || observed.kind !== 'elapsed') return
-  const slowRate = expr('div', start.rate.left, expr('add',start.rate.right,observed.minutes))
-  if (!hasEquality(problem,otherStart.rate,slowRate) ||
-      !hasEquality(problem,expr('mul',expr('sub',start.rate, slowRate),pass.start.minutes),scene.extent)) return
-  const lapsTerm = otherFactor(start.rate.left, scene.extent)
-  if (!lapsTerm) return
-  const laps = read(lapsTerm,'1').exact(), lap = read(scene.extent,scene.unit).exact()
-  const race = lap.mul(laps), gap = read(observed.minutes,'min').exact(), passTime = read(pass.start.minutes,'min').exact()
-  if (laps.denominator !== 1n || laps.cmp(1) <= 0 || gap.cmp(0) <= 0 || passTime.cmp(0) <= 0) return
+  const course = stagedRingFinishSources(problem,slow,fast)
+  if (!course || course.starts.some(time => read(time,'min').exact().cmp(0) !== 0) ||
+      course.stopRates.some(rate => read(rate,sceneUnits(scene).rate).exact().cmp(0) !== 0)) return
+  const laps = read(course.laps,'1').exact(), lap = read(scene.extent,scene.unit).exact()
+  const race = lap.mul(laps), gap = read(course.gap,'min').exact(), passTime = read(course.passTime,'min').exact()
+  if (!lapGainByFinish(laps,passTime,gap)) return
   const hour = scene.period === 'hour', period = hour ? q(60) : q(1)
   // The algebra engine has already found the exact root. Verify the same root
   // in finish-time coordinates before showing its positive-square derivation.
@@ -127,6 +85,50 @@ function finishGap(problem:Problem, result:Solved, slow:Actor, fast:Actor):Step[
       moment:{minutes:slowTime.toString(),caption:slowCaption}}]
 }
 
+function compactFinishGap(problem:Problem, result:Solved, target:Problem['parameters'][number]):Step[] | undefined {
+  const setup = result.steps.find(step => step.methodKey === 'race-finish-gap')
+  if (!setup) return
+  const {scene} = problem
+  const race = (problem.relations ?? []).flatMap(relation => [[relation.left,relation.right],[relation.right,relation.left]]
+    .flatMap(([left,right]) => compactRingFinishSources(problem,relation,target.id,left,right) ?? []))[0]
+  if (!race) return
+  const read = reader(problem)
+  const lap = read(scene.extent,scene.unit).exact(), laps = read(race.laps,'1').exact()
+  const pass = read(race.passTime,'min').exact(), gap = read(race.gap,'min').exact()
+  if (!lapGainByFinish(laps,pass,gap)) return
+  const period = q(minutesPerPeriod(scene.period)), unit = unitName(scene.unit)
+  const rateUnit = unitName(sceneUnits(scene).rate), timeUnit = unitName(scene.period === 'hour' ? 'h' : 'min')
+  const passDuration = pass.div(period), gapDuration = gap.div(period)
+  const distance = lap.mul(laps), advantage = lap.div(passDuration), speed = q(result.answerKey)
+  if (speed.cmp(0) <= 0) return
+  const fastTime = distance.div(speed.add(advantage)), slowTime = distance.div(speed)
+  if (fastTime.cmp(passDuration) < 0 || slowTime.sub(fastTime).cmp(gapDuration) !== 0) return
+  const half = advantage.div(2), numerator = distance.mul(advantage), product = numerator.div(gapDuration)
+  const square = product.add(half.mul(half)), squareRoot = speed.add(half)
+  if (squareRoot.mul(squareRoot).cmp(square) !== 0) return
+
+  const x = symbolFor(target), difference = format(advantage), length = format(distance)
+  const passInRateUnit = period.cmp(1) === 0 ? '' : ' = ' + format(passDuration) + ' ' + timeUnit
+  return [{title:setup.title,methodKey:'race-finish-gap',body:tr(
+    'Каждый гонщик проезжает {{0}} × {{1}} = {{2}} {{3}}. К первому обгону ведущий гонщик проходит на {{1}} {{3}} больше за {{4}} мин{{5}}. Разность скоростей равна {{6}} = {{7}} {{8}}.',
+    'Each racer travels {{0}} × {{1}} = {{2}} {{3}}. At the first pass the leading racer has covered {{1}} {{3}} more in {{4}} min{{5}}. The difference in speeds is {{6}} = {{7}} {{8}}.',
+    format(laps),format(lap),length,unit,format(pass),passInRateUnit,divisionText(lap,passDuration),difference,rateUnit)},
+    {title:tr('Разность времён финиша','Difference between finish times'),methodKey:'race-finish-gap:time-equation',body:tr(
+      'Пусть {{0}} — скорость второго гонщика в {{1}}, где {{0}} > 0. Скорость первого — {{0}} + {{2}}. Делим дистанцию каждого гонщика на его скорость. Второй тратит на {{3}} {{4}} больше.\n{{5}}/{{0}} − {{5}}/({{0}} + {{2}}) = {{3}}.',
+      'Let {{0}} be the second racer’s speed in {{1}}, with {{0}} > 0. The first racer’s speed is {{0}} + {{2}}. Divide each racer’s distance by their speed. The second takes {{3}} {{4}} longer.\n{{5}}/{{0}} − {{5}}/({{0}} + {{2}}) = {{3}}.',
+      x,rateUnit,difference,format(gapDuration),timeUnit,length)},
+    {title:tr('Скорость второго гонщика','Speed of the second racer'),methodKey:'race-finish-gap:positive-root',body:tr(
+      'После приведения дробей к общему знаменателю числитель равен {{9}} × {{1}} = {{10}}. Из уравнения получаем {{0}}({{0}} + {{1}}) = {{11}} = {{2}}. Дополняем до квадрата.\n({{0}} + {{3}})² = {{2}} + {{4}} = {{5}}.\nВыражение {{0}} + {{3}} положительно, поэтому {{0}} = {{6}} − {{3}} = {{7}} {{8}}.',
+      'The fractions have a common denominator and their combined numerator is {{9}} × {{1}} = {{10}}. The equation gives {{0}}({{0}} + {{1}}) = {{11}} = {{2}}. Complete the square.\n({{0}} + {{3}})² = {{2}} + {{4}} = {{5}}.\nSince {{0}} + {{3}} is positive, {{0}} = {{6}} − {{3}} = {{7}} {{8}}.',
+      x,difference,format(product),format(half),format(half.mul(half)),format(square),format(squareRoot),format(speed),rateUnit,
+      length,format(numerator),divisionText(numerator,gapDuration))},
+    {title:tr('Проверяем разность времён','Check the difference in times'),
+      methodKey:'race-finish-gap:' + (fastTime.cmp(passDuration) === 0 ? 'gain-at-finish' : 'gain-before-finish'),body:tr(
+      'При этих скоростях первый финиширует через {{0}} мин после старта, второй — через {{1}} мин. Разность {{1}} − {{0}} = {{2}} мин совпадает с условием.',
+      'At these speeds the first racer finishes {{0}} min after the start and the second finishes {{1}} min after the start. The difference {{1}} − {{0}} = {{2}} min agrees with the givens.',
+      format(fastTime.mul(period)),format(slowTime.mul(period)),format(gap))}]
+}
+
 export function ringRaceProof(problem:Problem, result:Solved):Step[] | undefined {
   const {question, scene} = problem
   if (question.kind !== 'parameter' || scene.actors.length !== 2) return
@@ -140,5 +142,6 @@ export function ringRaceProof(problem:Problem, result:Solved):Step[] | undefined
     const overtakes = observedPasses(problem,result,asked,other)
     if (overtakes) return overtakes
   }
-  if (rateUnit === scene.unit+(scene.period === 'hour' ? '/h' : '/min')) return finishGap(problem,result,asked,other)
+  if (rateUnit === scene.unit+(scene.period === 'hour' ? '/h' : '/min'))
+    return finishGap(problem,result,asked,other) ?? compactFinishGap(problem,result,target)
 }

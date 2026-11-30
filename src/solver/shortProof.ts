@@ -12,6 +12,11 @@ import { ringMeetingProof } from './ringMeetingProof'
 import { ringRaceProof } from './ringRaceProof'
 import { workshopArithmetic } from './workshopArithmetic'
 import { waterProof } from './waterProof'
+import { driftReturnProof } from './driftReturnProof'
+import { stoppedVoyageProof } from './stoppedVoyageProof'
+import { riverTimeDifferenceProof } from './riverTimeDifferenceProof'
+import { separateOrderRatesProof } from './separateOrderRatesProof'
+import { brakingProof } from './brakingProof'
 import { pairedContributions } from './pairedContributions'
 import { unitJumpEndpointProof } from './unitJumpEndpoint'
 
@@ -22,6 +27,8 @@ export function shortProof(problem:Problem, result:Solution): Solution {
   try {
     const jumpEndpoints = unitJumpEndpointProof(problem,result)
     if (jumpEndpoints) return {...result,steps:jumpEndpoints}
+    const braking = brakingProof(problem,result)
+    if (braking) return {...result,...braking}
     const travel = roadJourneyProof(problem,result) ?? roadEncounterProof(problem,result) ?? roadContactProof(problem,result) ?? roadTimeProof(problem,result) ?? nativeRoadProof(problem,result)
     if (travel) return {...result,steps:travel}
     const rail = railPassageProof(problem,result)
@@ -32,10 +39,14 @@ export function shortProof(problem:Problem, result:Solution): Solution {
       const steps = ringMeetingProof(problem,result) ?? ringRaceProof(problem,result)
       return steps ? {...result,steps} : result
     }
+    const voyage = driftReturnProof(problem,result) ?? stoppedVoyageProof(problem,result) ?? riverTimeDifferenceProof(problem,result)
+    if (voyage) return {...result,...voyage}
     const water = waterProof(problem,result)
     if (water) return {...result,steps:water}
     const workshop = workshopArithmetic(problem,result)
-    if (workshop) return {...result,steps:workshop}
+    if (workshop) return {...result,...workshop}
+    const orders = separateOrderRatesProof(problem,result)
+    if (orders) return {...result,...orders}
     const pairs = pairedContributions(problem,result)
     if (pairs) return {...result,...pairs}
     const plans = compareMeetingPlans(problem)

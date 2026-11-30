@@ -1,6 +1,6 @@
-import { usesCurrentStatementWording, usesRevisedStatementWording } from './statementWording'
+import { usesCurrentStatementWording, usesRevisedStatementWording, usesSceneStoryWording, usesWorkAndRouteStoryWording } from './statementWording'
 import { conventionalClockStart } from '../domain/clock'
-import { minutesPerPeriod, parameterDomain, type Actor, type Landmark, type Stage } from '../domain/model'
+import { minutesPerPeriod, parameterDomain, sameScalar, type Actor, type Landmark, type Stage } from '../domain/model'
 import { q } from '../domain/rational'
 import { displayUnit } from '../domain/units'
 import { velocitySceneUnits } from '../domain/velocityScene'
@@ -8,6 +8,7 @@ import { appLocale, tr } from '../i18n/messages'
 import { graphRunEnd, isUndisclosedDescription, statementDirection } from './statementNodes'
 import { statementSubjectName } from './statementNames'
 import { join, localPhrase as say, type Phrase, type StatementStory, type StoryContext } from './statementStory'
+import { clockObservationStory } from './clockObservationStory'
 
 function markName(ctx: StoryContext, mark: Landmark): Phrase {
   return ctx.bind({kind:'landmark', markId:mark.id, field:'name'}, undefined, 'place')
@@ -25,7 +26,15 @@ function startsAtZero(ctx: StoryContext, stage: Stage): boolean {
   return stage.start.kind === 'time' && ctx.known(stage.start.minutes, ctx.units.time)?.cmp(0) === 0
 }
 
+function numberedOccurrence(ordinal: number): string {
+  const suffix = new Intl.PluralRules('en', {type:'ordinal'}).select(ordinal)
+  const ending = suffix === 'one' ? 'st' : suffix === 'two' ? 'nd' : suffix === 'few' ? 'rd' : 'th'
+  return tr('{{0}}-й', '{{0}}{{1}}', ordinal, ending)
+}
+
 function occurrence(ordinal = 1): string | undefined {
+  if (usesWorkAndRouteStoryWording() && Number.isSafeInteger(ordinal) && ordinal > 3)
+    return tr('в {{0}} раз', 'for the {{0}} time', numberedOccurrence(ordinal))
   return [
     tr('впервые', 'for the first time'),
     tr('во второй раз', 'for the second time'),
@@ -35,10 +44,13 @@ function occurrence(ordinal = 1): string | undefined {
 
 function clock(ctx: StoryContext): StatementStory | undefined {
   const {scene, question} = ctx.lesson
-  if (scene.environment !== 'clock' || scene.landmarks.length || question.kind !== 'firstCoincidence') return
+  if (scene.environment !== 'clock' || scene.landmarks.length) return
   const reading = conventionalClockStart(ctx.lesson)
+  if (!reading) return
+  if (question.kind !== 'firstCoincidence')
+    return usesWorkAndRouteStoryWording() ? clockObservationStory(ctx, reading) : undefined
   const nth = occurrence(question.ordinal)
-  if (!reading || !nth || question.firstId === question.secondId || !scene.actors.every(hand =>
+  if (!nth || question.firstId === question.secondId || !scene.actors.every(hand =>
     [question.firstId, question.secondId].includes(hand.id) && hand.name === (hand.glyph === 'hourHand'
       ? tr('Часовая стрелка', 'Hour hand') : tr('Минутная стрелка', 'Minute hand')))) return
   const time = ctx.bind({kind:'clockStart'}, reading)
@@ -48,6 +60,8 @@ function clock(ctx: StoryContext): StatementStory | undefined {
   const angleValue = angle === undefined ? undefined : ctx.known(angle,ctx.units.quantity)
   const askingAngle = angle !== undefined && angleValue?.cmp(0) !== 0
   const quarter = angleValue && ctx.known(scene.extent,ctx.units.quantity)?.cmp(angleValue.mul(4)) === 0
+  const excludeStart = usesWorkAndRouteStoryWording() && reading === '12:00'
+    ? say(' Начальное совпадение в {{0}} не учитывайте.', ' Exclude the initial coincidence at {{0}}.', time) : ''
   return {
     facts:[say('На часах {{0}}.', 'The clock shows {{0}}.', time)],
     question:quarter
@@ -57,8 +71,8 @@ function clock(ctx: StoryContext): StatementStory | undefined {
       ? say('Через сколько минут стрелки {{1}} образуют меньший угол, равный {{2}}? Начальное положение в {{0}} не учитывайте.',
         'How many minutes later will the smaller angle between the hands be {{2}} {{1}}? Exclude the initial position at {{0}}.',
         time, nth, ctx.amount(angle, ctx.units.quantity))
-      : say('Через сколько минут часовая и минутная стрелки {{1}} совпадут?',
-        'How many minutes later will the hour and minute hands coincide {{1}}?', time, nth),
+      : say('Через сколько минут часовая и минутная стрелки {{0}} совпадут?{{1}}',
+        'How many minutes later will the hour and minute hands coincide {{0}}?{{1}}', nth, excludeStart),
   }
 }
 
@@ -78,7 +92,9 @@ function ring(ctx: StoryContext): StatementStory | undefined {
     const sa = statementDirection(ctx.lesson, a.stages[0].rate, ctx.units.rate)
     const sb = statementDirection(ctx.lesson, b.stages[0].rate, ctx.units.rate)
     if (!sa || !sb) return
-    const runners = a.glyph === 'runner' && b.glyph === 'runner'
+    const runners = a.glyph === 'runner' && b.glyph === 'runner' &&
+      (!usesWorkAndRouteStoryWording() || [a,b].every(actor =>
+        /^(?:Бегун(?: \d+)?|(?:Первый|Второй) бегун|Runner(?: \d+)?|(?:First|Second) runner)$/iu.test(actor.name)))
     const modernRunner = runners && usesCurrentStatementWording()
     if (modernRunner) facts.push(say('Два бегуна одновременно стартуют у отметки {{1}} и бегут {{2}}. Длина круга — {{0}}.',
       'Two runners set off together from {{1}} and run {{2}} around a circular track. One lap is {{0}}.',
@@ -110,8 +126,13 @@ function ring(ctx: StoryContext): StatementStory | undefined {
   const nth = occurrence(question.ordinal)
   if (!nth) return
   const cutoff = ctx.known(question.afterMinutes, ctx.units.time)
-  const count = [tr('первой', 'first'), tr('второй', 'second'), tr('третьей', 'third')][(question.ordinal ?? 1) - 1]
+  const ordinal = question.ordinal ?? 1
+  const count = ordinal <= 3
+    ? [tr('первой', 'first'), tr('второй', 'second'), tr('третьей', 'third')][ordinal - 1] : numberedOccurrence(ordinal)
   const ask = cutoff?.cmp(0) === 0 ? say('Через сколько минут после старта они {{0}} встретятся?', 'How many minutes after the start will they meet {{0}}?', nth)
+    : usesWorkAndRouteStoryWording() ? say('Считайте только встречи, которые произойдут строго позже чем через {{0}} после старта. Сколько минут пройдёт от старта до {{1}} из этих встреч?',
+      'Count only meetings strictly more than {{0}} after the start. How many minutes after the start will the {{1}} of these meetings occur?',
+      ctx.amount(question.afterMinutes,ctx.units.time),count)
     : usesCurrentStatementWording() ? say('Не учитывайте встречи за первые {{0}} после старта. Сколько минут пройдёт от старта до {{1}} встречи после этого времени?',
       'Ignore any meetings during the first {{0}} after the start. How many minutes after the start will the {{1}} meeting after that interval occur?',
       ctx.amount(question.afterMinutes,ctx.units.time),count)
@@ -186,6 +207,21 @@ function arrivalAt(stage: Stage, actor: Actor, mark: Landmark): boolean {
   return stage.start.kind === 'reaches' && stage.start.actorId === actor.id && stage.start.markId === mark.id
 }
 
+/** A measurement tied to the return declares that the upstream leg was completed. */
+function measuredOwnSpeed(ctx: StoryContext, outward: Stage, back: Stage, finish: Stage, raft?: Actor) {
+  const {question, parameters, eventFacts, observations} = ctx.lesson
+  if (question.kind !== 'parameter' || observations?.length) return
+  const entry = parameters.find(p => p.id === question.paramId && !p.given)
+  if (!entry) return
+  const rate = {param:entry.id}
+  if (!sameScalar(outward.rate,rate) || !sameScalar(back.rate,{op:'sub',left:'0',right:rate})) return
+  if (eventFacts?.some(fact => raft
+    ? fact.kind === 'distanceAtStage' && fact.stageId === finish.id && fact.actorId === raft.id &&
+      ctx.known(fact.distance,ctx.units.quantity)?.cmp(0) === 1
+    : fact.kind === 'elapsed' && fact.fromStageId === outward.id && fact.toStageId === finish.id &&
+      ctx.known(fact.minutes,ctx.units.time)?.cmp(0) === 1)) return entry
+}
+
 function returnJourney(ctx: StoryContext): StatementStory | undefined {
   const {scene, question} = ctx.lesson
   const water = scene.environment === 'river' || scene.environment === 'lake'
@@ -213,7 +249,6 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
   const back = stages[pause ? 2 : 1]
   const finish = stages[pause ? 3 : 2]
   if (!back || back.docked || stages.length > (pause ? 4 : 3) || statementDirection(ctx.lesson,back.rate,ctx.units.rate) !== -direction ||
-      [outward, back].some(s => isUndisclosedDescription(ctx.lesson,s.rate)) ||
       (finish && (!arrivalAt(finish,subject,home) || !(finish.docked || (!river && ctx.known(finish.rate,ctx.units.rate)?.cmp(0) === 0))))) return
   if (raft && (!river || !ctx.equals(raft.initial,subject.initial,ctx.units.quantity) || raft.stages.length !== 1 ||
       !startsAtZero(ctx,raft.stages[0]) || raft.stages[0].docked || raft.stages[0].graph || ctx.known(raft.stages[0].rate,ctx.units.rate)?.cmp(0) !== 0)) return
@@ -237,6 +272,17 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
     const rate = ctx.known(s.rate,ctx.units.rate)
     return rate && rate.add(flow).cmp(0) !== (i ? -direction : direction)
   })) return
+  // A zero-based landmark reading is itself the distance. Otherwise retain
+  // both live readings so an edit to either mark still reaches the description.
+  const originIsFixedZero = typeof home.at === 'string' && from.cmp(0) === 0 && direction === 1
+  const stop = pause && back.start.kind === 'afterPrevious' ? back.start.minutes : undefined
+  const stopDuration = stop === undefined ? undefined : ctx.known(stop,ctx.units.time)
+  const measuredSpeed = usesSceneStoryWording() && river && finish && originIsFixedZero && flow?.cmp(0) === 1 &&
+    (!pause || (stopDuration && stopDuration.cmp(0) >= 0)) &&
+    (!raft || ctx.known(outward.start.minutes,ctx.units.time)?.cmp(0) === 1) &&
+    isUndisclosedDescription(ctx.lesson,outward.rate) &&
+    measuredOwnSpeed(ctx,outward,back,finish,raft)
+  if (!measuredSpeed && [outward, back].some(s => isUndisclosedDescription(ctx.lesson,s.rate))) return
 
   // A scheduled restart after reaching a landmark must allow enough time to
   // get there. An impossible or undetermined schedule needs the general rules.
@@ -255,6 +301,46 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
     ? say('в сторону {{0}}', 'in the direction of {{0}}', ctx.bind({kind:'landmark',markId:away.id,field:'name'},undefined,'ofPlace'))
     : location(away,'towardsPlace')
   const name = ctx.bind({kind:'actor',actorId:subject.id},undefined,'indefinite')
+  if (measuredSpeed) {
+    const magnitude = ctx.amount(current,ctx.units.rate,true,{kind:'scene',field:'current',absolute:true})
+    const launch = ctx.bind({kind:'actor',actorId:subject.id},undefined,'opening')
+    const facts: Phrase[] = []
+    if (raft) {
+      const float = ctx.bind({kind:'actor',actorId:raft.id},undefined,'opening')
+      facts.push(say('{{0}} начинает дрейфовать {{1}} вместе с течением.',
+        '{{0}} starts drifting {{1}} with the current.', float,fromHome))
+      const source = outward.start.minutes
+      facts.push(typeof source === 'object' && 'param' in source
+        ? say('Через {{0}} после этого оттуда же отправляется {{1}}. Судно идёт по течению {{2}}.',
+          '{{0}} later, {{1}} leaves the same point and heads downstream {{2}}.',
+          ctx.amount(source,ctx.units.time),name,toAway)
+        : say('{{0}} оттуда же отправляется {{1}}. Судно идёт по течению {{2}}.',
+          '{{0}} {{1}} leaves the same point and heads downstream {{2}}.',
+          ctx.bind({kind:'stage',actorId:subject.id,stageId:outward.id,field:'start'},undefined,'opening'),name,toAway))
+    } else facts.push(say('{{0}} отправляется {{1}} по течению {{2}}.',
+      '{{0}} travels downstream {{1}} {{2}}.',launch,fromHome,toAway))
+    facts.push(say('Расстояние между пунктами — {{0}}. Скорость течения — {{1}}.',
+      'The two points are {{0}} apart, and the current flows at {{1}}.',coordinate(ctx,away),magnitude))
+    if (pause) {
+      facts.push(typeof stop === 'object' && 'param' in stop
+        ? say('Судно стоит {{0}} {{1}}, а затем отправляется обратно против течения.',
+          'The boat stops {{0}} for {{1}}, then sets off upstream.',atAway,ctx.amount(stop,ctx.units.time))
+        : say('Судно останавливается {{0}}. {{1}} судно отправляется обратно против течения.',
+          'The boat stops {{0}}. {{1}} the boat sets off upstream.',atAway,
+          ctx.bind({kind:'stage',actorId:subject.id,stageId:back.id,field:'start'},undefined,'opening')))
+    } else facts.push(say('Судно разворачивается {{0}} и сразу идёт обратно против течения.',
+      'The boat turns around {{0}} and heads straight back upstream.',atAway))
+    facts.push(tr('На обоих участках собственная скорость судна одинакова.',
+      'The boat has the same still-water speed on both legs.'))
+    const bounds = join(ctx.lesson.parameters.map(p => {
+      const bound = parameterDomain(p)
+      // Both completed legs imply a positive still-water speed. Stronger or
+      // additional constraints are independent givens and remain visible.
+      return p === measuredSpeed && bound?.min !== undefined && q(bound.min).cmp(0) === 0 &&
+        bound.minExclusive && bound.max === undefined && !bound.integer ? '' : ctx.domainText(p)
+    }), ' ')
+    return {facts:[join(facts, ' '),bounds], includesBounds:true}
+  }
   const firstRate = ctx.stageRate(subject,outward,true), secondRate = ctx.stageRate(subject,back,true)
   const frame = river ? tr(' относительно воды',' relative to the water') : ''
   const verb = water ? tr('идёт', 'travels') : tr('едет', 'rides')
@@ -262,9 +348,6 @@ function returnJourney(ctx: StoryContext): StatementStory | undefined {
   const upstream = flowSign !== 0 && flow && direction !== flowSign
   const course = downstream ? tr(' по течению',' downstream') : upstream ? tr(' против течения',' upstream') : ''
   const facts: Phrase[] = []
-  // A zero-based landmark reading is itself the distance. Otherwise retain
-  // both live readings so an edit to either mark still reaches this sentence.
-  const originIsFixedZero = typeof home.at === 'string' && from.cmp(0) === 0 && direction === 1
   if (raft) {
     if (!flow || !flowSign || ctx.known(outward.start.minutes,ctx.units.time)?.cmp(0) !== 1) return
     facts.push(say('Сначала {{0}} плывёт по течению {{1}}. Через {{2}} из того же пункта отправляется {{3}}.',

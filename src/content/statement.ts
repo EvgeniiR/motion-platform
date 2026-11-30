@@ -1,5 +1,5 @@
 import {speedProfileQuestion} from '../solver/speedProfile'
-import { statementWording, usesCurrentStatementWording, usesPreviousStatementWording, usesRevisedStatementWording } from './statementWording'
+import { statementWording, usesCurrentStatementWording, usesExpandedSceneStoryWording, usesPreviousStatementWording, usesRevisedStatementWording, usesSceneStoryWording, usesWorkAndRouteStoryWording } from './statementWording'
 import { catalogLandmarkLabel, catalogQuantityLabel, statementSubjectName } from './statementNames'
 import { displayLesson, displayTrialName } from './builtinLocale'
 import { appLocale, tr } from '../i18n/messages'
@@ -21,6 +21,19 @@ import { velocitySceneUnits } from '../domain/velocityScene'
 import { graphRunEnd, isUndisclosedDescription, resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementForm, type StatementNode } from './statementNodes'
 
 import { encounterStory } from './encounterStory'
+import { pairedTrialStory } from './pairedTrialStory'
+import { routeAverageStory } from './routeAverageStory'
+import { ringTrainingStory } from './ringTrainingStory'
+import { roadArrivalStory } from './roadArrivalStory'
+import { roadContactStory } from './roadContactStory'
+import { workRateStory } from './workRateStory'
+import { waterMeasurementsStory } from './waterMeasurementsStory'
+import { ringFinishStory } from './ringFinishStory'
+import { vehicleSpeedStory } from './vehicleSpeedStory'
+import { unitJumpStory } from './unitJumpStory'
+import { shortestRingDistanceStory } from './shortestRingDistanceStory'
+import { workStageStory } from './workStageStory'
+import { marinePassageStory } from './marinePassageStory'
 import { railWorkStory } from './railWorkStory'
 import { routeStory } from './routeStory'
 import { parts, text, phrase, localPhrase, join, line, type Phrase, type StoryContext, type StatementStory } from './statementStory'
@@ -1060,7 +1073,15 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
       bind({kind:'workComparisonFact', factId:fact.id})), question], '\n\n')
   }
   const ctx: StoryContext = { lesson, units, bind, amount, known, equals, actorName, stageRate, domainText }
-  const story: StatementStory | undefined = usesPreviousStatementWording() ? undefined : encounterStory(ctx) ?? railWorkStory(ctx) ?? routeStory(ctx)
+  const story: StatementStory | undefined = usesPreviousStatementWording() ? undefined
+    : (usesWorkAndRouteStoryWording()
+      ? unitJumpStory(ctx) ?? shortestRingDistanceStory(ctx) ?? workRateStory(ctx) ?? workStageStory(ctx)
+        ?? roadContactStory(ctx) ?? marinePassageStory(ctx) ?? waterMeasurementsStory(ctx)
+        ?? ringFinishStory(ctx) ?? vehicleSpeedStory(ctx)
+      : undefined)
+      ?? (usesExpandedSceneStoryWording() ? ringTrainingStory(ctx) ?? roadArrivalStory(ctx) : undefined)
+      ?? (usesSceneStoryWording() ? pairedTrialStory(ctx) ?? routeAverageStory(ctx) : undefined)
+      ?? encounterStory(ctx) ?? railWorkStory(ctx) ?? routeStory(ctx)
   if (questionOnly) return story?.question ?? ask()
   const observations = join(lesson.observations?.map(observationText) ?? [], ' ')
   const bounds = join(parameters.map(domainText), ' ')
@@ -1101,5 +1122,7 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
     question.kind === 'firstCoincidence'
   const wording = story?.question ?? ask()
   const finalQuestion: Phrase = story?.question || linkedQuestion ? [{ reference: { kind: 'question' }, text: text(wording) }] : wording
-  return join([runSetup, ...sceneFacts, story?.includesObservations ? '' : observations, story?.includesEventFacts ? '' : eventFacts, story?.includesBounds ? '' : bounds, story?.includesRelations ? '' : relations, finalQuestion], '\n\n')
+  return join([story?.includesRunSetup ? '' : runSetup, ...sceneFacts, story?.includesObservations ? '' : observations,
+    story?.includesEventFacts ? '' : eventFacts, story?.includesBounds ? '' : bounds,
+    story?.includesRelations ? '' : relations, finalQuestion], '\n\n')
 }

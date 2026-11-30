@@ -2,12 +2,10 @@ import { sceneUnits } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, reader, type Problem, type Solution, type Step } from './facts'
 
-/** The two animation trials represent the extremes of the unit-jump problem.
- * Read the disclosed number of jumps and check this lesson shape before
- * explaining the intermediate endpoints that the two trials omit. */
-export function unitJumpEndpointProof(problem:Problem, result:Solution): Step[] | undefined {
+/** The two animation trials represent the extremes of the unit-jump problem. */
+export function unitJumpEndpointFacts(problem:Problem) {
   const {scene, question} = problem
-  if (result.status !== 'solved' || question.kind !== 'parameter' || scene.environment !== 'road' ||
+  if (question.kind !== 'parameter' || scene.environment !== 'road' ||
       scene.unit !== '1' || scene.actors.length !== 2 || problem.relations?.length !== 1) return
   const [relation] = problem.relations
   const {left,right} = relation
@@ -16,7 +14,7 @@ export function unitJumpEndpointProof(problem:Problem, result:Solution): Step[] 
       typeof right.left !== 'object' || !('param' in right.left)) return
   const {param:jumpCountId} = right.left
   const count = problem.parameters.find(p => p.id === jumpCountId && p.unit === '1' && p.domain?.integer)?.value
-  if (!count || count.cmp(1) < 0 || count.denominator !== 1n || count.add(1).cmp(result.answerKey) !== 0) return
+  if (!count || count.cmp(1) < 0 || count.denominator !== 1n) return
   const read = reader(problem)
   const units = sceneUnits(scene)
   const [leftward,rightward] = scene.actors
@@ -30,9 +28,15 @@ export function unitJumpEndpointProof(problem:Problem, result:Solution): Step[] 
     return read(actor.initial,units.quantity).exact().cmp(0) === 0 && read(jump.start.minutes,'min').exact().cmp(0) === 0 &&
       time.cmp(0) > 0 && read(stop.rate,units.rate).exact().cmp(0) === 0 && distance.cmp(index ? count : count.mul(-1)) === 0
   })
-  if (!extremes) return
+  if (extremes) return {jumpCountId, count, answerId:question.paramId}
+}
 
-  const n = format(count)
+export function unitJumpEndpointProof(problem:Problem, result:Solution): Step[] | undefined {
+  if (result.status !== 'solved') return
+  const facts = unitJumpEndpointFacts(problem)
+  if (!facts || facts.count.add(1).cmp(result.answerKey) !== 0) return
+
+  const n = format(facts.count)
   return [{
     title:tr('От чего зависит конечная точка', 'What determines the endpoint'),
     body:tr('Обозначим число прыжков вправо через k. Из {{0}} прыжков {{0}} − k сделаны влево. Каждый прыжок вправо прибавляет 1 к координате, а влево — вычитает 1. Получаем конечную координату k − ({{0}} − k) = 2k − {{0}}.',

@@ -4,7 +4,7 @@ import { catalog } from '../content/catalog'
 import { exerciseById } from '../content/exercises'
 import type { LinkedStatement, StatementSource } from '../content/statementBindings'
 import { builtinDocument } from '../content/taskbookMetadata'
-import { withReleasedStatementWording } from '../content/statementWording'
+import { withReleasedStatementWording, withStatementEdition } from '../content/statementWording'
 import { parameterIds } from '../domain/model'
 import { withAppLocale, type AppLocale } from '../i18n/locale'
 import { isOriginalBuiltinCondition } from '../library/builtinLinks'
@@ -117,11 +117,18 @@ function detachedCatalogVariantSource(doc: StatementSource): string | undefined 
     try {
       const lesson = varyLesson(original.lesson, values)
       const render = () => documentForIndependentCopy({...original,lesson})
-      const expected = withAppLocale(locale, () => released ? withReleasedStatementWording(render) : render())
-      const candidate = {...expected, statement:doc.statement,
-        lesson:{...doc.lesson,id:expected.lesson.id,title:expected.lesson.title}}
-      return sameLessonDocument({...candidate, lesson:withoutSceneArtwork(candidate.lesson)},
-        {...expected, lesson:withoutSceneArtwork(expected.lesson)})
+      const matches = (expected: LessonDocument) => {
+        const candidate = {...expected, statement:doc.statement,
+          lesson:{...doc.lesson,id:expected.lesson.id,title:expected.lesson.title}}
+        return sameLessonDocument({...candidate, lesson:withoutSceneArtwork(candidate.lesson)},
+          {...expected, lesson:withoutSceneArtwork(expected.lesson)})
+      }
+      return withAppLocale(locale, () => {
+        if (released) return matches(withReleasedStatementWording(render))
+        if (matches(render())) return true
+        // Earlier copies can have the same bound paragraph and original actor names.
+        return matches(withStatementEdition('sceneComparisons',render))
+      })
     } catch {
       return false
     }

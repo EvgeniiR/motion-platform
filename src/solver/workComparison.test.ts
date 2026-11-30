@@ -106,11 +106,13 @@ describe('independent constant-rate experiments with a common quantity', () => {
     const partial = solve(lesson)
     expect(partial.steps.map(s=>s.body).join(' ')).toContain('96 − 12 = 84 шт.')
     expect(partial.steps.map(s=>s.body).join(' ')).toContain('оставшуюся работу (84 шт.)')
+    expect(partial.steps.find(step => step.methodKey === 'joint-completion:fraction-equation')?.body).toContain('1/t + 1/(t + 42) = 1/20')
+    expect(partial.steps.at(-1)?.body).toContain('1/28 + 1/70 = 1/20')
     expect(partial.steps.at(-1)?.moment).toMatchObject({minutes:'70',workRun:'second'})
     lesson.scene.period = 'hour'
     lesson.workComparison!.facts = [completion('together','2','h'),{...difference('180'),unit:'min'}]
     const hourly = solve(lesson)
-    expect(hourly.steps.map(s=>s.body).join(' ')).toContain('t² − t − 6 = 0')
+    expect(hourly.equationSteps?.[0].body).toContain('t² − t − 6 = 0')
     expect(hourly).toMatchObject({answer:'6 ч',moment:{minutes:'360',workRun:'second'}})
   })
 

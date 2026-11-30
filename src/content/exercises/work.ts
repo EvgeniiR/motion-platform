@@ -1376,6 +1376,15 @@ export const workFamilies: {model: Model; entries: Entry[]}[] = [
         "На кольцевой дороге четыре заправки. Кратчайшие расстояния между ними вдоль кольца равны AB — {AB}, AC — {AC}, CD — {CD}, DA — {DA}. {question}",
         "Four petrol stations lie on a ring road. The shortest distances along it are AB = {AB}, AC = {AC}, CD = {CD} and DA = {DA}. {question}",
       ],
+      statementEvidence: {
+        kind: 'shortest-ring-distances',
+        fourthStation: {from:'A', to:'B', paramId:'AB'},
+        loop: [
+          {from:'A', to:'C', paramId:'AC'},
+          {from:'C', to:'D', paramId:'CD'},
+          {from:'D', to:'A', paramId:'DA'},
+        ],
+      },
       topics: ["math:cycle", "math:route"],
       derivation: {
         calculations: {

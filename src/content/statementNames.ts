@@ -1,4 +1,4 @@
-import { usesCurrentStatementWording } from './statementWording'
+import { usesCurrentStatementWording, usesWorkAndRouteStoryWording } from './statementWording'
 import type { Actor, Landmark, Lesson } from '../domain/model'
 import { appLocale, tr } from '../i18n/messages'
 import { actorProseName } from './actorProseName'
@@ -61,8 +61,8 @@ function wording(lesson: Lesson): Wording | undefined {
 function releasedDetachedWording(lesson:Lesson): Wording | undefined {
   if (!detachedLesson(lesson.id)) return
   const mode = catalogWording()
-  if (mode === 'pupilRussian') return wordingIndex('editedRussian').detached
-  if (mode === 'pupilEnglish') return wordingIndex('editedEnglish').detached
+  if (mode === 'pupilRussian' || mode === 'currentRussian') return wordingIndex('editedRussian').detached
+  if (mode === 'pupilEnglish' || mode === 'currentEnglish') return wordingIndex('editedEnglish').detached
 }
 
 export function statementSubjectName(lesson: Lesson, actor: Actor): string {
@@ -100,18 +100,23 @@ const places: Readonly<Record<string, readonly [string, string, string]>> = {
   'Верхняя пристань':['от верхней пристани','к верхней пристани','у верхней пристани'],
   'Нижняя пристань':['от нижней пристани','к нижней пристани','у нижней пристани'],
   'Станция':['от станции','к станции','у станции'],
+  'Склад':['со склада','на склад','на складе'],
+  'Пункт выдачи':['от пункта выдачи','в пункт выдачи','в пункте выдачи'],
 }
 
-const englishPlaces = new Set(['Camp','Checkpoint','Pier','Island','Boathouse','Buoy','Embankment','Mill','Forest pier','Ferry','Upstream pier','Downstream pier','Station','Pole'])
+const englishPlaces = new Set(['Camp','Checkpoint','Pier','Island','Boathouse','Buoy','Embankment','Mill','Forest pier','Ferry','Upstream pier','Downstream pier','Station','Pole','Warehouse','Pickup point'])
+const deliveryPlaces = new Set(['Склад','Пункт выдачи','Warehouse','Pickup point'])
 
 export function landmarkPhrase(lesson: Lesson, mark: Landmark, form: LandmarkPhrase): string {
   const i = form === 'fromPlace' ? 0 : form === 'towardsPlace' ? 1 : 2
-  const known = catalogLandmarkLabel(lesson, mark) && (usesCurrentStatementWording() || !['Столб','Pole'].includes(mark.label))
+  const known = catalogLandmarkLabel(lesson, mark) &&
+    (usesCurrentStatementWording() || !['Столб','Pole'].includes(mark.label)) &&
+    (usesWorkAndRouteStoryWording() || !deliveryPlaces.has(mark.label))
   const letter = /^[\p{L}\d]$/u.test(mark.label)
   const label = letter ? mark.label : tr('«{{0}}»', '“{{0}}”', mark.label)
   if (form === 'placeTitle' || form === 'ofPlace') {
     if (known && appLocale() === 'ru' && Object.hasOwn(places,mark.label)) return form === 'placeTitle'
-      ? mark.label : places[mark.label][0].replace(/^(?:от|из) /u,'')
+      ? mark.label : places[mark.label][0].replace(/^(?:от|из|со) /u,'')
     if (known && appLocale() === 'en' && englishPlaces.has(mark.label))
       return (form === 'placeTitle' ? 'The ' : 'the ') + mark.label.toLowerCase()
     return (form === 'placeTitle' ? tr('Пункт ', 'Point ') : tr('пункта ', 'point ')) + label

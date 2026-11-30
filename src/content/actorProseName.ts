@@ -7,7 +7,7 @@ const roleLabels = new Set([
   'Barge', 'Blue team', 'Boat', 'Bus', 'Car', 'Car from A', 'Car from B', 'City shuttle', 'Courier', 'Cyclist',
   'Delivery driver', 'Drain', 'Electric scooter rider', 'Electric van', 'Freight train', 'Green team', 'Guide',
   'Hour hand', 'Inlet pipe', 'Inspection trolley', 'Kayak', 'Launch', 'Lead cyclist', 'Maintenance van', 'Minibus',
-  'Minute hand', 'Mobile library', 'Motorboat', 'New motorboat', 'Off-road vehicle', 'Old motorboat', 'Pontoon boat', 'Raft',
+  'Minute hand', 'Mobile library', 'Motorboat', 'New motorboat', 'Off-road vehicle', 'Old motorboat', 'Passenger boat', 'Pontoon boat', 'Raft',
   'Measuring float', 'Buoy', 'Floating beacon', 'Research buoy', 'Radio-tagged float',
   'Rear cyclist', 'Service vehicle', 'Ship', 'Tour bus', 'Train', 'Train from Fir', 'Train from Meadow',
   'Traveller', 'Van', 'Yacht',

@@ -8,6 +8,7 @@ import { reduceGivens } from '../solver/relations'
 import { DomainError, validateLesson } from '../domain/validation'
 import { errorDestination, fieldErrorSummary } from './authoringNavigation'
 import { Icon } from './ui'
+import { InlineQuantities } from './InlineQuantities'
 
 type AuthoredStatement = Omit<StatementSource, 'lesson'>
 
@@ -48,8 +49,8 @@ export function PreparationPreview({draft, authored, locate}: {
       <p>{invalidField ? fieldErrorSummary(invalidField) : tr('Исправьте данные, чтобы составить условие.', 'Fix the scene settings to generate the statement.')}</p>
       {invalidField && locate && <button className="aw-link" type="button" onClick={() => locate(invalidField)}>{tr('Перейти к полю', 'Go to field')}</button>}
     </> : <>
-      {paragraphs.map((part, index) => <p key={index}>{part}</p>)}
-      {question && <p className="aw-preview-question">{question}</p>}
+      {paragraphs.map((part, index) => <p key={index}><InlineQuantities text={part}/></p>)}
+      {question && <p className="aw-preview-question"><InlineQuantities text={question}/></p>}
       {missing > 0 && <small>{tr('Связи, которые нужно исправить в редакторе условия: {{0}}.', 'Links to fix in the statement editor: {{0}}.', missing)}</small>}
     </>}
     {hasAuthored && <button className="aw-link" type="button" onClick={() => setShowGenerated(!showGenerated)}>

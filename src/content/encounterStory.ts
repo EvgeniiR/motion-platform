@@ -1,9 +1,13 @@
-import { usesCurrentStatementWording } from './statementWording'
+import { usesCurrentStatementWording, usesExpandedSceneStoryWording, usesSceneStoryWording } from './statementWording'
 import { minutesPerPeriod, parameterDomain, type Actor, type Landmark, type Stage } from '../domain/model'
+import { displayUnit } from '../domain/units'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { tr } from '../i18n/messages'
+import { delayedRoadEncounter } from '../solver/encounterParameter'
+import { builtinTemplate } from './builtinStatement'
 import { statementDirection } from './statementNodes'
-import { statementSubjectName } from './statementNames'
-import { join, localPhrase as say, type Phrase, type StatementStory, type StoryContext } from './statementStory'
+import { catalogQuantityLabel, statementSubjectName } from './statementNames'
+import { join, line, localPhrase as say, type Phrase, type StatementStory, type StoryContext } from './statementStory'
 
 function place(ctx: StoryContext, mark: Landmark): Phrase {
   return ctx.bind({kind:'landmark', markId:mark.id, field:'name'}, undefined, 'place')
@@ -64,40 +68,158 @@ function roadVerb(actor: Actor): string {
   return tr('отправляется', 'sets off')
 }
 
+function inverseEncounter(ctx: StoryContext): StatementStory | undefined {
+  const {lesson, units, known, stageRate} = ctx
+  if (!usesExpandedSceneStoryWording() || lesson.scene.environment !== 'road' ||
+    lesson.scene.repeatRoute || lesson.observations?.length || lesson.relations?.length ||
+    !lesson.scene.actors.every(ordinaryDeparture) || velocitySceneUnits(lesson.scene)) return
+  const encounter = delayedRoadEncounter(lesson)
+  if (!encounter) return
+  const {first, second, fact, mark, target, requested} = encounter
+  const firstDirection = statementDirection(lesson,first.departure.rate,units.rate)
+  const secondDirection = statementDirection(lesson,second.departure.rate,units.rate)
+  if (!firstDirection || !secondDirection) return
+  // The classroom question asks for a speed magnitude. A signed unknown or a
+  // quantity with an unproved direction still needs the general statement.
+  if (requested === 'speed' && statementDirection(lesson,{param:target.id},target.unit) !== 1) return
+
+  const firstMark = namedOrigin(ctx,first.actor), secondMark = namedOrigin(ctx,second.actor)
+  const towardSecond = second.initial.cmp(first.initial)
+  const together = !towardSecond && firstDirection === secondDirection
+  const opposing = firstMark && secondMark && towardSecond === firstDirection && secondDirection === -firstDirection
+    ? {from:firstMark,to:secondMark} : undefined
+  if (!together && !opposing) return
+
+  const firstFrom = firstMark ? departurePlace(ctx,firstMark) : tr('от общей точки старта','from the shared starting point')
+  const secondFrom = opposing ? departurePlace(ctx,opposing.to) : tr('из той же точки','from the same point')
+  const course = (destination: Landmark) => say('в сторону пункта {{0}}','towards point {{0}}',place(ctx,destination))
+  const speed = ({actor,departure}: typeof first) => known(departure.rate,units.rate)
+    ? say('с постоянной скоростью {{0}}','at a constant speed of {{0}}',stageRate(actor,departure,true))
+    : tr('с постоянной скоростью','at a constant speed')
+  const start = ctx.bind({kind:'actor',actorId:first.actor.id},undefined,'opening')
+  const later = ctx.bind({kind:'actor',actorId:second.actor.id},undefined,'subject')
+  const opening = ctx.bind({kind:'stage',actorId:second.actor.id,stageId:second.departure.id,field:'start'},undefined,'opening')
+  const firstSentence = line(join([say('{{0}} {{1}} {{2}} по прямой дороге',
+    '{{0}} {{1}} {{2}} along a straight road',start,roadVerb(first.actor),firstFrom),
+    opposing ? course(opposing.to) : '',speed(first)],' '))
+  const secondCourse = opposing ? course(opposing.from) : tr('в том же направлении','in the same direction')
+  const secondSentence = line(join([opening,later,roadVerb(second.actor),secondFrom,secondCourse,speed(second)],' '))
+
+  let timing: Phrase = ''
+  if (requested === 'speed') {
+    timing = typeof fact.minutes === 'object' && 'param' in fact.minutes
+      ? say('Через {{0}} после второго выезда они встретились.',
+        'They met {{0}} after the second departure.',ctx.amount(fact.minutes,units.time))
+      : join([say('Они встретились у отметки {{0}}.','They met at landmark {{0}}.',place(ctx,mark)),
+        ctx.bind({kind:'eventFact',factId:fact.id})],' ')
+  }
+
+  let question: Phrase | undefined
+  // Keep the current question of an edited catalog paragraph. Its native
+  // question reference renders identically in the condition and in the catalog.
+  if (!builtinTemplate(lesson.id) && !catalogQuantityLabel(lesson,target.id,target.label)) {
+    const unit = ctx.bind({kind:'parameter',paramId:target.id,field:'unit'})
+    if (requested === 'elapsed') question = displayUnit(target.unit,'en') === 'min'
+      ? tr('Через сколько минут после второго выезда они встретились?','How many minutes after the second departure did they meet?')
+      : say('Сколько времени прошло от второго выезда до встречи? Ответ дайте в {{0}}.',
+        'How long after the second departure did they meet? Give your answer in {{0}}.',unit)
+    else question = encounter.speed === 0
+      ? say('Найдите скорость того, кто выехал первым. Ответ дайте в {{0}}.',
+        'Find the speed of the traveller who set off first. Give your answer in {{0}}.',unit)
+      : say('Найдите скорость того, кто выехал вторым. Ответ дайте в {{0}}.',
+        'Find the speed of the traveller who set off second. Give your answer in {{0}}.',unit)
+  }
+  const otherBounds = lesson.parameters.filter(parameter => {
+    const domain = parameterDomain(parameter)
+    return parameter !== target || domain?.min !== '0' || domain.max !== undefined || domain.integer
+  }).map(ctx.domainText)
+  return {facts:[join([firstSentence, opposing ? geography(ctx,opposing.from,opposing.to,0) : '', secondSentence, timing],' '),
+    join(otherBounds,' ')],question,includesEventFacts:true,includesBounds:true}
+}
+
 function pursuits(ctx: StoryContext, leader: Actor, follower: Actor): StatementStory | undefined {
   const {lesson, units, known, actorName, stageRate} = ctx
   const {scene, question} = lesson
   const [lead] = leader.stages
   const [chase] = follower.stages
+  const revised = usesSceneStoryWording()
   if (question.kind !== 'catch' || question.firstId !== leader.id || question.secondId !== follower.id ||
-    question.afterStageId !== chase.id || question.answerQuantity === 'position' ||
+    question.afterStageId !== chase.id || (!revised && question.answerQuantity === 'position') ||
     scene.environment !== 'road' || leader.stages.length !== 1 || follower.stages.length !== 1 ||
-    lead.start.kind !== 'time' || known(lead.start.minutes,units.time)?.cmp(0) !== 0 ||
-    chase.start.kind !== 'reaches' || chase.start.actorId !== leader.id) return
+    lead.start.kind !== 'time' || known(lead.start.minutes,units.time)?.cmp(0) !== 0) return
+  if (revised && velocitySceneUnits(scene)) return
+
+  const start = chase.start
+  if (start.kind === 'afterPrevious' || (start.kind !== 'time' && start.actorId !== leader.id)) return
   const from = namedOrigin(ctx,leader)
-  const targetId = chase.start.markId
-  const target = scene.landmarks.find(mark => mark.id === targetId)
-  if (!from || !target || from === target || namedOrigin(ctx,follower) !== from || !noExtraMarks(ctx,from,target)) return
-  const x = known(from.at,units.quantity), y = known(target.at,units.quantity)
+  const nextFrom = namedOrigin(ctx,follower)
+  const target = start.kind === 'reaches' ? scene.landmarks.find(mark => mark.id === start.markId) : undefined
+  const x = known(leader.initial,units.quantity), followerX = known(follower.initial,units.quantity)
+  const unnamedOrigin = revised && !from && !nextFrom &&
+    typeof leader.initial === 'string' && typeof follower.initial === 'string' &&
+    x?.cmp(0) === 0 && followerX?.cmp(0) === 0
+  if ((!unnamedOrigin && (!from || !nextFrom)) || (start.kind === 'reaches' && (!target || from === target))) return
+  if (!revised && (!from || !target || nextFrom !== from || !noExtraMarks(ctx,from,target))) return
   const v = known(lead.rate,units.rate), w = known(chase.rate,units.rate)
-  if (!x || !v || !w || !v.cmp(0) || w.cmp(0) !== v.cmp(0)) return
-  const fixedOrigin = typeof from.at === 'string' && x.cmp(0) === 0 && v.cmp(0) > 0
-  if (!fixedOrigin && (!y || y.cmp(x) !== v.cmp(0))) return
-  const first = say('{{0}} {{1}} из пункта {{2}} по прямой дороге со скоростью {{3}}.',
-    '{{0}} {{1}} from point {{2}} along a straight road at {{3}}.',
-    actorName(leader),roadVerb(leader),place(ctx,from),stageRate(leader,lead,true))
-  // The pursuit also asks where they meet. Keep the scale's origin and
-  // orientation even when the teacher withholds the marker's coordinate.
-  const location = fixedOrigin
-    ? say('Пункт {{0}} находится на отметке {{1}}, считая от пункта {{2}} по ходу движения.',
-      'Point {{0}} is at the {{1}} mark, measured from point {{2}} in the direction of travel.',
-      place(ctx,target),coordinate(ctx,target),place(ctx,from))
-    : geography(ctx,from,target,0)
-  const then = ctx.bind({kind:'stage',actorId:follower.id,stageId:chase.id,field:'start'}, undefined, 'opening')
-  const second = say('{{0}} из пункта {{1}} в том же направлении {{2}} {{3}} со скоростью {{4}}.',
-    '{{0}} {{3}} sets off from point {{1}} in the same direction at {{4}}.',
-    then, place(ctx,from), roadVerb(follower), ctx.bind({kind:'actor',actorId:follower.id}, undefined,'subject'),stageRate(follower,chase,true))
-  return {facts:[join([first,location,second],' ')]}
+  if (!x || !followerX || !v || !w) return
+  const direction = v.cmp(0)
+  if (!direction || w.cmp(0) !== direction || (nextFrom !== from && followerX.cmp(x) !== -direction)) return
+  const fixedOrigin = (unnamedOrigin || typeof from?.at === 'string') && x.cmp(0) === 0 && direction > 0
+  if (target) {
+    const y = known(target.at,units.quantity)
+    if (!y && !fixedOrigin) return
+    if (y && (revised || !fixedOrigin) && y.cmp(x) !== direction) return
+  } else if ((start.kind === 'time' ? known(start.minutes,units.time) :
+    start.kind === 'distance' ? known(start.distance,units.quantity) : undefined)?.cmp(0) !== 1) return
+
+  const departure = (mark: Landmark) => say('из пункта {{0}}','from point {{0}}',place(ctx,mark))
+  const first = say('{{0}} {{1}} {{2}} по прямой дороге со скоростью {{3}}.',
+    '{{0}} {{1}} {{2}} along a straight road at {{3}}.',actorName(leader),roadVerb(leader),
+    from ? departure(from) : tr('от общей точки старта','from the shared starting point'),stageRate(leader,lead,true))
+
+  const pointReading = (mark: Landmark) => say('Пункт {{0}} находится на отметке {{1}}.',
+    'Point {{0}} is at coordinate {{1}}.',place(ctx,mark),coordinate(ctx,mark))
+  const origin = from ? say('от пункта {{0}}','from point {{0}}',place(ctx,from))
+    : tr('от места старта','from the starting point')
+  const locations: Phrase[] = []
+  if (fixedOrigin && target) {
+    // Keep the origin and orientation even when the release mark is unknown.
+    locations.push(say('Пункт {{0}} находится на отметке {{1}}, считая {{2}} по ходу движения.',
+      'Point {{0}} is at the {{1}} mark, measured {{2}} in the direction of travel.',
+      place(ctx,target),coordinate(ctx,target),origin))
+  } else if (!revised && from && target) {
+    locations.push(geography(ctx,from,target,0))
+  } else if (fixedOrigin) {
+    locations.push(say('Координату отсчитывают {{0}} по ходу движения.',
+      'Coordinates are measured {{0}} in the direction of travel.',origin))
+  } else {
+    locations.push(from ? pointReading(from) : say('Координату отсчитывают {{0}}.','Coordinates are measured {{0}}.',origin))
+    if (target) locations.push(pointReading(target))
+    locations.push(direction > 0
+      ? tr('По ходу движения координата увеличивается.', 'Coordinates increase in the direction of travel.')
+      : tr('По ходу движения координата уменьшается.', 'Coordinates decrease in the direction of travel.'))
+  }
+  if (nextFrom && nextFrom !== from) locations.push(pointReading(nextFrom))
+
+  const release = ctx.bind({kind:'stage',actorId:follower.id,stageId:chase.id,field:'start'}, undefined, 'opening')
+  const subject = ctx.bind({kind:'actor',actorId:follower.id}, undefined,'subject')
+  const second = say('{{0}} {{1}} в том же направлении {{2}} {{3}} со скоростью {{4}}.',
+    '{{0}} {{3}} sets off {{1}} in the same direction at {{4}}.',release,
+    nextFrom ? departure(nextFrom) : tr('от общей точки старта','from the shared starting point'),
+    roadVerb(follower),subject,stageRate(follower,chase,true))
+
+  const facts = [join([first, ...locations, second],' ')]
+  if (!revised) return {facts}
+  if (question.answerQuantity === 'position') return {facts, question:tr(
+    'На какой отметке они впервые встретятся после второго старта?',
+    'At what mark do they first meet after the second departure?')}
+  const cyclists = leader.glyph === 'cyclist' && follower.glyph === 'cyclist' &&
+    leader.name === 'Первый велосипедист' && follower.name === 'Второй велосипедист'
+  return {facts, question:say(
+    cyclists ? 'Через сколько минут после старта первого велосипедиста второй его догонит? На какой отметке они встретятся?'
+      : 'Когда они впервые встретятся после начала движения второго участника? Укажите время в минутах от первого старта и отметку встречи.',
+    'How many minutes after {{0}} sets off does {{1}} first catch up? At what mark do they meet?',
+    actorName(leader),actorName(follower))}
 }
 
 function speedDifference(ctx: StoryContext, a: Actor, b: Actor): StatementStory | undefined {
@@ -260,6 +382,8 @@ function departures(ctx: StoryContext, a: Departure, b: Departure): StatementSto
 export function encounterStory(ctx: StoryContext): StatementStory | undefined {
   const {lesson} = ctx
   const {scene, question} = lesson
+  const inverse = inverseEncounter(ctx)
+  if (inverse) return inverse
   if ((scene.environment !== 'road' && scene.environment !== 'river') || scene.actors.length !== 2 ||
     scene.repeatRoute || lesson.observations?.length || lesson.eventFacts?.length || lesson.relations?.length ||
     !('firstId' in question) || !('secondId' in question) || question.firstId === question.secondId ||

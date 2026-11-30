@@ -352,8 +352,9 @@ describe('river headings from disclosed speeds and bounds', () => {
     engine.label = 'Собственная скорость катера'
     Object.defineProperty(engine, 'value', { get() { throw Error('Private boat speed accessed') } })
     const text = generateStatement(task)
-    expect(text).toContain('по течению с неизвестной скоростью относительно воды')
-    expect(text).toContain('курс против течения с неизвестной скоростью относительно воды')
+    expect(text).toContain('по течению к парому')
+    expect(text).toContain('идёт обратно против течения')
+    expect(text).toContain('собственная скорость судна одинакова')
     expect(text).not.toContain('с собственной скоростью «Собственная скорость катера»')
     expect(resolveStatement({ lesson: task, statement: linked(task) }).text).toBe(text)
 

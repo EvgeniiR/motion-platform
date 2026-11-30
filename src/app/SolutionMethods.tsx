@@ -2,7 +2,8 @@ import { tr } from '../i18n/messages'
 import type { Solution } from '../solver/solve'
 import { separationMoment, type PiecewiseEvidence, type ProofMoment, type ProofRow, type RouteEvidence, type TrainEvidence } from '../solver/evidence'
 import { q } from '../domain/rational'
-import { exact } from '../timeline/labels'
+import { displayUnit } from '../domain/units'
+import { exact, sceneTimeReading, timeInUnit, type SceneTimeUnit } from '../timeline/labels'
 import { EvidencePlot } from './EvidencePlot'
 import { GraphSlopeFigure, TrainPassageGraph, TrainPassageReading, trainContactCaptions } from './SpecialGraphMethods'
 import { EncounterParameterGraph } from './EncounterParameterGraph'
@@ -21,14 +22,14 @@ function proofReason(reason: ProofRow['reason']) {
   }[reason]
 }
 const n = (value: string) => exact(q(value))
-function PositionColumns({evidence, names, separation = false}: {
-  evidence:{unit:string; coordinateOrigin?:string}; names:string[]; separation?:boolean
+function PositionColumns({evidence, names, separation = false, timeUnit = 'min'}: {
+  evidence:{unit:string; coordinateOrigin?:string}; names:string[]; separation?:boolean; timeUnit?:SceneTimeUnit
 }) {
   return <>
     <colgroup span={1}/><colgroup className="ms-position-columns" span={names.length}/>{separation && <colgroup span={1}/>}
     <thead>
       <tr>
-        <th scope="col" rowSpan={2}>{tr('Время, мин', 'Time, min')}</th>
+        <th scope="col" rowSpan={2}>{tr('Время, {{0}}', 'Time, {{0}}', displayUnit(timeUnit))}</th>
         <th className="ms-coordinate-group" scope="colgroup" colSpan={names.length}>{proofPositionLabel(evidence)}</th>
         {separation && <th scope="col" rowSpan={2}>{tr('Расстояние между ними', 'Separation')}, {evidence.unit}</th>}
       </tr>
@@ -76,12 +77,12 @@ function TrainTable({evidence, duration, onSeek, onReplayProof}: {evidence: Trai
   }
   return <div className="ms-table-method cp-evidence-grid">
     <div className="ms-table-scroll"><table aria-label={tr('Прохождение поезда', 'Train passage')}>
-      <PositionColumns evidence={evidence} names={[tr('Левый конец', 'Left end'), tr('Правый конец', 'Right end')]}/>
+      <PositionColumns evidence={evidence} names={[tr('Левый конец', 'Left end'), tr('Правый конец', 'Right end')]} timeUnit="s"/>
       <tbody>{evidence.rows.map(row => <tr key={row.minutes} data-time={row.minutes} className={row.reason === 'exit' ? 'ms-final-row' : undefined}>
         <th scope="row">{onReplayProof || (onSeek && q(row.minutes).cmp(duration) <= 0)
-          ? <button type="button" aria-label={row.reason === 'stage' ? tr('Показать смену этапа в {{0}} мин', 'Show the stage change at {{0}} min', n(row.minutes)) :
+          ? <button type="button" aria-label={row.reason === 'stage' ? tr('Показать смену этапа в {{0}}', 'Show the stage change at {{0}}', sceneTimeReading(row.minutes, 's')) :
             row.reason === 'entry' ? tr('Показать начало прохода', 'Go to the start of the passage') : tr('Показать конец прохода', 'Go to the end of the passage')}
-            onClick={() => navigate(row)}>{n(row.minutes)}</button> : n(row.minutes)}
+            onClick={() => navigate(row)}>{exact(timeInUnit(q(row.minutes), 's'))}</button> : exact(timeInUnit(q(row.minutes), 's'))}
           <small>{labels[row.reason]}</small></th>
         {row.values.map((value,i) => <td key={i}>{n(value)}</td>)}
       </tr>)}</tbody>

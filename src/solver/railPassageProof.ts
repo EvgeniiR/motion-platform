@@ -1,12 +1,19 @@
-import type { Actor, Scalar } from '../domain/model'
+import type { Actor, Relation, Scalar } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { sceneUnits, unitConversion } from '../domain/units'
 import { trainLeftEnd } from '../domain/train'
 import { tr } from '../i18n/messages'
 import { format, reader, unitName, type Linear, type Problem, type Solution, type Step } from './facts'
 
-type MeasuredTrain = Actor & {length:Scalar}
-type Data = {span:Rational; seconds:Rational; conversions:string}
+export type MeasuredTrain = Actor & {length:Scalar}
+export interface RailPassageMeasurement {
+  relation: Relation
+  seconds: Rational
+  span: Rational
+  timeSource: Scalar
+  spanSource: Scalar
+  rateSource: Scalar
+}
 type Proof = Pick<Solution,'steps'>
 
 const refId = (s:Scalar) => typeof s === 'object' && 'param' in s ? s.param : undefined
@@ -16,6 +23,12 @@ function unitReading(parameter:Problem['parameters'][number]|undefined,value:Rat
   const scale = parameter && unitConversion(parameter.unit,unit)
   if (!parameter?.value || !scale || scale.cmp(1) === 0) return ''
   return format(parameter.value.abs()) + ' ' + unitName(parameter.unit) + ' = ' + format(value) + ' ' + unitName(unit) + '. '
+}
+
+function measurementUnits(problem: Problem, measurement: RailPassageMeasurement): string {
+  const time = problem.parameters.find(p => p.id === refId(measurement.timeSource))
+  const span = problem.parameters.find(p => p.id === refId(measurement.spanSource))
+  return unitReading(time, measurement.seconds, 's') + unitReading(span, measurement.span, 'm')
 }
 const factors = (s:Scalar, op:'mul'|'add') => typeof s === 'object' && 'op' in s && s.op === op
   ? [[s.left,s.right], [s.right,s.left]] as const : []
@@ -42,8 +55,8 @@ function passageSides(travel: Scalar, distance: Scalar, train: MeasuredTrain): [
   return [[travel,distance]]
 }
 
-function fullPassages(problem:Problem, train:MeasuredTrain, other?:MeasuredTrain): Data[] {
-  const read = reader(problem), measurements:Data[] = []
+export function measuredRailPassages(problem:Problem, train:MeasuredTrain, other?:MeasuredTrain): RailPassageMeasurement[] {
+  const read = reader(problem), measurements:RailPassageMeasurement[] = []
   const sceneRate = sceneUnits(problem.scene).rate
   const length = read(train.length,'m')
   // Use the signed scene rates to distinguish passing a slower train from meeting oncoming traffic.
@@ -72,9 +85,7 @@ function fullPassages(problem:Problem, train:MeasuredTrain, other?:MeasuredTrain
             const gap = right.minus(left)
             return !gap.terms.size && gap.constant.cmp(span) === 0
           }))) continue
-          const spanParam = problem.parameters.find(p => p.id === refId(remaining))
-          const conversions = unitReading(timeParam,seconds,'s') + unitReading(spanParam,span,'m')
-          measurements.push({seconds,span,conversions})
+          measurements.push({seconds,span,relation,timeSource:time,spanSource:remaining,rateSource:rate})
           break
         }
       }
@@ -88,30 +99,42 @@ function startsAtZero(problem: Problem, train: MeasuredTrain): boolean {
   return start.kind === 'time' && equal(reader(problem)(start.minutes ?? '0','min'),reader(problem)('0','min'))
 }
 
-function fixedPassageContacts(problem: Problem, train: MeasuredTrain, data: Data, direction: number) {
+export function railFrontAtStart(problem: Problem, train: MeasuredTrain, direction: number): Linear | undefined {
   if (!startsAtZero(problem,train)) return
   const {scene} = problem, read = reader(problem)
   const right = read(train.initial,scene.unit)
-  const nose = direction > 0 ? right : trainLeftEnd(right,read(train.length,scene.unit))
-  const scale = unitConversion('m',scene.unit)!
-  const far = nose.plus(read('1',scene.unit).times(data.span.mul(scale).mul(direction)))
-  const entry = scene.landmarks.find(mark => equal(read(mark.at,scene.unit),nose))
-  const exit = scene.landmarks.find(mark => equal(read(mark.at,scene.unit),far))
-  if (entry && exit) return {entry:entry.id, exit:exit.id}
+  return direction > 0 ? right : trainLeftEnd(right,read(train.length,scene.unit))
 }
 
-function onePass(problem:Problem, train:MeasuredTrain, data:Data, velocity:Rational, result:Solution): Step[] {
+export function railSectionContacts(problem: Problem, nose: Linear, span: Rational, direction: number) {
+  const {scene} = problem, read = reader(problem)
+  const scale = unitConversion('m',scene.unit)!
+  const far = nose.plus(read('1',scene.unit).times(span.mul(scale).mul(direction)))
+  const entry = scene.landmarks.find(mark => equal(read(mark.at,scene.unit),nose))
+  const exit = scene.landmarks.find(mark => equal(read(mark.at,scene.unit),far))
+  if (entry && exit) return {entry, exit, far}
+}
+
+export function railTrainsInitiallyTouch(problem: Problem, train: MeasuredTrain, other: MeasuredTrain, signedOrder: number): boolean {
+  const [left,right] = signedOrder > 0 ? [train,other] : [other,train]
+  const unit = problem.scene.unit, read = reader(problem)
+  return equal(read(left.initial,unit),trainLeftEnd(read(right.initial,unit),read(right.length,unit)))
+}
+
+function onePass(problem:Problem, train:MeasuredTrain, data:RailPassageMeasurement, velocity:Rational, result:Solution): Step[] {
   const speed = velocity.abs()
   const given = problem.parameters.find(p => p.id === speedId(train.stages[0].rate))
-  const contacts = fixedPassageContacts(problem,train,data,velocity.cmp(0))
-  const opening = contacts && {minutes:'0',markId:contacts.entry,caption:tr('Голова поезда у начала отсчёта','The front reaches the entry')}
-  const closing = contacts && {minutes:data.seconds.div(60).toString(),markId:contacts.exit,caption:tr('Хвост поезда завершает проезд','The rear completes the passage')}
+  const direction = velocity.cmp(0)
+  const nose = railFrontAtStart(problem,train,direction)
+  const contacts = nose && railSectionContacts(problem,nose,data.span,direction)
+  const opening = contacts && {minutes:'0',markId:contacts.entry.id,caption:tr('Голова поезда у начала отсчёта','The front reaches the entry')}
+  const closing = contacts && {minutes:data.seconds.div(60).toString(),markId:contacts.exit.id,caption:tr('Хвост поезда завершает проезд','The rear completes the passage')}
   const travelled = speed.mul(data.seconds)
   const m = unitName('m')
   const length = travelled.sub(data.span)
   const inAnswerUnits = result.answer !== format(length) + ' ' + m ? ' = ' + result.answer : ''
   const pole = data.span.cmp(0) === 0
-  const movement = data.conversions + unitReading(given,speed,'m/s') +
+  const movement = measurementUnits(problem,data) + unitReading(given,speed,'m/s') +
     tr('За {{0}} {{1}} поезд прошёл {{2}} × {{0}} = {{3}} {{4}}.',
       'In {{0}} {{1}}, the train travelled {{2}} × {{0}} = {{3}} {{4}}.',
       format(data.seconds),unitName('s'),format(speed),format(travelled),m)
@@ -132,7 +155,7 @@ function onePass(problem:Problem, train:MeasuredTrain, data:Data, velocity:Ratio
   ]
 }
 
-function twoPasses(problem:Problem, result:Solution, train:MeasuredTrain, first:Data, second:Data): Proof|undefined {
+function twoPasses(problem:Problem, result:Solution, train:MeasuredTrain, first:RailPassageMeasurement, second:RailPassageMeasurement): Proof|undefined {
   const [a,b] = first.span.cmp(second.span) < 0 ? [first,second] : [second,first]
   const diff = b.span.sub(a.span), extra = b.seconds.sub(a.seconds)
   if (diff.cmp(0) <= 0 || extra.cmp(0) <= 0) return
@@ -156,15 +179,15 @@ function twoPasses(problem:Problem, result:Solution, train:MeasuredTrain, first:
       'In {{0}} {{1}}, the front travelled {{2}} × {{0}} = {{3}} {{4}}. Subtract the shorter section. The train length is {{3}} − {{5}} = {{6}} {{4}}{{7}}.',
       format(a.seconds),s,format(speed),format(speed.mul(a.seconds)),m,format(a.span),format(length),lengthInAnswerUnits)}
   return {steps:[
-    {title:tr('Чем различаются два проезда?', 'What differs between the two passages?'),body:a.conversions + b.conversions +
-      tr('На каждом участке передняя часть поезда проходит длину участка и длину самого поезда. Поезд один и тот же. Вычтем длину короткого участка из длины длинного. Дополнительный путь равен {{0}} − {{1}} = {{2}} {{3}}. Разность времён равна {{4}} − {{5}} = {{6}} {{7}}.',
-        'Each time, the front travels the section length plus one train length. The same train passes both sections, so the extra distance is {{0}} − {{1}} = {{2}} {{3}}. The extra time is {{4}} − {{5}} = {{6}} {{7}}.',
+    {title:tr('Чем различаются два проезда?', 'What differs between the two passages?'),body:measurementUnits(problem,a) + measurementUnits(problem,b) +
+      tr('Когда хвост выходит с участка, голова уже прошла длину участка и ещё одну длину поезда. Поезд один и тот же, поэтому дополнительный путь равен {{0}} − {{1}} = {{2}} {{3}}. Разность времён равна {{4}} − {{5}} = {{6}} {{7}}.',
+        'When the rear clears a section, the front has travelled the section length plus one train length. The same train passes both sections, so the extra distance is {{0}} − {{1}} = {{2}} {{3}}. The extra time is {{4}} − {{5}} = {{6}} {{7}}.',
         format(b.span),format(a.span),format(diff),m,format(b.seconds),format(a.seconds),format(extra),s)},
     speedStep, ...(!asksSpeed ? [lengthStep] : []),
   ]}
 }
 
-function movingTrains(problem:Problem,result:Solution,train:MeasuredTrain,other:MeasuredTrain,data:Data): Step[]|undefined {
+function movingTrains(problem:Problem,result:Solution,train:MeasuredTrain,other:MeasuredTrain,data:RailPassageMeasurement): Step[]|undefined {
   const read = reader(problem)
   const rateUnit = sceneUnits(problem.scene).rate, scale = unitConversion(rateUnit,'km/h')!
   const a = read(train.stages[0].rate,rateUnit).exact().mul(scale)
@@ -172,11 +195,9 @@ function movingTrains(problem:Problem,result:Solution,train:MeasuredTrain,other:
   if (!a.cmp(0) || !b.cmp(0)) return
   const relative = a.sub(b).abs(), together = a.cmp(0) === b.cmp(0)
   const [high,low] = a.abs().cmp(b.abs()) >= 0 ? [a.abs(),b.abs()] : [b.abs(),a.abs()]
-  const [rear,front] = a.cmp(b) > 0 ? [train,other] : [other,train]
   // In coordinates increasing to the right, the train with the higher signed rate
   // first touches the other with its right end, whatever their travel directions.
-  const sceneLength = problem.scene.unit
-  if (!equal(read(rear.initial,sceneLength),trainLeftEnd(read(front.initial,sceneLength),read(front.length,sceneLength)))) return
+  if (!railTrainsInitiallyTouch(problem,train,other,a.cmp(b))) return
   const speed = relative.mul('5/18'), sum = speed.mul(data.seconds), length = sum.sub(data.span)
   if (length.cmp(0) <= 0 || !matchesAnswer(problem,result,refId(train.length),length,'m')) return
   const showContacts = startsAtZero(problem,train) && startsAtZero(problem,other)
@@ -196,9 +217,9 @@ function movingTrains(problem:Problem,result:Solution,train:MeasuredTrain,other:
     {moment:closing,title:tr('Почему складываются длины поездов?', 'Why add the two train lengths?'),body:
       (together ? tr('При обгоне голова быстрого поезда сначала проходит вдоль всего медленного. Затем быстрый поезд смещается ещё на свою длину, пока его хвост не поравняется с головой медленного. ',
         'To overtake, the front of the faster train first passes the entire slower train. The faster train must then gain its own length for its rear to reach the front of the slower train. ')
-        : tr('Когда локомотивы поравнялись, последние вагоны разделяло расстояние, равное сумме длин поездов. На столько поезда должны сместиться друг относительно друга, чтобы последние вагоны тоже поравнялись. ',
+        : tr('Когда головы поездов поравнялись, расстояние между хвостами равнялось сумме длин поездов. На столько поезда смещаются друг относительно друга до полного разъезда. ',
           'When the fronts draw level, the distance between the rears is the sum of the train lengths. The trains must close that distance before their rears draw level. ')) +
-      data.conversions + tr('Сумма длин равна {{0}} × {{1}} = {{2}} {{3}}.',
+      measurementUnits(problem,data) + tr('Сумма длин равна {{0}} × {{1}} = {{2}} {{3}}.',
         'The combined length of both trains is {{0}} × {{1}} = {{2}} {{3}}.',
         format(speed),format(data.seconds),format(sum),unitName('m'))},
 
@@ -222,7 +243,7 @@ export function railPassageProof(problem:Problem,result:Solution): Proof|undefin
   if (!train) return
   const other = trains.find(t => t !== train)
   if (other && (train.trialId !== other.trialId || JSON.stringify(train.stages[0].start) !== JSON.stringify(other.stages[0].start))) return
-  const data = fullPassages(problem,train,other)
+  const data = measuredRailPassages(problem,train,other)
   if (other && data.length === 1) {
     const steps = movingTrains(problem,result,train,other,data[0])
     return steps && {steps}

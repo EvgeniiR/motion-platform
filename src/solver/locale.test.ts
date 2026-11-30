@@ -35,6 +35,7 @@ it('localizes decimal notation, evidence labels and explanations of an unreachab
   const result = solve(lesson)
   expect(result.answer).toBe('7.5 min from the start')
   expect(result.evidence).toMatchObject({kind:'stock', series:[{name:'Water volume'}]})
+  expect(result.steps[2]).toMatchObject({title:'The drain stops', body:'Water flows in at 8 L/min.'})
   expect(result.steps.at(-1)?.body).toContain('4 + 3.5 = 7.5 min')
   lesson.question = {kind:'stockTarget', target:'61'}
   expect(solve(lesson)).toMatchObject({status:'unreachable', answer:'The tank cannot hold 61 L.'})

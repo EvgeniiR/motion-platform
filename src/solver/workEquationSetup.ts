@@ -11,7 +11,15 @@ type Expression = Extract<Scalar, {op: string}>
 type Operation = Expression['op']
 /** Denominators which represent a positive physical rate or elapsed duration.
  * Their scales are normalized, but each parameter is in its authored unit. */
-export type WorkEquationSetup = Step & {positiveRates?: Scalar[]}
+export type WorkEquationSetup = Step & {positiveRates?: Scalar[]; separateOrders?: SeparateOrders}
+
+interface SeparateOrders {
+  longer: Expression
+  shorter: Expression
+  gap: Scalar
+  timeUnit: string
+  rateUnit: string
+}
 
 function op(term: Scalar, kind: Operation): term is Expression {
   return typeof term === 'object' && 'op' in term && term.op === kind
@@ -144,7 +152,8 @@ function differenceOfDurations(problem: Problem, disclosed: Problem, difference:
     'Filling time is the volume divided by the flow rate. For the longer fill, divide {{0}} by {{1}}. For the shorter fill, divide {{2}} by {{3}}. Subtract the shorter time from the longer one to get {{4}}.',
     sizeLong, speedLong, sizeShort, speedShort, delay,
   )}
-  return {title, positiveRates, body: tr(
+  const separateOrders = byActor ? {longer:long, shorter:short, gap, timeUnit:time, rateUnit} : undefined
+  return {title, positiveRates, separateOrders, body: tr(
     'Делим объём на постоянную производительность. Для более длительной работы делим {{0}} на {{1}}, а для более короткой — {{2}} на {{3}}. Из первого времени вычитаем второе и получаем {{4}}.',
     'Duration is the amount divided by the constant rate. For the longer run, divide {{0}} by its rate, {{1}}. For the shorter run, divide {{2}} by its rate, {{3}}. The difference between the two durations is {{4}}.',
     sizeLong, speedLong, sizeShort, speedShort, delay,

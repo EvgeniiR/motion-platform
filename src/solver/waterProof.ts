@@ -84,11 +84,17 @@ function timedLegs(problem:Problem, result:Solved): Step[] | undefined {
   const answer = currentTarget ? current : own
   if ((currentTarget ? cScale : vScale).cmp(1) !== 0 || answer.cmp(result.answerKey)!==0 || current.cmp(0)<0) return
   const cue = (id:string) => result.steps.find(s => s.moment?.markId === id)?.moment
+  const returnCue = cue(end.start.markId)
+  const roundTrip = t1.add(t2)
+  const sceneClock = returnCue && roundTrip.cmp(returnCue.minutes) === 0
+    ? ' ' + tr('С начала движения прошло {{0}} + {{1}} = {{2}} мин.',
+      'The boat has been travelling for {{0}} + {{1}} = {{2}} min since departure.', f(t1),f(t2),f(roundTrip))
+    : ''
   const shore = (minutes: typeof t1, speed: typeof a) => (period===60 ? f(minutes)+' '+unitName('min')+' = '+f(minutes.div(period))+' '+durationUnit+'. ' : '') +
     divisionText(d,minutes.div(period))+' = '+f(speed)+' '+unitName(rate)+'.'
   return [
     {title:tr('Скорость по течению относительно берега','Downstream speed relative to shore'),body:shore(t1,a),moment:cue(back.start.markId)},
-    {title:tr('Скорость против течения относительно берега','Upstream speed relative to shore'),body:shore(t2,b),moment:cue(end.start.markId)},
+    {title:tr('Скорость против течения относительно берега','Upstream speed relative to shore'),body:shore(t2,b)+sceneClock,moment:returnCue},
     {title:currentTarget ? tr('Скорость течения','Current speed') : tr('Собственная скорость','Still-water speed'),
       body:currentTarget ? tr('По течению к собственной скорости судна прибавляется скорость течения, а против течения она вычитается. Разность скоростей относительно берега равна удвоенной скорости течения. ({{0}} − {{1}}) ÷ 2 = {{2}}.',
         'Downstream, the current speed is added to the still-water speed. Upstream, it is subtracted. The difference between the two shore speeds is twice the current speed. ({{0}} − {{1}}) ÷ 2 = {{2}}.',f(a),f(b),result.answer)

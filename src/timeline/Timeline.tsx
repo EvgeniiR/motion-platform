@@ -5,7 +5,8 @@ import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from 'react'
 import type { ProofMoment } from '../solver/evidence'
 import { q, type Rational } from '../domain/rational'
 import type { SceneEvent, Simulation } from '../domain/simulation'
-import { compact, exact, parseTime } from './labels'
+import { displayUnit } from '../domain/units'
+import { compact, exact, parseTime, sceneTimeReading, timeInUnit, type SceneTimeUnit } from './labels'
 import { pausedReading, readingScale } from './readings'
 import { EventPicker, type EventGroup } from './EventPicker'
 import { Glyph } from './Glyph'
@@ -24,13 +25,14 @@ interface Props {
   onMoment?: (moment: ProofMoment) => void
   graphTimeControl?: boolean
   eventChoice?: ReactNode
+  timeUnit?: SceneTimeUnit
 }
 const noMoments: readonly ProofMoment[] = []
 const emptyEvents: readonly SceneEvent[] = []
 const fixedSpeeds = ['0.25', '0.5', '1', '2', '5', '10', '30'].map(id => ({id, pace:q(id)}))
 const zero = q(0)
 
-const RulerMarks = memo(function RulerMarks({window, groups}: {window: Interval; groups: EventGroup[]}) {
+const RulerMarks = memo(function RulerMarks({window, groups, timeUnit}: {window: Interval; groups: EventGroup[]; timeUnit: SceneTimeUnit}) {
   const labelScale = useDisplayLabelScale()
   const labels = useRef<HTMLDivElement>(null)
   const [divisions, setDivisions] = useState(5)
@@ -46,7 +48,7 @@ const RulerMarks = memo(function RulerMarks({window, groups}: {window: Interval;
   const ticks = rulerTicks(window, divisions)
   return <>
     <div className="mt-ticks" ref={labels} aria-hidden="true">{ticks.map(time =>
-      <span key={time.toString()} style={{left: toSlider(time, window) / 100 + '%'}}>{compact(time)}</span>)}</div>
+      <span key={time.toString()} style={{left: toSlider(time, window) / 100 + '%'}}>{compact(timeInUnit(time, timeUnit))}</span>)}</div>
     <div className="mt-markers" aria-hidden="true">{groups.filter(({time, moment}) =>
       moment ? time.cmp(window.start) >= 0 && time.cmp(window.end) <= 0 : time.cmp(window.start) > 0 && time.cmp(window.end) < 0)
       .map(({time,moment}) => <i key={time.toString()} data-proof={moment ? true : undefined}
@@ -54,13 +56,18 @@ const RulerMarks = memo(function RulerMarks({window, groups}: {window: Interval;
   </>
 })
 
-const RepeatBand = memo(function RepeatBand({range, window, id}: {range: Interval; window: Interval; id: string}) {
+function repeatLabel(range: Interval, timeUnit: SceneTimeUnit) {
+  return tr('Повтор от {{0}} до {{1}}', 'Loop from {{0}} to {{1}}',
+    exact(timeInUnit(range.start, timeUnit)), sceneTimeReading(range.end, timeUnit))
+}
+
+const RepeatBand = memo(function RepeatBand({range, window, id, timeUnit}: {range: Interval; window: Interval; id: string; timeUnit: SceneTimeUnit}) {
   const before = range.end.cmp(window.start) < 0
   const after = range.start.cmp(window.end) > 0
   const start = toSlider(clampTime(range.start, window), window) / 100
   const end = toSlider(clampTime(range.end, window), window) / 100
   return <div className="mt-repeat-scale">
-    <p id={id}>{tr('Повтор от {{0}} до {{1}} мин', 'Loop from {{0}} to {{1}} min', exact(range.start), exact(range.end))}{before ? tr(' · левее шкалы', ' · before the visible range') : after ? tr(' · правее шкалы', ' · after the visible range') : ''}</p>
+    <p id={id}>{repeatLabel(range, timeUnit)}{before ? tr(' · левее шкалы', ' · before the visible range') : after ? tr(' · правее шкалы', ' · after the visible range') : ''}</p>
     {!before && !after && <span aria-hidden="true" className="mt-repeat-band"
       data-start={range.start.cmp(window.start) >= 0 ? 'visible' : 'clipped'}
       data-end={range.end.cmp(window.end) <= 0 ? 'visible' : 'clipped'}
@@ -77,9 +84,10 @@ interface Playback {
   repeating: boolean
 }
 
-export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, onTime, events = emptyEvents, eventLabel, stageOrigin, proofMoments = noMoments, onMoment, eventChoice, graphTimeControl}, ref) {
+export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, onTime, events = emptyEvents, eventLabel, stageOrigin, proofMoments = noMoments, onMoment, eventChoice, graphTimeControl, timeUnit = 'min'}, ref) {
   const duration = simulation.duration
-  const scale = useMemo(() => readingScale(duration), [duration])
+  const unit = displayUnit(timeUnit)
+  const scale = useMemo(() => readingScale(timeInUnit(duration, timeUnit)), [duration, timeUnit])
   const whole = useMemo(() => ({start: zero, end: duration}), [duration])
   const [time, setTime] = useState(zero)
   const [clock, setClock] = useState<Playback | null>(null)
@@ -93,7 +101,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
       if (!options.some(option => option.pace.cmp(pace) === 0)) options.push({id:pace.toString(), pace})
     }
     if (customSpeed && !options.some(option => option.id === customSpeed.id)) options.push(customSpeed)
-    return options.sort((a, b) => a.pace.cmp(b.pace)).map(option => ({...option, label:pausedReading(option.pace)}))
+    return options.sort((a, b) => a.pace.cmp(b.pace))
   }, [increment, customSpeed])
   const [customStep, setCustomStep] = useState<Rational>()
   const step = customStep ?? increment
@@ -260,7 +268,8 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   const next = expanded && eventGroups.find(group => group.time.cmp(time) > 0)
   const sliderValue = Math.round(toSlider(time, window))
 
-  const timeLabel = direction ? scale.live(time) : pausedReading(time)
+  const presentedTime = timeInUnit(time, timeUnit)
+  const timeLabel = direction ? scale.live(presentedTime) : pausedReading(presentedTime)
   function openExactTime() {
     pause()
     setExpanded(true)
@@ -269,10 +278,10 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   }
 
   const ruler = <div className="mt-ruler-column">
-        {repeat && <RepeatBand range={range} window={window} id={detailsId + '-repeat'}/>}
+        {repeat && <RepeatBand range={range} window={window} id={detailsId + '-repeat'} timeUnit={timeUnit}/>}
         <div className="mt-ruler">
-        <RulerMarks window={window} groups={eventGroups} />
-        <input type="range" aria-label={tr('Шкала времени', 'Timeline')} aria-describedby={repeat ? detailsId + '-repeat' : undefined} aria-valuetext={timeLabel + tr(' мин', ' min')} min="0" max={fractionSteps} step="1"
+        <RulerMarks window={window} groups={eventGroups} timeUnit={timeUnit} />
+        <input type="range" aria-label={tr('Шкала времени', 'Timeline')} aria-describedby={repeat ? detailsId + '-repeat' : undefined} aria-valuetext={timeLabel + ' ' + unit} min="0" max={fractionSteps} step="1"
           style={{'--mt-progress': sliderValue / 100 + '%'} as CSSProperties}
           value={sliderValue} onKeyDown={keyboard} onChange={e => seek(fromSlider(Number(e.target.value), window))} />
       </div></div>
@@ -281,32 +290,34 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     <div className="mt-ruler-row">
       <div className="mt-readout" style={{'--mt-digits': scale.width} as CSSProperties}><span className="mt-caption"><Glyph name="clock" />{tr('Время', 'Time')}</span>
         <button type="button" className="mt-open-time" title={tr('Ввести точное время', 'Enter exact time')} aria-label={tr('Ввести точное время', 'Enter exact time')} onClick={openExactTime}>
-          <output aria-live="off">{timeLabel} <small>{tr('мин', 'min')}</small></output>
+          <output aria-live="off">{timeLabel} <small>{unit}</small></output>
         </button>
-        {graphTimeControl && repeat && <small>{tr('Повтор', 'Loop')} {exact(range.start)}–{exact(range.end)} {tr('мин', 'min')}</small>}
+        {graphTimeControl && repeat && <small>{tr('Повтор', 'Loop')} {exact(timeInUnit(range.start, timeUnit))}–{sceneTimeReading(range.end, timeUnit)}</small>}
       </div>
       {!graphTimeControl && ruler}
     </div>
     <div className="mt-controls">
       <div className="mt-play-group" role="group" aria-label={tr('Пуск, пауза и шаг по времени', 'Play, pause, and step through time')}>
-        <button type="button" className="mt-square" aria-label={tr('Шаг назад', 'Step back')} title={tr('Назад на {{0}} мин', 'Back by {{0}} min', exact(step))} disabled={time.cmp(0) <= 0} onClick={() => moveStep(-1)}><Glyph name="back" /></button>
+        <button type="button" className="mt-square" aria-label={tr('Шаг назад', 'Step back')} title={tr('Назад на {{0}}', 'Back by {{0}}', sceneTimeReading(step, timeUnit))} disabled={time.cmp(0) <= 0} onClick={() => moveStep(-1)}><Glyph name="back" /></button>
         <button type="button" className="mt-play" onClick={() => direction ? pause() : play(1)} aria-label={direction ? tr('Пауза', 'Pause') : tr('Воспроизвести', 'Play')}>
           <Glyph name={direction ? 'pause' : 'play'} /><span>{direction ? tr('Пауза', 'Pause') : tr('Пуск', 'Play')}</span>
         </button>
-        <button type="button" className="mt-square" aria-label={tr('Шаг вперёд', 'Step forward')} title={tr('Вперёд на {{0}} мин', 'Forward by {{0}} min', exact(step))} disabled={time.cmp(duration) >= 0} onClick={() => moveStep(1)}><Glyph name="next" /></button>
+        <button type="button" className="mt-square" aria-label={tr('Шаг вперёд', 'Step forward')} title={tr('Вперёд на {{0}}', 'Forward by {{0}}', sceneTimeReading(step, timeUnit))} disabled={time.cmp(duration) >= 0} onClick={() => moveStep(1)}><Glyph name="next" /></button>
       </div>
       <button type="button" className="mt-reverse" aria-label={tr('Показать в обратном порядке', 'Play backward')} aria-pressed={direction === -1} title={tr('Показать в обратном порядке', 'Play backward')} onClick={() => play(-1)}><Glyph name="reverse" /><span>{tr('Назад', 'Reverse')}</span></button>
-      <label className="mt-speed"><span>{tr('За 1 с показа', 'Per real second')}</span><select aria-label={tr('Минут сцены за секунду показа', 'Scene minutes per second of playback')} value={customSpeed?.id ?? ''} onChange={e => changeSpeed(e.target.value)}>
-        <optgroup label={tr('Автоматически', 'Automatic')}><option value="">{pausedReading(increment)} {tr('мин', 'min')}</option></optgroup>
-        <optgroup label={tr('Задать темп', 'Set speed')}>{speedOptions.map(option => <option key={option.id} value={option.id}>{option.label} {tr('мин', 'min')}</option>)}</optgroup>
+      <label className="mt-speed"><span>{tr('За 1 с показа', 'Per real second')}</span><select aria-label={timeUnit === 's'
+        ? tr('Секунд сцены за секунду показа', 'Scene seconds per second of playback') : tr('Минут сцены за секунду показа', 'Scene minutes per second of playback')}
+        value={customSpeed?.id ?? ''} onChange={e => changeSpeed(e.target.value)}>
+        <optgroup label={tr('Автоматически', 'Automatic')}><option value="">{pausedReading(timeInUnit(increment, timeUnit))} {unit}</option></optgroup>
+        <optgroup label={tr('Задать темп', 'Set speed')}>{speedOptions.map(option => <option key={option.id} value={option.id}>{pausedReading(timeInUnit(option.pace, timeUnit))} {unit}</option>)}</optgroup>
       </select></label>
       <button type="button" className="mt-settings" aria-label={tr('Настройки времени', 'Time settings')} title={tr('Настройки времени', 'Time settings')} aria-controls={detailsId} aria-expanded={expanded}
         onClick={() => { if (!expanded) setJumpText(current.current.toString()); setExpanded(!expanded) }}>
         <Glyph name="adjust" /><span>{tr('Настройки', 'Settings')}</span></button>
     </div>
-    <EventPicker groups={eventGroups} window={window} time={time} direction={direction} duration={duration} select={seekEvent} choice={eventChoice} />
+    <EventPicker groups={eventGroups} window={window} time={time} direction={direction} duration={duration} select={seekEvent} choice={eventChoice} timeUnit={timeUnit}/>
     {expanded && <div className="mt-details" id={detailsId}>
-      {graphTimeControl && <div className="mt-lesson-ruler"><strong>{tr('Шкала урока ·', 'Lesson timeline ·')} {exact(window.start)}–{exact(window.end)} {tr('мин', 'min')}</strong>{ruler}</div>}
+      {graphTimeControl && <div className="mt-lesson-ruler"><strong>{tr('Шкала урока ·', 'Lesson timeline ·')} {exact(timeInUnit(window.start, timeUnit))}–{sceneTimeReading(window.end, timeUnit)}</strong>{ruler}</div>}
       <div className="mt-inputs">
         <form onSubmit={e => applyInput(e, () => seek(getMinute(jumpText)), tr('Введите время от 0 до {{0}} мин. Можно использовать дробь.', 'Enter a time from 0 to {{0}} min. You can use a fraction.', exact(duration)))}>
           <label>{tr('Точное время, мин', 'Exact time, min')}<input id={detailsId + '-jump'} type="text" value={jumpText} onChange={e => setJumpText(e.target.value)} /></label><button>{tr('Перейти', 'Go')}</button>
@@ -328,7 +339,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
             <button>{repeat ? tr('Обновить интервал', 'Update interval') : tr('Повторять интервал', 'Loop interval')}</button>
             {repeat && <button type="button" onClick={() => {pause(); setRepeat(false)}}>{tr('Выключить повтор', 'Turn off loop')}</button>}
           </div>
-          <p className="mt-repeat-info">{repeat ? tr('Повтор от {{0}} до {{1}} мин · Длительность {{2}} мин', 'Loop from {{0}} to {{1}} min · Duration {{2}} min', exact(range.start), exact(range.end), exact(range.end.sub(range.start))) : tr('Повтор выключен', 'Loop is off')}</p>
+          <p className="mt-repeat-info">{repeat ? repeatLabel(range, timeUnit) + ' · ' + tr('Длительность {{0}}', 'Duration {{0}}', sceneTimeReading(range.end.sub(range.start), timeUnit)) : tr('Повтор выключен', 'Loop is off')}</p>
         </fieldset>
       </form>
       {eventGroups.length > 0 && <div className="mt-events"><span>{tr('События', 'Events')}</span>

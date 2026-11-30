@@ -2490,6 +2490,7 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
         "Путешественник пересёк море на яхте со скоростью {a}. Обратно он летел на самолёте со скоростью {b}. Расстояния равны. {question}",
         "A traveller crosses the sea by yacht at {a} and returns the same distance by plane at {b}. {question}",
       ],
+      statementEvidence: {kind: 'mixed-transport-return', outward: 'yacht', return: 'airplane'},
       topics: ["math:average"],
       equations: [
         ["2/x", "1/a+1/b", "h/km"],

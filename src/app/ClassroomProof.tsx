@@ -6,7 +6,7 @@ import { displayUnit } from '../domain/units'
 import type { ProvenCase } from '../solver/facts'
 import { q } from '../domain/rational'
 import { type ProofMoment } from '../solver/evidence'
-import { exact } from '../timeline/labels'
+import { exact, sceneTimeReading, sceneTimeUnit, type SceneTimeUnit } from '../timeline/labels'
 import { DisplayPreferencesButton } from '../display/DisplayPreferences'
 import { AuthoredTextNotice, type Automatic, type ProofMethod } from './Notebook'
 import { analyzeWorkComparison } from '../solver/workComparison'
@@ -15,17 +15,12 @@ import { routeScheme } from '../solver/routeScheme'
 import { RouteSchemeReader } from './RouteSchemeReader'
 import { VerifiedFigure } from './SolutionMethods'
 import { proofMethodAvailability } from './proofMethodAvailability'
+import { ProofText } from './ProofText'
 import { Icon } from './ui'
 import './classroomProof.css'
 
-// Keep a calculation together when prose wraps beside the scene.
-function proofText(body: string) {
-  return body.split(/([−-]?\d+(?:[.,/]\d+)*(?:\s*[+−×·÷=]\s*[−-]?\d+(?:[.,/]\d+)*)+(?:°(?:\/(?:мин|min))?)?)/u)
-    .map((part,i) => i % 2 ? <span key={i} className="cp-expression">{part}</span> : part)
-}
-
-function SceneCue({moment, show}: {moment:ProofMoment; show:(moment:ProofMoment) => void}) {
-  const time = tr('{{0}} мин', '{{0}} min', exact(q(moment.minutes)))
+function SceneCue({moment, show, timeUnit}: {moment:ProofMoment; show:(moment:ProofMoment) => void; timeUnit:SceneTimeUnit}) {
+  const time = sceneTimeReading(moment.minutes, timeUnit)
   return <button type="button" className="cp-replay cp-step-cue" title={moment.caption}
     aria-label={tr('Показать на сцене · {{0}} · {{1}}', 'Show in the scene · {{0}} · {{1}}', time, moment.caption)} onClick={() => show(moment)}>
     <span>{tr('На сцене', 'Show in scene')}</span><span>{time}</span>
@@ -44,7 +39,7 @@ function CaseCheck({evidence, lesson, canShow, selected, show}: {
         <dl>{check.soloTimes.map((term, i) =>
         <div key={i}><dt>{shownLesson.scene.actors.find(actor => actor.id === term.actorId)?.name}</dt>
           <dd>{exact(q(term.duration))} {displayUnit(term.unit)}</dd></div>)}</dl></>}
-      <p>{proofText(check.equation)}</p>
+      <p><ProofText text={check.equation}/></p>
     </div>)}
     {canShow ? <button type="button" className="cp-replay" aria-pressed={selected} onClick={() => show(evidence)}><Icon name="compass" size={17}/>{selected ? tr('Показано на сцене', 'Shown in the scene') : tr('Проверить на сцене', 'Check in the scene')}</button>
       : <p className="cp-case-limitation">{tr('По этим значениям нельзя показать всю сцену.', 'These values only determine part of the scene.')}</p>}
@@ -57,6 +52,7 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
   duration: string; custom: boolean; closeLabel: string; onClose: () => void; onNotes: () => void; onSeekMoment?: (moment: ProofMoment) => void
 }) {
   const {result,method,wide} = reading
+  const timeUnit = sceneTimeUnit(reading.lesson)
   const methodNames: Record<ProofMethod,string> = {
     whole:tr('Решение', 'Solution'),
     scheme:tr('По схеме', 'Diagram'),
@@ -101,12 +97,12 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
     {custom && <AuthoredTextNotice/>}
     {method === 'whole' && <ol className="cp-whole" aria-label={tr('Все шаги решения', 'All solution steps')}>{steps.map((entry,i) =>
       <li key={i}><span className="cp-number" aria-hidden="true">{i+1}</span>
-        <article aria-label={tr('Шаг {{0}}', 'Step {{0}}', i+1)}>{entry.moment && onSeekMoment && <SceneCue moment={entry.moment} show={onSeekMoment}/>}
-          <h3>{entry.title}</h3><p>{proofText(entry.body)}</p>
+        <article aria-label={tr('Шаг {{0}}', 'Step {{0}}', i+1)}>{entry.moment && onSeekMoment && <SceneCue moment={entry.moment} show={onSeekMoment} timeUnit={timeUnit}/>}
+          <h3>{entry.title}</h3><p><ProofText text={entry.body}/></p>
           {entry.provenCase && <CaseCheck evidence={entry.provenCase} lesson={reading.lesson} selected={selectedCase === entry.provenCase} canShow={canShowCase(entry.provenCase)} show={onShowCase}/>}</article></li>)}</ol>}
     {method === 'whole' && result.equationSteps && <details className="cp-equations">
       <summary>{tr('Решение уравнениями', 'Solution using equations')}</summary>
-      <ol>{result.equationSteps.map((entry,i) => <li key={i}><strong>{entry.title}</strong><p>{proofText(entry.body)}</p></li>)}</ol>
+      <ol>{result.equationSteps.map((entry,i) => <li key={i}><strong>{entry.title}</strong><p><ProofText text={entry.body}/></p></li>)}</ol>
     </details>}
     {method === 'scheme' && scheme && <RouteSchemeReader scheme={scheme} onSeekMoment={onSeekMoment}/>}
     {(method === 'table' || method === 'graph') && (comparison ?
@@ -114,7 +110,7 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
       <VerifiedFigure method={method} result={result} duration={duration} onReplayProof={onSeekMoment}/>)}
     <footer className="cp-footer">
       <div className="cp-answer"><h3>{check ? tr('Результат проверки', 'Check result') : tr('Ответ', 'Answer')}</h3><p data-testid="solver-answer">{method === 'scheme' && scheme ? scheme.answer : result.answer}</p>
-        {method === 'whole' && separateAnswerCue && onSeekMoment && <SceneCue moment={answerMoment} show={onSeekMoment}/>}
+        {method === 'whole' && separateAnswerCue && onSeekMoment && <SceneCue moment={answerMoment} show={onSeekMoment} timeUnit={timeUnit}/>}
       </div>
       <div className="cp-actions">
         <button type="button" className="cp-notes" onClick={onNotes}><Icon name="notes" size={17}/>{tr('Своё решение', 'Your solution')}</button>

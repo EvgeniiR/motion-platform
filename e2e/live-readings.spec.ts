@@ -42,13 +42,13 @@ test('playing keeps one selected live reading and a recorded observation uses th
 test('the initial transport follows the selected lesson and keeps stage changes reachable at their exact time', async ({page}) => {
   const controls = page.getByRole('region', {name:'Управление временем'})
   const ruler = controls.getByRole('slider', {name:'Шкала времени'})
-  const pace = controls.getByRole('combobox', {name:'Минут сцены за секунду показа'})
   for (const lesson of [
-    {id:'train-pole-slowdown', pace:'0,05 мин', step:'0,05 мин', event:'0,5 мин'},
-    {id:'river-current-from-return', pace:'10 мин', step:'10 мин', event:'0 мин'},
+    {id:'train-pole-slowdown', unit:'Секунд', pace:'3 с', step:'3 с', event:'30 с'},
+    {id:'river-current-from-return', unit:'Минут', pace:'10 мин', step:'10 мин', event:'0 мин'},
   ]) {
     await page.goto('/motion/?lesson=' + lesson.id)
     await page.getByRole('button', {name:'Открыть урок', exact:true}).click()
+    const pace = controls.getByRole('combobox', {name:lesson.unit + ' сцены за секунду показа'})
     await expect(pace.locator('option:checked')).toHaveText(lesson.pace)
     await controls.getByRole('button', {name:'Шаг вперёд'}).click()
     await expect(ruler).toHaveAttribute('aria-valuetext', lesson.step)
@@ -73,8 +73,8 @@ test('explicit pace and exact step survive a duration edit and the teacher can r
   await page.goto('/motion/?lesson=train-pole-slowdown')
   await page.getByRole('button', {name:'Открыть урок', exact:true}).click()
   const controls = page.getByRole('region', {name:'Управление временем'})
-  const pace = controls.getByRole('combobox', {name:'Минут сцены за секунду показа'})
-  await pace.selectOption({label:'0,025 мин'})
+  const pace = controls.getByRole('combobox', {name:'Секунд сцены за секунду показа'})
+  await pace.selectOption({label:'1,5 с'})
   await controls.getByRole('button', {name:'Настройки времени'}).click()
   const step = controls.getByRole('textbox', {name:'Шаг, мин', exact:true})
   await step.fill('1/3')
@@ -85,11 +85,11 @@ test('explicit pace and exact step survive a duration edit and the teacher can r
   await dialog.getByRole('textbox', {name:'Длительность показа, мин'}).fill('380')
   await dialog.getByRole('button', {name:'Применить', exact:true}).click()
   await expect(dialog).toBeHidden()
-  await expect(pace.locator('option:checked')).toHaveText('0,025 мин')
+  await expect(pace.locator('option:checked')).toHaveText('1,5 с')
   await controls.getByRole('button', {name:'Шаг вперёд'}).click()
-  await expect(controls.getByRole('slider')).toHaveAttribute('aria-valuetext', '1/3 мин')
+  await expect(controls.getByRole('slider')).toHaveAttribute('aria-valuetext', '20 с')
   await pace.selectOption('')
-  await expect(pace.locator('option:checked')).toHaveText('10 мин')
+  await expect(pace.locator('option:checked')).toHaveText('600 с')
   await controls.getByRole('button', {name:'Шаг автоматически'}).click()
   await expect(step).toHaveValue('10')
 })

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
+import { shortestRingDistances } from '../content/exercises/shortestRingDistances'
 import { parameterIds, type Lesson, type Scalar } from '../domain/model'
 import { q } from '../domain/rational'
-import { resolveQuantity, sceneUnits } from '../domain/units'
+import { resolveQuantity, sceneUnits, unitConversion } from '../domain/units'
 import { withAppLocale } from '../i18n/locale'
 import { tr } from '../i18n/messages'
 import { exact } from '../timeline/labels'
@@ -130,9 +131,11 @@ const title = (lap: string) => tr('Длина круга · {{0}}','Lap length �
 const oneLap = (lap: string) => tr('1 круг ({{0}})','1 lap ({{0}})',lap)
 
 function FuelDistances(props: TeachingDiagramProps) {
-  if (props.premises.catalogId !== 'exercise-petrol-stations') return null
-  const pairs = ['AB','AC','CD','DA']
-  const distances = pairs.map(pair => bound(props,pair))
+  const evidence = shortestRingDistances(props.lesson)
+  if (!evidence) return null
+  const arcs = [evidence.fourthStation,...evidence.loop]
+  const pairs = arcs.map(({from,to}) => from + to)
+  const distances = arcs.map(({paramId}) => bound(props,paramId))
   if (distances.some(distance => !distance)) return null
   const choices = [
     {label:'A',angle:0}, {label:'C',angle:120},
@@ -152,8 +155,8 @@ function FuelDistances(props: TeachingDiagramProps) {
     </div>
     <p className="ctd-fuel-question">{tr('Где может быть D — на выделенной кратчайшей дуге AC или на другой? Проверьте по CD и DA.',
       'Could D lie on the highlighted shorter arc AC or on the other arc? Check using CD and DA.')}</p>
-    <p className="ctd-fuel-question">{tr('Определите длину кольца и наметьте B по расстоянию AB. Какая из двух дуг BC короче?',
-      'Find the lap length and use AB to place B. Which of the two arcs BC is shorter?')}</p>
+    <p className="ctd-fuel-question">{tr('Можно ли определить длину кольца? Что расстояние AB говорит о положении B и длине кратчайшей дуги BC?',
+      'Can you determine the lap length? What does AB tell you about the location of B and the shorter arc BC?')}</p>
   </Figure>
 }
 
@@ -244,17 +247,18 @@ function DirectionSketch(props: TeachingDiagramProps, lap: string) {
   const {lesson,premises} = props
   const {scene} = lesson
   if (scene.actors.length !== 2) return null
+  const units = sceneUnits(scene)
   const opposite = /навстречу|противоположн[а-яё]+ (направлен|сторон)|opposite directions|towards? each other/iu.test(premises.condition)
   const same = /одном направлении|в одну сторону|same direction/iu.test(premises.condition)
   const half = same && /диаметрально противоположн|at opposite points/iu.test(premises.condition)
-  const gap = same ? bound(props,'gap') : undefined
+  const gapSource = lesson.parameters.find(parameter => parameter.id === 'gap' && parameter.given)
+  const gap = same && gapSource && unitConversion(gapSource.unit,units.quantity) ? bound(props,'gap') : undefined
   const shared = /из (одной|той же) точки|у отметки|same (point|spot|place)|set off together from/iu.test(premises.condition)
   if (!half && !gap && !((opposite || same) && shared)) return null
   const size = coordinate(lesson,scene.extent)
   const distance = gap && coordinate(lesson,{param:'gap'})
   if (distance && (distance.cmp(0) <= 0 || distance.cmp(size) >= 0)) return null
   const angle = half ? 180 : distance ? distance.div(size).mul(360).toNumber() : 0
-  const units = sceneUnits(scene)
   const starts = angle ? [{label:'1',angle:0},{label:'2',angle,hollow:true}] : [{label:tr('Старт','Start'),angle:0}]
   const [first,second] = scene.actors
   const rates = [first,second].map(actor => {

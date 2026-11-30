@@ -136,6 +136,12 @@ describe('proofs presented as tables and graphs', () => {
 
   it('uses the proven net flow on each phase for an exact graph of the tank quantity', () => {
     const result = solve(example('tank-valves'))
+    expect(result).toMatchObject({answerKey:'15/2', steps:[
+      {body:expect.stringMatching(/8 − 3 = 5\sл\/мин/u), moment:{minutes:'0'}},
+      {body:expect.stringContaining('12 + 5 × 4 = 32 л'), moment:{minutes:'4'}},
+      {title:'Слив прекращается', body:expect.stringContaining('8 л/мин'), moment:{minutes:'4'}},
+      {title:'Когда бак наполнится', body:expect.stringContaining('60 − 32 = 28 л'), moment:{minutes:'15/2'}},
+    ]})
     expect(result.evidence).toMatchObject({kind:'stock', target:'60', segmentStart:'4',
       rows:[{minutes:'0',values:['12']},{minutes:'4',values:['32']},{minutes:'15/2',values:['60']}],
       series:[{intercept:'32',perMinute:'8'}],
@@ -151,6 +157,27 @@ describe('proofs presented as tables and graphs', () => {
     expect(evidence?.kind === 'stock' && evidence.rows.map(row => [row.minutes,row.values[0]])).toEqual([
       ['0','12'],['3/2','0'],['4','0'],['23/2','60'],
     ])
+  })
+
+  it('uses only the flow up to the requested volume when it is reached at a switch', () => {
+    const lesson = example('tank-valves')
+    lesson.question = {kind:'stockTarget', target:'32'}
+    expect(solve(lesson)).toMatchObject({answerKey:'4', steps:[
+      {methodKey:'tank-flow:mixed:1::', moment:{minutes:'0'}},
+      {methodKey:'tank-target:level:rising:boundary', moment:{minutes:'4'}},
+    ], evidence:{segmentStart:'0', rows:[{minutes:'0',values:['12']},{minutes:'4',values:['32']}]}})
+  })
+
+  it('explains overflow before a switch and counts the draining time from that switch', () => {
+    const result = solve(example('tank-fill-and-drain'))
+    expect(result).toMatchObject({answerKey:'13', steps:[
+      {moment:{minutes:'0'}},
+      {body:expect.stringContaining('лишняя вода переливается через край'), moment:{minutes:'5'}},
+      {body:expect.stringContaining('Подача воды прекращается. Начинается слив воды.'), moment:{minutes:'5'}},
+      {title:'Когда бак опустеет', body:expect.stringContaining('5 + 8 = 13 мин'), moment:{minutes:'13'}},
+    ], evidence:{rows:[
+      {minutes:'0',values:['16']},{minutes:'3',values:['40']},{minutes:'5',values:['40']},{minutes:'13',values:['0']},
+    ]}})
   })
 
   it('graphs combined work when the individual shares are unknown, without choosing illustrative rates', () => {

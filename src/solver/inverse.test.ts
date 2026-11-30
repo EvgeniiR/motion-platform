@@ -261,5 +261,7 @@ it('explains the two shares of a complete order, then identifies the requested w
   expect(text).toContain('Примем весь заказ за 1.')
   expect(text).toContain('6/t + 6/(t + 5) = 1')
   expect(text).toContain('Вера выполнит заказ самостоятельно за 10 ч.')
+  expect(text).toContain('3/5 + 2/5 = 1')
+  expect(result.equationSteps?.[0].body).toContain('t² − 7t − 30 = 0')
   expect(text).not.toContain('1 = 1')
 })

@@ -42,7 +42,7 @@ function stagedOrder(problem:Problem, bound:Bindings, timings:Pattern[], rates:P
 }
 
 /** One order covered by two measured shares during a common working time. */
-function jointOrder(problem:Problem, answer:string): Step[] | undefined {
+function jointOrder(problem:Problem, answer:string) {
   const {scene,question,relations=[]} = problem
   if (question.kind !== 'parameter' || scene.independentStocks || scene.period !== 'hour' || scene.actors.length !== 2 ||
     scene.actors.some(a => a.stages.length !== 1 || a.stages[0].graph || a.stages[0].docked || a.stages[0].start.kind !== 'time' || a.stages[0].start.minutes !== '0') ||
@@ -66,36 +66,49 @@ function jointOrder(problem:Problem, answer:string): Step[] | undefined {
   const good = q(answer), bad = roots?.roots.find(r => r.cmp(0)<0)
   if (!roots || !bad || !roots.roots.some(r => r.cmp(good) === 0) || good.cmp(0)<=0) return
   const J=format(joint), D=format(gap), T=format(good)
-  return [
-    {title:tr('Доли заказа за час','Shares of the order completed in one hour'),
+  const steps: Step[] = [
+    {title:tr('Доли заказа за час','Shares of the order completed in one hour'), methodKey:'joint-order:individual-shares',
       body:tr('Примем весь заказ за 1. Пусть {{0}} выполнит его самостоятельно за t часов. Тогда {{1}} выполнит заказ за t + {{2}} часов. За час они выполняют соответственно 1/t и 1/(t + {{2}}) заказа.',
         'Count the whole order as one job. Suppose {{0}} can finish it alone in t hours. Then {{1}} needs t + {{2}} hours. In one hour they complete fractions 1/t and 1/(t + {{2}}) of the order, respectively.',first.name,second.name,D)},
-    {title:tr('Весь заказ выполнен вдвоём','Together they complete the whole order'),
-      body:tr('За {{0}} ч вклады составят {{0}}/t и {{0}}/(t + {{1}}). Вместе это весь заказ, поэтому {{0}}/t + {{0}}/(t + {{1}}) = 1. Умножим обе части на t(t + {{1}}). Получим {{0}}·(t + {{1}}) + {{0}}t = t(t + {{1}}).',
-        'In {{0}} h their shares are {{0}}/t and {{0}}/(t + {{1}}). Together these make the whole order, so {{0}}/t + {{0}}/(t + {{1}}) = 1. Multiply by t(t + {{1}}) to get {{0}}·(t + {{1}}) + {{0}}t = t(t + {{1}}).',J,D)},
-    {title:tr('Время самостоятельной работы','Time to finish alone'), body:roots.explanation+' '+
-      tr('Время работы положительно, поэтому {{0}} ч не подходит. {{1}} выполнит заказ самостоятельно за {{2}} ч.',
-        'A working time must be positive, so reject {{0}} h. {{1}} takes {{2}} h to complete the order alone.',format(bad),first.name,T)},
+    {title:tr('Весь заказ выполнен вдвоём','Together they complete the whole order'), methodKey:'joint-order:shared-equation',
+      body:tr('Умножаем долю каждого за час на {{0}} ч совместной работы. Сумма вкладов равна целому заказу.',
+        'Multiply each hourly share by the {{0}} h worked together. Their contributions add up to the whole order.',J) +
+        '\n' + J + '/t + ' + J + '/(t + ' + D + ') = 1.'},
+    {title:tr('Время самостоятельной работы','Time to finish alone'), methodKey:'joint-order:feasible-time',
+      body:tr('Умножаем на t(t + {{0}}) и решаем квадратное уравнение. Его корни {{1}} и {{2}}. Время положительно, поэтому {{1}} ч не подходит. {{3}} выполнит заказ самостоятельно за {{2}} ч. За {{4}} ч вдвоём выполнят {{5}} + {{6}} = 1 заказ.',
+        'Multiply by t(t + {{0}}) and solve the quadratic. Its roots are {{1}} and {{2}}. Time is positive, so reject {{1}} h. {{3}} takes {{2}} h to complete the order alone. Over {{4}} h together the shares add up to {{5}} + {{6}} = 1.',
+        D,format(bad).replace(/^-/,'−'),T,first.name,J,joint.div(good).toString(),joint.div(good.add(gap)).toString())},
   ]
+  const equationSteps = [{title:tr('Решаем уравнение','Solve the equation'),
+    body:tr('Умножим обе части на t(t + {{0}}). Получим {{1}}·(t + {{0}}) + {{1}}t = t(t + {{0}}).',
+      'Multiply by t(t + {{0}}) to get {{1}}·(t + {{0}}) + {{1}}t = t(t + {{0}}).',D,J) + '\n' + roots.explanation}]
+  return {steps,equationSteps}
 }
 
-function teamTransfer(problem:Problem, answer:string): Step[] | undefined {
+export function teamTransferSources(problem:Problem) {
   const {question,scene,relations = []} = problem
-  if (question.kind !== 'parameter' || !scene.independentStocks || !unitConversion(scene.unit,'чел.·h')) return
-  const parameter = problem.parameters.find(p => p.id === question.paramId)!
+  if (scene.environment !== 'work' || question.kind !== 'parameter' || !scene.independentStocks || !unitConversion(scene.unit,'чел.·h')) return
+  const parameter = problem.parameters.find(p => p.id === question.paramId)
+  if (!parameter) return
   const bound = new Map<string,Scalar>([['total',{param:question.paramId}]])
   const elapsed = equality(relations,'total',['add','before','after'],bound)
   if (!elapsed) return
   const work = equality(relations, ['add',['mul','first','before'],['mul',['add','first','moved'],'after']],
     ['add',['mul','second','before'],['mul','remain','after']],elapsed)
   if (!work || !equality(relations,'remain',['sub','second','moved'],work)) return
-  const read = reader(problem)
   const timings = ['zero','before','total']
   if (scene.actors.length !== 2 || !stagedOrder(problem,work,timings,['first',['add','first','moved'],'zero']) ||
     !stagedOrder(problem,work,timings,['second','remain','zero'])) return
-  const count = (key:string) => read(work.get(key)!,'чел.').exact()
-  const first = count('first'), second = count('second'), moved = count('moved')
-  const before = read(work.get('before')!,'h').exact()
+  return {parameter, first:work.get('first')!, second:work.get('second')!, moved:work.get('moved')!, before:work.get('before')!}
+}
+
+function teamTransfer(problem:Problem, answer:string): Step[] | undefined {
+  const sources = teamTransferSources(problem)
+  if (!sources) return
+  const {parameter} = sources
+  const read = reader(problem)
+  const first = read(sources.first,'чел.').exact(), second = read(sources.second,'чел.').exact(), moved = read(sources.moved,'чел.').exact()
+  const before = read(sources.before,'h').exact()
   const startGap = second.sub(first).mul(before)
   const firstAfter = first.add(moved), secondAfter = second.sub(moved)
   const rateGap = firstAfter.sub(secondAfter)
@@ -119,10 +132,11 @@ function teamTransfer(problem:Problem, answer:string): Step[] | undefined {
   ]
 }
 
-function swappedWork(problem:Problem, answer:string): Step[] | undefined {
+export function swappedWorkSources(problem:Problem) {
   const {question,scene,relations = []} = problem
-  if (question.kind !== 'parameter' || !scene.independentStocks || scene.unit !== '%') return
-  const parameter = problem.parameters.find(p => p.id === question.paramId)!
+  if (scene.environment !== 'work' || question.kind !== 'parameter' || !scene.independentStocks || scene.unit !== '%') return
+  const parameter = problem.parameters.find(p => p.id === question.paramId)
+  if (!parameter) return
   const bound = new Map<string,Scalar>([['asked',{param:question.paramId}]])
   const quantities = equality(relations,['add','asked','other'],'total',bound)
   if (!quantities) return
@@ -136,20 +150,27 @@ function swappedWork(problem:Problem, answer:string): Step[] | undefined {
     [['div',['div','asked','total'],earlier],['div',['div','other','total'],'later'],'zero'])
   const halves = stagedOrder(problem,equalShares,timings,[['div','half',earlier],['div','half','later'],'zero'])
   if (scene.actors.length !== 2 || !items || !halves || items === halves) return
+  return {parameter, half:equalShares.get('half')!, factor:equalShares.get('k')!, total:equalShares.get('total')!}
+}
+
+function swappedWork(problem:Problem, answer:string): Step[] | undefined {
+  const sources = swappedWorkSources(problem)
+  if (!sources) return
+  const {parameter} = sources
   const read = reader(problem)
-  if (read(equalShares.get('half')!,'1').exact().cmp('1/2') !== 0) return
-  const k = read(equalShares.get('k')!,'1').exact()
+  if (read(sources.half,'1').exact().cmp('1/2') !== 0) return
+  const k = read(sources.factor,'1').exact()
   if (k.cmp(0) <= 0) return
-  const total = read(equalShares.get('total')!,parameter.unit).exact()
+  const total = read(sources.total,parameter.unit).exact()
   const factor = k.mul(k), parts = factor.add(1), other = total.div(parts)
   if (other.mul(factor).cmp(answer) !== 0) return
   return [
-    {title:tr('Сравним время до и после обмена', 'Compare the time before and after the swap'),
-      body:tr('В задании «{{1}}» у каждого ровно половина работы. На одинаковый объём время обратно пропорционально производительности. Поэтому отношение времени до обмена ко времени после него равно {{0}}.',
-        'For “{{1}}”, each person completed exactly half the work. For equal amounts of work, time is inversely proportional to the work rate. The ratio of the time before the swap to the time after it is therefore {{0}}.', format(k),halves.name)},
+    {title:tr('Сравним время двух этапов', 'Compare the two phase durations'),
+      body:tr('На одном заказе за каждый этап выполнили ровно половину работы. Отношение производительности второго этапа к первому — {{0}} : 1. При одинаковом объёме работы время обратно пропорционально производительности, поэтому длительности первого и второго этапов относятся как {{0}} : 1.',
+        'For one order, exactly half the work was completed in each phase. The second phase’s work rate was {{0}} times the first phase’s rate. For equal amounts of work, time is inversely proportional to the work rate, so the first and second phase durations are in the ratio {{0}} to 1.', format(k))},
     {title:tr('Сравним число готовых изделий', 'Compare the numbers of items completed'),
-      body:tr('В задании «{{2}}» отношение производительностей равно {{0}}, и отношение времени работы тоже {{0}}. Число готовых изделий пропорционально произведению этих величин. Значит, количества относятся как {{0}} × {{0}} = {{1}} к 1.',
-        'For “{{2}}”, the ratio of the work rates is {{0}} and the ratio of the working times is also {{0}}. Output is rate times time, so the numbers of items are in the ratio {{0}} × {{0}} = {{1}} to 1.',format(k),format(factor),items.name)},
+      body:tr('Для заказа, в котором считают изделия, отношение производительности первого этапа ко второму — {{0}} : 1. У обоих заказов одни и те же этапы, поэтому отношение их длительностей тоже {{0}} : 1. Число изделий равно произведению производительности на время. Количества изделий на первом и втором этапах относятся как {{0}} × {{0}} = {{1}} к 1.',
+        'For the order where we count items, the first phase’s rate was {{0}} times the second phase’s rate. Both orders share the same phase durations, so the ratio of the durations is also {{0}} to 1. Output is rate times time, so the numbers of items in the first and second phases are in the ratio {{0}} × {{0}} = {{1}} to 1.',format(k),format(factor))},
     {title:parameter.label,body:tr('Всего {{0}} + 1 = {{1}} частей. На одну часть приходится {{2}} = {{3}} {{4}} Искомое количество составляет {{3}} × {{0}} = {{5}} {{6}}',
       'There are {{0}} + 1 = {{1}} parts in all. Each part contains {{2}} = {{3}} {{4}} The requested share is {{3}} × {{0}} = {{5}} {{6}}',
       format(factor),format(parts),divisionText(total,parts),format(other),unitName(parameter.unit,other).replace(/\.?$/,'.'),format(q(answer)),unitName(parameter.unit,q(answer)).replace(/\.?$/,'.'))}
@@ -227,7 +248,10 @@ function equalPrintRuns(problem:Problem, result:Solution): Step[] | undefined {
   ]
 }
 
-export function workshopArithmetic(problem:Problem, result:Solution): Step[] | undefined {
+export function workshopArithmetic(problem:Problem, result:Solution) {
   if (result.status !== 'solved' || problem.scene.environment !== 'work') return
-  return jointOrder(problem,result.answerKey) ?? teamTransfer(problem,result.answerKey) ?? swappedWork(problem,result.answerKey) ?? equalContributions(problem,result) ?? equalPrintRuns(problem,result)
+  const joint = jointOrder(problem,result.answerKey)
+  if (joint) return joint
+  const steps = teamTransfer(problem,result.answerKey) ?? swappedWork(problem,result.answerKey) ?? equalContributions(problem,result) ?? equalPrintRuns(problem,result)
+  return steps && {steps}
 }

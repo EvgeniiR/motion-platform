@@ -156,7 +156,7 @@ the selected run’s stated completion or uses the authored playback duration wh
 completion is unknown to the class. Production stops at the target even if the authored
 window continues. Calculated readings and proof cues use the proved completion time.
 An explicit stock-target answer unit controls the displayed elapsed time in both staged and
-comparison lessons. Playback and proof cues always use minutes. Without an explicit unit, staged
+comparison lessons. Stock playback and proof cues use minutes. Without an explicit unit, staged
 stock targets use minutes and comparisons follow the scene period.
 For two measured completion times, the solution graph uses increases over a common elapsed
 time to construct the unmeasured line. With only a joint completion time J and a solo-time
@@ -219,6 +219,40 @@ editor. Source edits stay in the statement draft until the author applies it. Ge
 is rebuilt from the edited scene, and authored nodes keep their identities and wording.
 UI labels live in presentation modules and documents preserve authored words and spacing.
 
+The generated condition selects a story from the disclosed facts when the scene supplies the
+required relationships. A pursuit can use a shared unnamed start and omit landmarks unrelated
+to the departure rules and question. A tank story presents flows in time order and explains
+the tank limits when they can matter to the target. Pair trials use the same recognition of
+three declared pair measurements as the worked solution. They present measurements separately
+from the joint run. A road average can describe the lengths, durations or shares of successive
+legs when the stage rules establish them, including explicit stops. A round trip with a shared
+unknown still-water speed can state that fact once when a declared observation anchors the return.
+Numbers in these stories use the existing live sources. Unrecognized rules and independent
+authored premises retain their exact descriptions. The variant checker also recognizes saved
+linked conditions created by earlier statement editions.
+Measured encounters state whose departure anchors the elapsed time. Arrival comparisons
+distinguish a shared departure from two alternative trips with the same planned clock.
+Circular overtake conditions and proofs share recognition of the first pass and the interval
+between consecutive passes. Circular finish-gap stories distinguish gaining a lap from finishing
+the race and use the same timing premises as the proof. Conventional clock stories identify
+which coincidence is counted, including the initial overlap and strict time cutoffs where
+applicable. A standard clock equation supplies the timing observation only when its units and
+hands match the scene.
+
+Work-rate stories distinguish separate orders, simultaneous work and an initial solo stage.
+Two-stage work stories can compare allocations and headcounts when the schedules and order
+relations determine both phases.
+In river stories, measured times and distances belong to named legs, including the duration of a
+stop. The courier story describes two simultaneous arrivals from the paired stage facts. Speed
+profile conditions introduce a vehicle whose speed the scene measures and keep the original
+graph and quantitative links.
+
+Measured rail passages use the stated contact, clearance and elapsed time after checking that
+the stage or equality refers to those events. The scene, timeline, graphs, tables and proof cues
+use seconds for rail passages and qualifying observations that are stated in seconds. Replay,
+saved times and authoring inputs use exact minutes. The classroom proof keeps short expressions
+and attached units together and allows expressions wider than the available column to wrap.
+
 The exam practice catalog lives in `src/content/taskbook/`. Each practice record describes an
 original exercise with a teaching level, numeric givens, story and independent answer key.
 A family adapter builds ordinary participants, stages, parameters and observations or relations.
@@ -241,8 +275,11 @@ statement, with separate editable data for each exercise. Arithmetic expressions
 the same scalar trees as the editor. The answer key initializes private illustration values
 and tests check the solution against the key. Four special scenes model a circular road map,
 a discrete walk, a repeating climb and a speed graph. In the discrete walk, the two trials
-show the extreme paths. The proof uses the disclosed number of jumps and counts the distinct
-endpoints by the number of rightward jumps. Descriptive lesson URLs also resolve
+show the extreme paths. The condition states the individual jump rule and the number of jumps.
+The proof counts distinct endpoints by the number of rightward jumps. On the circular map,
+the exercise adapter identifies the declared pairs by matching the stored premises. Generated
+text and printed hypotheses use the four bound shortest distances. The scene draws the
+inferred layout. Descriptive lesson URLs also resolve
 the twelve previously distributed lesson identities.
 
 Direct exercise families can declare a bilingual derivation with named intermediate quantities.
@@ -510,6 +547,13 @@ at a given time, the reader constructs each constant-velocity segment using the 
 and velocity or a pair of stated position observations. The class can compute a second point from
 the velocity, then read the requested ordinate. The workspace computes the solution on request and
 clears disclosure when the lesson changes. The statement opens a numbered explanation and its answer.
+The worked stock explanation connects changes in inflow and drainage to the next volume
+calculation. For a verified round trip timed by a drifting object, the main steps derive the
+voyage duration and test the physically admissible speed. The quadratic calculation is
+available separately, and the turn and return retain their exact scene cues.
+For round trips with a measured stop, the worked solution separates travel from waiting time
+and lets the class replay arrival, departure and return. A verified difference between the
+two leg durations is explained using the longer leg's time minus the shorter leg's time.
 When a table contains calculated readings, its explanation shows the calculation from the givens.
 For two observed positions it uses their signed change per minute to extend the table in either
 direction. A route with bends uses the turn or stop times from its verified derivation. For
@@ -595,6 +639,8 @@ while preserving the graph's ascent, descent and plateau order. The solver verif
 card has a unique, different assignment of the four descriptions. Other linked conditions qualify
 through exact agreement with the full generated condition in a supported edition and language. The
 engine verifies that agreement before and after substitution.
+When a proof step supplies a stable method key, the variant check uses that key for the step's
+mathematical role and branch. It also compares the proof events and physical regimes.
 For fixed-time water journeys with a proved terminal stop at the starting point, every variant
 must still reach that stop. A teacher-entered variant can place the reading on either side of
 the return. The teacher can explicitly prepare cards from the scene when authored wording cannot be checked.

@@ -108,6 +108,76 @@ export function finiteStockTargetAnswer(problem: Problem): Solution | undefined 
   }]};
 }
 
+/** Keep inlet and outlet totals separate even when their net change is zero. */
+function tankFlows(interval: Interval) {
+  let inflow = q(0), outflow = q(0);
+  for (const {rate} of interval.actors.values()) {
+    if (rate.terms.size) return;
+    if (rate.constant.cmp(0) > 0) inflow = inflow.add(rate.constant);
+    else outflow = outflow.sub(rate.constant);
+  }
+  return {inflow, outflow};
+}
+
+function tankFlowChange(before: Rational | undefined, after: Rational | undefined) {
+  if (!before || !after || before.cmp(after) === 0) return;
+  if (after.cmp(0) === 0) return 'stops';
+  return before.cmp(0) === 0 ? 'starts' : 'changes';
+}
+
+function tankFlowText(interval: Interval, previous: Interval | undefined, rate: Rational, calculation: string, rateUnit: string, at: string) {
+  const flows = tankFlows(interval);
+  const earlier = previous && tankFlows(previous);
+  const inflow = flows?.inflow, outflow = flows?.outflow;
+  const hasInflow = inflow && inflow.cmp(0) > 0;
+  const hasOutflow = outflow && outflow.cmp(0) > 0;
+  const motion = rate.cmp(0);
+  const inflowChange = tankFlowChange(earlier?.inflow, inflow);
+  const outflowChange = tankFlowChange(earlier?.outflow, outflow);
+  const inflowEvents = {
+    starts: tr('Начинается подача воды', 'Water starts flowing in'),
+    stops: tr('Подача воды прекращается', 'The inflow stops'),
+    changes: tr('Меняется расход подачи', 'The inflow rate changes'),
+  };
+  const outflowEvents = {
+    starts: tr('Начинается слив воды', 'Water starts draining'),
+    stops: tr('Слив прекращается', 'The drain stops'),
+    changes: tr('Меняется расход слива', 'The drainage rate changes'),
+  };
+  const changes = [inflowChange && inflowEvents[inflowChange], outflowChange && outflowEvents[outflowChange]]
+    .filter((event): event is string => !!event);
+  const initialTitle = hasInflow && hasOutflow ? tr('Приток и слив в начале', 'Initial inlet and drainage rates')
+    : hasInflow ? tr('Подача воды в начале', 'Initial inlet rate')
+      : hasOutflow ? tr('Слив воды в начале', 'Initial drainage rate') : tr('Расход воды в начале', 'Initial water flow');
+  const title = !previous ? initialTitle : changes.length === 1 ? changes[0]
+    : changes.length === 2 ? tr('Меняются подача и слив', 'The inlet and drainage rates change')
+      : tr('Расход воды с {{0}}', 'Water flow from {{0}}', at);
+  const events = changes.length === 2 ? changes.map(sentence).join(' ') + ' ' : '';
+  let body: string;
+  if (!flows) {
+    body = tr('С учётом притока и слива изменение объёма за единицу времени равно {{0}}', 'The net change after inflow and outflow is {{0}}', calculation);
+  } else if (hasInflow && hasOutflow) {
+    const unit = unitName(rateUnit);
+    const net = format(rate).replace(/^-/, '−');
+    const difference = format(inflow) + ' − ' + format(outflow) + ' = ' + net + '\u00a0' + unit;
+    const effect = motion > 0 ? tr('Пока бак не полон, объём растёт со скоростью {{0}}.', 'Until the tank is full, the volume rises at {{0}}.', difference)
+      : motion < 0 ? tr('Пока в баке есть вода, скорость изменения объёма равна {{0}}.', 'While there is water in the tank, its volume changes at {{0}}.', difference)
+        : tr('Расходы уравновешивают друг друга, их разность равна {{0}}.', 'The two flows balance, with a difference of {{0}}.', difference);
+    body = tr('Расход подачи — {{0}} {{2}}, расход слива — {{1}} {{2}}.',
+      'The inlet rate is {{0}} {{2}} and the drainage rate is {{1}} {{2}}.', format(inflow), format(outflow), unit) + ' ' + effect;
+  } else if (hasInflow) {
+    body = tr('Вода поступает с расходом {{0}}', 'Water flows in at {{0}}', calculation);
+  } else if (hasOutflow) {
+    body = tr('Расход слива равен {{0}}.', 'The drainage rate is {{0}}.',
+      format(outflow) + ' ' + unitName(rateUnit));
+  } else {
+    body = tr('Расход подачи и слива равен нулю.', 'Both the inlet and drainage rates are zero.');
+  }
+  const flow = !flows ? 'net' : hasInflow && hasOutflow ? 'mixed' : hasInflow ? 'in' : hasOutflow ? 'out' : 'still';
+  return {title, body:events + body + (motion === 0 ? ' ' + tr('Объём воды остаётся прежним.', 'The water volume stays the same.') : ''),
+    methodKey:['tank-flow', flow, motion, inflowChange ?? '', outflowChange ?? ''].join(':')};
+}
+
 function stock(problem: Problem, proof: Premises, question: Extract<Question, { kind: 'stockTarget' }>): Solution {
   const { scene } = problem;
   if (!isAccumulation(scene.environment)) throw new Unproved(tr('Вопрос об объёме или работе требует сцены накопления.', 'A question about volume or work requires an accumulation scene.'));
@@ -129,6 +199,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   const periodUnit = scene.period === 'hour' ? 'h' : 'min';
   const clockUnit = unitName(periodUnit);
   const clock = (minutes: Rational) => format(minutes.div(proof.period));
+  const water = (value: Rational) => format(value) + ' ' + unitName(scene.unit, value);
   function elapsedAnswer(minutes: Rational): string {
     const answerUnit = question.answerUnit ?? 'min';
     const elapsed = answerUnit === 'h' ? minutes.div(60) : minutes;
@@ -142,13 +213,18 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     throw new Contradiction(tr('Начальный объём воды должен быть между нулём и вместимостью бака.', 'The initial volume of water must lie between zero and the capacity of the tank.'));
   if (tank && (target.cmp(0) < 0 || target.cmp(proof.extent) > 0))
     return { status: 'unreachable', answer: tr('Бак не может содержать {{0}} {{1}}.', 'The tank cannot hold {{0}} {{1}}.', format(target), unitName(scene.unit, target)), steps: [
-      { title: tr('Границы объёма', 'Volume limits'), body: tr('Объём воды в баке лежит между 0 и {{0}} {{1}}.', 'The tank can hold between 0 and {{0}} {{1}} of water.', format(proof.extent), unitName(scene.unit, proof.extent)) },
+      { title: tr('Границы объёма', 'Volume limits'), methodKey:'tank-target:outside-capacity',
+        body: tr('В баке может быть от 0 до {{0}} воды.', 'The tank can hold between 0 and {{0}} of water.', water(proof.extent)) },
     ] };
   let previous:Interval | undefined;
   for (const interval of proof.intervals) {
     const remaining = target.sub(amount);
     if (remaining.cmp(0) === 0) {
-      steps.push({ title: tr('Проверяем количество', 'Check the amount'), moment:{minutes:interval.start.toString(), caption:targetCaption}, body: tr('В момент {{0}} мин уже имеется {{1}} {{2}}.', 'At {{0}} min the amount is already {{1}} {{2}}.', format(interval.start), format(amount), unitName(scene.unit, amount)) });
+      steps.push({ title: tank ? tr('Проверяем объём воды', 'Check the water volume') : tr('Проверяем количество', 'Check the amount'),
+        moment:{minutes:interval.start.toString(), caption:targetCaption},
+        ...(tank ? {methodKey:'tank-target:already-reached',
+          body:tr('В баке уже {{0}}. Это требуемый объём.', 'The tank already holds the target volume of {{0}}.', water(amount))}
+          : {body:tr('В момент {{0}} мин уже имеется {{1}} {{2}}.', 'At {{0}} min the amount is already {{1}} {{2}}.', format(interval.start), format(amount), unitName(scene.unit, amount))}) });
       return { status: 'solved', answerKey:interval.start.toString(), answer: elapsedAnswer(interval.start), steps };
     }
     const active = [...interval.actors.values()].filter(m => m.rate.terms.size || m.rate.constant.cmp(0) !== 0);
@@ -156,6 +232,10 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     const rate = netRate(interval).exact();
     const duration = interval.end?.sub(interval.start);
     const wait = minutesToStock(amount, target, rate, proof.period);
+    const simultaneousWork = !tank && amount.cmp(0) === 0 && interval.start.cmp(0) === 0 &&
+      active.length > 1 && active.length === scene.actors.length &&
+      contributions.every(contribution => !contribution.terms.size && contribution.constant.cmp(0) > 0) &&
+      wait !== undefined && (!duration || wait.cmp(duration) <= 0);
     const sum = contributions.length > 0 && contributions.every(c => !c.terms.size && c.constant.cmp(0) > 0)
       ? contributions.map(c => rateNumber(rateUnit,c.constant)).join(' + ') : rateSumText(contributions, problem);
     const rateValue = rateNumber(rateUnit,rate);
@@ -181,33 +261,57 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     const joins = !tank && entering.length < active.length ? entering.map(m =>
       tr('{{0}} присоединяется к работе с производительностью {{1}} {{2}}.', '{{0}} joins in at {{1}} {{2}}.',
         actorProseName(m.actor,'start'),rateNumber(rateUnit,m.rate.constant),rateUnitInProse(rateUnit,m.rate.constant))).join(' ') : '';
-    previous = interval;
-    steps.push({
-      title: tank ? tr('Как меняется объём воды с {{0}} {{1}}', 'Net flow from {{0}} {{1}}', clock(interval.start), clockUnit)
+    steps.push(tank ? {
+      ...tankFlowText(interval, previous, rate, calculation, rateUnit, clock(interval.start) + ' ' + clockUnit),
+      moment:{minutes:interval.start.toString(), caption:tr('Приток и слив', 'Inflow and outflow')},
+    } : {
+      title: simultaneousWork ? tr('Складываем производительности','Add the individual rates')
         : tr('Производительность с {{0}} {{1}}', 'Work rate from {{0}} {{1}}', clock(interval.start), clockUnit),
-      moment:{minutes:interval.start.toString(), caption:tank ? tr('Приток и слив', 'Inflow and outflow') : tr('Общая производительность', 'Combined work rate')},
-      body: tank ? (active.some(m => m.rate.terms.size || m.rate.constant.cmp(0) < 0) ?
-        tr('Приток учитываем со знаком плюс, отток — со знаком минус. Изменение за единицу времени равно {{0}}', 'Count inflow as positive and outflow as negative. The net flow is {{0}}', calculation)
-        : tr('Суммарный приток воды равен {{0}}', 'The total inflow is {{0}}', calculation))
+      ...(simultaneousWork && {methodKey:'simultaneous-work:combined-rate'}),
+      moment:{minutes:interval.start.toString(), caption:tr('Общая производительность', 'Combined work rate')},
+      body: simultaneousWork ? tr('Все работают одновременно. Общая выработка равна {{0}}','Everyone works at the same time. Their combined rate is {{0}}',calculation)
         : active.length === 1 ? tr('{{0}} · производительность {{1}}', '{{0}} works at {{1}}',active[0].actor.name,calculation)
           : (joins ? joins+' ' : '') + tr('Складываем производительности работающих участников. Получаем {{0}}', 'Add the rates of the contributors working in this stage. Their combined rate is {{0}}',calculation),
     });
+    previous = interval;
     if (wait && wait.cmp(0) >= 0 && (!duration || wait.cmp(duration) <= 0)) {
       const result = interval.start.add(wait);
-      const change = remaining.cmp(0) > 0
-        ? (tank ? tr('Должно прибавиться {{0}}', 'The volume must increase by {{0}}', differenceText(number(target), number(amount), problem))
-          : tr('Осталось выполнить {{0}}', 'Work remaining: {{0}}', differenceText(number(target), number(amount), problem)))
-        : tr('Количество должно уменьшиться на {{0}}', 'Required decrease: {{0}}', differenceText(number(amount), number(target), problem));
-      steps.push({ title: tank ? tr('Время до заданного объёма', 'Time to reach the given volume') : tr('Время на оставшуюся работу', 'Time to finish the remaining work'),
-        moment:{minutes:result.toString(), caption:targetCaption},
-        body: (amount.cmp(0) === 0 ? '' : sentence(change + ' = ' + format(remaining.abs()) + ' ' + unitName(scene.unit, remaining.abs())) + ' ')
-          + tr('Делим {{0}} {{1}} на {{2}} {{3}}. Получаем {{4}} = {{5}} {{6}}.',
+      const rising = remaining.cmp(0) > 0;
+      const difference = rising ? differenceText(number(target), number(amount), problem) : differenceText(number(amount), number(target), problem);
+      const change = difference + ' = ' + water(remaining.abs());
+      const calculation = timeAtRate(remaining.abs(), rate.abs(), rateUnit) + ' = ' + clock(wait) + ' ' + clockUnit;
+      const total = interval.start.cmp(0) === 0 ? '' : tr(' От начала прошло {{0}} + {{1}} = {{2}} {{3}}.',
+        ' The elapsed time from the start is {{0}} + {{1}} = {{2}} {{3}}.', clock(interval.start), clock(wait), clock(result), clockUnit);
+      const full = target.cmp(proof.extent) === 0;
+      const empty = target.cmp(0) === 0;
+      const moment = {minutes:result.toString(), caption:targetCaption};
+      if (tank) {
+        const need = full ? tr('До полного бака не хватает {{0}}.', 'The tank needs {{0}} more to fill.',
+          amount.cmp(0) === 0 ? water(target) : change)
+          : empty ? tr('В баке осталось {{0}} воды.', 'The tank has {{0}} of water left.', water(amount))
+            : tr('Чтобы в баке было {{0}}, объём должен {{1}} на {{2}}.', 'To reach {{0}}, the volume must {{1}} by {{2}}.',
+              water(target), rising ? tr('увеличиться', 'increase') : tr('уменьшиться', 'decrease'), amount.cmp(0) === 0 ? water(target) : change);
+        steps.push({
+          title: full ? tr('Когда бак наполнится', 'When the tank fills')
+            : empty ? tr('Когда бак опустеет', 'When the tank empties') : tr('Время до заданного объёма', 'Time to reach the given volume'),
+          methodKey:['tank-target', full ? 'full' : empty ? 'empty' : 'level', rising ? 'rising' : 'falling',
+            duration ? wait.cmp(duration) === 0 ? 'boundary' : 'before-boundary' : 'final-flow'].join(':'),
+          moment,
+          body: need + ' ' + tr('При таком расходе на это уйдёт {{0}}.', 'At this rate it takes {{0}}.', calculation) + total,
+        });
+      } else {
+        const needed = rising ? tr('Осталось выполнить {{0}}', 'Work remaining: {{0}}', change)
+          : tr('Количество должно уменьшиться на {{0}}', 'Required decrease: {{0}}', change);
+        steps.push({ title: simultaneousWork ? tr('Находим время совместной работы','Find the time working together')
+          : tr('Время на оставшуюся работу', 'Time to finish the remaining work'), moment,
+          ...(simultaneousWork && {methodKey:'simultaneous-work:time'}),
+          body: (amount.cmp(0) === 0 ? '' : sentence(needed) + ' ')
+            + tr('Делим {{0}} {{1}} на {{2}} {{3}}. Получаем {{4}} = {{5}} {{6}}.',
             'Divide {{0}} {{1}} by {{2}} {{3}}. This takes {{4}} = {{5}} {{6}}.',
             format(remaining.abs()), unitName(scene.unit, remaining.abs()), rateNumber(rateUnit,rate.abs()), rateUnitInProse(rateUnit,rate.abs()),
-            timeAtRate(remaining.abs(), rate.abs(),rateUnit), clock(wait), clockUnit)
-          + (interval.start.cmp(0) === 0 ? '' : tr(' От начала прошло {{0}} + {{1}} = {{2}} {{3}}.',
-            ' The elapsed time from the start is {{0}} + {{1}} = {{2}} {{3}}.', clock(interval.start), clock(wait), clock(result), clockUnit)),
-      });
+            timeAtRate(remaining.abs(), rate.abs(),rateUnit), clock(wait), clockUnit) + total,
+        });
+      }
       const evidence: MethodEvidence = {
         kind: 'stock', water:tank, rateUnit, unit, timeUnit:periodUnit, answerUnit:question.answerUnit ?? 'min', target: target.toString(), segmentStart: interval.start.toString(),
         rows: [...rows, {...proofRow(result, [target], 'answer'), ...(completing && {caption:targetCaption})}],
@@ -218,24 +322,40 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     if (duration !== undefined) {
       const unconstrained = amount.add(rate.mul(duration).div(proof.period));
       const end = tank ? tankStock(unconstrained, proof.extent) : unconstrained;
-      const bounds = end.cmp(unconstrained) !== 0 ? (end.cmp(0) === 0 ? tr(' К этому времени бак уже пуст.', ' The tank is already empty by this time.')
-        : tr(' Бак вмещает только {{0}} {{1}}. Лишняя вода переливается через край.', ' The tank holds only {{0}} {{1}}. Any extra water overflows.', format(end), unitName(scene.unit, end))) : '';
-      const added = rate.abs().mul(duration).div(proof.period);
+      const clamped = end.cmp(unconstrained) !== 0;
+      const empty = end.cmp(0) === 0;
+      const contact = clamped && amount.cmp(end) !== 0
+        ? interval.start.add(end.sub(amount).div(rate).mul(proof.period)) : undefined;
       const contribution = format(rate.abs()) + ' × ' + clock(duration);
       const initial = amount.cmp(0) === 0 && rate.cmp(0) >= 0 ? '' : format(amount) + (rate.cmp(0) >= 0 ? ' + ' : ' − ');
-      const quantity = end.cmp(unconstrained) !== 0
-        ? tr('В начале этапа в ёмкости {{5}} {{4}}. При таком расходе за {{0}} {{1}} через трубы {{2}} {{3}} {{4}}.',
-          'The container starts this stage with {{5}} {{4}}. At this rate the pipes would {{2}} {{3}} {{4}} in {{0}} {{1}}.', clock(duration), clockUnit,
-          rate.cmp(0) >= 0 ? tr('поступит', 'supply') : tr('могло бы уйти', 'remove'), format(added), unitName(scene.unit, added), format(amount)) + bounds
-        : tr('Умножаем темп на длительность этапа. ', 'Multiply the rate by the duration of the stage. ') +
-          sentence(initial + contribution + ' = ' + format(end) + ' ' + unitName(scene.unit, end));
-      const contact = end.cmp(unconstrained) !== 0 && amount.cmp(end) !== 0
-        ? interval.start.add(end.sub(amount).div(rate).mul(proof.period)) : undefined;
-      const plateau = contact ? tr(' Уровень {{0}} {{1}} достигнут через {{2}} = {{3}} {{4}} от начала этапа. До {{5}} {{4}} от начала отсчёта уровень остаётся таким же.',
-        ' The water reaches {{0}} {{1}} after {{2}} = {{3}} {{4}} of this stage. It stays at that level until {{5}} {{4}} from the start.',
-        format(end),unitName(scene.unit,end),divisionText(end.sub(amount).abs(),rate.abs()),clock(contact.sub(interval.start)),clockUnit,clock(interval.end!)) : '';
-      steps.push({ title: tank ? tr('Объём воды через {{0}} {{1}}', 'Volume of water at {{0}} {{1}}', clock(interval.end!), clockUnit)
-        : tr('Сколько выполнено за {{0}} {{1}}', 'Work completed by {{0}} {{1}}', clock(interval.end!), clockUnit), moment:{minutes:interval.end!.toString(), caption:tr('Конец этапа', 'End of the stage')}, body: quantity + plateau });
+      const calculation = initial + contribution + ' = ' + water(end);
+      const moment = {minutes:interval.end!.toString(), caption:tr('Конец этапа', 'End of the stage')};
+      if (tank) {
+        let body: string;
+        if (clamped) {
+          const plateau = empty ? tr('До конца этого промежутка бак остаётся пустым.', 'The tank stays empty for the rest of this interval.')
+            : tr('До конца этого промежутка в баке {{0}}, и лишняя вода переливается через край.',
+              'For the rest of this interval the tank holds {{0}} and excess water overflows.', water(end));
+          if (contact) {
+            const time = divisionText(end.sub(amount).abs(), rate.abs()) + ' = ' + clock(contact.sub(interval.start)) + ' ' + clockUnit;
+            body = (empty ? tr('Бак опустеет через {{0}} от начала этого промежутка.', 'The tank empties after {{0}} in this interval.', time)
+              : tr('Бак наполнится через {{0}} от начала этого промежутка.', 'The tank fills after {{0}} in this interval.', time)) + ' ' + plateau;
+          } else {
+            body = (empty ? tr('Бак уже пуст.', 'The tank is already empty.') : tr('Бак уже полон.', 'The tank is already full.')) + ' ' + plateau;
+          }
+        } else if (rate.cmp(0) === 0) {
+          body = tr('Объём воды остаётся прежним. В баке по-прежнему {{0}}.', 'The volume stays the same. The tank still holds {{0}}.', water(end));
+        } else {
+          body = tr('За {{0}} {{1}} при таком расходе объём воды {{2}}. К концу этого промежутка в баке {{3}}.',
+            'At this rate, the volume {{2}} over {{0}} {{1}}. At the end of this interval the tank holds {{3}}.',
+            clock(duration), clockUnit, rate.cmp(0) > 0 ? tr('увеличится', 'rises') : tr('уменьшится', 'falls'), calculation);
+        }
+        steps.push({title:tr('Объём воды через {{0}} {{1}}', 'Volume of water at {{0}} {{1}}', clock(interval.end!), clockUnit),
+          moment, body, methodKey:['tank-volume', clamped ? empty ? 'empty' : 'full' : rate.cmp(0), contact ? 'bound-reached' : ''].join(':')});
+      } else {
+        steps.push({title:tr('Сколько выполнено за {{0}} {{1}}', 'Work completed by {{0}} {{1}}', clock(interval.end!), clockUnit),
+          moment, body:tr('Умножаем темп на длительность этапа. ', 'Multiply the rate by the duration of the stage. ') + sentence(calculation)});
+      }
       if (contact) {
         rows.push(proofRow(contact, [end], 'bound'));
       }
@@ -243,7 +363,10 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
       amount = end;
     }
   }
-  steps.push({ title: tr('Проверяем последний этап', 'Check the final stage'), body: tr('При неизменном последнем темпе количество больше не достигнет {{0}} {{1}}.', 'At the final rate the amount will never reach {{0}} {{1}}.', format(target), unitName(scene.unit, target)) });
+  steps.push(tank ? {title:tr('Достигнет ли вода нужного объёма', 'Can the water reach the target volume'),
+    methodKey:'tank-target:unreachable',
+    body:tr('При этом расходе объём воды уже не достигнет {{0}}.', 'With this flow, the water volume will never reach {{0}}.', water(target))}
+    : {title:tr('Проверяем последний этап', 'Check the final stage'), body:tr('При неизменном последнем темпе количество больше не достигнет {{0}} {{1}}.', 'At the final rate the amount will never reach {{0}} {{1}}.', format(target), unitName(scene.unit, target))});
   return { status: 'unreachable', answer: tr('Заданное количество не будет достигнуто.', 'The target amount will never be reached.'), steps };
 }
 
@@ -307,17 +430,31 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
     const instant = start.cmp(0) === 0 ? tr('В начале', 'At the start')
       : tr('Через {{0}} мин', 'At {{0}} min', format(start));
     const closing = gap.cmp(0) * rate.cmp(0) > 0;
+    const pursuit = road && question.kind === 'catch';
+    const firstStage = left.actor.stages[0];
+    const secondDeparture = pursuit && firstStage && proof.starts.get(firstStage.id)?.time.cmp(0) === 0 &&
+      after.cmp(0) > 0 && start.cmp(after) === 0 && question.afterStageId === right.actor.stages[0]?.id;
     const title = rate.cmp(0) === 0 ? tr('Расстояние не меняется', 'Constant separation')
       : closing ? tr('Скорость сближения', 'Closing speed') : tr('Скорость удаления', 'Speed of separation');
-    const distance = gap.cmp(0) === 0 ? tr('{{0}} участники находятся в одной точке.', '{{0}}, the participants are at the same point.', instant)
-      : tr('{{0}} между участниками {{1}} {{2}}.', '{{0}}, the participants are {{1}} {{2}} apart.', instant, format(gap.abs()), unit);
+    const separationTime = secondDeparture ? tr('Ко второму старту', 'When the second traveller sets off') : instant;
+    const distance = gap.cmp(0) === 0 ? tr('{{0}} участники находятся в одной точке.', '{{0}}, the participants are at the same point.', separationTime)
+      : tr('{{0}} между участниками {{1}} {{2}}.', '{{0}}, the participants are {{1}} {{2}} apart.', separationTime, format(gap.abs()), unit);
     const speed = relativeSpeedCalculation(left.rate, right.rate, rate, problem) + ' ' + rateUnit;
+    const directions = !left.rate.terms.size && !right.rate.terms.size
+      ? left.rate.constant.cmp(0) * right.rate.constant.cmp(0) : undefined;
+    const sameDirection = pursuit && closing && directions === 1;
+    const headStart = secondDeparture && sameDirection
+      ? tr('Ко второму старту отрыв составляет {{0}} {{1}}.', 'At the second start, the gap is {{0}} {{1}}.', format(gap.abs()), unit)
+      : distance;
     const change = rate.cmp(0) === 0 ? tr('Разность их координат постоянна.', 'They have the same velocity.')
+      : sameDirection ? tr('Едут в одном направлении, поэтому отрыв уменьшается со скоростью {{0}}.',
+        'They travel in the same direction, so the gap shrinks at {{0}}.', speed)
       : closing ? tr('Они сближаются со скоростью {{0}}.', 'They approach each other at {{0}}.', speed)
         : tr('Они удаляются друг от друга со скоростью {{0}}.', 'They move apart at {{0}}.', speed);
     steps.push({ title,
       moment:separationMoment(start, tr('Расстояние в начале этапа', 'Separation at the start of the stage'), question, gap),
-      body: distance + ' ' + change,
+      body: headStart + ' ' + change,
+      ...(pursuit && {methodKey: ['pursuit-gap', gap.cmp(0) === 0, rate.cmp(0) === 0, closing, directions].join(':')}),
     });
     if (!time || !wait || wait.cmp(0) <= 0 || (interval.end && time.cmp(interval.end) > 0)) {
       let explanation: string;
@@ -348,12 +485,28 @@ function meeting(problem: Problem, proof: Premises, question: Extract<Question, 
       continue;
     }
     const calculation = timeFromAmount(gap, rate, proof.period) + ' = ' + format(wait) + ' ' + unitName('min') + '.';
-    steps.push({ title: tr('Время встречи', 'Meeting time'), moment, body: tr('До встречи пройдёт {{0}}', 'Time until they meet: {{0}}', calculation) + (start.cmp(0) === 0 ? '' : tr(' От начала отсчёта {{0}} + {{1}} = {{2}} мин.', ' From the start this is {{0}} + {{1}} = {{2}} min.', format(start), format(wait), format(time))) });
+    const meetingTime = secondDeparture && sameDirection
+      ? tr('После второго старта отрыв исчезнет за {{0}}',
+        'After the second departure, the gap closes in {{0}}', calculation)
+      : tr('До встречи пройдёт {{0}}', 'Time until they meet: {{0}}', calculation);
+    const fromStart = start.cmp(0) === 0 ? '' : tr(
+      secondDeparture ? ' От первого старта — {{0}} + {{1}} = {{2}} мин.' : ' От начала отсчёта {{0}} + {{1}} = {{2}} мин.',
+      secondDeparture ? ' From the first departure this is {{0}} + {{1}} = {{2}} min.' : ' From the start this is {{0}} + {{1}} = {{2}} min.',
+      format(start), format(wait), format(time));
+    steps.push({ title: tr('Время встречи', 'Meeting time'), moment, body: meetingTime + fromStart });
     let answer = tr('{{0}} мин от начала', '{{0}} min from the start', format(time));
     const evidence = meetingFigure(proof, question, interval, after, time, earlierMeetings, unit, problem);
     if (question.kind === 'catch') {
-      const location = at(left, time.sub(interval.start), proof).exact();
-      steps.push({ title: tr('Место встречи', 'Meeting point'), moment, body: tr('{{0}} начинает этот участок на отметке {{1}} {{2}}. ', '{{0}} starts this stage at {{1}} {{2}}. ', actorProseName(left.actor, 'start'), label(left.position, problem), unit) + intervalCalculation(left.position, left.rate, time.sub(interval.start), proof.period, problem) + ' = ' + format(location) + ' ' + unit + '.' });
+      const travelTime = time.sub(interval.start);
+      const location = at(left, travelTime, proof).exact();
+      const origin = label(left.position, problem);
+      const traveller = actorProseName(left.actor, 'start');
+      const startPosition = tr(
+        sameDirection && left.rate.constant.cmp(0) > 0
+          ? 'К отметке {{1}} {{2}} прибавляем путь до встречи.' : '{{0}} начинает этот участок на отметке {{1}} {{2}}.',
+        '{{0}} starts this stage at {{1}} {{2}}.', traveller, origin, unit);
+      const positionCalculation = intervalCalculation(left.position, left.rate, travelTime, proof.period, problem) + ' = ' + format(location) + ' ' + unit + '.';
+      steps.push({ title: tr('Место встречи', 'Meeting point'), moment, body: startPosition + ' ' + positionCalculation });
       const coordinate = format(location) + ' ' + unit;
       answer = question.answerQuantity === 'position' ? coordinate : tr('{{0}}, на отметке {{1}}', '{{0}}, at {{1}}', answer, coordinate);
       const answerKey = question.answerQuantity === 'position' ? location.toString() : [time, location].join(',');

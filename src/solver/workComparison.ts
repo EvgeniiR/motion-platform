@@ -117,34 +117,43 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
       const equation = {op: 'add' as const,
         left: {op: 'div' as const, left: '1', right: t},
         right: {op: 'div' as const, left: '1', right: slow}}
-      const share = q(1).div(joint).toString()
-      steps.push({title: tank ? tr('Сравниваем расходы труб', 'Compare the two flow rates') : tr('Сравниваем производительность', 'Compare the two work rates'),
+      const share = q(1).div(joint)
+      steps.push({title:tr('Время по отдельности','Individual completion times'), methodKey:'joint-completion:individual-times',
         body: (tank
-          ? tr('Пусть {{0}} наберёт нужный объём за t {{1}}. Тогда {{2}} наберёт столько же воды за (t + {{3}}) {{1}}. ',
-            'Suppose {{0}} supplies the required volume in t {{1}}. Then {{2}} supplies the same volume in (t + {{3}}) {{1}}. ',
+          ? tr('Пусть {{0}} наберёт нужный объём за t {{1}}. Тогда {{2}} наберёт столько же за (t + {{3}}) {{1}}.',
+            'Suppose {{0}} supplies the required volume in t {{1}}. Then {{2}} takes (t + {{3}}) {{1}}.',
             comparisonSoloSubject(lesson,shorter),timeUnit,comparisonSoloSubject(lesson,longer),format(extra))
-          : tr('Пусть {{0}} выполнит работу самостоятельно за t {{1}}. Тогда {{2}} выполнит столько же за (t + {{3}}) {{1}}. ',
-            'Suppose {{0}} finishes the remaining work alone in t {{1}}. Then {{2}} takes (t + {{3}}) {{1}} to do the same work. ',
-            comparisonSoloSubject(lesson,shorter),timeUnit,comparisonSoloSubject(lesson,longer),format(extra))) +
-          tr('Поскольку t — время работы, t > 0. ', 'A completion time is positive, so t > 0. ') +
-          (tank ? tr('За единицу примем объём, который нужно добавить.', 'Count the volume still to be added as one unit.')
-            : wholeJob ? tr('Всю работу примем за 1.', 'Count the whole job as one unit.')
-              : tr('За единицу примем оставшуюся работу ({{0}} {{1}}).', 'Count the remaining work ({{0}} {{1}}) as one unit.', format(amount), displayQuantityUnit(scene.unit, amount))) +
-          tr(' По отдельности доли {{0}} равны 1/t и 1/(t + {{1}}), а вместе — {{2}}. Поэтому 1/t + 1/(t + {{1}}) = {{2}}.',
-            ' The fractions completed {{0}} are 1/t and 1/(t + {{1}}) separately and {{2}} together. Adding the individual rates gives 1/t + 1/(t + {{1}}) = {{2}}.',
-            perPeriod, format(extra), share)})
+          : tr('Пусть {{0}} выполнит работу самостоятельно за t {{1}}. Тогда {{2}} выполнит столько же за (t + {{3}}) {{1}}.',
+            'Suppose {{0}} finishes the work alone in t {{1}}. Then {{2}} takes (t + {{3}}) {{1}}.',
+            comparisonSoloSubject(lesson,shorter),timeUnit,comparisonSoloSubject(lesson,longer),format(extra)))})
+      const normalization = tank ? tr('За единицу примем объём, который нужно добавить.', 'Count the volume still to be added as one unit.')
+        : wholeJob ? tr('Всю работу примем за 1.', 'Count the whole job as one unit.')
+          : tr('За единицу примем оставшуюся работу ({{0}} {{1}}).', 'Count the remaining work ({{0}} {{1}}) as one unit.',
+            format(amount), displayQuantityUnit(scene.unit, amount))
+      const equationText = '1/t + 1/(t + ' + format(extra) + ') = ' + share.toString()
+      steps.push({title:tr('Складываем доли за одно и то же время','Add the fractions per unit of time'), methodKey:'joint-completion:fraction-equation',
+        body:normalization + tr(' Делим 1 на время выполнения и получаем долю {{0}}. Две отдельные доли складываются в совместную, {{1}}.',
+          ' Divide 1 by the completion time to get the fraction completed {{0}}. The two solo fractions add up to {{1}} together.',
+          perPeriod,share.toString()) + '\n' + equationText + '.'})
       try {
         const problem = {...project(lesson), parameters: [{id: 't', label: 't', unit: timeUnit}]}
-        const roots = polynomialRoots(problem, equation, q(1).div(joint).toString())!
+        const roots = polynomialRoots(problem, equation, share.toString())!
         soloEquation = tr('Умножим обе части уравнения на t(t + {{0}}) и соберём подобные слагаемые. ', 'Multiply both sides by t(t + {{0}}) and collect like terms. ', format(extra)) + roots.explanation
-        steps.push({title:tr('Решаем уравнение', 'Solve the equation'), body:soloEquation})
         for (const root of [...roots.roots].sort((a, b) => a.cmp(b))) {
           if (root.cmp(0) <= 0) {
-            steps.push({title: tr('Проверяем знак корня', 'Check whether the root is admissible'), body: tr('{{0}} {{1}} не подходит, так как время должно быть положительным.', 'Reject {{0}} {{1}} because the time must be positive.', format(root), timeUnit)})
+            steps.push({title:tr('Выбираем допустимое время','Choose the feasible time'), methodKey:'joint-completion:reject-nonpositive',
+              body:tr('Умножаем на t(t + {{0}}) и решаем квадратное уравнение. Его корни {{1}}. Корень {{2}} {{3}} не подходит, так как время должно быть положительным.',
+                'Multiply by t(t + {{0}}) and solve the quadratic. Its roots are {{1}}. Reject {{2}} {{3}} because completion time must be positive.',
+                format(extra),roots.roots.map(value => format(value).replace(/^-/,'−')).join(tr(' и ',' and ')),format(root).replace(/^-/,'−'),timeUnit)})
           } else {
+            const slower = root.add(extra)
             setTime(shorter, root.mul(period))
-            setTime(longer, root.add(extra).mul(period))
-            steps.push({title: tr('Время работы по отдельности', 'Individual completion times'), body: tr('{{0}} — {{1}} {{4}}, {{2}} — {{1}} + {{3}} = {{5}} {{4}}.', '{{0}} takes {{1}} {{4}} and {{2}} takes {{1}} + {{3}} = {{5}} {{4}}.', actorProseName(participants[shorter], 'start'), format(root), actorProseName(participants[longer]), format(extra), timeUnit, format(root.add(extra)))})
+            setTime(longer, slower.mul(period))
+            steps.push({title:tr('Проверяем оба времени','Check both completion times'), methodKey:'joint-completion:check-times',
+              body:tr('{{0}} — {{1}} {{4}}, {{2}} — {{1}} + {{3}} = {{5}} {{4}}. Доли {{6}} дают {{7}} + {{8}} = {{9}}, как в совместном опыте.',
+                '{{0}} takes {{1}} {{4}} and {{2}} takes {{1}} + {{3}} = {{5}} {{4}}. The fractions completed {{6}} add to {{7}} + {{8}} = {{9}}, as in the joint trial.',
+                actorProseName(participants[shorter],'start'),format(root),actorProseName(participants[longer]),format(extra),timeUnit,format(slower),
+                perPeriod,q(1).div(root).toString(),q(1).div(slower).toString(),share.toString())})
           }
         }
       } catch (error) {
@@ -175,7 +184,7 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
 }
 
 export function solveWorkComparison(lesson: Lesson): Solution {
-  const {durations, rates, steps, limitation} = analyzeWorkComparison(lesson)
+  const {durations, rates, steps, limitation, soloEquation} = analyzeWorkComparison(lesson)
   const run = lesson.workComparison!.questionRun
   const time = durations[run]
   const tank = lesson.scene.environment === 'tank'
@@ -193,11 +202,13 @@ export function solveWorkComparison(lesson: Lesson): Solution {
   const who = run === 'together' ? tr('Вместе', 'Together') : actors(lesson)[run].name
   const moment = {minutes: time.toString(), workRun: run, caption: tr('Цель достигнута · {{0}}', 'Target reached · {{0}}', who)}
   const amount = rates[run]!.mul(time.div(period))
+  const equationSteps = soloEquation ? [{title:tr('Решаем уравнение','Solve the equation'),body:soloEquation}] : undefined
   if (lesson.workComparison!.facts.some(f => f.kind === 'difference') && run !== 'together' && !lesson.workComparison!.facts.some(f => f.kind === 'completion' && f.run !== 'together')) {
     const last = steps.at(-1)!
-    return {status:'solved', answerKey:time.toString(), answer, moment, steps:[...steps.slice(0,-1), {...last, moment, body:last.body + (answer === inSceneUnits ? '' : ' ' + inSceneUnits + ' = ' + answer + '.')} ]}
+    return {status:'solved', answerKey:time.toString(), answer, moment, ...(equationSteps && {equationSteps}),
+      steps:[...steps.slice(0,-1), {...last, moment, body:last.body + (answer === inSceneUnits ? '' : ' ' + inSceneUnits + ' = ' + answer + '.')} ]}
   }
-  return {status: 'solved', answerKey:time.toString(), answer, moment, steps: [...steps, {
+  return {status: 'solved', answerKey:time.toString(), answer, moment, ...(equationSteps && {equationSteps}), steps: [...steps, {
     title: tank ? tr('Время наполнения', 'Filling time') : tr('Время выполнения работы', 'Time to complete the work'), body: (tank
       ? tr('Чтобы найти время наполнения, делим недостающий объём воды на расход. ', 'Divide the volume still needed by the flow rate. ', who)
       : tr('Делим оставшуюся работу на найденную производительность. ', 'Divide the remaining work by the work rate just found. ', who)) + divisionText(amount, rates[run]!) + ' = ' + inSceneUnits + (answer === inSceneUnits ? '' : ' = ' + answer) + '.', moment,

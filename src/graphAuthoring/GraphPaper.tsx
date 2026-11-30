@@ -55,11 +55,11 @@ export function usePlotSize(measureHeight = false) {
   return {wrapper,...size}
 }
 
-export function GraphGrid({axis,labelScale}:{axis:Axes;labelScale:number}) {
+export function GraphGrid({axis,labelScale,timeLabel=compact}:{axis:Axes;labelScale:number;timeLabel?:(value:Rational) => string}) {
   return <>
         {axis.value.ticks.map(v => <g key={v.toString()}><line x1={axis.left} x2={axis.right} y1={axis.y(v)} y2={axis.y(v)} className={v.cmp(0) === 0 ? 'gm-zero' : ''}/>
           <text textAnchor="end" dominantBaseline="middle" x={axis.left-14*labelScale} y={axis.y(v)}>{compact(v)}</text></g>)}
         {axis.time.ticks.map(t => <g key={t.toString()}><line x1={axis.x(t)} x2={axis.x(t)} y1={axis.top} y2={axis.bottom}/>
-          <text textAnchor="middle" x={axis.x(t)} y={axis.bottom+22*labelScale}>{compact(t)}</text></g>)}
+          <text textAnchor="middle" x={axis.x(t)} y={axis.bottom+22*labelScale}>{timeLabel(t)}</text></g>)}
   </>
 }

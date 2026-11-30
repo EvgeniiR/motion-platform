@@ -3,6 +3,7 @@ import { displayLesson } from '../content/builtinLocale'
 import { catalog } from '../content/catalog'
 import { withAppLocale } from '../i18n/locale'
 import { project } from './facts'
+import { solve } from './solve'
 import { workEquationSetup } from './workEquationSetup'
 
 function lesson(id: string) {
@@ -59,6 +60,31 @@ describe('equation setup for work rates and filling', () => {
 
     source.scene.actors[0].stages[1].start = {kind:'time',minutes:'20'}
     expect(setup(source)).toBeUndefined()
+  })
+
+  it('uses the rate difference to answer for the faster order without inferring from sample values', () => {
+    const source = lesson('ege-work-rate-compare-02')
+    source.id = 'independent-orders'
+    source.scene.actors.reverse()
+    source.parameters.find(parameter => parameter.id === 'firstRate')!.value = '100'
+    source.parameters.find(parameter => parameter.id === 'secondRate')!.value = '3'
+    const proof = solve(source)
+    expect(proof).toMatchObject({answerKey:'32', steps:[
+      {body:expect.stringContaining('(x + 8) шт./ч'),methodKey:'separate-orders:rates:slower'},
+      {body:expect.stringContaining('192/x − 160/(x + 8) = 3')},
+      {body:expect.stringMatching(/x > 0.*\(x − 24\)\(3x \+ 64\) = 0.*24 и −64\/3/su)},
+      {body:expect.stringContaining('8 − 5 = 3 ч')},
+      {body:expect.stringContaining('24 + 8 = 32 шт./ч')},
+    ], equationSteps:[{body:expect.stringContaining('3x² − 8x − 1536 = 0')}]})
+    expect(withAppLocale('en', () => solve(source).steps[1].body)).toContain('the stated difference of 3 h')
+  })
+
+  it('keeps a more general proof if a denominator no longer matches its own order', () => {
+    const source = lesson('ege-work-rate-compare-01')
+    source.scene.actors[0].stages[1].start = {kind:'time', minutes:'20'}
+    const proof = solve(source)
+    expect(proof.answerKey).toBe('12')
+    expect(proof.steps.some(step => step.methodKey?.startsWith('separate-orders:'))).toBe(false)
   })
 
   it('derives duration comparisons for a single modelled run and its stated alternative', () => {

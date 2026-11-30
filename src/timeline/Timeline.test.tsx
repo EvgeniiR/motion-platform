@@ -1,10 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
+import { catalog } from '../content/catalog'
 import { withAppLocale } from '../i18n/locale'
 import { q } from '../domain/rational'
 import type { Simulation } from '../domain/simulation'
 import Timeline from './Timeline'
 import { EventPicker } from './EventPicker'
+import { sceneTimeReading, sceneTimeUnit } from './labels'
 
 it('names and groups only events supplied for classroom navigation', () => {
   const events = ['Лодка','Плот'].map(actorId => ({id:actorId, actorId, stageId:'start', time:q(30)}))
@@ -40,4 +42,19 @@ it('shows the cursor event, the next or earlier visible group, and the boundary 
   expect(zoom).toContain('<span>Первое · 20 мин · Этап 4 · Надя</span>')
   expect(zoom).not.toContain('Привал Нади')
   expect(zoom).not.toContain('За пределами окна')
+})
+
+it('labels timed railway passages in seconds while leaving whole railway journeys in minutes', () => {
+  const passage = catalog.find(lesson => lesson.id === 'train-pole-slowdown')!
+  const trains = structuredClone(catalog.find(lesson => lesson.id === 'ege-rail-train-crossing-01')!)
+  const rear = catalog.find(lesson => lesson.id === 'train-length-observation')!
+  const journey = catalog.find(lesson => lesson.id === 'practice-route-rail-freight')!
+  expect(sceneTimeUnit(passage)).toBe('s')
+  expect(sceneTimeUnit(trains)).toBe('s')
+  expect(sceneTimeUnit(rear)).toBe('s')
+  expect(sceneTimeUnit(journey)).toBe('min')
+  expect(sceneTimeReading('7/15', sceneTimeUnit(trains))).toBe('28 с')
+  expect(withAppLocale('en', () => sceneTimeReading('7/15', sceneTimeUnit(trains)))).toBe('28 s')
+  delete trains.relations
+  expect(sceneTimeUnit(trains)).toBe('min')
 })

@@ -1,6 +1,7 @@
 import { statementDirection } from '../content/statementNodes'
 import { fillExperimentCapacity } from '../domain/fillExperiments'
 import { type Actor, type Scalar, type Stage, sameScalar } from '../domain/model'
+import { complementaryPairRates } from '../domain/pairedTrials'
 import { q, type Rational } from '../domain/rational'
 import { resolveQuantity, sceneUnits, unitConversion } from '../domain/units'
 import type { TeachingDiagramProps } from './teachingDiagramTypes'
@@ -57,15 +58,10 @@ function measuredAmountTime({lesson,premises}: TeachingDiagramProps, expression:
 /** For each actor, its authored rate is the common total less the measured
  * rate for the other two. Require the actual half-sum identity. */
 function complementaryPairs(props: TeachingDiagramProps, rates: Scalar[]) {
-  if (rates.length !== 3 || !rates.every(rate => isFormula(rate, 'sub'))) return
-  const total = rates[0].left
-  if (!rates.every(rate => sameScalar(rate.left,total)) ||
-      !isFormula(total,'div') || !sameScalar(total.right,'2')) return
-  const terms = (value: Scalar): Scalar[] => isFormula(value,'add') ? [...terms(value.left),...terms(value.right)] : [value]
-  const totalTerms = terms(total.left)
-  if (totalTerms.length !== 3 || !rates.every(rate => totalTerms.filter(term => sameScalar(term,rate.right)).length === 1)) return
-  return rates.flatMap((rate,i) => {
-    const sample = measuredAmountTime(props,rate.right)
+  const pairs = complementaryPairRates(rates)
+  if (!pairs) return
+  return pairs.complements.flatMap((rate,i) => {
+    const sample = measuredAmountTime(props,rate)
     return sample ? [{...sample,active:rates.flatMap((_,j) => j === i ? [] : [j])}] : []
   })
 }

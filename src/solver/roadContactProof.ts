@@ -5,7 +5,7 @@ import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format as f, reader, type Problem, type Solution, type Step, unitName } from './facts'
 import { divisionText, introduce, symbolFor } from './notation'
-import { polynomialRoots } from './polynomial'
+import { factoredQuadratic, polynomialRoots } from './polynomial'
 
 type Operation = Extract<Scalar,{op:string}>['op']
 const expr = (op:Operation, left:Scalar, right:Scalar):Scalar => ({op,left,right})
@@ -21,7 +21,7 @@ function rootsFor(p:Problem,result: Extract<Solution,{status:'solved'}>, left:Sc
   if (!roots) return
   const valid = roots.roots.filter(allowed)
   if (valid.length !== 1 || valid[0].cmp(result.answerKey) !== 0) return
-  return {explanation:roots.explanation,answer:valid[0], rejected:roots.roots.filter(r => !allowed(r)).map(f).join(', ')}
+  return {explanation:roots.explanation,factored:factoredQuadratic(roots),answer:valid[0], rejected:roots.roots.filter(r => !allowed(r)).map(f).join(', ')}
 }
 
 function returningCourier(p:Problem,result:Extract<Solution,{status:'solved'}>, id:string): Step[] | undefined {
@@ -44,12 +44,14 @@ function returningCourier(p:Problem,result:Extract<Solution,{status:'solved'}>, 
   if (!roots) return
   const symbol = symbolFor(target), distanceUnit = unitName(units.quantity), t = unitName('h'), vUnit = unitName(rateUnit)
   const outbound = roots.answer.div(v), meet = first.add(delay).add(outbound.mul(60)), arrival = meet.add(outbound.mul(60))
-  return [{title:tr('Две поездки до и после встречи','Travel before and after the meeting'),body:introduce(target)+tr('Участник, который вернулся к старту, проехал до встречи и после неё одинаковое расстояние {{0}} со скоростью {{1}} {{2}}. На каждый из двух участков уходит {{0}}/{{1}} {{3}}. Задержка старта равна {{4}} мин = {{5}} {{3}}.',
-    'The returning traveller covers the same distance {{0}} before and after the meeting at {{1}} {{2}}. Each leg takes {{0}}/{{1}} {{3}}. The later departure adds {{4}} min = {{5}} {{3}}.',symbol,f(v),vUnit,t,f(delay),f(hours))},
-    {title:tr('Скорость на двух участках одинакова','Use the same speed on both legs'),body:tr('До встречи другой участник проходит {{0}} {{1}} за ({{2}} + {{0}}/{{3}}) {{4}}, а после встречи — ({{5}} − {{0}}) {{1}} за {{0}}/{{3}} {{4}}. Приравниваем отношения пути ко времени: {{0}} / ({{2}} + {{0}}/{{3}}) = ({{5}} − {{0}}) / ({{0}}/{{3}}).',
-    'The other traveller covers {{0}} {{1}} in ({{2}} + {{0}}/{{3}}) {{4}} before the meeting, then ({{5}} − {{0}}) {{1}} in {{0}}/{{3}} {{4}}. The two distances divided by their times give the same speed: {{0}} / ({{2}} + {{0}}/{{3}}) = ({{5}} − {{0}}) / ({{0}}/{{3}}).',symbol,distanceUnit,f(hours),f(v),t,f(span))},
-    {title:tr('Находим расстояние','Find the meeting distance'),body:tr('После умножения на знаменатели получаем {{0}}² = ({{1}} − {{0}})({{2}} + {{0}}). ', 'Clearing the denominators gives {{0}}² = ({{1}} − {{0}})({{2}} + {{0}}). ',symbol,f(span),f(extra))+roots.explanation+' '+tr('Встреча произошла между началом и концом дороги, поэтому 0 < {{0}} < {{1}}. Подходит {{0}} = {{2}} {{3}}.', 'The meeting lies between the start and the finish, so 0 < {{0}} < {{1}}. This leaves {{0}} = {{2}} {{3}}.',symbol,f(span),f(roots.answer),distanceUnit),moment:cue(result,meet)},
-    {title:tr('Проверяем оба участка','Check the two legs'),body:tr('Каждый участок обратного маршрута занимает {{0}} = {{1}} {{2}}. До встречи другой участник прошёл {{3}} {{4}} за {{5}} {{2}}, после встречи — {{6}} {{4}} за {{1}} {{2}}. В обоих случаях скорость равна {{7}} {{8}}.',
+  return [{title:tr('Две поездки до и после встречи','Travel before and after the meeting'),body:tr('Пусть {{0}} — расстояние от старта до встречи ({{6}}). Участник едет до встречи и обратно со скоростью {{1}} {{2}}. Каждый участок занимает {{0}}/{{1}} {{3}}. Этот участник выехал позже на {{4}} мин = {{5}} {{3}}.',
+    'Let {{0}} be the distance from the start to the meeting ({{6}}). The returning traveller rides at {{1}} {{2}} in both directions, so each leg takes {{0}}/{{1}} {{3}}. This traveller sets off {{4}} min = {{5}} {{3}} later.',symbol,f(v),vUnit,t,f(delay),f(hours),distanceUnit)},
+    {title:tr('Скорость на двух участках одинакова','Use the same speed on both legs'),body:tr('До встречи другой участник проходит {{0}} {{1}} за ({{2}} + {{0}}/{{3}}) {{4}}. После встречи ему остаётся ({{5}} − {{0}}) {{1}}. Оба прибывают одновременно, поэтому на этот путь у него тоже уходит {{0}}/{{3}} {{4}}. Приравниваем скорости: {{0}} / ({{2}} + {{0}}/{{3}}) = ({{5}} − {{0}}) / ({{0}}/{{3}}).',
+    'Before the meeting, the other traveller covers {{0}} {{1}} in ({{2}} + {{0}}/{{3}}) {{4}}. The remaining distance is ({{5}} − {{0}}) {{1}}. They both arrive at the same time, so this leg also takes {{0}}/{{3}} {{4}}. Equate the speeds: {{0}} / ({{2}} + {{0}}/{{3}}) = ({{5}} − {{0}}) / ({{0}}/{{3}}).',symbol,distanceUnit,f(hours),f(v),t,f(span))},
+    {title:tr('Находим расстояние','Find the meeting distance'),body:tr('После умножения на знаменатели получаем {{0}}² = ({{1}} − {{0}})({{2}} + {{0}}). ', 'Clearing the denominators gives {{0}}² = ({{1}} − {{0}})({{2}} + {{0}}). ',symbol,f(span),f(extra))+
+      (roots.factored ? tr('Переносим всё влево и раскладываем на множители: {{0}}. ', 'Move all the terms to the left and factor: {{0}}. ',roots.factored) : roots.explanation+' ')+
+      tr('Встреча произошла между началом и концом дороги, поэтому 0 < {{0}} < {{1}}. Подходит {{0}} = {{2}} {{3}}.', 'The meeting lies between the start and the finish, so 0 < {{0}} < {{1}}. This leaves {{0}} = {{2}} {{3}}.',symbol,f(span),f(roots.answer),distanceUnit),moment:cue(result,meet)},
+    {title:tr('Проверяем оба участка','Check the two legs'),body:tr('Путь до встречи и путь от встречи обратно занимают по {{0}} = {{1}} {{2}}. До встречи другой участник прошёл {{3}} {{4}} за {{5}} {{2}}, после встречи — {{6}} {{4}} за {{1}} {{2}}. В обоих случаях скорость равна {{7}} {{8}}.',
     'Each leg for the returning traveller takes {{0}} = {{1}} {{2}}. The other traveller covers {{3}} {{4}} in {{5}} {{2}} before meeting, then {{6}} {{4}} in {{1}} {{2}}. Both give the same speed of {{7}} {{8}}.',divisionText(roots.answer,v),f(outbound),t,f(roots.answer),distanceUnit,f(outbound.add(hours)),f(span.sub(roots.answer)),f(roots.answer.div(outbound.add(hours))),vUnit),moment:cue(result,arrival)}]
 }
 

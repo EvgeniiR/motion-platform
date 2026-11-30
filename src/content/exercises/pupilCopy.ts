@@ -39,6 +39,11 @@ const conditions = [
     en: "One car overtakes another. Both continue in the same direction at constant speeds of {a} and {b}. An interval of {mins} passes after the overtake. {question}",
   },
   {
+    ids: ["exercise-race-finishes-1", "exercise-race-finishes-2"],
+    ru: "Два гонщика стартуют одновременно с одной линии и едут в одном направлении с постоянными скоростями. Длина круга — {d}. Число кругов у каждого гонщика — {count}. Через {lap} после общего старта первый гонщик впервые опережает второго на целый круг. Второй финиширует на {mins} позже первого. {question}",
+    en: "Two racers start together at the same line and travel in the same direction at constant speeds. Each completes {count} laps of {d}. The first racer gains a full lap on the second {lap} after the start. The second finishes {mins} after the first. {question}",
+  },
+  {
     ids: ["exercise-clock-coincidences-1", "exercise-clock-coincidences-2"],
     ru: "В начале отсчёта часы показывают ровно {start}. Считайте совпадения часовой и минутной стрелок от этого момента. Рассмотрите совпадение под номером {n}. {question}",
     en: "At the start, the clock reads exactly {start} on its twelve-hour dial. Count meetings of the hour and minute hands from that instant. Consider meeting number {n}. {question}",

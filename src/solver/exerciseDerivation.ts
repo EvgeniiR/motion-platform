@@ -1,32 +1,16 @@
 import { exercises } from '../content/exercises'
+import { exercisePremiseShape } from '../content/exercises/premiseShape'
 import { DomainError } from '../domain/errors'
 import type { Lesson, Parameter } from '../domain/model'
 import { q } from '../domain/rational'
-import { withoutSceneArtwork } from '../domain/sceneArtwork'
 import { resolveQuantity } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, type Solution, unitName } from './facts'
 
-/** Match the authored premises and process without depending on a document identity,
- * disclosed numbers, private samples or playback horizon. */
-function premiseShape(lesson: Lesson): string {
-  const {duration: _duration, actors, ...scene} = withoutSceneArtwork(lesson).scene
-  return JSON.stringify({
-    scene: {...scene, actors: actors.map(({name: _name, color: _color, trialId: _trial, ...actor}) => actor)},
-    parameters: lesson.parameters.map(({id, unit, given, role, domain}) => ({id, unit, given, role, domain})),
-    question: lesson.question,
-    relations: lesson.relations ?? [],
-    eventFacts: lesson.eventFacts ?? [],
-    observations: lesson.observations ?? [],
-    workComparison: lesson.workComparison,
-  }, (_key, value: unknown) => value && typeof value === 'object' && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value)
-}
-
 const authored = new Map<string, typeof exercises>()
 for (const exercise of exercises) {
   if (!exercise.derivation) continue
-  const key = premiseShape(exercise.lesson)
+  const key = exercisePremiseShape(exercise.lesson)
   const matches = authored.get(key) ?? []
   matches.push(exercise)
   authored.set(key, matches)
@@ -48,7 +32,7 @@ function displayBody(body: string, quantities: Map<string, Parameter>): string {
 export function exerciseDerivation(lesson: Lesson, result: Solution): Solution {
   const {question} = lesson
   if (result.status !== 'solved' || question.kind !== 'parameter' || !lesson.relations?.length) return result
-  const source = authored.get(premiseShape(lesson))?.find(candidate => lesson.scene.actors.every((actor, i) => {
+  const source = authored.get(exercisePremiseShape(lesson))?.find(candidate => lesson.scene.actors.every((actor, i) => {
     const matches = (original: string | undefined, shown: string | undefined) => original === shown ||
       (original !== undefined && shown !== undefined && candidate.labels[original] === shown)
     const original = candidate.lesson.scene.actors[i]

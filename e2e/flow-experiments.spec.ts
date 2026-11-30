@@ -27,9 +27,14 @@ test('two measured vessels retain different amounts on the same clock', async ({
 
 test('three pair measurements lead to the combined rate in the full classroom proof', async ({page}) => {
   const lesson = flowCases.find(item => item.id === 'practice-flow-paired-pump-tests')!.build()
+  lesson.id = 'teacher-paired-flow'
   const doc = {lesson,notes:[],version:requiredLessonDocumentVersion({lesson,notes:[]})}
   await page.addInitScript(({key,doc}) => localStorage.setItem(key,JSON.stringify(doc)), {key:DRAFT_STORAGE_KEY,doc})
   await page.goto('/motion/')
+  const condition = page.getByTestId('statement')
+  for (const time of ['12', '15', '20']) await expect(condition).toContainText(new RegExp(time + '\\s*мин', 'u'))
+  await expect(condition).toContainText(/360\s*л/u)
+  await expect(condition).not.toContainText(/По условию|> 0|30\s*л\/мин/u)
   await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
   const proof = page.getByRole('region',{name:'Автоматический разбор'})
   await expect(proof.getByRole('list',{name:'Все шаги решения'}).getByRole('listitem')).toHaveCount(3)

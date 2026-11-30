@@ -5,6 +5,25 @@ import type { MathTopicId } from '../catalogTopics'
 
 type Pair = [string, string]
 export type Quantity = [unit: string, russian: string, english: string]
+interface RingArcDistance {
+  from: string
+  to: string
+  paramId: string
+}
+export interface ShortestRingDistancesEvidence {
+  kind: 'shortest-ring-distances'
+  /** The first loop landmark to the station outside the loop. */
+  fourthStation: RingArcDistance
+  /** Shortest distances in order around a closed walk through the three other stations. */
+  loop: [RingArcDistance, RingArcDistance, RingArcDistance]
+}
+export interface MixedTransportReturnEvidence {
+  kind: 'mixed-transport-return'
+  outward: 'yacht'
+  return: 'airplane'
+}
+type StatementEvidence = 'speed-profile-graph' | ShortestRingDistancesEvidence | MixedTransportReturnEvidence
+
 interface Derivation {
   /** Intermediate quantities in dependency order. */
   calculations: Record<string, [expression: string, unit: string]>
@@ -35,7 +54,7 @@ export interface Exercise {
   labels: Record<string, string>
   answer: string
   lesson: Lesson
-  statementEvidence?: 'speed-profile-graph'
+  statementEvidence?: StatementEvidence
   derivation?: CompiledDerivation
 }
 
@@ -66,7 +85,7 @@ export interface Model {
   landmarks?: {id: string; name: Pair; at: string; appearance?: Landmark['appearance']}[]
   runs: Run[]
   separateStocks?: boolean
-  statementEvidence?: 'speed-profile-graph'
+  statementEvidence?: StatementEvidence
 }
 
 export interface Entry {

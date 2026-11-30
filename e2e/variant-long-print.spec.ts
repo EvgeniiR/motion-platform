@@ -7,8 +7,16 @@ test('a long generated condition keeps its text, variant number and paper order 
   lesson.title = 'Встреча у перекрёстка. ' + 'Маршрут школьной экскурсии. '.repeat(7) + 'Обратный путь'
   const landmarkName = (i:number) => 'Контрольный пункт ' + (i+1) +
     ' экскурсионного маршрута у старой пристани, рядом с пешеходным переходом и остановкой школьного автобуса'
-  lesson.scene.landmarks.push(...Array.from({length:46},(_,i) => ({
+  const checkpoints = Array.from({length:46},(_,i) => ({
     id:'excursion-' + i, label:landmarkName(i), at:String(i+30),
+  }))
+  lesson.scene.landmarks.push(...checkpoints)
+  // Use the checkpoints in the schedule so they belong to the generated condition.
+  const first = lesson.scene.actors[0]
+  first.stages.push(...checkpoints.map(mark => ({
+    id:mark.id + '-stage',
+    start:{kind:'reaches' as const, actorId:first.id, markId:mark.id},
+    rate:first.stages[0].rate,
   })))
   const document:LessonDocument = {version:2,lesson,notes:[]}
   await page.addInitScript(({key,document}) => localStorage.setItem(key,JSON.stringify(document)), {key:DRAFT_STORAGE_KEY,document})

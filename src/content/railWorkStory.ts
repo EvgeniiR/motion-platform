@@ -1,10 +1,13 @@
 import { q, type Rational } from '../domain/rational'
-import { usesCurrentStatementWording, usesRevisedStatementWording } from './statementWording'
+import { trainObservationSeconds } from '../domain/train'
+import { usesCurrentStatementWording, usesExpandedSceneStoryWording, usesRevisedStatementWording, usesSceneStoryWording } from './statementWording'
 import { minutesPerPeriod, type Actor, type Landmark, type Scalar, type Stage } from '../domain/model'
 import { displayUnit } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { soloOrderStory } from './soloOrderStory'
 import { join, line, localPhrase, type Phrase, type StatementStory, type StoryContext } from './statementStory'
+import { tankStory } from './tankStory'
+import { measuredRailStory } from './measuredRailStory'
 
 function subject(ctx: StoryContext, actor: Actor): Phrase {
   return ctx.bind({kind:'actor', actorId:actor.id}, undefined, 'opening')
@@ -75,9 +78,8 @@ function railStory(ctx: StoryContext): StatementStory | undefined {
   const [reading] = lesson.observations
   if (reading.quantity.kind !== 'leftEnd' || reading.quantity.actorId !== actor.id || ctx.known(reading.value,units.quantity)?.cmp(0) !== 1) return
   if (usesCurrentStatementWording()) {
-    const minutes = q(reading.minutes)
-    const seconds = minutes.mul(60)
-    const elapsed = minutes.denominator !== 1n && seconds.denominator === 1n ? ctx.amount(seconds.toString(),'s') : ctx.amount(reading.minutes,'min')
+    const seconds = trainObservationSeconds(q(reading.minutes))
+    const elapsed = seconds ? ctx.amount(seconds.toString(),'s') : ctx.amount(reading.minutes,'min')
     facts.push(localPhrase('{{0}} едет с постоянной скоростью {{1}}. Когда голова поезда въехала на мост, включили секундомер. Через {{2}} хвост поезда был в {{3}} от начала моста по ходу движения.',
       '{{0}} travels at a constant {{1}}. A stopwatch starts when the front of the train enters a bridge. {{2}} later, the rear of the train is {{3}} beyond the near end of the bridge.',
       name,speed,elapsed,ctx.amount(reading.value,units.quantity)))
@@ -90,7 +92,7 @@ function railStory(ctx: StoryContext): StatementStory | undefined {
   return {facts,question:tr('Какова длина поезда?', 'How long is the train?'),includesObservations:true}
 }
 
-function tankStory(ctx:StoryContext): StatementStory | undefined {
+function legacyTankStory(ctx:StoryContext): StatementStory | undefined {
   const {scene,question} = ctx.lesson
   if (scene.independentStocks || question.kind !== 'stockTarget' || scene.actors.length !== 2 ||
     scene.actors.some(a => a.stages.length < 1 || a.stages.length > 2 || !['inlet','outlet'].includes(a.glyph))) return
@@ -182,8 +184,8 @@ function workshopStory(ctx:StoryContext): StatementStory | undefined {
 export function railWorkStory(ctx:StoryContext): StatementStory | undefined {
   if (ctx.lesson.workComparison || ctx.lesson.scene.repeatRoute) return
   switch (ctx.lesson.scene.environment) {
-    case 'rail': return railStory(ctx)
-    case 'tank': return tankStory(ctx)
+    case 'rail': return (usesExpandedSceneStoryWording() ? measuredRailStory(ctx) : undefined) ?? railStory(ctx)
+    case 'tank': return usesSceneStoryWording() ? tankStory(ctx) : legacyTankStory(ctx)
     case 'work': return soloOrderStory(ctx) ?? workshopStory(ctx)
   }
 }

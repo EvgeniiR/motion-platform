@@ -183,6 +183,7 @@ test('an inferred train uses the same symbolic marker until computed readings ar
   const graph = page.getByRole('region',{name:'График',exact:true})
   await expect(graph.getByRole('combobox',{name:'Измеряемая величина'})).toHaveValue('leftEnd')
   await expect(graph.locator('[data-given][data-series="train"] title')).toContainText('450')
+  await expect(graph.locator('[data-given][data-series="train"] title')).toContainText('45 с')
   await expect(graph.locator('[data-reference-mark="exit"]')).toHaveCount(0)
   await button(page,'Таблица').click()
   const plate = page.getByTestId('scene-plate')

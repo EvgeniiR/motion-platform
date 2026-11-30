@@ -99,11 +99,23 @@ describe('printed diagrams for rings and clocks', () => {
   it('offers D position hypotheses without revealing station order or circumference', () => {
     const markup = figure('exercise-petrol-stations','en',{AB:'25',AC:'20',CD:'12.5',DA:'17.5'},true)
     expect(markup).toContain('Could D lie on the highlighted shorter arc AC or on the other arc?')
-    expect(markup).toContain('Find the lap length and use AB to place B. Which of the two arcs BC is shorter?')
-    expect(figure('exercise-petrol-stations','ru')).toContain('наметьте B по расстоянию AB')
+    expect(markup).toContain('Can you determine the lap length? What does AB tell you about the location of B and the shorter arc BC?')
+    expect(figure('exercise-petrol-stations','ru')).toContain('Можно ли определить длину кольца?')
     expect(markup.match(/data-point="D\?" data-candidate="true"/gu)).toHaveLength(2)
     for (const pair of ['AB','AC','CD','DA']) expect(markup).toContain('<dt>' + pair + '</dt>')
     expect(markup).toContain('25/2 km')
     expect(markup).not.toMatch(/data-point="B"|Lap length|50 km|>BC<|>5 km<\/dd>/u)
+  })
+
+  it('prints the generated station observations without drawing the inferred layout', () => {
+    const lesson = structuredClone(cyclic.find(item => item.id === 'exercise-petrol-stations')!)
+    const condition = resolveStatement({lesson}).text
+    const premises = readPrintPremises(lesson,condition)!
+    expect(premises.automatic).toBe(true)
+    const markup = renderToStaticMarkup(<CircularTeachingDiagram lesson={lesson} premises={premises} language="ru"/>)
+    expect(markup).toContain('Кратчайшие расстояния по кольцу')
+    expect(markup).toContain('<dt>DA</dt><dd>35 км</dd>')
+    expect(markup.match(/data-point="D\?" data-candidate="true"/gu)).toHaveLength(2)
+    expect(markup).not.toMatch(/data-point="B"|100 км|65 км/u)
   })
 })

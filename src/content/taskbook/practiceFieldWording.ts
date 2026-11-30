@@ -76,12 +76,23 @@ const driftingObjects: Readonly<Record<string, Bilingual>> = {
   'ege-river-raft-return-05': ['Поплавок с радиометкой', 'Radio-tagged float'],
 }
 
-const workRates: Readonly<Record<string, Roles>> = {
-  'ege-work-rate-compare-01': [['Производительность первого принтера', 'Work rate of the first printer'], ['Производительность второго принтера', 'Work rate of the second printer']],
-  'ege-work-rate-compare-02': [['Производительность первой линии', 'Work rate of the first line'], ['Производительность второй линии', 'Work rate of the second line']],
-  'ege-work-rate-compare-03': [['Производительность первой бригады', 'Work rate of the first crew'], ['Производительность второй бригады', 'Work rate of the second crew']],
-  'ege-work-rate-compare-04': [['Производительность первого стенда', 'Work rate of the first test bench'], ['Производительность второго стенда', 'Work rate of the second test bench']],
-  'ege-work-rate-compare-05': [['Производительность первого мастера', 'Work rate of the first craftsperson'], ['Производительность второго мастера', 'Work rate of the second craftsperson']],
+type RussianRole = readonly [nominative: string, genitive: string]
+
+function comparedOrders(first: RussianRole, second: RussianRole, english: string): {actors: Roles; rates: Roles} {
+  const name = english[0].toUpperCase() + english.slice(1)
+  return {
+    actors:[[first[0],`${name} 1`],[second[0],`${name} 2`]],
+    rates:[[`Производительность ${first[1]}`,`Work rate of the first ${english}`],
+      [`Производительность ${second[1]}`,`Work rate of the second ${english}`]],
+  }
+}
+
+const workComparisons: Readonly<Record<string, ReturnType<typeof comparedOrders>>> = {
+  'ege-work-rate-compare-01': comparedOrders(['Первый принтер','первого принтера'], ['Второй принтер','второго принтера'], 'printer'),
+  'ege-work-rate-compare-02': comparedOrders(['Первая линия','первой линии'], ['Вторая линия','второй линии'], 'line'),
+  'ege-work-rate-compare-03': comparedOrders(['Первая бригада','первой бригады'], ['Вторая бригада','второй бригады'], 'crew'),
+  'ege-work-rate-compare-04': comparedOrders(['Первый стенд','первого стенда'], ['Второй стенд','второго стенда'], 'test bench'),
+  'ege-work-rate-compare-05': comparedOrders(['Первый мастер','первого мастера'], ['Второй мастер','второго мастера'], 'craftsperson'),
 }
 
 const crews: Roles = [['Первая бригада', 'First crew'], ['Вторая бригада', 'Second crew']]
@@ -165,15 +176,19 @@ const quantityWording: Readonly<Record<string, Readonly<Record<string, Bilingual
   firstSpeed, secondSpeed, fasterSpeed:comparedSpeeds, slowerSpeed:comparedSpeeds, constantSpeed, boatSpeed,
 }
 
-export function practiceFieldWording(id: string, path: string, locale: AppLocale, pupil = false): string | undefined {
+export function practiceFieldWording(id: string, path: string, locale: AppLocale, edition: 'edited' | 'pupil' | 'current'): string | undefined {
   const language = locale === 'ru' ? 0 : 1
+  const pupil = edition !== 'edited'
   if (pupil && path === 'actor/raft') return driftingObjects[id]?.[language]
   if (path === 'actor/boat') return riverVessels[id]?.[language]
   const roles = comparisonRoles[id]
   if (path === 'actor/faster') return roles?.[0][language]
   if (path === 'actor/slower') return roles?.[1][language]
-  if (path === 'parameter/firstRate') return workRates[id]?.[0][language]
-  if (path === 'parameter/secondRate') return workRates[id]?.[1][language]
+  const compared = workComparisons[id]
+  if (path === 'parameter/firstRate') return compared?.rates[0][language]
+  if (path === 'parameter/secondRate') return compared?.rates[1][language]
+  if (edition === 'current' && path === 'actor/worker-1') return compared?.actors[0][language]
+  if (edition === 'current' && path === 'actor/worker-2') return compared?.actors[1][language]
   if (!path.startsWith('parameter/')) return
   const parameter = path.slice('parameter/'.length)
   if (pupil) {

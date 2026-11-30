@@ -50,6 +50,14 @@ test('the plotted rides end at their own meetings on the shared time axis', asyn
 
 test('the rollers’ head start and first overtake seek distinct exact frames', async ({page}) => {
   await open(page, 'ege-ring-observed-overtakes-01')
+  await button(page, 'Настроить сцену').click()
+  const editor = page.getByRole('dialog', {name:'Настроить сцену'})
+  await editor.getByRole('button', {name:'Сравнить с условием по данным сцены'}).click()
+  const generated = editor.getByRole('region', {name:'Предпросмотр условия'})
+  await expect(generated).toContainText('через 4 мин после своего старта')
+  await expect(generated).toContainText('Следующий обгон происходит ещё через 6 мин')
+  await expect(generated).not.toContainText(/По условию|160\s*м\/мин/u)
+  await editor.getByRole('button', {name:'Отмена',exact:true}).click()
   await button(page, 'Разобрать задачу').click()
   const readings = page.getByRole('table', {name:'Координаты и скорости участников'})
   const positions = readings.locator('tr[data-position]')
@@ -71,8 +79,8 @@ test('the rollers’ head start and first overtake seek distinct exact frames', 
 test('playback identifies the real second and clock views identify angular quantities', async ({page}) => {
   await open(page, 'train-bridge')
   await expect(page.locator('.mt-speed span')).toHaveText('За 1 с показа')
-  const playback = page.getByRole('combobox', {name:'Минут сцены за секунду показа'})
-  await expect(playback.locator('option:checked')).toHaveText('0,05 мин')
+  const playback = page.getByRole('combobox', {name:'Секунд сцены за секунду показа'})
+  await expect(playback.locator('option:checked')).toHaveText('3 с')
   await shot(page, 'train-playback-pace')
 
   await open(page, 'clock-hands')

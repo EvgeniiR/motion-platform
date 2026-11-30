@@ -40,12 +40,103 @@ describe('school derivations for water motion', () => {
     expect(solve(lesson).answerKey).toBe('100/3')
   })
 
+  it('distinguishes returning-leg time from the scene clock at the finish', () => {
+    const result = solve(source('ege-river-leg-times-02'))
+    expect(result.steps[1]).toMatchObject({
+      body:expect.stringContaining('72 + 120 = 192 мин'),
+      moment:{minutes:'192'},
+    })
+  })
+
   it('subtracts travel times in comparable units and clears fractional quadratic coefficients', () => {
     const lesson = source('ege-river-time-difference-04')
-    expect(proof(lesson)).toContain('56/(11 − c) − 56/(11 + c) = 3')
-    expect(proof(lesson)).toContain('3c² + 112c − 363 = 0')
-    expect(proof(lesson)).toContain(')/6')
-    expect(solve(lesson).answerKey).toBe('3')
+    lesson.id = 'independent-time-difference'
+    lesson.parameters.find(parameter => parameter.id === 'current')!.value = '80'
+    const result = solve(lesson)
+    expect(result).toMatchObject({answerKey:'3', steps:[
+      {body:expect.stringContaining('меньшей скоростью займёт больше времени')},
+      {body:expect.stringMatching(/180 мин = 3 ч.+\n56\/\(11 − c\) − 56\/\(11 \+ c\) = 3/u)},
+      {body:expect.stringMatching(/0 ≤ c < 11.*\(c − 3\)\(3c \+ 121\) = 0.*3 и −121\/3/su)},
+      {body:expect.stringContaining('7 − 4 = 3 ч'),moment:{minutes:'420',markId:'upstream'}},
+    ], equationSteps:[{body:expect.stringMatching(/3c² \+ 112c − 363 = 0.*\)\/6/u)}]})
+    expect(withAppLocale('en', () => solve(lesson).steps[1].body)).toContain('180 min = 3 h')
+  })
+
+  it('uses the ordinary proof when the given measures only the upstream leg', () => {
+    const lesson = source('ege-river-time-difference-04')
+    const [fact] = lesson.eventFacts!
+    if (fact.kind !== 'elapsed') throw new Error('An elapsed-time observation is required')
+    fact.minutes = '420'
+    const result = solve(lesson)
+    expect(result.answerKey).toBe('3')
+    expect(result.steps.some(step => step.methodKey?.startsWith('river-time-difference:'))).toBe(false)
+  })
+
+  it('uses a passive drift reading to find the sailing time before making a two-leg equation', () => {
+    const lesson = source('ege-river-raft-return-01')
+    lesson.id = 'independent-drift-return'
+    const [boat, raft] = lesson.scene.actors
+    boat.name = 'Стриж'
+    raft.name = 'Маяк'
+    lesson.parameters.find(p => p.id === 'boatSpeed')!.value = '99'
+    const result = solve(lesson)
+    expect(result).toMatchObject({answerKey:'10', steps:[
+      {body:expect.stringMatching(/Маяк.*11 ÷ 2 = 5,5 ч.*Стриж.*5,5 − 0,5 = 5 ч/u)},
+      {body:expect.stringContaining('24/(v + 2) + 24/(v − 2) = 5')},
+      {body:expect.stringMatching(/v > 2.*10 и −0,4/u)},
+      {moment:{minutes:'150',markId:'downstream'}},
+      {body:expect.stringContaining('2 × 5,5 = 11 км'),moment:{minutes:'330',markId:'upstream'}},
+    ], equationSteps:[{body:expect.stringContaining('5v² − 48v − 20 = 0')}]})
+  })
+
+  it('keeps a delayed raft release and a reversed axis on the same exact proof', () => {
+    const lesson = source('ege-river-raft-return-01')
+    const [boat, raft] = lesson.scene.actors
+    const negate = <T extends typeof boat.initial>(right: T) => ({op:'sub' as const,left:'0',right})
+    lesson.scene.current = negate(lesson.scene.current!)
+    boat.initial = '24'
+    raft.initial = '24'
+    lesson.scene.landmarks[0].at = '24'
+    lesson.scene.landmarks[1].at = '0'
+    boat.stages[0].rate = negate(boat.stages[0].rate)
+    boat.stages[1].rate = negate(boat.stages[1].rate)
+    raft.stages[0].start = {kind:'time',minutes:'60'}
+    lesson.parameters.find(p => p.id === 'raftDistance')!.value = '9'
+    const result = solve(lesson)
+    expect(result).toMatchObject({answerKey:'10', steps:[
+      {body:expect.stringContaining('4,5 + 0,5 = 5 ч'),methodKey:'drift-return:travel-time:-1'},
+      {}, {}, {moment:{minutes:'150',markId:'downstream'}},
+      {body:expect.stringContaining('2 + 3 − 0,5 = 4,5 ч'),moment:{minutes:'330',markId:'upstream'}},
+    ]})
+    expect(withAppLocale('en', () => solve(lesson).steps[0].body)).toContain('4.5 + 0.5 = 5 h')
+  })
+
+  it('separates an observed sailing time and stop while keeping all three replay times', () => {
+    const lesson = source('ege-river-return-dwell-02')
+    lesson.id = 'independent-stopped-voyage'
+    const [vessel] = lesson.scene.actors
+    vessel.name = 'Волна'
+    vessel.stages[0].start = {kind:'time', minutes:'45'}
+    lesson.parameters.find(parameter => parameter.id === 'boatSpeed')!.value = '91'
+    const result = solve(lesson)
+    expect(result).toMatchObject({answerKey:'13', steps:[
+      {body:expect.stringContaining('317,5 − 25 = 292,5 мин, или 4,875 ч')},
+      {body:expect.stringContaining('30/(v + 3) + 30/(v − 3) = 4,875')},
+      {body:expect.stringMatching(/v > 3.*13 и −9\/13/u)},
+      {body:expect.stringContaining('Волна'),moment:{minutes:'315/2',markId:'downstream'}},
+      {body:expect.stringContaining('112,5 + 25 = 137,5 мин'),moment:{minutes:'365/2'}},
+      {body:expect.stringContaining('112,5 + 25 + 180 = 317,5 мин'),moment:{minutes:'725/2',markId:'upstream'}},
+    ], equationSteps:[{body:expect.stringContaining('Дискриминант')}]})
+    expect(withAppLocale('en', () => solve(lesson).steps[0].body)).toContain('317.5 − 25 = 292.5 min, or 4.875 h')
+  })
+
+  it('keeps the ordinary return proof if a zero-duration stop is removed', () => {
+    const lesson = source('ege-river-return-dwell-01')
+    lesson.parameters.find(parameter => parameter.id === 'stopMinutes')!.value = '0'
+    lesson.parameters.find(parameter => parameter.id === 'elapsedMinutes')!.value = '300'
+    const result = solve(lesson)
+    expect(result.answerKey).toBe('10')
+    expect(result.steps.some(step => step.methodKey?.startsWith('stopped-voyage:'))).toBe(false)
   })
 
   it('counts one full relative turn for the first overlap strictly after coincident hands', () => {

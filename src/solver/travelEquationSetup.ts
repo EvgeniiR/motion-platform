@@ -1,4 +1,5 @@
 import { sameScalar, type Relation, type Scalar } from '../domain/model'
+import { compactRingFinishSources, lapGainByFinish } from '../domain/ringFinishRace'
 import { normalizeScalar, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, reader, sentence, type Problem, type Step, unitName } from './facts'
@@ -246,31 +247,25 @@ function turnBack(p: Problem, relation: Relation, target: string, left: Scalar, 
 
 function raceGap(p: Problem, relation: Relation, target: string, left: Scalar, right: Scalar): TravelSetup | undefined {
   const {scene} = p
-  const [a,b,...others] = scene.actors
-  if (!a || !b || others.length || !sameUnit(relation.unit,'h') || !operation(left,'sub') ||
-      !operation(left.left,'div') || !operation(left.right,'div') || !same(left.left.left,left.right.left) ||
-      !operation(left.left.left,'mul') || !same(left.left.left.right,scene.extent) ||
-      !same(left.left.right,ref(target)) || !operation(left.right.right,'add') ||
-      !same(left.right.right.left,ref(target)) || !operation(left.right.right.right,'div') ||
-      !same(left.right.right.right.left,scene.extent)) return
-  const [slow,fast] = [left.left,left.right]
-  const slowActor = scene.actors.find(actor=>actor.stages.length===1 && same(actor.stages[0].rate,slow.right))
-  const fastActor = scene.actors.find(actor=>actor.stages.length===2 && same(actor.stages[0].rate,fast.right))
-  if (!slowActor || !fastActor || !same(slowActor.initial,fastActor.initial) ||
-      firstDeparture(slowActor)!=='0' || firstDeparture(fastActor)!=='0') return
-  const finish = fastActor.stages[1]
-  if (finish.rate!=='0' || finish.start.kind!=='time' || !same(finish.start.minutes,fast)) return
+  const race = compactRingFinishSources(p,relation,target,left,right)
+  if (!race) return
   const read = reader({...p,substitutions:undefined})
-  const laps = read(left.left.left.left,'1'), length = read(scene.extent,scene.unit), lapTime = read(left.right.right.right.right,'h'), gap = read(right,'h')
-  if ([laps,length,lapTime,gap].some(v=>v.terms.size || v.constant.cmp(0)<=0) || laps.constant.denominator!==1n) return
+  const rateUnit = scene.unit+'/h'
+  const zero = (value:Scalar, unit:string) => {
+    const reading = read(value,unit)
+    return reading.terms.size === 0 && reading.constant.cmp(0) === 0
+  }
+  if (race.starts.some(start => !zero(start,'min')) || race.stopRates.some(rate => !zero(rate,rateUnit))) return
+  const laps = read(race.laps,'1'), length = read(scene.extent,scene.unit), lapTime = read(race.passTime,'h'), gap = read(race.gap,'h')
+  if ([laps,length,lapTime,gap].some(v=>v.terms.size) || length.constant.cmp(0) <= 0 ||
+      !lapGainByFinish(laps.constant,lapTime.constant,gap.constant)) return
   const x = symbolFor(p.parameters.find(q=>q.id===target)!)
   const pace = length.constant.div(lapTime.constant), distance = laps.constant.mul(length.constant)
-  const rateUnit = scene.unit+'/h'
   return {title:tr('Обгон на круг и время финиша','The one-lap gain and finish times'),methodKey:'race-finish-gap',body:tr(
     'Старт одновременный. К первому обгону один гонщик проехал ровно на круг больше. Делим длину круга {{0}} {{1}} на время обгона {{2}} ч и получаем прибавку {{3}} {{4}}. Скорости гонщиков равны {{5}} и {{5}} + {{3}} {{4}}. Каждый проезжает {{6}} × {{0}} = {{7}} {{1}}. Делим этот путь на каждую скорость. Разность времён финиша равна {{8}} ч.',
     'They start together. At the first lap pass, the faster driver has covered exactly one more lap. Divide the lap length {{0}} {{1}} by the time to the pass, {{2}} h, to get a speed difference of {{3}} {{4}}. The speeds are {{5}} and {{5}} + {{3}} {{4}}. Both cover {{6}} × {{0}} = {{7}} {{1}}. Divide this distance by each speed. Their finish times differ by {{8}} h.',
     format(length.constant),unitName(scene.unit),format(lapTime.constant),format(pace),unitName(rateUnit),x,format(laps.constant),format(distance),format(gap.constant)),
-    positiveRates:[slow.right,fast.right].map(r=>normalizeScalar(r,p.parameters,rateUnit))}
+    positiveRates:race.raceRates.map(r=>normalizeScalar(r,p.parameters,rateUnit))}
 }
 
 function staggeredPasses(p: Problem, relation: Relation, target: string, left: Scalar, right: Scalar): TravelSetup | undefined {
@@ -309,7 +304,8 @@ function staggeredPasses(p: Problem, relation: Relation, target: string, left: S
     positiveRates:passes.map(pass=>normalizeScalar(pass.right,p.parameters,scene.unit+'/h'))}
 }
 
-function braking(p: Problem, relation: Relation, target: string, left: Scalar, right: Scalar): TravelSetup | undefined {
+/** Match both premises of the constant-deceleration model to the vehicle. */
+function brakingFacts(p: Problem, relation: Relation, target: string, left: Scalar, right: Scalar) {
   const [actor,other] = p.scene.actors
   if (!sameUnit(relation.unit,'m') || !actor || other || actor.stages.length!==1 || firstDeparture(actor)!=='0' || !operation(actor.stages[0].rate,'sub') ||
       actor.stages[0].rate.left!=='0' || !operation(right,'div') || right.right!=='2' || !operation(right.left,'mul') ||
@@ -321,11 +317,26 @@ function braking(p: Problem, relation: Relation, target: string, left: Scalar, r
   const read = reader({...p,substitutions:undefined})
   const initial = read(actor.initial,'m/s'), acceleration = read(actor.stages[0].rate.right,'m/s/s'), length = read(left,relation.unit)
   if ([initial,acceleration,length].some(v=>v.terms.size || v.constant.cmp(0)<=0)) return
+  return {initial:actor.initial, deceleration:actor.stages[0].rate.right, distance:left, endSpeed,
+    initialSpeed:initial.constant, acceleration:acceleration.constant, length:length.constant}
+}
+
+export function brakingModel(problem: Problem, target: string) {
+  if (problem.relations?.length !== 2 || problem.relations.some(relation => relation.label)) return
+  for (const relation of problem.relations) for (const [left,right] of [[relation.left,relation.right],[relation.right,relation.left]]) {
+    const facts = brakingFacts(problem,relation,target,left,right)
+    if (facts) return {...facts, distanceUnit:relation.unit}
+  }
+}
+
+function braking(p: Problem, relation: Relation, target: string, left: Scalar, right: Scalar): TravelSetup | undefined {
+  const facts = brakingFacts(p,relation,target,left,right)
+  if (!facts) return
   const x = symbolFor(p.parameters.find(q=>q.id===target)!)
   return {title:tr('Путь за время торможения','Distance while braking'),methodKey:'constant-deceleration-path',body:tr(
     'Начальная скорость равна {{0}} м/с. За {{1}} с она уменьшается на {{2}}·{{1}} м/с, поэтому к искомому моменту равна {{0}} − {{2}}·{{1}} м/с. При равномерном торможении средняя скорость за это время равна полусумме начальной и конечной. Умножаем её на {{1}} с и получаем заданный путь {{3}} {{4}}.',
     'The initial speed is {{0}} m/s. Over {{1}} s it drops by {{2}}·{{1}} m/s, reaching {{0}} − {{2}}·{{1}} m/s. With constant deceleration, the average speed is the mean of the initial and final speeds. Multiply it by {{1}} s to get the stated distance of {{3}} {{4}}.',
-    format(initial.constant),x,format(acceleration.constant),format(length.constant),unitName(relation.unit))}
+    format(facts.initialSpeed),x,format(facts.acceleration),format(facts.length),unitName(relation.unit))}
 }
 
 function speedRelationship(p: Problem, relation: Relation, left: Scalar, right: Scalar): TravelSetup | undefined {

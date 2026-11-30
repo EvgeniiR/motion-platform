@@ -1,12 +1,12 @@
 import { actorProseName } from '../content/actorProseName'
-import type { Actor, EventFact, Stage } from '../domain/model'
+import type { Actor, EventFact, Lesson, Stage } from '../domain/model'
 import { minutesPerPeriod } from '../domain/model'
 import { differentRouteTrials } from '../domain/routeTrials'
 import { q, type Rational } from '../domain/rational'
 import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import type { ProofMoment, ProofRow } from './evidence'
-import { format, type Linear, number, type Problem, reader, type Solution, type Step, unitName } from './facts'
+import { Contradiction, format, type Linear, number, type Problem, project, reader, type Solution, type Step, unitName, Unproved } from './facts'
 import { differenceText, divisionText, intervalCalculation } from './notation'
 import { sceneCoordinateOrigin } from './coordinateLandmarks'
 
@@ -92,6 +92,45 @@ function commonEndpoint(problem: Problem, legs: [Leg,Leg], fact: EventFact, peri
   return {markId:arrival.markId,mark:arrival.coordinate, timed:{from,elapsed}}
 }
 
+/** The reading must be the requested quantity itself, converted to the authored unit. */
+function measures(value: Linear, target: Pick<Problem['parameters'][number], 'id'|'unit'>, unit: string, magnitude = false) {
+  const factor = unitConversion(target.unit, unit)
+  const coefficient = value.terms.get(target.id)
+  if (!factor || !coefficient || value.terms.size !== 1 || value.constant.cmp(0) !== 0) return false
+  return (magnitude ? coefficient.abs() : coefficient).cmp(factor) === 0
+}
+
+/** Identify a delayed departure and a common arrival before using a solution.
+ * A timed arrival at a mark alone is insufficient to state a meeting. */
+export function delayedRoadEncounter(lesson: Lesson) {
+  const {scene, question} = lesson
+  const [fact] = lesson.eventFacts ?? []
+  const target = question.kind === 'parameter' && lesson.parameters.find(p => p.id === question.paramId)
+  if (!target || target.given || fact?.kind !== 'elapsed' || lesson.eventFacts?.length !== 1 ||
+      scene.environment !== 'road' || scene.actors.length !== 2 ||
+      differentRouteTrials(scene,scene.actors[0].id,scene.actors[1].id)) return
+  try {
+    const problem = project(lesson)
+    const a = readLeg(problem,scene.actors[0]), b = readLeg(problem,scene.actors[1])
+    if (!a || !b) return
+    const pair: [Leg,Leg] = a.start.cmp(b.start) > 0 ? [b,a] : [a,b]
+    const [first,second] = pair
+    if (first.start.cmp(0) !== 0 || second.start.cmp(0) !== 1) return
+    const event = commonEndpoint(problem,pair,fact,q(minutesPerPeriod(scene.period)))
+    if (event?.timed?.from !== 1) return
+    const {elapsed} = event.timed
+    const mark = scene.landmarks.find(point => point.id === event.markId)!
+    if (measures(elapsed,target,'min') && pair.every(leg => !leg.rate.terms.size))
+      return {first,second,mark,fact,target,requested:'elapsed' as const}
+    if (elapsed.terms.size || elapsed.constant.cmp(0) !== 1) return
+    const speed = indices.find(i => measures(pair[i].rate,target,sceneUnits(scene).rate,true) &&
+      !pair[other(i)].rate.terms.size)
+    if (speed !== undefined) return {first,second,mark,fact,target,requested:'speed' as const,speed}
+  } catch (error) {
+    if (!(error instanceof Unproved || error instanceof Contradiction)) throw error
+  }
+}
+
 function offset(leg: Leg, time: Rational) {
   return time.cmp(leg.start) > 0 ? time.sub(leg.start) : q(0)
 }
@@ -100,21 +139,13 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
   event: Encounter, period: Rational, target: Problem['parameters'][number]): EncounterParameterEvidence | undefined {
   const units = sceneUnits(problem.scene)
   const unit = unitName(units.quantity)
-  // The plotted reading must be the requested quantity itself, in its
-  // authored unit. An arbitrary affine combination would need another proof.
-  function measures(value: Linear, unit: string, magnitude = false) {
-    const factor = unitConversion(target.unit, unit)
-    const coefficient = value.terms.get(target.id)
-    if (!factor || !coefficient || value.terms.size !== 1 || value.constant.cmp(0) !== 0) return false
-    return (magnitude ? coefficient.abs() : coefficient).cmp(factor) === 0
-  }
   const latest = legs[0].start.cmp(legs[1].start) > 0 ? legs[0].start : legs[1].start
   const steps: Step[] = []
   let end: Rational, value: Rational, rawUnit: string, index: Index, kind: EncounterParameterEvidence['reading']['kind']
   let givenMeetingPosition:EncounterParameterEvidence['givenMeetingPosition']
   const slopes: [Rational,Rational] = [q(0),q(0)]
   if (event.timed && !event.timed.elapsed.terms.size) {
-    const asked = indices.find(i => measures(legs[i].rate, units.rate, true))
+    const asked = indices.find(i => measures(legs[i].rate, target, units.rate, true))
     if (asked === undefined || event.timed.elapsed.constant.cmp(0) < 0) return
     index = asked
     kind = 'slope'
@@ -166,9 +197,9 @@ function construct(problem: Problem, result: Extract<Solution,{status:'solved'}>
         unitName(period.cmp(1) === 0 ? 'min' : 'h'), format(rise), divisionText(rise.abs(),run.div(period)), format(value), unitName(rawUnit)),
     })
   } else {
-    if (event.timed && measures(event.timed.elapsed, 'min')) {
+    if (event.timed && measures(event.timed.elapsed, target, 'min')) {
       kind = 'interval'; index = event.timed.from; rawUnit = 'min'
-    } else if (!event.timed && measures(event.mark, units.quantity)) {
+    } else if (!event.timed && measures(event.mark, target, units.quantity)) {
       kind = 'position'; index = 0; rawUnit = units.quantity
     } else return
     for (const i of indices) slopes[i] = legs[i].rate.exact().div(period)

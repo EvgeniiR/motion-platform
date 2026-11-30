@@ -49,12 +49,31 @@ describe('deriving an equation from its physical premises', () => {
     expect(result.steps.find(s=>s.title==='Исключаем корень −9,5')?.body).toContain('x > 3')
   })
 
-  it('makes the first pass and fractional polynomial coefficients readable', () => {
+  it('uses the first lap gain and the exact finish-time difference in the race equation', () => {
     const result = solve(lesson('exercise-race-finishes-2'))
     expect(result).toMatchObject({status:'solved',answerKey:'108'})
     expect(result.steps[0]).toMatchObject({methodKey:'race-finish-gap'})
     expect(result.steps[0].body).toContain('99 × 4 = 396 км')
-    expect(result.steps[1].body).toContain('(11/30)·x²')
+    expect(result.steps[1].body).toContain('396/x − 396/(x + 12) = 11/30')
+    expect(result.steps[2].body).toContain('(x + 6)² = 12960 + 36 = 12996')
+    expect(result.steps[3].body).toContain('220 − 198 = 22 мин')
+  })
+
+  it('rejects the root beyond the exact stopping time after edited braking givens', () => {
+    const source = lesson('exercise-braking-time')
+    const result = solve(source)
+    expect(result).toMatchObject({answerKey:'6',steps:[
+      {body:expect.stringContaining('24 ÷ 3 = 8 с')},
+      {body:expect.stringContaining('24t − 3t²/2 = 90')},
+      {body:expect.stringMatching(/\(t − 10\)\(t − 6\) = 0.+автомобиль уже остановился/su)},
+      {body:expect.stringContaining('24 × 6 − 3 × 6²/2 = 90 м')},
+    ],equationSteps:[{body:expect.stringContaining('t² − 16t + 60 = 0')}]})
+    source.parameters.find(p => p.id === 'brake')!.value = '2'
+    source.parameters.find(p => p.id === 'metres')!.value = '108'
+    const edited = solve(source)
+    expect(edited.answerKey).toBe('6')
+    expect(edited.steps[0].body).toContain('24 ÷ 2 = 12 с')
+    expect(edited.steps[2].body).toContain('К моменту 18 с автомобиль уже остановился')
   })
 
   it('rebuilds the primary proof for a checked variant opened as a new lesson', async () => {

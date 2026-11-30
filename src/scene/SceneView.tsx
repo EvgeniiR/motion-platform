@@ -3,7 +3,7 @@ import { tr } from '../i18n/messages'
 import { routeTrialGroups } from '../domain/routeTrials'
 import type { StatedReadings } from './statedReadings';
 import { seriesColor } from './seriesColor';
-import { exact } from '../timeline/labels';
+import { exact, sceneTimeReading, sceneTimeUnit } from '../timeline/labels';
 import type { ProofMoment } from '../solver/evidence';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isAccumulation, isCyclic, type Environment, type Lesson } from '../domain/model';
@@ -180,7 +180,7 @@ function SceneDisplay(props: SceneViewProps) {
       })}
     </div>;
   return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-projected-plate={projectPlate || undefined} data-round={cyclic || undefined} data-wide-round={cyclic && width >= 556 || undefined} data-relative={props.relative || undefined} data-playing={props.playing || undefined} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
-    {cue && <div className="mp-proof-cue" role="status" data-proof-time={cue.minutes}>{cue.caption} · {exact(frame.time)} {displayUnit('min')}</div>}
+    {cue && <div className="mp-proof-cue" role="status" data-proof-time={cue.minutes}>{cue.caption} · {sceneTimeReading(frame.time, sceneTimeUnit(props.authoredLesson ?? lesson))}</div>}
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} proofMoment={cue} width={plateWidth} unit={unit} rateUnit={rateUnit}/>}

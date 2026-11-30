@@ -1,4 +1,4 @@
-import { type Scalar } from '../domain/model'
+import { sameScalar, type Scalar } from '../domain/model'
 import { displayUnit, sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, reader, unitName, type Problem, type Solution, type Step } from './facts'
@@ -10,21 +10,37 @@ function addends(s:Scalar): Scalar[] {
   return typeof s==='object' && 'op' in s && s.op==='add' ? [...addends(s.left), ...addends(s.right)] : [s]
 }
 
-/** Follow the stated distance → relative rate → requested speed equalities
- * and identify the two lengths and two clearances before naming them. */
-export function relativeVessels(problem:Problem,result:Extract<Solution,{status:'solved'}>):Step[] | undefined {
+function removeTerm(terms:Scalar[], source:Scalar) {
+  const i = terms.findIndex(term => sameScalar(term,source))
+  return i < 0 ? undefined : terms.splice(i,1)[0]
+}
+
+/** Match a direct timed pass, or the same measurement expressed through a
+ * gain and a relative rate in named units. The source fields remain editable. */
+export function measuredVesselPassage(problem:Problem) {
   const {scene,question} = problem
-  if (question.kind!=='parameter' || scene.actors.length!==2 || !scene.actors.every(a=>a.glyph==='boat' && a.length!==undefined)) return
+  if (question.kind!=='parameter' || scene.environment!=='lake' || scene.current!==undefined ||
+      scene.actors.length!==2 || !scene.actors.every(a=>a.glyph==='boat' && a.length!==undefined &&
+        a.trialId===undefined && a.current===undefined) ||
+      !problem.parameters.some(p=>p.id===question.paramId && p.value===undefined)) return
   const read = reader(problem), units = sceneUnits(scene)
-  const sides = (problem.relations??[]).flatMap(eq=>[[eq.left,eq.right],[eq.right,eq.left]])
-  const conversion = sides.find(([left,right])=>parameter(left)===question.paramId && parameter(right))
-  if (!conversion) return
-  const calculation = sides.find(([left,right])=>parameter(left)===parameter(conversion[1]) && typeof right==='object' && 'op' in right && right.op==='div')?.[1]
-  if (!calculation || typeof calculation==='string' || !('op' in calculation) || !parameter(calculation.left)) return
-  const lengthSum = sides.find(([left,right])=>parameter(left)===parameter(calculation.left) && addends(right).length===4)?.[1]
-  if (!lengthSum) return
-  const terms = addends(lengthSum)
-  const elapsed = read(calculation.right,'min').exact()
+  const sides = (problem.relations??[]).flatMap(relation => [
+    {relation,left:relation.left,right:relation.right},{relation,left:relation.right,right:relation.left},
+  ])
+  const requested = sides.find(side => parameter(side.left)===question.paramId)
+  if (!requested || !unitConversion(requested.relation.unit,units.rate)) return
+  const intermediate = parameter(requested.right)
+  const calculated = intermediate ? sides.find(side => parameter(side.left)===intermediate &&
+    typeof side.right==='object' && 'op' in side.right && side.right.op==='div') : requested
+  const division = calculated?.right
+  if (!calculated || !division || typeof division!=='object' || !('op' in division) || division.op!=='div' ||
+      !unitConversion(calculated.relation.unit,units.rate)) return
+  const gainId = parameter(division.left)
+  const sum = gainId ? sides.find(side => parameter(side.left)===gainId && addends(side.right).length===4) : undefined
+  if (gainId && (!sum || !unitConversion(sum.relation.unit,units.quantity))) return
+  const terms = addends(sum?.right ?? division.left)
+  if (terms.length!==4) return
+  const elapsed = read(division.right,'min').exact()
   if (elapsed.cmp(0)<=0) return
   const positions = scene.actors.map(actor=>({actor,front:read(actor.initial,units.quantity).exact(),length:read(actor.length!,units.quantity).exact()}))
   positions.sort((a,b)=>a.front.cmp(b.front))
@@ -39,29 +55,44 @@ export function relativeVessels(problem:Problem,result:Extract<Solution,{status:
   if (!faster || !slower || faster.minus(slower).minus(read({param:question.paramId},units.rate)).exact().cmp(0)!==0) return
   // Bow and stern here refer to the forward and rear ends along the positive
   // axis. A free common speed needs a disclosed lower bound in that direction.
-  let lower = slower.constant
+  let lower = slower.constant, strictLower = false
   for (const [id, coefficient] of slower.terms) {
     const domain = problem.parameters.find(p=>p.id===id)?.domain
-    const bound = coefficient.cmp(0)>0 ? domain?.min : domain?.max
+    const positive = coefficient.cmp(0)>0
+    const bound = positive ? domain?.min : domain?.max
     if (bound===undefined) return
     lower = lower.add(coefficient.mul(bound))
+    strictLower ||= Boolean(positive ? domain?.minExclusive : domain?.maxExclusive)
   }
-  if (lower.cmp(0)<0) return
+  if (lower.cmp(0)<0 || lead.length.cmp(0)<=0 || fast.length.cmp(0)<=0) return
+  const strictlyMoving = lower.cmp(0)>0 || strictLower
   const before = lead.front.sub(lead.length).sub(fast.front)
-  const remaining = [...terms]
-  for (const length of [fast.actor.length!,lead.actor.length!]) {
-    const i = remaining.findIndex(term=>JSON.stringify(term)===JSON.stringify(length))
-    if (i<0) return
-    remaining.splice(i,1)
-  }
-  const i = remaining.findIndex(term=>read(term,units.quantity).exact().cmp(before)===0)
-  if (i<0 || before.cmp(0)<0) return
-  const after = read(remaining[1-i],units.quantity).exact()
+  if (!removeTerm(terms,fast.actor.length!) || !removeTerm(terms,lead.actor.length!) || before.cmp(0)<0) return
+  const leadStart = addends(lead.actor.initial)
+  if (!removeTerm(leadStart,fast.actor.initial) || !removeTerm(leadStart,lead.actor.length!) || leadStart.length!==1) return
+  const [opening] = leadStart
+  if (!removeTerm(terms,opening) || read(opening,units.quantity).exact().cmp(before)!==0) return
+  const [closing] = terms
+  const after = read(closing,units.quantity).exact()
+  if (after.cmp(0)<0) return
+  const relations = new Set([requested.relation.id,calculated.relation.id,...(sum ? [sum.relation.id] : [])])
+  const intermediateIds = [intermediate,gainId].filter((id):id is string => id !== undefined)
+  if (intermediateIds.some(id => !problem.parameters.some(p => p.id===id && p.value===undefined))) return
+  const leaderRateId = parameter(lead.actor.stages[0].rate)
+  return {fast,lead,before,after,elapsed,opening,closing,time:division.right,relations,strictlyMoving,
+    intermediateIds,leaderRateId,target:question.paramId}
+}
+
+export function relativeVessels(problem:Problem,result:Extract<Solution,{status:'solved'}>):Step[] | undefined {
+  const passage = measuredVesselPassage(problem)
+  if (!passage) return
+  const {fast,lead,before,after,elapsed,target} = passage
+  const units = sceneUnits(problem.scene)
   const gain = before.add(lead.length).add(fast.length).add(after)
-  const declared = problem.parameters.find(p=>p.id===question.paramId)!
+  const declared = problem.parameters.find(p=>p.id===target)!
   const conversionFactor = unitConversion(units.quantity+'/min',declared.unit)
   const rate = gain.div(elapsed)
-  if (!conversionFactor || after.cmp(0)<0 || rate.mul(conversionFactor).cmp(result.answerKey)!==0) return
+  if (!conversionFactor || rate.mul(conversionFactor).cmp(result.answerKey)!==0) return
   const unit = unitName(units.quantity)
   const toKmh = displayUnit(units.quantity,'en')==='m' && displayUnit(declared.unit,'en')==='km/h'
   const converted = toKmh

@@ -22,7 +22,7 @@ import SceneView from '../scene/SceneView'
 import Timeline, { type TimelineHandle } from '../timeline/Timeline'
 import Views from '../timeline/Views'
 import { pausedReading } from '../timeline/readings'
-import { compact } from '../timeline/labels'
+import { compact, sceneTimeReading, sceneTimeUnit } from '../timeline/labels'
 import { GraphStageEditor, type GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { quantityCardLabel, type Destination } from './authoringNavigation'
 import { IllustrationNotice } from './RelationFields'
@@ -530,7 +530,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       </div>
   const controlsFirst = !graphOnStage && (transportLayout === 'phone' ||
     (transportLayout === 'shortDesktop' && isCyclic(lesson.scene.environment) && !expanded))
-  const transport = <div key="transport" className="wb-transport" hidden={editing}><Timeline graphTimeControl={graphOnStage} {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}
+  const timeUnit = sceneTimeUnit(lesson)
+  const transport = <div key="transport" className="wb-transport" hidden={editing}><Timeline timeUnit={timeUnit} graphTimeControl={graphOnStage} {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}
     stageOrigin={event => statedEventIds.has(event.id) ? tr('Из условия', 'Given in the problem') : trial ? tr('Пробная сцена', 'Trial scene') : tr('По расчёту', 'Calculated')}
     proofMoments={timelineMoments} onMoment={replayProof}
     eventChoice={canShowMoments && <><label className="mt-event-choice"><input type="checkbox" checked={showMoments}
@@ -555,7 +556,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
           [<li key={s.id}><button className="wb-text" onClick={() => editActor(a.id)}>{tr('{{0}} · этап {{1}}', '{{0}} · Stage {{1}}', a.name, i + 1)}</button></li>] : []))}</ul>
       </details>}
     </>}
-    {extended && <div className="wb-proof-window" role="status"><span>{tr('Для разбора шкала продлена до {{0}} мин.', 'The timeline is extended to {{0}} min for the worked solution.', simulation.duration.toString())}</span>
+    {extended && <div className="wb-proof-window" role="status"><span>{tr('Для разбора шкала продлена до {{0}}.', 'The timeline is extended to {{0}} for the worked solution.', sceneTimeReading(simulation.duration, timeUnit))}</span>
       <button type="button" className="wb-text" onClick={playback.reset}>{tr('Вернуть шкалу урока', 'Restore lesson timeline')}</button></div>}
   </Fragment>
   return <div ref={workspace} className={'wb-workspace' + (toolPane && !expanded ? ' wb-tools-open' : '') + (expanded ? ' wb-expanded' : '') + (readingStatement ? ' wb-reading-statement' : '') + (proofOnScreen ? ' cp-open' : '') + (toolOnly ? ' wb-tool-only' : '') + (proofOnScreen?.wide ? ' cp-wide' : '')}>

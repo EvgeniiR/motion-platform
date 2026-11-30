@@ -14,6 +14,10 @@ for (const lang of ['ru','en']) {
       await page.getByRole('dialog').getByRole('button',{name:ru ? 'Открыть урок' : 'Open lesson',exact:true}).click()
       await page.locator('[data-open-proof]:visible').first().click()
       const proof = page.locator('.wb-proof-classroom')
+      if (lesson === 'ege-road-delayed-catch-01') {
+        await expect(proof.getByRole('list',{name:ru ? 'Все шаги решения' : 'All solution steps'}))
+          .toContainText(ru ? 'от первого выезда прошло 10 + 20 = 30 мин' : 'the meeting is marked at 10 + 20 = 30 min')
+      }
       await proof.getByRole('button',{name:ru ? 'График' : 'Graph',exact:true}).click()
       await expect(proof.getByRole('button',{name:ru ? 'Таблица' : 'Table',exact:true})).toHaveCount(0)
       const plot = proof.getByRole('img',{name:ru ? 'Графическое решение' : 'Solution graph'})

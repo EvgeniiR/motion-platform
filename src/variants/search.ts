@@ -3,7 +3,7 @@ import { displayLesson, withCanonicalCatalogWording } from '../content/builtinLo
 import { tr } from '../i18n/messages'
 import { generateStatement, generateStatementQuestion } from '../content/statement'
 import { resolveStatement, type StatementSource } from '../content/statementBindings'
-import { withClassroomStatementWording, withPreviousStatementWording, withReleasedStatementWording, type StatementEdition } from '../content/statementWording'
+import { statementEditions, withStatementEdition, type StatementEdition } from '../content/statementWording'
 import { withVariantTitle } from '../content/variantTitles'
 import { isAccumulation, type Lesson } from '../domain/model'
 import { describeDomainError, DomainError } from '../domain/errors'
@@ -168,8 +168,9 @@ function methodProfile(solution:Solution, lesson:Lesson): {key:string; terminalR
     : ev?.kind === 'encounterParameter' ? [ev.kind, ev.reading.kind, ev.reading.seriesIndex, ev.rows.map(r => r.reason)]
     : ev && [ev.kind, ev.rows.map(r => r.reason)]
   const steps = solution.steps.map(s => [
-    numberPattern(s.title), s.established?.parameterId, s.moment?.workRun, s.moment?.markId,
-    s.moment && numberPattern(s.moment.caption), s.methodKey ?? wordPattern(s.body),
+    s.methodKey ?? [numberPattern(s.title), wordPattern(s.body)],
+    s.established?.parameterId, s.moment?.workRun, s.moment?.markId,
+    s.moment && numberPattern(s.moment.caption),
   ])
   const {features, terminalReturn} = physicalProfile(lesson, solution)
   return {key:JSON.stringify([lesson.question.kind, evidence, steps, graphs, measurementProfile(lesson), features, wordPattern(generateStatementQuestion(lesson))]), terminalReturn}
@@ -195,15 +196,13 @@ function normalizeCondition(text:string):string {
 
 function verificationWording<T>(locale:AppLocale, edition:StatementEdition, render:() => T):T {
   return withAppLocale(locale, () => {
-    if (edition === 'original') return withCanonicalCatalogWording(() => withPreviousStatementWording(render))
-    if (edition === 'released') return withReleasedStatementWording(render)
-    if (edition === 'classroom') return withClassroomStatementWording(render)
-    return render()
+    if (edition === 'original') return withCanonicalCatalogWording(() => withStatementEdition(edition, render))
+    return withStatementEdition(edition, render)
   })
 }
 
 type StatementRendering = {edition:StatementEdition; locale:AppLocale}
-const statementRenderings = (['current', 'classroom', 'released', 'original'] as const).flatMap(edition =>
+const statementRenderings = statementEditions.flatMap(edition =>
   (['ru', 'en'] as const).map(locale => ({edition, locale})))
 
 function unverifiedStatement() {

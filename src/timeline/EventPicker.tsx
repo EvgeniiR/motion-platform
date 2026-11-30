@@ -3,7 +3,7 @@ import { memo, useMemo, useRef, type ReactNode } from 'react'
 import type { Rational } from '../domain/rational'
 import type { ProofMoment } from '../solver/evidence'
 import { Glyph } from './Glyph'
-import { exact } from './labels'
+import { sceneTimeReading, type SceneTimeUnit } from './labels'
 import type { Direction, Interval } from './transport'
 
 export interface EventGroup {
@@ -37,28 +37,28 @@ function nearestGroup(groups: EventGroup[], time: Rational, direction: Direction
   return next ? {group:next, relation:'next'} : {group:previous, relation:'last'}
 }
 
-function label(group: EventGroup) { return exact(group.time) + tr(' мин · ', ' min · ') + group.labels.join(', ') }
+function label(group: EventGroup, timeUnit: SceneTimeUnit) { return sceneTimeReading(group.time, timeUnit) + ' · ' + group.labels.join(', ') }
 
 // The open list need not redraw for each animation frame.
-const Menu = memo(function Menu({visible, later, group, relation, select, choice}: {
+const Menu = memo(function Menu({visible, later, group, relation, select, choice, timeUnit}: {
   visible: EventGroup[]; later: EventGroup[]; group?: EventGroup; relation?: Relation
-  select: (group: EventGroup) => void; choice?: ReactNode
+  select: (group: EventGroup) => void; choice?: ReactNode; timeUnit: SceneTimeUnit
 }) {
   const disclosure = useRef<HTMLDetailsElement>(null)
   const current = relation === 'now'
   const relationText = relation && relations[relation]()
   const simultaneous = current && group && group.labels.length > 1
-  const when = group && (current ? relationText : relationText + ' · ' + exact(group.time) + tr(' мин', ' min'))
+  const when = group && (current ? relationText : relationText + ' · ' + sceneTimeReading(group.time, timeUnit))
   const summary = simultaneous ? tr('События сейчас ({{0}})', 'Current events ({{0}})', group.labels.length) : group
     ? when + ' · ' + group.labels[0] + (group.labels.length > 1 ? ' +' + (group.labels.length - 1) : '') : ''
-  const full = group ? tr('События на шкале. ', 'Timeline events. ') + relationText + ' · ' + label(group) : tr('События на шкале', 'Timeline events')
+  const full = group ? tr('События на шкале. ', 'Timeline events. ') + relationText + ' · ' + label(group, timeUnit) : tr('События на шкале', 'Timeline events')
   function row(event: EventGroup) {
     const description = event.labels.map(text => [text,event.origins?.get(text)].filter(Boolean).join(' — ')).join('. ')
-    return <button type="button" key={event.time.toString()} aria-label={label(event)} aria-description={description}
+    return <button type="button" key={event.time.toString()} aria-label={label(event, timeUnit)} aria-description={description}
       aria-current={current && event === group ? 'time' : undefined}
       onClick={() => { select(event); if (disclosure.current) disclosure.current.open = false }}>
-      {event.origins?.size ? <><strong>{exact(event.time)} {tr('мин', 'min')}</strong>{event.labels.map(text =>
-        <span className="mt-event-entry" key={text}>{text} <small>{event.origins?.get(text)}</small></span>)}</> : label(event)}
+      {event.origins?.size ? <><strong>{sceneTimeReading(event.time, timeUnit)}</strong>{event.labels.map(text =>
+        <span className="mt-event-entry" key={text}>{text} <small>{event.origins?.get(text)}</small></span>)}</> : label(event, timeUnit)}
     </button>
   }
   return <details ref={disclosure} className="mt-event-labels">
@@ -69,13 +69,13 @@ const Menu = memo(function Menu({visible, later, group, relation, select, choice
   </details>
 })
 
-export function EventPicker({groups, window, time, duration, direction, select, choice}: {
+export function EventPicker({groups, window, time, duration, direction, select, choice, timeUnit = 'min'}: {
   groups: EventGroup[]; window: Interval; time: Rational; duration: Rational; direction: Direction | null
-  select: (group: EventGroup) => void; choice?: ReactNode
+  select: (group: EventGroup) => void; choice?: ReactNode; timeUnit?: SceneTimeUnit
 }) {
   const visible = useMemo(() => groups.filter(group => group.time.cmp(window.start) >= 0 && group.time.cmp(window.end) <= 0), [groups, window])
   const later = useMemo(() => groups.filter(group => group.moment && group.time.cmp(duration) > 0), [duration, groups])
   if (!visible.length && !later.length && !choice) return null
   const nearest = visible.length ? nearestGroup(visible, time, direction) : undefined
-  return <Menu visible={visible} later={later} {...nearest} select={select} choice={choice}/>
+  return <Menu visible={visible} later={later} {...nearest} select={select} choice={choice} timeUnit={timeUnit}/>
 }

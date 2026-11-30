@@ -18,7 +18,7 @@ import type { SceneResolution } from '../solver/sceneInference'
 import { meetingPlanEnds, type MeetingPlanEnd } from '../solver/meetingPlans'
 import type { Frame, Simulation, StockBoundary } from '../domain/simulation'
 import { q, type Rational } from '../domain/rational'
-import { compact, exact } from './labels'
+import { compact, exact, sceneTimeReading, sceneTimeUnit, timeInUnit, type SceneTimeUnit } from './labels'
 import { readingScale, pausedReading, quantityReading } from './readings'
 import { chartScale } from './chart'
 import { ringLevels, ringCrossing } from './ringLevels'
@@ -179,11 +179,11 @@ type ReferenceMarks = StatedReadings['marks']
 const noMarks: ReferenceMarks = []
 const noDistances: Rational[] = []
 
-const ChartPaper = memo(function ChartPaper({plot, series, points, lines, unit, marks, reference}: {reference?:Series; marks: ReferenceMarks; unit: string; plot: PlotData; series: Series[]; points: PointGiven[]; lines:GivenLine[]}) {
+const ChartPaper = memo(function ChartPaper({plot, series, points, lines, unit, marks, reference, timeUnit}: {reference?:Series; marks: ReferenceMarks; unit: string; plot: PlotData; series: Series[]; points: PointGiven[]; lines:GivenLine[]; timeUnit:SceneTimeUnit}) {
   return <>
     <g className="mv-axis-title">
       <text x={plot.left} y={14 * plot.labelScale}>{unit}</text>
-      <text x={plot.right} y={plot.bottom + 43 * plot.labelScale} textAnchor="end">{tr('Время, мин', 'Time, min')}</text>
+      <text x={plot.right} y={plot.bottom + 43 * plot.labelScale} textAnchor="end">{tr('Время, {{0}}', 'Time, {{0}}', displayUnit(timeUnit))}</text>
     </g>
     {plot.yTicks.map(tick => <g key={tick.toString()} className="mv-grid">
       <line x1={plot.left} y1={plot.y(tick)} x2={plot.right} y2={plot.y(tick)} className={tick.cmp(0) === 0 ? 'mv-zero' : undefined} />
@@ -192,7 +192,7 @@ const ChartPaper = memo(function ChartPaper({plot, series, points, lines, unit, 
     </g>)}
     {plot.xTicks.map(tick => <g key={tick.toString()} className="mv-grid">
       <line className={tick.cmp(0) === 0 ? 'mv-zero' : undefined} x1={plot.x(tick)} y1={plot.top} x2={plot.x(tick)} y2={plot.bottom} />
-      <text x={plot.x(tick)} y={plot.bottom + 23 * plot.labelScale} textAnchor="middle">{compact(tick)}</text>
+      <text x={plot.x(tick)} y={plot.bottom + 23 * plot.labelScale} textAnchor="middle">{compact(timeInUnit(tick, timeUnit))}</text>
     </g>)}
     {reference && plot.levels?.values.map(level => <g key={level.toString()} data-ring-level={level.toString()} className="mv-ring-guide">
       {level.cmp(0) !== 0 && <line x1={plot.left} x2={plot.right} y1={plot.y(level)} y2={plot.y(level)}
@@ -219,7 +219,7 @@ const ChartPaper = memo(function ChartPaper({plot, series, points, lines, unit, 
       {point.vertex ? <circle r={5 * plot.labelScale} fill="var(--surface)" stroke="var(--teal)" strokeWidth="2.5"/> :
         <path transform={`scale(${plot.labelScale})`} d="M0 -8 8 0 0 8 -8 0Z" fill="var(--surface)" stroke="var(--notice-ink)" strokeWidth="2"/>}
       <title>{(point.vertex ? tr('Вершина · ', 'Vertex · ') : tr('Дано · ', 'Given · ')) +
-        series.find(item => item.id === point.seriesId)!.label + ' · ' + exact(point.time) + tr(' мин · ', ' min · ') + exact(point.value)}</title>
+        series.find(item => item.id === point.seriesId)!.label + ' · ' + sceneTimeReading(point.time, timeUnit) + ' · ' + exact(point.value)}</title>
     </g>)}
   </>
 })
@@ -234,9 +234,10 @@ interface DataProps {
   stockBoundaries: readonly StockBoundary[]
   onSelect: (id: string) => void
   valueAt: SeriesValue
+  timeUnit: SceneTimeUnit
 }
-function Chart({simulation, valueAt, velocity, metric, series, frame, onSeek, onStep, points, stockBoundaries, onSelect, showMeasurements, playing, lines, unit, marks, distances, reference}: DataProps & {reference?:Series; distances:Rational[]; marks:ReferenceMarks; unit:string; onStep:Props['onStep']; showMeasurements: boolean; playing:boolean; lines:GivenLine[]; velocity?:VelocityReadings}) {
-  const timeScale = useMemo(() => readingScale(simulation.duration), [simulation.duration])
+function Chart({simulation, valueAt, velocity, metric, series, frame, onSeek, onStep, points, stockBoundaries, onSelect, showMeasurements, playing, lines, unit, marks, distances, reference, timeUnit}: DataProps & {reference?:Series; distances:Rational[]; marks:ReferenceMarks; unit:string; onStep:Props['onStep']; showMeasurements: boolean; playing:boolean; lines:GivenLine[]; velocity?:VelocityReadings}) {
+  const timeScale = useMemo(() => readingScale(timeInUnit(simulation.duration, timeUnit)), [simulation.duration, timeUnit])
   const {wrapper, width} = useViewWidth()
   const ringKeyId = useId()
   const labelScale = useDisplayLabelScale()
@@ -293,9 +294,10 @@ function Chart({simulation, valueAt, velocity, metric, series, frame, onSeek, on
     }
   }
   const cursor = plot.x(frame.time)
-  const liveTime = playing ? timeScale.live(frame.time) : undefined
-  const cursorLabel = (liveTime ?? pausedReading(frame.time)) + tr(' мин', ' min')
-  const accessibleTime = (liveTime ?? exact(frame.time)) + tr(' мин', ' min')
+  const presentedTime = timeInUnit(frame.time, timeUnit)
+  const liveTime = playing ? timeScale.live(presentedTime) : undefined
+  const cursorLabel = (liveTime ?? pausedReading(presentedTime)) + ' ' + displayUnit(timeUnit)
+  const accessibleTime = (liveTime ?? exact(presentedTime)) + ' ' + displayUnit(timeUnit)
   // Keep the pointer on the selected instant even when the tag reaches an edge.
   const tagWidth = Math.min(width-2, (cursorLabel.length*8+14)*labelScale)
   const tagX = Math.max(1, Math.min(width-tagWidth-1, cursor-tagWidth/2))
@@ -303,7 +305,7 @@ function Chart({simulation, valueAt, velocity, metric, series, frame, onSeek, on
   return <div ref={wrapper} className="mv-chart">
     <svg viewBox={`0 0 ${width} ${height}`} role="slider" tabIndex={0} aria-label={metric === 'stock' ? tr('График количества', 'Amount over time')
       : metric === 'rate' ? tr('График скорости изменения', 'Rate over time') : tr('График движения', 'Motion graph')} aria-describedby={reference ? ringKeyId : undefined}
-      aria-valuemin={0} aria-valuemax={simulation.duration.toNumber()} aria-valuenow={frame.time.toNumber()}
+      aria-valuemin={0} aria-valuemax={timeInUnit(simulation.duration, timeUnit).toNumber()} aria-valuenow={presentedTime.toNumber()}
       aria-valuetext={accessibleTime} onKeyDown={keyboard}
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return
@@ -338,7 +340,7 @@ function Chart({simulation, valueAt, velocity, metric, series, frame, onSeek, on
       }}
       onPointerMove={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e)}}
       onPointerUp={e => {if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)}}>
-      <ChartPaper reference={reference} marks={marks} unit={unit} plot={plot} series={series} points={points} lines={lines} />
+      <ChartPaper reference={reference} marks={marks} unit={unit} plot={plot} series={series} points={points} lines={lines} timeUnit={timeUnit}/>
       {stockBoundaries.map(({time,kind}) =>
         <circle key={time.toString()} data-stock-boundary={kind} cx={plot.x(time)} cy={plot.y(simulation.stateAt(time).stock!)}
           r={4.5 * labelScale} fill="var(--surface)" stroke={series[0].color} strokeWidth="2.5" pointerEvents="none"/>)}
@@ -371,11 +373,10 @@ function WrappedReading({value, extent, unit}: {value:Rational; extent:Rational;
   return <small className="mv-ring-reading">{tr('На круге', 'On the circuit')} {unit ? quantityReading(wrapped, unit, exact) : exact(wrapped)}</small>
 }
 
-const TimeRow = memo(function TimeRow({sample, valueAt, series, metric, onSeek, onSelect, points, current, circumference, boundary}:
+const TimeRow = memo(function TimeRow({sample, valueAt, series, metric, onSeek, onSelect, points, current, circumference, boundary, timeUnit}:
   Omit<DataProps,'frame'|'simulation'|'stockBoundaries'> & {sample: Frame; current: boolean; circumference?:Rational; boundary?:string}) {
-  const minute = exact(sample.time)
   return <tr data-time={sample.time.toString()} aria-current={current ? 'time' : undefined} onClick={() => onSeek(sample.time)}>
-    <th scope="row"><button type="button" aria-label={tr('Перейти к моменту ', 'Go to ') + minute + tr(' мин', ' min')}>{minute}</button>
+    <th scope="row"><button type="button" aria-label={tr('Перейти к моменту {{0}}', 'Go to {{0}}', sceneTimeReading(sample.time, timeUnit))}>{exact(timeInUnit(sample.time, timeUnit))}</button>
       {boundary && <small className="mv-table-given">{boundary}</small>}</th>
     {series.map(item => {
       const ended = beyondEnd(item, sample.time)
@@ -390,7 +391,7 @@ const TimeRow = memo(function TimeRow({sample, valueAt, series, metric, onSeek, 
   </tr>
 })
 
-function ReadingsTable({simulation, valueAt, frame, series, metric, unit, onSeek, onSelect, points, stockBoundaries, playing, circumference, totalThrough}: DataProps & {totalThrough?:Rational; circumference?:Rational; unit: string; playing: boolean}) {
+function ReadingsTable({simulation, valueAt, frame, series, metric, unit, onSeek, onSelect, points, stockBoundaries, playing, circumference, totalThrough, timeUnit}: DataProps & {totalThrough?:Rational; circumference?:Rational; unit: string; playing: boolean}) {
   const [pinned, setPinned] = useState<string[]>([])
   const boundaries = useMemo(() => new Map(
     stockBoundaries.map(({time,kind}) => [time.toString(),stockBoundaryCaption(kind)])), [stockBoundaries])
@@ -405,24 +406,24 @@ function ReadingsTable({simulation, valueAt, frame, series, metric, unit, onSeek
   const rows = playing || tableHasTime ? samples : [...samples, frame].sort((a,b) => a.time.cmp(b.time))
   return <>
     <ScrollableTable className="mv-table-scroll" label={tr('Измерения по времени', 'Measurements over time')}><table className="mv-table"><caption className="mv-sr">{tr('Таблица наблюдений', 'Observation table')}</caption>
-      <thead><tr><th scope="col">{tr('Время, мин', 'Time, min')}</th>{series.map(item => <th key={item.id} scope="col"><i style={{background:item.color}} />{item.label}, {unit}</th>)}</tr></thead>
+      <thead><tr><th scope="col">{tr('Время, {{0}}', 'Time, {{0}}', displayUnit(timeUnit))}</th>{series.map(item => <th key={item.id} scope="col"><i style={{background:item.color}} />{item.label}, {unit}</th>)}</tr></thead>
       <tbody>{rows.map(sample => <TimeRow key={sample === frame ? 'current' : sample.time.toString()} sample={sample}
         series={series} metric={metric} valueAt={valueAt} onSeek={onSeek} onSelect={onSelect} points={points}
-        circumference={circumference} current={sample.time.cmp(frame.time) === 0} boundary={boundaries.get(sample.time.toString())} />)}</tbody>
+        circumference={circumference} current={sample.time.cmp(frame.time) === 0} boundary={boundaries.get(sample.time.toString())} timeUnit={timeUnit}/>)}</tbody>
     </table></ScrollableTable>
     <button className="mv-action" type="button" disabled={tableHasTime} onClick={() => setPinned(list => [...list, frame.time.toString()])}>{tr('Добавить строку для этого момента', 'Add a row for this time')}</button>
   </>
 }
 
-function GivenTable({points, series, frame, unit, onSeek, onSelect}:
-  Pick<DataProps, 'points' | 'series' | 'frame' | 'onSeek' | 'onSelect'> & {unit: string}) {
+function GivenTable({points, series, frame, unit, onSeek, onSelect, timeUnit}:
+  Pick<DataProps, 'points' | 'series' | 'frame' | 'onSeek' | 'onSelect' | 'timeUnit'> & {unit: string}) {
   const times = Array.from(new Map(points.map(point => [point.time.toString(), point.time])).values()).sort((a,b) => a.cmp(b))
   return <ScrollableTable className="mv-table-scroll" label={tr('Измерения по времени', 'Measurements over time')}><table className="mv-table">
     <caption className="mv-sr">{tr('Данные из условия', 'Problem givens')}</caption>
-    <thead><tr><th scope="col">{tr('Время, мин', 'Time, min')}</th>{series.map(item => <th key={item.id} scope="col">{item.label}, {unit}</th>)}</tr></thead>
+    <thead><tr><th scope="col">{tr('Время, {{0}}', 'Time, {{0}}', displayUnit(timeUnit))}</th>{series.map(item => <th key={item.id} scope="col">{item.label}, {unit}</th>)}</tr></thead>
     <tbody>{times.map(time => <tr key={time.toString()} data-time={time.toString()} aria-current={time.cmp(frame.time) === 0 ? 'time' : undefined}
       onClick={() => onSeek(time)}>
-      <th scope="row"><button type="button" aria-label={tr('Перейти к моменту ', 'Go to ') + exact(time) + tr(' мин', ' min')}>{exact(time)}</button></th>
+      <th scope="row"><button type="button" aria-label={tr('Перейти к моменту {{0}}', 'Go to {{0}}', sceneTimeReading(time, timeUnit))}>{exact(timeInUnit(time, timeUnit))}</button></th>
       {series.map(item => <td key={item.id} onClick={() => onSelect(item.id)}>{points.filter(p => p.seriesId === item.id && p.time.cmp(time) === 0)
         .map(p => exact(p.value)).join(', ') || '—'}</td>)}
     </tr>)}</tbody>
@@ -580,6 +581,7 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
       statedValues:points.filter(point => point.seriesId === selected.id).map(point => point.value.toString()),
     })
   }
+  const timeUnit = sceneTimeUnit(lesson)
   const inLesson = frame.time.cmp(lesson.scene.duration) <= 0
   const seed: Omit<GivenObservation,'id'> | undefined = selected && isStoredQuantity && inLesson ? {
     quantity: metric === 'stock' ? {kind: 'stock'} : {kind: metric, actorId: selected.id},
@@ -613,9 +615,9 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
         : tr('По часовой стрелке — плюс.', 'Clockwise is positive.')
     }</p>}
     {!showMeasurements && !chartPoints.length && <p className="mv-empty">{tr('В условии нет значений этой величины, привязанных ко времени.', 'The problem gives no time and value pairs for this quantity.')}</p>}
-    {mode === 'graph' ? <Chart valueAt={valueAt} velocity={velocity} reference={reference} distances={metric === 'distance' && !velocityUnits ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={chartPoints} stockBoundaries={stockBoundaries} />
-      : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} />
-      : <ReadingsTable valueAt={valueAt} totalThrough={totalThrough} circumference={reference ? simulation.extent : undefined} playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} stockBoundaries={stockBoundaries} />}
+    {mode === 'graph' ? <Chart valueAt={valueAt} velocity={velocity} reference={reference} distances={metric === 'distance' && !velocityUnits ? stated?.statedDistances ?? noDistances : noDistances} marks={marks} unit={unit} onStep={onStep} playing={playing} lines={facts.lines} showMeasurements={showMeasurements} simulation={simulation} frame={frame} metric={metric} series={series} onSeek={onSeek} onSelect={setSelectedId} points={chartPoints} stockBoundaries={stockBoundaries} timeUnit={timeUnit}/>
+      : !showMeasurements ? <GivenTable points={points} series={series} frame={frame} unit={unit} onSeek={onSeek} onSelect={setSelectedId} timeUnit={timeUnit}/>
+      : <ReadingsTable valueAt={valueAt} totalThrough={totalThrough} circumference={reference ? simulation.extent : undefined} playing={playing} simulation={simulation} frame={frame} metric={metric} series={series} unit={unit} onSeek={onSeek} onSelect={setSelectedId} points={points} stockBoundaries={stockBoundaries} timeUnit={timeUnit}/>}
     {mode === 'graph' && stockBoundaries.length > 0 &&
       <div className="ms-knots">{stockBoundaries.map(({time,kind}) => <button type="button" key={time.toString()}
         onClick={() => onSeek(time)} aria-current={frame.time.cmp(time) === 0 ? 'time' : undefined}>

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { solve } from '../solver/solve'
 import { withAppLocale } from '../i18n/locale'
+import { readPrintPremises } from '../printing/printPremises'
 import { catalog } from './catalog'
 import { generatedStatementNodes, generateStatement, generateStatementQuestion } from './statement'
 import { resolveStatement } from './statementBindings'
-import { withClassroomStatementWording, withPreviousStatementWording, withReleasedStatementWording } from './statementWording'
+import { withClassroomStatementWording, withPreSceneStoryWording, withPreviousStatementWording, withReleasedStatementWording } from './statementWording'
 
 function example(id: string) {
   return structuredClone(catalog.find(lesson => lesson.id === id)!)
@@ -201,5 +202,65 @@ describe('classroom journey narratives', () => {
     const old = withPreviousStatementWording(() => generateStatement(lesson))
     expect(old).toContain('От начала первого этапа катера')
     expect(old).not.toContain('Весь рейс')
+  })
+
+  it.each(catalog.filter(l => /^ege-river-(return-dwell|raft-return)-/u.test(l.id)).map(l => l.id))(
+    'states the shared still-water speed on both legs of %s', id => {
+      for (const locale of ['ru', 'en'] as const) withAppLocale(locale, () => {
+        const lesson = example(id)
+        const condition = generateStatement(lesson)
+        const statement = {version:1 as const, nodes:generatedStatementNodes(lesson)}
+        expect(condition).toContain(locale === 'ru' ? 'собственная скорость судна одинакова' : 'the same still-water speed on both legs')
+        expect(condition).not.toContain(locale === 'ru' ? 'Начало отсчёта — отметка' : 'is the origin')
+        expect(withPreSceneStoryWording(() => generateStatement(lesson))).not.toBe(condition)
+        expect(resolveStatement({lesson,statement}).text).toBe(condition)
+        const printed = readPrintPremises(lesson,condition)
+        expect(printed?.has({kind:'scene',field:'current',absolute:true})).toBe(true)
+        expect(printed?.has({kind:'landmark',markId:lesson.scene.landmarks[1].id,field:'coordinate'})).toBe(true)
+        expect(printed?.has({kind:'eventFact',factId:lesson.eventFacts![0].id})).toBe(true)
+      })
+    },
+  )
+
+  it('retains live timing, position, current and return measurements after copying to the editor', () => {
+    const lesson = example('ege-river-raft-return-01')
+    const statement = {version:1 as const, nodes:generatedStatementNodes(lesson)}
+    const set = (id:string,value:string) => { lesson.parameters.find(p => p.id === id)!.value = value }
+    set('delayMinutes','27')
+    set('raftDistance','13')
+    set('current','3')
+    lesson.scene.landmarks[1].at = '28'
+    const reading = resolveStatement({lesson,statement}).text
+    expect(reading).toContain('Через 27 мин после этого')
+    expect(reading).toContain('28 км')
+    expect(reading).toContain('3 км/ч')
+    expect(reading).toContain('13 км')
+  })
+
+  it('uses the observed return and keeps stronger authored bounds without reading the trial speed', () => {
+    const lesson = example('ege-river-return-dwell-01')
+    lesson.id = 'teacher-river-return'
+    const speed = lesson.parameters.find(p => p.id === 'boatSpeed')!
+    speed.label = 'Собственная скорость катера'
+    speed.domain = {min:'3', minExclusive:true, max:'18'}
+    Object.defineProperty(speed, 'value', {get() { throw Error('Read hidden trial speed') }})
+    const condition = generateStatement(lesson)
+    expect(condition).toContain('собственная скорость судна одинакова')
+    expect(condition).toContain('> 3 км/ч')
+    expect(condition).toContain('≤ 18 км/ч')
+    expect(condition).toContain('15 мин')
+    expect(condition).toContain('315 мин')
+    delete lesson.eventFacts
+    expect(generateStatement(lesson)).not.toContain('собственная скорость судна одинакова')
+  })
+
+  it('keeps other stage and observation premises when they cannot share the round-trip wording', () => {
+    const lesson = example('ege-river-return-dwell-01')
+    lesson.observations = [{id:'survey', minutes:'10', quantity:{kind:'position',actorId:'boat'}, value:'2'}]
+    const condition = generateStatement(lesson)
+    expect(condition).not.toContain('собственная скорость судна одинакова')
+    expect(condition).toContain('10 мин')
+    expect(condition).toContain('2 км')
+    expect(condition).toContain('315 мин')
   })
 })

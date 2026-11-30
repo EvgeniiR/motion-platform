@@ -48,7 +48,7 @@ describe('editable work relations', () => {
   })
   it('uses the workshop arithmetic only for the corresponding schedules and equations', () => {
     const examples = [[equal,'Как делится общая выработка'],[volume,'Время печати одного листа'],
-      [team,'Опережение второй бригады'],[swap,'Сравним время до и после обмена']] as const
+      [team,'Опережение второй бригады'],[swap,'Сравним время двух этапов']] as const
     for (const [source,title] of examples) {
       const lesson = source.build()
       lesson.id = 'teachers-copy'

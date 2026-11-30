@@ -118,6 +118,19 @@ function clearTwoFractions(left: Scalar, right: Scalar, parse: (s: Scalar) => Fr
 }
 
 export interface RootSet { id: string; symbol: string; roots: Rational[]; explanation: string; square?: Rational; clearing?: string }
+
+/** Primitive integer factors for the quadratic with these two exact roots. */
+export function factoredQuadratic({roots,symbol}: RootSet): string | undefined {
+  if (roots.length !== 2) return
+  const factors = roots.map(root => {
+    const coefficient = root.denominator === 1n ? '' : String(root.denominator)
+    if (!root.numerator) return '(' + coefficient + symbol + ')'
+    const sign = root.numerator > 0n ? ' − ' : ' + '
+    return '(' + coefficient + symbol + sign + String(root.abs().numerator) + ')'
+  })
+  return factors.join('') + ' = 0'
+}
+
 export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): RootSet | undefined {
   let variable: string | undefined;
   function fromLinear(expression: Linear): Fraction {

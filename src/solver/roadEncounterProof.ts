@@ -63,6 +63,11 @@ export function roadEncounterProof(problem: Problem, result: Solution): Step[] |
       opposite ? tr('Участники едут навстречу друг другу.','The travellers move towards each other.') : tr('Пока оба движутся, отрыв уменьшается на разность скоростей.','Once both are moving, the faster traveller gains at the difference of their speeds.'),speedCalc,f(closing),rateUnit))
     step(tr('Время после второго старта','Time after the second start'), tr('Делим оставшееся расстояние на скорость сближения: {{0}} = {{1}} {{2}}{{3}}.',
       'Divide the remaining separation by the closing speed: {{0}} = {{1}} {{2}}{{3}}.',divisionText(gap,closing),f(moving.div(period)),timeUnit,period.cmp(1) === 0 ? '' : ' = ' + inMinutes(moving)))
+    if (reading.kind === 'interval' && reading.seriesIndex === late && starts[early].cmp(0) === 0) {
+      steps.at(-1)!.body += tr(' По шкале сцены от первого выезда прошло {{0}} + {{1}} = {{2}}.',
+        ' The scene clock starts at the first departure, so the meeting is marked at {{0}} + {{1}} = {{2}}.',
+        f(delay),f(moving),inMinutes(end))
+    }
     if (reading.kind === 'interval' && reading.seriesIndex === early) step(tr('От первого старта','From the first departure'),f(delay)+' + '+f(moving)+' = '+inMinutes(end.sub(starts[early]))+'.')
     if (reading.kind === 'position') {
       const total = end.sub(starts[early]), displacement = v[early].mul(total.div(period))
