@@ -1,15 +1,19 @@
 import type { CSSProperties, ReactElement } from 'react'
 import { statementDirection } from '../content/statementNodes'
 import { q } from '../domain/rational'
-import { sceneUnits } from '../domain/units'
+import { resolveQuantity, sceneUnits } from '../domain/units'
 import type { AppLocale } from '../i18n/locale'
+import { intervalPlacement, qualitativeOffset, type IntervalPlacement } from './roadIntervalPlacement'
 import type { TeachingDiagramProps } from './teachingDiagramTypes'
 import './roadComparisonTeachingDiagram.css'
 
 type Label = [ru:string, en:string]
 type Ends = [from:string, to:string]
 type Leg = {distance:string; speed:string}
-type Lane = {name:string; detail?:string; split?:{at:number; legs:[Leg, Leg]}; durationParts?:[string,string]}
+type Lane = {
+  name:string; detail?:string; split?:{at:number; legs:[Leg, Leg]}; durationParts?:[string,string]
+  meeting?:{placement:IntervalPlacement; offset:number; label:string}
+}
 
 function local(language:AppLocale, [ru,en]:Label) {
   return language === 'ru' ? ru : en
@@ -29,11 +33,13 @@ function labelText(text:string) {
     i%2 ? <span key={i} className="road-comparison__quantity">{part}</span> : part)
 }
 
-function given(props:TeachingDiagramProps, id:string) {
+function given(props:TeachingDiagramProps, id:string, unit?:string) {
   const parameter = props.lesson.parameters.find(entry => entry.id === id)
   if (!parameter?.given) return
   const text = props.premises.valueOf({kind:'parameter', paramId:id, field:'value'})
-  if (text) return {text, value:q(parameter.value)}
+  if (!text) return
+  const value = unit ? resolveQuantity({param:id},props.lesson.parameters,unit) : q(parameter.value)
+  if (value) return {text, value}
 }
 
 function comparison(props:TeachingDiagramProps, id:string, magnitude:string, direction:'faster'|'slower') {
@@ -50,14 +56,19 @@ function Tracks({title, ends, lanes, type, mode = 'forward'}: {
   return <figure className="problem-schematic teaching-diagram road-comparison" data-schematic="road-comparison" data-comparison={type}>
     <figcaption>{labelText(title)}</figcaption>
     <div className="road-comparison__ends"><span>{ends[0]}</span><span>{ends[1]}</span></div>
-    {lanes.map(({name,detail,split,durationParts}) => <div className="road-comparison__lane" key={name}>
+    {lanes.map(({name,detail,split,durationParts,meeting}) => <div className="road-comparison__lane" key={name}>
       <div className="road-comparison__label"><strong>{name}</strong>{detail && <span>{labelText(detail)}</span>}</div>
-      <div className="road-comparison__track" data-track={mode} data-duration-parts={durationParts ? '' : undefined}
+      {meeting ? <div className="road-comparison__meeting" data-meeting={meeting.placement}
+        style={{'--road-meet':(50 + meeting.offset)+'%'} as CSSProperties}>
+        <span className="road-comparison__meeting-leg" data-direction="right"><i aria-hidden="true"/></span>
+        <span className="road-comparison__meeting-leg" data-direction="left"><i aria-hidden="true"/></span>
+        <span className="road-comparison__meeting-mark">{meeting.label}</span>
+      </div> : <div className="road-comparison__track" data-track={mode} data-duration-parts={durationParts ? '' : undefined}
         aria-hidden={durationParts ? undefined : true}>
         {mode === 'facing' && <i/>}
         {split && <span className="road-comparison__split" style={{left:split.at+'%'}}/>}
         {durationParts && <><span>{labelText(durationParts[0])}</span><span>+</span><span>{labelText(durationParts[1])}</span></>}
-      </div>
+      </div>}
       {split && <div className="road-comparison__legs" style={{'--road-leg':split.at+'%'} as CSSProperties}>
         {split.legs.map((leg,i) => <span className="road-comparison__leg" key={i}>
           <strong>{labelText(leg.distance)}</strong> <span>{labelText(leg.speed)}</span>
@@ -143,10 +154,10 @@ function halfRouteArrival(props:TeachingDiagramProps, id:string) {
 
 function pairedEncounters(props:TeachingDiagramProps, training:boolean) {
   const {language} = props
-  const initial = given(props,training ? 'actualTime' : 'h')
-  const changed = given(props,training ? 'alternateTime' : 'j')
-  const distance = given(props,training ? 'distance' : 'd')
-  const increase = given(props,training ? 'increase' : 'g')
+  const initial = given(props,training ? 'actualTime' : 'h',training ? undefined : 'h')
+  const changed = given(props,training ? 'alternateTime' : 'j',training ? undefined : 'h')
+  const distance = given(props,training ? 'distance' : 'd',training ? undefined : 'km')
+  const increase = given(props,training ? 'increase' : 'g',training ? undefined : 'km/h')
   const factor = training ? given(props,'factor') : undefined
   if (!initial || !changed || !distance || !increase || (training && !factor)) return null
   const timing = (value:string) => local(language,[`встреча через ${value}`, `meet after ${value}`])
@@ -156,13 +167,37 @@ function pairedEncounters(props:TeachingDiagramProps, training:boolean) {
       `Первый прибавляет ${increase.text} к своей скорости в первом заезде, второй удваивает свою.`,
       `The first rider adds ${increase.text} to his own speed from the first ride. The second doubles his own.`,
     ])
+  let firstMeeting: Lane['meeting']
+  let secondMeeting: Lane['meeting']
+  if (!training) {
+    const whole = distance.value
+    const firstTime = initial.value
+    const secondTime = changed.value
+    if (whole.cmp(0) <= 0 || firstTime.cmp(0) <= 0 || secondTime.cmp(0) <= 0 || increase.value.cmp(0) <= 0) return null
+    // Subtract the stated increase from the change in closing speed to infer
+    // the second rider’s original speed. Use exact distances only to order
+    // the two marks relative to halfway and to one another.
+    const initialTotal = whole.div(firstTime)
+    const secondRate = whole.div(secondTime).sub(initialTotal).sub(increase.value)
+    const firstRate = initialTotal.sub(secondRate)
+    if (firstRate.cmp(0) <= 0 || secondRate.cmp(0) <= 0) return null
+    const firstDistance = firstRate.mul(firstTime)
+    const secondDistance = firstRate.add(increase.value).mul(secondTime)
+    const firstPlacement = intervalPlacement(whole,firstDistance)
+    const secondPlacement = intervalPlacement(whole,secondDistance)
+    const adjustment = firstPlacement === secondPlacement ? 5 * firstDistance.cmp(secondDistance) : 0
+    const label = local(language,['Встреча','Meeting'])
+    firstMeeting = {placement:firstPlacement,offset:15 * qualitativeOffset(firstPlacement) + adjustment,label}
+    secondMeeting = {placement:secondPlacement,offset:15 * qualitativeOffset(secondPlacement) - adjustment,label}
+  }
   return <Tracks type="two-encounters" mode="facing"
-    title={local(language,[`Два заезда · между стартами ${distance.text}`, `Two rides · starts ${distance.text} apart`])}
+    title={local(language,[`Два заезда · между стартами ${distance.text}`, `Two rides · starts ${distance.text} apart`]) +
+      (training ? '' : local(language,[' · без масштаба',' · not to scale']))}
     ends={training ? [local(language,['Сад · Оля','Garden · Olya']), local(language,['Причал · Тимур','Dock · Timur'])] :
       [local(language,['Первый велосипедист','First cyclist']),local(language,['Второй велосипедист','Second cyclist'])]}
     lanes={[
-      {name:local(language,training ? ['Тренировка','Training'] : ['Первый заезд','First ride']),detail:timing(initial.text)},
-      {name:local(language,training ? ['Другой план','Other plan'] : ['Второй заезд','Second ride']),detail:timing(changed.text)+' · '+change},
+      {name:local(language,training ? ['Тренировка','Training'] : ['Первый заезд','First ride']),detail:timing(initial.text),meeting:firstMeeting},
+      {name:local(language,training ? ['Другой план','Other plan'] : ['Второй заезд','Second ride']),detail:timing(changed.text)+' · '+change,meeting:secondMeeting},
     ]}/>
 }
 

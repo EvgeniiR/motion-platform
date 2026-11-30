@@ -44,7 +44,13 @@ describe('road comparison print diagrams', () => {
       })
       expect(markup).toContain('data-comparison="'+kind+'"')
       expect(markup.match(/road-comparison__lane"/gu)).toHaveLength(2)
-      if (kind === 'two-encounters') expect(markup.match(/data-track="facing"/gu)).toHaveLength(2)
+      if (id === 'road-training-two-meetings') expect(markup.match(/data-track="facing"/gu)).toHaveLength(2)
+      if (id === 'exercise-alternative-meeting') {
+        expect(markup.match(/class="road-comparison__meeting-mark"/gu)).toHaveLength(2)
+        expect(markup.match(/class="road-comparison__meeting-leg"/gu)).toHaveLength(4)
+        expect(markup).toContain('data-meeting="near-end"')
+        expect(markup).toContain('data-meeting="near-start"')
+      }
       if (kind === 'same-arrival-time') expect(markup.match(/data-track="time"/gu)).toHaveLength(2)
     })
   })
@@ -83,6 +89,17 @@ describe('road comparison print diagrams', () => {
       : 'The first rider adds 2 km/h to his own speed from the first ride. The second doubles his own.')
     expect(text).not.toMatch(/(?:16|18) (?:км\/ч|km\/h)/u)
   }))
+
+  it('keeps distinct meetings on the same side of halfway when both rides put the first rider farther along', () => {
+    const markup = read('exercise-alternative-meeting', lesson => {
+      lesson.parameters.find(({id}) => id === 'h')!.value = '4'
+      lesson.parameters.find(({id}) => id === 'j')!.value = '3'
+      lesson.parameters.find(({id}) => id === 'g')!.value = '2'
+    })
+    expect(markup).toContain('data-meeting="near-end" style="--road-meet:70%"')
+    expect(markup).toContain('data-meeting="near-end" style="--road-meet:60%"')
+    expect(markup).not.toMatch(/(?:8|22|24) (?:км\/ч|km\/h)/u)
+  })
 
   it.each(['ru','en'] as const)('shows the two summands of the appointment interval from the call in %s', language => withAppLocale(language, () => {
     const markup = read('exercise-meeting-appointment')

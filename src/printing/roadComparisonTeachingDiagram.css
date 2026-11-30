@@ -128,3 +128,72 @@
 .road-comparison__quantity {
   white-space: nowrap;
 }
+
+.road-comparison__meeting {
+  display: grid;
+  grid-template-columns: var(--road-meet) minmax(0, 1fr);
+  position: relative;
+  block-size: 1.35em;
+  margin: .2em .2em 0;
+}
+
+.road-comparison__meeting-leg {
+  position: relative;
+  border-block-start: .22mm solid currentColor;
+}
+
+.road-comparison__meeting-leg[data-direction="right"] {
+  margin-inline-end: .22em;
+}
+
+.road-comparison__meeting-leg[data-direction="left"] {
+  margin-inline-start: .22em;
+}
+
+.road-comparison__meeting-leg::after {
+  content: '';
+  position: absolute;
+  inset-block-start: -.24em;
+  inline-size: .35em;
+  block-size: .35em;
+  border: solid currentColor;
+  border-width: .22mm .22mm 0 0;
+}
+
+.road-comparison__meeting-leg[data-direction="right"]::after {
+  inset-inline-end: .07em;
+  transform: rotate(45deg);
+}
+
+.road-comparison__meeting-leg[data-direction="left"]::after {
+  inset-inline-start: .07em;
+  transform: rotate(-135deg);
+}
+
+.road-comparison__meeting-leg > i {
+  position: absolute;
+  inset: -.3em 48% auto auto;
+  width: .32em;
+  height: .6em;
+  border-inline: .17mm solid currentColor;
+  background: white;
+  transform: skewX(-24deg);
+}
+
+.road-comparison__meeting-mark {
+  position: absolute;
+  inset-block-start: .17em;
+  inset-inline-start: var(--road-meet);
+  transform: translateX(-50%);
+}
+
+.road-comparison__meeting-mark::before {
+  content: '';
+  position: absolute;
+  inset-block-start: -.34em;
+  inset-inline-start: calc(50% - .13em);
+  width: .26em;
+  height: .26em;
+  border-radius: 50%;
+  background: currentColor;
+}
