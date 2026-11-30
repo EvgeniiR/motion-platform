@@ -282,14 +282,51 @@ function cycleMotion(props: Props): ReactElement | null {
   </Panel>
 }
 
+function JumpPair({language, rightFirst}: {language: Props['language']; rightFirst: boolean}) {
+  const description = rightFirst ? ['Вправо, затем влево, снова в нуле','Right, then left, back at zero'] as const
+    : ['Влево, затем вправо, снова в нуле','Left, then right, back at zero'] as const
+  return <svg className="road-jump-example" role="img" aria-label={text(language,description)} viewBox="0 0 96 45">
+    <path className="road-jump-reference" d="M14 20H82"/>
+    <g transform={rightFirst ? undefined : 'translate(96 0) scale(-1 1)'}>
+      <path d="M48 20 Q65 -7 82 20 M70 16 L82 20 L79 9 M82 20 Q65 47 48 20 M60 24 L48 20 L51 31"/>
+      <circle cx="48" cy="20" r="2"/>
+      <circle cx="82" cy="20" r="2"/>
+    </g>
+    <text x="48" y="43" textAnchor="middle">0</text>
+    <text x={rightFirst ? 82 : 14} y="43" textAnchor="middle">{rightFirst ? '1' : '−1'}</text>
+  </svg>
+}
+
 function jumps(props: Props): ReactElement | null {
-  const {lesson,language} = props
-  if (lesson.scene.actors.length !== 2 || lesson.scene.actors[0].id !== 'left' || lesson.scene.actors[1].id !== 'right' ||
+  const {lesson,language,premises} = props
+  if (premises.catalogId !== 'exercise-grasshopper' || lesson.scene.actors.length !== 2 ||
+      lesson.scene.actors[0].id !== 'left' || lesson.scene.actors[1].id !== 'right' ||
       lesson.question.kind !== 'parameter' || lesson.question.paramId !== 'x') return null
-  const count = positive(props,'n','1')
-  if (!count) return null
-  return <Panel language={language} title={['Данные задачи','Given measurements']} kind="road-jumps">
-    <DataTable rows={[[text(language,['Число прыжков','Number of jumps']),count]]}/>
+  const count = stated(props,'n','1')
+  if (!count || count.value.denominator !== 1n || count.value.cmp(1) < 0) return null
+  const steps = count.value.numerator
+  const radius = Number(steps > 8n ? 8n : steps)
+  const ticks = Array.from({length:2*radius+1},(_,index) => index-radius)
+  return <Panel language={language} title={['Прыжки по числовой прямой','Jumps on the number line']} kind="road-jumps">
+    {steps > 2n && <div className="road-jump-pairs">
+      <div>{text(language,['Примеры двух прыжков','Two-jump examples'])}</div>
+      <JumpPair language={language} rightFirst={false}/>
+      <JumpPair language={language} rightFirst/>
+    </div>}
+    <p>{text(language,['Всего прыжков','Total jumps'])} · <strong>{count.label}</strong></p>
+    <p>{text(language,['Отметьте возможные конечные точки','Mark the possible endpoints'])}</p>
+    <svg className="road-jump-line" role="img" viewBox="0 0 300 30"
+      aria-label={text(language,['Пустая числовая прямая с началом в нуле','Blank number line with the start at zero'])}>
+      <path d="M3 10H297 M8 6L3 10L8 14 M292 6L297 10L292 14"/>
+      {ticks.map(tick => {
+        const x = 150 + tick*17
+        return <g key={tick}>
+          <path d={`M${x} 7v6`}/>
+          {tick === 0 && <circle cx={x} cy="10" r="2"/>}
+          {Math.abs(tick) <= 1 && <text x={x} y="27" textAnchor="middle">{tick < 0 ? '−1' : tick}</text>}
+        </g>
+      })}
+    </svg>
   </Panel>
 }
 

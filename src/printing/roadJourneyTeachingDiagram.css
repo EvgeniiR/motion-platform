@@ -213,3 +213,41 @@
   font-size: 1.15em;
   line-height: 1;
 }
+
+.road-jump-pairs {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  align-items: center;
+  gap: .3em;
+}
+
+.road-jump-example,
+.road-jump-line {
+  display: block;
+  width: 100%;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.2;
+}
+
+.road-jump-example {
+  height: 2.7em;
+}
+
+.road-jump-line {
+  height: 2.2em;
+}
+
+.road-jump-reference {
+  stroke: #777;
+  stroke-width: .5;
+}
+
+.road-jump-example circle,
+.road-jump-line circle,
+.road-jump-example text,
+.road-jump-line text {
+  fill: currentColor;
+  stroke: none;
+  font-size: 12px;
+}

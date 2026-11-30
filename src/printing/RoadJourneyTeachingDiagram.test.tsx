@@ -92,6 +92,19 @@ describe('printed road journey diagrams', () => {
     }
   })
 
+  it.each([['1',3],['8',17],['1000',17]] as const)('keeps the grasshopper workspace blank for %s checked jumps', async (n,ticks) => {
+    setAppLocale('en')
+    const variant = (await runVariants(source('exercise-grasshopper'),{kind:'teacher',values:{'parameter:n':n}})).added[0]
+    expect(variant).toBeDefined()
+    const html = figure(variant.lesson,'en',variant.statement,variant.verifiedStatement,variant.verifiedCatalogId)
+    expect(html).toContain(`Total jumps · <strong>${n}</strong>`)
+    expect(html.match(/class="road-jump-example"/gu) ?? []).toHaveLength(n === '1' ? 0 : 2)
+    const workspace = html.match(/<svg class="road-jump-line".*?<\/svg>/u)?.[0]
+    expect(workspace).toContain('Blank number line with the start at zero')
+    expect(workspace?.match(/<circle /gu)).toHaveLength(1)
+    expect(workspace?.match(/ 7v6"/gu)).toHaveLength(ticks)
+  })
+
   it('keeps the scheduled and actual lanes on one arrival and localizes a checked detached variant', async () => {
     setAppLocale('en')
     const doc = source('ege-road-recover-delay-01')
