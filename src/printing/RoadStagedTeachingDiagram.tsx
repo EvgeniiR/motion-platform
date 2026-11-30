@@ -10,7 +10,7 @@ import './roadStagedTeachingDiagram.css'
 
 type Anchor = {label:string; detail?:string; open?:boolean}
 type Span = {from:number; to:number; label:string}
-type Lane = {from:number; to:number; label:string; drawnPortion?:number; pauseAt?:number; tone?:'dashed'}
+type Lane = {from:number; to:number; label:string; drawnPortion?:number; pauseAt?:number; tone?:'dashed'; broken?:boolean}
 
 const walkerLabels = {
   'practice-encounter-ridge': [['Лагерь','Camp'],['Перевал','Mountain pass']],
@@ -70,11 +70,16 @@ function routeLayout(anchors:Anchor[], middle?:IntervalPlacement) {
   return {columns,column,shift,x:(i:number) => (column(i) - .5) * 360 / columns + shift(i)}
 }
 
-function Arrow({from,to,y,tone,pauseAt}: {from:number; to:number; y:number; tone?:Lane['tone']; pauseAt?:number}) {
+function Arrow({from,to,y,tone,pauseAt,broken}: {
+  from:number; to:number; y:number; tone?:Lane['tone']; pauseAt?:number; broken?:boolean
+}) {
   const sign = Math.sign(to - from)
+  const breakAt = broken ? (from + to) / 2 : undefined
+  const gap = breakAt ?? pauseAt
   return <g className="road-stage__arrow">
-    <path data-tone={tone} d={pauseAt === undefined ? `M${from} ${y}H${to}`
-      : `M${from} ${y}H${pauseAt - 5 * sign}M${pauseAt + 5 * sign} ${y}H${to}`}/>
+    <path data-tone={tone} d={gap === undefined ? `M${from} ${y}H${to}`
+      : `M${from} ${y}H${gap - 5 * sign}M${gap + 5 * sign} ${y}H${to}`}/>
+    {breakAt !== undefined && <path data-route-break="" d={`M${breakAt - 4} ${y + 3}l3 -6m2 6l3 -6`}/>}
     {pauseAt !== undefined && <path d={`M${pauseAt - 2} ${y - 3}v6m4 -6v6`}/>}
     <path d={`M${to - 6 * sign} ${y - 3.1}L${to} ${y}l${-6 * sign} 3.1`}/>
   </g>
@@ -112,7 +117,8 @@ function Route({type,anchors,spans,lanes,note,middle,raisedMiddleLabel = false}:
         const to = from + (aimed - from) * (lane.drawnPortion ?? 1)
         const y = 12 + 23 * i
         return <g key={i}>
-          <Arrow from={from + 1.5 * sign} to={to - 1.5 * sign} y={y + 14} tone={lane.tone} pauseAt={lane.pauseAt === undefined ? undefined : x(lane.pauseAt)}/>
+          <Arrow from={from + 1.5 * sign} to={to - 1.5 * sign} y={y + 14} tone={lane.tone}
+            pauseAt={lane.pauseAt === undefined ? undefined : x(lane.pauseAt)} broken={lane.broken}/>
           <text x={(from + to) / 2} y={y + 9}>{lane.label}</text>
         </g>
       })}
@@ -155,9 +161,26 @@ function walkers(props:TeachingDiagramProps,id:WalkerId) {
   if (!length || !firstSpeed || !secondSpeed || waits && !pause ||
       statementDirection(props.lesson,walk.rate,rateUnit) !== 1 || statementDirection(props.lesson,out.rate,rateUnit) !== 1) return null
   const [[originRu,originEn],[turnRu,turnEn]] = walkerLabels[id]
+  const start = {label:tr(originRu,originEn),detail:tr('Совместный старт','Start together')}
+  const turnaround = {label:tr(turnRu,turnEn),detail:pause
+    ? tr('Остановка {{0}}','Stop for {{0}}',pause) : tr('Разворот второго','Second walker turns')}
+  if (!curated) {
+    const firstRate = resolveQuantity(walk.rate,props.lesson.parameters,rateUnit)
+    const secondRate = resolveQuantity(out.rate,props.lesson.parameters,rateUnit)
+    if (firstRate.cmp(secondRate) >= 0) return null
+    // Equal elapsed times and a combined path of twice the outward distance give
+    // the meeting offset as the first walker's share of that combined path.
+    const middle = intervalPlacement(firstRate.add(secondRate),firstRate.mul(2))
+    return <Route type="road-out-and-back" middle={middle} raisedMiddleLabel={middle !== 'halfway'}
+      anchors={[start,{label:tr('Место встречи','Meeting point'),open:true},turnaround]}
+      spans={[{from:0,to:2,label:length}]} lanes={[
+        {from:0,to:1,broken:true,label:tr('Первый · {{0}}','First · {{0}}',firstSpeed)},
+        {from:0,to:2,label:tr('Второй туда · {{0}}','Second out · {{0}}',secondSpeed),tone:'dashed'},
+        {from:2,to:1,broken:true,label:tr('Второй обратно · {{0}}','Second back · {{0}}',secondSpeed),tone:'dashed'},
+      ]}/>
+  }
   return <Route type="road-out-and-back" anchors={[
-    {label:tr(originRu,originEn),detail:tr('Совместный старт','Start together')},
-    {label:tr(turnRu,turnEn),detail:pause ? tr('Остановка {{0}}','Stop for {{0}}',pause) : tr('Разворот второго','Second walker turns')},
+    start,turnaround,
   ]} spans={[{from:0,to:1,label:length}]} lanes={[
     {from:0,to:1,drawnPortion:.3,label:tr('Первый · {{0}}','First · {{0}}',firstSpeed)},
     {from:0,to:1,label:tr('Второй туда · {{0}}','Second out · {{0}}',secondSpeed),tone:'dashed'},

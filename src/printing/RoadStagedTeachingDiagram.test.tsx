@@ -42,6 +42,20 @@ describe('staged road teaching diagrams', () => {
     expect(html).toContain('Место встречи нужно найти.')
   })
 
+  it.each(['exercise-walk-to-woods-1','exercise-walk-to-woods-2','exercise-walk-to-woods-3'])(
+    'joins both unknown legs at one meeting mark in %s', id => {
+      const doc = displayDocument(document(id))
+      const premises = readPrintPremises(doc.lesson,resolveStatement(doc).text,doc.statement)!
+      const html = renderToStaticMarkup(<RoadStagedTeachingDiagram lesson={doc.lesson} premises={premises} language="ru"/>)
+      expect(html).toContain('data-road-middle="near-end"')
+      expect(html).toContain('Место встречи')
+      expect(html).toContain('M216 9V72')
+      expect(html).toContain('H214.5')
+      expect(html).toContain('H217.5')
+      expect(html).toContain('M61.5 49H298.5')
+      expect(html.match(/data-route-break=""/gu)).toHaveLength(2)
+    })
+
   it('raises the checkpoint label and aligns its guide when the rest stop is close', () => {
     const original = document('road-second-checkpoint')
     const render = (doc: typeof original) => {
