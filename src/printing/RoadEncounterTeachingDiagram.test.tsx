@@ -119,18 +119,23 @@ describe('printed road approaches and shared starts', () => {
   })
 
   it.each([
-    ['60','65','near-end',-1],
-    ['50','90','near-start',-1],
-    ['70','60','near-end',1],
-    ['60','60','near-end',0],
-  ] as const)('preserves both distance comparisons at speeds %s and %s', (a,b,side,order) => {
-    const html = print('exercise-meeting-position-1','en',{'parameter:a':a,'parameter:b':b})
+    ['60','65','435','near-end',[-1,-1,-1]],
+    ['50','90','435','near-start',[-1,-1,-1]],
+    ['70','60','435','near-end',[1,-1,-1]],
+    ['60','60','435','near-end',[0,-1,-1]],
+    ['60','65','125','near-end',[-1,1,1]],
+    ['60','65','185','near-end',[-1,0,-1]],
+  ] as const)('preserves the drawn distance order at speeds %s and %s on a %s km road', (a,b,d,side,orders) => {
+    const html = print('exercise-meeting-position-1','en',{'parameter:a':a,'parameter:b':b,'parameter:d':d})
     expect(html).toContain('data-road-middle="' + side + '"')
     const [first,second] = [...html.matchAll(/class="paper-road-shaft" style="([^"]+)"/gu)].map(match => match[1])
     const width = (style: string) => Number(style.match(/--road-width:([\d.]+)%/u)?.[1])
     const solo = Number(first.match(/--solo-section:([\d.]+)%/u)?.[1])
-    const firstShared = width(first) * (1 - solo / 100)
-    expect(Math.sign(Math.round((firstShared - width(second))*1e7))).toBe(order)
+    const firstSolo = width(first) * solo / 100
+    const firstShared = width(first) - firstSolo
+    const secondShared = width(second)
+    const cmp = (left:number,right:number) => Math.sign(Math.round((left - right)*1e7))
+    expect([cmp(firstShared,secondShared),cmp(firstSolo,firstShared),cmp(firstSolo,secondShared)]).toEqual(orders)
   })
 
   it('puts both opposing car speeds directly below their matching arrows', () => {

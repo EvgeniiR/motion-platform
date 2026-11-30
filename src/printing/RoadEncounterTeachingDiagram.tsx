@@ -12,10 +12,12 @@ type RoadDirection = -1 | 1
 type Point = { name: string; note?: string }
 type Lane = {
   id: string; label: string; from: number; to: number; note?: string
-  secondDeparture?: boolean; jointRateOrder?: -1 | 0 | 1
+  secondDeparture?: boolean
 }
 type Span = { from: number; to: number; value: string }
 type SnapshotRider = { actor: Actor; point: string; action: string; rate: string; coordinate?: string }
+type DelayedGeometry = { meeting: number; soloShare: number }
+const normalSoloShare = .38
 
 function localized(language: AppLocale, ru: string, en: string) {
   return language === 'ru' ? ru : en
@@ -64,26 +66,42 @@ function spanStyle(from: number, to: number, positions: number[]) {
   return {'--road-from':start + '%','--road-width':end - start + '%'} as CSSProperties
 }
 
-function soloShare(firstLength: number, secondLength: number, jointRateOrder: Lane['jointRateOrder']) {
-  const usual = .38
-  const firstJoint = firstLength * (1 - usual)
-  if (jointRateOrder === undefined ||
-      (jointRateOrder < 0 && firstJoint < secondLength) ||
-      (jointRateOrder > 0 && firstJoint > secondLength)) return usual
-
-  // A shared amount of time starts at the diamond. Move that boundary so
-  // its two remaining path lengths agree with the ordering of the speeds.
-  const equalLengths = 1 - secondLength / firstLength
-  if (jointRateOrder === 0) return equalLengths
-  return jointRateOrder < 0 ? equalLengths + (1 - equalLengths) * .12 : equalLengths * .85
+function distanceOrders(solo: Rational, meeting: Rational) {
+  const firstJoint = meeting.sub(solo)
+  const secondJoint = q(1).sub(meeting)
+  return [firstJoint.cmp(secondJoint), solo.cmp(firstJoint), solo.cmp(secondJoint)]
 }
 
-function Strip({points, lanes, spans = [], language, middle, breakBeforeMiddle = false, anchorLaneLabels = false}: {
+function delayedGeometry(total: Rational, firstSpeed: Rational, secondSpeed: Rational, wait: Rational, period: number, middle: IntervalPlacement) {
+  const solo = firstSpeed.mul(wait).div(period).div(total)
+  if (solo.cmp(1) >= 0) return
+  const meeting = solo.add(q(1).sub(solo).mul(firstSpeed).div(firstSpeed.add(secondSpeed)))
+  const usualMeeting = q(.5).add(q(.15).mul(qualitativeOffset(middle)))
+  const usualOrders = distanceOrders(usualMeeting.mul(normalSoloShare),usualMeeting)
+  const actualOrders = distanceOrders(solo,meeting)
+  if (usualOrders.every((order,i) => order === actualOrders[i])) return
+
+  // Between these thresholds all three drawn distances keep the actual order
+  // and the meeting stays on the warranted side of the whole route's halfway.
+  let before = solo
+  let after = q(1)
+  const thresholds = [q(.5),solo.add(1).div(2),solo.mul(2),q(1).sub(solo)]
+  for (const limit of thresholds) {
+    const side = meeting.cmp(limit)
+    if (side === 0) return {meeting:limit.toNumber(),soloShare:solo.div(limit).toNumber()}
+    if (side > 0 && limit.cmp(before) > 0) before = limit
+    if (side < 0 && limit.cmp(after) < 0) after = limit
+  }
+  const mark = before.add(after).div(2)
+  return {meeting:mark.toNumber(),soloShare:solo.div(mark).toNumber()}
+}
+
+function Strip({points, lanes, spans = [], language, middle, breakBeforeMiddle = false, anchorLaneLabels = false, delayed}: {
   points: Point[]; lanes: Lane[]; spans?: Span[]; language: AppLocale
-  middle?: IntervalPlacement; breakBeforeMiddle?: boolean; anchorLaneLabels?: boolean
+  middle?: IntervalPlacement; breakBeforeMiddle?: boolean; anchorLaneLabels?: boolean; delayed?: DelayedGeometry
 }) {
   const count = points.length
-  const offset = 10 * qualitativeOffset(middle)
+  const offset = delayed ? (delayed.meeting - .5) * 100 * (count - 1) / count : 10 * qualitativeOffset(middle)
   const positions = points.map((_,index) => location(index,count) + (index === 1 ? offset : 0))
   const style = (from: number,to: number) => spanStyle(from,to,positions)
   return <div className="paper-road-strip" data-road-middle={middle} style={{'--road-points':count} as CSSProperties}>
@@ -103,10 +121,10 @@ function Strip({points, lanes, spans = [], language, middle, breakBeforeMiddle =
       </div>)}
     </div>
     <div className="paper-road-lanes">
-      {lanes.map(({id,label,note,from,to,secondDeparture,jointRateOrder}) => <div className="paper-road-lane" key={id}>
+      {lanes.map(({id,label,note,from,to,secondDeparture}) => <div className="paper-road-lane" key={id}>
         <div className="paper-road-shaft" style={secondDeparture ? {
           ...style(from,to),
-          '--solo-section':100 * soloShare(positions[to]-positions[from],positions.at(-1)!-positions[to],jointRateOrder)+'%',
+          '--solo-section':100 * (delayed?.soloShare ?? normalSoloShare)+'%',
         } as CSSProperties : style(from,to)} data-direction={from < to ? 'right' : 'left'}
           data-solo-phase={secondDeparture ? '' : undefined}
           role="img" aria-label={localized(language,'Направление','Direction') + ' ' + points[from].name + ' → ' + points[to].name}>
@@ -358,15 +376,17 @@ function headOn(props: TeachingDiagramProps, facts: OpposingFacts) {
   ]
   const namedMiddle = atSecondStart ? localized(language,'Первая машина','First car') : localized(language,'Встреча','Meeting')
   const secondDeparture = !atSecondStart && Boolean(delay) && wait?.cmp(0) === 1 && exactStartsAtZero(first.stages[0])
-  const jointRateOrder = secondDeparture && firstRate && secondRate ? firstRate.cmp(secondRate) : undefined
+  const delayed = secondDeparture && firstRate && secondRate && wait && middle &&
+    firstRate.cmp(0) > 0 && secondRate.cmp(0) > 0
+    ? delayedGeometry(total,firstRate,secondRate,wait,period,middle) : undefined
   return <Figure kind={atSecondStart ? 'opposite-late-start' : 'opposite-approach'} language={language}
     caption={atSecondStart ? localized(language,'В момент выезда второй машины','At the second car’s departure') : localized(language,'Встречное движение','Travelling towards each other')}>
-    <Strip language={language} middle={middle} breakBeforeMiddle={!middle}
+    <Strip language={language} middle={middle} breakBeforeMiddle={!middle} delayed={delayed}
       anchorLaneLabels={premises.catalogId === 'exercise-opposing-cars'} points={[
       {name:left}, {name:namedMiddle,note:atSecondStart ? localized(language,'Через ' + delay + ' после выезда из ' + left,delay + ' after leaving ' + left) : timeNote || undefined},
       {name:right},
     ]} spans={spans} lanes={[
-      {id:first.id,label:subject(first,firstSpeed),from:atSecondStart ? 1 : 0,to:atSecondStart || fullJourney ? 2 : 1,secondDeparture,jointRateOrder},
+      {id:first.id,label:subject(first,firstSpeed),from:atSecondStart ? 1 : 0,to:atSecondStart || fullJourney ? 2 : 1,secondDeparture},
       {id:second.id,label:subject(second,secondSpeed),note:atSecondStart ? localized(language,'Выезжает из ' + right,'Sets off from ' + right) : late,from:2,to:fullJourney ? 0 : 1},
     ]}/>
     {lead && <p className="paper-road-note">{localized(language,'Курьер прибывает на ' + lead + ' раньше','The driver arrives ' + lead + ' earlier')}</p>}
