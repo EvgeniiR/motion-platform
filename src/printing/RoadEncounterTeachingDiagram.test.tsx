@@ -118,6 +118,15 @@ describe('printed road approaches and shared starts', () => {
     expect(print('exercise-opposing-cars','en')).not.toContain('data-solo-phase')
   })
 
+  it('puts both opposing car speeds directly below their matching arrows', () => {
+    const html = print('exercise-opposing-cars','en')
+    const arrows = [...html.matchAll(/class="paper-road-shaft" style="([^"]+)"/gu)].map(match => match[1])
+    const labels = [...html.matchAll(/data-arrow-label="" style="([^"]+)"/gu)].map(match => match[1])
+    expect(arrows).toHaveLength(2)
+    expect(arrows[0]).not.toBe(arrows[1])
+    expect(labels).toEqual(arrows)
+  })
+
   it('draws both full trips in the station-to-mill story and leaves the route length unstated', () => {
     const html = print('road-courier-rider-duration','en')
     expect(html).toContain('data-road-middle="near-end"')

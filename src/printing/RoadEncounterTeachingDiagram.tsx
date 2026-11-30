@@ -61,9 +61,9 @@ function spanStyle(from: number, to: number, positions: number[]) {
   return {'--road-from':start + '%','--road-width':end - start + '%'} as CSSProperties
 }
 
-function Strip({points, lanes, spans = [], language, middle, breakBeforeMiddle = false}: {
+function Strip({points, lanes, spans = [], language, middle, breakBeforeMiddle = false, anchorLaneLabels = false}: {
   points: Point[]; lanes: Lane[]; spans?: Span[]; language: AppLocale
-  middle?: IntervalPlacement; breakBeforeMiddle?: boolean
+  middle?: IntervalPlacement; breakBeforeMiddle?: boolean; anchorLaneLabels?: boolean
 }) {
   const count = points.length
   const offset = 10 * qualitativeOffset(middle)
@@ -94,7 +94,8 @@ function Strip({points, lanes, spans = [], language, middle, breakBeforeMiddle =
             <span className="paper-road-departure-mark"/>
           </span>}
         </div>
-        <div className="paper-road-lane-label">{label}{note && <span> · {note}</span>}</div>
+        <div className="paper-road-lane-label" data-arrow-label={anchorLaneLabels ? '' : undefined}
+          style={anchorLaneLabels ? style(from,to) : undefined}>{label}{note && <span> · {note}</span>}</div>
         {secondDeparture && <div className="paper-road-departure-label">
           <span className="paper-road-departure-mark" aria-hidden="true"/>
           {localized(language,'Первый в момент старта второго','First traveller at the second departure')}
@@ -339,7 +340,8 @@ function headOn(props: TeachingDiagramProps, facts: OpposingFacts) {
   const secondDeparture = !atSecondStart && Boolean(delay) && wait?.cmp(0) === 1 && exactStartsAtZero(first.stages[0])
   return <Figure kind={atSecondStart ? 'opposite-late-start' : 'opposite-approach'} language={language}
     caption={atSecondStart ? localized(language,'В момент выезда второй машины','At the second car’s departure') : localized(language,'Встречное движение','Travelling towards each other')}>
-    <Strip language={language} middle={middle} breakBeforeMiddle={!middle} points={[
+    <Strip language={language} middle={middle} breakBeforeMiddle={!middle}
+      anchorLaneLabels={premises.catalogId === 'exercise-opposing-cars'} points={[
       {name:left}, {name:namedMiddle,note:atSecondStart ? localized(language,'Через ' + delay + ' после выезда из ' + left,delay + ' after leaving ' + left) : timeNote || undefined},
       {name:right},
     ]} spans={spans} lanes={[

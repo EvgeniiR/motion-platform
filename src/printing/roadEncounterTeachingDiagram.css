@@ -94,6 +94,11 @@
   overflow-wrap: anywhere;
 }
 
+.paper-road-lane-label[data-arrow-label] {
+  margin-inline-start: var(--road-from);
+  width: var(--road-width);
+}
+
 .paper-road-shaft,
 .paper-road-snapshot-arrow {
   border-block-start: 1px solid currentColor;
