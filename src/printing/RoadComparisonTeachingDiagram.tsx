@@ -170,13 +170,17 @@ function sameArrivalTime(props:TeachingDiagramProps, appointment:boolean) {
   const {language} = props
   const firstDistance = given(props,'d'), secondDistance = given(props,'e'), speed = given(props,'v'), stop = given(props,'p')
   if (!firstDistance || !secondDistance || !speed || !stop) return null
+  const firstDetails = local(language,[
+    `Расстояние ${firstDistance.text}, скорость ${speed.text}`,
+    `Distance ${firstDistance.text}, speed ${speed.text}`,
+  ])
   return <Tracks type="same-arrival-time" mode="time"
     title={local(language,['Время до прибытия · без масштаба','Time to arrival · not to scale'])}
     ends={appointment
       ? [local(language,['Звонок','Call']),local(language,['Намеченное прибытие','Planned arrival'])]
       : [local(language,['Одновременный выезд','Simultaneous departure']),local(language,['Одновременное прибытие','Simultaneous arrival'])]}
     lanes={[
-      {name:local(language,appointment ? ['Алексей','Alex'] : ['Автомобиль','Car']),detail:firstDistance.text+' · '+speed.text},
+      {name:local(language,appointment ? ['Алексей','Alex'] : ['Автомобиль','Car']),detail:firstDetails},
       {name:local(language,appointment ? ['Иван','Ivan'] : ['Мотоциклист','Motorcyclist']),detail:secondDistance.text,
         durationParts:[local(language,['Время движения','Moving time']),local(language,[`Остановка ${stop.text}`,`${stop.text} stop`])]},
     ]}/>
