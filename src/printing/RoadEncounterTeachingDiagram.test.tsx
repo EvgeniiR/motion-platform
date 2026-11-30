@@ -118,6 +118,21 @@ describe('printed road approaches and shared starts', () => {
     expect(print('exercise-opposing-cars','en')).not.toContain('data-solo-phase')
   })
 
+  it.each([
+    ['60','65','near-end',-1],
+    ['50','90','near-start',-1],
+    ['70','60','near-end',1],
+    ['60','60','near-end',0],
+  ] as const)('preserves both distance comparisons at speeds %s and %s', (a,b,side,order) => {
+    const html = print('exercise-meeting-position-1','en',{'parameter:a':a,'parameter:b':b})
+    expect(html).toContain('data-road-middle="' + side + '"')
+    const [first,second] = [...html.matchAll(/class="paper-road-shaft" style="([^"]+)"/gu)].map(match => match[1])
+    const width = (style: string) => Number(style.match(/--road-width:([\d.]+)%/u)?.[1])
+    const solo = Number(first.match(/--solo-section:([\d.]+)%/u)?.[1])
+    const firstShared = width(first) * (1 - solo / 100)
+    expect(Math.sign(Math.round((firstShared - width(second))*1e7))).toBe(order)
+  })
+
   it('puts both opposing car speeds directly below their matching arrows', () => {
     const html = print('exercise-opposing-cars','en')
     const arrows = [...html.matchAll(/class="paper-road-shaft" style="([^"]+)"/gu)].map(match => match[1])

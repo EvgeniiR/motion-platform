@@ -10,7 +10,10 @@ import './roadEncounterTeachingDiagram.css'
 
 type RoadDirection = -1 | 1
 type Point = { name: string; note?: string }
-type Lane = { id: string; label: string; from: number; to: number; note?: string; secondDeparture?: boolean }
+type Lane = {
+  id: string; label: string; from: number; to: number; note?: string
+  secondDeparture?: boolean; jointRateOrder?: -1 | 0 | 1
+}
 type Span = { from: number; to: number; value: string }
 type SnapshotRider = { actor: Actor; point: string; action: string; rate: string; coordinate?: string }
 
@@ -61,6 +64,20 @@ function spanStyle(from: number, to: number, positions: number[]) {
   return {'--road-from':start + '%','--road-width':end - start + '%'} as CSSProperties
 }
 
+function soloShare(firstLength: number, secondLength: number, jointRateOrder: Lane['jointRateOrder']) {
+  const usual = .38
+  const firstJoint = firstLength * (1 - usual)
+  if (jointRateOrder === undefined ||
+      (jointRateOrder < 0 && firstJoint < secondLength) ||
+      (jointRateOrder > 0 && firstJoint > secondLength)) return usual
+
+  // A shared amount of time starts at the diamond. Move that boundary so
+  // its two remaining path lengths agree with the ordering of the speeds.
+  const equalLengths = 1 - secondLength / firstLength
+  if (jointRateOrder === 0) return equalLengths
+  return jointRateOrder < 0 ? equalLengths + (1 - equalLengths) * .12 : equalLengths * .85
+}
+
 function Strip({points, lanes, spans = [], language, middle, breakBeforeMiddle = false, anchorLaneLabels = false}: {
   points: Point[]; lanes: Lane[]; spans?: Span[]; language: AppLocale
   middle?: IntervalPlacement; breakBeforeMiddle?: boolean; anchorLaneLabels?: boolean
@@ -86,8 +103,11 @@ function Strip({points, lanes, spans = [], language, middle, breakBeforeMiddle =
       </div>)}
     </div>
     <div className="paper-road-lanes">
-      {lanes.map(({id,label,note,from,to,secondDeparture}) => <div className="paper-road-lane" key={id}>
-        <div className="paper-road-shaft" style={style(from,to)} data-direction={from < to ? 'right' : 'left'}
+      {lanes.map(({id,label,note,from,to,secondDeparture,jointRateOrder}) => <div className="paper-road-lane" key={id}>
+        <div className="paper-road-shaft" style={secondDeparture ? {
+          ...style(from,to),
+          '--solo-section':100 * soloShare(positions[to]-positions[from],positions.at(-1)!-positions[to],jointRateOrder)+'%',
+        } as CSSProperties : style(from,to)} data-direction={from < to ? 'right' : 'left'}
           data-solo-phase={secondDeparture ? '' : undefined}
           role="img" aria-label={localized(language,'Направление','Direction') + ' ' + points[from].name + ' → ' + points[to].name}>
           {secondDeparture && <span className="paper-road-solo-route" aria-hidden="true">
@@ -338,6 +358,7 @@ function headOn(props: TeachingDiagramProps, facts: OpposingFacts) {
   ]
   const namedMiddle = atSecondStart ? localized(language,'Первая машина','First car') : localized(language,'Встреча','Meeting')
   const secondDeparture = !atSecondStart && Boolean(delay) && wait?.cmp(0) === 1 && exactStartsAtZero(first.stages[0])
+  const jointRateOrder = secondDeparture && firstRate && secondRate ? firstRate.cmp(secondRate) : undefined
   return <Figure kind={atSecondStart ? 'opposite-late-start' : 'opposite-approach'} language={language}
     caption={atSecondStart ? localized(language,'В момент выезда второй машины','At the second car’s departure') : localized(language,'Встречное движение','Travelling towards each other')}>
     <Strip language={language} middle={middle} breakBeforeMiddle={!middle}
@@ -345,7 +366,7 @@ function headOn(props: TeachingDiagramProps, facts: OpposingFacts) {
       {name:left}, {name:namedMiddle,note:atSecondStart ? localized(language,'Через ' + delay + ' после выезда из ' + left,delay + ' after leaving ' + left) : timeNote || undefined},
       {name:right},
     ]} spans={spans} lanes={[
-      {id:first.id,label:subject(first,firstSpeed),from:atSecondStart ? 1 : 0,to:atSecondStart || fullJourney ? 2 : 1,secondDeparture},
+      {id:first.id,label:subject(first,firstSpeed),from:atSecondStart ? 1 : 0,to:atSecondStart || fullJourney ? 2 : 1,secondDeparture,jointRateOrder},
       {id:second.id,label:subject(second,secondSpeed),note:atSecondStart ? localized(language,'Выезжает из ' + right,'Sets off from ' + right) : late,from:2,to:fullJourney ? 0 : 1},
     ]}/>
     {lead && <p className="paper-road-note">{localized(language,'Курьер прибывает на ' + lead + ' раньше','The driver arrives ' + lead + ' earlier')}</p>}

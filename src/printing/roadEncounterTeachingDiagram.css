@@ -114,7 +114,6 @@
 }
 
 .paper-road-shaft[data-solo-phase] {
-  --solo-section: 38%;
   border-block-start-color: transparent;
 }
 
