@@ -54,6 +54,7 @@ describe('staged road teaching diagrams', () => {
       expect(html).toContain('H217.5')
       expect(html).toContain('M61.5 49H298.5')
       expect(html.match(/data-route-break=""/gu)).toHaveLength(2)
+      expect(html.match(/h\.2m2\.8 0h\.2m2\.8 0h\.2/gu)).toHaveLength(2)
     })
 
   it('raises the checkpoint label and aligns its guide when the rest stop is close', () => {

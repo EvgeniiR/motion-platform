@@ -76,10 +76,11 @@ function Arrow({from,to,y,tone,pauseAt,broken}: {
   const sign = Math.sign(to - from)
   const breakAt = broken ? (from + to) / 2 : undefined
   const gap = breakAt ?? pauseAt
+  const halfGap = broken ? 7 : 5
   return <g className="road-stage__arrow">
     <path data-tone={tone} d={gap === undefined ? `M${from} ${y}H${to}`
-      : `M${from} ${y}H${gap - 5 * sign}M${gap + 5 * sign} ${y}H${to}`}/>
-    {breakAt !== undefined && <path data-route-break="" d={`M${breakAt - 4} ${y + 3}l3 -6m2 6l3 -6`}/>}
+      : `M${from} ${y}H${gap - halfGap * sign}M${gap + halfGap * sign} ${y}H${to}`}/>
+    {breakAt !== undefined && <path data-route-break="" d={`M${breakAt - 3} ${y}h.2m2.8 0h.2m2.8 0h.2`}/>}
     {pauseAt !== undefined && <path d={`M${pauseAt - 2} ${y - 3}v6m4 -6v6`}/>}
     <path d={`M${to - 6 * sign} ${y - 3.1}L${to} ${y}l${-6 * sign} 3.1`}/>
   </g>
