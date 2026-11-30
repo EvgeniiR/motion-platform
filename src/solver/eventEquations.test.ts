@@ -43,19 +43,20 @@ describe('exact inverse trips from named events', () => {
     expect(illustrationIssues(lesson, compileScene(lesson))).toEqual([{kind:'eventFact',id:'duration'}])
     const result = solve(lesson)
     expect(result).toMatchObject({status:'solved',answer:'3 км/ч'})
-    const proof = result.steps.map(s => s.body).join(' ')
-    const algebra = result.equationSteps?.map(s => s.body).join(' ')
+    const proof = result.steps.flatMap(step => [step.body, step.model?.followup]).join(' ')
     expect(proof.match(/36\/\(15 \+ c\) \+ 36\/\(15 − c\) = 5/g)).toHaveLength(1)
-    expect(proof).toContain('1080/(225 − c²) = 5. Отсюда c² = 9.')
+    expect(proof).toContain('1080/(225 − c²) = 5.')
+    expect(proof).toContain('225 − c² = 216, откуда c² = 9.')
     expect(proof).toContain('340 − 40 = 300 мин, или 5 ч')
     expect(proof).toContain('0 ≤ c < 15')
     expect(proof).toContain('Из корней 3 и −3 этому условию подходит только 3 км/ч')
-    expect(algebra).toContain('1080 = 1125 − 5c²')
-    expect(algebra).toContain('c² = 9')
-    expect(algebra).not.toContain('Дискриминант')
+    expect(result.equationSteps).toBeUndefined()
     expect(result.steps.map(step => step.title)).not.toContain('Проверяем допустимый корень')
-    expect(result.steps).toContainEqual(expect.objectContaining({body:expect.stringContaining('36 ÷ 18 = 2 ч'),moment:expect.objectContaining({minutes:'120',markId:'far'})}))
-    expect(result.steps).toContainEqual(expect.objectContaining({moment:expect.objectContaining({minutes:'340',markId:'near'})}))
+    expect(result.steps.at(-1)?.model?.rows).toMatchObject([
+      {values:['36 ÷ 18 = 2 ч = 120 мин'],moment:{minutes:'120',markId:'far'}},
+      {values:['40 мин'],moment:{minutes:'160'}},
+      {values:['36 ÷ 12 = 3 ч = 180 мин'],moment:{minutes:'340',markId:'near'}},
+    ])
     const view = resolveScene(lesson)
     expect(view).toMatchObject({kind:'absolute',inferred:{c:'3'}})
     if (view.kind !== 'absolute') throw new Error(view.kind)

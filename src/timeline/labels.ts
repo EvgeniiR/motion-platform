@@ -1,9 +1,11 @@
 import { parameterIds, type Lesson } from '../domain/model'
 import { trainObservationSeconds } from '../domain/train'
-import { displayUnit } from '../domain/units'
+import { displayUnit, unitConversion } from '../domain/units'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { appLocale } from '../i18n/locale'
 import { q, type Rational, type RationalInput } from '../domain/rational'
 import { decimalMagnitude } from './chart'
+import { rulerTicks, type Interval } from './transport'
 
 const formats = {
   ru: new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2}),
@@ -26,11 +28,17 @@ export function exact(value: Rational): string {
   return value.toString()
 }
 
-export type SceneTimeUnit = 'min' | 's'
+export type SceneTimeUnit = 'min' | 's' | 'd'
+
+const unitsPerMinute = {min:q(1), s:unitConversion('min', 's')!, d:unitConversion('min', 'd')!}
 
 /** Use the timing scale shown to the class while replay uses exact minutes. */
 export function sceneTimeUnit(lesson: Lesson): SceneTimeUnit {
-  if (lesson.scene.environment !== 'rail') return 'min'
+  const {question, scene} = lesson
+  const requestedUnit = question.kind === 'parameter' && displayUnit(lesson.parameters.find(parameter => parameter.id === question.paramId)?.unit ?? '', 'en')
+  if (scene.environment === 'work' && requestedUnit === 'd') return 'd'
+  if (scene.environment === 'road' && requestedUnit === 's' && velocitySceneUnits(scene)) return 's'
+  if (scene.environment !== 'rail') return 'min'
   if (lesson.question.kind === 'trainPassage') return 's'
   if (lesson.observations?.some(({quantity, minutes}) => quantity.kind === 'leftEnd' && trainObservationSeconds(q(minutes)))) return 's'
   const seconds = new Set(lesson.parameters.filter(parameter => parameter.given && displayUnit(parameter.unit, 'en') === 's')
@@ -40,7 +48,14 @@ export function sceneTimeUnit(lesson: Lesson): SceneTimeUnit {
 }
 
 export function timeInUnit(minutes: Rational, unit: SceneTimeUnit): Rational {
-  return unit === 's' ? minutes.mul(60) : minutes
+  return unit === 'min' ? minutes : minutes.mul(unitsPerMinute[unit])
+}
+
+/** Keep scene coordinates in minutes while choosing round ticks in the displayed unit. */
+export function sceneTimeTicks(window: Interval, divisions: number, unit: SceneTimeUnit): Rational[] {
+  if (unit === 'min') return rulerTicks(window, divisions)
+  return rulerTicks({start:timeInUnit(window.start, unit), end:timeInUnit(window.end, unit)}, divisions)
+    .map(time => time.div(unitsPerMinute[unit]))
 }
 
 export function sceneTimeReading(minutes: RationalInput, unit: SceneTimeUnit): string {

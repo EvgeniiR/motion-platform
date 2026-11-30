@@ -115,7 +115,7 @@ function trainLengthStep(problem: Problem, proof: Premises, reading: Observation
           const positive = perMinute.cmp(0) > 0
           const start = initial.cmp(0) === 0 && positive ? '' : format(initial) + (positive ? ' + ' : ' − ')
           const calculation = start + format(speed) + ' × ' + format(duration) + ' = ' + format(right.constant) + ' ' + unit
-          const intervalTime = format(elapsed) + ' ' + unitName('min') + (useSeconds ? ' = ' + format(seconds) + ' ' + unitName('s') : '')
+          const intervalTime = format(duration) + ' ' + unitName(useSeconds ? 's' : 'min')
           explanation.push(tr('Скорость поезда {{0}}. Время движения {{1}}. ', 'The train speed is {{0}}. The travel time is {{1}}. ',rate,intervalTime) +
             (positive ? tr('К концу этого промежутка голова поезда была на отметке {{0}}.', 'By then the front of the train was at {{0}}.',calculation)
               : tr('Поезд шёл влево. К концу этого промежутка задний конец поезда был на отметке {{0}}.', 'The train travelled to the left. By then its rear was at {{0}}.',calculation)))
@@ -135,7 +135,7 @@ function trainLengthStep(problem: Problem, proof: Premises, reading: Observation
       + ' = ' + format(right.constant.sub(left)) + ' ' + unit
     const direction = motion.rate.terms.size ? 0 : motion.rate.constant.cmp(0)
     const leftReading = direction > 0
-      ? tr('В тот же момент последний вагон был на отметке {{0}} {{1}}.', 'At that same moment the rear was at {{0}} {{1}}.',format(left),unit)
+      ? tr('В тот же момент хвост поезда был на отметке {{0}} {{1}}.', 'At that same moment the rear of the train was at {{0}} {{1}}.',format(left),unit)
       : direction < 0
         ? tr('В тот же момент передняя часть поезда была на отметке {{0}} {{1}}.', 'At that same moment the front was at {{0}} {{1}}.',format(left),unit)
         : tr('В тот же момент левый конец поезда был на отметке {{0}} {{1}}.', 'At that same moment the left end of the train was at {{0}} {{1}}.',format(left),unit)

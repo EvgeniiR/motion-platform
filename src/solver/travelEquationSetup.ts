@@ -3,8 +3,8 @@ import { compactRingFinishSources, lapGainByFinish } from '../domain/ringFinishR
 import { normalizeScalar, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, reader, sentence, type Problem, type Step, unitName } from './facts'
-import { actorProseName } from '../content/actorProseName'
-import { expressionText, symbolFor } from './notation'
+import { modelTable, travelModel, type ModelTable } from './modelTable'
+import { expressionText, signedValue, symbolFor } from './notation'
 
 type Operation = Extract<Scalar, {op: string}>
 const operation = (s: Scalar, op: Operation['op']): s is Operation =>
@@ -31,6 +31,13 @@ function sameUnit(from: string, to: string) {
 }
 
 export type TravelSetup = Step & {positiveRates?: Scalar[]; equation?: string}
+
+function tripRow(p: Problem, target: string, label: string, length: Scalar, speed: Scalar) {
+  const path = normalizeScalar(length, p.parameters, p.scene.unit)
+  const rate = normalizeScalar(speed, p.parameters, p.scene.unit+'/h')
+  const show = (value: Scalar) => expressionText(value, p, target)
+  return {label, values:[show(rate), show(path), show(expr('div', path, rate))]}
+}
 
 function equalSections(p: Problem, relation: Relation, target: string, left: Scalar, right: Scalar): TravelSetup | undefined {
   const {scene} = p
@@ -68,11 +75,19 @@ function equalSections(p: Problem, relation: Relation, target: string, left: Sca
   const x = symbolFor(param)
   const count = String(legs.length), speedUnit = unitName(param.unit), lengthUnit = unitName(scene.unit)
   const distance = x==='d' ? 'ℓ' : 'd'
-  const time = speeds.map(v => distance+'/'+(v.includes('/') ? '('+v+')' : v)).join(' + ')
+  const timeByLeg = speeds.map(v => distance+'/'+(v.includes('/') ? '('+v+')' : v))
+  const time = timeByLeg.join(' + ')
+  const rows = speeds.map((speed, i) => ({
+    label:tr('Участок {{0}}', 'Leg {{0}}', i+1), values:[speed, distance, timeByLeg[i]],
+  }))
+  const model = travelModel([...rows, {label:tr('Итого', 'Total'), values:['—', count+distance, time], total:true}],
+    speedUnit, lengthUnit, unitName('h'), tr('Участок', 'Leg'))
+  if (model) model.followup = tr('При средней скорости {{0}} весь путь занял бы {{1}}{{2}}/{{0}} ч. Приравниваем это время сумме в таблице и сокращаем на {{2}}.',
+    'At the average speed {{0}}, the whole trip would take {{1}}{{2}}/{{0}} h. Equate this time to the sum in the table and cancel {{2}}.',x,count,distance)
   return {title:tr('Общий путь и общее время','Total distance and total time'),methodKey:'equal-distance-average',body:tr(
-    'Обозначим длину каждого участка через {{6}} ({{0}}). Скорости по порядку равны {{1}} {{2}}. Время на каждом участке равно длине, делённой на его скорость, поэтому общее время в часах равно {{3}}. Весь путь равен {{4}}{{6}}. При средней скорости {{5}} тот же путь занял бы {{4}}{{6}}/{{5}} ч. Приравняем эти времена и сократим обе части на {{6}}.',
-    'Let {{6}} be the length of each leg ({{0}}). The speeds in order are {{1}} {{2}}. Divide each distance by its speed and add the times to get {{3}} hours. The total distance is {{4}}{{6}}. At the average speed {{5}}, the same distance would take {{4}}{{6}}/{{5}} h. Equate those times and cancel {{6}}.',
-    lengthUnit,speeds.join(', '),speedUnit,time,count,x,distance),positiveRates:[ref(target)]}
+    'Обозначим длину каждого участка через {{0}} ({{1}}). Чтобы найти длительность участка, делим его длину на скорость.',
+    'Let {{0}} be the length of each leg ({{1}}). Divide the length of a leg by its speed to find its duration.',
+    distance,lengthUnit),model,positiveRates:[ref(target)]}
 }
 
 function timeGap(p: Problem, relation: Relation, target: string, left: Scalar, right: Scalar): TravelSetup | undefined {
@@ -112,17 +127,15 @@ function timeGap(p: Problem, relation: Relation, target: string, left: Scalar, r
     if (a.stages.length!==1 || b.stages.length!==1 || actual.constant.cmp(gap.constant)!==0) return
   } else if (!fullLeg(slowActor,slow) || !fullLeg(fastActor,fast)) return
   const length = format(midpoint ? distance.constant.div(2) : distance.constant)
-  const term = (s: Scalar) => expressionText(normalizeScalar(s,p.parameters,speedUnit),p,target)
   const lengths = midpoint
     ? tr('До середины маршрута каждый поезд проехал половину расстояния. {{0}} ÷ 2 = {{1}} {{2}}.',
       'Each train covers half the route to the midpoint. {{0}} ÷ 2 = {{1}} {{2}}.',format(distance.constant),length,unitName(scene.unit))
     : tr('Каждый участник проходит {{0}} {{1}}.', 'Each traveller covers {{0}} {{1}}.',length,unitName(scene.unit))
-  const moving = tr('Скорости более медленного и более быстрого участника равны {{0}} и {{1}} {{2}}. Чтобы получить время в часах, делим путь каждого на его скорость.',
-    'The slower and faster travellers have speeds {{0}} and {{1}} {{2}}, respectively. Divide each distance by its speed to get the moving time in hours.',
-    term(slowSpeed),term(fastSpeed),unitName(speedUnit))
+  const moving = tr('Чтобы получить длительность поездки, делим путь на скорость.',
+    'Divide the distance by the speed to find the journey time.')
   const difference = actual.constant.cmp(0)>0
-    ? tr('Оба заканчивают движение в один момент. Более быстрый выехал на {{0}} ч позже и ровно на столько меньше был в пути.',
-      'They finish moving at the same time. The faster traveller leaves {{0}} h later and therefore spends exactly that much less time travelling.',format(gap.constant))
+    ? tr('Оба заканчивают движение в один момент. Более быстрый участник выехал на {{0}} ч позже, поэтому вычитаем его длительность из длительности медленной поездки и получаем {{0}} ч.',
+      'They finish moving at the same time. The faster traveller leaves {{0}} h later, so subtract the faster journey’s duration from the slower journey’s to get {{0}} h.',format(gap.constant))
     : tr('Из времени медленной поездки вычитаем время быстрой. По условию разность равна {{0}} ч.',
       'Subtract the faster trip’s time from the slower trip’s time. The stated difference is {{0}} h.',format(gap.constant))
   const conversions = [right, operation(fastSpeed,'add') ? fastSpeed.right : operation(slowSpeed,'sub') ? slowSpeed.right : undefined]
@@ -133,8 +146,14 @@ function timeGap(p: Problem, relation: Relation, target: string, left: Scalar, r
       if (!given?.value || sameUnit(given.unit,unit)) return []
       return sentence(format(given.value)+' '+unitName(given.unit)+' = '+format(read(v,unit).constant)+' '+unitName(unit))
     })
+  const legDistance = distance.constant.div(midpoint ? 2 : 1).toString()
+  const model = travelModel([
+    tripRow(p, target, slowActor.name, legDistance, slowSpeed),
+    tripRow(p, target, fastActor.name, legDistance, fastSpeed),
+  ], unitName(speedUnit), unitName(scene.unit), unitName('h'), tr('Участник', 'Traveller'))
+  if (model) model.followup = difference
   return {title:tr('Сравниваем время в пути','Compare travel times'),methodKey:midpoint?'midpoint-travel-time':'travel-time-gap',
-    body:[...conversions,lengths,moving,difference].join(' '),
+    body:[...conversions,lengths,moving].join(' '), model,
     positiveRates:[slowSpeed,fastSpeed].map(r=>normalizeScalar(r,p.parameters,speedUnit))}
 }
 
@@ -156,10 +175,17 @@ function opposingTrips(p: Problem, relation: Relation, target: string, left: Sca
   const pRead = reader({...p,substitutions:undefined})
   const len = pRead(scene.extent,scene.unit), pause = pRead(right.right,'h')
   if (len.terms.size || len.constant.cmp(0)<=0 || pause.terms.size || pause.constant.cmp(0)<=0) return
+  const model = travelModel([
+    tripRow(p, target, tr('Туда', 'Outward leg'), left.left, left.right),
+    tripRow(p, target, tr('Обратно в движении', 'Return leg in motion'), right.left.left, right.left.right),
+    {label:tr('Остановка на обратном пути', 'Stop on the way back'), values:['0', '0', format(pause.constant)]},
+  ], unitName(scene.unit+'/h'), unitName(scene.unit), unitName('h'), tr('Часть рейса', 'Part of the trip'))
+  if (model) model.followup = tr('Складываем время движения обратно и время стоянки. По условию эта сумма равна времени рейса туда.',
+    'Add the moving time on the return leg and the stopping time. The problem states that this sum equals the outward journey time.')
   return {title:tr('Время рейсов со стоянкой','Journey times with the stop'),methodKey:'return-stop-time',body:tr(
-    'И туда, и обратно нужно пройти {{0}} {{1}}. Движение в каждом направлении занимает время, равное расстоянию, делённому на соответствующую скорость. К времени движения на обратном пути прибавляем {{2}} ч стоянки. Получившееся время равно длительности рейса туда.',
-    'Each direction covers {{0}} {{1}}. For each leg, divide the distance by its speed to get the moving time. Add the {{2}} h stop to the return leg’s moving time. The resulting time equals the outward journey time.',
-    format(len.constant),unitName(scene.unit),format(pause.constant)),
+    'И туда, и обратно нужно пройти {{0}} {{1}}. В каждом направлении делим путь на скорость, чтобы найти время движения.',
+    'Each direction covers {{0}} {{1}}. For each leg, divide the distance by its speed to get the moving time.',
+    format(len.constant),unitName(scene.unit)), model,
     positiveRates:[left.right,right.left.right].map(s => normalizeScalar(s,p.parameters,scene.unit+'/h'))}
 }
 
@@ -180,10 +206,16 @@ function meetingPosition(p: Problem, relation: Relation, target: string, left: S
   const speeds = [left.right,right.right.right].map(v=>read(v,scene.unit+'/h'))
   if ([span,delay,...speeds].some(v=>v.terms.size || v.constant.cmp(0)<=0)) return
   const variable = symbolFor(p.parameters.find(x=>x.id===target)!)
-  return {title:tr('Время от первого выезда до встречи','Time from the first departure to the meeting'),methodKey:'meeting-distance-time',body:tr(
-    'До встречи первая машина проедет {{0}} {{1}}, вторая — {{2}} − {{0}} {{1}}. Делим эти расстояния на {{3}} и {{4}} {{5}} соответственно. Вторая машина ждёт {{6}} ч перед выездом, поэтому к её времени движения прибавляем задержку. Оба выражения дают время до одной и той же встречи от первого выезда.',
-    'By the meeting, the first car covers {{0}} {{1}} and the second covers {{2}} − {{0}} {{1}}. Divide those distances by {{3}} and {{4}} {{5}}, respectively. The second car waits {{6}} h before setting off, so add this delay to its driving time. Both expressions give the time from the first departure to the same meeting.',
-    variable,unitName(scene.unit),format(span.constant),...speeds.map(s=>format(s.constant)),unitName(scene.unit+'/h'),format(delay.constant))}
+  const model = travelModel([
+    tripRow(p, target, first.name, left.left, left.right),
+    tripRow(p, target, second.name, right.right.left, secondSpeed),
+  ], unitName(scene.unit+'/h'), unitName(scene.unit), unitName('h'), tr('Участник', 'Traveller'))
+  if (model) model.followup = tr('Считаем время до встречи от первого выезда. К длительности движения второго участника прибавляем {{0}} ч задержки и приравниваем результат к длительности движения первого.',
+    'Measure time to the meeting from the first departure. Add the {{0}} h delay to the second traveller’s moving time and equate the result to the first traveller’s moving time.',format(delay.constant))
+  return {title:tr('Время от первого выезда до встречи','Time from the first departure to the meeting'),methodKey:'meeting-distance-time',model,body:tr(
+    'Участники движутся навстречу, поэтому их пути до встречи в сумме дают все {{0}} {{1}}. Если первый проехал {{2}} {{1}}, второй проехал оставшуюся часть.',
+    'The two travellers move towards one another, so their distances to the meeting add to {{0}} {{1}}. If the first travels {{2}} {{1}}, the second travels the rest.',
+    format(span.constant),unitName(scene.unit),variable)}
 }
 
 function stageDistances(p: Problem, relation: Relation, target: string, left: Scalar, right: Scalar): TravelSetup | undefined {
@@ -199,11 +231,22 @@ function stageDistances(p: Problem, relation: Relation, target: string, left: Sc
   const read = reader({...p,substitutions:undefined})
   const total = read(right.left.left.left,'h'), down = read(right.right.left,'h'), gain = read(first.rate.right,scene.unit+'/h')
   if ([total,down,gain].some(v=>v.terms.size || v.constant.cmp(0)<=0) || total.constant.cmp(down.constant)<=0) return
-  const x = symbolFor(p.parameters.find(q=>q.id===target)!)
-  return {title:tr('Складываем пути на двух участках','Add the distances on the two legs'),methodKey:'two-stage-distances',body:tr(
-    'На первый участок ушло {{0}} − {{1}} = {{2}} ч. На втором участке скорость равна {{3}} {{4}}, а на первом она на {{5}} {{4}} меньше. На каждом участке умножаем скорость на время движения и складываем два пути. Сумма равна полной длине маршрута.',
-    'The first leg takes {{0}} − {{1}} = {{2}} h. The speed on the second leg is {{3}} {{4}}, and the first leg is {{5}} {{4}} slower. Multiply the speed on each leg by the time spent on it, then add the two distances. Their sum is the total route length.',
-    format(total.constant),format(down.constant),format(total.constant.sub(down.constant)),x,unitName(scene.unit+'/h'),format(gain.constant))}
+  const show = (value: Scalar) => expressionText(value, p, target)
+  const firstDuration = total.constant.sub(down.constant).toString()
+  const secondDuration = down.constant.toString()
+  const rateUnit = scene.unit+'/h'
+  const firstRate = normalizeScalar(first.rate, p.parameters, rateUnit)
+  const secondRate = normalizeScalar(second.rate, p.parameters, rateUnit)
+  const model = travelModel([
+    {label:tr('Первый участок', 'First leg'), values:[show(firstRate), show(expr('mul', firstDuration, firstRate)), format(total.constant.sub(down.constant))]},
+    {label:tr('Второй участок', 'Second leg'), values:[show(secondRate), show(expr('mul', secondDuration, secondRate)), format(down.constant)]},
+  ], unitName(rateUnit), unitName(scene.unit), unitName('h'), tr('Участок', 'Leg'))
+  if (model) model.followup = tr('Складываем пути из таблицы и приравниваем сумму к полной длине маршрута.',
+    'Add the distances in the table and set the sum equal to the full route length.')
+  return {title:tr('Складываем пути на двух участках','Add the distances on the two legs'),methodKey:'two-stage-distances',model,body:tr(
+    'На первый участок ушло {{0}} − {{1}} = {{2}} ч. На втором участке скорость равна {{3}} {{4}}, а на первом она на {{5}} {{4}} меньше. На каждом участке умножаем скорость на время движения.',
+    'The first leg takes {{0}} − {{1}} = {{2}} h. The speed on the second leg is {{3}} {{4}}, and the first leg is {{5}} {{4}} slower. Multiply each speed by the time spent at that speed.',
+    format(total.constant),format(down.constant),format(total.constant.sub(down.constant)),show(secondRate),unitName(rateUnit),format(gain.constant))}
 }
 
 function turnBack(p: Problem, relation: Relation, target: string, left: Scalar, right: Scalar): TravelSetup | undefined {
@@ -237,12 +280,18 @@ function turnBack(p: Problem, relation: Relation, target: string, left: Scalar, 
   const untilOvertake = format(duration.constant)+' + '+x+'/'+divisor
   const untilReturn = format(duration.constant)+' + 2·'+x+'/'+divisor
   const total = format(span.constant)
-  return {title:tr('Постоянная скорость автомобиля','The car’s constant speed'),methodKey:'overtake-and-return',
+  const model = travelModel([
+    {label:tr('Автомобиль к моменту обгона', 'Car by the overtake'), values:[x+'/('+untilOvertake+')', x, untilOvertake]},
+    {label:tr('Автомобиль к возвращению мотоциклиста', 'Car by the motorcyclist’s return'), values:[total+'/('+untilReturn+')', total, untilReturn]},
+  ], unitName(scene.unit+'/h'), unitName(scene.unit), unitName('h'), tr('Момент', 'Event'))
+  if (model) model.followup = tr('Автомобиль ехал с постоянной скоростью, поэтому приравниваем скорости из двух строк. {{0}}/({{1}}) = {{2}}/({{3}}). Умножаем на оба знаменателя.',
+    'The car drove at a constant speed, so equate the speeds in the two rows. {{0}}/({{1}}) = {{2}}/({{3}}). Multiply by both denominators.',x,untilOvertake,total,untilReturn)
+  return {title:tr('Постоянная скорость автомобиля','The car’s constant speed'),methodKey:'overtake-and-return',model,
     equation:total+'·('+untilOvertake+') = '+x+'·('+untilReturn+')',
     body:conversion+tr(
-      'Мотоциклист едет со скоростью {{0}} {{1}}. От выезда автомобиля до обгона проходит {{2}} ч. К возвращению мотоциклист проезжает удвоенное расстояние до места обгона, поэтому от выезда автомобиля проходит {{3}} ч. К обгону автомобиль проезжает {{4}} {{5}}, а к возвращению мотоциклиста — все {{6}} {{5}}. Делим каждый путь на его время и приравниваем скорости. {{4}}/({{2}}) = {{6}}/({{3}}). Умножаем равенство скоростей на оба времени.',
-      'The motorcyclist rides at {{0}} {{1}}. The overtake occurs {{2}} h after the car sets off. By the return, the motorcyclist has covered twice the distance to the passing point, so {{3}} h have elapsed since the car set off. The car has covered {{4}} {{5}} at the overtake and all {{6}} {{5}} by the return. Divide each distance by its time and equate the speeds. {{4}}/({{2}}) = {{6}}/({{3}}). Multiply the equation by both times.',
-      speedText,unitName(scene.unit+'/h'),untilOvertake,untilReturn,x,unitName(scene.unit),total)}
+      'Мотоциклист едет со скоростью {{0}} {{1}}. К возвращению он проезжает удвоенное расстояние до места обгона. Оба времени в таблице считаем от выезда автомобиля, поэтому к времени движения мотоциклиста прибавляем {{2}} ч задержки.',
+      'The motorcyclist rides at {{0}} {{1}}. By the return, the motorcyclist has covered twice the distance to the passing point. Both times in the table start at the car’s departure, so add the {{2}} h delay to the motorcyclist’s riding time.',
+      speedText,unitName(scene.unit+'/h'),format(duration.constant))}
 }
 
 function raceGap(p: Problem, relation: Relation, target: string, left: Scalar, right: Scalar): TravelSetup | undefined {
@@ -277,7 +326,9 @@ function staggeredPasses(p: Problem, relation: Relation, target: string, left: S
   if (gap.terms.size || gap.constant.cmp(0)<=0) return
   const racers = scene.actors.filter(actor=>actor.initial==='0' && actor.stages.length===1 && firstDeparture(actor)!==false)
   if (racers.length!==3) return
-  const names = [] as string[], times = [] as string[]
+  const names: string[] = []
+  const rows: ModelTable['rows'] = []
+  const rateUnit = scene.unit+'/h'
   let late: typeof racers[number] | undefined
   for (const pass of passes) {
     if (!operation(pass.left,'mul') || !operation(pass.right,'sub') || !same(pass.left.left,pass.right.right)) return
@@ -290,18 +341,29 @@ function staggeredPasses(p: Problem, relation: Relation, target: string, left: S
     if (earlyStart===false || lastStart===false) return
     const elapsed = read(lastStart,'h').minus(read(earlyStart,'h')), lead = read(pass.left.right,'h')
     if (lead.terms.size || lead.constant.cmp(0)<=0 || elapsed.minus(lead).constant.cmp(0)!==0 || elapsed.terms.size) return
-    const speed = read(pace,scene.unit+'/h')
+    const speed = read(pace,rateUnit)
     if (speed.terms.size || speed.constant.cmp(0)<=0) return
-    names.push(actorProseName(early))
-    times.push(format(speed.constant)+' × '+format(lead.constant)+' = '+format(speed.constant.mul(lead.constant)))
+    const name = early.name
+    const headStart = speed.constant.mul(lead.constant)
+    const headStartCalculation = format(speed.constant)+' × '+format(lead.constant)+' = '+format(headStart)
+    const relativeSpeed = signedValue(reader(p)(pass.right, rateUnit), p, target)
+    names.push(name)
+    rows.push({label:name, values:[headStartCalculation, relativeSpeed, format(headStart)+'/('+relativeSpeed+')']})
     late = last
   }
-  const advance = expressionText(normalizeScalar(late!.stages[0].rate,p.parameters,scene.unit+'/h'),p,target)
+  const advance = expressionText(normalizeScalar(late!.stages[0].rate,p.parameters,rateUnit),p,target)
+  const model = modelTable(tr('Время от третьего старта до обгона', 'Time from the third departure to each overtake'), [
+    tr('Фора, {{0}}', 'Head start, {{0}}', unitName(scene.unit)),
+    tr('Скорость сближения, {{0}}', 'Closing speed, {{0}}', unitName(rateUnit)),
+    tr('Время до обгона, {{0}}', 'Time until overtaken, {{0}}', unitName('h')),
+  ], rows, tr('Кого догоняет', 'Traveller being caught'))
+  if (model) model.followup = tr('Из времени до обгона участника «{{0}}» вычитаем время до обгона участника «{{1}}». По условию получаем {{2}} ч.',
+    'Subtract the time to catch “{{1}}” from the time to catch “{{0}}”. The problem gives a difference of {{2}} h.',names[0],names[1],format(gap.constant))
   return {title:tr('Фора к третьему выезду и два обгона','Head starts and the two overtakes'),methodKey:'three-starts-two-passes',body:tr(
-    'Когда стартует третий участник, фора первого ({{0}}) равна {{1}} {{2}}, а фора второго ({{3}}) — {{4}} {{2}}. Третий движется со скоростью {{5}} {{6}}. До каждого обгона делим соответствующую фору на разность скоростей. Оба времени считаем от третьего старта. Первого участника обогнали на {{7}} ч позже второго.',
-    'At the third departure, the first cyclist ({{0}}) has a head start of {{1}} {{2}}, and the second ({{3}}) has a head start of {{4}} {{2}}. The third cyclist rides at {{5}} {{6}}. Divide each head start by the corresponding speed difference to get the two overtaking times measured from the third departure. The pass of the first cyclist occurs {{7}} h after the pass of the second.',
-    names[0],times[0],unitName(scene.unit),names[1],times[1],advance,unitName(scene.unit+'/h'),format(gap.constant)),
-    positiveRates:passes.map(pass=>normalizeScalar(pass.right,p.parameters,scene.unit+'/h'))}
+    'Третий участник движется со скоростью {{0}} {{1}}. Находим фору каждого соперника к моменту его старта и делим её на скорость сближения. Оба времени обгона отсчитываем от третьего старта.',
+    'The third traveller moves at {{0}} {{1}}. Find each opponent’s head start at that departure and divide it by the closing speed. Measure both overtaking times from the third departure.',
+    advance,unitName(rateUnit)), model,
+    positiveRates:passes.map(pass=>normalizeScalar(pass.right,p.parameters,rateUnit))}
 }
 
 /** Match both premises of the constant-deceleration model to the vehicle. */

@@ -22,6 +22,7 @@ export function GapComparison({joint,gap,timeUnit,shorter,longer,solo,amount,met
   }).join(' ')
   const pretty = (n:Rational) => exact(n).includes('/') ? '('+exact(n)+')' : exact(n)
   const J = pretty(joint), D = exact(gap), S = exact(solo), L = exact(solo.add(gap))
+  const shorterFraction = J + '/t', longerFraction = J + '/(t + ' + D + ')'
   const upperIndex = samples.findIndex(t => share(t).cmp(1) <= 0)
   const high = samples[upperIndex], low = samples[Math.max(0,upperIndex-1)]
   const integerTrials:Rational[] = []
@@ -33,12 +34,12 @@ export function GapComparison({joint,gap,timeUnit,shorter,longer,solo,amount,met
     <p>{tr('Примем оставшийся объём ({{0}}) за одно целое.', 'Count the remaining amount ({{0}}) as one whole.',amount)}{' '}
       {water ? tr('Пусть {{0}} подаёт весь этот объём за t {{1}}. Тогда {{2}} подаёт такой же объём за (t + {{3}}) {{1}}.', 'Suppose {{0}} can supply this volume in t {{1}}. Then {{2}} needs (t + {{3}}) {{1}}.',shorter,timeUnit,longer,D)
         : tr('Пусть {{0}} выполнит работу самостоятельно за t {{1}}. Тогда {{2}} выполнит её за (t + {{3}}) {{1}}.', 'Suppose {{0}} finishes the work alone in t {{1}}. Then {{2}} takes (t + {{3}}) {{1}}.',shorter,timeUnit,longer,D)}</p>
-    <p>{tr('За известные {{0}} {{1}} доли составят {{0}}/t и {{0}}/(t + {{2}}). Ищем t, при котором их сумма равна 1.',
-      'During the measured {{0}} {{1}}, the two fractions are {{0}}/t and {{0}}/(t + {{2}}). Find t for which their sum is 1.',J,timeUnit,D)}</p>
-    <p>{tr('Проверим значения t от {{0}} до {{1}} {{2}}. При t = {{0}} первая доля уже равна 1. При t = {{1}} она равна половине, а вторая — не больше половины. Чем больше t, тем меньше обе доли.',
-      'Try values of t from {{0}} to {{1}} {{2}}. At t = {{0}} the first fraction alone is 1. At t = {{1}} it is half and the second fraction is at most half. Both fractions decrease as t increases.',J,exact(joint.mul(2)),timeUnit)}</p>
+    <p>{tr('За известные {{0}} {{1}} доли составят {{2}} и {{3}}. Ищем t, при котором их сумма равна 1.',
+      'During the measured {{0}} {{1}}, the two fractions are {{2}} and {{3}}. Find t for which their sum is 1.',J,timeUnit,shorterFraction,longerFraction)}</p>
+    <p>{tr('Проверим значения t от {{0}} до {{1}} {{2}}. При t = {{0}} доля {{3}} уже равна 1. При t = {{1}} доля {{3}} равна половине, а доля {{4}} — не больше половины. Чем больше t, тем меньше обе доли.',
+      'Try values of t from {{0}} to {{1}} {{2}}. At t = {{0}}, {{3}} alone is 1. At t = {{1}}, {{3}} is half and {{4}} is at most half. Both fractions decrease as t increases.',J,exact(joint.mul(2)),timeUnit,shorterFraction,longerFraction)}</p>
     <div className="ms-table-scroll"><table aria-label={tr('Доли работы за известное время', 'Fractions completed in the measured time')}>
-      <thead><tr><th>t, {timeUnit}</th><th>{J}/t</th><th>{J}/(t + {D})</th><th>{tr('Сумма долей','Sum of fractions')}</th></tr></thead>
+      <thead><tr><th>t, {timeUnit}</th><th>{shorterFraction}</th><th>{longerFraction}</th><th>{tr('Сумма долей','Sum of fractions')}</th></tr></thead>
       <tbody>{samples.map(t => <tr key={t.toString()}><th scope="row">{exact(t)}</th><td>{exact(joint.div(t))}</td><td>{exact(joint.div(t.add(gap)))}</td><td>{exact(share(t))}</td></tr>)}</tbody>
     </table></div>
     {method === 'graph' && <div className="ms-graph-method">

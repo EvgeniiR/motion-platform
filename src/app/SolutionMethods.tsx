@@ -94,9 +94,9 @@ function TrainTable({evidence, duration, onSeek, onReplayProof}: {evidence: Trai
 function RouteFigure({method,evidence,steps,duration,onReplayProof,onSeek}: {steps:Solution['steps']; method:'table'|'graph'; evidence:RouteEvidence} & Pick<Props,'duration'|'onReplayProof'|'onSeek'>) {
   const {rows,unit,name,target} = evidence
   const givenPositions = rows.filter(row => row.givenPosition)
-  const observedLaw = givenPositions.length ? evidence.positionLaw : undefined
+  const positionLaw = method === 'graph' || givenPositions.length ? evidence.positionLaw : undefined
   // Two observations fix one straight line. Other constructions may also depend on a separate proof of the velocity.
-  const fromObservations = observedLaw?.stages.length === 1 && givenPositions.length >= 2
+  const fromObservations = positionLaw?.stages.length === 1 && givenPositions.length >= 2
   const construction = evidence.construction?.length ? evidence.construction : fromObservations ? undefined : steps.map(step => step.body)
   const last = rows[rows.length-1]
   const reading = tr('{{0}} мин · {{1}} {{2}}', '{{0}} min · {{1}} {{2}}', n(last.minutes), n(last.value), unit)
@@ -129,8 +129,8 @@ function RouteFigure({method,evidence,steps,duration,onReplayProof,onSeek}: {ste
         })}</div>
       </div>}
     <div className="cp-evidence-reading">{construction && <ol>{construction.map((line,i) => <li key={i}>{line}</li>)}</ol>}
-      {observedLaw && <PositionConstruction evidence={evidence} law={observedLaw} method={method}/>}
-      {method === 'graph' && evidence.quantity === 'position' && !observedLaw && <p>{tr('Отметьте начальную координату и координату в конце каждого участка. При постоянной скорости соедините соседние точки отрезком. Во время стоянки он горизонтален, на обратном пути наклон меняет знак.', 'Plot the starting position and the position at the end of each leg. Join adjacent points by a straight segment while the velocity is constant. A stop gives a horizontal segment and reversing changes the sign of the slope.')}</p>}
+      {positionLaw && <PositionConstruction evidence={evidence} law={positionLaw} method={method} finalSegment={!givenPositions.length}/>}
+      {method === 'graph' && evidence.quantity === 'position' && !positionLaw && <p>{tr('Отметьте начальную координату и координату в конце каждого участка. При постоянной скорости соедините соседние точки отрезком. Во время стоянки он горизонтален, на обратном пути наклон меняет знак.', 'Plot the starting position and the position at the end of each leg. Join adjacent points by a straight segment while the velocity is constant. A stop gives a horizontal segment and reversing changes the sign of the slope.')}</p>}
       {method === 'graph' && evidence.quantity !== 'position' && <p>{evidence.quantity === 'landmarkOffset'
         ? tr('Прибытие видно там, где линия подходит к нулю. Горизонтальный участок на нуле означает стоянку у отметки. Считаем каждое прибытие один раз.', 'An arrival occurs where the line reaches zero. A horizontal segment at zero means the participant stops at the landmark. Count each arrival once.')
         : evidence.quantity === 'averageSpeed' ? tr('Пунктир соединяет первую и последнюю точки. Его наклон равен средней скорости за промежуток в {{0}}/мин.',

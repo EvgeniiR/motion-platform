@@ -83,6 +83,9 @@ describe('a repeating two-stage route until first contact', () => {
     }
     expect(result.steps.at(-1)?.body).toContain('1 + 3 = 4')
     expect(result.steps[1].body).toContain('12, 18, 24, 30')
+    expect(result.steps[0].model?.rows.map(row => row.values)).toEqual([
+      ['4', '12'], ['2', '−6'], ['6', '12 − 6 = 6'],
+    ])
   })
   it.each([
     ['9','3','1','3'], ['12','3','1','4'], ['9','7','1','3'], ['18','3','2','10'],

@@ -1,8 +1,9 @@
 import type { Scalar } from '../domain/model'
 import { q } from '../domain/rational'
-import { sceneUnits, unitConversion } from '../domain/units'
+import { unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format as f, reader, type Problem, type Solution, type Step, unitName } from './facts'
+import { modelTable, travelModel } from './modelTable'
 import { divisionText, introduce, symbolFor } from './notation'
 import { polynomialRoots } from './polynomial'
 import { easyFactors, operation } from './roadTimeProof'
@@ -44,7 +45,13 @@ function twoSpeeds(p:Problem,result:Extract<Solution,{status:'solved'}>,id:strin
     const du = unitName(scene.unit), su = unitName(target.unit)
     const durationId = reference(slower)
     const durationLabel = durationId ? targetOf(p, durationId).label : tr('Время на первом участке','Time on the first leg')
-    return [{title:durationLabel,body:tr('Из общего времени вычитаем время второго участка: {{0}} − {{1}} = {{2}} ч.', 'Subtract the second leg’s duration from the total: {{0}} − {{1}} = {{2}} h.',f(total),f(fastTime),f(slowTime))},
+    const v = symbolFor(target), firstSpeed = v+' − '+f(speedGap)
+    const model = travelModel([
+      {label:tr('Первый участок','First leg'),values:[firstSpeed,f(slowTime)+' × ('+firstSpeed+')',f(slowTime)]},
+      {label:tr('Второй участок','Second leg'),values:[v,f(fastTime)+' × '+v,f(fastTime)]},
+      {label:tr('Весь путь','Whole trip'),values:['—',f(distance),f(total)],total:true},
+    ],su,du,unitName('h'))
+    return [{title:durationLabel,model,body:tr('Из общего времени вычитаем время второго участка: {{0}} − {{1}} = {{2}} ч. Обозначим большую скорость через {{3}} ({{4}}).', 'Subtract the second leg’s duration from the total: {{0}} − {{1}} = {{2}} h. Let {{3}} be the higher speed ({{4}}).',f(total),f(fastTime),f(slowTime),v,su)},
       {title:tr('Если бы на всём пути скорость была выше','Use the faster speed for the entire trip'),body:tr('На первом участке скорость была на {{0}} {{1}} ниже. При скорости второго участка за те же {{2}} ч удалось бы пройти на {{0}} × {{2}} = {{3}} {{4}} больше.', 'The speed on the first leg was {{0}} {{1}} lower. At the second leg’s speed, the same {{2}} h would have covered an extra {{0}} × {{2}} = {{3}} {{4}}.',f(speedGap),su,f(slowTime),f(extra),du)},
       {title:target.label,body:tr('При этой скорости за {{0}} ч пройденный путь составил бы {{1}} + {{2}} = {{3}} {{4}}. Делим путь на время: {{5}} = {{6}} {{7}}.', 'At that speed, the distance in {{0}} h would be {{1}} + {{2}} = {{3}} {{4}}. Divide by the time: {{5}} = {{6}} {{7}}.',f(total),f(distance),f(extra),f(full),du,divisionText(full,total),f(answer),su)}]
   }
@@ -71,8 +78,17 @@ function fractionsAtMeeting(p:Problem,result:Extract<Solution,{status:'solved'}>
     const rejected = roots.roots.find(r => r.cmp(offset) <= 0)
     const reason = rejected ? tr('При {{0}} = {{1}} второй участник затратил бы {{1}} − {{2}} = {{3}} {{4}}, хотя для поездки нужно положительное время. ',
       'If {{0}} = {{1}}, the shorter journey would take {{1}} − {{2}} = {{3}} {{4}}, but covering the route takes positive time. ',name,f(rejected),f(offset),f(rejected.sub(offset)).replace(/^-/,'−'),tu) : ''
-    return [{title:tr('Время на весь путь','Time to cover the full route'),body:introduce(target)+tr('У другого участника дорога занимает на {{0}} {{1}} меньше, то есть ({{2}} − {{0}}) {{1}}. Это время положительно, поэтому {{2}} > {{0}}.', 'The other traveller takes {{0}} {{1}} less, or ({{2}} − {{0}}) {{1}} for the whole route. This time must be positive, so {{2}} > {{0}}.',f(offset),tu,name)},
-      {title:tr('Какие доли пути пройдены до встречи','Fractions of the route covered before meeting'),body:conversion+tr('При постоянной скорости доля пути равна доле затраченного времени. За {{0}} {{1}} участники вместе прошли всю дорогу: {{0}}/({{2}} − {{3}}) + {{0}}/{{2}} = 1.', 'At constant speed, the fraction of the route covered equals the fraction of the full travel time used. In {{0}} {{1}} the two travellers covered the whole route between them: {{0}}/({{2}} − {{3}}) + {{0}}/{{2}} = 1.',f(elapsed),tu,name,f(offset))},
+    const shorter = name+' − '+f(offset)
+    const model = modelTable(tr('Время и доли пути','Times and fractions of the route'),[
+      tr('Время на весь путь, {{0}}','Time for the full route, {{0}}',tu),
+      tr('Время до встречи, {{0}}','Time until meeting, {{0}}',tu),
+      tr('Доля пути до встречи','Fraction covered before meeting'),
+    ],[
+      {label:tr('Прибывший раньше','Earlier arrival'),values:[shorter,f(elapsed),f(elapsed)+'/('+shorter+')']},
+      {label:tr('Прибывший позже','Later arrival'),values:[name,f(elapsed),f(elapsed)+'/'+name]},
+    ])
+    return [{title:tr('Время на весь путь','Time to cover the full route'),model,body:introduce(target)+tr('У другого участника дорога занимает на {{0}} {{1}} меньше, то есть ({{2}} − {{0}}) {{1}}. Это время положительно, поэтому {{2}} > {{0}}. При постоянной скорости доля пути равна доле затраченного времени.', 'The other traveller takes {{0}} {{1}} less, or ({{2}} − {{0}}) {{1}} for the whole route. This time must be positive, so {{2}} > {{0}}. At constant speed, the fraction of the route covered equals the fraction of the full travel time used.',f(offset),tu,name)+(conversion ? ' '+conversion.trim() : '')},
+      {title:tr('Какие доли пути пройдены до встречи','Fractions of the route covered before meeting'),body:tr('До встречи участники вместе прошли всю дорогу. Складываем доли пути из двух строк: {{0}}/({{1}} − {{2}}) + {{0}}/{{1}} = 1.', 'By the meeting the two travellers covered the whole route between them. Add the fractions from the two rows: {{0}}/({{1}} − {{2}}) + {{0}}/{{1}} = 1.',f(elapsed),name,f(offset))},
       {title:tr('Находим время в пути','Find the journey time'),methodKey:'road-time-from-route-shares:'+roots.roots.length,body:tr('Умножаем обе части на {{0}}({{0}} − {{1}}). ', 'Multiply both sides by {{0}}({{0}} − {{1}}). ',name,f(offset))+(easyFactors(name,roots.roots) ?? roots.explanation)+' '+reason+tr('Искомое время равно {{0}} {{1}}.', 'The requested travel time is {{0}} {{1}}.',f(viable[0]),tu)}]
   }
 }
@@ -95,8 +111,13 @@ function transfer(p:Problem,result:Extract<Solution,{status:'solved'}>,id:string
   const v = read(a.rate,su).exact().abs(), d1 = finish.sub(read(plain.initial,du).exact()).abs(), d2 = finish.sub(origin).abs()
   const pause = read(resume.start.minutes,'min').exact(), total = d1.div(v), moving = total.sub(pause.div(60))
   if (moving.cmp(0) <= 0 || d2.div(moving).cmp(result.answerKey) !== 0) return
+  const model = travelModel([
+    {label:plain.name,values:[f(v),f(d1),divisionText(d1,v)+' = '+f(total)]},
+    {label:tr('{{0}} · остановка','{{0}} · stop',paused.name),values:['0','0',f(pause.div(60))]},
+    {label:tr('{{0}} · в движении','{{0}} · moving',paused.name),values:['?',f(d2),f(total)+' − '+f(pause.div(60))+' = '+f(moving)]},
+  ],unitName(su),unitName(du),unitName('h'))
   return [{title:tr('Общее время поездки','Common journey time'),body:tr('Оба выехали и прибыли одновременно. Поездка без остановки заняла {{0}} = {{1}} ч.', 'Both leave and arrive together. The traveller without a stop took {{0}} = {{1}} h.',divisionText(d1,v),f(total))},
-    {title:tr('Время в движении','Time spent moving'),body:tr('Остановка длилась {{0}} мин = {{1}} ч. На движение осталось {{2}} − {{1}} = {{3}} ч.', 'The stop lasted {{0}} min = {{1}} h. The time spent moving was {{2}} − {{1}} = {{3}} h.',f(pause),f(pause.div(60)),f(total),f(moving))},
+    {title:tr('Время в движении','Time spent moving'),model,body:tr('Остановка длилась {{0}} мин = {{1}} ч. На движение осталось {{2}} − {{1}} = {{3}} ч.', 'The stop lasted {{0}} min = {{1}} h. The time spent moving was {{2}} − {{1}} = {{3}} h.',f(pause),f(pause.div(60)),f(total),f(moving))},
     {title:tr('Скорость во время движения','Speed while moving'),body:tr('За это время пройдено {{0}} {{1}} с постоянной скоростью. Делим путь на время движения: {{2}} = {{3}} {{4}}.', 'The traveller covered {{0}} {{1}} in that time at constant speed. Divide by the moving time: {{2}} = {{3}} {{4}}.',f(d2),unitName(du),divisionText(d2,moving),f(d2.div(moving)),unitName(su)),moment:result.steps.find(s => s.moment?.markId === finishMark)?.moment}]
 }
 

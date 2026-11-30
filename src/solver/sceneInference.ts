@@ -18,7 +18,7 @@ interface Display {lesson: Lesson; simulation: Simulation}
 export type SceneResolution =
   | (Display & {kind:'absolute'; inferred:Inferred})
   | (Display & {kind:'relative'; inferred:Inferred; referenceActorId:string})
-  | {kind:'underdetermined'; reason:string; workTotal?:WorkTotal; determinedAnswer?:{varyingParameters:string[]}}
+  | {kind:'underdetermined'; reason:string; workTotal?:WorkTotal; varyingParameters?:string[]; determinedAnswer?:{varyingParameters:string[]}}
   | {kind:'unsupported'|'inconsistent'; reason:string}
 
 interface Projection extends Display {signature:string}
@@ -166,15 +166,15 @@ export function resolveScene(lesson: Lesson, run?: WorkRun, {comparisonWindow = 
       if (workTotal) return {kind:'underdetermined', workTotal, reason:tr('Вклады участников могут различаться при одном и том же общем результате.', 'Different individual contributions can produce the same total.')}
     }
     if (witnesses.size >= 2) {
+      const [first, second] = witnesses.values()
+      const varyingParameters = first.filter((p, i) => p.value!.cmp(second[i].value!) !== 0).map(p => p.id)
       const question = lesson.question
       if (question.kind === 'parameter' && !uncertainBranch && families.length &&
         Object.hasOwn(commonInferences(families), question.paramId)) {
-        const [first, second] = witnesses.values()
-        const varyingParameters = first.filter((p, i) => p.value!.cmp(second[i].value!) !== 0).map(p => p.id)
         return {kind:'underdetermined', determinedAnswer:{varyingParameters},
           reason:tr('Условие определяет ответ задачи. Для построения сцены остаётся выбрать значения.', 'The givens determine the answer. The scene still needs values for some quantities.')}
       }
-      return {kind:'underdetermined', reason:tr('Условие допускает разные варианты движения или работы.', 'The givens allow different versions of the motion or work.')}
+      return {kind:'underdetermined', varyingParameters, reason:tr('Условие допускает разные варианты движения или работы.', 'The givens allow different versions of the motion or work.')}
     }
     return !families.length && !uncertainBranch ? inconsistent() : unresolved()
   } catch (error) {

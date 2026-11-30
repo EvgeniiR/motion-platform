@@ -4,6 +4,7 @@ import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { encounterParameterEvidence } from './encounterParameter'
 import { format as f, type Problem, type Solution, type Step, unitName } from './facts'
+import { travelModel } from './modelTable'
 import { divisionText } from './notation'
 
 /** The graph and the arithmetic use the same independent reconstruction of the encounter. */
@@ -47,7 +48,12 @@ export function roadEncounterProof(problem: Problem, result: Solution): Step[] |
         tr('Вместе они прошли всю дорогу. Вычитаем известный путь из общего расстояния: {{0}} − {{1}} = {{2}} {{3}}.', 'Together they covered the whole route. The other traveller covered {{0}} − {{1}} = {{2}} {{3}}.', f(initialGap),f(givenDistance),f(distance),unit)
       step(tr('Путь до встречи','Distance to the meeting'), tr('По известной скорости находим путь за {{0}}: {{1}}. {{2}}','Use the given speed to find the distance in {{0}}: {{1}}. {{2}}', duration(times[given]),calc,sharing))
     }
-    step(tr('Искомая скорость','Find the speed'),tr('Делим путь на время движения ({{0}}): {{1}} = {{2}} {{3}}.', 'Divide the distance by the travel time ({{0}}): {{1}} = {{2}} {{3}}.',duration(times[asked]),divisionText(distance,times[asked].div(period)),f(v[asked].abs()), rateUnit))
+    const model = travelModel(series.map((participant,i) => ({
+      label:participant.name, values:[i === asked ? '?' : f(v[i].abs()),f(i === asked ? distance : givenDistance),f(times[i].div(period))],
+    })),rateUnit,unit,timeUnit,tr('Участник','Traveller'))
+    const calculate = tr('Делим путь на время движения ({{0}}): {{1}} = {{2}} {{3}}.', 'Divide the distance by the travel time ({{0}}): {{1}} = {{2}} {{3}}.',duration(times[asked]),divisionText(distance,times[asked].div(period)),f(v[asked].abs()), rateUnit)
+    if (model) model.followup = calculate
+    steps.push({title:tr('Искомая скорость','Find the speed'),body:model ? tr('Сопоставляем пути и время каждого участника до встречи.', 'Match each traveller’s distance to their own time before the meeting.') : calculate,model})
   } else {
     if (delay.cmp(0) <= 0 || (!opposite && initialGap.cmp(0) !== 0)) return
     const head = v[early].abs().mul(delay.div(period))
@@ -81,7 +87,10 @@ export function roadEncounterProof(problem: Problem, result: Solution): Step[] |
   const rawUnit = reading.kind === 'slope' ? sceneUnits(problem.scene).rate : reading.kind === 'interval' ? 'min' : problem.scene.unit
   const conversion = requested && unitConversion(rawUnit,requested.unit)
   if (conversion && conversion.cmp(1) !== 0 && result.status === 'solved') {
-    steps.at(-1)!.body += ' ' + f(q(result.answerKey).div(conversion)) + ' ' + unitName(rawUnit) + ' = ' + result.answer + '.'
+    const last = steps.at(-1)!
+    const explanation = ' ' + f(q(result.answerKey).div(conversion)) + ' ' + unitName(rawUnit) + ' = ' + result.answer + '.'
+    if (last.model?.followup) last.model.followup += explanation
+    else last.body += explanation
   }
   const cue = result.steps.find(s => s.moment && q(s.moment.minutes).cmp(end) === 0)?.moment
   if (cue) steps.at(-1)!.moment = cue

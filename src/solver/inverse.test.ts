@@ -259,7 +259,14 @@ it('explains the two shares of a complete order, then identifies the requested w
   const text = result.steps.map(s => s.body).join(' ')
   expect(result.steps).toHaveLength(3)
   expect(text).toContain('Примем весь заказ за 1.')
-  expect(text).toContain('6/t + 6/(t + 5) = 1')
+  expect(result.steps[1].model).toMatchObject({
+    rows:[
+      {label:'Вера',values:['1/t','6','6/t']},
+      {label:'Нина',values:['1/(t + 5)','6','6/(t + 5)']},
+      {label:'Вместе',values:['1/t + 1/(t + 5)','6','1'],total:true},
+    ],
+    followup:'6/t + 6/(t + 5) = 1.',
+  })
   expect(text).toContain('Вера выполнит заказ самостоятельно за 10 ч.')
   expect(text).toContain('3/5 + 2/5 = 1')
   expect(result.equationSteps?.[0].body).toContain('t² − 7t − 30 = 0')

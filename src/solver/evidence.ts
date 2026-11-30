@@ -23,6 +23,12 @@ export function proofMoments(result: Solution): ProofMoment[] {
   for (const {moment} of result.steps) {
     if (moment && !moments.has(key(moment))) moments.set(key(moment), moment)
   }
+  for (const {model} of result.steps) {
+    if (!model?.timelineCues) continue
+    for (const row of model.rows) {
+      if (row.moment && !moments.has(key(row.moment))) moments.set(key(row.moment), row.moment)
+    }
+  }
   if (result.moment) moments.set(key(result.moment), result.moment)
   return [...moments.values()]
 }
@@ -112,7 +118,7 @@ export interface RouteEvidence {
   /** Signed stage velocities used to construct a position graph from the givens. */
   positionLaw?: {period:1|60; rateUnit:string; stages:{minutes:string; initial:string; rate:string}[]}
   /** Consecutive rows are joined by straight segments in the proved quantity. */
-  rows: {minutes: string; value: string; caption: string; givenPosition?:true}[]
+  rows: {minutes: string; value: string; caption: string; givenPosition?:true; calculatedStart?:true}[]
 }
 
 export interface GraphSpeedEvidence {

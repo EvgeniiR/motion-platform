@@ -1,4 +1,20 @@
-import type { Entry, Model } from './model'
+import type { DerivationModelTable, Entry, Model } from './model'
+
+function averageTripModel(legs: [speed: string, distance: string, duration: string][],
+  total: [distance: string, duration: string]): DerivationModelTable {
+  return {
+    title: ["Величины движения", "Motion quantities"],
+    rowHeading: ["Участок", "Leg"],
+    columns: [["Скорость, км/ч", "Speed, km/h"], ["Путь, км", "Distance, km"], ["Длительность, ч", "Duration, h"]],
+    rows: [
+      ...legs.map((values, i): DerivationModelTable["rows"][number] => ({
+        label: ["Участок " + (i + 1), "Leg " + (i + 1)],
+        values: values.map(value => [value, value]),
+      })),
+      {label: ["Итого", "Total"], values: [["—", "—"], [total[0], total[0]], [total[1], total[1]]], total: true},
+    ],
+  }
+}
 
 const stopBeforeArrival: Model["derivation"] = {
   calculations: {
@@ -9,13 +25,19 @@ const stopBeforeArrival: Model["derivation"] = {
   answer: "speed",
   steps: [
     [["Время до финиша", "Time to the destination"], [
-      "На первом маршруте нужно проехать {d} со скоростью {v}. До финиша пройдёт {d!} ÷ {v!} ч, или {elapsed}. При одновременном прибытии на второй маршрут отведено столько же времени.",
-      "The first traveller covers {d} at {v}, reaching the destination after {d!} ÷ {v!} hours, or {elapsed}. The second traveller has the same time to reach the destination.",
-    ]],
-    [["Время в движении", "Time spent moving"], [
-      "Из времени до финиша вычитаем остановку. На движение остаётся {elapsed!} − {p!} = {moving}.",
-      "Subtract the stop from the time to the destination. That leaves {elapsed!} − {p!} = {moving} of moving time.",
-    ]],
+      "Оба прибывают одновременно. На первом маршруте путь делим на скорость и переводим результат в минуты. Столько же времени есть на второй маршрут вместе с остановкой.",
+      "They arrive at the same time. Divide the first route’s distance by its speed and convert to minutes. The second route takes the same total time including the stop.",
+    ], {
+      title: ["Величины движения", "Motion quantities"],
+      rowHeading: ["Часть поездки", "Part of the trip"],
+      columns: [["Скорость, км/ч", "Speed, km/h"], ["Путь, км", "Distance, km"], ["Длительность, мин", "Duration, min"]],
+      rows: [
+        {label:["Первый маршрут", "First route"], values:[["{v!}", "{v!}"], ["{d!}", "{d!}"], ["60 × ({d!} ÷ {v!}) = {elapsed!}", "60 × ({d!} ÷ {v!}) = {elapsed!}"]]},
+        {label:["Движение по второму маршруту", "Moving on the second route"], values:[["?", "?"], ["{e!}", "{e!}"], ["{elapsed!} − {p!} = {moving!}", "{elapsed!} − {p!} = {moving!}"]]},
+        {label:["Остановка на втором маршруте", "Stop on the second route"], values:[["0", "0"], ["0", "0"], ["{p!}", "{p!}"]]},
+      ],
+      followup: ["Из общего времени вычитаем остановку. Весь второй маршрут надо проехать за оставшиеся {moving}.", "Subtract the stop from the total time. The second traveller covers the whole route in the remaining {moving}."],
+    }],
     [["Скорость на втором маршруте", "Speed on the second route"], [
       "За это время нужно проехать весь второй маршрут. Делим путь {e} на время движения {moving} и переводим в км/ч: 60 × ({e!} ÷ {moving!}) = {speed}.",
       "The second traveller has to cover the whole route in the moving time. Divide {e} by {moving} and convert to km/h: 60 × ({e!} ÷ {moving!}) = {speed}.",
@@ -740,14 +762,19 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
         },
         answer: "speed",
         steps: [
-          [["Путь и время машины из Б", "Distance and time from B"], [
-            "До встречи машина из Б проехала {d!} − {s!} = {fromB}. При скорости {b} она была в пути {fromB!} ÷ {b!} = {secondTime}.",
-            "The car from B travelled {d!} − {s!} = {fromB} before the meeting. At {b}, its travel time was {fromB!} ÷ {b!} = {secondTime}.",
-          ]],
-          [["Время машины из А", "Time travelled from A"], [
-            "Машина из А выехала на {delay} раньше и ехала до той же встречи. Её время в пути равно {delay!} + {secondTime!} = {firstTime}.",
-            "The car from A left {delay} earlier and drove until the same meeting. Its travel time was {delay!} + {secondTime!} = {firstTime}.",
-          ]],
+          [["Путь и время каждой машины", "Distance and time of each car"], [
+            "Машины ехали навстречу, поэтому их пути до встречи в сумме дают расстояние между городами. Машина из А выехала на {delay} раньше и ехала до той же встречи.",
+            "The two cars drove towards one another, so their distances to the meeting add to the distance between the cities. The car from A left {delay} earlier and drove to the same meeting.",
+          ], {
+            title: ["Величины движения", "Motion quantities"],
+            rowHeading: ["Участник", "Traveller"],
+            columns: [["Скорость, км/ч", "Speed, km/h"], ["Путь до встречи, км", "Distance to meeting, km"], ["Длительность движения, ч", "Driving time, h"]],
+            rows: [
+              {label:["Машина из Б", "Car from B"], values:[["{b!}", "{b!}"], ["{d!} − {s!} = {fromB!}", "{d!} − {s!} = {fromB!}"], ["{fromB!} ÷ {b!} = {secondTime!}", "{fromB!} ÷ {b!} = {secondTime!}"]]},
+              {label:["Машина из А", "Car from A"], values:[["?", "?"], ["{s!}", "{s!}"], ["{delay!} + {secondTime!} = {firstTime!}", "{delay!} + {secondTime!} = {firstTime!}"]]},
+            ],
+            followup: ["К времени машины из Б прибавляем задержку, чтобы получить время машины из А.", "Add the departure delay to the time of the car from B to get the time of the car from A."],
+          }],
           [["Скорость машины из А", "Speed of the car from A"], [
             "За это время первая машина проехала {s}. Её скорость равна {s!} ÷ {firstTime!} = {speed}.",
             "The first car covered {s} in that time. Its speed was {s!} ÷ {firstTime!} = {speed}.",
@@ -992,9 +1019,11 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
         answer: "speed",
         steps: [
           [["Путь за две равные половины", "Distance over equal periods"], [
-            "Пусть каждая половина поездки длилась t часов. Тогда весь путь равен {a!}·t + {b!}·t километров, а всё время равно 2t часов.",
-            "Let each half of the trip last t hours. The total distance in kilometres is {a!}·t + {b!}·t, and the total time is 2t hours.",
-          ]],
+            "Пусть каждая половина поездки длилась t часов. Путь на каждом участке равен его скорости, умноженной на t.",
+            "Let each half of the trip last t hours. On each leg, multiply its speed by t to find the distance.",
+          ], averageTripModel([
+            ["{a!}", "{a!}·t", "t"], ["{b!}", "{b!}·t", "t"],
+          ], ["{a!}·t + {b!}·t", "2t"])],
           [["Средняя скорость", "Average speed"], [
             "Делим весь путь на всё время. Общий множитель t сокращается, и остаётся ({a!} + {b!}) ÷ 2 = {speed}.",
             "Divide total distance by total time. The common factor t cancels, giving ({a!} + {b!}) ÷ 2 = {speed}.",
@@ -1103,9 +1132,13 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
         answer: "speed",
         steps: [
           [["Путь на каждом этапе", "Distance on each stage"], [
-            "Умножаем скорость каждого этапа на его длительность. Пути по порядку: {a!} × {h!} = {first}, {b!} × {j!} = {second} и {c!} × {k!} = {third}.",
-            "Multiply each stage’s speed by its duration. The distances in order are {a!} × {h!} = {first}, {b!} × {j!} = {second} and {c!} × {k!} = {third}.",
-          ]],
+            "Умножаем скорость каждого этапа на его длительность.",
+            "Multiply each stage’s speed by its duration.",
+          ], averageTripModel([
+            ["{a!}", "{a!} × {h!} = {first!}", "{h!}"],
+            ["{b!}", "{b!} × {j!} = {second!}", "{j!}"],
+            ["{c!}", "{c!} × {k!} = {third!}", "{k!}"],
+          ], ["{distance!}", "{time!}"])],
           [["Весь путь и всё время", "Total distance and time"], [
             "Складываем пути: {first!} + {second!} + {third!} = {distance}. Складываем длительности: {h!} + {j!} + {k!} = {time}.",
             "Add the distances to get {first!} + {second!} + {third!} = {distance}. Add the durations to get {h!} + {j!} + {k!} = {time}.",
@@ -1185,9 +1218,13 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
         answer: "speed",
         steps: [
           [["Время на каждом участке", "Time on each section"], [
-            "Делим длину каждого участка на скорость на нём. Времена по порядку: {d!} ÷ {a!} = {first}, {e!} ÷ {b!} = {second} и {f!} ÷ {c!} = {third}.",
-            "Divide each section’s length by its speed. The times in order are {d!} ÷ {a!} = {first}, {e!} ÷ {b!} = {second} and {f!} ÷ {c!} = {third}.",
-          ]],
+            "Делим длину каждого участка на его скорость.",
+            "Divide each section’s length by its speed.",
+          ], averageTripModel([
+            ["{a!}", "{d!}", "{d!} ÷ {a!} = {first!}"],
+            ["{b!}", "{e!}", "{e!} ÷ {b!} = {second!}"],
+            ["{c!}", "{f!}", "{f!} ÷ {c!} = {third!}"],
+          ], ["{distance!}", "{time!}"])],
           [["Средняя скорость", "Average speed"], [
             "За всё время {first!} + {second!} + {third!} = {time} машина прошла {d!} + {e!} + {f!} = {distance}. Делим весь путь на всё время: {distance!} ÷ {time!} = {speed}.",
             "Over {first!} + {second!} + {third!} = {time}, the car covered {d!} + {e!} + {f!} = {distance}. Divide total distance by total time: {distance!} ÷ {time!} = {speed}.",
@@ -1299,7 +1336,7 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
         a: ["km/h", "Первая скорость", "First speed"],
         b: ["km/h", "Вторая скорость", "Second speed"],
         sec: ["s", "Время проезда", "Passing time"],
-        length: ["m", "Длина объекта", "Object length"],
+        length: ["m", "Длина второго поезда", "Length of the second train"],
       },
       ask: ["m", "Длина первого поезда", "Length of the first train"],
       statement: [
@@ -1337,7 +1374,7 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
         a: ["km/h", "Первая скорость", "First speed"],
         b: ["km/h", "Вторая скорость", "Second speed"],
         sec: ["s", "Время проезда", "Passing time"],
-        length: ["m", "Длина объекта", "Object length"],
+        length: ["m", "Длина второго поезда", "Length of the second train"],
       },
       ask: ["m", "Длина первого поезда", "Length of the first train"],
       statement: [
@@ -1394,9 +1431,19 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
         positive: ["gain"],
         steps: [
           [["Сумма путей", "The two distances add up"], [
-            "К встрече первый прошёл от дома до места встречи. Второй прошёл от дома до опушки, а потом вернулся от опушки до места встречи. Два пути вместе составляют две длины тропы: 2 × {d!} = {doubled}.",
-            "By the meeting, the first walker has covered the trail from home to the meeting point. The second has walked the whole trail and then back to that point. Their two distances add up to twice the trail length, 2 × {d!} = {doubled}.",
-          ]],
+            "Пусть s — расстояние от дома до встречи в километрах. Второй прошёл до опушки {d}, затем вернулся к месту встречи. На обратном отрезке он прошёл {d!} − s км.",
+            "Let s be the distance from home to the meeting in kilometres. The second walker travelled {d} to the woods and then walked back to the meeting point. That return segment is {d!} − s km.",
+          ], {
+            title: ["Движение до встречи", "Travel before the meeting"],
+            rowHeading: ["Пешеход", "Walker"],
+            columns: [["Скорость, км/ч", "Speed, km/h"], ["Путь до встречи, км", "Distance to meeting, km"]],
+            rows: [
+              {label:["Первый", "First"], values:[["{a!}", "{a!}"], ["s", "s"]]},
+              {label:["Второй", "Second"], values:[["{b!}", "{b!}"], ["{d!} + ({d!} − s)", "{d!} + ({d!} − s)"]]},
+              {label:["Оба", "Both"], values:[["{a!} + {b!} = {speedSum!}", "{a!} + {b!} = {speedSum!}"], ["2 × {d!} = {doubled!}", "2 × {d!} = {doubled!}"]], total: true},
+            ],
+            followup: ["Сумма путей равна двум длинам тропы. В сумме s сокращается.", "Their distances add up to twice the trail length, with s cancelling in the sum."],
+          }],
           [["Общее время от старта", "Time since both left"], [
             "Оба шли одинаковое время с момента одновременного старта. За час они вместе проходят {speedSum}, поэтому встречаются через {doubled!} ÷ {speedSum!} = {time}.",
             "Both walked for the same time after setting off together. They cover {speedSum} between them per hour, so they meet after {doubled!} ÷ {speedSum!} = {time}.",
@@ -1697,9 +1744,19 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
           [
             ["Начальный промежуток", "Starting gap"],
             [
-              "Мотоциклисты стартуют из противоположных точек, поэтому более быстрый отстаёт по ходу движения на половину круга. Это {d} ÷ 2 = {gap}.",
-              "The riders start at opposite points, so in the direction of travel the faster rider is half a lap behind. That gap is {d} ÷ 2 = {gap}.",
+              "Возьмём старт более быстрого за ноль и обозначим скорость второго через v. Точки старта противоположны, поэтому начальный отрыв равен половине круга: {d} ÷ 2 = {gap}.",
+              "Take the faster rider’s starting point as zero and let v be the second rider’s speed. The riders start at opposite points, so the starting gap is half a lap: {d} ÷ 2 = {gap}.",
             ],
+            {
+              title: ["Движение мотоциклистов по кругу", "Motorcyclists on the circular track"],
+              rowHeading: ["Участник", "Rider"],
+              columns: [["Стартовая отметка, км", "Starting position, km"], ["Скорость, км/ч", "Speed, km/h"]],
+              rows: [
+                {label: ["Более быстрый", "Faster rider"], values: [["0", "0"], ["v + {g!}", "v + {g!}"]]},
+                {label: ["Второй", "Second rider"], values: [["{gap!}", "{gap!}"], ["v", "v"]]},
+              ],
+              followup: ["В разности скоростей v сокращается: (v + {g!}) − v = {g}.", "In the speed difference, v cancels: (v + {g!}) − v = {g}."],
+            },
           ],
           [
             ["Время до встречи", "Time to catch up"],
@@ -1768,9 +1825,19 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
           [
             ["Скорость второй машины", "Find the second car’s speed"],
             [
-              "Вычитаем разность из скорости первой машины. Скорость второй равна {a} − {difference} = {secondSpeed}.",
-              "Subtract the speed difference from the first car’s speed. The second car travels at {a} − {difference} = {secondSpeed}.",
+              "Первая машина быстрее. Искомую скорость второй машины найдём по скорости первой и разности скоростей.",
+              "The first car is faster. Use its speed and the difference to find the second car’s speed.",
             ],
+            {
+              title: ["Скорости при обгоне на круг", "Speeds when one car gains a lap"],
+              rowHeading: ["Участник", "Racer"],
+              columns: [["Скорость, км/ч", "Speed, km/h"]],
+              rows: [
+                {label: ["Первая машина", "First car"], values: [["{a!}", "{a!}"]]},
+                {label: ["Вторая машина", "Second car"], values: [["{a!} − {difference!}", "{a!} − {difference!}"]]},
+              ],
+              followup: ["Скорость второй машины равна {a} − {difference} = {secondSpeed}.", "The second car travels at {a} − {difference} = {secondSpeed}."],
+            },
           ],
         ],
       },
@@ -1823,8 +1890,11 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
       ],
       derivation: {
         calculations: {
-          relativeSpeed: ["d/lap", "km/h"],
-          headStart: ["relativeSpeed*first", "km"],
+          firstHours: ["first", "h"],
+          betweenHours: ["lap", "h"],
+          lateHours: ["late", "h"],
+          relativeSpeed: ["d/betweenHours", "km/h"],
+          headStart: ["relativeSpeed*firstHours", "km"],
           cyclistSpeed: ["headStart/late", "km/h"],
           motorcyclistSpeed: ["cyclistSpeed+relativeSpeed", "km/h"],
         },
@@ -1833,22 +1903,32 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
           [
             ["От одного обгона до следующего", "From one pass to the next"],
             [
-              "Между двумя обгонами мотоциклист выигрывает ровно круг. За {lap} он проезжает на {d} больше велосипедиста, поэтому разность скоростей равна {d} ÷ {lap} = {relativeSpeed}.",
-              "Between consecutive passes, the motorcyclist gains exactly one lap. They cover {d} more than the cyclist in {lap}, so the speed difference is {d} ÷ {lap} = {relativeSpeed}.",
+              "Между двумя обгонами мотоциклист выигрывает ровно круг за {lap} = {betweenHours}. Разность скоростей постоянна и равна {d!} ÷ ({betweenHours!}) = {relativeSpeed}.",
+              "Between consecutive passes, the motorcyclist gains exactly one lap in {lap} = {betweenHours}. The constant difference in speed is {d!} ÷ ({betweenHours!}) = {relativeSpeed}.",
             ],
           ],
           [
             ["Фора велосипедиста", "Find the cyclist’s head start"],
             [
-              "Ко второму старту велосипедист ещё не закончил круг. При первом обгоне мотоциклист отыгрывает весь начальный промежуток. За {first} он сокращает его на {relativeSpeed} × {first} = {headStart}.",
-              "The cyclist is still on the first lap when the motorcyclist sets off, so the first pass comes when the motorcyclist closes the starting gap. In {first}, they gain {relativeSpeed} × {first} = {headStart}.",
+              "Ко второму старту велосипедист ещё не закончил круг. До первого обгона мотоциклист отыгрывает начальный отрыв с той же скоростью сближения.",
+              "The cyclist is still on the first lap when the motorcyclist sets off. The motorcyclist closes the starting gap at the same rate before the first pass.",
             ],
+            {
+              title: ["Как мотоциклист отыгрывает расстояние", "How the motorcyclist gains distance"],
+              rowHeading: ["Промежуток", "Interval"],
+              columns: [["Длительность, ч", "Duration, h"], ["Выигрыш в пути, км", "Distance gained, km"]],
+              rows: [
+                {label: ["От второго старта до первого обгона", "Second start to first pass"], values: [["{firstHours!}", "{firstHours!}"], ["{relativeSpeed!} × ({firstHours!}) = {headStart!}", "{relativeSpeed!} × ({firstHours!}) = {headStart!}"]]},
+                {label: ["Между обгонами", "Between passes"], values: [["{betweenHours!}", "{betweenHours!}"], ["{d!}", "{d!}"]]},
+              ],
+              followup: ["Значит, до второго старта велосипедист проехал {headStart}.", "The cyclist therefore covered {headStart} before the second start."],
+            },
           ],
           [
             ["Скорости велосипедиста и мотоциклиста", "Find both speeds"],
             [
-              "Велосипедист проехал {headStart} за {late} до второго старта. Его скорость равна {headStart} ÷ {late} = {cyclistSpeed}. Мотоциклист едет быстрее на {relativeSpeed}, то есть со скоростью {cyclistSpeed} + {relativeSpeed} = {motorcyclistSpeed}.",
-              "The cyclist covered {headStart} in {late} before the motorcyclist set off. The cyclist’s speed is {headStart} ÷ {late} = {cyclistSpeed}. Adding {relativeSpeed} gives the motorcyclist’s speed, {cyclistSpeed} + {relativeSpeed} = {motorcyclistSpeed}.",
+              "Велосипедист проехал {headStart} за {late} = {lateHours}. Его скорость равна ({headStart!}) ÷ ({lateHours!}) = {cyclistSpeed}. Прибавляем {relativeSpeed} и получаем скорость мотоциклиста {cyclistSpeed!} + {relativeSpeed!} = {motorcyclistSpeed}.",
+              "The cyclist covered {headStart} in {late} = {lateHours}, at a speed of ({headStart!}) ÷ ({lateHours!}) = {cyclistSpeed}. Add {relativeSpeed} to find the motorcyclist’s speed, {cyclistSpeed!} + {relativeSpeed!} = {motorcyclistSpeed}.",
             ],
           ],
         ],
@@ -1958,32 +2038,47 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
       derivation: {
         calculations: {
           initialLead: ["start*hourRate", "turn"],
+          dialDivisions: ["12*initialLead/turn", "1"],
+          turnRemainder: ["turn-initialLead", "turn"],
           relativeRate: ["minuteRate-hourRate", "turn/h"],
           extraTurns: ["n-1", "1"],
           angleToGain: ["initialLead+extraTurns*turn", "turn"],
-          waitMinutes: ["angleToGain/relativeRate", "min"],
+          waitHours: ["angleToGain/relativeRate", "h"],
+          waitMinutes: ["waitHours", "min"],
         },
         answer: "waitMinutes",
+        positive: ["initialLead", "turnRemainder", "relativeRate", "n"],
+        integers: ["n"],
         steps: [
           [
             ["Начальное положение стрелок", "Starting positions of the hands"],
             [
-              "В начале отсчёта минутная стрелка стоит у отметки 12. Часовая с момента, когда она была у этой отметки, прошла {start} × {hourRate} = {initialLead}. Такой угол минутная стрелка должна отыграть до первого совпадения.",
-              "The minute hand starts at 12. The hour hand has moved {start} × {hourRate} = {initialLead} since it was at 12. The minute hand must gain that angle to line up for the first time.",
+              "Минутная стрелка у отметки 12. Часовая опережает её на {dialDivisions!} из 12 делений циферблата по ходу вращения. До первого совпадения нужно отыграть ({dialDivisions!} ÷ 12) × {turn} = {initialLead}.",
+              "The minute hand is at 12. The hour hand is {dialDivisions!} of the 12 dial divisions ahead clockwise. To line up for the first time, the minute hand must gain ({dialDivisions!} ÷ 12) × {turn} = {initialLead}.",
             ],
           ],
           [
             ["Обороты между совпадениями", "Turns between coincidences"],
             [
-              "Для каждого следующего совпадения минутная стрелка выигрывает ещё один полный оборот. До совпадения под номером {n!} после первого остаётся {n!} − 1 = {extraTurns!} таких интервалов. Всего нужно отыграть {initialLead} + {extraTurns!} × {turn} = {angleToGain}.",
-              "For each further coincidence, the minute hand gains one full turn. After the first coincidence there are {n!} − 1 = {extraTurns!} more intervals to reach coincidence number {n!}. The total gain needed is {initialLead} + {extraTurns!} × {turn} = {angleToGain}.",
+              "Между соседними совпадениями минутная стрелка выигрывает у часовой один полный оборот.",
+              "Between consecutive coincidences, the minute hand gains one full turn on the hour hand.",
             ],
+            {
+              title: ["Относительный поворот до нужного совпадения", "Relative rotation to the requested coincidence"],
+              rowHeading: ["Промежуток", "Interval"],
+              columns: [["Число совпадений", "Coincidences"], ["Поворот, об.", "Rotation, turns"]],
+              rows: [
+                {label: ["До первого совпадения", "Before the first coincidence"], values: [["1", "1"], ["{initialLead!}", "{initialLead!}"]]},
+                {label: ["После первого совпадения", "After the first coincidence"], values: [["{n!} − 1 = {extraTurns!}", "{n!} − 1 = {extraTurns!}"], ["{extraTurns!} × {turn!}", "{extraTurns!} × {turn!}"]]},
+                {label: ["Итого", "Total"], values: [["{n!}", "{n!}"], ["{initialLead!} + {extraTurns!} × {turn!} = {angleToGain!}", "{initialLead!} + {extraTurns!} × {turn!} = {angleToGain!}"]], total: true},
+              ],
+            },
           ],
           [
             ["Время ожидания", "Find the waiting time"],
             [
-              "Минутная стрелка выигрывает угол со скоростью {minuteRate} − {hourRate} = {relativeRate}. Делим {angleToGain} на {relativeRate} и выражаем время в минутах. Получаем {waitMinutes}.",
-              "The minute hand gains on the hour hand at {minuteRate} − {hourRate} = {relativeRate}. Divide {angleToGain} by {relativeRate} and convert to minutes to get {waitMinutes}.",
+              "Минутная стрелка выигрывает угол со скоростью {minuteRate} − {hourRate} = {relativeRate}. Делим нужный угол на эту скорость. Получаем {angleToGain!} ÷ ({relativeRate!}) = {waitHours}, или {waitHours!} × 60 = {waitMinutes}.",
+              "The minute hand gains on the hour hand at {minuteRate} − {hourRate} = {relativeRate}. Divide the angle to gain by this rate to get {angleToGain!} ÷ ({relativeRate!}) = {waitHours}, or {waitHours!} × 60 = {waitMinutes}.",
             ],
           ],
         ],
@@ -2044,9 +2139,17 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
         positive: ["firstSpeed"],
         steps: [
           [["Скорости сближения", "Closing speed in each ride"], [
-            "До встречи велосипедисты вместе проезжают всё расстояние между стартами. В первый раз сумма их скоростей равна {d!} ÷ {h!} = {firstSum}, во второй — {d!} ÷ {j!} = {secondSum}.",
-            "By the meeting, the riders have covered the distance between their starting points. Their speeds add up to {d!} ÷ {h!} = {firstSum} on the first ride and {d!} ÷ {j!} = {secondSum} on the second.",
-          ]],
+            "До встречи велосипедисты вместе проезжают всё расстояние между стартами. В каждом заезде делим этот общий путь на время до встречи и получаем сумму скоростей.",
+            "Together the cyclists cover the gap between their starting points by the meeting. In each ride, divide the gap by the time before the meeting to get their combined speed.",
+          ], {
+            title: ["Две встречи", "Two meetings"],
+            rowHeading: ["Заезд", "Ride"],
+            columns: [["Общий путь, км", "Combined distance, km"], ["Время до встречи, ч", "Time to meeting, h"], ["Скорость сближения, км/ч", "Closing speed, km/h"]],
+            rows: [
+              {label:["Исходные скорости", "Original speeds"], values:[["{d!}", "{d!}"], ["{h!}", "{h!}"], ["{d!} ÷ {h!} = {firstSum!}", "{d!} ÷ {h!} = {firstSum!}"]]},
+              {label:["Изменённые скорости", "Changed speeds"], values:[["{d!}", "{d!}"], ["{j!}", "{j!}"], ["{d!} ÷ {j!} = {secondSum!}", "{d!} ÷ {j!} = {secondSum!}"]]},
+            ],
+          }],
           [["Откуда взялась прибавка", "What makes up the increase"], [
             "Сумма скоростей выросла на {secondSum!} − {firstSum!} = {increase}. Первый прибавил {g}. Второй удвоил свою скорость, то есть прибавил ещё одну свою исходную скорость.",
             "The closing speed increases by {secondSum!} − {firstSum!} = {increase}. The first rider adds {g}. The second doubles his speed, adding his original speed once more.",
@@ -2391,6 +2494,7 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
           upstream: ["v-u", "km/h"],
           downstreamShare: ["upstream/(downstream+upstream)", "1"],
           downstreamTime: ["movingTime*downstreamShare", "h"],
+          upstreamTime: ["movingTime-downstreamTime", "h"],
           oneWayDistance: ["downstream*downstreamTime", "km"],
           totalDistance: ["2*oneWayDistance", "km"],
         },
@@ -2413,9 +2517,24 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
           [
             ["Путь за весь рейс", "Find the round-trip distance"],
             [
-              "По течению судно проходит {downstream} × {downstreamTime} = {oneWayDistance}. Обратный путь такой же, поэтому за весь рейс судно проходит 2 × {oneWayDistance} = {totalDistance}.",
-              "The ship covers {downstream} × {downstreamTime} = {oneWayDistance} downstream. It covers the same distance on the return, for a total of 2 × {oneWayDistance} = {totalDistance}.",
+              "Умножаем скорость по течению на время этого перехода. Длина обратного перехода такая же.",
+              "Multiply the downstream speed by the time on that leg. The return leg covers the same distance.",
             ],
+            {
+              title: ["Величины по этапам рейса", "Quantities for each leg"],
+              rowHeading: ["Этап рейса", "Leg of the voyage"],
+              columns: [
+                ["Скорость относительно берега, км/ч", "Shore speed, km/h"],
+                ["Путь, км", "Distance, km"],
+                ["Длительность, ч", "Duration, h"],
+              ],
+              rows: [
+                {label: ["По течению", "Downstream"], values: [["{downstream!}", "{downstream!}"], ["{downstream!} × {downstreamTime!} = {oneWayDistance!}", "{downstream!} × {downstreamTime!} = {oneWayDistance!}"], ["{downstreamTime!}", "{downstreamTime!}"]]},
+                {label: ["Стоянка", "Stop"], values: [["0", "0"], ["0", "0"], ["{p!}", "{p!}"]]},
+                {label: ["Против течения", "Upstream"], values: [["{upstream!}", "{upstream!}"], ["{oneWayDistance!}", "{oneWayDistance!}"], ["{movingTime!} − {downstreamTime!} = {upstreamTime!}", "{movingTime!} − {downstreamTime!} = {upstreamTime!}"]]},
+              ],
+              followup: ["Складываем пути двух переходов. Весь рейс составляет 2 × {oneWayDistance!} = {totalDistance}.", "Add the two moving legs. The round-trip distance is 2 × {oneWayDistance!} = {totalDistance}."],
+            },
           ],
         ],
       },
@@ -2549,9 +2668,18 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
           [
             ["Расстояния между носами", "Distances between the bows"],
             [
-              "Сначала нос второго судна отстаёт от носа первого на начальный просвет и длину первого судна. Это {before} + {left} = {gapBehind}. В конце нос второго судна впереди на конечный просвет и длину второго судна, то есть на {after} + {right} = {gapAhead}.",
-              "At first the second bow trails the first bow by the starting gap plus the first ship’s length, {before} + {left} = {gapBehind}. At the end it leads by the final gap plus the second ship’s length, {after} + {right} = {gapAhead}.",
+              "До обгона к просвету добавляем длину первого судна, потому что оно впереди. После обгона впереди второе судно, поэтому теперь добавляем его длину.",
+              "Before the pass, add the first ship’s length to the gap because it is ahead. The second ship leads after the pass, so then add its length instead.",
             ],
+            {
+              title: ["Положения в начале и конце обгона", "Starting and final positions in the overtake"],
+              rowHeading: ["Замер", "Reading"],
+              columns: [["Просвет, м", "Clearance, m"], ["Длина судна впереди, м", "Length of ship ahead, m"], ["Расстояние между носами, м", "Distance between bows, m"]],
+              rows: [
+                {label: ["До обгона", "Before the pass"], values: [["{before!}", "{before!}"], ["{left!}", "{left!}"], ["{before!} + {left!} = {gapBehind!}", "{before!} + {left!} = {gapBehind!}"]]},
+                {label: ["После обгона", "After the pass"], values: [["{after!}", "{after!}"], ["{right!}", "{right!}"], ["{after!} + {right!} = {gapAhead!}", "{after!} + {right!} = {gapAhead!}"]]},
+              ],
+            },
           ],
           [
             ["Выигранное расстояние и разность скоростей", "Distance gained and speed difference"],
@@ -2611,11 +2739,24 @@ export const motionFamilies: {model: Model; entries: Entry[]}[] = [
         answer: "springCurrent",
         steps: [
           [
-            ["Скорости весной", "Spring speeds"],
+            ["Скорости весной и летом", "Spring and summer speeds"],
             [
-              "Пусть v — собственная скорость катера, а c — скорость течения весной. Обе величины измеряем в км/ч. Скорости по течению и против него равны v + c и v − c. По условию v + c = ({spring!}) × (v − c). Собираем слагаемые с v слева и получаем ({spring!} − 1)v = ({spring!} + 1)c, откуда v = {springFactor!}c.",
-              "Let v be the still-water speed and c the spring current speed, both in km/h. The downstream and upstream speeds are v + c and v − c. The given ratio gives v + c = ({spring!}) × (v − c). Collecting the v terms on the left gives ({spring!} − 1)v = ({spring!} + 1)c, so v = {springFactor!}c.",
+              "Пусть v — собственная скорость катера, а c — скорость течения весной. Обе величины измеряем в км/ч. Летом течение слабее на {g}, а собственная скорость катера та же.",
+              "Let v be the still-water speed and c the spring current speed, both in km/h. The summer current slows by {g}, and the still-water speed stays the same.",
             ],
+            {
+              title: ["Сравнение двух сезонов", "Compare the two seasons"],
+              rowHeading: ["Сезон", "Season"],
+              columns: [["По течению, км/ч", "Downstream speed, km/h"], ["Против течения, км/ч", "Upstream speed, km/h"], ["Отношение скоростей", "Speed ratio"]],
+              rows: [
+                {label: ["Весна", "Spring"], values: [["v + c", "v + c"], ["v − c", "v − c"], ["{spring!}", "{spring!}"]]},
+                {label: ["Лето", "Summer"], values: [["v + (c − {g!})", "v + (c − {g!})"], ["v − (c − {g!})", "v − (c − {g!})"], ["{summer!}", "{summer!}"]]},
+              ],
+              followup: [
+                "Из весеннего отношения получаем v + c = ({spring!}) × (v − c). Собираем слагаемые с v слева. Получаем ({spring!} − 1)v = ({spring!} + 1)c, откуда v = {springFactor!}c.",
+                "The spring ratio gives v + c = ({spring!}) × (v − c). Collect the v terms on the left to get ({spring!} − 1)v = ({spring!} + 1)c, so v = {springFactor!}c.",
+              ],
+            },
           ],
           [
             ["Скорости летом", "Summer speeds"],

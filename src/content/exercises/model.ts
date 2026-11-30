@@ -24,20 +24,30 @@ export interface MixedTransportReturnEvidence {
 }
 type StatementEvidence = 'speed-profile-graph' | ShortestRingDistancesEvidence | MixedTransportReturnEvidence
 
+export interface DerivationModelTable {
+  title: Pair
+  rowHeading?: Pair
+  columns: Pair[]
+  rows: {label: Pair; values: Pair[]; total?: boolean}[]
+  followup?: Pair
+}
+
 interface Derivation {
   /** Intermediate quantities in dependency order. */
   calculations: Record<string, [expression: string, unit: string]>
   answer: string
   /** The explanation uses the stated order of events only in this range. */
   positive?: string[]
-  /** Interpolate a quantity by name, adding ! to omit its unit in formulas. */
-  steps: [title: Pair, body: Pair][]
+  integers?: string[]
+  /** Interpolate a quantity by name in prose or table cells, adding ! to omit its unit. */
+  steps: [title: Pair, body: Pair, model?: DerivationModelTable][]
 }
 
 interface CompiledDerivation {
   calculations: [id: string, expression: Scalar, unit: string][]
   answer: string
   positive?: string[]
+  integers?: string[]
   steps: Derivation['steps']
 }
 
@@ -148,7 +158,7 @@ function compileDerivation(derivation: Derivation, model: Model): CompiledDeriva
   if (!Object.hasOwn(derivation.calculations, derivation.answer)) {
     throw Error('The proof must calculate its answer')
   }
-  for (const id of derivation.positive ?? []) {
+  for (const id of [...(derivation.positive ?? []), ...(derivation.integers ?? [])]) {
     if (!symbols.has(id)) throw Error('Unknown proof quantity ' + id)
   }
   return {...derivation, calculations}

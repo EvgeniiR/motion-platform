@@ -7,11 +7,11 @@ import type { ProofMoment } from '../solver/evidence'
 import { q, type Rational } from '../domain/rational'
 import type { SceneEvent, Simulation } from '../domain/simulation'
 import { displayUnit } from '../domain/units'
-import { compact, exact, parseTime, sceneTimeReading, timeInUnit, type SceneTimeUnit } from './labels'
+import { compact, exact, parseTime, sceneTimeReading, sceneTimeTicks, timeInUnit, type SceneTimeUnit } from './labels'
 import { pausedReading, readingScale } from './readings'
 import { EventPicker, type EventGroup } from './EventPicker'
 import { Glyph } from './Glyph'
-import { centeredWindow, classroomIncrement, clampTime, fractionSteps, fromSlider, rulerTicks, samplePlayback, toSlider } from './transport'
+import { centeredWindow, classroomIncrement, clampTime, fractionSteps, fromSlider, samplePlayback, toSlider } from './transport'
 import type { Direction, Interval, TimeInput } from './transport'
 import './timeline.css'
 
@@ -31,6 +31,11 @@ interface Props {
 const noMoments: readonly ProofMoment[] = []
 const emptyEvents: readonly SceneEvent[] = []
 const fixedSpeeds = ['0.25', '0.5', '1', '2', '5', '10', '30'].map(id => ({id, pace:q(id)}))
+const minutesPerDay = q(1).div(timeInUnit(q(1), 'd'))
+const fixedDaySpeeds = fixedSpeeds.map(({pace}) => {
+  const minutes = pace.mul(minutesPerDay)
+  return {id:minutes.toString(), pace:minutes}
+})
 const zero = q(0)
 
 const RulerMarks = memo(function RulerMarks({window, groups, timeUnit}: {window: Interval; groups: EventGroup[]; timeUnit: SceneTimeUnit}) {
@@ -46,7 +51,7 @@ const RulerMarks = memo(function RulerMarks({window, groups, timeUnit}: {window:
     observer.observe(element)
     return () => observer.disconnect()
   }, [labelScale])
-  const ticks = rulerTicks(window, divisions)
+  const ticks = sceneTimeTicks(window, divisions, timeUnit)
   return <>
     <div className="mt-ticks" ref={labels} aria-hidden="true">{ticks.map(time =>
       <span key={time.toString()} style={{left: toSlider(time, window) / 100 + '%'}}>{compact(timeInUnit(time, timeUnit))}</span>)}</div>
@@ -93,17 +98,23 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   const [time, setTime] = useState(zero)
   const [clock, setClock] = useState<Playback | null>(null)
   const direction = clock?.direction ?? null
-  const increment = useMemo(() => classroomIncrement(duration), [duration])
+  const increment = useMemo(() => timeUnit === 'd'
+    ? classroomIncrement(timeInUnit(duration, timeUnit)).mul(minutesPerDay) : classroomIncrement(duration), [duration, timeUnit])
   const [customSpeed, setCustomSpeed] = useState<typeof fixedSpeeds[number]>()
   const speed = customSpeed?.pace ?? increment
   const speedOptions = useMemo(() => {
-    const options = [...fixedSpeeds]
+    const options = [...(timeUnit === 'd' ? fixedDaySpeeds : fixedSpeeds)]
     for (const pace of [increment.div(2), increment, increment.mul(2)]) {
       if (!options.some(option => option.pace.cmp(pace) === 0)) options.push({id:pace.toString(), pace})
     }
     if (customSpeed && !options.some(option => option.id === customSpeed.id)) options.push(customSpeed)
     return options.sort((a, b) => a.pace.cmp(b.pace))
-  }, [increment, customSpeed])
+  }, [increment, customSpeed, timeUnit])
+  const paceLabel = {
+    s: tr('Секунд сцены за секунду показа', 'Scene seconds per second of playback'),
+    min: tr('Минут сцены за секунду показа', 'Scene minutes per second of playback'),
+    d: tr('Суток сцены за секунду показа', 'Scene days per second of playback'),
+  }[timeUnit]
   const [customStep, setCustomStep] = useState<Rational>()
   const step = customStep ?? increment
   const [stepDraft, setStepDraft] = useState<string>()
@@ -307,8 +318,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
         <button type="button" className="mt-square" aria-label={tr('Шаг вперёд', 'Step forward')} title={tr('Вперёд на {{0}}', 'Forward by {{0}}', sceneTimeReading(step, timeUnit))} disabled={time.cmp(duration) >= 0} onClick={() => moveStep(1)}><Glyph name="next" /></button>
       </div>
       <button type="button" className="mt-reverse" aria-label={tr('Показать в обратном порядке', 'Play backward')} aria-pressed={direction === -1} title={tr('Показать в обратном порядке', 'Play backward')} onClick={() => play(-1)}><Glyph name="reverse" /><span>{tr('Назад', 'Reverse')}</span></button>
-      <label className="mt-speed"><span>{tr('За 1 с показа', 'Per real second')}</span><select aria-label={timeUnit === 's'
-        ? tr('Секунд сцены за секунду показа', 'Scene seconds per second of playback') : tr('Минут сцены за секунду показа', 'Scene minutes per second of playback')}
+      <label className="mt-speed"><span>{tr('За 1 с показа', 'Per real second')}</span><select aria-label={paceLabel}
         value={customSpeed?.id ?? ''} onChange={e => changeSpeed(e.target.value)}>
         <optgroup label={tr('Автоматически', 'Automatic')}><option value="">{pausedReading(timeInUnit(increment, timeUnit))} {unit}</option></optgroup>
         <optgroup label={tr('Задать темп', 'Set speed')}>{speedOptions.map(option => <option key={option.id} value={option.id}>{pausedReading(timeInUnit(option.pace, timeUnit))} {unit}</option>)}</optgroup>

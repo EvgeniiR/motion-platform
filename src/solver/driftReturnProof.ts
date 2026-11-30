@@ -7,7 +7,8 @@ import { tr } from '../i18n/messages'
 import { eventEquation } from './eventEquations'
 import { format, reader, unitName, type Problem, type Solution, type Step } from './facts'
 import { divisionText, expressionText } from './notation'
-import { polynomialRoots } from './polynomial'
+import { factoredQuadratic, polynomialRoots } from './polynomial'
+import { riverLegLabel, riverModel } from './riverModel'
 
 /** A single drift observation can determine the sailing time of a return
  * voyage. Keep the ordinary proof when other premises or branches are needed. */
@@ -59,7 +60,7 @@ export function driftReturnProof(problem: Problem, result: Extract<Solution, {st
 
   const equation = eventEquation(problem, fact)
   const roots = polynomialRoots(problem, equation.left, equation.right)
-  if (roots?.id !== parameter.id || roots.roots.length !== 2 || equation.towardMark.length !== 2) return
+  if (roots?.id !== parameter.id || roots.roots.length !== 2 || !roots.expandedEquation || equation.towardMark.length !== 2) return
   const [acceptable, rejected] = [...roots.roots].sort((a,b) => b.cmp(a))
   if (acceptable.cmp(result.answerKey) !== 0 || acceptable.cmp(flow) <= 0 || rejected.cmp(flow) > 0) return
   const down = acceptable.add(flow), up = acceptable.sub(flow)
@@ -71,11 +72,12 @@ export function driftReturnProof(problem: Problem, result: Extract<Solution, {st
   const returnMoment = result.steps.find(step => step.moment?.markId === homeId && q(step.moment.minutes).cmp(returnTime) === 0)?.moment
   if (!turnMoment || !returnMoment) return
 
-  const timeUnit = unitName(period === 60 ? 'h' : 'min')
+  const durationUnit = period === 60 ? 'h' : 'min'
+  const timeUnit = unitName(durationUnit)
   const distanceUnit = unitName(units.quantity), rateUnit = unitName(units.rate)
   const show = (scalar: Scalar) => expressionText(scalar, problem, parameter.id)
   const symbol = roots.symbol
-  const amount = format(acceptable), stream = format(flow), span = format(distance)
+  const amount = format(acceptable), stream = format(flow)
   const raftName = actorProseName(drifting,'start'), boatName = actorProseName(vessel,'start')
   const delayText = delay.cmp(0) === 0
     ? tr(' Оба начинают движение одновременно, поэтому это и есть время рейса.',
@@ -93,14 +95,20 @@ export function driftReturnProof(problem: Problem, result: Extract<Solution, {st
         '{{0}} drifts with the current at {{1}} {{2}}. Covering {{3}} {{4}} took {{5}} = {{6}} {{7}}.',
         raftName,stream,rateUnit,format(path),distanceUnit,divisionText(path,flow),format(driftTime),timeUnit) + delayText},
     {title:tr('Складываем времена двух переходов','Add the times for the two legs'), methodKey:'drift-return:time-equation',
-      body:tr('Пусть {{0}} — собственная скорость судна в {{1}}. Скорость относительно берега равна {{2}} по течению и {{3}} против течения. Делим путь {{4}} {{5}} на каждую скорость и складываем оба времени.',
-        'Let {{0}} be the vessel’s still-water speed in {{1}}. Its speed relative to shore is {{2}} downstream and {{3}} upstream. Divide the distance of {{4}} {{5}} by each speed and add the two times.',
-        symbol,rateUnit,show(equation.towardMark[0]),show(equation.towardMark[1]),span,distanceUnit) +
-        '\n' + show(equation.left) + ' = ' + show(equation.right) + '.'},
-    {title:tr('Выбираем допустимую скорость','Choose the feasible speed'), methodKey:'drift-return:feasible-root', established,
-      body:tr('Для возвращения против течения нужно {{0}} > {{1}}. Корни уравнения — {{2}} и {{3}}. Этому условию подходит только {{2}} {{4}}.',
-        'To travel back upstream, {{0}} must be greater than {{1}}. The roots are {{2}} and {{3}}. Only {{2}} {{4}} satisfies this condition.',
-        symbol,stream,amount,format(rejected).replace(/^-/, '−'),rateUnit)},
+      body:tr('Пусть {{0}} — собственная скорость судна в {{1}}. По течению прибавляем скорость воды, против течения вычитаем. Делим путь на каждую скорость относительно берега.',
+        'Let {{0}} be the vessel’s still-water speed in {{1}}. Add the current speed downstream and subtract it upstream. Divide the distance by each shore speed.',
+        symbol,rateUnit),
+      model:riverModel(units.rate,units.quantity,durationUnit,equation.towardMark.map((rate, i) => ({
+        label:riverLegLabel(i === 0),
+        values:[show(rate),format(distance),show({op:'div',left:distance.toString(),right:rate})],
+      })),tr('Сумма двух длительностей равна времени рейса, которое нашли по движению плота.',
+        'The two durations add up to the travel time found from the raft’s drift.') +
+        '\n' + show(equation.left) + ' = ' + show(equation.right) + '.')},
+    {title:tr('Решаем уравнение и выбираем скорость','Solve the equation and choose the speed'), methodKey:'drift-return:feasible-root', established,
+      body:tr('Для возвращения против течения нужно {{0}} > {{1}}. Умножим уравнение на ({{0}} + {{1}})({{0}} − {{1}}) и разложим полученный многочлен на множители.\n{{5}}\nИз корней {{2}} и {{3}} подходит только {{2}} {{4}}.',
+        'To travel back upstream, {{0}} must be greater than {{1}}. Multiply the equation by ({{0}} + {{1}})({{0}} − {{1}}) and factor the resulting polynomial.\n{{5}}\nOf the roots {{2}} and {{3}}, only {{2}} {{4}} fits.',
+        symbol,stream,amount,format(rejected).replace(/^-/, '−'),rateUnit,
+        roots.expandedEquation + '. ' + factoredQuadratic(roots) + '.')},
     {title:tr('Разворот у отметки «{{0}}»','Turning at {{0}}',turnaround.label), methodKey:'drift-return:turn', moment:turnMoment,
       body:tr('Со скоростью {{0}} + {{1}} = {{2}} {{3}} путь по течению занимает {{4}} = {{5}} {{6}}.',
         'At {{0}} + {{1}} = {{2}} {{3}}, the downstream leg takes {{4}} = {{5}} {{6}}.',

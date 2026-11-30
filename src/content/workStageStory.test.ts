@@ -31,7 +31,7 @@ describe('orders with a common change of phase', () => {
       expect(solution).toMatchObject({status: 'solved', answerKey: answer})
       if (id === 'work-simultaneous-swap') {
         expect(solution.steps[0].title).toBe(locale === 'ru' ? 'Сравним время двух этапов' : 'Compare the two phase durations')
-        expect(solution.steps[1].body).toContain('2 × 2 = 4')
+        expect(solution.steps[1].model?.rows[0].values).toEqual(['2', '2', '2 × 2 = 4'])
       }
     })
   })

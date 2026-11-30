@@ -185,8 +185,8 @@ function sightings(ctx: StoryContext, actor: Actor): StatementStory | undefined 
   if (usesCurrentStatementWording()) {
     if (actor.glyph !== 'boat') return
     const name = ctx.bind({kind:'actor',actorId:actor.id},undefined,'indefinite')
-    const facts = [say('По озеру вдоль прямой линии с постоянной скоростью плывёт {{0}}. На карте вдоль этой линии проведена координатная ось с делениями в километрах. Ноль оси выбран произвольно.',
-      'On a lake, {{0}} travels in a straight line at a constant speed. The map shows a coordinate axis along this line, marked in kilometres. The zero point can be anywhere on the line.',name),
+    const facts = [say('По озеру вдоль прямой линии с постоянной скоростью плывёт {{0}}. Направление движения остаётся тем же. На карте вдоль этой линии проведена координатная ось с делениями в километрах. Ноль оси выбран произвольно.',
+      'On a lake, {{0}} moves along a straight line at a constant speed and in the same direction. The map shows a coordinate axis along this line, marked in kilometres. The zero point can be anywhere on the line.',name),
       ...[...observations].sort((a,b) => q(a.minutes).cmp(q(b.minutes))).map(o => say('Через {{0}} после выхода судно было у отметки {{1}}.',
         'The boat was at the {{1}} mark {{0}} after setting off.',ctx.amount(o.minutes,ctx.units.time),ctx.amount(o.value,ctx.units.quantity)))]
     return {facts:[join(facts,' ')],includesObservations:true,question:say('У какой отметки будет судно через {{0}} после выхода?',

@@ -5,6 +5,7 @@ import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing
 import { openVariantDocument } from '../library/storage'
 import { catalog } from './catalog'
 import { withReleasedStatementWording } from './statementWording'
+import { resolveStatement } from './statementBindings'
 import { generateStatementQuestion } from './statement'
 import { displayBuiltinTitle, displayDocument, displayLesson, displayTrialName, documentForIndependentCopy, restoreLessonWording, withCanonicalCatalogWording } from './builtinLocale'
 import { variantBasis } from '../variants/model'
@@ -80,6 +81,18 @@ describe('viewer wording for built-in documents', () => {
         .toBe('Teacher’s own  question')
       expect(JSON.stringify(doc)).toBe(raw)
     })
+  })
+
+  it('states the constant speeds in both midpoint train conditions in each language', () => {
+    for (const [locale,constantSpeed] of [['ru','с постоянной скоростью'], ['en','at a constant speed']] as const) {
+      withAppLocale(locale, () => {
+        for (const id of ['practice-route-rail-midpoint','exercise-midpoint-trains']) {
+          const doc = builtinDocument(byId(id))
+          expect(resolveStatement(doc)).toMatchObject({text:expect.stringContaining(constantSpeed),missing:0,unknown:0})
+          expect(withReleasedStatementWording(() => resolveStatement(doc)).text).not.toContain(constantSpeed)
+        }
+      })
+    }
   })
 
   it('reads released public-copy labels after the catalog label changes', () => {

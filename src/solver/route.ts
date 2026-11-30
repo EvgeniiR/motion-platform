@@ -10,6 +10,7 @@ import { continuousMatch } from './cyclic'
 import { separationMoment, type ParticipantPair, type ProofMoment, type RouteEvidence } from './evidence'
 import { Contradiction, format, label, number, type Linear, type Problem, reader, type Solution, type Step, unitName } from './facts'
 import { participant, type Interval, type Premises } from './intervals'
+import { travelModel } from './modelTable'
 
 type Arrival = Extract<Question, {kind:'arrival'}>
 type Pair = Extract<Question, {kind:'firstCoincidence' | 'separation'}>
@@ -50,6 +51,20 @@ function stageTitle(start: Rational, end?: Rational) {
   return end ? tr('От {{0}} до {{1}} мин', 'From {{0}} to {{1}} min', format(start), format(end)) : tr('После {{0}} мин', 'After {{0}} min', format(start))
 }
 
+export function travelLegLabel(leg: number) {
+  return tr('Участок {{0}}', 'Leg {{0}}', leg)
+}
+
+interface PathLeg {
+  stageIndex: number
+  start: Rational
+  end: Rational
+  speed: Rational
+  distance: Rational
+  durationFromDistance: boolean
+  moment: ProofMoment
+}
+
 function pathAt(problem: Problem, proof: Premises, question: Distance): Solution {
   const average = question.kind === 'averageSpeed'
   const from = average ? timeGiven(problem, question.fromMinutes) : q(0)
@@ -61,8 +76,12 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
   if (average && time.cmp(from) <= 0) throw new Contradiction(tr('Для средней скорости нужен промежуток положительной длительности.',
     'Average speed requires a time interval of positive duration.'))
   const unit = unitName(problem.scene.unit)
+  const speedUnit = unitName(sceneUnits(problem.scene).rate)
+  const periodUnit = unitName(problem.scene.period === 'hour' ? 'h' : 'min')
   const figure = average ? evidence(problem, 'averageSpeed', tr('Путь с начала промежутка', 'Distance travelled since the start of the interval')) : evidence(problem, 'path', tr('Пройденный путь', 'Distance travelled'))
-  const steps: Step[] = []
+  let steps: Step[] = []
+  const prerequisites: Step[] = []
+  const legs: PathLeg[] = []
   let total = q(0)
   append(figure.rows, from, total, average ? tr('Начало промежутка', 'Start of the interval') : tr('Начало пути', 'Start of the journey'))
   const moment = momentAt(time, average ? tr('Путь за весь промежуток', 'Distance travelled over the whole interval') : tr('Пройденный путь', 'Distance travelled'))
@@ -84,6 +103,19 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
     // A traveller reaching their own landmark gives both the distance of this leg and its duration.
     // Clipped intervals and events triggered by somebody else still need the displacement calculation below.
     const fullLeg = timedByTravel && 'actorId' in next.start && next.start.actorId === motion.actor.id && start.cmp(interval.start) === 0
+    // Other participants can change at an intermediate solver boundary.
+    // Keep the traveller's own constant-speed stage together in the model.
+    const prior = legs.at(-1)
+    const sameStage = prior && prior.stageIndex === motion.next && prior.speed.cmp(speed) === 0
+    const legStart = sameStage ? prior.start : start
+    const active = motion.actor.stages[motion.next - 1]
+    const activeStart = active && proof.starts.get(active.id)?.time
+    if (sameStage) legs.pop()
+    legs.push({
+      stageIndex:motion.next, start:legStart, end, speed, distance:sameStage ? prior.distance.add(increment) : increment,
+      durationFromDistance:Boolean(fullLeg && activeStart && legStart.cmp(activeStart) === 0),
+      moment: fullLeg ? event.reason!.moment ?? endMoment : endMoment,
+    })
     if (fullLeg) {
       const calculation = divisionText(increment,speed.abs())+(proof.period.cmp(1) === 0 ? '' : ' × 60')
       let body = tr('На участок длиной {{0}} {{1}} при скорости {{2}} {{3}} ушло {{4}} = {{5}} мин.',
@@ -95,7 +127,10 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
       append(figure.rows,end,total,endMoment.caption)
       continue
     }
-    if (timedByTravel) steps.push(event.reason!)
+    if (timedByTravel) {
+      steps.push(event.reason!)
+      prerequisites.push(event.reason!)
+    }
     if (figure.construction) {
       const perMinute = speed.abs().div(proof.period)
       const conversion = proof.period.cmp(1) === 0 ? '' : tr(' Скорость {{0}} {{1}} соответствует {{2}} {{3}}/мин.', ' A speed of {{0}} {{1}} gives {{2}} {{3}}/min.',format(speed.abs()),unitName(sceneUnits(problem.scene).rate),format(perMinute),unit)
@@ -121,23 +156,84 @@ function pathAt(problem: Problem, proof: Premises, question: Distance): Solution
   }
   if (!steps.length) steps.push({title:tr('Начало пути', 'Start of the journey'), body:tr('В начальный момент пройденный путь равен нулю при любой начальной координате.',
     'At the start, the distance travelled is zero for any initial position.'), moment})
+  const minutes = time.sub(from)
+  const elapsed = minutes.div(proof.period)
+  const pathSum = legs.map(leg => format(leg.distance)).join(' + ')
+  const timeSum = legs.map(leg => format(leg.end.sub(leg.start).div(proof.period))).join(' + ')
+  const showSums = legs.length >= 2 && legs.length <= 4
+  if (legs.length > 1) {
+    let movingLegs = 0
+    const rows = legs.map(leg => {
+      const speed = leg.speed.abs()
+      const legMinutes = leg.end.sub(leg.start)
+      const duration = legMinutes.div(proof.period)
+      const stopped = speed.cmp(0) === 0
+      const path = format(leg.distance)
+      const durationText = leg.durationFromDistance ? divisionText(leg.distance, speed) + ' = ' + format(duration)
+        : stopped && proof.period.cmp(1) !== 0
+          ? tr('{{0}} мин = {{1}} {{2}}', '{{0}} min = {{1}} {{2}}',format(legMinutes),format(duration),periodUnit)
+          : format(duration)
+      return {
+        label: leg.stageIndex === 0 ? tr('Ожидание старта', 'Wait before departure')
+          : stopped ? tr('Остановка', 'Stop') : travelLegLabel(++movingLegs),
+        values:[
+          format(speed),
+          stopped || leg.durationFromDistance ? path : format(speed) + ' × ' + format(duration) + ' = ' + path,
+          durationText,
+        ],
+        moment:leg.moment,
+      }
+    })
+    const model = travelModel([...rows, {
+      label:tr('Итого', 'Total'), values:['—', format(total), format(elapsed)], total:true,
+    }], speedUnit, unit, periodUnit, tr('Участок', 'Leg'))
+    // The plot still explains how to construct its cumulative readings.
+    figure.construction ??= steps.map(step => step.body)
+    const source = problem.scene.environment === 'river'
+      ? tr('Берём скорость относительно берега.', 'Use the speed relative to the bank.') : ''
+    const signed = legs.some(leg => leg.speed.cmp(0) < 0)
+      ? tr('Для пути берём модуль скорости.', 'Use the magnitude of the velocity for distance travelled.') : ''
+    const waiting = average && legs.some(leg => leg.speed.cmp(0) === 0)
+      ? tr('Остановка добавляет время и не меняет пройденный путь.', 'A stop adds time without changing the distance travelled.') : ''
+    const byDistance = legs.some(leg => leg.durationFromDistance)
+      ? tr('Чтобы найти время на участке, делим его длину на скорость.',
+        'Divide a leg’s distance by its speed to find its duration.') : ''
+    const byTime = legs.some(leg => !leg.durationFromDistance && leg.speed.cmp(0) !== 0)
+      ? tr('Чтобы найти путь за известное время, умножаем скорость на длительность.',
+        'Multiply speed by the given duration to find distance travelled.') : ''
+    steps = [...prerequisites, {
+      title:tr('Путь и время по участкам', 'Distance and time by leg'),
+      body:[source, signed, byDistance, byTime, waiting].filter(Boolean).join(' '),
+      model,
+    }]
+  }
   if (average) {
-    const minutes = time.sub(from)
-    const elapsed = minutes.div(proof.period)
-    const periodUnit = unitName(problem.scene.period === 'hour' ? 'h' : 'min')
     const speed = total.div(elapsed)
-    const answer = format(speed) + ' ' + unitName(sceneUnits(problem.scene).rate)
+    const answer = format(speed) + ' ' + speedUnit
     const duration = tr('{{0}}{{1}} мин{{2}}',
       '{{0}}{{1}} min{{2}}',
       (from.cmp(0) === 0 ? '' : format(time) + ' − ' + format(from) + ' = '), format(minutes), (proof.period.cmp(1) === 0 ? '' : ' = ' + format(elapsed) + ' ' + periodUnit))
-    steps.push({title:tr('Делим весь путь на всё время', 'Divide the total distance by the total time'), moment,
-      body:tr('Время поездки с учётом остановок равно {{0}}. Весь путь равен {{1}} {{2}}. Средняя скорость v = S / t = {{3}} = {{4}}.',
-        'The journey takes {{0}}, including stops. The total distance is {{1}} {{2}}. The average speed is v = S / t = {{3}} = {{4}}.',
-        duration, format(total), unit, divisionText(total, elapsed), answer)})
+    const totals = showSums
+      ? tr('Весь путь равен {{0}} = {{1}} {{2}}. Всё время равно {{3}} = {{4}} {{5}}.',
+        'The total distance is {{0}} = {{1}} {{2}}. The total time is {{3}} = {{4}} {{5}}.',
+        pathSum, format(total), unit, timeSum, format(elapsed), periodUnit)
+      : tr('Время поездки равно {{0}}. Весь путь равен {{1}} {{2}}.',
+        'The journey takes {{0}}. The total distance is {{1}} {{2}}.',duration,format(total),unit)
+    steps.push({
+      title:tr('Делим весь путь на всё время', 'Divide the total distance by the total time'), moment,
+      body:totals + ' ' + tr('Средняя скорость v = S / t = {{0}} = {{1}}.',
+        'The average speed is v = S / t = {{0}} = {{1}}.',divisionText(total, elapsed),answer),
+    })
     figure.construction?.push(tr('Между первой и последней точками пройдено {{0}} {{1}} за {{2}}. Средняя скорость равна {{3}} = {{4}}.',
       'Between the first and last points the traveller covered {{0}} {{1}} in {{2}}. The average speed is {{3}} = {{4}}.',format(total),unit,duration,divisionText(total,elapsed),answer))
     return {status:'solved', answerKey:speed.toString(), answer, steps, moment, evidence:figure}
   }
+  if (legs.length > 1) steps.push({
+    title:tr('Складываем пути', 'Add the distances'), moment,
+    body:tr('Складываем пройденные расстояния из всех участков. Весь путь равен {{0}} {{1}}.',
+      'Add the distance travelled on each leg. The total distance is {{0}} {{1}}.',
+      (showSums ? pathSum + ' = ' : '') + format(total),unit),
+  })
   return {status:'solved', answerKey:total.toString(), answer:format(total) + ' ' + unit, steps, moment, evidence:figure}
 }
 

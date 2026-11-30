@@ -36,6 +36,14 @@ describe('average speed along the ground', () => {
         {minutes:'15',value:'0'}, {minutes:'30',value:'1'}, {minutes:'60',value:'1'}, {minutes:'75',value:'3'},
       ],
     }})
+    lesson.scene.actors.push({...lesson.scene.actors[0], id:'other', stages:[time('other-start','45','5')]})
+    const model = solve(lesson).steps.find(step => step.model)?.model
+    expect(model?.rows).toMatchObject([
+      {values:['4','4 × 0,25 = 1','0,25'], moment:{minutes:'30'}},
+      {label:'Остановка', values:['0','0','30 мин = 0,5 ч'], moment:{minutes:'60'}},
+      {values:['8','8 × 0,25 = 2','0,25'], moment:{minutes:'75'}},
+      {values:['—','3','1'], total:true},
+    ])
     lesson.scene.period = 'minute'
     expect(solve(lesson).answer).toBe('3 км/мин')
   })
@@ -84,6 +92,13 @@ describe('average speed along the ground', () => {
     expect(answer).toMatchObject({status:'solved',answer:'88 км/ч'})
     expect(answer.evidence).toBeUndefined()
     expect(answer.steps.every(s => !s.moment)).toBe(true)
+    const model = answer.steps.find(step => step.model)?.model
+    expect(model?.rows.slice(0,3)).toEqual([
+      {label:'Участок 1', values:['60','d','d/60']},
+      {label:'Участок 2', values:['120','d','d/120']},
+      {label:'Участок 3', values:['110','d','d/110']},
+    ])
+    expect(model?.rows.every(row => !row.moment)).toBe(true)
     expect(answer.steps.at(-1)?.body).toContain('Сокращаем d')
     lesson.scene.landmarks[0].at = '1/4'
     expect(solve(lesson).status).toBe('underdetermined')

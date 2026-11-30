@@ -2,6 +2,7 @@ import { sameScalar, type Scalar } from '../domain/model'
 import { displayUnit, sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, reader, unitName, type Problem, type Solution, type Step } from './facts'
+import { modelTable } from './modelTable'
 
 function parameter(s:Scalar) {
   return typeof s==='object' && 'param' in s ? s.param : undefined
@@ -101,13 +102,23 @@ export function relativeVessels(problem:Problem,result:Extract<Solution,{status:
     : conversionFactor.cmp(1)===0 ? '' : tr(' В единицах ответа {{0}} × {{1}} = {{2}}.',
       ' In the requested units, {{0}} × {{1}} = {{2}}.',format(rate),format(conversionFactor),result.answer)
   const title = tr('Обгон относительно другого судна','Passing in the other vessel’s frame')
+  const model = modelTable(tr('Из чего складывается путь обгона','Parts of the passing distance'), [
+    tr('Расстояние, {{0}}','Distance, {{0}}',unit),
+  ], [
+    {label:tr('Промежуток до обгона','Gap before the pass'), values:[format(before)]},
+    {label:tr('Длина судна «{{0}}»','Length of {{0}}',lead.actor.name), values:[format(lead.length)]},
+    {label:tr('Длина судна «{{0}}»','Length of {{0}}',fast.actor.name), values:[format(fast.length)]},
+    {label:tr('Промежуток после обгона','Gap after the pass'), values:[format(after)]},
+    {label:tr('Всего','Total'), values:[[before,lead.length,fast.length,after].map(format).join(' + ')+' = '+format(gain)], total:true},
+  ],tr('Часть пути','Component'))
   return [
-    {title,body:tr('Рассмотрим движение относительно судна «{{0}}». Сначала нос судна «{{1}}» проходит начальный промежуток {{2}} {{3}}, затем — всю длину судна «{{0}}» ({{4}} {{3}}). Чтобы и корма прошла вперёд на {{5}} {{3}}, нужно прибавить собственную длину {{6}} {{3}} и конечный промежуток {{5}} {{3}}. Получаем {{2}} + {{4}} + {{6}} + {{5}} = {{7}} {{3}}.',
-      'View the pass from {{0}}. The bow of {{1}} first closes the {{2}} {{3}} gap and then passes the full {{4}} {{3}} length of {{0}}. For the stern of {{1}} to finish {{5}} {{3}} clear, add its own length of {{6}} {{3}} and the final gap of {{5}} {{3}}. The total gain is {{2}} + {{4}} + {{6}} + {{5}} = {{7}} {{3}}.',
-      lead.actor.name,fast.actor.name,format(before),unit,format(lead.length),format(after),format(fast.length),format(gain))},
+    {title,model,body:tr('Смотрим на обгон с судна «{{0}}». Нос судна «{{1}}» закрывает начальный промежуток и проходит вдоль всего судна «{{0}}». Чтобы корма «{{1}}» вышла вперёд с заданным просветом, прибавляем длину «{{1}}» и конечный промежуток.',
+      'View the pass from {{0}}. The bow of {{1}} closes the initial gap and passes the full length of {{0}}. Add the length of {{1}} and the final gap so its stern clears the other bow by the stated distance.',
+      lead.actor.name,fast.actor.name)},
     {title:tr('Конец измерения','End of the measurement'),moment:result.steps.find(s=>s.moment?.minutes===elapsed.toString())?.moment,
-      body:tr('Делим выигрыш в пути на время обгона. {{0}}/{{1}} = {{2}} {{3}}/мин.',
-        'Divide the distance gained by the passing time. {{0}}/{{1}} = {{2}} {{3}}/min.',format(gain),format(elapsed),format(rate),unit)
+      body:tr('Делим перемещение судна «{{4}}» относительно судна «{{5}}» на время между замерами. {{0}}/{{1}} = {{2}} {{3}}/мин.',
+        'Divide the distance travelled by {{4}} relative to {{5}} by the time between readings. {{0}}/{{1}} = {{2}} {{3}}/min.',
+        format(gain),format(elapsed),format(rate),unit,fast.actor.name,lead.actor.name)
         +converted},
   ]
 }

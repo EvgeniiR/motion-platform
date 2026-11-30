@@ -3,8 +3,9 @@ import { tr } from '../i18n/messages'
 import type { Question } from '../domain/model';
 import { q, Rational } from '../domain/rational';
 import { format, label, type Problem, type Solution, type Step, unitName } from './facts';
-import { differenceText, divisionText } from './notation';
+import { differenceText, divisionText, signedValue } from './notation';
 import { participant, type Premises } from './intervals';
+import { modelTable } from './modelTable';
 
 export function continuousMatch(start: Rational, steps: Step[]): Solution {
   steps.push({ title: tr('Совместное движение', 'Moving together'), body: tr('Условие выполняется непрерывно после {{0}} мин. Между началом этого промежутка и любым следующим подходящим моментом есть ещё один.',
@@ -141,7 +142,19 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
         'In one {{0}}, {{1}} {{2}} {{3}}{{4}} and {{5}} {{2}} {{6}}{{4}}. Their relative velocity is {{7}} = {{8}}{{9}}.',
         (perHour ? tr('час', 'hour') : tr('минуту', 'minute')), actorProseName(second.actor), verb, secondRate, unit,
         actorProseName(first.actor), firstRate, differenceText(second.rate.times(scale), first.rate.times(scale), problem), magnitude(speed), rateUnit);
-    steps.push({title:hands ? tr('Скорость относительного поворота', 'Relative angular velocity') : tr('Относительная скорость', 'Relative velocity'), body:rateBody});
+    const firstSigned = signedValue(first.rate.times(scale), problem);
+    const secondSigned = signedValue(second.rate.times(scale), problem);
+    const rateModel = usualHandRates ? undefined : modelTable(tr('Скорости в выбранном направлении', 'Velocities in the chosen direction'),
+      [clock ? tr('Угловая скорость, {{0}}', 'Angular velocity, {{0}}', rateUnit.trim())
+        : tr('Скорость, {{0}}', 'Velocity, {{0}}', rateUnit.trim())], [
+        {label:first.actor.name, values:[firstSigned]},
+        {label:second.actor.name, values:[secondSigned]},
+        {label:tr('Второй относительно первого', 'Second relative to first'), values:[
+          differenceText(second.rate.times(scale), first.rate.times(scale), problem) + ' = ' + signedValue(relativeRate.times(scale), problem),
+        ], total:true},
+      ]);
+    steps.push({title:hands ? tr('Скорость относительного поворота', 'Relative angular velocity') : tr('Относительная скорость', 'Relative velocity'),
+      body:rateBody, model:rateModel});
     if (speed.cmp(0) === 0) {
       if (residues.some(residue => residue.cmp(phase) === 0)) return continuousMatch(start, steps);
       steps.push({ title: tr('Постоянное расстояние', 'Constant separation'), body: tr('При равных скоростях расстояние между участниками сохраняется. На этом промежутке нужное положение не возникнет.',
@@ -219,7 +232,19 @@ export function cyclicMeeting(problem: Problem, proof: Premises, question: Extra
           turns.toString(), magnitude(circle), magnitude(lastArc), measure(distance));
     }
     const caption = ordinal > 1 ? tr('{{0}} № {{1}}', '{{0}} #{{1}}', event, ordinal) : event;
-    steps.push({ title: caption, body: reasoning });
+    // List the distinct matching offsets in a single revolution. The ordinal
+    // calculation above still handles arbitrarily many revolutions exactly.
+    const offsetModel = !equallySpaced ? modelTable(
+      clock ? tr('Два положения за оборот', 'Two configurations in one turn') : tr('Два положения за круг', 'Two configurations in one lap'),
+      [clock ? tr('Относительный поворот, °', 'Relative turn, °')
+        : tr('Относительный путь, {{0}}', 'Relative distance, {{0}}', unit.trim()),
+      tr('Время до положения, мин', 'Time to the configuration, min')],
+      offsets.map((offset, i) => ({
+        label:tr('Положение {{0}}', 'Configuration {{0}}', i + 1),
+        values:[magnitude(offset), format(offset.div(speed.abs()).mul(proof.period))],
+      })),
+    ) : undefined;
+    steps.push({ title: caption, body: reasoning, model:offsetModel });
     const duration = tr('{{0}}{{1}} = {{2}} мин.',
       '{{0}}{{1}} = {{2}} min.',
       divisionText(distance.mul(scale), speed.abs().mul(scale)), (perHour ? ' × 60' : ''), format(wait));

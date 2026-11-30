@@ -23,6 +23,14 @@ it.each(['ru','en'] as const)('constructs the curve from the joint time and gap 
   expect(graph).not.toContain('data-work-run')
 })
 
+it.each(['table','graph'] as const)('uses the shorter trial formula in the search bounds for the %s',method => {
+  const lesson = catalog.find(l => l.id === 'practice-flow-cistern-time-gap')!
+  const comparison = renderToStaticMarkup(<WorkComparisonFigure lesson={lesson} analysis={analyzeWorkComparison(lesson)} method={method}/>)
+  expect(comparison).toContain('При t = 6 доля 6/t уже равна 1.')
+  expect(comparison).toContain('При t = 12 доля 6/t равна половине, а доля 6/(t + 5) — не больше половины.')
+  expect(comparison).toContain('0,6 + 0,4 = 1')
+})
+
 it('constructs an unmeasured inlet line by subtracting increases over equal times',() => {
   const lesson = structuredClone(catalog.find(l => l.id === 'tank-compared-inlets')!)
   lesson.scene.initialStock = '20'

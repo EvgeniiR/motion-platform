@@ -7,6 +7,7 @@ import { q, type Rational } from '../domain/rational'
 import { displayUnit, sceneUnits } from '../domain/units'
 import { Contradiction, Unproved, format, number, project, reader, unitName, type Linear, type Problem, type Step } from './facts'
 import { divisionText } from './notation'
+import { modelTable } from './modelTable'
 
 const equal = (a:Linear,b:Linear) => {
   const difference = a.minus(b)
@@ -110,7 +111,7 @@ export function meetingPlanEnds(lesson:Lesson, simulation:Simulation): ReadonlyM
   return ends
 }
 
-export function compareMeetingPlans(problem:Problem): {steps:Step[]; equationSteps:Step[]} | undefined {
+export function compareMeetingPlans(problem:Problem): {steps:Step[]; equationSteps:Step[]; equationAlternative:true} | undefined {
   const {scene,question} = problem
   if (scene.environment !== 'road' || question.kind !== 'parameter' || scene.actors.length !== 4) return
   const target = problem.parameters.find(p => p.id === question.paramId)
@@ -143,14 +144,24 @@ export function compareMeetingPlans(problem:Problem): {steps:Step[]; equationSte
       format(plan.distance), unitName(units.quantity), format(plan.time), periodUnit, divisionText(plan.distance,plan.time), format(total), rateUnit),
       moment:{minutes:plan.time.mul(period).toString(),markId:plan.markId,caption:plan.caption}}
   }
-  const steps = [closing(base,v1,tr('Скорость сближения в первом заезде', 'Closing speed in the first race')), closing(next,v2,tr('Скорость сближения во втором заезде', 'Closing speed in the second race')),
-    {title:tr('Сравниваем прибавки к скоростям', 'Compare the increases in speed'), body:tr('Скорость сближения выросла на {{0}} − {{1}} = {{2}} {{3}}. Из них {{4}} {{3}} прибавил другой участник. На изменение искомой скорости пришлось {{2}} − {{4}} = {{5}} {{3}}. {{6}}',
+  const table = modelTable(tr('Сравнение заездов', 'Compare the races'), [
+    tr('Путь до встречи двух участников, {{0}}', 'Combined distance to the meeting, {{0}}', unitName(units.quantity)),
+    tr('Длительность, {{0}}', 'Duration, {{0}}', periodUnit),
+    tr('Скорость сближения, {{0}}', 'Closing speed, {{0}}', rateUnit),
+  ], [
+    {label:tr('Первый', 'First'), values:[format(base.distance), format(base.time), format(v1)]},
+    {label:tr('Второй', 'Second'), values:[format(next.distance), format(next.time), format(v2)]},
+  ], tr('Заезд', 'Race'))!
+  table.followup = tr('Скорость сближения выросла на {{0}} − {{1}} = {{2}} {{3}}. Из них {{4}} {{3}} прибавил другой участник. На изменение искомой скорости пришлось {{2}} − {{4}} = {{5}} {{3}}. {{6}}',
       'The closing speed increased by {{0}} − {{1}} = {{2}} {{3}}. The other participant accounts for {{4}} {{3}} of that increase. The increase in the speed we want is {{2}} − {{4}} = {{5}} {{3}}. {{6}}',
       format(v2), format(v1), format(difference), rateUnit, format(gain.constant), format(extra), (factor.cmp(2) === 0 ? tr('При удвоении прибавка равна исходной скорости.',
         'Doubling a speed increases it by exactly its original value.') :
         tr('При умножении скорости на {{0}} прибавка составляет {{0}} − 1 = {{1}} исходной скорости. Значит, исходная скорость равна {{2}} = {{3}} {{4}}.',
           'Multiplying the speed by {{0}} increases it by {{0}} − 1 = {{1}} times its original value. The original speed is therefore {{2}} = {{3}} {{4}}.',
-          format(factor), format(multiplier), divisionText(extra,multiplier), format(speed), rateUnit))),
+          format(factor), format(multiplier), divisionText(extra,multiplier), format(speed), rateUnit)))
+  const steps = [closing(base,v1,tr('Скорость сближения в первом заезде', 'Closing speed in the first race')), closing(next,v2,tr('Скорость сближения во втором заезде', 'Closing speed in the second race')),
+    {title:tr('Сравниваем прибавки к скоростям', 'Compare the increases in speed'),
+      body:tr('Оба заезда начинаются с одного и того же расстояния между участниками.', 'The riders start the same distance apart in both races.'), model:table,
       established:{parameterId:target.id,value:speed.toString()}}]
   const otherSpeed = v1.sub(speed)
   const equations = [
@@ -162,5 +173,5 @@ export function compareMeetingPlans(problem:Problem): {steps:Step[]; equationSte
       'Subtracting eliminates y: ({{0}} − 1)x = {{1}} − {{2}} = {{3}}. Hence x = {{4}} = {{5}} {{6}} and y = {{2}} − {{5}} = {{7}} {{6}}.',format(factor),format(v2.sub(gain.constant)),format(v1),format(extra),divisionText(extra,multiplier),format(speed),rateUnit,format(otherSpeed))},
     {title:tr('Проверка в исходном равенстве','Check the original equation'),body:tr('В первом заезде {{0}} × ({{1}} + {{2}}) = {{3}} {{4}}. Во втором {{5}} × ({{6}} × {{1}} + {{2}} + {{7}}) = {{3}} {{4}}.',
       'The distance in the first race is {{0}} × ({{1}} + {{2}}) = {{3}} {{4}}. In the second it is {{5}} × ({{6}} × {{1}} + {{2}} + {{7}}) = {{3}} {{4}}.',format(base.time),format(speed),format(otherSpeed),format(base.distance),unitName(units.quantity),format(next.time),format(factor),format(gain.constant))}]
-  return {steps,equationSteps:equations}
+  return {steps,equationSteps:equations,equationAlternative:true}
 }

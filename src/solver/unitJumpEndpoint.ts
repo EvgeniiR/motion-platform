@@ -1,6 +1,7 @@
 import { sceneUnits } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, reader, type Problem, type Solution, type Step } from './facts'
+import { modelTable } from './modelTable'
 
 /** The two animation trials represent the extremes of the unit-jump problem. */
 export function unitJumpEndpointFacts(problem:Problem) {
@@ -37,10 +38,19 @@ export function unitJumpEndpointProof(problem:Problem, result:Solution): Step[] 
   if (!facts || facts.count.add(1).cmp(result.answerKey) !== 0) return
 
   const n = format(facts.count)
+  const directionModel = modelTable(tr('Смещение при прыжках', 'Displacement from the jumps'), [
+    tr('Число прыжков', 'Number of jumps'),
+    tr('Смещение', 'Displacement'),
+  ], [
+    {label:tr('Вправо', 'Right'), values:['k', 'k']},
+    {label:tr('Влево', 'Left'), values:[n + ' − k', '−(' + n + ' − k)']},
+    {label:tr('Итого', 'Total'), values:[n, '2·k − ' + n], total:true},
+  ], tr('Направление', 'Direction'))
   return [{
     title:tr('От чего зависит конечная точка', 'What determines the endpoint'),
     body:tr('Обозначим число прыжков вправо через k. Из {{0}} прыжков {{0}} − k сделаны влево. Каждый прыжок вправо прибавляет 1 к координате, а влево — вычитает 1. Получаем конечную координату k − ({{0}} − k) = 2k − {{0}}.',
       'Suppose k of the {{0}} jumps go to the right. The other {{0}} − k go to the left. Each right jump adds 1 to the starting coordinate, and each left jump subtracts 1. The endpoint is k − ({{0}} − k) = 2k − {{0}}.', n),
+    model:directionModel,
   },{
     title:tr('Сколько конечных точек возможно', 'Count the possible endpoints'),
     body:tr('Число k может быть любым целым от 0 до {{0}} включительно. При увеличении k на 1 конечная координата увеличивается на 2, поэтому все полученные точки различны. Всего {{0}} + 1 = {{1}}.',

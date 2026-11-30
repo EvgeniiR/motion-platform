@@ -5,6 +5,7 @@ import { tr } from '../i18n/messages'
 import type { TrainEvidence } from './evidence'
 import { format, reader, unitName, type Problem, type Step } from './facts'
 import type { Premises } from './intervals'
+import { travelModel } from './modelTable'
 import { divisionText } from './notation'
 
 /** Put a disclosed speed or time in the units used for the calculation. A
@@ -79,22 +80,34 @@ export function trainTimingSteps(problem:Problem, proof:Premises, actor:Actor, s
   const remaining = path.sub(beforeDistance), afterTime = remaining.div(afterRate)
   if (remaining.cmp(0) <= 0 || switchTime.add(afterTime).cmp(exit) !== 0) return
   const beforeSeconds = beforeTime.mul(60), afterSeconds = afterTime.mul(60)
-  const speed1 = trainMeasurement(problem,approach.rate,units.rate,firstRate,units.quantity+'/min')
-  const speed2 = trainMeasurement(problem,change.rate,units.rate,afterRate,units.quantity+'/min')
   const changeAt = trainMeasurement(problem,change.start.minutes,'min',switchTime.mul(60),'s')
-  const arrival = (start.cmp(0) === 0 ? '' : format(start) + ' + ') + divisionText(approachDistance,firstRate)
+  const beforeSpeed = firstRate.div(60), afterSpeed = afterRate.div(60)
+  const arrival = (start.cmp(0) === 0 ? '' : format(start.mul(60)) + ' + ') + divisionText(approachDistance,beforeSpeed)
+  const perSecond = units.quantity + '/s'
+  const beforeDisplay = trainMeasurement(problem,approach.rate,units.rate,beforeSpeed,perSecond)
+  const afterDisplay = trainMeasurement(problem,change.rate,units.rate,afterSpeed,perSecond)
+  const speedChange = tr('Смена скорости', 'Speed change')
+  const model = travelModel([
+    {label:tr('До смены скорости', 'Before the speed change'), moment:entryMoment, values:[
+      format(beforeSpeed), format(beforeSpeed) + ' × ' + format(beforeSeconds) + ' = ' + format(beforeDistance), format(beforeSeconds),
+    ]},
+    {label:tr('После смены скорости', 'After the speed change'), moment:{minutes:switchTime.toString(),caption:speedChange}, values:[
+      format(afterSpeed), format(path) + ' − ' + format(beforeDistance) + ' = ' + format(remaining),
+      divisionText(remaining,afterSpeed) + ' = ' + format(afterSeconds),
+    ]},
+  ], unitName(perSecond), unit, unitName('s'), tr('Этап', 'Phase'))
   return [
     {title:tr('Когда голова поезда достигла отметки?', 'When did the front reach the marker?'),body:
-      tr('В начале наблюдения от головы поезда до отметки «{{0}}» было {{1}} {{2}}. Начальная скорость {{3}}. Голова поезда достигла отметки в момент {{4}} = {{5}} мин = {{6}} с.',
-        'At the start of the observation, the front of the train was {{1}} {{2}} from “{{0}}”. At {{3}}, it reached the marker at {{4}} = {{5}} min = {{6}} s.',
-        entryMark.label,format(approachDistance),unit,speed1,arrival,format(entry),format(entry.mul(60))),moment:entryMoment},
-    {title:tr('Сколько поезд прошёл до смены скорости?', 'How far did it travel before its speed changed?'),body:
-      tr('Скорость изменилась через {{0}} от начала наблюдения. За {{1}} − {{2}} = {{3}} с после достижения отметки поезд прошёл {{4}} × ({{3}} ÷ 60) = {{5}} {{6}}.',
-        'The speed changed {{0}} after the observation began. In the {{1}} − {{2}} = {{3}} s since the front reached the marker, the train travelled {{4}} × ({{3}} ÷ 60) = {{5}} {{6}}.',
-        changeAt,format(switchTime.mul(60)),format(entry.mul(60)),format(beforeSeconds),format(firstRate),format(beforeDistance),unit)},
-    {title:tr('Когда пройдёт последний вагон?', 'When does the rear clear?'),body:measuredSpan + distance + ' ' +
-      tr('Осталось {{0}} − {{1}} = {{2}} {{3}}. Скорость теперь {{4}}, поэтому оставшийся путь займёт {{5}} = {{6}} мин = {{7}} с. От входа до полного выхода пройдёт {{8}} + {{7}} = {{9}} с.',
-        'That leaves {{0}} − {{1}} = {{2}} {{3}}. At the new speed of {{4}}, the remaining distance takes {{5}} = {{6}} min = {{7}} s. From entry to full clearance, the time is {{8}} + {{7}} = {{9}} s.',
-        format(path),format(beforeDistance),format(remaining),unit,speed2,divisionText(remaining,afterRate),format(afterTime),format(afterSeconds),format(beforeSeconds),format(beforeSeconds.add(afterSeconds))),moment:exitMoment},
+      tr('От головы поезда до отметки «{{0}}» было {{1}} {{2}}. Начальная скорость {{3}}. Голова поезда достигла отметки в момент {{4}} = {{5}} с.',
+        'The front started {{1}} {{2}} from “{{0}}”. At {{3}}, it reached the marker at {{4}} = {{5}} s.',
+        entryMark.label,format(approachDistance),unit,beforeDisplay,arrival,format(entry.mul(60))),moment:entryMoment},
+    {title:tr('Два этапа проезда', 'Two phases of passage'),model,body:measuredSpan + distance + ' ' +
+      tr('Скорость изменилась через {{0}} от начала наблюдения, спустя {{1}} − {{2}} = {{3}} с после достижения отметки. Новая скорость {{4}}. Из всего пути вычтем путь за первые {{3}} с, а остаток поделим на новую скорость.',
+        'The speed changed {{0}} after the observation began, or {{1}} − {{2}} = {{3}} s after reaching the marker. The new speed was {{4}}. Subtract the distance travelled in the first {{3}} s, then divide the remaining distance by the new speed.',
+        changeAt,format(switchTime.mul(60)),format(entry.mul(60)),format(beforeSeconds),afterDisplay)},
+    {title:tr('Длительность полного проезда', 'Time to pass completely'),body:
+      tr('Сложим длительности двух этапов. От входа до полного выхода пройдёт {{0}} + {{1}} = {{2}} с.',
+        'Add the durations of the two phases. The full passage takes {{0}} + {{1}} = {{2}} s.',
+        format(beforeSeconds),format(afterSeconds),format(beforeSeconds.add(afterSeconds))),moment:exitMoment},
   ]
 }

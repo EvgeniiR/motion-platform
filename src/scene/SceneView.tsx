@@ -9,7 +9,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isAccumulation, isCyclic, type Environment, type Lesson } from '../domain/model';
 import { isMeasuredTrain } from '../domain/train';
 import type { Frame, Simulation } from '../domain/simulation';
-import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units';
+import { displayUnit, resolveQuantity, sceneUnits, unitConversion } from '../domain/units';
 import { velocitySceneUnits } from '../domain/velocityScene';
 import { q } from '../domain/rational';
 import { RoundReadings } from './RoundReadings';
@@ -132,10 +132,15 @@ function SceneDisplay(props: SceneViewProps) {
     return () => size.disconnect();
   }, []);
   const env = lesson.scene.environment;
-  const { unit, rateUnit } = useMemo(() => {
+  const timeUnit = useMemo(() => sceneTimeUnit(props.authoredLesson ?? lesson), [props.authoredLesson,lesson]);
+  const { unit, rateUnit, rateScale } = useMemo(() => {
     const units = sceneUnits(lesson.scene);
-    return { unit: displayUnit(units.quantity), rateUnit: displayUnit(units.rate) };
-  }, [lesson.scene]);
+    const useDisplayPeriod = (lesson.scene.environment === 'work' && timeUnit === 'd') ||
+      (lesson.scene.environment === 'rail' && timeUnit === 's');
+    const displayRate = useDisplayPeriod ? units.quantity + '/' + timeUnit : units.rate;
+    const rateScale = useDisplayPeriod ? unitConversion(units.rate, displayRate) : undefined;
+    return {unit:displayUnit(units.quantity), rateUnit:displayUnit(rateScale ? displayRate : units.rate), rateScale};
+  }, [lesson.scene,timeUnit]);
   const cyclic = isCyclic(env);
   const stock = isAccumulation(env);
   // A projected route needs larger figures and axis labels while keeping their
@@ -162,10 +167,11 @@ function SceneDisplay(props: SceneViewProps) {
         const measuredTrain = isMeasuredTrain(env,actor);
         const length = !measuredTrain ? undefined : props.givens ? given?.length
           : quantityReading(resolveQuantity(actor.length,lesson.parameters,lesson.scene.unit),unit);
+        const displayedRate = rateScale ? state.rate.mul(rateScale) : state.rate;
         const rate = props.givens
           ? given?.rateFromGraph ? tr('Скорость по графику', 'Velocity from graph') : [given?.trainRate ?? given?.commandedRate, props.givens.hasCurrent && given?.waterRate && tr('отн. воды', 'relative to water')].filter(Boolean).join(' ')
-          : stock ? quantityReading(state.rate,rateUnit)
-            : [state.rate.cmp(0) < 0 ? '←' : state.rate.cmp(0) > 0 ? '→' : '', quantityReading(state.rate.abs(),rateUnit)].filter(Boolean).join(' ');
+          : stock ? quantityReading(displayedRate,rateUnit)
+            : [state.rate.cmp(0) < 0 ? '←' : state.rate.cmp(0) > 0 ? '→' : '', quantityReading(displayedRate.abs(),rateUnit)].filter(Boolean).join(' ');
         const reading = props.givens && env !== 'tank' ? given?.position : amount;
         const coordinate = reading && measuredTrain ? tr('Правый конец {{0}}', 'Right end {{0}}', reading) : reading;
         const label = [(!props.playing || env === 'tank') && coordinate,
@@ -180,7 +186,7 @@ function SceneDisplay(props: SceneViewProps) {
       })}
     </div>;
   return <div ref={root} className="mp-scene" data-testid="scene-view" data-environment={env} data-projected-plate={projectPlate || undefined} data-round={cyclic || undefined} data-wide-round={cyclic && width >= 556 || undefined} data-relative={props.relative || undefined} data-playing={props.playing || undefined} data-mode={schematic ? 'schematic' : 'illustrated'} data-stock={frame.stock?.toString()}>
-    {cue && <div className="mp-proof-cue" role="status" data-proof-time={cue.minutes}>{cue.caption} · {sceneTimeReading(frame.time, sceneTimeUnit(props.authoredLesson ?? lesson))}</div>}
+    {cue && <div className="mp-proof-cue" role="status" data-proof-time={cue.minutes}>{cue.caption} · {sceneTimeReading(frame.time, timeUnit)}</div>}
     {!cyclic && !stock && props.landmarkEdit && lesson.scene.landmarks.length ?
       <LandmarkEditor {...props} actions={props.landmarkEdit} width={width} unit={unit}/> :
       <Plate {...props} proofMoment={cue} width={plateWidth} unit={unit} rateUnit={rateUnit}/>}

@@ -7,6 +7,7 @@ import { displayUnit, sceneUnits } from '../domain/units'
 import { q } from '../domain/rational'
 import { format, reader, unitName, type Problem, type Solution, type Step } from './facts'
 import { divisionText, symbolFor } from './notation'
+import { modelTable, travelModel } from './modelTable'
 
 type Solved = Extract<Solution,{status:'solved'}>
 
@@ -24,11 +25,22 @@ function observedPasses(problem:Problem, result:Solved, late:Actor, early:Actor)
       if (lead.cmp(0) <= 0 || lead.cmp(lap) >= 0) continue
       const slower = lead.div(delay), faster = slower.add(gain)
       if (faster.toString() !== result.answerKey) continue
+      const firstOvertake = {minutes:delay.add(first).toString(),caption:tr('Первый обгон','First overtake')}
+      const secondOvertake = {minutes:delay.add(first).add(interval).toString(),caption:tr('Следующий обгон','Next overtake')}
+      const gainModel = modelTable(tr('Как второй участник сокращает отрыв', 'How the late starter gains on the leader'), [
+        tr('Длительность, мин', 'Duration, min'),
+        tr('Выигрыш в пути, {{0}}', 'Distance gained, {{0}}', unitName(scene.unit)),
+      ], [
+        {label:tr('До первого обгона после второго старта', 'Second start to first pass'),
+          values:[format(first),format(gain) + ' × ' + format(first) + ' = ' + format(lead)], moment:firstOvertake},
+        {label:tr('Между двумя обгонами', 'Between the two passes'),
+          values:[format(interval),format(lap)], moment:secondOvertake},
+      ])
       return [{title:tr('Разность скоростей', 'Speed difference'),
         body:tr('При первом обгоне участники поравнялись. До следующего обгона второй прошёл ровно на круг больше первого. Разность их скоростей равна {{0}} = {{1}} {{2}}.',
           'At the first pass the two were side by side. By the next pass the late starter had covered exactly one lap more. Their speed difference was {{0}} = {{1}} {{2}}.',
           divisionText(lap,interval), format(gain), rateUnit),
-        moment:{minutes:delay.add(first).toString(),caption:tr('Первый обгон','First overtake')}},
+        moment:firstOvertake, model:gainModel},
         {title:tr('Фора к старту второго участника', 'Lead at the second start'),
           body:tr('К старту второго участника первый ещё не прошёл целый круг. Весь его путь за это время и был начальным отрывом. Второй отыграл этот отрыв за {{0}} мин, значит, он равен {{1}} × {{0}} = {{2}} {{3}}.',
             'When the late starter set off, the early starter had yet to complete a lap. The distance already covered was therefore the head start. The late starter made it up in {{0}} min, so it was {{1}} × {{0}} = {{2}} {{3}}.',
@@ -66,10 +78,19 @@ function finishGap(problem:Problem, result:Solved, slow:Actor, fast:Actor):Step[
     ? tr('Обгон на круг произошёл как раз на финише победителя.', 'The winner gained the lap just as they finished.')
     : tr('Обгон на {{0}} мин произошёл до этого финиша.', 'The pass at {{0}} min came before this finish.',format(passTime))
   const converted = hour ? tr(' Это {{0}} ч.', ' This is {{0}} h.',format(slowDuration)) : ''
+  const lapCount = format(laps), slowDurationText = 'T + ' + format(gap)
+  const finishModel = modelTable(tr('Два финиша на одной дистанции', 'Two finishes over the same distance'), [
+    tr('Число кругов', 'Laps'),
+    tr('Длительность, мин', 'Duration, min'),
+    tr('Скорость, кругов/мин', 'Speed, laps/min'),
+  ], [
+    {label:fast.name, values:[lapCount,'T',lapCount + '/T']},
+    {label:slow.name, values:[lapCount,slowDurationText,lapCount + '/(' + slowDurationText + ')']},
+  ])
   return [{title:tr('Скорости в кругах за минуту', 'Speeds in laps per minute'),
     body:tr('Пусть T — время от старта до первого финиша в минутах. {{2}} финиширует позже и тратит T + {{0}} мин. Число кругов ({{1}}) делим на время каждого участника. Скорости в кругах за минуту равны {{1}}/T и {{1}}/(T + {{0}}).',
       'Let T be the winner’s time in minutes. {{2}} finishes later and takes T + {{0}} min. Dividing the {{1}} laps by each time gives their speeds in laps per minute, {{1}}/T and {{1}}/(T + {{0}}).',
-      format(gap),format(laps),actorProseName(slow, 'start'))},
+      format(gap),lapCount,actorProseName(slow, 'start')), model:finishModel},
     {title:tr('Обгон на круг', 'A one-lap gain'),
       body:tr('Победитель выигрывает один круг за {{0}} мин. Разность скоростей в кругах за минуту равна {{1}}/T − {{1}}/(T + {{2}}) = 1/{{4}}. У дробей слева общий знаменатель T(T + {{2}}), а числитель равен {{1}} × {{2}}. Поэтому T(T + {{2}}) = {{1}} × {{0}} × {{2}} = {{3}}.',
         'The winner gains a full lap in {{0}} min. The speed difference in laps per minute is {{1}}/T − {{1}}/(T + {{2}}) = 1/{{4}}. The fractions on the left have common denominator T(T + {{2}}), and their combined numerator is {{1}} × {{2}}. Hence T(T + {{2}}) = {{1}} × {{0}} × {{2}} = {{3}}.',
@@ -108,6 +129,11 @@ function compactFinishGap(problem:Problem, result:Solved, target:Problem['parame
   if (squareRoot.mul(squareRoot).cmp(square) !== 0) return
 
   const x = symbolFor(target), difference = format(advantage), length = format(distance)
+  const fastRateText = x + ' + ' + difference
+  const finishModel = travelModel([
+    {label:tr('Второй гонщик', 'Second racer'), values:[x,length,length + '/' + x]},
+    {label:tr('Первый гонщик', 'First racer'), values:[fastRateText,length,length + '/(' + fastRateText + ')']},
+  ], rateUnit, unit, timeUnit)
   const passInRateUnit = period.cmp(1) === 0 ? '' : ' = ' + format(passDuration) + ' ' + timeUnit
   return [{title:setup.title,methodKey:'race-finish-gap',body:tr(
     'Каждый гонщик проезжает {{0}} × {{1}} = {{2}} {{3}}. К первому обгону ведущий гонщик проходит на {{1}} {{3}} больше за {{4}} мин{{5}}. Разность скоростей равна {{6}} = {{7}} {{8}}.',
@@ -116,7 +142,7 @@ function compactFinishGap(problem:Problem, result:Solved, target:Problem['parame
     {title:tr('Разность времён финиша','Difference between finish times'),methodKey:'race-finish-gap:time-equation',body:tr(
       'Пусть {{0}} — скорость второго гонщика в {{1}}, где {{0}} > 0. Скорость первого — {{0}} + {{2}}. Делим дистанцию каждого гонщика на его скорость. Второй тратит на {{3}} {{4}} больше.\n{{5}}/{{0}} − {{5}}/({{0}} + {{2}}) = {{3}}.',
       'Let {{0}} be the second racer’s speed in {{1}}, with {{0}} > 0. The first racer’s speed is {{0}} + {{2}}. Divide each racer’s distance by their speed. The second takes {{3}} {{4}} longer.\n{{5}}/{{0}} − {{5}}/({{0}} + {{2}}) = {{3}}.',
-      x,rateUnit,difference,format(gapDuration),timeUnit,length)},
+      x,rateUnit,difference,format(gapDuration),timeUnit,length), model:finishModel},
     {title:tr('Скорость второго гонщика','Speed of the second racer'),methodKey:'race-finish-gap:positive-root',body:tr(
       'После приведения дробей к общему знаменателю числитель равен {{9}} × {{1}} = {{10}}. Из уравнения получаем {{0}}({{0}} + {{1}}) = {{11}} = {{2}}. Дополняем до квадрата.\n({{0}} + {{3}})² = {{2}} + {{4}} = {{5}}.\nВыражение {{0}} + {{3}} положительно, поэтому {{0}} = {{6}} − {{3}} = {{7}} {{8}}.',
       'The fractions have a common denominator and their combined numerator is {{9}} × {{1}} = {{10}}. The equation gives {{0}}({{0}} + {{1}}) = {{11}} = {{2}}. Complete the square.\n({{0}} + {{3}})² = {{2}} + {{4}} = {{5}}.\nSince {{0}} + {{3}} is positive, {{0}} = {{6}} − {{3}} = {{7}} {{8}}.',

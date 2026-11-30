@@ -248,10 +248,11 @@ profile conditions introduce a vehicle whose speed the scene measures and keep t
 graph and quantitative links.
 
 Measured rail passages use the stated contact, clearance and elapsed time after checking that
-the stage or equality refers to those events. The scene, timeline, graphs, tables and proof cues
-use seconds for rail passages and qualifying observations that are stated in seconds. Replay,
-saved times and authoring inputs use exact minutes. The classroom proof keeps short expressions
-and attached units together and allows expressions wider than the available column to wrap.
+the stage or equality refers to those events. The scene, timeline, measurement views and proof
+cues use seconds for timed rail passages and velocity questions answered in seconds. Work-rate
+questions answered in days use days for the classroom clock. Replay, saved times and authoring
+inputs use exact minutes. The classroom proof keeps short expressions and attached units together.
+Longer equations can wrap between short quotients and terms.
 
 The exam practice catalog lives in `src/content/taskbook/`. Each practice record describes an
 original exercise with a teaching level, numeric givens, story and independent answer key.
@@ -452,7 +453,12 @@ equation reduction used for authored equalities. Every concrete candidate must a
 the named events and the stated measurement in the physical scene.
 
 A zero elapsed observation between the arrivals of two participants equates their
-arrival times on the shared clock, including staggered departures. For a linear route,
+arrival times on the shared clock, including staggered departures. When both journeys
+have one uniform leg, the water proof verifies each duration from distance and shore
+speed and uses one replay cue at the common arrival. The derivation shows the multiplied
+equation when two fractional durations have additive departure offsets. If the positive
+shore speeds exclude exactly one of two roots, the derivation selects the admissible root
+with the equation and checks the surviving journey against the original events. For a linear route,
 a relative wait after a proved zero ground speed adds elapsed time at the same position.
 This includes stops on roads and railways. Independent comparison trips can use a
 common departure origin to compare the durations between their own departure and arrival.
@@ -543,14 +549,33 @@ to an unknown entry coordinate uses the entry landmark as its zero. The table gr
 the coordinate columns under the same axis label used on the graph, with an independent
 column for absolute separation where applicable.
 `src/app/SolutionMethods.tsx` presents these figures and the proved accumulation curves. For a position
-at a given time, the reader constructs each constant-velocity segment using the proved stage origin
-and velocity or a pair of stated position observations. The class can compute a second point from
-the velocity, then read the requested ordinate. The workspace computes the solution on request and
+at a given time, the reader uses each relevant segment's proved stage origin and velocity or a pair
+of stated position observations. When the graph is based on stage velocities, its construction uses
+the signed change per minute to calculate the plotted point at the requested time. For a uniform trip with two position readings,
+the numbered proof can carry the same signed change into a following interval of equal length.
+The graph continues to show the slope. The workspace computes the solution on request and
 clears disclosure when the lesson changes. The statement opens a numbered explanation and its answer.
+The numbered explanation can carry a quantity table on a solver step. The proof derives each row from
+the same givens, exact interval or symbolic calculation used in that step. The row headings identify
+the leg, participant, trial or case. The follow-up explains which quantities supply the calculation
+or equation. Tables use the units of the derivation and can carry exact replay cues for established
+scene moments. The replay cues from a grouped check can also appear on the timeline. A model row
+can remain symbolic while no absolute trajectory is determined. When the givens already determine
+the answer, the reader explains that result and identifies the free scene quantities when the proof
+has established them.
+The reader presents these tables inside the numbered explanation. Wide tables can use the space
+under the step number and scroll horizontally if their columns still exceed the available width.
+The separate **By time** view
+continues to organize proved readings by their time coordinate. Where an equation section gives a
+separate derivation, the reader labels it as such. Detailed algebra for the same derivation is labeled
+as equation steps.
 The worked stock explanation connects changes in inflow and drainage to the next volume
-calculation. For a verified round trip timed by a drifting object, the main steps derive the
-voyage duration and test the physically admissible speed. The quadratic calculation is
-available separately, and the turn and return retain their exact scene cues.
+calculation. The time and graph views reuse the same setup table when it establishes the inflow.
+For a verified round trip timed by a drifting object, the main steps derive the
+voyage duration, factor the quadratic and test the physically admissible speed. The discriminant
+calculation is available separately, and the turn and return retain their exact scene cues. For a
+round trip with both leg durations given, the shore speed table carries the replay cues for the leg
+ends while the numbered proof finds the requested still-water speed or current.
 For round trips with a measured stop, the worked solution separates travel from waiting time
 and lets the class replay arrival, departure and return. A verified difference between the
 two leg durations is explained using the longer leg's time minus the shorter leg's time.
@@ -599,8 +624,8 @@ faces the direction of travel while both projection guides stay at the geometric
 the second geometric quantity to the graph, table and premise solver. It can determine an
 unknown length when the right end is known at that time. `src/solver/trainPassage.ts` chooses
 the leading and trailing endpoints from the direction of a complete traversal. Its proof
-includes stops and measures elapsed minutes from entry contact to exit clearance. The endpoint
-table can seek to a proved time when the current scene represents it on its visible scale.
+includes stops and expresses the time from entry contact to exit clearance in seconds. The
+endpoint table can seek to the corresponding exact time in minutes used by the simulator.
 For timed passes, `src/solver/railPassageProof.ts` matches distance equalities to the actual
 train lengths, signed rates and route geometry. It eliminates the shared train length when
 comparing two sections and adds both train lengths for full clearance. A timed pass offers
@@ -775,14 +800,17 @@ measures total rotation from time zero. Formatting does not change simulation or
 `src/timeline/Timeline.tsx` owns transport state, range controls and animation time. It
 publishes exact time and whether playback is running through the workspace's frame store.
 The initial pace and single step use a round decimal interval drawn from the lesson duration.
-The pace control labels model minutes advanced per second of playback.
+The ruler and pace use the lesson's display time unit. Short braking questions can use seconds,
+and work questions asked in days can use days. Playback, exact events and saved observations
+continue to use model minutes.
 Buttons and arrow keys on the ruler or graph share the selected step. Explicit pace and step
 choices survive a simulation recalculation. Exact event selection and scrubbing use model time.
 An active repeat is marked on a separate band aligned with the ruler, with exact endpoints
 in its caption. Zoom clips the band at the visible window and caps only true endpoints.
 The scene, graph cursor, and active measurements use that frame. During play the scene
 keeps stage rates and valve states visible, and a graph or table shows the selected series'
-live measurement. Fixed table rows and isolated givens stay at their own times. Pausing
+live measurement. Calculated train speeds use distance per second when the scene clock uses seconds.
+Fixed table rows and isolated givens stay at their own times. Pausing
 restores the other instantaneous readings. `src/timeline/readings.ts` formats live readings
 at a precision chosen from the measurement scale and reserves the digit area. Opening the
 time readout pauses and focuses the exact seek input. The event picker groups the visible
@@ -806,7 +834,9 @@ converting elapsed minutes through the unit registry. The renderer draws the res
 quadratic pieces, splitting at each sign change. The table and recorded observations query
 the same readings. The speed scale replaces route geometry, and the raw graph stages and
 observations retain their original document representation. The question editor offers speed
-profile matching, parameter equations and custom questions for these scenes.
+profile matching, parameter equations and custom questions for these scenes. Each matched hour
+in the speed profile solution cites the relevant segment within that hour or a point where the
+graph reaches its overall maximum.
 
 Teachers can enter, edit and remove stated coordinates, train left endpoints,
 distances or stock values through `src/observations/ObservationEditor.tsx`.

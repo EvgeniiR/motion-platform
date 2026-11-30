@@ -189,6 +189,10 @@ export function practiceFieldWording(id: string, path: string, locale: AppLocale
   if (path === 'parameter/secondRate') return compared?.rates[1][language]
   if (edition === 'current' && path === 'actor/worker-1') return compared?.actors[0][language]
   if (edition === 'current' && path === 'actor/worker-2') return compared?.actors[1][language]
+  if (edition === 'current' && id === 'exercise-team-transfer') {
+    if (path === 'actor/actor-1') return locale === 'ru' ? 'Первая бригада' : 'First team'
+    if (path === 'actor/actor-2') return locale === 'ru' ? 'Вторая бригада' : 'Second team'
+  }
   if (!path.startsWith('parameter/')) return
   const parameter = path.slice('parameter/'.length)
   if (pupil) {

@@ -30,7 +30,12 @@ describe('shortest distances around a ring road', () => {
       expect(premises.has({kind:'landmark',markId:'B',field:'coordinate'})).toBe(false)
       expect(premises.has({kind:'relation',relationId:lesson.relations![1].id})).toBe(false)
       expect(resolveStatement({lesson,statement})).toMatchObject({text:automatic,missing:0,unknown:0})
-      expect(solve(lesson)).toMatchObject({status:'solved',answerKey:'10'})
+      const proof = solve(lesson)
+      expect(proof).toMatchObject({status:'solved',answerKey:'10'})
+      expect(proof.steps[1].body).toContain('|40 − 35|')
+      expect(proof.steps[1].body).toContain(locale === 'ru' ? 'в разные стороны' : 'in opposite directions')
+      expect(proof.steps[2].body).toContain('75 + 25 = 100')
+      expect(proof.steps[3].body).toContain('50 − 40 = 10')
 
       const prior = withStatementEdition('sceneComparisons',() => generateStatement(lesson))
       const saved = withStatementEdition('sceneComparisons',() => ({version:1 as const,nodes:generatedStatementNodes(lesson)}))
@@ -51,6 +56,14 @@ describe('shortest distances around a ring road', () => {
     lesson.parameters.find(p => p.id === 'DA')!.value = '35'
     expect(resolveStatement({lesson,statement}).text).toBe(generateStatement(lesson))
     expect(generateStatement(lesson)).toContain('D–A — 35 км')
+  })
+
+  it('uses the magnitude of the same-side gap when AD is longer than AC', () => {
+    const lesson = varyLesson(source,{'parameter:AC':'35','parameter:DA':'40'})
+    const proof = solve(lesson)
+    expect(proof).toMatchObject({status:'solved',answerKey:'15'})
+    expect(proof.steps[1].body).toContain('|35 − 40|')
+    expect(proof.steps[3].body).toContain('50 − 35 = 15')
   })
 
   it('keeps ordinary scene fields when an authored rule changes', () => {

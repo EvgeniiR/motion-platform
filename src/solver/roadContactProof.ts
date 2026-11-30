@@ -1,9 +1,11 @@
+import { actorProseName } from '../content/actorProseName'
 import type { Actor, Scalar, Stage } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { differentRouteTrials } from '../domain/routeTrials'
 import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format as f, reader, type Problem, type Solution, type Step, unitName } from './facts'
+import { modelTable, travelModel } from './modelTable'
 import { divisionText, introduce, symbolFor } from './notation'
 import { factoredQuadratic, polynomialRoots } from './polynomial'
 
@@ -21,7 +23,8 @@ function rootsFor(p:Problem,result: Extract<Solution,{status:'solved'}>, left:Sc
   if (!roots) return
   const valid = roots.roots.filter(allowed)
   if (valid.length !== 1 || valid[0].cmp(result.answerKey) !== 0) return
-  return {explanation:roots.explanation,factored:factoredQuadratic(roots),answer:valid[0], rejected:roots.roots.filter(r => !allowed(r)).map(f).join(', ')}
+  return {explanation:roots.explanation,expandedEquation:roots.expandedEquation,factored:factoredQuadratic(roots),answer:valid[0],
+    rejected:roots.roots.filter(r => !allowed(r)).map(r => f(r).replace(/^-/,'−')).join(', ')}
 }
 
 function returningCourier(p:Problem,result:Extract<Solution,{status:'solved'}>, id:string): Step[] | undefined {
@@ -44,15 +47,30 @@ function returningCourier(p:Problem,result:Extract<Solution,{status:'solved'}>, 
   if (!roots) return
   const symbol = symbolFor(target), distanceUnit = unitName(units.quantity), t = unitName('h'), vUnit = unitName(rateUnit)
   const outbound = roots.answer.div(v), meet = first.add(delay).add(outbound.mul(60)), arrival = meet.add(outbound.mul(60))
-  return [{title:tr('Две поездки до и после встречи','Travel before and after the meeting'),body:tr('Пусть {{0}} — расстояние от старта до встречи ({{6}}). Участник едет до встречи и обратно со скоростью {{1}} {{2}}. Каждый участок занимает {{0}}/{{1}} {{3}}. Этот участник выехал позже на {{4}} мин = {{5}} {{3}}.',
-    'Let {{0}} be the distance from the start to the meeting ({{6}}). The returning traveller rides at {{1}} {{2}} in both directions, so each leg takes {{0}}/{{1}} {{3}}. This traveller sets off {{4}} min = {{5}} {{3}} later.',symbol,f(v),vUnit,t,f(delay),f(hours),distanceUnit)},
-    {title:tr('Скорость на двух участках одинакова','Use the same speed on both legs'),body:tr('До встречи другой участник проходит {{0}} {{1}} за ({{2}} + {{0}}/{{3}}) {{4}}. После встречи ему остаётся ({{5}} − {{0}}) {{1}}. Оба прибывают одновременно, поэтому на этот путь у него тоже уходит {{0}}/{{3}} {{4}}. Приравниваем скорости: {{0}} / ({{2}} + {{0}}/{{3}}) = ({{5}} − {{0}}) / ({{0}}/{{3}}).',
-    'Before the meeting, the other traveller covers {{0}} {{1}} in ({{2}} + {{0}}/{{3}}) {{4}}. The remaining distance is ({{5}} − {{0}}) {{1}}. They both arrive at the same time, so this leg also takes {{0}}/{{3}} {{4}}. Equate the speeds: {{0}} / ({{2}} + {{0}}/{{3}}) = ({{5}} − {{0}}) / ({{0}}/{{3}}).',symbol,distanceUnit,f(hours),f(v),t,f(span))},
+  const speed = f(v), divisor = speed.includes('/') ? '('+speed+')' : speed
+  const backTime = symbol+'/'+divisor, firstTime = f(hours)+' + '+backTime, afterContact = f(span)+' − '+symbol
+  const firstSpeed = symbol+' / ('+firstTime+')', secondSpeed = '('+afterContact+') / ('+backTime+')'
+  const model = travelModel([
+    {label:tr('{{0}} · до встречи','{{0}} · before meeting',back.name),values:[f(v),symbol,backTime]},
+    {label:tr('{{0}} · обратно','{{0}} · returning',back.name),values:[f(v),symbol,backTime]},
+    {label:tr('{{0}} · до встречи','{{0}} · before meeting',centre.name),values:[firstSpeed,symbol,firstTime]},
+    {label:tr('{{0}} · после встречи','{{0}} · after meeting',centre.name),values:[secondSpeed,afterContact,backTime]},
+  ],vUnit,distanceUnit,t,tr('Участник и участок','Traveller and leg'))
+  return [{title:tr('Две поездки до и после встречи','Travel before and after the meeting'),model,body:tr('Пусть {{0}} — расстояние от старта до встречи ({{1}}). {{2}} выезжает на {{3}} мин = {{4}} {{5}} раньше. После встречи оба едут до своих пунктов одинаковое время, потому что прибывают одновременно.',
+    'Let {{0}} be the distance from the start to the meeting ({{1}}). {{2}} starts {{3}} min = {{4}} {{5}} earlier. From the meeting they travel for the same amount of time because they arrive at their destinations together.',symbol,distanceUnit,centre.name,f(delay),f(hours),t)},
+    {title:tr('Скорость на двух участках одинакова','Use the same speed on both legs'),body:tr('На двух участках скорость участника «{{0}}» постоянна. Делим путь на время для каждой из его строк и приравниваем скорости: {{1}} = {{2}}.',
+    '{{0}} keeps the same speed on both legs. Divide the distance by the duration in each of those rows and equate the speeds: {{1}} = {{2}}.',centre.name,firstSpeed,secondSpeed)},
     {title:tr('Находим расстояние','Find the meeting distance'),body:tr('После умножения на знаменатели получаем {{0}}² = ({{1}} − {{0}})({{2}} + {{0}}). ', 'Clearing the denominators gives {{0}}² = ({{1}} − {{0}})({{2}} + {{0}}). ',symbol,f(span),f(extra))+
-      (roots.factored ? tr('Переносим всё влево и раскладываем на множители: {{0}}. ', 'Move all the terms to the left and factor: {{0}}. ',roots.factored) : roots.explanation+' ')+
-      tr('Встреча произошла между началом и концом дороги, поэтому 0 < {{0}} < {{1}}. Подходит {{0}} = {{2}} {{3}}.', 'The meeting lies between the start and the finish, so 0 < {{0}} < {{1}}. This leaves {{0}} = {{2}} {{3}}.',symbol,f(span),f(roots.answer),distanceUnit),moment:cue(result,meet)},
-    {title:tr('Проверяем оба участка','Check the two legs'),body:tr('Путь до встречи и путь от встречи обратно занимают по {{0}} = {{1}} {{2}}. До встречи другой участник прошёл {{3}} {{4}} за {{5}} {{2}}, после встречи — {{6}} {{4}} за {{1}} {{2}}. В обоих случаях скорость равна {{7}} {{8}}.',
-    'Each leg for the returning traveller takes {{0}} = {{1}} {{2}}. The other traveller covers {{3}} {{4}} in {{5}} {{2}} before meeting, then {{6}} {{4}} in {{1}} {{2}}. Both give the same speed of {{7}} {{8}}.',divisionText(roots.answer,v),f(outbound),t,f(roots.answer),distanceUnit,f(outbound.add(hours)),f(span.sub(roots.answer)),f(roots.answer.div(outbound.add(hours))),vUnit),moment:cue(result,arrival)}]
+      (roots.factored && roots.expandedEquation
+        ? tr('Раскрываем скобки и упрощаем уравнение до вида {{0}}. Раскладываем на множители и получаем {{1}}. ',
+          'Expand and simplify the equation to {{0}}. Factoring gives {{1}}. ',roots.expandedEquation,roots.factored)
+        : roots.explanation+' ')+
+      tr('Встреча произошла между началом и концом дороги, поэтому 0 < {{0}} < {{1}}. Отрицательный корень {{2}} отбрасываем. Подходит {{0}} = {{3}} {{4}}.',
+        'The meeting lies between the start and the finish, so 0 < {{0}} < {{1}}. Rule out the negative root {{2}}. This leaves {{0}} = {{3}} {{4}}.',
+        symbol,f(span),roots.rejected,f(roots.answer),distanceUnit),moment:cue(result,meet)},
+    {title:tr('Проверяем оба участка','Check the two legs'),body:tr('{{0}} тратит на дорогу до встречи и обратно по {{1}} = {{2}} {{3}}. {{4}} до встречи проходит {{5}} {{6}} за {{7}} {{3}}, после встречи — {{8}} {{6}} за {{2}} {{3}}. На обоих участках получаем одну скорость {{9}} {{10}}.',
+    '{{0}} takes {{1}} = {{2}} {{3}} on each leg. {{4}} covers {{5}} {{6}} in {{7}} {{3}} before meeting, then {{8}} {{6}} in {{2}} {{3}}. Both give the same speed of {{9}} {{10}}.',
+    actorProseName(back,'start'),divisionText(roots.answer,v),f(outbound),t,actorProseName(centre,'start'),f(roots.answer),distanceUnit,f(outbound.add(hours)),f(span.sub(roots.answer)),f(roots.answer.div(outbound.add(hours))),vUnit),moment:cue(result,arrival)}]
 }
 
 function twoOvertakes(p:Problem,result:Extract<Solution,{status:'solved'}>,id:string): Step[] | undefined {
@@ -81,9 +99,22 @@ function twoOvertakes(p:Problem,result:Extract<Solution,{status:'solved'}>,id:st
   const x = symbolFor(target), du = unitName(units.quantity), su = unitName(rateUnit)
   const times = [a,b].map(l => l.distance.div(roots.answer.sub(l.speed)).mul(60))
   const head = (l:typeof a) => tr('«{{0}}»: {{1}} мин = {{2}} ч, отрыв {{3}} × {{2}} = {{4}} {{5}}.', '{{0}}: {{1}} min = {{2}} h, giving a lead of {{3}} × {{2}} = {{4}} {{5}}.',l.actor.name,f(l.lead),f(l.lead.div(60)),f(l.speed),f(l.distance),du)
-  return [{title:tr('Отрывы к старту последнего участника','Head starts at the last departure'),body:head(a)+' '+head(b)},
-    {title:tr('Время до каждого обгона','Time to each pass'),body:introduce(target)+tr('Чтобы догнать каждого участника, нужно закрыть его отрыв с разностью скоростей. От одного и того же старта до первого обгона проходит {{0}}/({{1}} − {{2}}) ч, до второго — {{3}}/({{1}} − {{4}}) ч. Между обгонами {{5}} мин = {{6}} ч, поэтому {{3}}/({{1}} − {{4}}) − {{0}}/({{1}} − {{2}}) = {{6}}.',
-    'To catch each traveller, close their head start at the difference of the two speeds. From the same departure, the first pass takes {{0}}/({{1}} − {{2}}) h and the second takes {{3}}/({{1}} − {{4}}) h. The passes are {{5}} min = {{6}} h apart, so {{3}}/({{1}} − {{4}}) − {{0}}/({{1}} − {{2}}) = {{6}}.',f(a.distance),x,f(a.speed),f(b.distance),f(b.speed),f(gap),f(gap.div(60)))},
+  function quantities(rider: NonNullable<ReturnType<typeof leader>>) {
+    const distance = f(rider.distance), closingSpeed = x+' − '+f(rider.speed)
+    return [distance,closingSpeed,distance+'/('+closingSpeed+')'] as const
+  }
+  const firstPass = quantities(a), secondPass = quantities(b)
+  const model = modelTable(tr('Отрывы и время до обгона','Head starts and times to pass'),[
+    tr('Отрыв, {{0}}','Head start, {{0}}',du),
+    tr('Скорость сближения, {{0}}','Closing speed, {{0}}',su),
+    tr('Время до обгона, {{0}}','Time to pass, {{0}}',unitName('h')),
+  ],[
+    {label:a.actor.name,values:[...firstPass]},
+    {label:b.actor.name,values:[...secondPass]},
+  ])
+  return [{title:tr('Отрывы к старту последнего участника','Head starts at the last departure'),model,body:head(a)+' '+head(b)+' '+introduce(target)+tr('Время до каждого обгона получаем, разделив отрыв на скорость сближения.','Divide each head start by its closing speed to get the time until that pass.')},
+    {title:tr('Разность времён до обгонов','Difference between the pass times'),body:tr('Оба времени отсчитываем от последнего старта. Порядок обгонов: {{4}}, затем {{5}}. Между ними {{0}} мин ({{1}} ч). Вычитаем первое время из второго: {{2}} − {{3}} = {{1}}.',
+    'Measure both times from the last departure. The passes occur {{0}} min ({{1}} h) apart, first {{4}} and then {{5}}. Subtract the first time from the second: {{2}} − {{3}} = {{1}}.',f(gap),f(gap.div(60)),secondPass[2],firstPass[2],actorProseName(a.actor),actorProseName(b.actor))},
     {title:tr('Выбираем скорость, при которой возможны оба обгона','Find a speed that allows both passes'),body:tr('Для обоих обгонов нужно {{0}} > {{1}} {{2}}. Умножаем уравнение на произведение знаменателей. ', 'To pass both travellers, {{0}} > {{1}} {{2}}. Multiply the equation by both denominators. ',x,f(limit),su)+roots.explanation+' '+(roots.rejected ? tr('Корень {{0}} не подходит: {{0}} ≤ {{1}}. ', 'Reject {{0}} because {{0}} ≤ {{1}}. ',roots.rejected,f(limit)) : '')+tr('Искомая скорость равна {{0}} {{1}}.', 'The required speed is {{0}} {{1}}.',f(roots.answer),su)},
     ...[a,b].map((l,i) => ({title:i === 0 ? tr('Первый обгон','First pass') : tr('Второй обгон','Second pass'),body:tr('После последнего старта до обгона прошло {{0}} / ({{1}} − {{2}}) = {{3}} ч = {{4}} мин.','Measured from the last departure, this pass took {{0}} / ({{1}} − {{2}}) = {{3}} h = {{4}} min.',f(l.distance),f(roots.answer),f(l.speed),f(times[i].div(60)),f(times[i]))+(i ? ' '+f(times[1])+' − '+f(times[0])+' = '+f(gap)+' '+unitName('min')+'.' : ''),moment:cue(result,start.add(times[i]))}))]
 }

@@ -183,9 +183,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .wb-card { border-radius: 12px; }
   .wb-transport { padding: 9px 8px 11px; }
   .wb-quantities { padding: 9px 14px 14px; }
-  .wb-quantity-grid { grid-template-columns: 1fr; gap: 5px; }
-  .wb-quantity { flex-direction: row; align-items: center; min-height: 50px; gap: 16px; }
-  .wb-quantity strong { flex-shrink: 0; font-size: 1.0625rem; }
+  .wb-quantity-grid { grid-template-columns: minmax(0,1fr); gap: 5px; }
+  .wb-quantity { flex-flow: row wrap; align-items: center; min-height: 50px; gap: 6px 16px; }
+  .wb-quantity > :is(span,strong) { max-inline-size: 100%; overflow-wrap: anywhere; }
+  .wb-quantity strong { font-size: 1.0625rem; }
 
   .wb-stage-header { padding: 7px; gap: 4px; }
   .wb-stage-header .wb-section-title { gap: 4px; padding-left: 3px; }

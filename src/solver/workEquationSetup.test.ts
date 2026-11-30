@@ -53,9 +53,10 @@ describe('equation setup for work rates and filling', () => {
   it('interprets different order volumes and requires both production rates to be positive', () => {
     const source = lesson('exercise-worker-different-fast')
     const result = setup(source)
-    expect(result?.body).toContain('550 шт.')
-    expect(result?.body).toContain('(x − 3) шт./ч')
-    expect(result?.body).toContain('475 шт.')
+    expect(result?.model?.rows.map(row => row.values)).toEqual([
+      ['x − 3', '550/(x − 3)', '550'],
+      ['x', '475/x', '475'],
+    ])
     expect(result?.positiveRates).toEqual([{op:'sub',left:{param:'x'},right:{param:'adv'}}, {param:'x'}])
 
     source.scene.actors[0].stages[1].start = {kind:'time',minutes:'20'}
@@ -79,6 +80,13 @@ describe('equation setup for work rates and filling', () => {
     expect(withAppLocale('en', () => solve(source).steps[1].body)).toContain('the stated difference of 3 h')
   })
 
+  it('identifies the workers in the subtraction and shows the expanded quadratic in the main proof', () => {
+    const result = solve(lesson('exercise-worker-different-slow'))
+    expect(result.answerKey).toBe('10')
+    expect(result.steps[1].body).toMatch(/короткого заказа \(Первый рабочий\).*долгого \(Второй рабочий\)/u)
+    expect(result.steps[2].body).toMatch(/2x² − 9x − 110 = 0.*\(x − 10\)\(2x \+ 11\) = 0/su)
+  })
+
   it('keeps a more general proof if a denominator no longer matches its own order', () => {
     const source = lesson('ege-work-rate-compare-01')
     source.scene.actors[0].stages[1].start = {kind:'time', minutes:'20'}
@@ -88,13 +96,13 @@ describe('equation setup for work rates and filling', () => {
   })
 
   it('derives duration comparisons for a single modelled run and its stated alternative', () => {
-    expect(setup(lesson('exercise-tiling'))?.body).toContain('2 сут')
-    expect(setup(lesson('fipi-mr2026-profile-10.4'))?.body).toContain('104 л')
+    expect(setup(lesson('exercise-tiling'))?.model?.followup).toContain('2 сут')
+    expect(setup(lesson('fipi-mr2026-profile-10.4'))?.model?.rows.map(row => row.values[2])).toEqual(['104', '104'])
   })
 
   it('ties a combined rate to the individual follow-up order in the same lesson', () => {
     const source = lesson('exercise-gosha-problems')
-    expect(setup(source)?.body).toContain('33 шт.')
+    expect(setup(source)?.model?.rows.map(row => row.values[2])).toEqual(['33', '33'])
     expect(setup(source)?.body).toContain('прибавляем производительность второго участника')
     expect(setup(source, 1)?.body).toContain('20 шт.')
     source.relations!.pop()
@@ -104,8 +112,27 @@ describe('equation setup for work rates and filling', () => {
   it('explains how transferring workers changes equal orders and leaves authored captions available', () => {
     const source = lesson('exercise-team-transfer')
     expect(setup(source)?.body).toContain('число людей × время')
-    expect(setup(source)?.body).toContain('прибавляем к вкладу первой бригады и вычитаем')
+    expect(setup(source)?.model?.rows.map(row=>row.values)).toEqual([['7','16','25'],['x − 7','24','17']])
+    const original = solve(source)
+    expect(original.steps[0].model?.followup).toContain('16·7 + 24·(x − 7) = 25·7 + 17·(x − 7)')
+    const check = original.steps.find(step => step.title === 'Проверяем труд обеих бригад')
+    expect(check?.body).toContain('16·7 + 24·(16 − 7) = 25·7 + 17·(16 − 7)')
+    expect(check?.body).toContain('328 чел.·сут')
+    source.parameters.find(parameter => parameter.id === 'two')!.value = '30'
+    expect(solve(source)).toMatchObject({status:'solved', answerKey:'56'})
+    expect(solve(source).steps[0].model?.followup).toContain('16·7 + 24·(x − 7) = 30·7 + 22·(x − 7)')
     source.relations![0].label = 'Compare team contributions'
     expect(setup(source)).toBeUndefined()
   })
+
+  it.each([
+    ['ru', 'Первая бригада', 'Вторая бригада'],
+    ['en', 'First team', 'Second team'],
+  ] as const)('labels an exercise team as a whole group in %s', (locale, first, second) => withAppLocale(locale, () => {
+    const stored = structuredClone(catalog.find(item => item.id === 'exercise-team-transfer')!)
+    expect(displayLesson(stored).scene.actors.map(actor => actor.name)).toEqual([first, second])
+    expect(stored.scene.actors.map(actor => actor.name)).toEqual(['Рабочий 1', 'Рабочий 2'])
+    stored.scene.actors[0].name = 'Workshop A'
+    expect(displayLesson(stored).scene.actors.map(actor => actor.name)).toEqual(['Workshop A', second])
+  }))
 })

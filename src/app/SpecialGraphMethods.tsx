@@ -7,6 +7,7 @@ import { tr } from '../i18n/messages'
 import { proofPositionLabel } from './proofPositionLabel'
 import type { GraphSpeedEvidence, ProofMoment, TrainEvidence } from '../solver/evidence'
 import { chartScale } from '../timeline/chart'
+import { ProofText } from './ProofText'
 import { compact, exact, sceneTimeReading, timeInUnit, type SceneTimeUnit } from '../timeline/labels'
 import './specialGraphMethods.css'
 
@@ -128,9 +129,12 @@ export function GraphSlopeFigure({evidence, ...replay}: ReplayProps & {evidence:
       <p>{tr('Наклон отрезка AB равен', 'The slope of AB is')} Δ{symbol}/Δt = {number(delta)} ÷ {number(dt)} = {number(slope)} {perMinute}.
         {' '}{slope.cmp(0) === 0 ? tr('Участок горизонтальный, участник стоит.', 'The segment is horizontal, so the participant is stationary.')
           : position && (slope.cmp(0) < 0 ? tr('Координата убывает. Для скорости берём модуль наклона.', 'Position decreases. Take the magnitude of the slope to find the speed.')
-            : tr('Координата возрастает, поэтому скорость равна наклону.', 'Position increases, so the speed equals the slope.'))}</p>
-      {period === 60 && <p>{tr('В часе 60 минут, поэтому скорость равна', 'There are 60 minutes in an hour, so the speed is')} {number(slope.abs())} × 60 = {number(evidence.speed)} {rateUnit}.</p>}
-      {period === 1 && slope.cmp(0) < 0 && <p>{tr('Скорость равна', 'The speed is')} |{number(slope)}| = {number(evidence.speed)} {rateUnit}.</p>}
+            : (position ? tr('Координата возрастает, поэтому скорость равна наклону.', 'Position increases, so the speed equals the slope.')
+              : tr('Скорость равна наклону графика пути.', 'The speed equals the slope of the distance graph.')))}</p>
+      {period === 60 && <p><ProofText text={tr('В часе 60 минут, поэтому скорость равна {{0}} × 60 = {{1}} {{2}}.',
+        'There are 60 minutes in an hour, so the speed is {{0}} × 60 = {{1}} {{2}}.', number(slope.abs()), number(evidence.speed), rateUnit)}/></p>}
+      {period === 1 && slope.cmp(0) < 0 && <p><ProofText text={tr('Скорость равна |{{0}}| = {{1}} {{2}}.',
+        'The speed is |{{0}}| = {{1}} {{2}}.', number(slope), number(evidence.speed), rateUnit)}/></p>}
     </div>
   </div>
 }
@@ -139,11 +143,13 @@ function crossingCalculation(evidence:TrainEvidence, point:Point, leftEnd:boolea
   // Use the line arriving at the crossing. A train can stop or turn at that very instant.
   const segment = evidence.segments.filter(s => q(s.minutes).cmp(point.minutes) < 0).at(-1) ?? evidence.segments[0]
   const initial = leftEnd ? q(segment.right).sub(evidence.length) : q(segment.right)
-  const rate = q(segment.perMinute), start = q(segment.minutes)
-  if (start.cmp(point.minutes) === 0 || rate.cmp(0) === 0) return 't = ' + number(point.minutes) + ' ' + minute()
-  const wait = q(point.value).sub(initial).div(rate)
-  const delta = '(' + number(point.value) + ' − ' + operand(initial) + ') ÷ ' + operand(rate)
-  return 't = ' + (start.cmp(0) === 0 ? '' : number(start) + ' + ') + delta + ' = ' + number(start.add(wait)) + ' ' + minute()
+  const rate = q(segment.perMinute).div(60), start = q(segment.minutes)
+  const arrival = sceneTimeReading(point.minutes,'s')
+  if (start.cmp(point.minutes) === 0 || rate.cmp(0) === 0) return 't = ' + arrival
+  const speed = number(rate)
+  const divisor = rate.cmp(0) < 0 || speed.includes('/') ? '(' + speed + ')' : speed
+  const delta = '(' + number(point.value) + ' − ' + operand(initial) + ') ÷ ' + divisor
+  return 't = ' + (start.cmp(0) === 0 ? '' : number(timeInUnit(start,'s')) + ' + ') + delta + ' = ' + arrival
 }
 
 export function trainContactCaptions(evidence:TrainEvidence) {
@@ -168,20 +174,20 @@ export function TrainPassageReading({evidence,graph=false}: {evidence:TrainEvide
     {evidence.origin === 'entry' && <p>{tr('Начало координат — у отметки въезда.', 'Measure positions from the entry landmark.')}</p>}
     <p>{tr('В начале правый конец поезда находится на отметке {{0}} {{1}}, левый — на длину поезда левее: {{0}} − {{2}} = {{3}} {{1}}.', 'The right end starts at {{0}} {{1}}. The left end is one train length to its left: {{0}} − {{2}} = {{3}} {{1}}.',number(initial),unit,number(length),number(initial.sub(length)))}</p>
     {segments.map((s,i) => {
-      const next = segments[i+1], rate = q(s.perMinute)
+      const next = segments[i+1], rate = q(s.perMinute).div(60)
       const direction = rate.cmp(0)>0 ? tr('вправо','to the right') : tr('влево','to the left')
-      const start = tr('С {{0}} мин', 'From {{0}} min',number(s.minutes))
+      const start = tr('С {{0}}', 'From {{0}}',sceneTimeReading(s.minutes,'s'))
       return <p key={s.minutes}>{rate.cmp(0) === 0
         ? tr('{{0}} поезд стоит, координаты обоих концов постоянны.', '{{0}} the train is stationary. Both ends keep their positions.',start)
-        : tr('{{0}} поезд движется {{1}} со скоростью {{2}}.', '{{0}} the train moves {{1}} at {{2}}.',start,direction,s.speedReading ?? (number(rate.abs())+' '+unit+'/'+minute()))}{' '}
-        {next && rate.cmp(0) !== 0 && tr('К {{0}} мин правый конец дойдёт до отметки {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}, а левый — до {{5}} − {{7}} = {{8}} {{6}}.', 'At {{0}} min the right end reaches {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}, and the left end reaches {{5}} − {{7}} = {{8}} {{6}}.',number(next.minutes),number(s.right),rate.cmp(0)>0 ? '+' : '−',number(rate.abs()),number(q(next.minutes).sub(s.minutes)),number(next.right),unit,number(length),number(q(next.right).sub(length)))}</p>
+        : tr('{{0}} поезд движется {{1}} со скоростью {{2}}.', '{{0}} the train moves {{1}} at {{2}}.',start,direction,s.speedReading ?? (number(rate.abs())+' '+unit+'/'+displayUnit('s')))}{' '}
+        {next && rate.cmp(0) !== 0 && tr('К {{0}} правый конец дойдёт до отметки {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}, а левый — до {{5}} − {{7}} = {{8}} {{6}}.', 'At {{0}} the right end reaches {{1}} {{2}} {{3}} × {{4}} = {{5}} {{6}}, and the left end reaches {{5}} − {{7}} = {{8}} {{6}}.',sceneTimeReading(next.minutes,'s'),number(s.right),rate.cmp(0)>0 ? '+' : '−',number(rate.abs()),number(timeInUnit(q(next.minutes).sub(s.minutes),'s')),number(next.right),unit,number(length),number(q(next.right).sub(length)))}</p>
     })}
-    {graph && <p>{tr('Откладываем по горизонтали время, по вертикали — координату. Линии двух концов параллельны: за минуту обе координаты меняются на одно и то же расстояние. При изменении скорости меняется их наклон.', 'Plot time horizontally and position vertically. The lines for the two ends are parallel because both positions change by the same distance each minute. A change in speed changes both slopes.')}</p>}
+    {graph && <p>{tr('Откладываем по горизонтали время, по вертикали — координату. За каждую секунду обе координаты меняются одинаково, поэтому на каждом этапе отрезки параллельны. При изменении скорости меняется их наклон.', 'Plot time horizontally and position vertically. Both positions change by the same amount each second, so the lines are parallel in each phase. A change in speed changes both slopes.')}</p>}
     <p>{graph && <strong>A. </strong>}{leftFirst ? tr('Левый конец доходит до отметки', 'The left end reaches') : tr('Правый конец доходит до отметки', 'The right end reaches')} {tr('«{{0}}»', '“{{0}}”',entryName)} ({number(entry.value)} {unit}).
       {' '}{crossingCalculation(evidence,entry,leftFirst)}.</p>
     <p>{graph && <strong>B. </strong>}{leftFirst ? tr('Правый конец доходит до отметки', 'The right end reaches') : tr('Левый конец доходит до отметки', 'The left end reaches')} {tr('«{{0}}»', '“{{0}}”',exitName)} ({number(exit.value)} {unit}).
       {' '}{tr('Теперь последний вагон прошёл отметку.', 'The last carriage has now cleared the landmark.')} {crossingCalculation(evidence,exit,!leftFirst)}.</p>
-    <p>{tr('Время прохождения равно', 'The passage time is')} {number(exit.minutes)} − {number(entry.minutes)} = {number(elapsed)} {minute()} = {number(elapsed.mul(60))} {tr('с','s')}.</p>
+    <p>{tr('Время прохождения равно', 'The passage time is')} {number(timeInUnit(q(exit.minutes),'s'))} − {number(timeInUnit(q(entry.minutes),'s'))} = {sceneTimeReading(elapsed,'s')}.</p>
   </div>
 }
 

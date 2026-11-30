@@ -11,7 +11,11 @@ describe('river and ship comparisons', () => {
   it('solves both seasonal ratios with one engine speed, independent of the stored trials', () => {
     const lesson = waterScenarios[0].build()
     for (const parameter of lesson.parameters.filter(p => !p.given)) parameter.value = '99'
-    expect(solve(lesson).answer).toBe('6 км/ч')
+    const result = solve(lesson)
+    expect(result.answer).toBe('6 км/ч')
+    expect(result.steps[0].model?.rows.map(row=>row.values)).toEqual([
+      ['v + c₁','v − c₁','2'], ['v + c₂','v − c₂','7/5'],
+    ])
     const view = resolveScene(lesson)
     expect(view.kind).toBe('absolute')
     if (view.kind !== 'absolute') throw Error(view.kind)
@@ -33,9 +37,9 @@ describe('river and ship comparisons', () => {
     lesson.parameters.find(p => p.id === 'difference')!.value = '17'
     expect(solve(lesson).answer).toBe('4,8 км/ч')
     expect(solve({...lesson, question:{kind:'parameter',paramId:'baseSpeed'}}).status).toBe('underdetermined')
-    const proof = solve(lesson).steps.map(step => step.body).join(' ')
-    expect(proof).toContain('180 + 140 + 100 + 220 = 640 м')
-    expect(proof).toContain('640/8 = 80 м/мин')
+    const result = solve(lesson)
+    expect(result.steps[0].model?.rows.at(-1)).toMatchObject({total:true,values:['180 + 140 + 100 + 220 = 640']})
+    expect(result.steps.map(step => step.body).join(' ')).toContain('640/8 = 80 м/мин')
     const view = resolveScene(lesson)
     expect(view.kind).toBe('relative')
     if (view.kind !== 'relative') throw Error(view.kind)

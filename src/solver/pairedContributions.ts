@@ -5,6 +5,7 @@ import { q, type Rational } from '../domain/rational'
 import { displayQuantityUnit, displayUnit, sceneUnits } from '../domain/units'
 import { format, project, reader, type Problem, type Solution, type Step, Unproved } from './facts'
 import { divisionText, rateNumber, rateUnitInProse, timeAtRate } from './notation'
+import { flowModel, modelTable, workModel } from './modelTable'
 
 function jointCaption(tank:boolean) {
   return tank
@@ -63,19 +64,27 @@ export function pairedContributions(problem:Problem, result:Solution) {
   const allMeasured = samples.length === measurements.length
   const wholeJob = !liquid && allMeasured && samples[0].amount.cmp(1) === 0 && displayUnit(units.quantity, 'en') === 'job'
   const showRate = (value:Rational) => rateNumber(units.rate,value)
+  const ratesUnit = displayUnit(units.rate)
+  const modelRows = measurements.map(({name,rate,sample}) => ({
+    label:name,
+    values:sample ? [divisionText(sample.amount,sample.elapsed) + ' = ' + showRate(rate), format(sample.elapsed), format(sample.amount)]
+      : samples.length ? [tr('{{0}} (по условию)', '{{0}} (given)', showRate(rate)), '—', '—'] : [showRate(rate)],
+  }))
+  const pairHeading = tr('Пара', 'Pair')
+  const title = liquid ? tr('Расходы пар труб', 'Flow rates by pair of pipes') : tr('Производительность пар', 'Work rate by pair')
+  const rateColumn = liquid ? tr('Расход, {{0}}', 'Flow rate, {{0}}', ratesUnit)
+    : tr('Производительность, {{0}}', 'Work rate, {{0}}', ratesUnit)
+  const quantities = liquid ? flowModel : workModel
+  const model = samples.length === 0
+    ? modelTable(title, [rateColumn], modelRows, pairHeading)
+    : quantities(modelRows, ratesUnit, displayUnit(timeUnit), displayUnit(units.quantity), pairHeading)
   const steps:Step[] = [
-    {title:liquid ? tr('Расход воды для каждой пары труб', 'Flow rate for each pair of pipes') : tr('Производительность каждой пары', 'Work rate for each pair'), body:(wholeJob ? tr('В трёх отдельных опытах каждая пара выполняет одну такую работу. Делим 1 на время каждой пары. ', 'Each pair completes one such job in a separate trial. Divide one unit of work by the time each pair takes. ')
+    {title:liquid ? tr('Расход воды для каждой пары труб', 'Flow rate for each pair of pipes') : tr('Производительность каждой пары', 'Work rate for each pair'), body:wholeJob ? tr('В трёх отдельных опытах каждая пара выполняет одну такую работу. Делим 1 на время каждой пары.', 'Each pair completes one such job in a separate trial. Divide one unit of work by the time each pair takes.')
       : allMeasured ? tr('Делим указанное для каждой пары количество на её время.', 'For each pair, divide its stated amount by its time.')
         : samples.length > 0 ? tr('Если для пары указаны количество и время, делим количество на время. Для остальных пар используем заданные темпы.',
           'When an amount and time are stated for a pair, divide the amount by the time. Use the given rates for the other pairs.')
         : liquid ? tr('Известен расход воды для каждой пары труб.', 'The flow rate for each pair of pipes is given.')
-          : tr('Известна производительность каждой пары.', 'The work rate for each pair is given.')) +
-      '\n' + measurements.map(m => {
-        const rate = showRate(m.rate) + ' ' + rateUnitInProse(units.rate,m.rate)
-        const source = m.sample ? divisionText(m.sample.amount,m.sample.elapsed) + ' = ' + rate
-          : samples.length > 0 ? tr('{{0}} по условию', '{{0}} is given', rate) : rate
-        return m.name + ' — ' + source
-      }).join('.\n') + '.'},
+          : tr('Известна производительность каждой пары.', 'The work rate for each pair is given.'), model},
     {title:liquid ? tr('Общий расход трёх труб', 'Combined flow rate of all three pipes') : tr('Общая производительность', 'Combined work rate'), body:
       (liquid ? tr('В трёх парах каждая труба учтена дважды.', 'Each pipe occurs in two of the three pairs.') : tr('В трёх парах каждый участник учтён дважды.', 'Each participant occurs in two of the three pairs.')) +
       tr(' Складываем три результата и делим сумму пополам.\n({{0}}) ÷ 2 = {{1}} {{2}}.', ' Add the three rates and divide the sum by two.\n({{0}}) ÷ 2 = {{1}} {{2}}.', rates.map(showRate).join(' + '), showRate(combined), rateUnit),
@@ -91,7 +100,6 @@ export function pairedContributions(problem:Problem, result:Solution) {
   const ab = pair(0,1), ac = pair(0,2), bc = pair(1,2)
   const first = ab.add(ac).sub(bc).div(2)
   const second = ab.sub(first), third = ac.sub(first)
-  const ratesUnit = displayUnit(units.rate)
   const equationSteps = [
     {title:liquid ? tr('Расходы трёх труб', 'Flow rates of the three pipes') : tr('Производительность участников', 'The individual work rates'),
       body:tr('Обозначим величины в {{0}} буквами a, b, c в таком порядке: {{1}}. Для каждой пары делим измеренное количество на время или берём известный темп. Получаем\na + b = {{2}}\na + c = {{3}}\nb + c = {{4}}',
@@ -109,5 +117,5 @@ export function pairedContributions(problem:Problem, result:Solution) {
     steps[2],
   ]
   const [start,...rows] = evidence.rows
-  return {steps,equationSteps,evidence:{...evidence,trialCaption:caption,rows:[{...start,caption},...rows]}}
+  return {steps,equationSteps,equationAlternative:true as const,evidence:{...evidence,trialCaption:caption,rows:[{...start,caption},...rows]}}
 }

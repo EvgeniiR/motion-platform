@@ -531,7 +531,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   const controlsFirst = !graphOnStage && (transportLayout === 'phone' ||
     (transportLayout === 'shortDesktop' && isCyclic(lesson.scene.environment) && !expanded))
   const timeUnit = sceneTimeUnit(lesson)
-  const transport = <div key="transport" className="wb-transport" hidden={editing}><Timeline timeUnit={timeUnit} graphTimeControl={graphOnStage} {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}
+  const hideUnresolvedTransport = Boolean(reading) && !shown && !totalThrough && !graphOnStage
+  const transport = <div key="transport" className="wb-transport" hidden={editing || hideUnresolvedTransport}><Timeline timeUnit={timeUnit} graphTimeControl={graphOnStage} {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}
     stageOrigin={event => statedEventIds.has(event.id) ? tr('Из условия', 'Given in the problem') : trial ? tr('Пробная сцена', 'Trial scene') : tr('По расчёту', 'Calculated')}
     proofMoments={timelineMoments} onMoment={replayProof}
     eventChoice={canShowMoments && <><label className="mt-event-choice"><input type="checkbox" checked={showMoments}
@@ -606,7 +607,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       </header>
       {!toolOnly && runSwitch}
       {!toolOnly && caseControls}
-      {!selectedCase && !graphOnStage && <SceneBasis readingChoice={(!reviewing || relative) && readingSwitch} lesson={lesson} proof={proof} trial={trial} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>}
+      {!selectedCase && !graphOnStage && <SceneBasis readingChoice={(!reviewing || relative) && readingSwitch} lesson={lesson} proof={proof} trial={trial}
+        answerDetermined={reading?.result.status === 'solved'} toggle={() => { playback.reset(); setIllustration(trial ? undefined : lesson) }}/>}
       {controlsFirst ? [transport, picture] : [picture, transport]}
     </section>
     <section ref={inspector} hidden={expanded || !!reading} className="wb-card wb-inspector" aria-label={tr('Инструменты урока', 'Lesson tools')}>

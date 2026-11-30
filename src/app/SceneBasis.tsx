@@ -8,8 +8,8 @@ import type { SceneResolution } from '../solver/sceneInference'
 import { appLocale } from '../i18n/locale'
 import { parameterUses } from './authoringNavigation'
 
-export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicPreview = false}: {
-  readingChoice?: ReactNode; lesson: Lesson; proof: SceneResolution; trial: boolean; toggle: () => void; publicPreview?: boolean
+export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicPreview = false, answerDetermined = false}: {
+  readingChoice?: ReactNode; lesson: Lesson; proof: SceneResolution; trial: boolean; toggle: () => void; publicPreview?: boolean; answerDetermined?: boolean
 }) {
   const paired = pairedTrialCaption(lesson)
   const hidden = lesson.parameters.some(parameter => !parameter.given)
@@ -31,22 +31,20 @@ export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicP
     const through = proof.workTotal[proof.workTotal.length - 1].end
     title = through.cmp(lesson.scene.duration) < 0 ? tr('Общий результат определён до {{0}} мин включительно', 'Combined output is known through {{0}} min', exact(through)) : tr('Можно определить, сколько сделано вместе', 'Combined output can be determined')
     description = tr('В графике и таблице доступен общий результат. Для отдельных участников данных недостаточно.', 'The graph and table show combined output. There is insufficient information to determine each participant’s output.')
+  } else if (proof.kind === 'underdetermined' && (answerDetermined || proof.determinedAnswer)) {
+    title = tr('Условие определяет ответ задачи', 'The givens determine the answer')
+    const varying = proof.determinedAnswer?.varyingParameters ?? proof.varyingParameters ?? []
+    const displayed = displayLesson(lesson)
+    const labels = displayed.parameters.filter(parameter => varying.includes(parameter.id) &&
+      parameterUses(displayed, parameter.id).some(use => use.section !== 'Вопрос' && use.section !== 'Равенства'))
+      .map(parameter => tr('«{{0}}»','“{{0}}”',parameter.label))
+    description = labels.length
+      ? tr('Пробные сцены могут отличаться значениями для {{0}}.', 'Trial scenes can use different values for {{0}}.', new Intl.ListFormat(appLocale()).format(labels))
+      : tr('Для показа сцены нужны дополнительные данные.', 'Showing the scene needs additional data.')
   } else {
     title = { underdetermined: tr('Условие допускает несколько вариантов сцены', 'The givens allow more than one possible scene'), inconsistent: tr('Противоречие в условии', 'Inconsistent givens'),
       unsupported: tr('Сцену пока не удалось рассчитать по условию', 'The scene couldn’t be calculated from the problem') }[proof.kind]
     description = proof.reason
-    if (proof.kind === 'underdetermined' && proof.determinedAnswer) {
-      const {varyingParameters} = proof.determinedAnswer
-      const displayed = displayLesson(lesson)
-      const labels = displayed.parameters.filter(parameter => varyingParameters.includes(parameter.id) &&
-        parameterUses(displayed, parameter.id).some(use => use.section !== 'Вопрос' && use.section !== 'Равенства'))
-        .map(parameter => tr('«{{0}}»','“{{0}}”',parameter.label))
-      if (labels.length) {
-        const names = new Intl.ListFormat(appLocale()).format(labels)
-        description = tr('Условие определяет ответ задачи. Для сцены отдельно задайте {{0}}.',
-          'The givens determine the answer. To build the scene, choose {{0}}.', names)
-      }
-    }
   }
   return <div className="wb-disclosure"><div><strong>{title}</strong>{readingChoice || <p>{description}</p>}</div>
     {!lesson.workComparison && <button type="button" className="wb-secondary" aria-pressed={trial} onClick={toggle}>

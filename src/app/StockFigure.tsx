@@ -6,6 +6,7 @@ import type { Step } from '../solver/solve'
 import { rateNumber, rateUnitInProse, timeAtRate } from '../solver/notation'
 import { exact } from '../timeline/labels'
 import { EvidencePlot } from './EvidencePlot'
+import { ModelTableView } from './ModelTableView'
 
 interface Props {
   evidence: Extract<PiecewiseEvidence, {kind:'stock'}>
@@ -63,7 +64,8 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
   const gapLabel = exact(gap)+' '+displayQuantityUnit(unit,gap)
   const action = evidence.water ? (rising ? tr('долить','added') : tr('слить','drained')) : (rising ? tr('выполнить','completed') : tr('убрать','removed'))
   return <div className="wc-proof">
-    {setup.length > 0 && <ol>{setup.map((s,i) => <li key={i}><strong>{s.title}</strong><p>{s.body}</p></li>)}</ol>}
+    {setup.length > 0 && <ol>{setup.map((s,i) => <li key={i}><strong>{s.title}</strong><p>{s.body}</p>
+      {s.model && <ModelTableView model={s.model}/>}</li>)}</ol>}
     {trialCaption && <p><strong>{trialCaption}</strong>. {tr('Время отсчитываем от начала этого опыта.', 'Measure elapsed time from the start of this trial.')}</p>}
     {method === 'graph' ? <p>{trialCaption ? tr('Нанесём начальную точку ({{0}}; {{1}}). За {{5}} {{6}} количество увеличивается на {{2}}. Через точку ({{3}}; {{4}}) проводим прямую до горизонтали {{7}}.',
       'Plot the starting point ({{0}}, {{1}}). In {{5}} {{6}} the amount increases by {{2}}. Draw the line through ({{3}}, {{4}}) to the horizontal level {{7}}.',

@@ -3,6 +3,7 @@ import { rationalSquareRoot } from './polynomial'
 import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format, reader, unitName, type Problem, type Solution, type Step } from './facts'
+import { travelModel } from './modelTable'
 
 function trip(problem:Problem,actor:Actor) {
   const [departure,arrival] = actor.stages
@@ -72,13 +73,21 @@ export function equalRailTrips(problem:Problem,result:Solution): Step[] | undefi
   })
   const converted = speeds?.value ? tr(' Разность скоростей равна {{0}} {{1}} = {{2}} {{3}}.',
     ' The speed difference is {{0}} {{1}} = {{2}} {{3}}.',format(speeds.value),unitName(speeds.unit),format(difference),kmh) : ''
+  const path = format(distance)
+  const fastSpeed = 'x + ' + format(difference)
+  const model = travelModel([
+    {label:tr('{{0}} · медленный', '{{0}} · slower', slow.name), values:['x',path,path + '/x']},
+    {label:tr('{{0}} · быстрый', '{{0}} · faster', fast.name), values:[fastSpeed,path,path + '/(' + fastSpeed + ')']},
+  ], kmh, km, h, tr('Поезд', 'Train'))
   return [
     {title:tr('Сравним время в пути', 'Compare the travel times'), body:premise + ' ' + format(gap) + ' ' + min + ' = ' + format(hours) + ' ' + h + '.' + converted},
-    {title:tr('Запишем время через скорость', 'Express travel time in terms of speed'), body:
-      tr('Пусть x — скорость более медленного поезда в {{0}}. Тогда скорость быстрого равна x + {{1}}. Делим путь на скорость. Разность времён в часах равна {{2}}/x − {{2}}/(x + {{1}}) = {{3}}.',
-        'Let x be the slower speed in {{0}}. The faster speed is x + {{1}}. Divide the distance by each speed. The difference in hours gives {{2}}/x − {{2}}/(x + {{1}}) = {{3}}.',
-        kmh,format(difference),format(distance),format(hours))},
+    {title:tr('Запишем время через скорость', 'Express travel time in terms of speed'), model, body:
+      tr('Пусть x > 0 — скорость более медленного поезда в {{0}}. Чтобы найти длительность каждой поездки, делим путь на скорость.',
+        'Let x > 0 be the slower train’s speed in {{0}}. Divide its distance by its speed to find the duration of each trip.',kmh)},
     {title:tr('Найдём обе скорости', 'Find both speeds'), body:
+      tr('Из времени медленного поезда вычтем время быстрого. По условию {{0}}/x − {{0}}/(x + {{1}}) = {{2}}. ',
+        'Subtract the faster train’s duration from the slower train’s. The given difference means {{0}}/x − {{0}}/(x + {{1}}) = {{2}}. ',
+        path,format(difference),format(hours)) +
       tr('Умножим обе части на x(x + {{0}}). Слева останется {{1}}(x + {{0}}) − {{1}}x = {{1}} × {{0}}. Поэтому x² + {{0}}x = {{1}} × {{0}} ÷ {{2}} = {{3}}. Чтобы получить квадрат суммы, прибавим {{4}}² к обеим частям. Получим (x + {{4}})² = {{5}}. Скорость положительна, поэтому x + {{4}} = √{{5}} = {{6}}. Медленный поезд идёт со скоростью {{6}} − {{4}} = {{7}} {{9}}, быстрый — {{7}} + {{0}} = {{8}} {{9}}.',
         'Multiply both sides by x(x + {{0}}). The left side simplifies to {{1}}(x + {{0}}) − {{1}}x = {{1}} × {{0}}. Hence x² + {{0}}x = {{1}} × {{0}} ÷ {{2}} = {{3}}. Complete the square by adding {{4}}² to both sides. Then (x + {{4}})² = {{5}}. Since x is positive, x + {{4}} = √{{5}} = {{6}}. The slower speed is {{6}} − {{4}} = {{7}} {{9}}, and the faster speed is {{7}} + {{0}} = {{8}} {{9}}.',
         format(difference),format(distance),format(hours),format(product),format(half),format(square),format(mean),format(lower),format(higher),kmh)},

@@ -5,7 +5,7 @@ import { runVariants } from '../variants/engine'
 import { catalog } from './catalog'
 import { generateStatement, generatedStatementNodes } from './statement'
 import { resolveStatement } from './statementBindings'
-import { withFirstSceneStoryWording, withStatementEdition } from './statementWording'
+import { withFirstSceneStoryWording, withReleasedStatementWording, withStatementEdition } from './statementWording'
 import { builtinDocument } from './taskbookMetadata'
 
 function scene(id: string) {
@@ -88,7 +88,15 @@ it.each([
     expect(resolveStatement({lesson,statement:{version:1,nodes:generatedStatementNodes(lesson)}})).toMatchObject({text,unknown:0,missing:0})
     expect(solve(lesson)).toMatchObject({status:'solved',answerKey:answer})
     const source = builtinDocument(catalog.find(item => item.id === id)!)
-    expect(resolveStatement(source).text).toBe(withStatementEdition('sceneComparisons',() => resolveStatement(source).text))
+    const constantSpeeds = locale === 'ru' ? 'Оба ехали с постоянными скоростями.' : 'Both travel at constant speeds.'
+    expect(resolveStatement(source)).toMatchObject({text:expect.stringContaining(constantSpeeds),unknown:0,missing:0})
+    expect(withReleasedStatementWording(() => resolveStatement(source).text)).not.toContain(constantSpeeds)
+    const linked = structuredClone(source)
+    linked.lesson.parameters.find(p => p.id === 'late')!.value = '25'
+    expect(resolveStatement(linked).text).toContain(locale === 'ru' ? 'Через 25 мин' : 'After 25 min')
+    linked.statement!.nodes.push({id:'teacher-clause',kind:'text',text:' Teacher-authored clause.'})
+    expect(resolveStatement(linked).text).toContain(' Teacher-authored clause.')
+    expect(resolveStatement(linked).text).not.toContain(constantSpeeds)
   })
 })
 

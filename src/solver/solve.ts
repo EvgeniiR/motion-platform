@@ -122,7 +122,8 @@ function branch(problem: Problem, path: CaseBinding[] = []): Solution {
         return symbol + ' = ' + format(q(value)) + unit;
       }).join(', ');
       if (result.status === 'inconsistent') {
-        steps.push({ title: tr('Исключаем корень {{0}}', 'Reject the root {{0}}', format(root)), body: result.steps.map(step => step.body).join(' ') });
+        steps.push({ title: tr('Исключаем корень {{0}}', 'Reject the root {{0}}', format(root)),
+          body: result.steps.flatMap(step => step.model?.followup ? [step.body, step.model.followup] : [step.body]).join(' ') });
       } else if (result.status === 'unsupported') {
         uncertain = result;
       } else if (result.status === 'underdetermined') {
@@ -151,14 +152,21 @@ function branch(problem: Problem, path: CaseBinding[] = []): Solution {
     for (const witness of viable) {
       if (viable.length > 1) steps.push({title:tr('Проверяем допустимый корень', 'Check an admissible root'), body:witness.conditions + '.',
         provenCase:provenCase(reduceGivens(witness.problem).problem, witness.path, witness.conditions)});
+      const question = problem.question;
+      const answerInCheck = viable.length === 1 && question.kind === 'parameter' &&
+        witness.result.status === 'solved' && witness.path.some(binding => binding.parameterId === question.paramId && binding.value === witness.result.answerKey) &&
+        witness.result.steps[0]?.role !== 'requestedParameter';
       for (const [index, source] of witness.result.steps.entries()) {
+        if (answerInCheck && source.role === 'requestedParameter' && !source.moment) continue;
         const step = viable.length === 1 && index === 0 && source.role !== 'requestedParameter'
           ? {...source, body:tr('Подставим {{0}}. {{1}}', 'Substitute {{0}}. {{1}}', witness.conditions, source.body)} : source;
-        const {moment:cue, ...text} = step;
+        const {moment:cue, ...text} = viable.length === 1 || !step.model ? step : {
+          ...step, model:{...step.model, rows:step.model.rows.map(({moment: unused, ...row}) => row)},
+        };
         const shared = viable.length === 1 || !cue ||
           (commonMoment && cue.minutes === moment.minutes && cue.markId === moment.markId && cue.caption === moment.caption) ||
           (evidence && viable.every(w => w.result.steps.some(s => JSON.stringify(s.moment) === JSON.stringify(cue))));
-        steps.push(shared ? step : text);
+        steps.push(shared && cue ? {...text, moment:cue} : text);
       }
     }
     return {...answer, steps, ...(evidence && {evidence}), ...(commonMoment && {moment})};

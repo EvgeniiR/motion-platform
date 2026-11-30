@@ -39,6 +39,16 @@ const conditions = [
     en: "One car overtakes another. Both continue in the same direction at constant speeds of {a} and {b}. An interval of {mins} passes after the overtake. {question}",
   },
   {
+    ids: ["exercise-midpoint-trains"],
+    ru: "Два поезда выехали из двух городов навстречу друг другу. Расстояние между городами — {d}. Каждый поезд ехал с постоянной скоростью. Второй отправился на {delay} позже первого и шёл на {g} быстрее. Поезда встретились на середине пути. {question}",
+    en: "Two trains set off towards each other from towns {d} apart. Each train travelled at a constant speed. The second left {delay} after the first and travelled {g} faster. They met halfway. {question}",
+  },
+  {
+    ids: ["exercise-two-passes-1", "exercise-two-passes-2"],
+    ru: "Длина круговой трассы — {d}. Велосипедист выехал от линии старта. Через {late} оттуда же в том же направлении выехал мотоциклист. Оба ехали с постоянными скоростями. К старту мотоциклиста велосипедист ещё не завершил круг. Через {first} после своего старта мотоциклист впервые обогнал велосипедиста, а ещё через {lap} — снова. {question}",
+    en: "A cyclist sets off on a circular track of length {d}. After {late}, a motorcyclist sets off from the same point in the same direction. Both travel at constant speeds. The cyclist has yet to complete a lap when the motorcyclist starts. The motorcyclist first passes the cyclist {first} after setting off, then passes the cyclist again another {lap} later. {question}",
+  },
+  {
     ids: ["exercise-race-finishes-1", "exercise-race-finishes-2"],
     ru: "Два гонщика стартуют одновременно с одной линии и едут в одном направлении с постоянными скоростями. Длина круга — {d}. Число кругов у каждого гонщика — {count}. Через {lap} после общего старта первый гонщик впервые опережает второго на целый круг. Второй финиширует на {mins} позже первого. {question}",
     en: "Two racers start together at the same line and travel in the same direction at constant speeds. Each completes {count} laps of {d}. The first racer gains a full lap on the second {lap} after the start. The second finishes {mins} after the first. {question}",

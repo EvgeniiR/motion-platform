@@ -5,6 +5,7 @@ import { parameterDomain, type Lesson, type Parameter, type Scalar } from '../do
 import { displayQuantityUnit, normalizeScalar } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import type { MethodEvidence, ProofMoment } from './evidence';
+import type { ModelTable } from './modelTable';
 
 export type Outcome = 'solved' | 'underdetermined' | 'inconsistent' | 'unsupported' | 'unreachable';
 export interface CaseBinding {parameterId:string; value:string}
@@ -24,6 +25,7 @@ export interface Step {
   title: string
   body: string
   moment?: ProofMoment
+  model?: ModelTable
   established?: {parameterId:string; value:string}
   /** Distinguishes mathematical cases when the same step has several prose renderings. */
   methodKey?: string
@@ -31,7 +33,7 @@ export interface Step {
 /** Compare answers to the same question using exact rationals in scene units.
  * A compound pursuit answer joins elapsed minutes and position with a comma. */
 export type Solution = {
-  answer: string; steps: Step[]; equationSteps?: Step[]; evidence?: MethodEvidence; moment?: ProofMoment
+  answer: string; steps: Step[]; equationSteps?: Step[]; equationAlternative?: true; evidence?: MethodEvidence; moment?: ProofMoment
 } & ({status:'solved'; answerKey:string} | {status:Exclude<Outcome, 'solved'>; answerKey?:never})
 
 export class Unproved extends Error {}

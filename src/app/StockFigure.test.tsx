@@ -47,6 +47,14 @@ it.each(['graph','table'] as const)('labels the joint clock in the paired-trial 
   expect(work).toContain('9,6 ч = 576 мин')
 })
 
+it.each(['graph','table'] as const)('includes the measurements that prove the combined flow in the %s',method => {
+  const pond = figure('practice-flow-rock-pool',method)
+  expect(pond).toContain('420 ÷ 20 = 21')
+  expect(pond).toContain('420 ÷ 30 = 14')
+  expect(pond).toContain('420 ÷ 60 = 7')
+  expect(pond).toContain('21 + 14 + 7 = 42')
+})
+
 afterEach(() => setAppLocale('ru'))
 it.each(['table','graph'] as const)('connects chart hours to elapsed minutes in the %s conclusion',method => {
   expect(figure('shared-order',method)).toContain('5,6 ч = 336 мин')

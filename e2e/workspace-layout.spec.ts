@@ -59,7 +59,7 @@ test('worked solution methods share the board and return keyboard focus to the e
   const plate = page.getByTestId('scene-plate')
   await expect(page.getByRole('button', {name:'Back to the worked solution'})).toHaveCount(0)
   const before = await plate.boundingBox()
-  for (const name of ['Table','Graph','Solution','Graph']) {
+  for (const name of ['By time','Graph','Solution','Graph']) {
     await proof.getByRole('button',{name,exact:true}).press('Enter')
     await expect(proof.getByRole('button',{name,exact:true})).toHaveAttribute('aria-pressed','true')
     await expect(plate).toBeInViewport()

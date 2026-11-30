@@ -4,7 +4,8 @@ import { q, Rational } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
 import { format, reader, unitName, type Problem, type Solution, type Step } from './facts'
 import { participant, premises } from './intervals'
-import { differenceText, divisionText } from './notation'
+import { differenceText, divisionText, signedValue } from './notation'
+import { modelTable } from './modelTable'
 
 /** With constant velocities, the first directed gap and the lap length determine
  * every meeting. The common unknown velocity may cancel in the difference. */
@@ -59,18 +60,35 @@ export function ringMeetingProof(problem: Problem, result: Extract<Solution, {st
           'Both travel in the same direction. Each {{1}}, {{5}} covers {{2}} = {{3}} {{4}} more than the other participant.',
           actorProseName(advancing.actor,'start'),periodWord,differenceText(advancing.rate.times(q(direction)),other.rate.times(q(direction)),problem),
           format(relative),lengthUnit,actorProseName(advancing.actor))
-  const steps:Step[] = [{title:opposing ? tr('Сумма скоростей','Combined speed') : symbolic ? tr('Относительная скорость','Relative velocity') : tr('Разность скоростей','Speed difference'), body:rateBody}]
+  const relativeExpression = opposing
+    ? format(first.rate.constant.abs()) + ' + ' + format(second.rate.constant.abs())
+    : differenceText(advancing.rate.times(q(direction)), other.rate.times(q(direction)), problem)
+  const rates = modelTable(tr('Скорость сближения по кругу', 'Closing speed along the track'),
+    [opposing ? tr('Скорость, {{0}}', 'Speed, {{0}}', rateUnit)
+      : symbolic ? tr('Скорость в выбранном направлении, {{0}}', 'Velocity in the chosen direction, {{0}}', rateUnit)
+        : tr('Скорость по ходу сближения, {{0}}', 'Velocity in the closing direction, {{0}}', rateUnit)], [
+      {label:advancing.actor.name, values:[opposing ? format(advancing.rate.constant.abs()) : signedValue(advancing.rate.times(q(direction)), problem)]},
+      {label:other.actor.name, values:[opposing ? format(other.rate.constant.abs()) : signedValue(other.rate.times(q(direction)), problem)]},
+      {label:tr('Скорость сближения', 'Closing speed'), values:[relativeExpression + ' = ' + format(relative)], total:true},
+    ])
+  const steps:Step[] = [{title:opposing ? tr('Сумма скоростей','Combined speed') : symbolic ? tr('Относительная скорость','Relative velocity') : tr('Разность скоростей','Speed difference'), body:rateBody, model:rates}]
   const duration = (arc:Rational, time:Rational) => {
     const calculation = divisionText(arc, relative) + ' = '
     return calculation + (period.cmp(60) === 0 ? format(time.div(60)) + ' ' + unitName('h') + ' = ' : '') + format(time) + ' ' + unitName('min')
   }
+  const countedTimes = count.cmp(1) > 0 && count.cmp(5) <= 0
+    ? tr(' В счёт входят встречи в {{0}} мин от старта.', 'The counted meetings occur at {{0}} min from the start.',
+      Array.from({length:Number(count.numerator)}, (_, i) => format(firstTime.add(repeat.mul(new Rational(excluded + BigInt(i)))))).join(', '))
+    : ''
   if (sameStart) {
     const body = opposing
       ? tr('От общей точки старта участники проходят две дуги, которые к первой встрече составят целый круг. Поэтому время до встречи равно',
         'From their common starting point they cover two arcs that make up one lap when they first meet. The time to that meeting is')
       : tr('На старте участники в одной точке. Первый раз после старта они окажутся вместе, когда один выиграет у другого целый круг. На это уйдёт',
         'They start at the same point. They first meet again when one gains a full lap on the other. This takes')
-    steps.push({title:tr('Время между встречами', 'Time between meetings'),body:body + ' ' + duration(lap, repeat) + '.',
+    const repeatReason = tr(' При каждой встрече участники снова в одной точке и продолжают с прежними скоростями. Поэтому следующий промежуток такой же.',
+      'At each meeting they are together again and keep the same speeds, so the next interval has the same length.')
+    steps.push({title:tr('Время между встречами', 'Time between meetings'),body:body + ' ' + duration(lap, repeat) + '.' + (index.cmp(1) > 0 ? repeatReason : ''),
       moment:{minutes:firstTime.toString(),caption:tr('Первая встреча после старта', 'First meeting after the start')}})
     if (index.cmp(1) > 0) {
       const last = repeat.mul(new Rational(excluded))
@@ -82,7 +100,7 @@ export function ringMeetingProof(problem: Problem, result: Extract<Solution, {st
           'Between successive meetings {{3}}. Meeting {{0}} after the start is therefore at {{0}} × {{1}} = {{2}} min.',
           format(count),format(repeat),format(answer),opposing ? tr('вновь проходят в сумме один круг','their distances again add up to one lap') :
             tr('вновь расходятся на полный круг по пройденному пути','one participant gains another full lap'))
-      steps.push({title:tr('Время нужной встречи', 'Time of the requested meeting'),body:when,moment:result.moment})
+      steps.push({title:tr('Время нужной встречи', 'Time of the requested meeting'),body:when + countedTimes,moment:result.moment})
     }
     return steps
   }
@@ -108,7 +126,7 @@ export function ringMeetingProof(problem: Problem, result: Extract<Solution, {st
     steps.push({title:tr('Время от начала', 'Time from the start'),moment:result.moment,
       body:tr('После встречи в {{0}} мин пройдёт ещё {{1}} × {{2}} = {{3}} мин. От старта это {{0}} + {{3}} = {{4}} мин.',
         'After the meeting at {{0}} min, another {{1}} × {{2}} = {{3}} min elapse. The time from the start is {{0}} + {{3}} = {{4}} min.',
-        format(last),format(count),format(repeat),format(wait),format(answer))})
+        format(last),format(count),format(repeat),format(wait),format(answer)) + countedTimes})
     return steps
   }
   const extraLap = opposing
@@ -123,6 +141,6 @@ export function ringMeetingProof(problem: Problem, result: Extract<Solution, {st
     ' This gives {{1}} + {{2}}{{3}} = {{4}} {{5}} by meeting {{0}}.',
     format(index), format(gap), additional.cmp(1) === 0 ? '' : format(additional) + ' × ', format(lap), format(distance), lengthUnit)
   steps.push({title:tr('До встречи', 'Distance to the meeting'),body:headStart + more})
-  steps.push({title:tr('Время от начала', 'Time from the start'),body:duration(distance,answer) + '.',moment:result.moment})
+  steps.push({title:tr('Время от начала', 'Time from the start'),body:duration(distance,answer) + '.' + countedTimes,moment:result.moment})
   return steps
 }

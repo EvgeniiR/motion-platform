@@ -116,7 +116,7 @@ describe('proofs presented as tables and graphs', () => {
     ]}})
     const observed = solve(example('lake-crossing'))
     expect(observed.evidence).toMatchObject({quantity:'position',positionLaw:{period:60,stages:[{initial:'1',rate:'12',minutes:'0'}]},rows:[
-      {minutes:'0',value:'1'}, {minutes:'10',value:'3',givenPosition:true,caption:'Координата по условию'},
+      {minutes:'0',value:'1',calculatedStart:true,caption:'Вычисленная начальная координата'}, {minutes:'10',value:'3',givenPosition:true,caption:'Координата по условию'},
       {minutes:'30',value:'7',givenPosition:true,caption:'Координата по условию'}, {minutes:'50',value:'11'},
     ]})
     lesson.question = {kind:'position',actorId:'boat',minutes:'0'}
@@ -134,13 +134,24 @@ describe('proofs presented as tables and graphs', () => {
     }
   })
 
+  it('builds distance from coordinate changes including a partially traversed return segment', () => {
+    const lesson = example('road-graph-cyclist')
+    lesson.question = {kind:'distance',actorId:'rider',minutes:'25'}
+    const result = solve(lesson)
+    expect(result).toMatchObject({answerKey:'6',steps:[{model:{rows:[
+      {label:'0–10',values:['3','|5 − (2)| = 3']},
+      {label:'10–20',values:['0','|5 − (5)| = 0']},
+      {label:'20–25',values:['−3','|-1 − (5)| × 0,5 = 3']},
+    ]}}]})
+  })
+
   it('uses the proven net flow on each phase for an exact graph of the tank quantity', () => {
     const result = solve(example('tank-valves'))
     expect(result).toMatchObject({answerKey:'15/2', steps:[
       {body:expect.stringMatching(/8 − 3 = 5\sл\/мин/u), moment:{minutes:'0'}},
       {body:expect.stringContaining('12 + 5 × 4 = 32 л'), moment:{minutes:'4'}},
       {title:'Слив прекращается', body:expect.stringContaining('8 л/мин'), moment:{minutes:'4'}},
-      {title:'Когда бак наполнится', body:expect.stringContaining('60 − 32 = 28 л'), moment:{minutes:'15/2'}},
+      {title:'Время до заданного объёма', body:expect.stringContaining('60 − 32 = 28 л'), moment:{minutes:'15/2'}},
     ]})
     expect(result.evidence).toMatchObject({kind:'stock', target:'60', segmentStart:'4',
       rows:[{minutes:'0',values:['12']},{minutes:'4',values:['32']},{minutes:'15/2',values:['60']}],
@@ -153,9 +164,15 @@ describe('proofs presented as tables and graphs', () => {
     lesson.scene.actors = [{...lesson.scene.actors[0], stages: [
       {id:'empty',start:{kind:'time',minutes:'0'},rate:'-8'}, {id:'fill',start:{kind:'time',minutes:'4'},rate:'8'},
     ]}]
-    const evidence = solve(lesson).evidence
+    const result = solve(lesson)
+    const evidence = result.evidence
     expect(evidence?.kind === 'stock' && evidence.rows.map(row => [row.minutes,row.values[0]])).toEqual([
       ['0','12'],['3/2','0'],['4','0'],['23/2','60'],
+    ])
+    expect(result.steps.at(-1)?.model?.rows.map(row => [row.moment?.minutes, row.values])).toEqual([
+      ['3/2',['−8','1,5','−8 × 1,5 = −12','0']],
+      ['4',['0','2,5','0','0']],
+      ['23/2',['8','60 ÷ 8 = 7,5','60','60']],
     ])
   })
 
@@ -178,6 +195,30 @@ describe('proofs presented as tables and graphs', () => {
     ], evidence:{rows:[
       {minutes:'0',values:['16']},{minutes:'3',values:['40']},{minutes:'5',values:['40']},{minutes:'13',values:['0']},
     ]}})
+    expect(result.steps[1].body).toContain('40 − 16 = 24 л')
+    expect(result.steps[1].body).toContain('24 ÷ 8 = 3 мин')
+    expect(result.steps[1].body).toContain('С 3 до 5 мин в баке 40 л')
+  })
+
+  it('shows each simultaneous measured flow and its sum in one table', () => {
+    const result = solve(example('practice-flow-rock-pool'))
+    expect(result).toMatchObject({answerKey:'10', steps:[
+      {moment:{minutes:'0'},model:{rows:[
+        {values:['420 ÷ 20 = 21']},{values:['420 ÷ 30 = 14']},{values:['420 ÷ 60 = 7']},
+        {total:true,values:['21 + 14 + 7 = 42']},
+      ]}},
+      {title:'Время до заданного объёма',body:expect.stringContaining('420 ÷ 42 = 10 мин'),moment:{minutes:'10'}},
+    ]})
+  })
+
+  it('shows the initial worker and output together while retaining each stage time', () => {
+    const result = solve(example('shared-order'))
+    expect(result).toMatchObject({answerKey:'336', steps:[
+      {body:expect.stringMatching(/Алексей.*6 шт\.\/ч.*6 × 2 = 12 шт\./u),moment:{minutes:'120'}},
+      {body:expect.stringContaining('Нина присоединяется'),moment:{minutes:'120'}},
+      {model:{rows:[{moment:{minutes:'120'}},{moment:{minutes:'336'}}]},moment:{minutes:'336'}},
+      {body:'5,6 ч = 336 мин.',moment:{minutes:'336'}},
+    ]})
   })
 
   it('graphs combined work when the individual shares are unknown, without choosing illustrative rates', () => {

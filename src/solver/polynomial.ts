@@ -92,10 +92,13 @@ function polynomialText(p: Poly, symbol: string, ascending = false): string {
   return terms.join('') || '0';
 }
 
-// Clearing A/L₁ + B/L₂ = T is especially instructive when the two linear
-// terms cancel. Keep each factor visible before expanding the products.
+type Quotient = Extract<Scalar, {op: string}> & {op:'div'};
+const isQuotient = (s: Scalar): s is Quotient => typeof s === 'object' && 'op' in s && s.op === 'div';
+const productOf = (left: Scalar, right: Scalar): Scalar => ({op:'mul',left,right});
+
+// Keep both linear denominator factors visible before expanding the products.
 function clearTwoFractions(left: Scalar, right: Scalar, parse: (s: Scalar) => Fraction,
-  problem: Problem, variable: string, symbol: string): string | undefined {
+  problem: Problem, variable: string, symbol: string): Pick<RootSet,'clearing'|'commonDenominator'> {
   function coefficients(s: Scalar) {
     const {top, bottom} = parse(s);
     return bottom.length === 1 ? top.map(c => c.div(bottom[0])) : [];
@@ -103,21 +106,42 @@ function clearTwoFractions(left: Scalar, right: Scalar, parse: (s: Scalar) => Fr
   for (const [sum, total] of [[left, right], [right, left]]) {
     if (typeof sum === 'string' || !('op' in sum) || (sum.op !== 'add' && sum.op !== 'sub')) continue;
     const a = sum.left, b = sum.right;
-    if (typeof a === 'string' || !('op' in a) || a.op !== 'div' ||
-        typeof b === 'string' || !('op' in b) || b.op !== 'div') continue;
+    if (!isQuotient(a) || !isQuotient(b)) continue;
     const n = coefficients(a.left), m = coefficients(b.left), t = coefficients(total);
     const l = coefficients(a.right), r = coefficients(b.right);
     if (n.length !== 1 || m.length !== 1 || t.length !== 1 || l.length !== 2 || r.length !== 2) continue;
-    const cross: Scalar = {op:sum.op, left:{op:'mul', left:a.left, right:b.right}, right:{op:'mul', left:b.left, right:a.right}};
+    const cross: Scalar = {op:sum.op, left:productOf(a.left,b.right), right:productOf(b.left,a.right)};
     const product = multiply(l, r);
     const expandedLeft = combine(multiply(n, r), multiply(m, l), sum.op === 'add' ? 1 : -1);
-    return expressionText(cross, problem, variable) + ' = ' + format(t[0]) + '·(' + polynomialText(product, symbol, true)
+    return {clearing:expressionText(cross, problem, variable) + ' = ' + format(t[0]) + '·(' + polynomialText(product, symbol, true)
       + tr('). После раскрытия скобок ', '). Expanding the brackets gives ') + polynomialText(expandedLeft, symbol, true) + ' = '
-      + polynomialText(multiply(t, product), symbol, true) + '. ';
+      + polynomialText(multiply(t, product), symbol, true) + '. '};
   }
+
+  // T₁ + A/L₁ = T₂ + B/L₂, with a departure offset on either side.
+  function shiftedFraction(term: Scalar) {
+    if (isQuotient(term)) return {fraction:term,offset:zero};
+    if (typeof term !== 'object' || !('op' in term) || term.op !== 'add') return;
+    for (const [fraction, offset] of [[term.left,term.right],[term.right,term.left]]) {
+      if (!isQuotient(fraction)) continue;
+      const [time, ...higher] = coefficients(offset);
+      if (time && !higher.length && time.cmp(0) > 0) return {fraction,offset:time};
+    }
+  }
+  const a = shiftedFraction(left), b = shiftedFraction(right);
+  if (!a || !b || coefficients(a.fraction.left).length !== 1 || coefficients(b.fraction.left).length !== 1 ||
+      coefficients(a.fraction.right).length !== 2 || coefficients(b.fraction.right).length !== 2) return {};
+  const denominator = productOf(a.fraction.right,b.fraction.right);
+  function clear({fraction,offset}: {fraction:Quotient; offset:Rational}, other: Quotient) {
+    const scaled = productOf(fraction.left,other.right);
+    if (offset.cmp(0) === 0) return scaled;
+    return {op:'add',left:offset.cmp(1) === 0 ? denominator : productOf(offset.toString(),denominator),right:scaled} satisfies Scalar;
+  }
+  const show = (s: Scalar) => expressionText(s,problem,variable);
+  return {commonDenominator:show(denominator),clearing:show(clear(a,b.fraction)) + ' = ' + show(clear(b,a.fraction)) + '. '};
 }
 
-export interface RootSet { id: string; symbol: string; roots: Rational[]; explanation: string; square?: Rational; clearing?: string }
+export interface RootSet { id: string; symbol: string; roots: Rational[]; explanation: string; square?: Rational; clearing?: string; commonDenominator?: string; expandedEquation?: string }
 
 /** Primitive integer factors for the quadratic with these two exact roots. */
 export function factoredQuadratic({roots,symbol}: RootSet): string | undefined {
@@ -164,7 +188,7 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
     const root = rationalSquareRoot(square, parameter.domain?.integer ? equation : undefined);
     const roots = root.cmp(0) === 0 ? [root] : [root, root.mul(-1)];
     const explanation = equation + ' ' + symbol + (roots.length === 1 ? ' = 0.' : ' = ±√(' + format(square) + ') = ±' + format(root) + '.');
-    return {id:variable, symbol, roots, explanation, square, clearing:clearTwoFractions(left, right, parse, problem, variable, symbol)};
+    return {id:variable, symbol, roots, explanation, square, ...clearTwoFractions(left, right, parse, problem, variable, symbol)};
   }
   // Multiplying the monic equation by the LCM of the denominators gives
   // primitive whole-number coefficients for the classroom calculation.
@@ -172,7 +196,8 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
     multiple * new Rational(multiple, value.denominator).denominator, 1n);
   const coefficients = normalized.map(value => value.mul(new Rational(common)));
   const [c, b, a] = coefficients;
-  const integerEquation = polynomialText(coefficients, symbol) + ' = 0.';
+  const expandedEquation = polynomialText(coefficients, symbol) + ' = 0';
+  const integerEquation = expandedEquation + '.';
   const d = b.mul(b).sub(a.mul(c).mul(4));
   const factor = (n: Rational, squared = false) => {
     const value = format(n).replace(/^-/, '−');
@@ -191,6 +216,6 @@ export function polynomialRoots(problem: Problem, left: Scalar, right: Scalar): 
   const x2 = b.mul(-1).sub(sqrt).div(divisor);
   const roots = x1.cmp(x2) === 0 ? [x1] : [x1, x2];
   const values = roots.map(value => format(value).replace(/^-/, '−')).join(tr(' и ', ' and '));
-  return { id: variable, symbol, roots, clearing:clearTwoFractions(left,right,parse,problem,variable,symbol), explanation: discriminant + tr(' По формуле корней {{0}} = ({{1}} ± {{2}})/{{4}}. Получаем {{3}}.',
+  return { id: variable, symbol, roots, expandedEquation, ...clearTwoFractions(left,right,parse,problem,variable,symbol), explanation: discriminant + tr(' По формуле корней {{0}} = ({{1}} ± {{2}})/{{4}}. Получаем {{3}}.',
     ' The quadratic formula gives {{0}} = ({{1}} ± {{2}})/{{4}}, so the possible values are {{3}}.', symbol, format(b.mul(-1)).replace(/^-/, '−'), format(sqrt), values, format(divisor)) };
 }

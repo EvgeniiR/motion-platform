@@ -1,15 +1,32 @@
 import { actorProseName } from '../content/actorProseName'
-import { minutesPerPeriod, riverCurrent, type Actor, type EventFact, type Lesson } from '../domain/model'
-import type { Rational } from '../domain/rational'
+import { minutesPerPeriod, riverCurrent, shoreRate, type Actor, type EventFact, type Lesson } from '../domain/model'
+import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format as f, type Step, unitName } from './facts'
 import type { Premises } from './intervals'
+import { divisionText } from './notation'
+
+function constantLegAtArrival(lesson: Lesson, actor: Actor, mark: Rational, departure: Rational, arrival: Rational) {
+  const {scene,parameters} = lesson
+  const [stage] = actor.stages
+  if (stage.start.kind !== 'time' || stage.graph || stage.docked) return
+  const units = sceneUnits(scene)
+  const own = resolveQuantity(stage.rate,parameters,units.rate)
+  const current = resolveQuantity(riverCurrent(scene,actor),parameters,units.rate)
+  const rate = shoreRate(scene.environment,own,current)
+  const change = mark.sub(resolveQuantity(actor.initial,parameters,units.quantity))
+  if (rate.cmp(0) === 0 || change.cmp(0) !== rate.cmp(0)) return
+  const duration = change.div(rate)
+  if (duration.mul(minutesPerPeriod(scene.period)).cmp(arrival.sub(departure)) !== 0) return
+  return {duration, calculation:divisionText(change.abs(),rate.abs())+' = '+f(duration)}
+}
 
 /** Check the candidate in the units and at the named arrivals of the problem.
- * Every time below is from the verified event trace, including the raft's own release. */
+ * Every time below is from the verified event trace, including the raft's own release.
+ * A scene moment on the returned step also covers the individual arrival calculation. */
 export function waterEventCheck(lesson: Lesson, fact: EventFact, traveller: Actor, proof: Premises,
-  actual: Rational, arrival: Rational): Pick<Step,'title'|'body'> | undefined {
+  actual: Rational, arrival: Rational): Pick<Step,'title'|'body'|'moment'> | undefined {
   const {scene,parameters} = lesson
   if (scene.environment !== 'river' && scene.environment !== 'lake') return
   const units = sceneUnits(scene)
@@ -46,12 +63,32 @@ export function waterEventCheck(lesson: Lesson, fact: EventFact, traveller: Acto
   if (first.id!==traveller.id && start.kind==='reaches' && start.actorId===first.id && end.kind==='reaches' &&
       end.actorId===traveller.id && end.markId===start.markId) {
     const departureA=proof.starts.get(first.stages[0].id)?.time, departureB=proof.starts.get(traveller.stages[0].id)?.time
+    const mark = scene.landmarks.find(m=>m.id===end.markId)
+    const markAt = mark && resolveQuantity(mark.at,parameters,units.quantity)
+    const firstLeg = i===1 && markAt && departureA && constantLegAtArrival(lesson,first,markAt,departureA,from)
+    const secondLeg = j===1 && markAt && departureB && constantLegAtArrival(lesson,traveller,markAt,departureB,arrival)
     if (actual.cmp(0)>0 && departureA && departureB && departureA.cmp(departureB)===0) {
       const a=f(from.sub(departureA).div(period)), b=f(arrival.sub(departureB).div(period))
       return {title:tr('Сравниваем длительность рейсов','Compare the journey times'),
-        body:tr('{{0}} проходит маршрут за {{1}} {{4}}. {{2}} тратит {{3}} {{4}}. Разница равна {{3}} − {{1}} = {{5}} {{4}}.',
-          '{{0}} takes {{1}} {{4}} to cover the route. {{2}} takes {{3}} {{4}}. The difference is {{3}} − {{1}} = {{5}} {{4}}.',
-          actorProseName(first,'start'),a,actorProseName(traveller,'start'),b,timeUnit,f(actual.div(period)))}
+        body:tr('{{0}} проходит маршрут за {{1}} {{4}}. {{2}} тратит {{3}} {{4}}. Разница равна {{6}} − {{7}} = {{5}} {{4}}.',
+          '{{0}} takes {{1}} {{4}} to cover the route. {{2}} takes {{3}} {{4}}. The difference is {{6}} − {{7}} = {{5}} {{4}}.',
+          actorProseName(first,'start'),firstLeg ? firstLeg.calculation : a,
+          actorProseName(traveller,'start'),secondLeg ? secondLeg.calculation : b,timeUnit,f(actual.div(period)),b,a)}
+    }
+    if (actual.cmp(0)===0 && mark && departureA && departureB && firstLeg && secondLeg) {
+      const trip = (actor: Actor, leg: typeof firstLeg, departure: Rational) => {
+        const duration = tr('{{0}} проходит маршрут за {{1}} {{2}}.', '{{0}} covers the route in {{1}} {{2}}.',
+          actorProseName(actor,'start'),leg.calculation,timeUnit)
+        if (departure.cmp(0)===0) return duration
+        return duration+' '+tr('Судно отправилось через {{0}} {{3}} и прибыло через {{0}} + {{1}} = {{2}} {{3}} от начала отсчёта.',
+          'The vessel left {{0}} {{3}} after time zero and arrived at {{0}} + {{1}} = {{2}} {{3}}.',
+          f(departure.div(period)),f(leg.duration),f(arrival.div(period)),timeUnit)
+      }
+      return {title:tr('Проверяем одновременное прибытие','Check the common arrival'),
+        body:trip(first,firstLeg,departureA)+' '+trip(traveller,secondLeg,departureB)+' '+
+          tr('Оба судна прибыли к отметке «{{0}}» одновременно.',
+            'Both vessels reached {{0}} at the same time.',mark.label),
+        moment:{minutes:arrival.toString(),markId:mark.id,caption:tr('Оба судна у отметки «{{0}}»','Both vessels at {{0}}',mark.label)}}
     }
     const a = f(from.div(period)), b = f(arrival.div(period))
     const title = tr('Сравниваем время прибытия','Compare the arrival times')
@@ -93,16 +130,16 @@ export function waterEventCheck(lesson: Lesson, fact: EventFact, traveller: Acto
   const minutes = (measuredUnit && displayUnit(measuredUnit,'en')==='min') || (!measuredUnit && typeof given==='string')
   const scale = minutes ? 1 : period
   const unit = unitName(scale===60?'h':'min')
-  const durations: Rational[] = []
+  const legs: {stage: Actor['stages'][number]; duration: Rational}[] = []
   let previous = from
-  for (const stage of first.stages.slice(i+1,j+1)) {
-    const next = proof.starts.get(stage.id)?.time
+  for (let index = i; index < j; index++) {
+    const next = proof.starts.get(first.stages[index+1].id)?.time
     if (!next || next.cmp(previous)<0) return
-    if (next.cmp(previous)>0) durations.push(next.sub(previous).div(scale))
+    if (next.cmp(previous)>0) legs.push({stage:first.stages[index],duration:next.sub(previous).div(scale)})
     previous = next
   }
-  if (durations.length<2) return
-  const total = durations.map(f).join(' + ')+' = '+f(actual.div(scale))+' '+unit
+  if (legs.length<2) return
+  const total = legs.map(leg=>f(leg.duration)).join(' + ')+' = '+f(actual.div(scale))+' '+unit
   // When the return duration equals the outward sailing time, check both against the stated route.
   const outbound = first.stages[0], released = proof.starts.get(outbound.id)?.time
   if (scene.environment==='lake' && i===1 && released && !outbound.docked && !outbound.graph &&
@@ -115,6 +152,19 @@ export function waterEventCheck(lesson: Lesson, fact: EventFact, traveller: Acto
       const distance = resolveQuantity(far.at,parameters,units.quantity).sub(position).abs()
       const outwardTime = distance.div(speed)
       if (outwardTime.mul(period).cmp(actual)===0 && from.sub(released).cmp(actual)===0) {
+        if (!legs.some(({stage})=>stage.graph)) {
+          const velocity = legs.map(({stage,duration}) => ({duration,rate:stage.docked ? q(0) : resolveQuantity(stage.rate,parameters,units.rate)}))
+          const moving = velocity.filter(({rate}) => rate.cmp(0)!==0)
+          const stopped = velocity.filter(({rate}) => rate.cmp(0)===0).reduce((sum,{duration})=>sum.add(duration),q(0))
+          const returnRate = moving[0]?.rate
+          if (returnRate && stopped.cmp(0)>0 && moving.every(({rate})=>rate.cmp(returnRate)===0) &&
+              actual.div(period).sub(stopped).mul(returnRate.abs()).cmp(distance)===0) {
+            return {title:tr('Сравниваем время двух рейсов','Compare the two journey times'),
+              body:tr('Путь туда занял {{0}} = {{1}} {{2}}. При скорости {{3}} {{4}} обратный путь со стоянкой занял {{5}} + {{6}} = {{1}} {{2}}. Времена равны.',
+                'The outward trip took {{0}} = {{1}} {{2}}. At {{3}} {{4}}, the return trip with the stop took {{5}} + {{6}} = {{1}} {{2}}. The times are equal.',
+                divisionText(distance,speed),f(outwardTime),timeUnit,f(returnRate.abs()),unitName(units.rate),divisionText(distance,returnRate.abs()),f(stopped))}
+          }
+        }
         return {title:tr('Сравниваем время двух рейсов','Compare the two journey times'),
           body:tr('Туда судно шло {{0}} ÷ {{1}} = {{2}} {{3}}. На обратный путь со стоянкой ушло столько же: {{4}}.',
             'The outward trip took {{0}} ÷ {{1}} = {{2}} {{3}}. The return trip including the stop took the same time, {{4}}.',

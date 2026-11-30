@@ -48,6 +48,7 @@ describe('numbered instants on exact stage intervals', () => {
     expect(result.steps[0].body).toContain('47,5°');
     expect(result.steps[0].body).toContain('210°');
     expect(result.steps[1].body).toContain('−6,5°/мин');
+    expect(result.steps[1].model?.rows.map(row => row.values[0])).toEqual(['0,5', '−6', '−6 − 0,5 = −6,5']);
     expect(result.steps[2].body).toContain('162,5° по часовой стрелке');
   });
 
@@ -61,6 +62,7 @@ describe('numbered instants on exact stage intervals', () => {
     expect(coincidence.steps.map(step => step.body).join(' ')).toContain('197,5 + 9·360 = 3437,5°');
     const arbitrary = solve(race('0', '1', { ordinal: 3, separation: '2' }));
     expect(arbitrary.steps.map(step => step.body).join(' ')).toContain('смещения по направлению относительного движения равны 2 м и 10 м');
+    expect(arbitrary.steps[2].model?.rows.map(row => row.values)).toEqual([['2', '2'], ['10', '10']]);
     expect(arbitrary.answer).toBe('14 мин от начала');
   });
 
@@ -71,6 +73,7 @@ describe('numbered instants on exact stage intervals', () => {
     problem.scene.actors[0].initial = '7';
     problem.parameters = [{ id: 'v', label: 'v', unit: 'km/h', given: false, get value(): string { throw new Error('Read hidden speed'); } }];
     time(problem, '100');
+    expect(solve(problem).steps[0].model?.rows.map(row => row.values[0])).toEqual(['v + 21', 'v', '(v + 21) − v = 21']);
   });
 
   it('merges the two residues at zero and at half a turn and handles a huge ordinal without enumerating', () => {

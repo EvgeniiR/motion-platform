@@ -27,7 +27,11 @@ describe('stated clock coincidences', () => {
       expect(statement.nodes).toContainEqual(expect.objectContaining({reference:{kind:'parameter',paramId:'n',field:'value'}}))
       expect(readPrintPremises(lesson,generated)?.valueOf({kind:'clockStart'})).toBe(start)
       expect(resolveStatement({lesson,statement})).toMatchObject({text:generated,missing:0,unknown:0})
-      expect(solve(lesson)).toMatchObject({status:'solved',answerKey:minutes})
+      const solution = solve(lesson)
+      expect(solution).toMatchObject({status:'solved',answerKey:minutes})
+      const divisions = start.split(':')[0]
+      expect(solution.steps[0].body).toContain(`(${divisions} ÷ 12) × 1`)
+      expect(solution.steps[1].model?.rows.at(-1)?.values[0]).toBe(String(ordinal))
 
       const authored = builtinDocument(lesson)
       expect(resolveStatement(authored).text).toBe(withStatementEdition('sceneComparisons',() => resolveStatement(authored)).text)
@@ -60,6 +64,7 @@ describe('stated clock coincidences', () => {
       const condition = generateStatement(lesson)
       expect(condition).toContain('По условию')
       expect(condition).not.toContain('совпадение №')
+      if (id !== 'minuteRate') expect(solve(lesson).steps.some(step => step.model)).toBe(false)
     },
   )
 

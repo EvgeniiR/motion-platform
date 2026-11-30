@@ -1,12 +1,28 @@
 import { expect, test } from '@playwright/test'
 
+test('the position graph derives the point reached on a return after a stop', async ({page}) => {
+  await page.goto('/motion/?lesson=lake-return-stop')
+  await page.getByRole('button',{name:'Открыть урок',exact:true}).click()
+  await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
+  const reader = page.getByRole('region',{name:'Автоматический разбор'})
+  await reader.getByRole('button',{name:'График',exact:true}).click()
+  const construction = reader.locator('.mf-construction')
+  await expect(construction).toContainText('18 ÷ 60 = 0,3 км')
+  await expect(construction).toContainText('x = 8 − 0,3 × 15 = 3,5 км')
+  const plot = reader.getByRole('img',{name:'Графическое решение'})
+  await expect(plot.locator('[data-knot-time="55"]')).toHaveCount(1)
+  await expect(plot.locator('[data-knot-time="70"]')).toHaveCount(1)
+  await reader.getByRole('button',{name:/Показать на сцене · 70 мин · Положение в заданное время/}).click()
+  await expect(page.getByRole('slider',{name:'Шкала времени'})).toHaveAttribute('aria-valuetext','70 мин')
+})
+
 test('the return to the checkpoint is the same proved event in the table, graph and scene', async ({page}) => {
   await page.goto('/motion/?lesson=road-second-checkpoint')
   await page.getByRole('button',{name:'Открыть урок',exact:true}).click()
   await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
   const reader = page.getByRole('region',{name:'Автоматический разбор'})
   const timeline = page.getByRole('slider',{name:'Шкала времени'})
-  await reader.getByRole('button',{name:'Таблица',exact:true}).click()
+  await reader.getByRole('button',{name:'По моментам',exact:true}).click()
   const lastRow = reader.getByRole('row').last()
   await expect(lastRow).toHaveAttribute('data-time','48')
   await expect(lastRow.getByRole('cell')).toHaveText('0')
@@ -73,7 +89,7 @@ test('a separation table locates the proved interval, while a bridge passage kee
   await button('Открыть урок').click()
   await button('Разобрать задачу').click()
   const proof = page.getByRole('region',{name:'Автоматический разбор'})
-  await proof.getByRole('button',{name:'Таблица',exact:true}).click()
+  await proof.getByRole('button',{name:'По моментам',exact:true}).click()
   const row = proof.getByRole('row').last()
   const value = await row.getByRole('cell').innerText()
   await row.getByRole('button').click()

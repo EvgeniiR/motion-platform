@@ -65,6 +65,7 @@ describe('classroom journey narratives', () => {
   it('states the map coordinates in kilometres and allows a separate origin from the departure point', () => {
     for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
       const condition = generateStatement(example('lake-crossing'))
+      expect(condition).toContain(locale === 'ru' ? 'Направление движения остаётся тем же.' : 'at a constant speed and in the same direction')
       expect(condition).toContain(locale === 'ru' ? 'координатная ось с делениями в километрах' : 'coordinate axis along this line, marked in kilometres')
       expect(condition).toContain(locale === 'ru' ? 'Ноль оси выбран произвольно.' : 'The zero point can be anywhere on the line.')
     })

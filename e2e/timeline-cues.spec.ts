@@ -110,6 +110,31 @@ test('worked train cues, scene playback and the measurement graph use the given 
   await expect(graph.getByText('Время, с', {exact:true})).toBeVisible()
 })
 
+test('braking replay uses the same seconds as the proof', async ({page}) => {
+  await selectLesson(page, 'exercise-braking-time')
+  await page.getByRole('button',{name:'Разобрать задачу',exact:true}).filter({visible:true}).click()
+  const proof = page.getByRole('region',{name:'Автоматический разбор'})
+  await proof.getByRole('button',{name:/^Показать на сцене · 6 с/u}).click()
+  const ruler = controls(page).getByRole('slider',{name:'Шкала времени'})
+  await expect(ruler).toHaveAttribute('aria-valuetext','6 с')
+  await ruler.press('End')
+  await expect(ruler).toHaveAttribute('aria-valuetext','8 с')
+})
+
+test('day-based orders show the transfer and end in days', async ({page}) => {
+  await selectLesson(page, 'exercise-team-transfer')
+  await page.getByRole('button',{name:'Разобрать задачу',exact:true}).filter({visible:true}).click()
+  const firstBrigade = page.getByTestId('scene-view').getByRole('button',{name:'Настройки · Первая бригада'})
+  await expect(firstBrigade).toContainText('2/41 работы/сут')
+  const ruler = controls(page).getByRole('slider',{name:'Шкала времени'})
+  const menu = await openList(page)
+  await menu.getByRole('button',{name:/^7 сут ·/u}).click()
+  await expect(ruler).toHaveAttribute('aria-valuetext','7 сут')
+  await expect(firstBrigade).toContainText('3/41 работы/сут')
+  await ruler.press('End')
+  await expect(ruler).toHaveAttribute('aria-valuetext','16 сут')
+})
+
 test('the river return extends a shortened presentation to the proved arrival, leaving the authored duration intact', async ({page}) => {
   const lesson = structuredClone(catalog.find(item => item.id === 'river-pier-return')!)
   lesson.scene.duration = '100'

@@ -5,8 +5,10 @@ import { sceneUnits, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { separationMoment } from './evidence'
 import { format as f, reader, unitName, type Problem, type Solution, type Step } from './facts'
+import { modelTable } from './modelTable'
 import { divisionText } from './notation'
 import { relativeVessels } from './relativeVessels'
+import { riverLegLabel, riverModel } from './riverModel'
 import { simpleWaterTrip } from './simpleWaterTrip'
 import { seasonalCurrentProof } from './seasonalCurrentProof'
 
@@ -41,10 +43,17 @@ function lakeReadings(problem:Problem, result:Solved): Step[] | undefined {
   const reading = tr('Две отметки положения','Two position readings')
   const slope = tr('Скорость по графику координаты','Change in position per minute')
   const final = tr('Положение через {{0}} мин','Position at {{0}} min',f(time))
+  const readings: Step = {title:reading,moment:{minutes:first.minutes,caption:reading},body:tr('В моменты {{0}} и {{1}} мин координаты равны {{2}} и {{3}} {{4}}. За {{5}} мин координата изменилась на {{3}} − {{7}} = {{6}} {{4}}.',
+    'At {{0}} and {{1}} min the positions are {{2}} and {{3}} {{4}}. In {{5}} min the position changed by {{3}} − {{7}} = {{6}} {{4}}.',
+    f(q(first.minutes)),f(q(last.minutes)),f(q(first.value)),f(q(last.value)),unit,f(elapsed),f(displacement),operand)}
+  if (extra.cmp(elapsed) === 0) {
+    return [readings, {title:final,moment:{minutes:time.toString(),caption:final},body:tr(
+      'После второго наблюдения пройдёт столько же времени, {{0}} − {{1}} = {{2}} мин. Скорость постоянна, поэтому координата изменится на столько же. Получаем {{3}} {{4}} {{5}} = {{6}} {{7}}.',
+      'The second reading is followed by an equal interval, {{0}} − {{1}} = {{2}} min. The velocity is constant, so the position changes by the same amount. The result is {{3}} {{4}} {{5}} = {{6}} {{7}}.',
+      f(time),f(q(last.minutes)),f(extra),f(q(last.value)),displacement.cmp(0)<0?'−':'+',f(displacement.abs()),f(position),unit)}]
+  }
   return [
-    {title:reading,moment:{minutes:first.minutes,caption:reading},body:tr('В моменты {{0}} и {{1}} мин координаты равны {{2}} и {{3}} {{4}}. За {{5}} мин координата изменилась на {{3}} − {{7}} = {{6}} {{4}}.',
-      'At {{0}} and {{1}} min the positions are {{2}} and {{3}} {{4}}. In {{5}} min the position changed by {{3}} − {{7}} = {{6}} {{4}}.',
-      f(q(first.minutes)),f(q(last.minutes)),f(q(first.value)),f(q(last.value)),unit,f(elapsed),f(displacement),operand)},
+    readings,
     {title:slope,moment:{minutes:last.minutes,caption:slope},body:tr('Скорость постоянна. Наклон прямой на графике координаты равен {{0}} = {{1}} {{2}}/мин.',
       'The velocity is constant. The slope of the position graph is {{0}} = {{1}} {{2}}/min.',divisionText(displacement,elapsed),f(rate),unit)+hourly},
     {title:final,moment:{minutes:time.toString(),caption:final},body:tr('От последнего наблюдения прошло {{0}} − {{1}} = {{2}} мин. Получаем координату {{3}} {{4}} {{5}} × {{2}} = {{6}} {{7}}.',
@@ -77,7 +86,7 @@ function timedLegs(problem:Problem, result:Solved): Step[] | undefined {
   if (vId === cId || (question.paramId !== cId && question.paramId !== vId)) return
   const t1 = read(outward.minutes,'min').exact(), t2 = read(homeward.minutes,'min').exact()
   if (t1.cmp(0) <= 0 || t2.cmp(0) <= 0) return
-  const period = minutesPerPeriod(scene.period), durationUnit = unitName(period===60?'h':'min')
+  const period = minutesPerPeriod(scene.period), timeUnit = period===60?'h':'min'
   const d = trip.abs(), a = d.div(t1).mul(period), b = d.div(t2).mul(period)
   const own = a.add(b).div(2), current = a.sub(b).div(2)
   const currentTarget = question.paramId === cId
@@ -85,16 +94,18 @@ function timedLegs(problem:Problem, result:Solved): Step[] | undefined {
   if ((currentTarget ? cScale : vScale).cmp(1) !== 0 || answer.cmp(result.answerKey)!==0 || current.cmp(0)<0) return
   const cue = (id:string) => result.steps.find(s => s.moment?.markId === id)?.moment
   const returnCue = cue(end.start.markId)
-  const roundTrip = t1.add(t2)
-  const sceneClock = returnCue && roundTrip.cmp(returnCue.minutes) === 0
-    ? ' ' + tr('С начала движения прошло {{0}} + {{1}} = {{2}} мин.',
-      'The boat has been travelling for {{0}} + {{1}} = {{2}} min since departure.', f(t1),f(t2),f(roundTrip))
-    : ''
-  const shore = (minutes: typeof t1, speed: typeof a) => (period===60 ? f(minutes)+' '+unitName('min')+' = '+f(minutes.div(period))+' '+durationUnit+'. ' : '') +
-    divisionText(d,minutes.div(period))+' = '+f(speed)+' '+unitName(rate)+'.'
+  const turnCue = cue(back.start.markId)
+  const shore = (minutes: typeof t1, speed: typeof a) => divisionText(d,minutes.div(period))+' = '+f(speed)
+  const duration = (minutes: typeof t1) => period===60
+    ? f(minutes)+' '+unitName('min')+' = '+f(minutes.div(period))+' '+unitName(timeUnit) : f(minutes)
+  const legs = riverModel(rate, quantity, timeUnit, [
+    {label:riverLegLabel(true),values:[shore(t1,a),f(d),duration(t1)],moment:turnCue},
+    {label:riverLegLabel(false),values:[shore(t2,b),f(d),duration(t2)],moment:returnCue},
+  ])
   return [
-    {title:tr('Скорость по течению относительно берега','Downstream speed relative to shore'),body:shore(t1,a),moment:cue(back.start.markId)},
-    {title:tr('Скорость против течения относительно берега','Upstream speed relative to shore'),body:shore(t2,b)+sceneClock,moment:returnCue},
+    {title:tr('Находим скорости относительно берега','Find the shore speeds'),model:legs && {...legs,timelineCues:true},
+      body:tr('На каждом переходе делим расстояние между пристанями на время в пути.',
+        'For each leg, divide the distance between the piers by the time spent travelling.')},
     {title:currentTarget ? tr('Скорость течения','Current speed') : tr('Собственная скорость','Still-water speed'),
       body:currentTarget ? tr('По течению к собственной скорости судна прибавляется скорость течения, а против течения она вычитается. Разность скоростей относительно берега равна удвоенной скорости течения. ({{0}} − {{1}}) ÷ 2 = {{2}}.',
         'Downstream, the current speed is added to the still-water speed. Upstream, it is subtracted. The difference between the two shore speeds is twice the current speed. ({{0}} − {{1}}) ÷ 2 = {{2}}.',f(a),f(b),result.answer)
@@ -158,7 +169,16 @@ function approachingBoats(problem:Problem, result:Solved): Step[] | undefined {
     : tr('Оба судна сносит одним течением. При сложении встречных скоростей относительно берега прибавка на одном пути равна потере на другом. Поэтому скорость сближения равна сумме собственных скоростей, {{0}} + {{1}} = {{2}} {{3}}.',
       'The same current carries both vessels. The downstream gain and the upstream loss cancel when the shore speeds are added. The closing speed is the sum of the still-water speeds, {{0}} + {{1}} = {{2}} {{3}}.',
       f(early.own.abs()),f(late.own.abs()),f(closing),rateUnit)
-  steps.push({title:rateTitle,moment:separationMoment(late.start,rateTitle,question,rest),body:rateBody})
+  function shore(leg: typeof early, sense: number, speed: typeof earlySpeed) {
+    return f(leg.own.abs()) + (leg.current.cmp(0)===sense ? ' + ' : ' − ') + f(leg.current.abs()) + ' = ' + f(speed)
+  }
+  const speeds = modelTable(tr('Скорости после обоих стартов','Speeds after both departures'), [
+    tr('Скорость относительно берега, {{0}}','Shore speed, {{0}}',rateUnit),
+  ], [
+    {label:early.actor.name,values:[shore(early,direction,earlySpeed)]},
+    {label:late.actor.name,values:[shore(late,-direction,lateSpeed)]},
+  ],tr('Участник','Participant'))
+  steps.push({title:rateTitle,moment:separationMoment(late.start,rateTitle,question,rest),body:rateBody,model:speeds})
   const wait = when.sub(late.start)
   if (question.kind === 'separation') steps.push({title:tr('Расстояние в заданный момент','Separation at the stated time'),moment:result.moment,
     body:tr('После второго старта прошло {{0}} − {{1}} = {{2}} мин. Осталось {{3}} − {{4}} × {{5}} = {{6}} {{7}}.',

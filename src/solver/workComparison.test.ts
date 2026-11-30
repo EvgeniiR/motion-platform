@@ -26,7 +26,13 @@ const inverse = () => example([completion('first', '4/5', 'h'), completion('toge
 describe('independent constant-rate experiments with a common quantity', () => {
   it('infers the second inlet and compiles each local clock through first completion', () => {
     const lesson = inverse()
-    expect(solve(lesson)).toMatchObject({status: 'solved', answer: '80 мин', moment: {minutes: '80', workRun: 'second'}})
+    const result = solve(lesson)
+    expect(result).toMatchObject({status: 'solved', answer: '80 мин', moment: {minutes: '80', workRun: 'second'}})
+    expect(result.steps.find(step => step.model)?.model?.rows).toEqual([
+      {label:'Вместе',values:['120 ÷ 30 = 4','30','120']},
+      {label:'a',values:['120 ÷ 48 = 2,5','48','120']},
+      {label:'b',values:['4 − 2,5 = 1,5','120 ÷ 1,5','120']},
+    ])
     for (const [run, duration, stock] of [['first', '48', '30'], ['second', '80', '18'], ['together', '30', '48']] as const) {
       const {simulation} = display(lesson, run)
       expect(simulation.duration.toString()).toBe(duration)
@@ -106,14 +112,37 @@ describe('independent constant-rate experiments with a common quantity', () => {
     const partial = solve(lesson)
     expect(partial.steps.map(s=>s.body).join(' ')).toContain('96 − 12 = 84 шт.')
     expect(partial.steps.map(s=>s.body).join(' ')).toContain('оставшуюся работу (84 шт.)')
+    expect(partial.steps.find(step => step.model)?.model?.rows).toEqual([
+      {label:'a',values:['1/t','t','1']},
+      {label:'b',values:['1/(t + 42)','t + 42','1']},
+      {label:'Вместе',values:['1/20','20','1']},
+    ])
     expect(partial.steps.find(step => step.methodKey === 'joint-completion:fraction-equation')?.body).toContain('1/t + 1/(t + 42) = 1/20')
+    const calculation = partial.steps.find(step => step.methodKey === 'joint-completion:solve-equation')?.body
+    expect(calculation).toContain('20t(t + 42)')
+    expect(calculation).toContain('20(t + 42) + 20t = t(t + 42)')
+    expect(calculation).toContain('Вычитаем левую часть из правой')
+    expect(calculation).toContain('t² + 2t − 840 = 0')
+    expect(calculation).toContain('(t − 28)(t + 30) = 0')
+    expect(calculation).not.toContain('0,05')
+    expect(partial.steps[0].body).not.toContain('4,2')
+    expect(partial.equationSteps).toBeUndefined()
     expect(partial.steps.at(-1)?.body).toContain('1/28 + 1/70 = 1/20')
     expect(partial.steps.at(-1)?.moment).toMatchObject({minutes:'70',workRun:'second'})
     lesson.scene.period = 'hour'
     lesson.workComparison!.facts = [completion('together','2','h'),{...difference('180'),unit:'min'}]
     const hourly = solve(lesson)
-    expect(hourly.equationSteps?.[0].body).toContain('t² − t − 6 = 0')
+    expect(hourly.steps.find(step => step.methodKey === 'joint-completion:solve-equation')?.body).toContain('t² − t − 6 = 0')
     expect(hourly).toMatchObject({answer:'6 ч',moment:{minutes:'360',workRun:'second'}})
+  })
+
+  it('clears exact rational times without introducing fractions into the resulting equation', () => {
+    const result = solve(example([completion('together','2/7'), difference('1/6')]))
+    expect(result).toMatchObject({status:'solved', answer:'2/3 мин'})
+    const calculation = result.steps.find(step => step.methodKey === 'joint-completion:solve-equation')?.body
+    expect(calculation).toContain('2t(6t + 1)')
+    expect(calculation).toContain('2(6t + 1) + 12t = 7t(6t + 1)')
+    expect(calculation).toContain('42t² − 17t − 2 = 0')
   })
 
   it('derives one duration from the other and a directed difference', () => {

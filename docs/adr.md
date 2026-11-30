@@ -121,6 +121,15 @@ and can expand to the full board. A single-step automatic presentation hid earli
 and required repeated navigation to compare them. A long derivation can require scrolling.
 The notebook retains its separate authored step-by-step presentation for classroom discussion.
 
+## Put the model table in the step that uses it
+
+Use a table inside a numbered step when several quantities need to be compared or combined.
+The solver supplies exact values or expressions and the explanation that connects them to the
+calculation. A time-indexed evidence table remains a separate view for reading and replaying the
+scene. Putting both kinds into the same tab would give rows with different meanings and separate
+the model from its derivation. The inline table can lengthen the numbered solution, so simple
+calculations and answers taken directly from a diagram or graph can use their shorter derivations.
+
 ## Label the coordinates that a route stage uses
 
 Use the same signed coordinate scale across the encounter's stage diagrams, graph and table.

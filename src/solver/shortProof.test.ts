@@ -16,10 +16,16 @@ describe('classroom derivations from identified active stages and stated equatio
     const proof = solve(lesson)
     expect(proof.status).toBe('solved')
     expect(proof.steps.map(s => s.title)).toEqual(['Расход воды для каждой пары труб','Общий расход трёх труб','Время наполнения'])
+    expect(proof.steps[0].model?.rows.map(row => row.values)).toEqual([
+      ['360 ÷ 20 = 18','20','360'],
+      ['360 ÷ 15 = 24','15','360'],
+      ['360 ÷ 12 = 30','12','360'],
+    ])
     expect(proof.steps[1].body).toContain('(18 + 24 + 30) ÷ 2 = 36 л/мин')
     expect(proof.steps[2]).toMatchObject({moment:{minutes:'10'}})
     expect(proof.equationSteps?.[0].body).toContain('a + b = 18\na + c = 24\nb + c = 30')
     expect(proof.equationSteps?.[1].body).toContain('2a = 18 + 24 − 30 = 12')
+    expect(proof.equationAlternative).toBe(true)
     expect(proof.evidence?.kind).toBe('stock')
     lesson.parameters.find(p => p.id === 'timeAB')!.value = '6'
     expect(solve(lesson)).toMatchObject({status:'inconsistent'})
@@ -33,6 +39,7 @@ describe('classroom derivations from identified active stages and stated equatio
     const proof = solve(lesson)
     expect(proof.answer).toBe('9 мин от начала')
     expect(proof.steps[0].body).toContain('Известен расход воды для каждой пары труб')
+    expect(proof.steps[0].model?.columns).toEqual(['Расход, л/мин'])
     expect(proof.steps.at(-1)?.body).toContain('324 ÷ 36 = 9 мин')
   })
 
@@ -41,12 +48,13 @@ describe('classroom derivations from identified active stages and stated equatio
     lesson.relations![1].right = '24'
     const proof = solve(lesson)
     expect(proof.answer).toBe('10 мин от начала')
-    const body = proof.steps[0].body
-    expect(body).toContain('360 ÷ 12 = 30 л/мин')
-    expect(body).toContain('24 л/мин по условию')
-    expect(body).toContain('360 ÷ 20 = 18 л/мин')
+    const {body,model} = proof.steps[0]
+    expect(model?.rows.map(row => row.values)).toEqual([
+      ['360 ÷ 12 = 30','12','360'],
+      ['24 (по условию)','—','—'],
+      ['360 ÷ 20 = 18','20','360'],
+    ])
     expect(body).not.toContain('трёх опытов')
-    expect(body).not.toContain('360 ÷ 15')
   })
 
   it('falls back for a changed schedule, repeated pair, changed sample volume, or different question',() => {
@@ -76,7 +84,7 @@ describe('classroom derivations from identified active stages and stated equatio
     expect(proof.answer).toBe('7 км/ч')
     expect(proof.steps).toHaveLength(3)
     expect(proof.steps.map(s => s.moment?.minutes)).toEqual(['180','120',undefined])
-    expect(proof.steps[2].body).toContain('14 ÷ 2 = 7 км/ч')
+    expect(proof.steps[2].model?.followup).toContain('14 ÷ 2 = 7 км/ч')
     expect(proof.equationSteps?.some(s => s.title.includes('равенств'))).toBe(true)
   })
 

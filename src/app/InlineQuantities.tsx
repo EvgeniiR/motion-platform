@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { findUnitScale, splitUnit } from '../domain/unitRegistry'
 
 // Layout keeps the original characters, including the ordinary space copied with a quantity.
-const numberAndUnit = /(?<![\p{L}\p{N}])[+−-]?\d+(?:[.,/]\d+)*[ \t]+([\p{L}°%][\p{L}\p{N}°%]*(?:[/·⋅×⁄*][\p{L}\p{N}°%]+)*)/gu
+const numberAndUnit = /(?<![\p{L}\p{N}])[+−-]?\d+(?:[.,/]\d+)*(?:–\d+(?:[.,/]\d+)*)?[ \t]+([\p{L}°%][\p{L}\p{N}°%]*(?:[/·⋅×⁄*][\p{L}\p{N}°%]+)*)/gu
 
 export function InlineQuantities({text}: {text:string}) {
   const parts: ReactNode[] = []

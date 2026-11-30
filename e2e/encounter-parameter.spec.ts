@@ -19,7 +19,7 @@ for (const lang of ['ru','en']) {
           .toContainText(ru ? 'от первого выезда прошло 10 + 20 = 30 мин' : 'the meeting is marked at 10 + 20 = 30 min')
       }
       await proof.getByRole('button',{name:ru ? 'График' : 'Graph',exact:true}).click()
-      await expect(proof.getByRole('button',{name:ru ? 'Таблица' : 'Table',exact:true})).toHaveCount(0)
+      await expect(proof.getByRole('button',{name:ru ? 'По моментам' : 'By time',exact:true})).toHaveCount(0)
       const plot = proof.getByRole('img',{name:ru ? 'Графическое решение' : 'Solution graph'})
       await expect(plot).toBeVisible()
       await expect(plot.locator('[data-knot-time="' + end + '"] circle')).toHaveCount(1)

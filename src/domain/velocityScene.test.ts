@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { exerciseById } from '../content/exercises'
 import { solve } from '../solver/solve'
+import { projectGraphMotion } from './graphSegment'
 import type { Lesson } from './model'
 import { compileScene } from './simulation'
 import { velocityReadings, velocitySceneUnits } from './velocityScene'
@@ -26,9 +27,30 @@ describe('velocity scenes', () => {
     expect(read('300','rate')).toBe('-2/3')
     const result = solve(lesson)
     expect(result).toMatchObject({status:'solved', answerKey:'1342'})
-    expect(result.steps).toHaveLength(4)
-    expect(result.steps[0].body).toContain('постоянной скоростью')
-    expect(result.steps[1].body).toContain('скорость равна нулю')
+    const model = result.steps[0].model
+    expect(model?.rows.map(row => row.values[1])).toEqual(['1','3','4','2'])
+    expect(model?.rows[0].values[0]).toContain('постоянной скоростью')
+    expect(model?.rows[1].values[0]).toContain('скорость равна нулю')
+  })
+
+  it('explains edited hourly descriptions using the graph values and the part of each segment inside the hour', () => {
+    const lesson = structuredClone(exerciseById.get('exercise-speed-chart')!.lesson)
+    const times = new Map([['75','78'], ['105','108'], ['120','115'], ['150','155'], ['210','213']])
+    const speeds = new Map([['20','22'], ['80','85']])
+    for (const stage of lesson.scene.actors[0].stages) {
+      if (!stage.graph || stage.start.kind !== 'time' || typeof stage.start.minutes !== 'string') continue
+      stage.start.minutes = times.get(stage.start.minutes) ?? stage.start.minutes
+      const graph = stage.graph
+      graph.endMinutes = times.get(graph.endMinutes) ?? graph.endMinutes
+      graph.from = speeds.get(graph.from) ?? graph.from
+      graph.to = speeds.get(graph.to) ?? graph.to
+    }
+    const result = solve(projectGraphMotion(lesson))
+    expect(result).toMatchObject({status:'solved', answerKey:'1342'})
+    const explanations = result.steps[0].model?.rows.map(row => row.values[0])
+    expect(explanations?.[0]).toMatch(/78 до 108 мин.*22 км\/ч/u)
+    expect(explanations?.[1]).toContain('120 до 155 мин')
+    expect(explanations?.[2]).toMatch(/213 мин.*85 км\/ч/u)
   })
 
   it('converts seconds to minutes and splits the integral at a velocity reversal', () => {

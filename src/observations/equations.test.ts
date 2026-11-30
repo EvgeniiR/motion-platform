@@ -24,13 +24,23 @@ function lake(): Lesson {
 describe('using exact observations as givens', () => {
   it('finds the speed and starting coordinate, ignores illustration and explains the graph slope', () => {
     const lesson = lake()
+    lesson.question = { kind: 'position', actorId: 'boat', minutes: '55' }
     lesson.parameters.forEach(p => Object.defineProperty(p, 'value', {
       get() { throw new Error('A sample value escaped the givens boundary') },
     }))
     const result = solve(lesson)
-    expect(result).toMatchObject({status: 'solved', answer: '11 км'})
+    expect(result).toMatchObject({status: 'solved', answer: '12 км'})
     expect(result.steps.map(step => step.body).join(' ')).toContain('v = 12')
     expect(result.steps.find(step => step.title.includes('графику'))?.body).toContain('0,2 км/мин')
+  })
+
+  it('reuses the signed change in position over two equal intervals', () => {
+    const lesson = lake()
+    lesson.observations = [reading('10', '7'), reading('30', '3')]
+    const result = solve(lesson)
+    expect(result).toMatchObject({status: 'solved', answerKey: '-1'})
+    expect(result.steps[1].body).toContain('50 − 30 = 20 мин')
+    expect(result.steps[1].body).toContain('3 − 4 = -1 км')
   })
 
   it('retains free variables when one observation leaves infinitely many valid lines', () => {
@@ -51,10 +61,11 @@ describe('using exact observations as givens', () => {
 
   it('converts speed expressed in metres per minute and initial position in metres', () => {
     const lesson = lake()
+    lesson.question = { kind: 'position', actorId: 'boat', minutes: '55' }
     lesson.parameters[1].unit = 'm/min'
     lesson.parameters[0].unit = 'm'
     const result = solve(lesson)
-    expect(result).toMatchObject({status: 'solved', answer: '11 км'})
+    expect(result).toMatchObject({status: 'solved', answer: '12 км'})
     expect(result.steps.map(step => step.body).join(' ')).toContain('v = 200')
   })
 

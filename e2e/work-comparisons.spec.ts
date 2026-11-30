@@ -60,7 +60,7 @@ test('each pipe experiment has its own clock, stock graph, table and notebook an
   await button(page,'Разобрать задачу').click()
   await expect(page.getByTestId('solver-answer')).toHaveText('80 мин')
   const proof = page.getByRole('region',{name:'Автоматический разбор'})
-  await proof.getByRole('button',{name:'Таблица',exact:true}).click()
+  await proof.getByRole('button',{name:'Сравнение опытов',exact:true}).click()
   const table = proof.getByRole('table',{name:'Сравнение опытов'})
   await expect(table.getByRole('row',{name:/Северная/}).getByRole('cell').first()).toHaveText('2,5')
   await expect(table.getByRole('row',{name:/Восточная/})).toContainText('80 мин')

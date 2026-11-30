@@ -1,6 +1,6 @@
 import { actorProseName } from '../content/actorProseName'
 import { travelEquationSetup, type TravelSetup } from './travelEquationSetup'
-import { workEquationSetup } from './workEquationSetup'
+import { workEquationSetup, type WorkEquationSetup } from './workEquationSetup'
 import { riverEquationSetup } from './riverEquationSetup'
 import { DomainError } from '../domain/errors'
 import { tr } from '../i18n/messages';
@@ -12,13 +12,13 @@ import { impose, reduceObservations } from '../observations/equations';
 import { label } from './answers';
 import { Contradiction, format, type Linear, number, type Problem, rawParameter, rawReader, reader, sentence, type Step, unitName, Unproved } from './facts';
 import { pathReadingRoots } from './pathReadings';
-import { eventEquation, passageDomain, riverUnknown } from './eventEquations';
+import { eventEquation, passageDomain, riverUnknown, WATER_ARRIVAL_COMPARISON } from './eventEquations';
 import { expressionText, introduce, signedValue, symbolFor } from './notation';
 import { polynomialRoots, type RootSet } from './polynomial';
 
 type Relation = NonNullable<Problem['relations']>[number];
 
-function equalitySetup(problem: Problem, relation: Relation | undefined, target: string): TravelSetup | undefined {
+function equalitySetup(problem: Problem, relation: Relation | undefined, target: string): (TravelSetup & Pick<WorkEquationSetup, 'equationOperands'>) | undefined {
   if (!relation) return;
   try {
     const premise = relation.label ? {...relation,label:undefined} : relation;
@@ -30,8 +30,11 @@ function equalitySetup(problem: Problem, relation: Relation | undefined, target:
 }
 
 function setupStep(context: TravelSetup, definition: string, equation: string): Step {
-  return {title:context.title, ...(context.methodKey && {methodKey:context.methodKey}),
-    body:definition + sentence(context.body) + ' ' + sentence(context.equation ?? equation)};
+  const body = (definition + (context.body ? sentence(context.body) : '')).trim();
+  const relation = sentence(context.equation ?? equation);
+  if (!context.model) return {title:context.title, methodKey:context.methodKey, body:body + ' ' + relation};
+  const followup = [context.model.followup, relation].filter(Boolean).join(' ');
+  return {title:context.title, methodKey:context.methodKey, body, model:{...context.model, followup}};
 }
 
 function intervalText(symbol: string, domain: NonNullable<Parameter['domain']>, suffix = '') {
@@ -60,7 +63,9 @@ export function checkDomains(problem: Problem) {
       ? tr('Длительность не может быть отрицательной. ', 'A duration cannot be negative. ') : '';
     const variable = problem.equationVariable;
     if (variable?.id === parameter.id)
-      throw new Contradiction(quantity + why + tr('Требуется ', 'The required range is ') + intervalText(variable.symbol, bound, suffix) + period);
+      throw new Contradiction(tr('Корень {{0}} = {{1}} нарушает ограничение. ', 'The root {{0}} = {{1}} is outside the admissible range. ',
+        variable.symbol, format(value.constant).replace(/^-/, '−')) + why +
+        tr('Требуется ', 'The required range is ') + intervalText(variable.symbol, bound, suffix) + period);
     const limits: string[] = [];
     if (bound.min !== undefined) limits.push((bound.minExclusive ? tr('больше ', 'greater than ') : tr('не меньше ', 'at least ')) + format(q(bound.min)) + suffix);
     if (bound.max !== undefined) limits.push((bound.maxExclusive ? tr('меньше ', 'less than ') : tr('не больше ', 'at most ')) + format(q(bound.max)) + suffix);
@@ -97,7 +102,13 @@ export function checkRelations(problem: Problem): Step[] {
       return {title:tr('Проверяем разность времён','Check the time difference'),body:tr('Проверим разность длительностей. {{0}} − {{2}} = {{1}} − {{3}} = {{4}} {{5}}. Получилась разность из условия.',
         'Use the calculated rates to check the time difference. {{0}} − {{2}} = {{1}} − {{3}} = {{4}} {{5}}, as stated.',calculation(measured.left),format(before),calculation(measured.right),format(after),format(right),unitName(relation.unit))};
     }
-    return { title: tr('Проверка в исходном равенстве', 'Check the original equation'), body: expressionText(normalizeScalar(relation.left, problem.parameters, relation.unit), problem) + ' = ' + expressionText(normalizeScalar(relation.right, problem.parameters, relation.unit), problem)
+    const displayed = problem.scene.environment === 'work' && problem.scene.independentStocks && problem.question.kind === 'parameter'
+      ? workEquationSetup(problem, {...relation,label:undefined}, problem.question.paramId)?.equationOperands : undefined;
+    const equation = (displayed ?? [relation.left, relation.right].map(term => normalizeScalar(term, problem.parameters, relation.unit)))
+      .map(term => expressionText(term, problem)).join(' = ');
+    if (displayed) return {title:tr('Проверяем труд обеих бригад', 'Check both teams’ work'), body:equation + '. ' +
+      tr('У каждой бригады получается {{0}} {{1}}.', 'Each team contributes {{0}} {{1}}.', format(left), unitName(relation.unit).replaceAll('*', '·'))};
+    return { title: tr('Проверка в исходном равенстве', 'Check the original equation'), body: equation
       + tr('. После вычисления получаем ', '. Evaluating both sides gives ') + format(left) + ' = ' + format(right) + '.' };
   });
 }
@@ -252,7 +263,7 @@ export function reduceGivens(problem: Problem): Reduction {
           relation.left.param === pivot && !right.terms.size ? problem.parameters.find(p => p.id === pivot) : undefined;
         const calculation = direct && expressionText(relation.right, projected);
         const parameter = pivot && problem.parameters.find(p => p.id === pivot);
-        const context = pivot && equalitySetup(projected, relation.authored, pivot);
+        const context = pivot ? equalitySetup(projected, relation.authored, pivot) : undefined;
         const oneSymbol = pivot && [...left.terms.keys(), ...right.terms.keys()].every(id => id === pivot);
         if (context && parameter) {
           const target = oneSymbol ? pivot : undefined;
@@ -285,7 +296,8 @@ export function reduceGivens(problem: Problem): Reduction {
           if (relation.method) algebra.push({...relation.method, body:setup + relation.method.body});
           algebra.push({title:tr('Выражаем неизвестную', 'Isolate the unknown'),
             body:(relation.method || context ? '' : setup) + equality + tr('. Собираем слагаемые с неизвестной в одной части уравнения. ', '. Collect the terms containing the unknown on one side. ')
-              + sentence(isolated)});
+              + sentence(isolated),
+            ...(context?.equationOperands && !binding.terms.size && {established:{parameterId:pivot,value:binding.constant.toString()}})});
         }
       } catch (error) {
         if (!(error instanceof Unproved)) throw error;
@@ -319,23 +331,31 @@ export function reduceGivens(problem: Problem): Reduction {
         const water = relation.method && riverUnknown(projected, param.id);
         const definition = water ?? (work?.meaning && symbolFor(param) === param.label.trim() ? '' : introduce(param));
         const meaning = relation.method ? relation.method.body + ' ' : work?.meaning ?? '';
-        projected.observationSteps.push(context ? setupStep(context, definition, equation)
+        const setup = context ?? relation.method;
+        projected.observationSteps.push(setup ? setupStep(setup, definition, equation)
           : { title: relation.method?.title ?? relation.authored?.label ?? tr('Составляем уравнение', 'Set up the equation'), body: definition + meaning + equation + '.' });
         const hasDenominators = denominators.size > 0;
         const rates = context?.positiveRates ?? relation.towardMark ?? [];
         const domain = passageDomain(projected, param.id, rates);
+        const comparesArrivals = relation.method?.methodKey === WATER_ARRIVAL_COMPARISON;
         let feasibility = '';
         if (domain) {
           projected.parameters = projected.parameters.map(p => p.id === param.id ? {...p, domain} : p);
-          // Positivity of a directed shore speed already rules out its zero.
+          // A proved positive rate or duration already rules out a zero denominator.
           for (const rate of rates) denominators.delete(expressionText(rate, projected, roots.id) + ' ≠ 0');
           const physicalTerms = [...new Set(rates.filter(rate => passageDomain(projected, param.id, [rate]))
             .map(rate => expressionText(rate,projected,roots.id)+' > 0'))].join(tr(' и ', ' and '));
           const range = intervalText(roots.symbol, domain);
           const environment = problem.scene.environment;
-          if (water || (context && environment==='river')) {
+          if (comparesArrivals) {
+            feasibility = tr('Скорости обоих судов в сторону пристани положительны. Отсюда {{0}}. ',
+              'Both vessels need positive speeds towards the pier. This gives {{0}}. ',range);
+          } else if (water || (context && environment==='river')) {
             feasibility = tr('Для каждого перехода нужна положительная скорость относительно берега. {{0}}. ',
               'The vessel needs positive speed towards its destination on each leg. {{0}}. ', physicalTerms);
+          } else if (!context && environment === 'tank') {
+            feasibility = tr('Для наполнения нужен положительный расход. Отсюда {{0}}. ',
+              'Filling requires a positive flow rate. This gives {{0}}. ',range);
           } else if (context) {
             feasibility = unitConversion(param.unit,'h')
               ? tr('Длительности должны быть положительными. {{0}}. ', 'The durations must be positive. {{0}}. ',physicalTerms)
@@ -346,11 +366,15 @@ export function reduceGivens(problem: Problem): Reduction {
             feasibility = tr('Чтобы дойти до каждой отметки, скорость в её сторону должна быть положительной. ',
               'To reach each landmark, the velocity towards it must be positive. ');
           }
-          if (range!==physicalTerms) feasibility += tr('С учётом условия {{0}}. ', 'The admissible range is {{0}}. ',range);
+          if (!comparesArrivals && (context || environment !== 'tank') && range!==physicalTerms)
+            feasibility += tr('С учётом условия {{0}}. ', 'The admissible range is {{0}}. ',range);
         }
         const remaining = denominators.size ? tr('Знаменатели должны быть отличны от нуля. ', 'Each denominator must be nonzero. ') + [...denominators].join(', ') + '. ' : '';
-        const preparation = hasDenominators ? tr('Умножаем обе части на общий знаменатель и приводим подобные слагаемые. ', 'Multiply both sides by the common denominator and collect like terms. ')
-          : tr('Переносим всё в одну часть и приводим подобные слагаемые. ', 'Move all terms to one side and collect like terms. ');
+        const preparation = roots.commonDenominator && roots.clearing
+          ? tr('Умножаем обе части на {{0}}. Получаем ', 'Multiply both sides by {{0}} to obtain ',roots.commonDenominator) + roots.clearing
+            + tr('Затем переносим слагаемые и упрощаем. ', 'Then move the terms to one side and simplify. ')
+          : (hasDenominators ? tr('Умножаем обе части на общий знаменатель и приводим подобные слагаемые. ', 'Multiply both sides by the common denominator and collect like terms. ')
+            : tr('Переносим всё в одну часть и приводим подобные слагаемые. ', 'Move all terms to one side and collect like terms. ')) + (roots.clearing ?? '');
         let explanation = roots.explanation;
         if (roots.square && roots.roots.length === 2 && !param.domain?.integer) {
           const bounds = domain ?? param.domain;
@@ -365,7 +389,18 @@ export function reduceGivens(problem: Problem): Reduction {
             roots.roots = allowed;
           }
         }
-        projected.observationSteps.push({ title: tr('Находим возможные корни', 'Find the possible roots'), body: feasibility + remaining + preparation + (roots.clearing ?? '') + explanation });
+        let title = tr('Находим возможные корни', 'Find the possible roots');
+        if (comparesArrivals && domain && roots.roots.length === 2 && !domain.integer &&
+            problem.question.kind === 'parameter' && problem.question.paramId === roots.id) {
+          const allowed = roots.roots.filter(root => containsParameterValue(domain,root));
+          if (allowed.length === 1) {
+            title = tr('Решаем уравнение и выбираем корень', 'Solve the equation and choose the root');
+            explanation += tr(' Указанному ограничению удовлетворяет только {{0}}.',
+              ' Only {{0}} satisfies the stated restriction.',format(allowed[0]).replace(/^-/, '−'));
+            roots.roots = allowed;
+          }
+        }
+        projected.observationSteps.push({title, body: feasibility + remaining + preparation + explanation});
         return { problem: projected, roots };
       }
     } catch (error) {

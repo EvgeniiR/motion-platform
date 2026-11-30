@@ -6,6 +6,7 @@ import { eventEquation } from './eventEquations'
 import { format, rawReader, reader, unitName, type Problem, type Solution, type Step } from './facts'
 import { divisionText, expressionText } from './notation'
 import { factoredQuadratic, polynomialRoots } from './polynomial'
+import { riverLegLabel, riverModel } from './riverModel'
 
 function fraction(term: Scalar) {
   return typeof term === 'object' && 'op' in term && term.op === 'div' ? term : undefined
@@ -60,7 +61,8 @@ export function riverTimeDifferenceProof(problem: Problem, result: Extract<Solut
   const moment = result.steps.find(step => step.moment?.markId === markId && q(step.moment.minutes).cmp(observedTime) === 0)?.moment
   if (!moment) return
 
-  const timeUnit = unitName(period === 60 ? 'h' : 'min'), distanceUnit = unitName(units.quantity), rateUnit = unitName(units.rate)
+  const durationUnit = period === 60 ? 'h' : 'min'
+  const timeUnit = unitName(durationUnit), distanceUnit = unitName(units.quantity), rateUnit = unitName(units.rate)
   const show = (term: Scalar) => expressionText(term, problem, current.id)
   const delay = format(difference) + ' ' + timeUnit
   const measured = period === 60 ? format(difference.mul(period)) + ' ' + unitName('min') + ' = ' + delay : delay
@@ -74,9 +76,14 @@ export function riverTimeDifferenceProof(problem: Problem, result: Extract<Solut
         'Let {{0}} be the current speed in {{1}}. The shore speeds are ({{2}}) {{1}} downstream and ({{3}}) {{1}} upstream. Both legs cover {{4}} {{5}}, so the slower upstream leg takes longer.',
         symbol,rateUnit,show(downstream.right),show(upstream.right),format(distance),distanceUnit)},
     {title:tr('Вычитаем время по течению','Subtract the downstream travel time'), methodKey:'river-time-difference:equation',
-      body:tr('По условию разница составляет {{0}}. Делим путь на скорость для каждого участка. Из времени против течения вычитаем время по течению.',
-        'The given difference is {{0}}. Find each travel time by dividing distance by speed. Subtract the downstream time from the upstream time.',measured) +
-        '\n' + show(left) + ' = ' + show(right) + '.'},
+      body:tr('По условию разница составляет {{0}}. Делим путь на скорость для каждого участка.',
+        'The given difference is {{0}}. Find each travel time by dividing distance by speed.',measured),
+      model:riverModel(units.rate,units.quantity,durationUnit,[
+        {label:riverLegLabel(false),values:[show(upstream.right),format(distance),show(upstream)]},
+        {label:riverLegLabel(true),values:[show(downstream.right),format(distance),show(downstream)]},
+      ],tr('Из времени против течения вычитаем время по течению.',
+        'Subtract the downstream time from the upstream time.') +
+        '\n' + show(left) + ' = ' + show(right) + '.')},
     {title:tr('Выбираем допустимый корень','Choose the feasible root'), methodKey:'river-time-difference:feasible-root',
       ...(established && {established}),
       body:tr('Чтобы судно могло идти против течения, нужно {{0}}. После приведения к общему знаменателю и разложения на множители получаем\n{{4}}.\nИз корней {{1}} и {{2}} подходит только {{1}} {{3}}.',

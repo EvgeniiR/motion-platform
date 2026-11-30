@@ -23,8 +23,9 @@ describe('set up river equalities from the voyage and stated quantities', () => 
     ['exercise-seasonal-current','v = 4·x','v = 5·(x − 1)'],
   ])('explains the checkable physical quantities in %s', (id, one, two) => {
     const step = withAppLocale('ru', () => setup(lesson(id)))
-    expect(step?.body).toContain(one)
-    expect(step?.body).toContain(two)
+    const explanation = [step?.body, ...step?.model?.rows.flatMap(row => row.values) ?? [], step?.model?.followup].join(' ')
+    expect(explanation).toContain(one)
+    expect(explanation).toContain(two)
   })
 
   it('uses edited ratios in either equation orientation and ignores illustrative values', () => {
@@ -36,9 +37,10 @@ describe('set up river equalities from the voyage and stated quantities', () => 
     ;[relation.left, relation.right] = [relation.right, relation.left]
     const step = withAppLocale('en', () => setup(source))
     expect(step?.body).toContain('r = (v + c)/(v − c)')
-    expect(step?.body).toContain('v = 3·x')
-    expect(step?.body).toContain('v = 5·(x − 1)')
-    expect(step?.body).not.toContain('900')
+    expect(step?.model?.rows).toEqual([
+      {label:'Before the slowdown',values:['x','2','v = 3·x']},
+      {label:'After the slowdown',values:['x − 1','1.5','v = 5·(x − 1)']},
+    ])
   })
 
   it('chooses separate symbols and shows the converted current in a renamed seasonal problem', () => {
@@ -49,7 +51,7 @@ describe('set up river equalities from the voyage and stated quantities', () => 
     const step = withAppLocale('en', () => setup(source))
     expect(step?.body).toContain('Let u be the boat’s constant still-water speed')
     expect(step?.body).toContain('Measure both in km/h')
-    expect(step?.body).toContain('the current speed is 0.06·v')
+    expect(step?.model?.rows[0].values[0]).toBe('0.06·v')
   })
 
   it('returns the two directed speeds in the relation’s rate units', () => {

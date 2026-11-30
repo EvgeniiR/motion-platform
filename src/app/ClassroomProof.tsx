@@ -16,6 +16,7 @@ import { RouteSchemeReader } from './RouteSchemeReader'
 import { VerifiedFigure } from './SolutionMethods'
 import { proofMethodAvailability } from './proofMethodAvailability'
 import { ProofText } from './ProofText'
+import { ModelTableView } from './ModelTableView'
 import { Icon } from './ui'
 import './classroomProof.css'
 
@@ -53,11 +54,6 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
 }) {
   const {result,method,wide} = reading
   const timeUnit = sceneTimeUnit(reading.lesson)
-  const methodNames: Record<ProofMethod,string> = {
-    whole:tr('Решение', 'Solution'),
-    scheme:tr('По схеме', 'Diagram'),
-    table:tr('Таблица', 'Table'), graph:tr('График', 'Graph'),
-  }
   const scheme = useMemo(() => routeScheme(displayLesson(reading.lesson), result), [reading.lesson, result])
   const {steps} = result
   const evidence = result.status === 'solved' ? result.evidence : undefined
@@ -69,6 +65,12 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
       return Object.keys(analysis.durations).length ? analysis : undefined
     } catch { return undefined }
   }, [reading.lesson,result.status])
+  const tableName = comparison?.soloEquation ? tr('Подбор времени', 'Try completion times')
+    : comparison ? tr('Сравнение опытов', 'Compare trials') : tr('По моментам', 'By time')
+  const methodNames: Record<ProofMethod,string> = {
+    whole:tr('Решение', 'Solution'), scheme:tr('По схеме', 'Diagram'),
+    table:tableName, graph:tr('График', 'Graph'),
+  }
   const check = result.status !== 'solved' && result.status !== 'unreachable' && !steps.some(entry => entry.provenCase)
   const methods = (Object.keys(methodNames) as ProofMethod[]).filter(id =>
     id === 'whole' || (id === 'scheme' && scheme) || (id === 'table' && (available.table || comparison)) || (id === 'graph' && (available.graph || comparison)))
@@ -87,7 +89,7 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
   }
   return <section hidden={hidden} className="wb-card wb-analysis wb-proof-classroom" aria-label={tr('Автоматический разбор', 'Automatic solution')} onKeyDown={keydown}>
     <header className="cp-header"><div className="cp-heading"><Icon name="bulb" size={24}/><h2 ref={headingRef} tabIndex={-1}>{tr('Разбор задачи', 'Worked solution')}</h2></div>
-      {methods.length > 1 && <div className="cp-methods" role="group" aria-label={tr('Способ решения', 'Solution method')}>
+      {methods.length > 1 && <div className="cp-methods" role="group" aria-label={tr('Вид разбора', 'Solution view')}>
         {methods.map(id => <button type="button" key={id} aria-pressed={method === id}
           onClick={() => read({method:id})}>{methodNames[id]}</button>)}</div>}
       <div className="cp-utilities"><DisplayPreferencesButton/><button type="button" className="wb-icon cp-width" aria-label={wide ? tr('Вернуть обычный вид разбора', 'Restore solution width') : tr('Развернуть разбор', 'Expand the worked solution')} title={wide ? tr('Вернуть обычный вид разбора', 'Restore solution width') : tr('Развернуть разбор', 'Expand the worked solution')} aria-pressed={wide}
@@ -98,11 +100,14 @@ export function ClassroomProof({hidden, selectedCase, canShowCase, onShowCase, r
     {method === 'whole' && <ol className="cp-whole" aria-label={tr('Все шаги решения', 'All solution steps')}>{steps.map((entry,i) =>
       <li key={i}><span className="cp-number" aria-hidden="true">{i+1}</span>
         <article aria-label={tr('Шаг {{0}}', 'Step {{0}}', i+1)}>{entry.moment && onSeekMoment && <SceneCue moment={entry.moment} show={onSeekMoment} timeUnit={timeUnit}/>}
-          <h3>{entry.title}</h3><p><ProofText text={entry.body}/></p>
+          <h3>{entry.title}</h3>{entry.body && <p><ProofText text={entry.body}/></p>}
+          {entry.model && <ModelTableView model={entry.model} timeUnit={timeUnit} onSeekMoment={onSeekMoment}/>}
           {entry.provenCase && <CaseCheck evidence={entry.provenCase} lesson={reading.lesson} selected={selectedCase === entry.provenCase} canShow={canShowCase(entry.provenCase)} show={onShowCase}/>}</article></li>)}</ol>}
     {method === 'whole' && result.equationSteps && <details className="cp-equations">
-      <summary>{tr('Решение уравнениями', 'Solution using equations')}</summary>
-      <ol>{result.equationSteps.map((entry,i) => <li key={i}><strong>{entry.title}</strong><p><ProofText text={entry.body}/></p></li>)}</ol>
+      <summary>{result.equationAlternative ? tr('Решение уравнениями', 'Solution using equations')
+        : tr('Преобразования уравнения', 'Equation steps')}</summary>
+      <ol>{result.equationSteps.map((entry,i) => <li key={i}><strong>{entry.title}</strong>{entry.body && <p><ProofText text={entry.body}/></p>}
+        {entry.model && <ModelTableView model={entry.model} timeUnit={timeUnit} onSeekMoment={onSeekMoment}/>}</li>)}</ol>
     </details>}
     {method === 'scheme' && scheme && <RouteSchemeReader scheme={scheme} onSeekMoment={onSeekMoment}/>}
     {(method === 'table' || method === 'graph') && (comparison ?

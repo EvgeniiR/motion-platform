@@ -10,7 +10,8 @@ it('distinguishes the duration of a chase from the time since the start', () => 
   expect(result.steps.map(step => step.moment?.minutes)).toEqual(['30','30','90','90'])
   expect(result.steps[1].body).toContain('18 − 12 = 6 км/ч')
   expect(result.steps[2].body).toContain('30 + 60 = 90 мин')
-  expect(result.steps[3].body).toContain('60 мин = 1 ч. 6 + 12 = 18 км')
+  expect(result.steps[3].body).toContain('за 1 ч проходит 12 × 1 = 12 км')
+  expect(result.steps[3].body).toContain('6 + 12 = 18 км')
 })
 
 it('keeps signed and compound operands legible in exact interval arithmetic', () => {

@@ -1,5 +1,5 @@
 import { actorProseName } from '../content/actorProseName'
-import { minutesPerPeriod, type Observation, type Question, type Scene } from '../domain/model'
+import { minutesPerPeriod, parameterIds, type Observation, type Question, type Scene } from '../domain/model'
 import { sceneUnits } from '../domain/units'
 import { unitName, type Problem } from './facts'
 import { q, type Rational } from '../domain/rational'
@@ -39,14 +39,17 @@ function coordinateRows(proof: Premises, ids: string[], time: Rational, extra: K
   return rows
 }
 
-export function positionFigure(proof: Premises, id: string, time: Rational, unit: string, observations: Observation[], scene: Scene): RouteEvidence | undefined {
+export function positionFigure(proof: Premises, id: string, time: Rational, unit: string, observations: Observation[], scene: Scene, parameters?: Problem['parameters']): RouteEvidence | undefined {
   const readings = observations.filter(o => o.quantity.kind === 'position' && o.quantity.actorId === id && q(o.minutes).cmp(time) <= 0)
   const times = new Set(readings.map(o => q(o.minutes).toString()))
   const rows = coordinateRows(proof, [id], time, [...times].map(minutes => ({time:q(minutes), reason:'stage'})))
   if (!rows) return
   const captions = {reading:tr('Координата по условию', 'Given position'), start:tr('Начало отсчёта', 'Start of the timeline'), stage:tr('Смена этапа', 'Stage change'),
+    calculatedStart:tr('Вычисленная начальная координата', 'Calculated starting position'),
     answer:tr('Положение в заданное время', 'Position at the given time')}
   const actor = participant(proof.intervals[0], id).actor
+  const initialIds = parameterIds(actor.initial)
+  const initialInferred = parameters?.some(parameter => initialIds.includes(parameter.id) && parameter.value === undefined)
   const stages:NonNullable<RouteEvidence['positionLaw']>['stages'] = []
   let lawProved = true
   for (const interval of proof.intervals) {
@@ -58,8 +61,14 @@ export function positionFigure(proof: Premises, id: string, time: Rational, unit
   }
   return {kind:'route', quantity:'position', name:tr('Координата · {{0}}', 'Position · {{0}}', actor.name), unit,
     ...(lawProved && stages.length > 0 && {positionLaw:{period:minutesPerPeriod(scene.period),rateUnit:unitName(sceneUnits(scene).rate),stages}}),
-    rows:rows.map(row => ({minutes:row.minutes, value:row.values[0], ...(times.has(row.minutes) && {givenPosition:true as const}),
-      caption:row.reason === 'answer' ? captions.answer : times.has(row.minutes) ? captions.reading : row.reason === 'start' ? captions.start : captions.stage}))}
+    rows:rows.map(row => {
+      const givenPosition = times.has(row.minutes)
+      const calculatedStart = row.reason === 'start' && !givenPosition && initialInferred
+      return {minutes:row.minutes, value:row.values[0], ...(givenPosition && {givenPosition:true as const}),
+        ...(calculatedStart && {calculatedStart:true as const}),
+        caption:row.reason === 'answer' ? captions.answer : givenPosition ? captions.reading
+          : calculatedStart ? captions.calculatedStart : row.reason === 'start' ? captions.start : captions.stage}
+    })}
 }
 
 export function meetingFigure(proof: Premises, question: Meeting, final: Interval, after: Rational, time: Rational,

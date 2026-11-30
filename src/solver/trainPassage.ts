@@ -8,6 +8,8 @@ import type { TrainEvidence } from './evidence'
 import { sceneUnits } from '../domain/units'
 import { trainMeasurement, trainTimingSteps } from './trainTimingSteps'
 import { sceneCoordinateOrigin } from './coordinateLandmarks'
+import { modelTable, type ModelTable } from './modelTable'
+import { divisionText } from './notation'
 
 type Passage = Extract<Question, {kind:'trainPassage'}>
 type Direction = 1 | -1
@@ -48,6 +50,7 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
   const unit = unitName(problem.scene.unit)
   const elapsed = exit.sub(entry)
   const seconds = elapsed.mul(60)
+  const perSecondUnit = problem.scene.unit + '/s'
   const answer = tr('{{0}} с ({{1}} мин)', '{{0}} s ({{1}} min)', format(seconds), format(elapsed))
   const entryName = problem.scene.landmarks.find(m => m.id === passage.entryMarkId)!.label
   const exitName = problem.scene.landmarks.find(m => m.id === passage.exitMarkId)!.label
@@ -59,11 +62,13 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
   const entryLevel = origin === 'entry' ? q(0) : mark.exact()
   const segments: TrainEvidence['segments'] = []
   const rows: TrainEvidence['rows'] = []
+  const phases: ModelTable['rows'] = []
+  const phaseSteps: Step[] = []
   const steps: Step[] = [{
     title: tr('Начало отсчёта времени прохождения', 'When to start timing'), moment:entryMoment,
-    body: tr('{{0}} достигает отметки «{{1}}» при t = {{2}} мин. Отсчёт закончится, когда хвост поезда достигнет {{3}}',
-      '{{0}} reaches “{{1}}” at {{2}} min. The train has fully passed when its other end reaches {{3}}',
-      (direction === 1 ? tr('Поезд идёт вправо. Правый конец', 'The train moves to the right. Its right end') : tr('Поезд идёт влево. Левый конец', 'The train moves to the left. Its left end')), entryName, format(entry), (oneMark ? tr('той же отметки.', 'the same landmark.') : tr('отметки «{{0}}».', '“{{0}}”.', exitName))),
+    body: tr('{{0}} достигает отметки «{{1}}» при t = {{2}} с. Отсчёт закончится, когда хвост поезда достигнет {{3}}',
+      '{{0}} reaches “{{1}}” at {{2}} s. The train has fully passed when its other end reaches {{3}}',
+      (direction === 1 ? tr('Поезд идёт вправо. Правый конец', 'The train moves to the right. Its right end') : tr('Поезд идёт влево. Левый конец', 'The train moves to the left. Its left end')), entryName, format(entry.mul(60)), (oneMark ? tr('той же отметки.', 'the same landmark.') : tr('отметки «{{0}}».', '“{{0}}”.', exitName))),
 
   }, {
     title: tr('От входа до полного выхода', 'From entry to complete exit'),
@@ -81,9 +86,10 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
     const rate = motion.rate.exact().div(proof.period)
     const base = origin === 'entry' ? motion.position.minus(mark) : motion.position
     const position = base.exact()
+    const stage = motion.actor.stages[motion.next-1]
+    const velocity = rate.div(60)
+    const speedReading = trainMeasurement(problem,stage?.rate,sceneUnits(problem.scene).rate,velocity.abs(),perSecondUnit)
     if (segments.at(-1)?.perMinute !== rate.toString()) {
-      const stage = motion.actor.stages[motion.next-1]
-      const speedReading = trainMeasurement(problem,stage?.rate,sceneUnits(problem.scene).rate,rate.abs(),problem.scene.unit+'/min')
       segments.push({minutes:interval.start.toString(), right:position.toString(), perMinute:rate.toString(), speedReading})
     }
     if (interval.end && interval.end.cmp(entry) <= 0) continue
@@ -94,32 +100,49 @@ function worked(problem: Problem, proof: Premises, passage: Passage, mark: Linea
       rows.push({ minutes: time.toString(), values: [trainLeftEnd(x, length).toString(), x.toString()], reason })
     }
     row(from, right, from.cmp(entry) === 0 ? 'entry' : 'stage')
-    const dt = to.sub(from)
-    const dx = rate.mul(dt)
+    const dt = to.sub(from).mul(60)
+    const dx = velocity.mul(dt)
+    const startSeconds = format(from.mul(60)), endSeconds = format(to.mul(60))
+    const title = rate.cmp(0) === 0
+      ? tr('Стоянка на участке', 'Stop during the passage')
+      : rate.cmp(0) !== direction
+        ? tr('Движение обратно', 'Moving back')
+        : oneMark ? tr('Движение мимо отметки', 'Passing the landmark') : tr('Движение к выходу', 'Moving towards the exit')
+    phases.push({
+      label: tr('{{0}}–{{1}} с · {{2}}', '{{0}}–{{1}} s · {{2}}', startSeconds, endSeconds, title),
+      values:[format(velocity.mul(direction)), format(dx.mul(direction)), format(dt)],
+      moment:from.cmp(entry) === 0 ? entryMoment : {minutes:from.toString(), caption:title},
+    })
     if (rate.cmp(0) === 0) {
-      steps.push({title:tr('Стоянка на участке', 'Stop during the passage'), body:tr('С {{0}} до {{1}} мин поезд стоит. Время стоянки {{2}} мин входит в ответ.',
-        'The train is stationary from {{0}} to {{1}} min. Include the {{2}} min stop in the total time.',
-        format(from), format(to), format(dt))})
+      phaseSteps.push({title, body:tr('С {{0}} до {{1}} с поезд стоит. Время стоянки {{2}} с входит в ответ.',
+        'The train is stationary from {{0}} to {{1}} s. Include the {{2}} s stop in the total time.',
+        startSeconds, endSeconds, format(dt))})
     } else {
-      const authoredRate = motion.actor.stages[motion.next - 1]?.rate
-      const parameter = authoredRate && typeof authoredRate !== 'string' && 'param' in authoredRate
-        ? problem.parameters.find(p => p.id === authoredRate.param) : undefined
-      const perMinute = unitName(problem.scene.unit + '/min')
-      const speed = parameter?.value && parameter.unit && unitName(parameter.unit) !== perMinute
-        ? format(parameter.value.abs()) + ' ' + unitName(parameter.unit) + ' = ' + format(rate.abs()) + ' ' + perMinute
-        : format(rate.abs()) + ' ' + perMinute
-      steps.push({
-        title: rate.cmp(0) === direction ? (oneMark ? tr('Движение мимо отметки', 'Passing the landmark') : tr('Движение к выходу', 'Moving towards the exit')) : tr('Движение обратно', 'Moving back'),
-        body: tr('С момента t = {{0}} мин поезд проходит {{1}} {{2}} со скоростью {{3}}. Время на этом участке {{1}} ÷ {{4}} = {{5}} мин.',
-          'From {{0}} min, the train covers {{1}} {{2}} at {{3}}. This leg takes {{1}} ÷ {{4}} = {{5}} min.',
-          format(from), format(dx.abs()), unit, speed, format(rate.abs()), format(dt)),
+      phaseSteps.push({
+        title,
+        body: tr('С момента t = {{0}} с поезд проходит {{1}} {{2}} со скоростью {{3}}. Время на этом участке {{4}} = {{5}} с.',
+          'From {{0}} s, the train covers {{1}} {{2}} at {{3}}. This leg takes {{4}} = {{5}} s.',
+          startSeconds, format(dx.abs()), unit, speedReading, divisionText(dx.abs(),velocity.abs()), format(dt)),
       })
     }
     if (to.cmp(exit) === 0) row(exit, right.add(dx), 'exit')
   }
-  steps.push({title:tr('Время прохождения', 'Passage time'), moment:exitMoment, body:tr('Хвост поезда достигает отметки «{{0}}» при t = {{1}} мин. Время прохождения равно {{1}} − {{2}} = {{3}} мин = {{4}} с.',
-    'The rear of the train reaches “{{0}}” at {{1}} min. Subtract the entry time to get {{1}} − {{2}} = {{3}} min = {{4}} s.',
-    exitName, format(exit), format(entry), format(elapsed), format(seconds))})
+  if (phases.length > 1) {
+    const model = modelTable(tr('Этапы полного проезда', 'Phases of the full passage'), [
+      tr('Скорость со знаком, {{0}}', 'Signed velocity, {{0}}', unitName(perSecondUnit)),
+      tr('Смещение, {{0}}', 'Displacement, {{0}}', unit),
+      tr('Длительность, {{0}}', 'Duration, {{0}}', unitName('s')),
+    ], [...phases, {label:tr('Итого', 'Total'), values:['—', format(span.add(length)), format(seconds)], total:true}], tr('Этап', 'Phase'))
+    steps.push({
+      title:tr('Разбиваем проезд на этапы', 'Split the passage into phases'),
+      model,
+      body:tr('Считаем направление проезда положительным. Для каждого этапа умножаем скорость со знаком на длительность и получаем смещение. В общее время входят все этапы проезда, включая стоянки.',
+        'Take the direction of passage as positive. Multiply the signed velocity by the phase duration to get its displacement. Include all phases of the passage in the total time, including stops.'),
+    })
+  } else steps.push(...phaseSteps)
+  steps.push({title:tr('Время прохождения', 'Passage time'), moment:exitMoment, body:tr('Хвост поезда достигает отметки «{{0}}» при t = {{1}} с. Время прохождения равно {{1}} − {{2}} = {{3}} с.',
+    'The rear of the train reaches “{{0}}” at {{1}} s. Subtract the entry time to get {{1}} − {{2}} = {{3}} s.',
+    exitName, format(exit.mul(60)), format(entry.mul(60)), format(seconds))})
   return {status:'solved', answerKey:elapsed.toString(), answer, steps, moment:exitMoment, evidence: {
     kind:'trainPassage', unit, origin, coordinateOrigin, direction, length:length.toString(), entryName, exitName, segments,
     entryLevel:entryLevel.toString(), exitLevel:entryLevel.add(span.mul(direction)).toString(), entry:entry.toString(), exit:exit.toString(), elapsed:elapsed.toString(), entryMoment, exitMoment, rows,

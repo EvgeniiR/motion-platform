@@ -18,13 +18,13 @@ import type { SceneResolution } from '../solver/sceneInference'
 import { meetingPlanEnds, type MeetingPlanEnd } from '../solver/meetingPlans'
 import type { Frame, Simulation, StockBoundary } from '../domain/simulation'
 import { q, type Rational } from '../domain/rational'
-import { compact, exact, sceneTimeReading, sceneTimeUnit, timeInUnit, type SceneTimeUnit } from './labels'
+import { compact, exact, sceneTimeReading, sceneTimeTicks, sceneTimeUnit, timeInUnit, type SceneTimeUnit } from './labels'
 import { readingScale, pausedReading, quantityReading } from './readings'
 import { chartScale } from './chart'
 import { ringLevels, ringCrossing } from './ringLevels'
 import { displayQuantityUnit, displayUnit, sceneUnits } from '../domain/units'
 import { velocityReadings, velocitySceneUnits } from '../domain/velocityScene'
-import { classroomIncrement, clampTime, fractionSteps, fromSlider, rulerTicks } from './transport'
+import { classroomIncrement, clampTime, fractionSteps, fromSlider } from './transport'
 import type { Direction, TimeInput } from './transport'
 import './views.css'
 
@@ -273,9 +273,9 @@ function Chart({simulation, valueAt, velocity, metric, series, frame, onSeek, on
       return 'L ' + xs[i] + ' ' + y(v)
     }).join(' '))
     const divisions = Math.max(2, Math.min(5, Math.floor((right - left) / (57 * labelScale))))
-    const xTicks = rulerTicks({start: q(0), end: simulation.duration}, divisions)
+    const xTicks = sceneTimeTicks({start: q(0), end: simulation.duration}, divisions, timeUnit)
     return {strokePaths, x, y, left, right, top, bottom, labelScale, yTicks: scale.ticks, xTicks, levels}
-  }, [width, series, metric, knotFrames, simulation, knots, valueAt, distanceCurve, points, lines, marks, distances, reference, labelScale, top, bottom, showMeasurements])
+  }, [width, series, metric, knotFrames, simulation, knots, valueAt, distanceCurve, points, lines, marks, distances, reference, labelScale, top, bottom, showMeasurements, timeUnit])
   function scrub(event: PointerEvent<SVGSVGElement>) {
     const bounds = event.currentTarget.getBoundingClientRect()
     const local = (event.clientX - bounds.left) / bounds.width * width

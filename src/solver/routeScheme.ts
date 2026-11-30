@@ -123,10 +123,11 @@ function stageSpeed(proof: Premises | undefined, actor: Actor, start: Rational, 
   return speedLabel(rate,units)
 }
 
-function landingMarks(panel: SchemePanel, lesson: Lesson) {
+function landingMarks(panel: SchemePanel, lesson: Lesson, coordinateUnit?: string) {
   const coordinates = new Set([...panel.arrows,...panel.spans].flatMap(segment => [segment.from,segment.to]))
   for (const {mark, coordinate} of statedCoordinateLandmarks(project(lesson))) {
-    if (coordinates.has(coordinate.toString())) addMark(panel,coordinate,mark.label)
+    if (coordinates.has(coordinate.toString())) addMark(panel,coordinate,coordinateUnit
+      ? mark.label + ' · ' + measured(coordinate,coordinateUnit) : mark.label)
   }
 }
 
@@ -374,12 +375,13 @@ function singleRoute(lesson: Lesson, result: Solution, evidence: RouteEvidence, 
     const title = phaseTitle(start,stop)
     const panel = panelAt(title,a.minutes)
     arrow(panel,actor,from,to,stageSpeed(proof,actor,start,rate,units))
-    landingMarks(panel,lesson)
-    if (i === 1) addMark(panel,from,tr('Старт · {{0}}','Start · {{0}}',measured(from,units.length)))
+    landingMarks(panel,lesson,question.kind === 'distance' ? units.length : undefined)
+    if (i === 1 && (question.kind !== 'distance' || !panel.marks.some(mark => mark.at === from.toString())))
+      addMark(panel,from,tr('Старт · {{0}}','Start · {{0}}',measured(from,units.length)))
     if (final && question.kind === 'position') addMark(panel,to,'x = ?')
     const trigger = actorEvent(proof,[actor],stop)?.stage.start
     if (!rate.cmp(0)) {
-      panel.stop = tr('Стоянка · 0 {{0}}','Stop · 0 {{0}}',units.length)
+      panel.stop = tr('Стоянка · путь 0 {{0}}','Stop · distance travelled 0 {{0}}',units.length)
       panel.readings.push({label:tr('Время стоянки','Time stopped'),value:equation(stop,'−',start,minutes,units.minute)})
     } else if (trigger?.kind === 'reaches' && trigger.actorId === actor.id) {
       const [higher,lower] = [from,to].sort((a,b)=>b.cmp(a))
@@ -389,7 +391,10 @@ function singleRoute(lesson: Lesson, result: Solution, evidence: RouteEvidence, 
     } else {
       const interval = (start.cmp(0) ? format(stop)+' − '+format(start)+' = ' : '')+duration(minutes,units)
       panel.readings.push({label:tr('Время в пути','Travel time'),value:interval})
-      panel.spans.push(span(from,to,travel(rate,minutes,units)))
+      const length = question.kind === 'distance' && units.period === 60 && minutes.div(units.period).denominator !== 1n
+        ? format(rate.abs()) + ' × (' + divisionText(minutes,q(units.period)) + ') = ' + measured(change.abs(),units.length)
+        : travel(rate,minutes,units)
+      panel.spans.push(span(from,to,length))
     }
     if (question.kind === 'position' && rate.cmp(0) && (from.cmp(0) || change.cmp(0)<0)) {
       panel.readings.push({label:tr('Конечная отметка','End position'),

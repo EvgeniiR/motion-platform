@@ -6,6 +6,7 @@ import { compileScene } from '../domain/simulation'
 import { resolveQuantity, sceneUnits } from '../domain/units'
 import { divisionText } from './notation'
 import { Contradiction, format, Unproved, unitName, type Solution, type Step } from './facts'
+import { modelTable } from './modelTable'
 
 export function solveRepeatRoute(lesson: Lesson): Solution {
   if (lesson.parameters.some(p => !p.given)) throw new Unproved(tr('Для повторяющегося маршрута нужны известные скорости, длительности и координаты.',
@@ -15,29 +16,44 @@ export function solveRepeatRoute(lesson: Lesson): Solution {
     'The given values are inconsistent with the repeating stages.'))
   const m = repeatRouteMotion(lesson)
   const {question,scene} = lesson
+  const unit = unitName(scene.unit)
+  const period = minutesPerPeriod(scene.period), returnTime = m.cycleTime.sub(m.forwardTime)
+  const timeUnit = unitName(scene.period === 'hour' ? 'h' : 'min')
+  const needsPath = question.kind === 'position' || question.kind === 'distance'
+  const cycleModel = modelTable(tr('Величины одного полного цикла', 'Quantities in one complete cycle'), [
+    tr('Длительность, {{0}}', 'Duration, {{0}}', timeUnit),
+    ...(needsPath ? [tr('Путь, {{0}}', 'Distance, {{0}}', unit)] : []),
+    tr('Смещение, {{0}}', 'Displacement, {{0}}', unit),
+  ], [
+    {label:tr('Вперёд', 'Forward'), values:[format(m.forwardTime.div(period)), ...(needsPath ? [format(m.advance)] : []), format(m.advance)]},
+    {label:m.retreat.cmp(0) === 0 ? tr('Остановка', 'Stop') : tr('Назад', 'Back'),
+      values:[format(returnTime.div(period)), ...(needsPath ? [format(m.retreat)] : []), m.retreat.cmp(0) === 0 ? '0' : '−' + format(m.retreat)]},
+    {label:tr('Весь цикл', 'Complete cycle'), values:[format(m.cycleTime.div(period)),
+      ...(needsPath ? [format(m.advance) + ' + ' + format(m.retreat) + ' = ' + format(m.advance.add(m.retreat))] : []),
+      format(m.advance) + ' − ' + format(m.retreat) + ' = ' + format(m.gain)], total:true},
+  ], tr('Этап', 'Leg'))
   if (question.kind === 'position' || question.kind === 'distance') {
     const time = resolveQuantity(question.minutes,lesson.parameters,'min')
     const reading = m.frameAt(time).actors[0][question.kind]
     const answer = format(reading) + ' ' + unitName(scene.unit)
     const moment = {minutes:time.toString(),caption:tr('Показание участника', 'Participant reading')}
     const cycles = time.div(m.cycleTime).floor()
+    const stopped = m.finish && time.cmp(m.finish) >= 0
     return {status:'solved',answerKey:reading.toString(),answer,moment,steps:[{title:tr('Учитываем полные циклы и остаток времени', 'Count the complete cycles and use the time left over'),
-      body: m.finish && time.cmp(m.finish) >= 0
+      body: stopped
         ? tr('После прибытия участник стоит. Показание при остановке сохраняется: {{0}}.',
           'The participant stops on arrival, so the reading stays at {{0}}.',
           answer)
         : tr('Полных циклов — {{0}}, в каждом пройдено {{1}} {{2}}, смещение за цикл — {{3}} {{2}}. Учитываем ход в оставшиеся {{4}} мин и получаем {{5}}.',
           'There are {{0}} complete cycles. Each covers {{1}} {{2}} with a net displacement of {{3}} {{2}}. Including the motion in the remaining {{4}} min gives {{5}}.',
-          cycles.toString(), format(m.advance.add(m.retreat)), unitName(scene.unit), format(m.gain), format(time.mod(m.cycleTime)), answer),moment}]}
+          cycles.toString(), format(m.advance.add(m.retreat)), unit, format(m.gain), format(time.mod(m.cycleTime)), answer),moment,
+      model: stopped ? undefined : cycleModel}]}
   }
   if (question.kind !== 'arrival' || question.markId !== m.mark.id || (question.ordinal ?? 1) !== 1 ||
       resolveQuantity(question.afterMinutes, lesson.parameters, 'min').cmp(0) !== 0)
     throw new Unproved(tr('Для этого вопроса автоматический разбор повторяющегося маршрута пока не предусмотрен.',
       'There is no automatic solution for this question on a repeating route yet.'))
-  const unit = unitName(scene.unit)
-  const period = minutesPerPeriod(scene.period), returnTime = m.cycleTime.sub(m.forwardTime)
   const backRate = resolveQuantity(m.actor.stages[1].rate,lesson.parameters,sceneUnits(scene).rate).abs()
-  const timeUnit = unitName(scene.period === 'hour' ? 'h' : 'min')
   const steps: Step[] = [{title:tr('Один полный цикл', 'One complete cycle'),
     body:question.answerQuantity === 'cycle'
       ? tr('В полном цикле участник проходит {{0}} {{3}} вперёд и {{1}} {{3}} назад. За полный цикл он продвигается на {{0}} − {{1}} = {{2}} {{3}}.',
@@ -45,7 +61,8 @@ export function solveRepeatRoute(lesson: Lesson): Solution {
         format(m.advance),format(m.retreat),format(m.gain),unit)
       : tr('Вперёд участник движется {{0}} {{1}} и проходит {{2}} × {{0}} = {{3}} {{4}}. Назад за {{5}} {{1}} он проходит {{6}} × {{5}} = {{7}} {{4}}. Смещение за полный цикл равно {{3}} − {{7}} = {{8}} {{4}}.',
       'The forward leg lasts {{0}} {{1}} and covers {{2}} × {{0}} = {{3}} {{4}}. The return leg lasts {{5}} {{1}} and covers {{6}} × {{5}} = {{7}} {{4}}. The net movement per complete cycle is {{3}} − {{7}} = {{8}} {{4}}.',
-      format(m.forwardTime.div(period)),timeUnit,format(m.forwardRate),format(m.advance),unit,format(returnTime.div(period)),format(backRate),format(m.retreat),format(m.gain))}]
+      format(m.forwardTime.div(period)),timeUnit,format(m.forwardRate),format(m.advance),unit,format(returnTime.div(period)),format(backRate),format(m.retreat),format(m.gain)),
+    model:cycleModel}]
   const firstPeak = m.initial.add(m.advance)
   if (m.finish === undefined || !m.completed || !m.remaining || !m.lastStart) {
     steps.push({title:tr('Проверяем ближайшую точку к цели', 'Find the closest point to the target'), body:tr('В первом цикле наибольшая координата равна {{0}} {{1}}, а метка находится на {{2}} {{1}}. При неположительном смещении за цикл следующие максимумы не выше первого.',
@@ -59,8 +76,8 @@ export function solveRepeatRoute(lesson: Lesson): Solution {
     body:m.completed.cmp(0) === 0 ? tr('Уже на первом ходе участник может достичь координаты {{0}} {{1}}. Отметка лежит на этом участке.',
       'The first advance can reach {{0}} {{1}}. The landmark lies on this leg.',
       format(firstPeak), unit)
-      : m.completed.cmp(5) <= 0 ? tr('В первом цикле ход вперёд заканчивается на отметке {{0}} {{1}}. Каждый следующий ход может довести на {{2}} {{1}} дальше. Дальние отметки по порядку: {{3}} {{1}}. Цель {{4}} {{1}} попадает на последний из этих ходов.',
-        'The first advance ends at {{0}} {{1}}. Each later advance can reach {{2}} {{1}} farther. The successive farthest positions would be {{3}} {{1}}. The {{4}} {{1}} target is first reached on the last of these advances.',
+      : m.completed.cmp(5) <= 0 ? tr('Первый ход вперёд заканчивается на отметке {{0}} {{1}}. Каждый следующий ход может довести на {{2}} {{1}} дальше. Без остановки у метки ходы заканчивались бы на отметках {{3}} {{1}}. Метку {{4}} {{1}} участник впервые достигает на последнем из этих ходов.',
+        'The first advance ends at {{0}} {{1}}. Each later advance can reach {{2}} {{1}} farther. Without stopping at the landmark, the advances would end at {{3}} {{1}}. The participant first reaches {{4}} {{1}} on the last of those advances.',
         format(firstPeak),unit,format(m.gain),Array.from({length:Number(m.completed.numerator)+1},(_,i)=>format(firstPeak.add(m.gain.mul(i)))).join(', '),format(m.target))
       : tr('В первый раз участник доходит до отметки {{0}} {{1}}. До цели не хватает {{2}} − {{0}} = {{3}} {{1}}. Каждый следующий ход вперёд позволяет продвинуться ещё на {{4}} {{1}}. Делим {{5}} = {{6}}. Чтобы пройти весь остаток, число дополнительных ходов вперёд должно быть целым и не меньше {{6}}. Получается {{7}}.',
         'The first advance reaches {{0}} {{1}}, which leaves {{2}} − {{0}} = {{3}} {{1}} to the target. Each later advance can reach {{4}} {{1}} farther. Divide {{5}} = {{6}}. The number of additional advances must be a whole number at least {{6}}. This gives {{7}}.',

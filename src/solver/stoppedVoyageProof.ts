@@ -1,4 +1,3 @@
-import { actorProseName } from '../content/actorProseName'
 import { minutesPerPeriod, riverCurrent, type Scalar } from '../domain/model'
 import { q } from '../domain/rational'
 import { displayUnit, sceneUnits } from '../domain/units'
@@ -7,6 +6,8 @@ import { eventEquation } from './eventEquations'
 import { format, reader, unitName, type Problem, type Solution, type Step } from './facts'
 import { divisionText, expressionText } from './notation'
 import { polynomialRoots } from './polynomial'
+import { riverLegLabel, riverModel } from './riverModel'
+import { modelTable } from './modelTable'
 
 /** Explain one observed round trip with a stop after its ordinary proof has
  * verified the root and the three scene events of the voyage. */
@@ -74,24 +75,40 @@ export function stoppedVoyageProof(problem: Problem, result: Extract<Solution, {
   const timeSource = problem.parameters.find(p => p.id === timeId)
   const shownPeriod = timeSource && displayUnit(timeSource.unit,'en') === 'h' ? 60 : 1
   const clockUnit = unitName(shownPeriod === 60 ? 'h' : 'min')
-  const timeUnit = unitName(period === 60 ? 'h' : 'min')
+  const durationUnit = period === 60 ? 'h' : 'min'
+  const timeUnit = unitName(durationUnit)
   const clock = (value: typeof departed) => format(value.div(shownPeriod))
-  const rateUnit = unitName(units.rate), distanceUnit = unitName(units.quantity)
+  const rateUnit = unitName(units.rate)
   const show = (scalar: Scalar) => expressionText(scalar, problem, unknown.id)
-  const [towards, back] = equation.towardMark.map(show)
-  const downstreamRate = withCurrent ? towards : back, upstreamRate = withCurrent ? back : towards
+  const [towards, back] = equation.towardMark
+  const row = (downstream: boolean, rate: Scalar) => ({
+    label:riverLegLabel(downstream),
+    values:[show(rate),format(distance),show({op:'div',left:distance.toString(),right:rate})],
+  })
   const symbol = roots.symbol
-  const combinedNumerator = format(distance.mul(speed).mul(2))
+  const numerator = distance.mul(speed).mul(2)
+  const combinedNumerator = format(numerator)
   const combinedTime = (combinedNumerator.includes('/') ? '(' + combinedNumerator + ')' : combinedNumerator) +
     '/(' + format(speed.mul(speed)) + ' − ' + symbol + '²)'
-  const square = findsCurrent && roots.square ? tr('\nС общим знаменателем получаем {{0}} = {{1}}. Отсюда {{2}}² = {{3}}.',
-    '\nWith a common denominator, {{0}} = {{1}}. This gives {{2}}² = {{3}}.',
-    combinedTime,show(equation.right),symbol,format(roots.square)) : ''
+  const square = findsCurrent && roots.square ? tr(
+    '\nС общим знаменателем получаем {{0}} = {{1}}. Умножаем обе части на знаменатель и делим на {{1}}. Получаем {{2}} − {{3}}² = {{4}}, откуда {{3}}² = {{5}}.',
+    '\nWith a common denominator we get {{0}} = {{1}}. Multiply both sides by the denominator and divide by {{1}} to get {{2}} − {{3}}² = {{4}}, so {{3}}² = {{5}}.',
+    combinedTime,show(equation.right),format(speed.mul(speed)),symbol,format(numerator.div(moving.div(period))),format(roots.square)) : ''
   const range = findsSpeed ? symbol + ' > ' + format(current) : '0 ≤ ' + symbol + ' < ' + format(speed)
   const solutions = roots.roots.map(root => format(root).replace(/^-/, '−')).join(tr(' и ', ' and '))
   const conversion = period === shownPeriod ? '' : tr(', или {{0}} {{1}}', ', or {{0}} {{1}}', format(moving.div(period)),timeUnit)
   const established = result.steps.find(step => step.established?.parameterId === unknown.id)?.established
-  const downstreamName = tr('по течению','downstream'), upstreamName = tr('против течения','upstream')
+  const sailingTime = (rate: typeof speed, minutes: typeof departed) =>
+    divisionText(distance,rate) + ' = ' + format(minutes.div(period)) + ' ' + timeUnit +
+    (shownPeriod === period ? '' : ' = ' + clock(minutes) + ' ' + clockUnit)
+  const check = modelTable(tr('Длительности после подстановки','Durations after substitution'), [tr('Время этапа','Time for the leg')], [
+    {label:tr('Путь туда','Outward leg'),values:[sailingTime(going,outwardMinutes)],moment:dockMoment},
+    {label:tr('Стоянка','Stop'),values:[clock(stopped) + ' ' + clockUnit],moment:restartMoment},
+    {label:tr('Обратный путь','Return leg'),values:[sailingTime(returning,inwardMinutes)],moment:arrivalMoment},
+  ],tr('Этап рейса','Leg of the voyage'))
+  const totalCheck = tr('С учётом стоянки весь рейс занимает {{0}} + {{1}} + {{2}} = {{3}} {{4}}, как в условии.',
+    'Including the stop, the whole voyage takes {{0}} + {{1}} + {{2}} = {{3}} {{4}}, as stated.',
+    clock(outwardMinutes),clock(stopped),clock(inwardMinutes),clock(total),clockUnit)
   const steps: Step[] = [
     {title:tr('Отделяем стоянку от времени движения','Separate the stop from the time under way'), methodKey:'stopped-voyage:time-under-way',
       body:tr('Весь рейс занял {{0}} {{3}}. Вычитаем {{1}} {{3}} стоянки. На движение ушло {{0}} − {{1}} = {{2}} {{3}}{{4}}.',
@@ -100,10 +117,15 @@ export function stoppedVoyageProof(problem: Problem, result: Extract<Solution, {
     {title:tr('Складываем время двух участков','Add the travel times for the two legs'), methodKey:'stopped-voyage:equation',
       body:(findsSpeed ? tr('Пусть {{0}} — собственная скорость судна в {{1}}. ', 'Let {{0}} be the vessel’s still-water speed in {{1}}. ',symbol,rateUnit)
         : tr('Пусть {{0}} — скорость течения в {{1}}. ', 'Let {{0}} be the current speed in {{1}}. ',symbol,rateUnit)) +
-        tr('По течению прибавляем скорость воды, против течения вычитаем. Относительно берега получаем {{0}} и {{1}} {{4}}. Делим {{2}} {{3}} на каждую скорость и складываем времена.',
-          'Add the current speed downstream and subtract it upstream. The shore speeds are {{0}} and {{1}} {{4}}. Divide {{2}} {{3}} by each speed and add the times.',
-          downstreamRate,upstreamRate,format(distance),distanceUnit,rateUnit) +
-        '\n' + show(equation.left) + ' = ' + show(equation.right) + '.' + square},
+        tr('По течению прибавляем скорость воды, против течения вычитаем. Длительность перехода находим делением пути на скорость относительно берега.',
+          'Add the current speed downstream and subtract it upstream. Find each moving leg’s duration by dividing distance by shore speed.'),
+      model:riverModel(units.rate,units.quantity,durationUnit,[
+        row(withCurrent,towards),
+        {label:tr('Стоянка','Stop'),values:['0','0',format(stopped.div(period))]},
+        row(!withCurrent,back),
+      ],tr('Сумма длительностей переходов равна времени движения.',
+        'The durations of the two moving legs add up to the total time under way.') +
+        '\n' + show(equation.left) + ' = ' + show(equation.right) + '.' + square)},
     {title:tr('Выбираем допустимую скорость','Choose the feasible speed'), methodKey:'stopped-voyage:feasible-root:' + (findsSpeed ? 'speed' : 'current'),
       ...(established && {established}),
       body:(findsSpeed ? tr('Судно может идти против течения, если его собственная скорость больше скорости течения. Поэтому {{0}}. ',
@@ -113,22 +135,12 @@ export function stoppedVoyageProof(problem: Problem, result: Extract<Solution, {
         (roots.roots.length === 1 ? tr('Этому условию подходит корень {{0}} {{1}}.', 'The root {{0}} {{1}} satisfies this condition.',format(admissible[0]),rateUnit)
           : tr('Из корней {{0}} этому условию подходит только {{1}} {{2}}.',
             'Of the roots {{0}}, only {{1}} {{2}} satisfies this condition.',solutions,format(admissible[0]),rateUnit))},
-    {title:tr('Прибытие к отметке «{{0}}»','Arrival at {{0}}',stopMark.label), methodKey:'stopped-voyage:stop-arrival', moment:dockMoment,
-      body:tr('{{0}} идёт {{1}} со скоростью {{2}} {{3}}. На первый участок уходит {{4}} = {{5}} {{6}}.',
-        '{{0}} travels {{1}} at {{2}} {{3}}. The first leg takes {{4}} = {{5}} {{6}}.',
-        actorProseName(vessel,'start'),withCurrent ? downstreamName : upstreamName,format(going),rateUnit,
-        divisionText(distance,going),format(outwardMinutes.div(period)),timeUnit)},
-    {title:tr('Конец стоянки','End of the stop'), methodKey:'stopped-voyage:stop-end', moment:restartMoment,
-      body:tr('Прибавляем {{0}} {{3}} стоянки. От отправления до начала обратного пути проходит {{1}} + {{0}} = {{2}} {{3}}.',
-        'Add the {{0}} {{3}} stop. From the first departure to the start of the return leg, {{1}} + {{0}} = {{2}} {{3}} elapse.',
-        clock(stopped),clock(outwardMinutes),clock(outwardMinutes.add(stopped)),clockUnit)},
-    {title:tr('Сверяем время возвращения','Check the total time at the return'), methodKey:'stopped-voyage:check-total', moment:arrivalMoment,
-      body:tr('На обратный путь при скорости {{0}} {{1}} уходит {{2}} = {{3}} {{4}}. С учётом стоянки весь рейс занимает {{5}} + {{6}} + {{7}} = {{8}} {{9}}, как в условии.',
-        'The return leg at {{0}} {{1}} takes {{2}} = {{3}} {{4}}. Including the stop, the whole trip takes {{5}} + {{6}} + {{7}} = {{8}} {{9}}, as stated.',
-        format(returning),rateUnit,divisionText(distance,returning),format(inwardMinutes.div(period)),timeUnit,
-        clock(outwardMinutes),clock(stopped),clock(inwardMinutes),clock(total),clockUnit)},
+    {title:tr('Проверяем длительность рейса','Check the duration of the voyage'),methodKey:'stopped-voyage:check-total',
+      body:tr('С найденным значением скорость относительно берега составляет {{0}} {{2}} на пути туда и {{1}} {{2}} на обратном пути.',
+        'With the value we found, the shore speeds are {{0}} {{2}} on the outward trip and {{1}} {{2}} on the return.',format(going),format(returning),rateUnit),
+      model:check && {...check,followup:totalCheck,timelineCues:true}},
   ]
-  const equationSteps: Step[] = [{title:tr('Находим корни','Find the roots'),
+  const equationSteps: Step[] | undefined = square ? undefined : [{title:tr('Находим корни','Find the roots'),
     body:tr('Умножаем обе части на общий знаменатель. ', 'Multiply both sides by the common denominator. ') + (roots.clearing ?? '') + roots.explanation}]
   return {steps,equationSteps}
 }

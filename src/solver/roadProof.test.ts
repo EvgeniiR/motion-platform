@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
 import { setAppLocale } from '../i18n/locale'
+import { proofMoments } from './evidence'
 import { project } from './facts'
 import { premises } from './intervals'
 import { solve } from './solve'
@@ -27,13 +28,31 @@ describe('road proofs from the disclosed journey',() => {
 
   it('uses the requested speed and the stated lower bound even when the auxiliary parameters are renamed',() => {
     const lesson = copy('fipi-mr2026-profile-10.2')
+    const sum = lesson.relations!.find(eq => eq.unit === 'h/km')!.right
+    if (typeof sum !== 'object' || !('op' in sum) || sum.op !== 'add') throw new Error('Expected the sum of the two driving durations')
+    const firstLeg = sum.left
+    sum.left = sum.right
+    sum.right = firstLeg
     for (const eq of lesson.relations!.reverse()) [eq.left,eq.right] = [eq.right,eq.left]
     lesson.parameters.find(p => p.id === 'excess')!.label = 'Другая подпись'
     const solution = solve(lesson)
     expect(solution.answerKey).toBe('63')
     expect(solution.steps.map(s => s.body).join(' ')).toContain('x > 30 км/ч')
+    const model = solution.steps[0].model
+    expect(model?.rows.map(row => row.label)).toEqual(['Авто 1','Авто 2 (1)','Авто 2 (2)'])
+    expect(model?.rows.map(row => row.values)).toEqual([
+      ['x','S','S / x'],
+      ['x − 7','0,5S','0,5S / (x − 7)'],
+      ['72','0,5S','0,5S / 72'],
+    ])
+    expect(model?.followup).toContain('S / x = 0,5S / (x − 7) + 0,5S / 72')
     expect(solution.steps.at(-1)?.body).toContain('16 км/ч меньше 30 км/ч')
+    expect(solution.steps[1].body).toContain('144·(x − 7) = x·(x − 7) + 72·x')
+    expect(solution.steps[1].body).toContain('Вычитаем левую часть из правой, раскрываем скобки и приводим подобные слагаемые. Получаем x² − 79x + 1008 = 0.')
     expect(solution.steps[1].body).toContain('(x − 63)(x − 16) = 0')
+    lesson.scene.actors.find(actor => actor.id === 'first')!.name = 'Белая машина'
+    lesson.scene.actors.find(actor => actor.id === 'second')!.name = 'Красная машина'
+    expect(solve(lesson).steps[0].model?.rows.map(row => row.label)).toEqual(['Белая машина','Красная машина (1)','Красная машина (2)'])
     lesson.parameters.find(p => p.id === 'lower')!.value = '15'
     expect(solve(lesson).status).toBe('underdetermined')
     expect(solution.steps.at(-1)?.established).toEqual({parameterId:'firstSpeed',value:'63'})
@@ -44,13 +63,28 @@ describe('road proofs from the disclosed journey',() => {
     const solved = solve(lesson)
     expect(solved.answerKey).toBe('66')
     expect(solved.steps.map(s => s.body).join(' ')).toContain('x² = (110 − x)(33 + x)')
+    expect(solved.steps[2].body).toContain('2x² − 77x − 3630 = 0')
+    expect(solved.steps[3].body).toContain('Курьер')
+    expect(solved.steps[3].body).toContain('Фургон')
     expect(solved.steps.flatMap(s => s.moment?.minutes ?? [])).toEqual(['90','150'])
     lesson.eventFacts = []
     expect(solve(lesson).steps.map(s => s.body).join(' ')).not.toContain('x² = (110 − x)(33 + x)')
     const riders = solve(copy('practice-encounter-three-riders'))
     expect(riders.answerKey).toBe('20')
+    expect(riders.steps[1].body).toContain('Второй велосипедист, затем Первый велосипедист. Между ними 70 мин (7/6 ч).')
     expect(riders.steps[1].body).toContain('12/(x − 12) − 4/(x − 8) = 7/6')
     expect(riders.steps[2].body).toContain('x > 12')
+  })
+
+  it('works the meeting after a stop in one phase table and keeps the four replay points', () => {
+    const result = solve(copy('road-meeting-stop'))
+    expect(result.answerKey).toBe('30')
+    expect(result.steps).toHaveLength(1)
+    expect(result.steps[0].model?.rows.map(row => row.values[2])).toEqual([
+      '10 − 12 × 1/6 = 8', '8 − 30 × 1/6 = 3', '0',
+    ])
+    expect(result.steps[0].model?.followup).toContain('20 + 10 = 30 мин')
+    expect(proofMoments(result).map(moment => moment.minutes)).toEqual(['0','10','20','30'])
   })
 
   it('shows the planned travel time and the available moving time after an edited delay',() => {
@@ -61,6 +95,10 @@ describe('road proofs from the disclosed journey',() => {
       const solution = solve(lesson)
       expect(solution.answerKey).toBe('54')
       expect(solution.steps[1].body).toContain('20 min = 1/3 h')
+      expect(solution.steps[1].model?.rows.map(row => row.values)).toEqual([
+        ['36','36','36 / 36 = 1'],
+        ['?','36','1 − 1/3 = 2/3'],
+      ])
       expect(solution.steps[2].body).toContain('36 ÷ (2/3) = 54 km/h')
     } finally { setAppLocale('ru') }
   })
@@ -83,7 +121,7 @@ describe('road proofs from the disclosed journey',() => {
     const passes = solve(checkpoint)
     expect(passes.answerKey).toBe('51')
     expect(passes.steps[1].body).toContain('6000 − 4000 = 2000 м')
-    expect(passes.steps.at(-1)?.body).toContain('43 + 8 = 51 мин')
+    expect(passes.steps.at(-1)?.model?.followup).toContain('43 + 8 = 51 мин')
     const graph = copy('road-graph-cyclist')
     if (graph.question.kind !== 'graphSpeed') throw new Error('Expected graph speed')
     graph.question.stageId = 'back'

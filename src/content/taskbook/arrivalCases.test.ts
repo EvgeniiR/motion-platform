@@ -47,7 +47,68 @@ describe('arrival and journey comparisons', () => {
     const solution = solve(varied)
     expect(solution.answer).toBe('25 км/ч')
     expect(solution.steps.map(s=>s.body).join(' ')).toContain('> 5')
+    expect(solution.steps.find(step => step.model)?.model).toMatchObject({
+      rows:[
+        {label:'Первый теплоход',values:['x − 5','100','100/(x − 5)']},
+        {label:'Второй теплоход',values:['x','100','100/x']},
+      ],
+      followup:expect.stringContaining('100/(x − 5) = 1 + 100/x'),
+    })
     expect(compileScene(varied).stateAt('61').actors.map(a=>a.rate.toString())).toEqual(['20','25'])
+  })
+
+  it.each([
+    ['river-first','240','72 ÷ 18 = 4 ч','72 ÷ 24 = 3 ч','1 + 3 = 4 ч'],
+    ['river-second','300','100 ÷ 20 = 5 ч','100 ÷ 25 = 4 ч','1 + 4 = 5 ч'],
+  ])('checks both travel times at a single common arrival in %s', (slug, minutes, first, second, arrival) => {
+    const proof = solve(item(slug).build())
+    const checks = proof.steps.filter(step => step.moment?.minutes === minutes)
+    expect(checks).toHaveLength(1)
+    expect(checks[0]).toMatchObject({moment:{minutes,markId:'port',caption:'Оба судна у отметки «Маяк»'}})
+    expect(checks[0].body).toContain('Первый теплоход проходит маршрут за '+first)
+    expect(checks[0].body).toContain('Второй теплоход проходит маршрут за '+second)
+    expect(checks[0].body).toContain(arrival)
+  })
+
+  it('clears both denominators and selects the physical root before checking simultaneous arrival', () => {
+    const lesson = item('river-first').build()
+    const proof = solve(lesson)
+    expect(proof.steps).toHaveLength(3)
+    expect(proof.steps[0].body).toContain('В скоростях из таблицы течение уже учтено')
+    expect(proof.steps[1].body).toMatch(/x > 0.*x·\(x \+ 6\).*72·\(x \+ 6\) = x·\(x \+ 6\) \+ 72·x.*x² \+ 6x − 432 = 0.*только 18/su)
+    const variant = varyLesson(lesson,{'parameter:distance':'120'})
+    expect(solve(variant).steps[1].body).toMatch(/120·\(x \+ 6\) = x·\(x \+ 6\) \+ 120·x.*только 24/su)
+  })
+
+  it('checks the difference in lake journey times using both exact durations', () => {
+    const proof = solve(item('lake-service').build())
+    expect(proof.steps).toHaveLength(3)
+    expect(proof.steps[1].body).toMatch(/x > 0.*21 и −28.*только 21/su)
+    const check = proof.steps.find(step => step.moment?.minutes === '240')
+    expect(check?.body).toContain('84 ÷ 28 = 3 ч')
+    expect(check?.body).toContain('84 ÷ 21 = 4 ч')
+    expect(check?.body).toContain('4 − 3 = 1 ч')
+  })
+
+  it('compares the full outward leg to the return and stop when the route and observed durations match', () => {
+    const lesson = item('barge-return').build()
+    const solution = solve(lesson)
+    expect(solution.steps.find(step => step.model)?.model).toMatchObject({
+      rows:[
+        {label:'Путь туда',values:['x','54','54/x']},
+        {label:'Движение на обратном пути',values:['x + 9','54','54/(x + 9)']},
+        {values:['0','0','1']},
+      ],
+      followup:expect.stringContaining('54/x = 54/(x + 9) + 1'),
+    })
+    expect(solution.steps.find(step=>step.moment?.minutes==='360')?.body).toContain('54 ÷ 27 + 1 = 3 ч')
+
+    const measurement = lesson.eventFacts![0]
+    if (measurement.kind !== 'elapsed') throw new Error('Expected a measured duration')
+    measurement.minutes = '180'
+    const measuredReturn = solve(lesson)
+    expect(measuredReturn.answerKey).toBe(solution.answerKey)
+    expect(measuredReturn.steps.find(step => step.model)?.model?.rows.some(row => row.label === 'Путь туда')).toBe(false)
   })
 
   it('uses absolute minutes for the stop and retains the signed second approach on the road', () => {

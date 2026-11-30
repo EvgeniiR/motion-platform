@@ -47,14 +47,20 @@ describe('editable work relations', () => {
     expect(solve(lesson).status).toBe('inconsistent')
   })
   it('uses the workshop arithmetic only for the corresponding schedules and equations', () => {
-    const examples = [[equal,'Как делится общая выработка'],[volume,'Время печати одного листа'],
-      [team,'Опережение второй бригады'],[swap,'Сравним время двух этапов']] as const
-    for (const [source,title] of examples) {
+    const examples = [
+      [equal,'Как делится общая выработка',[['2','3'],['3','2']]],
+      [volume,'Время печати одного листа',[['12','60 ÷ 12 = 5'],['15','60 ÷ 15 = 4']]],
+      [team,'Опережение второй бригады',[['8','14'],['8 + 5 = 13','14 − 5 = 9']]],
+      [swap,'Сравним время двух этапов',[['2','2','2 × 2 = 4'],['1','1','1']]],
+    ] as const
+    for (const [source,title,rows] of examples) {
       const lesson = source.build()
       lesson.id = 'teachers-copy'
       lesson.scene.actors.reverse()
       for (const p of lesson.parameters.filter(p => !p.given)) p.value = '111'
-      expect(solve(lesson).steps[0].title).toBe(title)
+      const result = solve(lesson)
+      expect(result.steps[0].title).toBe(title)
+      expect(result.steps.find(step => step.model)?.model?.rows.map(row => row.values)).toEqual(rows)
       lesson.scene.actors[0].stages[0].start = {kind:'time',minutes:'1'}
       expect(solve(lesson).steps[0].title).not.toBe(title)
     }

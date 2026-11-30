@@ -5,6 +5,7 @@ import { minutesPerPeriod, type Actor, type GraphSegment, type Question, type St
 import { q, type Rational } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
 import { Contradiction, format, reader, type Problem, type Solution, type Step, unitName, Unproved } from './facts'
+import { modelTable, type ModelTable } from './modelTable'
 
 type SolvedSolution = Extract<Solution, {status:'solved'}>
 
@@ -103,6 +104,7 @@ export function localGraphAnswer(problem: Problem): SolvedSolution | undefined {
   let now = q(0)
   let path = q(0)
   const terms: string[] = []
+  const modelRows: ModelTable['rows'] = []
   for (const stage of actor.stages) {
     if (!isGraphStage(stage) || stage.graph.quantity !== 'position' || now.cmp(stage.start.minutes) !== 0) return
     const {from,to,endMinutes} = stage.graph
@@ -110,14 +112,22 @@ export function localGraphAnswer(problem: Problem): SolvedSolution | undefined {
     const through = time.cmp(end) < 0 ? time : end
     const fraction = through.sub(now).div(end.sub(now))
     const delta = q(to).sub(from)
-    path = path.add(delta.abs().mul(fraction))
-    terms.push('|' + format(q(to)) + ' − (' + format(q(from)) + ')|' + (fraction.cmp(1) === 0 ? '' : ' × ' + format(fraction)))
+    const distance = delta.abs().mul(fraction)
+    path = path.add(distance)
+    const term = '|' + format(q(to)) + ' − (' + format(q(from)) + ')|' + (fraction.cmp(1) === 0 ? '' : ' × ' + format(fraction))
+    terms.push(term)
+    modelRows.push({label:format(now) + '–' + format(through),
+      values:[format(delta.mul(fraction)).replace(/^-/, '−'), term + ' = ' + format(distance)]})
     if (through.cmp(time) === 0) {
       const answer = format(path) + ' ' + unit
       const partial = fraction.cmp(1) === 0 ? '' : tr(' На последнем участке прошло {{0}} из {{1}} мин, поэтому берём {{2}} его длины.',
         ' On the last segment, {{0}} of {{1}} min have elapsed, so include {{2}} of its length.',
         format(through.sub(now)), format(end.sub(now)), format(fraction))
-      return {status:'solved', answerKey:path.toString(), answer, moment, steps:[{title:tr('Складываем путь по участкам', 'Add the distances on the segments'), moment,
+      const model = modelTable(tr('Из координат в пройденный путь', 'From coordinates to distance travelled'), [
+        tr('Изменение координаты, {{0}}', 'Change in position, {{0}}', unit),
+        tr('Путь, {{0}}', 'Distance, {{0}}', unit),
+      ], modelRows, tr('Отрезок времени, мин', 'Time interval, min'))
+      return {status:'solved', answerKey:path.toString(), answer, moment, steps:[{title:tr('Складываем путь по участкам', 'Add the distances on the segments'), moment, model,
         body:tr('На каждом отрезке берём модуль изменения координаты.{{0}} S = {{1}} = {{2}}.',
           'On each segment, take the absolute value of the change in position.{{0}} S = {{1}} = {{2}}.',
           partial, terms.join(' + '), answer)}]}

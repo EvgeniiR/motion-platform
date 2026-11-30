@@ -36,6 +36,13 @@ describe('measured and joint pump experiments', () => {
 
   it('measures each independent vessel on its own clock and stops its inlet at capacity', () => {
     const lesson = flowCases.find(x => x.id.endsWith('greenhouse-lines'))!.build()
+    const solved = solve(lesson)
+    const model = solved.steps.find(step => step.model)?.model
+    expect(model?.rows.map(row => row.values)).toEqual([['x','180/x','180'],['x + 3','120/(x + 3)','120']])
+    expect(model?.followup).toContain('180/x − 120/(x + 3) = 7')
+    const roots = solved.steps.find(step => step.title === 'Находим возможные корни')?.body
+    expect(roots).toContain('x > 0')
+    expect(roots).not.toContain('≠ 0')
     const simulation = compileScene(lesson)
     const firstFull = simulation.stateAt(8)
     expect(firstFull.stock).toBeUndefined()

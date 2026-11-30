@@ -20,8 +20,9 @@ givens. In **График** or **Таблица**, choose **Задать лом�
 exact vertices. The condition includes its graph, and the class can find a speed from its slope.
 
 Open **Разобрать задачу** to read the numbered solution and answer. A timed step can take the scene
-to its exact moment. Where supported, choose **По схеме** to read a route diagram, or use the table
-or graph. Use **Вид**
+to its exact moment. A step can organize the givens and derived values in a table and show how they
+enter a calculation. Where supported, choose **По схеме** to read a route diagram, **По моментам**
+to see the readings at key times, or **График** to follow a graphical argument. Use **Вид**
 to choose a theme, reading size and interface language for the current device. In English, this
 control is **View**. A lesson link can also request a language with `?lang=en` or `?lang=ru`.
 In the notebook, use **Показать классу** to present your own solution all at once or

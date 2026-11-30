@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { catalog } from '../content/catalog'
 import { withAppLocale } from '../i18n/locale'
 import { displayLesson, withCanonicalCatalogWording } from '../content/builtinLocale'
+import { proofMoments } from './evidence'
 import { solve } from './solve'
 
 const source = (id:string) => structuredClone(catalog.find(lesson => lesson.id===id)!)
@@ -42,10 +43,13 @@ describe('school derivations for water motion', () => {
 
   it('distinguishes returning-leg time from the scene clock at the finish', () => {
     const result = solve(source('ege-river-leg-times-02'))
-    expect(result.steps[1]).toMatchObject({
-      body:expect.stringContaining('72 + 120 = 192 мин'),
-      moment:{minutes:'192'},
-    })
+    expect(result.steps[0].model?.rows).toMatchObject([
+      {label:'По течению',values:['18 ÷ 1,2 = 15','18','72 мин = 1,2 ч'],moment:{minutes:'72'}},
+      {label:'Против течения',values:['18 ÷ 2 = 9','18','120 мин = 2 ч'],moment:{minutes:'192'}},
+    ])
+    expect(result.steps).toHaveLength(2)
+    expect(result.steps[1].body).toContain('(15 + 9) ÷ 2 = 12 км/ч')
+    expect(proofMoments(result).map(moment => moment.minutes)).toEqual(['72','192'])
   })
 
   it('subtracts travel times in comparable units and clears fractional quadratic coefficients', () => {
@@ -55,7 +59,13 @@ describe('school derivations for water motion', () => {
     const result = solve(lesson)
     expect(result).toMatchObject({answerKey:'3', steps:[
       {body:expect.stringContaining('меньшей скоростью займёт больше времени')},
-      {body:expect.stringMatching(/180 мин = 3 ч.+\n56\/\(11 − c\) − 56\/\(11 \+ c\) = 3/u)},
+      {body:expect.stringContaining('180 мин = 3 ч'),model:{
+        rows:[
+          {label:'Против течения',values:['11 − c','56','56/(11 − c)']},
+          {label:'По течению',values:['11 + c','56','56/(11 + c)']},
+        ],
+        followup:expect.stringContaining('56/(11 − c) − 56/(11 + c) = 3'),
+      }},
       {body:expect.stringMatching(/0 ≤ c < 11.*\(c − 3\)\(3c \+ 121\) = 0.*3 и −121\/3/su)},
       {body:expect.stringContaining('7 − 4 = 3 ч'),moment:{minutes:'420',markId:'upstream'}},
     ], equationSteps:[{body:expect.stringMatching(/3c² \+ 112c − 363 = 0.*\)\/6/u)}]})
@@ -82,8 +92,11 @@ describe('school derivations for water motion', () => {
     const result = solve(lesson)
     expect(result).toMatchObject({answerKey:'10', steps:[
       {body:expect.stringMatching(/Маяк.*11 ÷ 2 = 5,5 ч.*Стриж.*5,5 − 0,5 = 5 ч/u)},
-      {body:expect.stringContaining('24/(v + 2) + 24/(v − 2) = 5')},
-      {body:expect.stringMatching(/v > 2.*10 и −0,4/u)},
+      {model:{rows:[
+        {label:'По течению',values:['v + 2','24','24/(v + 2)']},
+        {label:'Против течения',values:['v − 2','24','24/(v − 2)']},
+      ],followup:expect.stringContaining('24/(v + 2) + 24/(v − 2) = 5')}},
+      {body:expect.stringMatching(/v > 2.*5v² − 48v − 20 = 0.*\(v − 10\).*\(5v \+ 2\).*10 и −0,4/su)},
       {moment:{minutes:'150',markId:'downstream'}},
       {body:expect.stringContaining('2 × 5,5 = 11 км'),moment:{minutes:'330',markId:'upstream'}},
     ], equationSteps:[{body:expect.stringContaining('5v² − 48v − 20 = 0')}]})
@@ -121,12 +134,19 @@ describe('school derivations for water motion', () => {
     const result = solve(lesson)
     expect(result).toMatchObject({answerKey:'13', steps:[
       {body:expect.stringContaining('317,5 − 25 = 292,5 мин, или 4,875 ч')},
-      {body:expect.stringContaining('30/(v + 3) + 30/(v − 3) = 4,875')},
+      {model:{rows:[
+        {label:'По течению',values:['v + 3','30','30/(v + 3)']},
+        {label:'Стоянка',values:['0','0','5/12']},
+        {label:'Против течения',values:['v − 3','30','30/(v − 3)']},
+      ],followup:expect.stringContaining('30/(v + 3) + 30/(v − 3) = 4,875')}},
       {body:expect.stringMatching(/v > 3.*13 и −9\/13/u)},
-      {body:expect.stringContaining('Волна'),moment:{minutes:'315/2',markId:'downstream'}},
-      {body:expect.stringContaining('112,5 + 25 = 137,5 мин'),moment:{minutes:'365/2'}},
-      {body:expect.stringContaining('112,5 + 25 + 180 = 317,5 мин'),moment:{minutes:'725/2',markId:'upstream'}},
+      {model:{rowHeading:'Этап рейса',followup:expect.stringContaining('112,5 + 25 + 180 = 317,5 мин'),rows:[
+        {label:'Путь туда',values:['30 ÷ 16 = 1,875 ч = 112,5 мин'],moment:{minutes:'315/2',markId:'downstream'}},
+        {label:'Стоянка',values:['25 мин'],moment:{minutes:'365/2'}},
+        {label:'Обратный путь',values:['30 ÷ 10 = 3 ч = 180 мин'],moment:{minutes:'725/2',markId:'upstream'}},
+      ]}},
     ], equationSteps:[{body:expect.stringContaining('Дискриминант')}]})
+    expect(proofMoments(result).map(moment=>moment.minutes)).toEqual(['315/2','365/2','725/2'])
     expect(withAppLocale('en', () => solve(lesson).steps[0].body)).toContain('317.5 − 25 = 292.5 min, or 4.875 h')
   })
 
@@ -155,9 +175,26 @@ it('derives the length of an untimed stop from the scheduled departure and check
   const statedStop = source('river-pier-return')
   expect(proof(statedStop)).toContain('60 + 15 = 75 мин')
   const roundTrip = source('fipi-mr2026-profile-10.6')
-  expect(proof(roundTrip)).toContain('18 + 3 + 26 = 47 ч')
+  const roundTripProof = solve(roundTrip)
+  expect(roundTripProof.steps.at(-1)?.model?.followup).toContain('18 + 3 + 26 = 47 ч')
+  expect(roundTripProof.equationSteps).toBeUndefined()
   const drift = source('fipi-mr2026-profile-10.8')
   expect(proof(drift)).toContain('4 × 23 = 92 км')
+})
+
+it('includes a stop and only the requested part of a return in the travel table', () => {
+  const result = solve(source('lake-paddling-distance'))
+  expect(result.steps.find(step=>step.model)?.model?.rows.map(row=>row.values)).toEqual([
+    ['9','9','9 ÷ 9 = 1'],
+    ['0','0','0,25'],
+    ['12','12 × 1/3 = 4','1/3'],
+    ['—','13','19/12 ч = 95 мин'],
+  ])
+  const position = solve(source('lake-return-stop'))
+  const positionModel = position.steps.find(step => step.model)?.model
+  expect(positionModel?.rows.some(row => row.total)).toBe(false)
+  expect(positionModel?.rows.at(-1)?.values).toEqual(['18','18 × 0,25 = 4,5','0,25'])
+  expect(positionModel?.followup).toContain('8 − 4,5 = 3,5 км')
 })
 
 it('uses story names for drifting objects while retaining authored names and stored catalog labels', () => {

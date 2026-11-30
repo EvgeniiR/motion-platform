@@ -64,6 +64,8 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
     const actor = lesson.scene.actors.find(a => a.stages.some(s => s.id === targetId))!
     const end = actor.stages.findIndex(s => s.id === targetId)
     const at = simulation.observedFrames!.get(targetId)!
+    const waterCheck = waterEventCheck(lesson,fact,actor,proof,actual,at.time)
+    if (waterCheck?.moment) described.add(targetId)
     if (lesson.scene.environment === 'river') {
       const start = fact.kind === 'elapsed' ? Math.max(0, actor.stages.findIndex(s => s.id === fact.fromStageId)) : 0
       for (let i = start + 1; i <= end; i++) {
@@ -97,9 +99,8 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
         steps.push({title:moment.caption, body, moment})
       }
     }
-    const waterCheck = waterEventCheck(lesson,fact,actor,proof,actual,at.time)
     if (waterCheck) {
-      steps.push({...waterCheck,moment:cue(lesson,actor,actor.stages[end],at.time.toString())})
+      steps.push({...waterCheck,moment:waterCheck.moment ?? cue(lesson,actor,actor.stages[end],at.time.toString())})
       continue
     }
     let body: string

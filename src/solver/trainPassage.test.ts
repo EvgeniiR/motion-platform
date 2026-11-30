@@ -30,7 +30,7 @@ describe('complete passage of an extended train', () => {
     const solved = solve(lesson)
     expect(solved).toMatchObject({status:'solved',answer:'72 с (1,2 мин)', evidence:{
       kind:'trainPassage',unit:'м',direction:1,length:'180',entryName:'A',exitName:'B',entryLevel:'0',exitLevel:'540',
-      segments:[{minutes:'0',right:'0',perMinute:'600'}],entry:'0',exit:'6/5',elapsed:'6/5',rows:[
+      segments:[{minutes:'0',right:'0',perMinute:'600',speedReading:'36 км/ч = 10 м/с'}],entry:'0',exit:'6/5',elapsed:'6/5',rows:[
         {minutes:'0',values:['-180','0'],reason:'entry'}, {minutes:'6/5',values:['540','720'],reason:'exit'},
       ],
     }})
@@ -61,13 +61,15 @@ describe('complete passage of an extended train', () => {
     lesson.question = {kind:'trainPassage',actorId:'train',entryMarkId:'a',exitMarkId:'a'}
     const worked = solve(lesson)
     const steps = worked.steps.map(s => s.body)
-    expect(steps[0]).toContain('180 ÷ 400 = 0,45')
-    expect(steps[1]).toContain('400 × (3 ÷ 60) = 20 м')
-    expect(steps[2]).toContain('120 − 20 = 100 м')
-    expect(steps[2]).toContain('100 ÷ 200 = 0,5 мин')
+    expect(steps[0]).toContain('180 ÷ (20/3) = 27 с')
+    expect(steps[1]).toContain('30 − 27 = 3 с')
     expect(steps[2]).toContain('3 + 30 = 33 с')
+    expect(worked.steps[1].model?.rows).toMatchObject([
+      {values:['20/3','20/3 × 3 = 20','3'], moment:{minutes:'9/20'}},
+      {values:['10/3','120 − 20 = 100','100 ÷ (10/3) = 30'], moment:{minutes:'1/2'}},
+    ])
     lesson.scene.actors[0].stages[1].rate = '100'
-    expect(solve(lesson).steps.at(-1)?.body).toContain('100 ÷ 100 = 1 мин')
+    expect(solve(lesson).steps[1].model?.rows[1].values[2]).toBe('100 ÷ (5/3) = 60')
   })
   it('includes stops from first contact, interior reversals, and an exit exactly when the train turns', () => {
     const lesson = track('-10', [
@@ -76,10 +78,18 @@ describe('complete passage of an extended train', () => {
     ])
     lesson.scene.actors[0].length = '5'
     lesson.scene.landmarks[1].at = '20'
-    expect(solve(lesson)).toMatchObject({answer:'360 с (6 мин)',evidence:{entry:'1',exit:'7',rows:[
+    const solved = solve(lesson)
+    expect(solved).toMatchObject({answer:'360 с (6 мин)',evidence:{entry:'1',exit:'7',rows:[
       {minutes:'1',values:['-5','0']},{minutes:'3',values:['-5','0']},{minutes:'5',values:['15','20']},
       {minutes:'6',values:['10','15']},{minutes:'7',values:['20','25']},
     ]}})
+    expect(solved.steps[2].model?.rows).toMatchObject([
+      {values:['0','0','120'], moment:{minutes:'1'}},
+      {values:['1/6','20','120'], moment:{minutes:'3'}},
+      {values:['-1/12','-5','60'], moment:{minutes:'5'}},
+      {values:['1/6','10','60'], moment:{minutes:'6'}},
+      {values:['—','25','360'], total:true},
+    ])
     const initialHold = track('0',[stage('go','3','600')])
     expect(solve(initialHold)).toMatchObject({evidence:{entry:'0',exit:'21/5',elapsed:'21/5'}})
   })

@@ -12,6 +12,8 @@ test('the repeated route replays its first contact and a changed target ends in 
   await expect(page.getByTestId('statement')).toContainText('В каком по счёту цикле')
   await page.getByRole('button',{name:'Разобрать задачу',exact:true}).click()
   const proof = page.getByRole('region',{name:'Автоматический разбор'})
+  await expect(proof).toContainText('Без остановки у метки ходы заканчивались бы на отметках 12, 18, 24, 30 м')
+  await expect(proof.getByRole('columnheader',{name:'Смещение, м'})).toBeVisible()
   await expect(proof).toContainText('в цикле номер 1 + 3 = 4')
   await proof.getByRole('button',{name:/Показать на сцене .*Первое прибытие к отметке/}).last().click()
   await expect(page.getByTestId('scene-view').locator('[data-proof-landmark]')).toHaveCount(1)

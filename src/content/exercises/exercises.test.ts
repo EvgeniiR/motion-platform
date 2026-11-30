@@ -146,7 +146,13 @@ describe('local exercise collection', () => {
       const result = solve(lesson)
       expect(result).toMatchObject({status:'solved',answerKey:'21/2'})
       expect(result.steps[0].body).toContain('3 ÷ 4 = 0.75')
-      expect(result.steps[1].body).toContain('13.5 h')
+      expect(result.steps[1].model).toMatchObject({
+        columns:['Share of the order', 'Time for the whole order, h', 'Time worked, h'],
+        rows:[
+          {label:'Apprentice',values:['0.75','18','18 × 0.75 = 13.5']},
+          {label:'Turner',values:['0.25','12','12 × 0.25 = 3']},
+        ],
+      })
       expect(result.steps[2].body).toContain('13.5 − 3 = 10.5 h')
     })
   })
@@ -159,10 +165,11 @@ describe('local exercise collection', () => {
     for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
       const result = solve(lesson)
       expect(result).toMatchObject({status:'solved',answerKey:answer})
-      const body = result.steps[0].body
+      const {body, model} = result.steps[0]
       expect(body).toContain(locale === 'ru' ? 'S — длина одной половины пути' : 'S be the length of either half of the route')
-      expect(body).toContain(times + '.')
-      expect(body).toContain(normalized + '.')
+      expect(model?.rows).toHaveLength(3)
+      expect(model?.followup).toContain(times + '.')
+      expect(model?.followup).toContain(normalized + '.')
     })
   })
 

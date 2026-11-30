@@ -53,6 +53,9 @@ export const curatedPupilCopyRussian: PupilWording = {
   "practice-route-lake-service": {
     "statementTemplate": "Старый и новый катера прошли один озёрный маршрут длиной {distance}, каждый с постоянной скоростью. Новый катер шёл на {difference} быстрее и потратил на рейс на {saving} меньше времени. {question}"
   },
+  "practice-route-rail-midpoint": {
+    "statementTemplate": "Между станциями Луговая и Еловая {distance}. Два поезда ехали навстречу друг другу по параллельным путям. Каждый ехал с постоянной скоростью. Поезд со станции Еловая отправился на {delay} позже, но шёл на {difference} быстрее. Поезда встретились ровно на середине перегона. {question}"
+  },
   "practice-route-road-transfer": {
     "statementTemplate": "От западного посёлка до вокзала {westRoad}, от восточного — {eastRoad}. Автобус и фургон выехали к вокзалу одновременно: автобус с запада, фургон с востока. Автобус ехал с постоянной скоростью {busSpeed}. На полпути к вокзалу фургон остановился у склада на {stop}, а затем продолжил путь с прежней скоростью. В движении скорость фургона не менялась. Оба прибыли к вокзалу одновременно. {question}"
   },
@@ -210,6 +213,9 @@ export const curatedPupilCopyEnglish: PupilWording = {
   },
   "practice-route-rail-freight": {
     "statementTemplate": "An express and a freight train travelled along the same {distance} stretch of track on separate trips. Each travelled at a constant speed. The express went {difference} faster, and the freight train took {saving} longer. {question}"
+  },
+  "practice-route-rail-midpoint": {
+    "statementTemplate": "Meadow and Fir stations are {distance} apart. Two trains travelled towards each other on parallel tracks. Each travelled at a constant speed. The train from Fir left {delay} later and travelled {difference} faster. They drew level exactly halfway between the stations. {question}"
   },
   "practice-route-road-transfer": {
     "statementTemplate": "The station is {westRoad} from the western village and {eastRoad} from the eastern village. A bus and a van leave for the station at the same time, the bus from the west and the van from the east. The bus keeps a constant speed of {busSpeed}. The van also keeps a constant speed while moving, but stops at a warehouse halfway to the station for {stop}. They arrive at the station together. {question}"

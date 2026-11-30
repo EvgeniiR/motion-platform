@@ -1,8 +1,10 @@
 import { minutesPerPeriod, type Scalar } from '../domain/model'
+import { actorProseName } from '../content/actorProseName'
 import { q, type Rational } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
 import { tr } from '../i18n/messages'
 import { format as f, reader, type Problem, type Solution, type Step, unitName } from './facts'
+import { modelTable, travelModel } from './modelTable'
 import { divisionText } from './notation'
 
 /** Use the given stages to identify the two walkers' combined path or the two passes of one checkpoint. */
@@ -33,12 +35,22 @@ export function roadJourneyProof(p:Problem, result:Solution): Step[] | undefined
         ? f(given.value)+' '+unitName(given.unit)+' = '+f(given.value)+' × 1000 ÷ 60 = '+f(a)+' '+perMinUnit+'. '
         : f(given.value)+' '+unitName(given.unit)+' = '+f(a)+' '+perMinUnit+'. '
       : ''
+    const returnTime = remaining.div(b)
+    const pause = resume.sub(stop)
+    const model = travelModel([
+      {label:tr('До остановки','To the stop'),values:[f(a),f(a.mul(stop)),f(stop)],moment:cue(stop)},
+      ...(pause.cmp(0) > 0 ? [{label:tr('Остановка','Stop'),values:['0','0',f(resume)+' − '+f(stop)+' = '+f(pause)],moment:cue(resume)}] : []),
+      {label:tr('От остановки до пункта','From the stop to the checkpoint'),values:[f(b),f(remaining),divisionText(remaining,b)+' = '+f(returnTime)],moment:cue(last)},
+    ],perMinUnit,unit,unitName('min'),tr('Этап','Phase'))
+    const conclusion = tr('Обратный путь начинается через {{0}} мин после выезда. Прибавляем к этому времени длительность обратного участка до пункта: {{0}} + {{1}} = {{2}} мин.',
+      'The return starts {{0}} min after departure. Add the duration of the return leg to the checkpoint: {{0}} + {{1}} = {{2}} min.',f(resume),f(returnTime),f(last))
+    if (model) model.followup = conclusion
     return [{title:tr('Первый проезд','First pass'),moment:cue(first),body:conversion+tr('От старта до пункта {{0}} − {{1}} = {{2}} {{3}}. До него нужно {{4}} = {{5}} мин, а остановка будет только через {{6}} мин.',
       'The checkpoint is {{0}} − {{1}} = {{2}} {{3}} from the start. Getting there takes {{4}} = {{5}} min. The stop comes later, at {{6}} min.',f(mark),f(start),f(mark.sub(start)),unit,divisionText(mark.sub(start),a),f(first),f(stop))},
       {title:tr('Место остановки','Where the rider stops'),body:tr('За {{0}} мин до остановки пройдено {{2}} × {{0}} = {{7}} {{4}}. Место остановки находится на отметке {{1}} + {{7}} = {{3}} {{4}}. От неё назад до пункта {{3}} − {{5}} = {{6}} {{4}}.',
         'In the {{0}} min before the stop the rider covers {{2}} × {{0}} = {{7}} {{4}}. The stop is at {{1}} + {{7}} = {{3}} {{4}}. The checkpoint is {{3}} − {{5}} = {{6}} {{4}} back along the road.',f(stop),f(start),f(a),f(top),unit,f(mark),f(remaining),f(a.mul(stop)))},
-      {title:tr('Второй проезд','Second pass'),moment:cue(last),body:tr('Обратный путь начинается через {{0}} мин после выезда. При скорости {{1}} {{2}} до пункта нужно ещё {{3}} = {{4}} мин. От выезда до второго проезда проходит {{0}} + {{4}} = {{5}} мин.',
-        'The return starts {{0}} min after departure. At {{1}} {{2}} it takes another {{3}} = {{4}} min to reach the checkpoint. The second pass is {{0}} + {{4}} = {{5}} min after departure.',f(resume),f(b),perMinUnit,divisionText(remaining,b),f(remaining.div(b)),f(last))}]
+      {title:tr('Второй проезд','Second pass'),moment:cue(last),model,body:model ? tr('Длительность обратного участка до пункта равна его длине, делённой на скорость.',
+        'Divide the distance back to the checkpoint by the return speed to get the duration of that leg.') : conclusion}]
   }
   if (question.kind === 'separation' && scene.actors.length === 2 && scene.actors.every(a => a.stages.length === 1)) {
     const [first,second] = scene.actors, [a,b] = [first.stages[0],second.stages[0]]
@@ -64,15 +76,31 @@ export function roadJourneyProof(p:Problem, result:Solution): Step[] | undefined
     if (left.cmp(0) <= 0) return
     const extra = left.div(b), meeting = stop.add(extra.mul(60))
     if (meeting.cmp(result.answerKey) !== 0) return
-    return [{title:tr('До второго выезда','Before the second departure'),moment:cue(q(0)),
-      body:tr('Сначала двигался один участник. За {{0}} мин = {{1}} ч он проехал {{2}} × {{1}} = {{3}} {{4}}. Из начальных {{5}} {{4}} осталось {{5}} − {{3}} = {{6}} {{4}}.',
-        'At first only one rider moves. In {{0}} min = {{1}} h this rider covers {{2}} × {{1}} = {{3}} {{4}}. The original {{5}} {{4}} gap shrinks to {{5}} − {{3}} = {{6}} {{4}}.',f(delay),f(delay.div(60)),f(a),f(firstLeg),unit,f(span),f(gap))},
-      {title:tr('Пока оба ехали навстречу','While both approach'),moment:cue(delay),body:tr('От второго выезда до остановки прошло {{0}} − {{1}} = {{2}} мин = {{3}} ч. Скорость сближения равна {{4}} + {{5}} = {{6}} {{7}}. К остановке оставалось {{8}} − {{6}} × {{3}} = {{9}} {{10}}.',
-        'From the second departure to the stop, {{0}} − {{1}} = {{2}} min = {{3}} h pass. The riders close the gap at {{4}} + {{5}} = {{6}} {{7}}. At the stop they are still {{8}} − {{6}} × {{3}} = {{9}} {{10}} apart.',f(stop),f(delay),f(together),f(together.div(60)),f(a),f(b),f(rate),unitName(scene.unit+'/h'),f(gap),f(left),unit)},
-      {title:tr('После остановки','After the stop'),moment:cue(stop),body:tr('Дальше движется только второй участник. До встречи ему нужно {{0}} = {{1}} ч = {{2}} мин.',
-        'Only the second rider keeps moving. Covering the remaining distance takes {{0}} = {{1}} h = {{2}} min.',divisionText(left,b),f(extra),f(extra.mul(60)))},
-      {title:tr('Время от первого выезда','Time from the first departure'),moment:cue(meeting),body:tr('К моменту остановки прошло {{0}} мин. Встреча произошла через {{0}} + {{1}} = {{2}} мин после первого выезда.',
-        'The stop was {{0}} min after the first departure, so the meeting is {{0}} + {{1}} = {{2}} min after that departure.',f(stop),f(extra.mul(60)),f(meeting))}]
+    const rateUnit = unitName(scene.unit+'/h')
+    const model = modelTable(tr('Как сокращается расстояние до встречи','Closing the gap before the meeting'),[
+      tr('Скорость сближения, {{0}}','Closing speed, {{0}}',rateUnit),
+      tr('Длительность, ч','Duration, h'),
+      tr('Расстояние в конце этапа, {{0}}','Separation at end of phase, {{0}}',unit),
+    ],[
+      {label:tr('До второго выезда','Before the second departure'),values:[
+        f(a), tr('{{0}} мин = {{1}} ч','{{0}} min = {{1}} h',f(delay),f(delay.div(60))),
+        f(span)+' − '+f(a)+' × '+f(delay.div(60))+' = '+f(gap),
+      ],moment:cue(delay)},
+      {label:tr('Оба в движении','Both moving'),values:[
+        f(a)+' + '+f(b)+' = '+f(rate),
+        tr('{{0}} − {{1}} = {{2}} мин = {{3}} ч','{{0}} − {{1}} = {{2}} min = {{3}} h',f(stop),f(delay),f(together),f(together.div(60))),
+        f(gap)+' − '+f(rate)+' × '+f(together.div(60))+' = '+f(left),
+      ],moment:cue(stop)},
+      {label:tr('После остановки','After the stop'),values:[f(b),divisionText(left,b)+' = '+f(extra),'0'],moment:cue(meeting)},
+    ],tr('Этап','Phase'))!
+    model.timelineCues = true
+    model.followup = tr('После остановки до встречи проходит {{3}} ч = {{1}} мин. От первого выезда это {{0}} + {{1}} = {{2}} мин.',
+      'From the stop to the meeting takes {{3}} h = {{1}} min. From the first departure this is {{0}} + {{1}} = {{2}} min.',
+      f(stop),f(extra.mul(60)),f(meeting),f(extra))
+    return [{title:tr('Разбираем движение по этапам','Follow the movement in phases'),moment:cue(q(0)),model,
+      body:tr('Вначале между участниками {{2}} {{3}} и движется только {{0}}. Когда оба движутся навстречу, их скорости складываются. После остановки остаётся в движении только {{1}}.',
+        'The riders start {{2}} {{3}} apart, with only {{0}} moving at first. Their speeds add when both ride towards each other. After the stop only {{1}} keeps moving.',
+        actorProseName(first),actorProseName(other),f(span),unit)}]
   }
   if (question.kind !== 'catch' || question.answerQuantity !== 'position' || scene.actors.length !== 2) return
   const slow = scene.actors.find(a => a.stages.length === 2), fast = scene.actors.find(a => a !== slow)
