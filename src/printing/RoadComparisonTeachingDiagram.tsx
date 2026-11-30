@@ -9,7 +9,7 @@ import './roadComparisonTeachingDiagram.css'
 type Label = [ru:string, en:string]
 type Ends = [from:string, to:string]
 type Leg = {distance:string; speed:string}
-type Lane = {name:string; detail?:string; split?:{at:number; legs:[Leg, Leg]}}
+type Lane = {name:string; detail?:string; split?:{at:number; legs:[Leg, Leg]}; durationParts?:[string,string]}
 
 function local(language:AppLocale, [ru,en]:Label) {
   return language === 'ru' ? ru : en
@@ -50,11 +50,13 @@ function Tracks({title, ends, lanes, type, mode = 'forward'}: {
   return <figure className="problem-schematic teaching-diagram road-comparison" data-schematic="road-comparison" data-comparison={type}>
     <figcaption>{labelText(title)}</figcaption>
     <div className="road-comparison__ends"><span>{ends[0]}</span><span>{ends[1]}</span></div>
-    {lanes.map(({name,detail,split}) => <div className="road-comparison__lane" key={name}>
+    {lanes.map(({name,detail,split,durationParts}) => <div className="road-comparison__lane" key={name}>
       <div className="road-comparison__label"><strong>{name}</strong>{detail && <span>{labelText(detail)}</span>}</div>
-      <div className="road-comparison__track" data-track={mode} aria-hidden="true">
+      <div className="road-comparison__track" data-track={mode} data-duration-parts={durationParts ? '' : undefined}
+        aria-hidden={durationParts ? undefined : true}>
         {mode === 'facing' && <i/>}
         {split && <span className="road-comparison__split" style={{left:split.at+'%'}}/>}
+        {durationParts && <><span>{labelText(durationParts[0])}</span><span>+</span><span>{labelText(durationParts[1])}</span></>}
       </div>
       {split && <div className="road-comparison__legs" style={{'--road-leg':split.at+'%'} as CSSProperties}>
         {split.legs.map((leg,i) => <span className="road-comparison__leg" key={i}>
@@ -150,7 +152,10 @@ function pairedEncounters(props:TeachingDiagramProps, training:boolean) {
   const timing = (value:string) => local(language,[`встреча через ${value}`, `meet after ${value}`])
   const change = factor
     ? local(language,[`Оля быстрее на ${increase.text}, скорость Тимура × ${factor.text}`, `Olya ${increase.text} faster, Timur’s speed × ${factor.text}`])
-    : local(language,[`Первый быстрее на ${increase.text}, второй удваивает скорость`, `First rider ${increase.text} faster, second doubles speed`])
+    : local(language,[
+      `Первый прибавляет ${increase.text} к своей скорости в первом заезде, второй удваивает свою.`,
+      `The first rider adds ${increase.text} to his own speed from the first ride. The second doubles his own.`,
+    ])
   return <Tracks type="two-encounters" mode="facing"
     title={local(language,[`Два заезда · между стартами ${distance.text}`, `Two rides · starts ${distance.text} apart`])}
     ends={training ? [local(language,['Сад · Оля','Garden · Olya']), local(language,['Причал · Тимур','Dock · Timur'])] :
@@ -165,7 +170,6 @@ function sameArrivalTime(props:TeachingDiagramProps, appointment:boolean) {
   const {language} = props
   const firstDistance = given(props,'d'), secondDistance = given(props,'e'), speed = given(props,'v'), stop = given(props,'p')
   if (!firstDistance || !secondDistance || !speed || !stop) return null
-  const secondDetails = local(language,[`${secondDistance.text} · остановка ${stop.text}`,`${secondDistance.text} · ${stop.text} stop`])
   return <Tracks type="same-arrival-time" mode="time"
     title={local(language,['Время до прибытия · без масштаба','Time to arrival · not to scale'])}
     ends={appointment
@@ -173,7 +177,8 @@ function sameArrivalTime(props:TeachingDiagramProps, appointment:boolean) {
       : [local(language,['Одновременный выезд','Simultaneous departure']),local(language,['Одновременное прибытие','Simultaneous arrival'])]}
     lanes={[
       {name:local(language,appointment ? ['Алексей','Alex'] : ['Автомобиль','Car']),detail:firstDistance.text+' · '+speed.text},
-      {name:local(language,appointment ? ['Иван','Ivan'] : ['Мотоциклист','Motorcyclist']),detail:secondDetails},
+      {name:local(language,appointment ? ['Иван','Ivan'] : ['Мотоциклист','Motorcyclist']),detail:secondDistance.text,
+        durationParts:[local(language,['Время движения','Moving time']),local(language,[`Остановка ${stop.text}`,`${stop.text} stop`])]},
     ]}/>
 }
 

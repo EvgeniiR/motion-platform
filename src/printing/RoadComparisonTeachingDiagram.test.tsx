@@ -72,21 +72,40 @@ describe('road comparison print diagrams', () => {
     expect(text).not.toContain('Simultaneous start')
   }))
 
-  it('puts the second rider’s doubling and both stated meeting times on separate run lanes', () => withAppLocale('ru', () => {
-    const text = read('exercise-alternative-meeting').replace(/<[^>]*>/gu,'')
-    expect(text).toContain('встреча через 3 ч')
-    expect(text).toContain('встреча через 2 ч')
-    expect(text).toContain('второй удваивает скорость')
-    expect(text).not.toContain('16 км/ч')
+  it.each(['ru','en'] as const)('compares each changed speed with the rider’s own first ride in %s', language => withAppLocale(language, () => {
+    const text = read('exercise-alternative-meeting', lesson => {
+      lesson.parameters.find(parameter => parameter.id === 'g')!.value = '2'
+    }).replace(/<[^>]*>/gu,'')
+    expect(text).toContain(language === 'ru' ? 'встреча через 3 ч' : 'meet after 3 h')
+    expect(text).toContain(language === 'ru' ? 'встреча через 2 ч' : 'meet after 2 h')
+    expect(text).toContain(language === 'ru'
+      ? 'Первый прибавляет 2 км/ч к своей скорости в первом заезде, второй удваивает свою.'
+      : 'The first rider adds 2 km/h to his own speed from the first ride. The second doubles his own.')
+    expect(text).not.toMatch(/(?:16|18) (?:км\/ч|km\/h)/u)
   }))
 
-  it('starts the appointment clock at the call and gives the duration of the stop', () => withAppLocale('en', () => {
-    const text = read('exercise-meeting-appointment').replace(/<[^>]*>/gu,'')
-    expect(text).toContain('Call')
-    expect(text).toContain('Planned arrival')
-    expect(text).toContain('165 km · 30 min stop')
-    expect(text).not.toContain('Simultaneous departure')
-    expect(text).not.toContain('90 km/h')
+  it.each(['ru','en'] as const)('shows the two summands of the appointment interval from the call in %s', language => withAppLocale(language, () => {
+    const markup = read('exercise-meeting-appointment')
+    const text = markup.replace(/<[^>]*>/gu,'')
+    expect(text).toContain(language === 'ru' ? 'Звонок' : 'Call')
+    expect(text).toContain(language === 'ru' ? 'Намеченное прибытие' : 'Planned arrival')
+    expect(text).toContain(language === 'ru' ? '165 кмВремя движения+Остановка 30 мин' : '165 kmMoving time+30 min stop')
+    expect(text).not.toMatch(/Одновременный выезд|Simultaneous departure|90 (?:км\/ч|km\/h)/u)
+    expect(markup.match(/data-track="time"/gu)).toHaveLength(2)
+    expect(markup.match(/data-duration-parts=""/gu)).toHaveLength(1)
+    expect(markup).not.toContain('road-comparison__split')
+  }))
+
+  it('adds the revised motorcycle stop duration to unknown moving time within its full lane', () => withAppLocale('ru', () => {
+    const markup = read('exercise-motorcycle-stop', lesson => {
+      lesson.parameters.find(parameter => parameter.id === 'p')!.value = '25'
+    })
+    const text = markup.replace(/<[^>]*>/gu,'')
+    expect(text).toContain('Одновременный выезд')
+    expect(text).toContain('Одновременное прибытие')
+    expect(text).toContain('275 км · 75 км/ч')
+    expect(text).toContain('255 кмВремя движения+Остановка 25 мин')
+    expect(markup).not.toContain('road-comparison__split')
   }))
 
   it('does not apply catalog geometry to edited linked wording', () => withAppLocale('en', () => {

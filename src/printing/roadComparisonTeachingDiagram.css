@@ -88,6 +88,21 @@
   border-inline: .22mm solid currentColor;
 }
 
+.road-comparison__track[data-duration-parts] {
+  display: flex;
+  justify-content: center;
+  gap: .5em;
+  block-size: auto;
+  padding: .1em .25em;
+  border-inline: .22mm solid currentColor;
+  border-bottom: .22mm solid currentColor;
+}
+
+.road-comparison__track[data-duration-parts]::before,
+.road-comparison__track[data-duration-parts]::after {
+  content: none;
+}
+
 .road-comparison__split {
   position: absolute;
   inset-block: 0;
