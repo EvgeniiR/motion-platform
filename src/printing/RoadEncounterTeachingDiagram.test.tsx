@@ -137,11 +137,12 @@ describe('printed road approaches and shared starts', () => {
     }
   })
 
-  it('shows only the known gap when the first walking leg could have any length', () => {
-    const html = print('road-walking-gap','en')
+  it.each(['road-walking-gap','exercise-walking-gap'])('shows only the known gap when %s asks for elapsed time', id => {
+    const html = print(id,'en')
     expect(html).toContain('paper-road-break')
-    expect(html).toContain('Station–Sasha · ?')
-    expect(html).toContain('Sasha–Zhenya · 450 m')
+    expect(html).not.toContain('data-road-span="0:1"')
+    expect(html).toContain('data-road-span="1:2"')
+    expect(html).toContain('data-direction="right"')
     expect(html).not.toContain('data-road-middle')
   })
 

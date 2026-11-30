@@ -386,7 +386,7 @@ function walkingGap(props: TeachingDiagramProps, id: string) {
     <Strip language={language} breakBeforeMiddle points={[
       {name:point ?? localized(language,'Общий старт','Shared start')},
       {name:slower.name},{name:faster.name},
-    ]} spans={[{from:0,to:1,value:'?'},{from:1,to:2,value:gap}]} lanes={[
+    ]} spans={[{from:1,to:2,value:gap}]} lanes={[
       {id:slower.id,label:slower.name,from:0,to:1},
       {id:faster.id,label:faster.name,note:fastNote,from:0,to:2},
     ]}/>
