@@ -1,13 +1,15 @@
 import {speedProfileAnswer} from './speedProfile'
+import {velocityGraphAnswer} from './velocityGraphArea'
 import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
-import { isAccumulation, isCyclic, isLinearRoute, type Question } from '../domain/model';
+import { isAccumulation, isCyclic, isLinearRoute, periodTimeUnit, type Question } from '../domain/model';
 import { checkMeetingSeparation, meetingOrdinal } from '../domain/meeting';
 import { differenceText, divisionText, intervalCalculation, rateNumber, rateSumText, rateUnitInProse, signedValue, timeAtRate } from './notation';
 import { measuredFlowSteps } from './measuredFlowSteps';
 import { continuousMatch, cyclicMeeting } from './cyclic';
+import { formatWorkTime, stockAnswerUnit } from '../domain/workRate';
 import { minutesToStock, tankStock } from '../domain/stock';
-import { displayUnit, sceneUnits } from '../domain/units';
+import { displayUnit, sceneUnits, unitConversion } from '../domain/units';
 import { q, type Rational } from '../domain/rational';
 import { Contradiction, format, label, Linear, number, type Problem, rawParameter, reader, sentence, type Solution, type Step, unitName, Unproved } from './facts';
 import { linearSeparationTime, routeAnswer } from './route';
@@ -21,7 +23,7 @@ import { modelTable, type ModelTable } from './modelTable';
 export { at } from './intervals';
 export { label } from './facts';
 function timeFromAmount(amount: Rational, rate: Rational, period: Rational) {
-  return divisionText(amount.abs(), rate.abs()) + (period.cmp(1) === 0 ? '' : ' × 60');
+  return divisionText(amount.abs(), rate.abs()) + (period.cmp(1) === 0 ? '' : ' × ' + format(period));
 }
 function checkTime(t: Rational) {
   if (t.cmp(0) < 0) throw new Contradiction(tr('Время отсчитывается от старта и должно быть неотрицательным.', 'Elapsed time is measured from the start and must be nonnegative.'));
@@ -97,11 +99,11 @@ export function finiteStockTargetAnswer(problem: Problem): Solution | undefined 
   }
   const initial = read(scene.initialStock ?? '0', unit).exact();
   if (initial.cmp(target) !== 0) return;
-  const answerUnit = unitName(question.answerUnit ?? 'min');
+  const zeroTime = formatWorkTime(q(0), stockAnswerUnit(problem), '0');
   const amount = format(initial) + ' ' + unitName(unit, initial);
   const caption = initial.cmp(extent) === 0 ? tr('Заказ готов', 'Order complete')
     : tr('Выполнено {{0}}', 'Work completed: {{0}}', amount);
-  return {status:'solved', answerKey:'0', answer:tr('0 {{0}} от начала', '0 {{0}} from the start', answerUnit), steps:[{
+  return {status:'solved', answerKey:'0', answer:tr('{{0}} от начала', '{{0}} from the start', zeroTime), steps:[{
     title:tr('Проверяем начальное количество', 'Check the starting amount'),
     body:sentence(tr('К началу уже выполнено {{0}}', 'The amount already completed at the start is {{0}}', amount)) + ' ' +
       tr('Цель достигнута при t = 0.', 'The target is reached at t = 0.'),
@@ -203,7 +205,8 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
   const steps: Step[] = combineMeasurements ? [] : measurements.map(({step}) => step);
   const rows: ProofRow[] = [proofRow(q(0), [amount], 'start')];
   const stageRows: ModelTable['rows'] = [];
-  const periodUnit = scene.period === 'hour' ? 'h' : 'min';
+  const periodUnit = periodTimeUnit(scene.period);
+  const answerUnit = stockAnswerUnit(problem);
   const clockUnit = unitName(periodUnit);
   const clock = (minutes: Rational) => format(minutes.div(proof.period));
   const water = (value: Rational) => format(value) + ' ' + unitName(scene.unit, value);
@@ -247,9 +250,8 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
     ], tank ? tr('Источник', 'Source') : tr('Участник', 'Contributor'));
   }
   function elapsedAnswer(minutes: Rational): string {
-    const answerUnit = question.answerUnit ?? 'min';
-    const elapsed = answerUnit === 'h' ? minutes.div(60) : minutes;
-    const time = format(elapsed) + ' ' + unitName(answerUnit);
+    const elapsed = minutes.mul(unitConversion('min', answerUnit)!);
+    const time = formatWorkTime(elapsed, answerUnit, format(elapsed));
     if (periodUnit !== answerUnit) steps.push({title: tr('Выражаем время в другой единице', 'Convert the elapsed time'),
       body: clock(minutes) + ' ' + clockUnit + ' = ' + time + '.',
       moment:{minutes:minutes.toString(), caption:targetCaption}});
@@ -270,7 +272,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
         moment:{minutes:interval.start.toString(), caption:targetCaption},
         ...(tank ? {methodKey:'tank-target:already-reached',
           body:tr('В баке уже {{0}}. Это требуемый объём.', 'The tank already holds the target volume of {{0}}.', water(amount))}
-          : {body:tr('В момент {{0}} мин уже имеется {{1}} {{2}}.', 'At {{0}} min the amount is already {{1}} {{2}}.', format(interval.start), format(amount), unitName(scene.unit, amount))}) });
+          : {body:tr('В момент {{0}} {{1}} уже имеется {{2}} {{3}}.', 'At {{0}} {{1}} the amount is already {{2}} {{3}}.', clock(interval.start), clockUnit, format(amount), unitName(scene.unit, amount))}) });
       return { status: 'solved', answerKey:interval.start.toString(), answer: elapsedAnswer(interval.start), steps };
     }
     const active = [...interval.actors.values()].filter(m => m.rate.terms.size || m.rate.constant.cmp(0) !== 0);
@@ -374,7 +376,7 @@ function stock(problem: Problem, proof: Premises, question: Extract<Question, { 
         });
       }
       const evidence: MethodEvidence = {
-        kind: 'stock', water:tank, rateUnit, unit, timeUnit:periodUnit, answerUnit:question.answerUnit ?? 'min', target: target.toString(), segmentStart: interval.start.toString(),
+        kind: 'stock', water:tank, rateUnit, unit, timeUnit:periodUnit, answerUnit, target: target.toString(), segmentStart: interval.start.toString(),
         rows: [...rows, {...proofRow(result, [target], 'answer'), ...(completing && {caption:targetCaption})}],
         series: [{name: tank ? tr('Объём воды', 'Water volume') : tr('Выполненная работа', 'Work completed'), intercept: amount.toString(), perMinute: rate.div(proof.period).toString()}],
       };
@@ -621,7 +623,7 @@ export function parameterAnswer(problem: Problem, question: Extract<Question, { 
 }
 
 export function answer(problem: Problem, proof: Premises): Solution {
-  return explainGraphRates(problem, intervalAnswer(problem, proof));
+  return velocityGraphAnswer(problem, proof) ?? explainGraphRates(problem, intervalAnswer(problem, proof));
 }
 
 function intervalAnswer(problem: Problem, proof: Premises): Solution {

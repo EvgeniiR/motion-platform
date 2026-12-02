@@ -137,7 +137,7 @@ function fullCardPages(root:HTMLElement, source:HTMLElement) {
     card.append(copy)
     if (fits(card)) continue
     copy.remove()
-    if (block.classList.contains('variant-statement')) {
+    if (block.matches('.variant-statement, .variant-instruction')) {
       putText(block)
       continue
     }

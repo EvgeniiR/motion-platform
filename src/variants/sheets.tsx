@@ -24,6 +24,7 @@ export interface SheetEntry {
 }
 
 interface SheetSettings {
+  instruction?: string
   perPage: 2|4
   drawing: boolean
   nameLine: boolean
@@ -37,8 +38,8 @@ function cardTitle(title:string) {
   return characters.slice(0,104).join('').trimEnd() + '… ' + characters.slice(-30).join('').trimStart()
 }
 
-export function VariantCard({entry,number,drawing,nameLine = false}:{
-  entry:SheetEntry; number:number; drawing:boolean; nameLine?:boolean
+export function VariantCard({entry,number,drawing,nameLine = false,instruction}:{
+  entry:SheetEntry; number:number; drawing:boolean; nameLine?:boolean; instruction?:string
 }) {
   const lesson = displayLesson(entry.lesson)
   const statement = entry.authoredStatement ? entry.statement : graphReadingPrintStatement(lesson,entry.statement)
@@ -55,6 +56,7 @@ export function VariantCard({entry,number,drawing,nameLine = false}:{
       {nameLine && <p className="variant-name">{tr('Фамилия, имя', 'Name')} <span/></p>}
       <p className="variant-card-title">{cardTitle(lesson.title)}</p>
     </header>
+    {instruction && <p className="variant-instruction">{instruction}</p>}
     <p className="variant-statement">{statement.split(/(?<![\p{L}\p{N}])([\p{L}°%]{1,12}\.?\/[\p{L}]{1,8})(?!\p{L})/u)
       .map((part,index) => index % 2 ? <span className="variant-unit" key={index}>{part}</span> : part)}</p>
     <PrintProblemFigures lesson={lesson} statement={entry.statement} verifiedStatement={entry.verifiedStatement}
@@ -97,7 +99,7 @@ export function VariantSheets({entries,plan,settings,preview}:{
   const [zoomMode,setZoomMode] = useState('page')
   const [scrollsSideways,setScrollsSideways] = useState(false)
   const scrollHint = useId()
-  const {perPage,drawing,nameLine,print:mode,decimals} = settings
+  const {perPage,drawing,nameLine,print:mode,decimals,instruction} = settings
   useLayoutEffect(() => {
     const sourceNode = source.current, printNode = print.current
     if (!sourceNode || !printNode) return
@@ -116,7 +118,7 @@ export function VariantSheets({entries,plan,settings,preview}:{
       active = false
       document.fonts?.removeEventListener('loadingdone',layout)
     }
-  },[entries,plan,perPage,drawing,nameLine,mode,decimals,preview])
+  },[entries,plan,perPage,drawing,nameLine,mode,decimals,instruction,preview])
   useLayoutEffect(() => {
     const node = viewport.current
     if (!node) return
@@ -157,7 +159,7 @@ export function VariantSheets({entries,plan,settings,preview}:{
   return <>
     {createPortal(<>
       <div ref={source} hidden className="variant-sheet-source">
-        {mode !== 'answers' && entries.map((entry,i) => <VariantCard key={i} {...{entry,drawing,nameLine}} number={i+1}/>)}
+        {mode !== 'answers' && entries.map((entry,i) => <VariantCard key={i} {...{entry,drawing,nameLine,instruction}} number={i+1}/>)}
         {mode !== 'cards' && <AnswerKey {...{entries,decimals}}/>}
       </div>
       <div ref={print} className="variant-print-root"/>

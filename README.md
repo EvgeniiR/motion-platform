@@ -17,7 +17,10 @@ The animation, graph and table share a time cursor. In lessons with inferred val
 **Показать вычисленные значения** reveals measurements of the moving scene while the
 condition keeps its givens and unknowns. Graph and table observations can become
 givens. In **График** or **Таблица**, choose **Задать ломаной** to state a motion law from
-exact vertices. The condition includes its graph, and the class can find a speed from its slope.
+exact vertices. On a position graph the class can find a speed from its slope.
+On a speed graph it can find distance from the areas between the line and the time axis,
+then use that distance to find average speed. Work-rate lessons also support daily rates
+and answers in days.
 
 Open **Разобрать задачу** to read the numbered solution and answer. A timed step can take the scene
 to its exact moment. A step can organize the givens and derived values in a table and show how they
@@ -38,7 +41,8 @@ condition on A4 with its declared graphs and any available schematic of stated g
 Under **Условие → Варианты задачи**, prepare cards with new numbers for the same problem.
 Verified catalog lessons carry their edited wording into each variant. Inspect the checked givens,
 add your own numbers, and open a card as an independent lesson. With at least two checked
-variants, print up to two or four cards to an A4 page, with an optional separate answer key.
+variants, use **Указание для всех вариантов** to add a common classroom instruction, then
+print up to two or four cards to an A4 page, with an optional separate answer key.
 Cards with longer conditions or figures can use extra space. If the authored condition cannot be
 checked, choose **Подготовить по сцене** to make cards with the generated text while preserving
 the original lesson. The set follows the private lesson when you save it or download its file.

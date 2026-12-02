@@ -249,6 +249,9 @@ test('replacement remembers excluded values and a private set round-trips throug
   const source = lessonNamed('tank-compared-inlets', 'Две трубы заполняют школьный бак')
   await seed(page, { version: 5, lesson: source, notes: [] })
   const dialog = await variants(page, 4)
+  const instruction = 'Сначала сделайте рисунок.\nЗапишите единицы измерения.'
+  await dialog.getByLabel('Указание для всех вариантов').fill(instruction)
+  expect((await draft(page)).classVariants?.instruction).toBe(instruction)
   await requestPrint(page, dialog)
   const original = (await draft(page)).classVariants!
   const count = dialog.getByRole('spinbutton', { name: 'Число вариантов' })
@@ -260,6 +263,8 @@ test('replacement remembers excluded values and a private set round-trips throug
   await expect(button(dialog, 'Печать')).toBeEnabled()
   const first = rows(dialog).first()
   await first.getByRole('button', { name: /Вариант № 1/ }).click()
+  await first.getByText('Показать условие', { exact: true }).click()
+  await expect(first.locator('.variant-card')).toContainText(instruction)
   const values = original.variants[0].values
   const north = q(values['work:north-alone:value'] ?? '4/5').mul(60)
   const together = q(values['work:both-inlets:value'] ?? '30')
@@ -317,7 +322,11 @@ test('replacement remembers excluded values and a private set round-trips throug
     await button(library.getByRole('region', { name: 'Предпросмотр урока' }), 'Открыть урок').click()
     expect((await draft(board)).classVariants).toEqual(replacement)
     await boardContext.setOffline(false)
-    await variants(board, 4)
+    const restored = await variants(board, 4)
+    const field = restored.getByLabel('Указание для всех вариантов')
+    await expect(field).toHaveValue(instruction)
+    await field.fill('')
+    expect((await draft(board)).classVariants).not.toHaveProperty('instruction')
   } finally {
     await boardContext.close()
   }

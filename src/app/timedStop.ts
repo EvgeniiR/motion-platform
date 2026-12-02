@@ -13,11 +13,11 @@ export function timedStopStages(previous: Stage, environment: Environment): [Sta
 }
 
 export function elapsedLabel(previous: Stage | undefined, environment: Environment): string {
-  if (previous?.docked) return tr('Длительность стоянки, мин', 'Time at the dock, min')
+  if (previous?.docked) return tr('Длительность стоянки', 'Time at the dock')
   if (previous?.rate === '0' && environment !== 'river') {
     return isAccumulation(environment)
-      ? tr('Длительность перерыва, мин', 'Length of the break, min')
-      : tr('Длительность остановки, мин', 'Length of the stop, min')
+      ? tr('Длительность перерыва', 'Length of the break')
+      : tr('Длительность остановки', 'Length of the stop')
   }
-  return tr('Длительность предыдущего этапа, мин', 'Duration of the previous stage, min')
+  return tr('Длительность предыдущего этапа', 'Duration of the previous stage')
 }

@@ -1,3 +1,4 @@
+import type { Rational } from '../domain/rational'
 import { waterEventCheck } from './waterEventCheck'
 import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
@@ -55,6 +56,9 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
   const steps: Step[] = []
   const described = new Set<string>()
   const units = sceneUnits(lesson.scene)
+  const daily = lesson.scene.period === 'day'
+  const timeUnit = unitName(daily ? 'd' : 'min')
+  const clock = (minutes: Rational) => format(daily ? minutes.div(minutesPerPeriod('day')) : minutes)
   for (const fact of lesson.eventFacts) {
     const {actual, expected, unit} = eventFactReading(lesson, simulation, fact)
     if (!actual) throw new Contradiction(tr('Указанное в условии событие не наступает при этих значениях.', 'With these values, the event described in the problem never occurs.'))
@@ -111,9 +115,9 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
           'Both events occur {{0}} min after the start, as the simultaneity condition requires.',format(at.time))
       else if ((lesson.scene.environment === 'river' || lesson.scene.environment === 'lake') && from.time.cmp(0)===0) {
         body = tr('От начала отсчёта до указанного события прошло {{0}} мин. Это совпадает с измерением.', 'The event occurs {{0}} min after time zero, in agreement with the measurement.',format(actual))
-      } else body = tr('Первое событие происходит при t = {{0}} мин, второе — при t = {{1}} мин. Между ними проходит {{1}} − {{0}} = {{2}} мин.',
-        'The first event occurs at t = {{0}} min and the second at t = {{1}} min. The time between them is {{1}} − {{0}} = {{2}} min.',
-        format(from.time), format(at.time), format(actual))
+      } else body = tr('Первое событие происходит при t = {{0}} {{3}}, второе — при t = {{1}} {{3}}. Между ними проходит {{1}} − {{0}} = {{2}} {{3}}.',
+        'The first event occurs at t = {{0}} {{3}} and the second at t = {{1}} {{3}}. The time between them is {{1}} − {{0}} = {{2}} {{3}}.',
+        clock(from.time), clock(at.time), clock(actual), timeUnit)
       if (lesson.scene.environment === 'tank' && lesson.scene.independentStocks) {
         const first = lesson.scene.actors.find(a => a.stages.some(s => s.id === fact.fromStageId))!
         const firstStage = first.stages.find(s => s.id === fact.fromStageId)!
@@ -123,9 +127,9 @@ export function checkEventFacts(lesson: Lesson, proof: Premises): Step[] {
             const rate = resolveQuantity(pipe.stages[0].rate,lesson.parameters,units.rate)
             return divisionText(volume,rate) + (lesson.scene.period === 'hour' ? ' × 60' : '')
           }
-          body = tr('Проверим время наполнения каждого бака. {{0}}: {{1}} = {{2}} мин. {{3}}: {{4}} = {{5}} мин. Разность {{5}} − {{2}} = {{6}} мин совпадает с условием.',
-            'Check the filling time for each tank. {{0}}: {{1}} = {{2}} min. {{3}}: {{4}} = {{5}} min. The difference of {{5}} − {{2}} = {{6}} min agrees with the given time difference.',
-            first.name,time(first),format(from.time),actor.name,time(actor),format(at.time),format(actual))
+          body = tr('Проверим время наполнения каждого бака. {{0}}: {{1}} = {{2}} {{7}}. {{3}}: {{4}} = {{5}} {{7}}. Разность {{5}} − {{2}} = {{6}} {{7}} совпадает с условием.',
+            'Check the filling time for each tank. {{0}}: {{1}} = {{2}} {{7}}. {{3}}: {{4}} = {{5}} {{7}}. The difference of {{5}} − {{2}} = {{6}} {{7}} agrees with the given time difference.',
+            first.name,time(first),clock(from.time),actor.name,time(actor),clock(at.time),clock(actual),timeUnit)
         }
       }
     } else {

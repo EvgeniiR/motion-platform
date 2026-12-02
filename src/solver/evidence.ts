@@ -2,7 +2,7 @@ import { q, type Rational } from '../domain/rational'
 
 import type { Solution } from './facts'
 import type { EncounterParameterEvidence } from './encounterParameter'
-import type { WorkRun } from '../domain/model'
+import type { minutesPerPeriod, WorkRun, WorkTimeUnit } from '../domain/model'
 
 export interface ParticipantPair {firstId: string; secondId: string}
 
@@ -69,7 +69,7 @@ interface MeetingProof {
   /** Name of a disclosed landmark at x = 0, when there is one. */
   coordinateOrigin?: string
   rateUnit: string
-  period: 1 | 60
+  period: ReturnType<typeof minutesPerPeriod>
   after: string
   /** Calculation of a departure or turn tied to another event in the problem. */
   stageReasons?: string[]
@@ -81,7 +81,7 @@ interface MeetingProof {
 export type PiecewiseEvidence = PiecewiseProof & (
   | (MeetingProof & {kind: 'catch'; answerQuantity?: 'position'})
   | (MeetingProof & {kind: 'meeting'; ordinal: number})
-  | {kind: 'stock'; trialCaption?: string; water?: boolean; rateUnit?:string; timeUnit?: 'h' | 'min'; answerUnit?:'h'|'min'; target: string; series: [ProofSeries]}
+  | {kind: 'stock'; trialCaption?: string; water?: boolean; rateUnit?:string; timeUnit?: WorkTimeUnit; answerUnit?:WorkTimeUnit; target: string; series: [ProofSeries]}
 )
 
 export interface TrainEvidence {
@@ -116,7 +116,7 @@ export interface RouteEvidence {
   name: string
   target?: string
   /** Signed stage velocities used to construct a position graph from the givens. */
-  positionLaw?: {period:1|60; rateUnit:string; stages:{minutes:string; initial:string; rate:string}[]}
+  positionLaw?: {period:ReturnType<typeof minutesPerPeriod>; rateUnit:string; stages:{minutes:string; initial:string; rate:string}[]}
   /** Consecutive rows are joined by straight segments in the proved quantity. */
   rows: {minutes: string; value: string; caption: string; givenPosition?:true; calculatedStart?:true}[]
 }
@@ -130,10 +130,20 @@ export interface GraphSpeedEvidence {
   to: {minutes: string; value: string}
   speed: string
   rateUnit: string
-  period: 1 | 60
+  period: ReturnType<typeof minutesPerPeriod>
 }
 
-export type MethodEvidence = PiecewiseEvidence | TrainEvidence | RouteEvidence | GraphSpeedEvidence | EncounterParameterEvidence
+export interface VelocityAreaEvidence {
+  kind: 'velocityArea'
+  name: string
+  quantity: 'distance' | 'averageSpeed'
+  speedUnit: string
+  distanceUnit: string
+  /** Graph ordinates stay signed. Each piece lies on one side of the time axis. */
+  segments: {fromMinutes: string; toMinutes: string; fromVelocity: string; toVelocity: string; distance: string}[]
+}
+
+export type MethodEvidence = PiecewiseEvidence | TrainEvidence | RouteEvidence | GraphSpeedEvidence | EncounterParameterEvidence | VelocityAreaEvidence
 
 export function proofRow(minutes: Rational, values: Rational[], reason: ProofRow['reason']): ProofRow {
   return {minutes: minutes.toString(), values: values.map(value => value.toString()), reason}

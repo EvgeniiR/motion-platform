@@ -1,5 +1,6 @@
 import { statementWording, usesCurrentStatementWording, usesPreviousStatementWording } from './statementWording'
-import { stockAnswerUnit } from '../domain/workRate'
+import { formatWorkTime, stockAnswerUnit } from '../domain/workRate'
+import { durationQuestionUnit } from './durationQuestionUnit'
 import { workRuns, type Lesson, type WorkRun, type WorkComparisonFact } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { exact } from '../timeline/labels'
@@ -140,7 +141,8 @@ function targetAction(lesson: Lesson): string {
 }
 
 export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): string {
-  const duration = amount(fact.value, fact.unit)
+  const value = q(fact.value)
+  const duration = formatWorkTime(value, fact.unit, exact(value))
   if (fact.kind === 'completion') {
     if (usesPreviousStatementWording()) {
       return tr('Когда {{0}}, до цели проходит {{1}}.', 'When {{0}}, it takes {{1}} to reach the target.',
@@ -186,7 +188,7 @@ export function comparisonFactText(lesson: Lesson, fact: WorkComparisonFact): st
 export function comparisonQuestionText(lesson: Lesson): string {
   const comparison = lesson.workComparison
   if (!comparison) return ''
-  const unit = stockAnswerUnit(lesson) === 'h' ? tr('часов', 'hours') : tr('минут', 'minutes')
+  const unit = durationQuestionUnit(stockAnswerUnit(lesson))
   if (usesPreviousStatementWording()) {
     return tr('За сколько {{0}} будет достигнута цель, если {{1}}?', 'How many {{0}} will it take to reach the target if {{1}}?',
       unit, actorMode(lesson, comparison.questionRun))

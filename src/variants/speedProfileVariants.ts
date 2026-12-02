@@ -8,16 +8,17 @@ import { graphInputId, type VariantInput } from './sources'
 
 const maxVerticesPerHour = 5 // A minimum of ten minutes between vertices in one hour.
 
-function speedProfileSegments(lesson: Lesson) {
+function velocityGraphSegments(lesson: Lesson) {
   const { question, scene } = lesson
-  if (question.kind !== 'speedProfile' || !unitConversion(scene.unit, 'km/h')) return []
+  if (question.kind !== 'speedProfile' && question.kind !== 'distance' && question.kind !== 'averageSpeed') return []
+  if (!unitConversion(scene.unit, 'km/h')) return []
   return declaredGraphSegments(lesson, question.actorId, 'position')
 }
 
 // All declared graph vertices are rendered with their exact readings in the
 // student card, even when the authored prose refers to the graph as a whole.
-export function speedProfileFigureValues(lesson: Lesson): VariantValues {
-  return Object.fromEntries(speedProfileSegments(lesson).flatMap(({ stageId, graph }) => [
+export function velocityGraphFigureValues(lesson: Lesson): VariantValues {
+  return Object.fromEntries(velocityGraphSegments(lesson).flatMap(({ stageId, graph }) => [
     [graphInputId(stageId, 'minutes'), q(graph.endMinutes).toString()],
     [graphInputId(stageId, 'to'), q(graph.to).toString()],
   ]))
@@ -39,7 +40,8 @@ function* verticesPerHour(vertices: number, hours: number): Generator<number[]> 
  * continuous and its ascent, descent and plateau order. The ordinary solver
  * checks the four descriptions and the uniqueness of their assignment. */
 export function* speedProfileProposals(lesson: Lesson, inputs: VariantInput[]): Generator<VariantValues> {
-  const segments = speedProfileSegments(lesson)
+  if (lesson.question.kind !== 'speedProfile') return
+  const segments = velocityGraphSegments(lesson)
   const end = segments.at(-1)?.graph.endMinutes
   if (end === undefined || q(end).cmp(speedProfileHourCount * speedProfileMinutesPerHour) !== 0) return
   const keys = new Set(inputs.map(input => input.id))

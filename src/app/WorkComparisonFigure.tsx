@@ -3,7 +3,7 @@ import { tr } from '../i18n/messages'
 import { displayLesson } from '../content/builtinLocale'
 import { appLocale } from '../i18n/locale'
 import { comparisonSoloSubject, workRunLabel } from '../content/workComparisonText'
-import { minutesPerPeriod, workRuns, type Lesson, type WorkRun } from '../domain/model'
+import { minutesPerPeriod, periodTimeUnit, workRuns, type Lesson, type WorkRun } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { displayQuantityUnit, displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
 import { useDisplayLabelScale } from '../display/DisplayPreferences'
@@ -70,7 +70,7 @@ export function WorkComparisonFigure({lesson, analysis, method, replay}: {
   const amountUnit = displayQuantityUnit(scene.unit)
   const targetUnit = displayQuantityUnit(scene.unit,target)
   const remaining = target.sub(initial)
-  const timeUnit = displayUnit(scene.period === 'hour' ? 'h' : 'min', appLocale())
+  const timeUnit = displayUnit(periodTimeUnit(scene.period))
   const visibleLesson = displayLesson(lesson)
   const asked = lesson.workComparison!.questionRun
   const rows = workRuns.flatMap(run => {

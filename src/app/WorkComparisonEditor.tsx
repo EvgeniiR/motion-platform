@@ -1,11 +1,11 @@
 import { tr } from '../i18n/messages'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Lesson, WorkComparisonFact, WorkRun } from '../domain/model'
+import { periodTimeUnit, type Lesson, type Scene, type WorkComparisonFact, type WorkRun } from '../domain/model'
 import { stockAnswerUnit } from '../domain/workRate'
 import { displayUnit } from '../domain/units'
 import { workRunChoices, workRunLabel } from '../content/workComparisonText'
 import { newId } from './labels'
-import { Choice, TextField, UnitField } from './Fields'
+import { Choice, TextField, UnitField, WorkTimeUnitField } from './Fields'
 import type { Destination } from './authoringNavigation'
 import { Dialog } from './ui'
 import './workComparison.css'
@@ -52,7 +52,7 @@ export function WorkComparisonEditor({lesson, set, initialActor, initialDestinat
   const changeScene = (patch: Partial<Lesson['scene']>) => set({...lesson,scene:{...scene,...patch}})
   function add(kind: WorkComparisonFact['kind']) {
     const id = newId('measurement')
-    const unit = scene.period === 'hour' ? 'h' : 'min'
+    const unit = periodTimeUnit(scene.period)
     if (kind === 'completion') {
       const run = workRunChoices.find(run => run !== comp.questionRun && !comp.facts.some(f => f.kind === 'completion' && f.run === run)) ?? 'together'
       setFacts([...comp.facts, {kind,id,run,unit,value:''}])
@@ -81,8 +81,9 @@ export function WorkComparisonEditor({lesson, set, initialActor, initialDestinat
               value={String(scene.extent)} set={extent => set({...lesson,scene:{...scene,extent}, question:{...question,kind:'stockTarget',target:target === scene.extent ? extent : target}})}/>
             <TextField path="initialStock" label={tr('Начальное количество, ', 'Initial amount, ') + displayUnit(scene.unit)} value={String(scene.initialStock ?? '0')} set={initialStock => changeScene({initialStock})}/>
             <TextField label={tr('Целевое количество, ', 'Target amount, ') + displayUnit(scene.unit)} value={target} set={target => set({...lesson,question:{...question,kind:'stockTarget',target}})}/>
-            <Choice label={tr('Единица времени в опытах', 'Time unit for trials')} value={scene.period} options={[['hour',tr('В часах', 'In hours')],['minute',tr('В минутах', 'In minutes')]]}
-              set={period => changeScene({period:period as 'hour'|'minute'})}/>
+            <Choice label={tr('Единица времени в опытах', 'Time unit for trials')} value={scene.period}
+              options={[['hour',tr('В часах', 'In hours')],['minute',tr('В минутах', 'In minutes')],['day',tr('В днях', 'In days')]]}
+              set={period => changeScene({period:period as Scene['period']})}/>
           </div>
           {onBack && <button className="wb-text" type="button" onClick={onBack}>{tr('К выбору задачи', 'Back to problem selection')}</button>}
         </> : <>
@@ -93,7 +94,7 @@ export function WorkComparisonEditor({lesson, set, initialActor, initialDestinat
                 ? <Choice label={tr('Кто участвует', 'Who takes part')} value={fact.run} options={chooseRun} set={run => replace({...fact,run:run as WorkRun})}/>
                 : <Choice label={tr('Чей опыт в одиночку длится дольше', 'Whose solo trial takes longer')} value={fact.longer} options={chooseRun.slice(0,2)} set={longer => replace({...fact,longer:longer as 'first'|'second'})}/>}
               <TextField path={fact.id + '.value'} label={fact.kind === 'completion' ? tr('Время до цели', 'Time to reach the target') : tr('На сколько дольше', 'How much longer')} value={fact.value} set={value => replace({...fact,value})}/>
-              <Choice label={tr('Единица времени', 'Time unit')} value={fact.unit} options={[['min',tr('Минуты', 'Minutes')],['h',tr('Часы', 'Hours')]]} set={unit => replace({...fact,unit:unit as 'min'|'h'})}/>
+              <WorkTimeUnitField label={tr('Единица времени', 'Time unit')} value={fact.unit} set={unit => replace({...fact,unit})}/>
             </div>
             <button type="button" className="wb-text" onClick={() => setFacts(comp.facts.filter(f => f.id !== fact.id))}>{tr('Удалить измерение', 'Remove measurement')}</button>
           </fieldset>)}
@@ -101,9 +102,8 @@ export function WorkComparisonEditor({lesson, set, initialActor, initialDestinat
             <button type="button" className="wb-secondary" onClick={() => add('difference')}>{tr('Добавить разность времён', 'Add time difference')}</button></div>
           <h3>{tr('Вопрос', 'Question')}</h3><Choice path="question.kind" label={tr('Для какого опыта найти время', 'Which trial to time')} value={comp.questionRun} options={chooseRun}
             set={run => set({...lesson,workComparison:{...comp,questionRun:run as WorkRun}})}/>
-          {question.kind === 'stockTarget' && <Choice label={tr('Единица ответа', 'Answer unit')} value={stockAnswerUnit(lesson)}
-            options={[['min',tr('Минуты', 'Minutes')],['h',tr('Часы', 'Hours')]]}
-            set={unit => set({...lesson, question:{...question,answerUnit:unit === 'h' ? 'h' : 'min'}})}/>}
+          {question.kind === 'stockTarget' && <WorkTimeUnitField label={tr('Единица ответа', 'Answer unit')} value={stockAnswerUnit(lesson)}
+            set={answerUnit => set({...lesson, question:{...question,answerUnit}})}/>}
         </>}
       </div>
       <footer className="wb-dialog-actions">{error && <p role="alert" className="wb-error">{error}</p>}

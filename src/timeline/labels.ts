@@ -30,12 +30,18 @@ export function exact(value: Rational): string {
 
 export type SceneTimeUnit = 'min' | 's' | 'd'
 
+// Exact controls for legacy second-based lessons accept fractions of minutes.
+export function editableTimeUnit(unit: SceneTimeUnit): 'min' | 'd' {
+  return unit === 'd' ? 'd' : 'min'
+}
+
 const unitsPerMinute = {min:q(1), s:unitConversion('min', 's')!, d:unitConversion('min', 'd')!}
 
 /** Use the timing scale shown to the class while replay uses exact minutes. */
 export function sceneTimeUnit(lesson: Lesson): SceneTimeUnit {
   const {question, scene} = lesson
   const requestedUnit = question.kind === 'parameter' && displayUnit(lesson.parameters.find(parameter => parameter.id === question.paramId)?.unit ?? '', 'en')
+  if (scene.period === 'day' || (question.kind === 'stockTarget' && question.answerUnit === 'd')) return 'd'
   if (scene.environment === 'work' && requestedUnit === 'd') return 'd'
   if (scene.environment === 'road' && requestedUnit === 's' && velocitySceneUnits(scene)) return 's'
   if (scene.environment !== 'rail') return 'min'
@@ -51,11 +57,15 @@ export function timeInUnit(minutes: Rational, unit: SceneTimeUnit): Rational {
   return unit === 'min' ? minutes : minutes.mul(unitsPerMinute[unit])
 }
 
+export function minutesFromTimeUnit(value: Rational, unit: SceneTimeUnit): Rational {
+  return unit === 'min' ? value : value.div(unitsPerMinute[unit])
+}
+
 /** Keep scene coordinates in minutes while choosing round ticks in the displayed unit. */
 export function sceneTimeTicks(window: Interval, divisions: number, unit: SceneTimeUnit): Rational[] {
   if (unit === 'min') return rulerTicks(window, divisions)
   return rulerTicks({start:timeInUnit(window.start, unit), end:timeInUnit(window.end, unit)}, divisions)
-    .map(time => time.div(unitsPerMinute[unit]))
+    .map(time => minutesFromTimeUnit(time, unit))
 }
 
 export function sceneTimeReading(minutes: RationalInput, unit: SceneTimeUnit): string {

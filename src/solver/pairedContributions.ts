@@ -1,8 +1,9 @@
 import { tr } from '../i18n/messages'
-import { minutesPerPeriod, type Lesson, type Scalar } from '../domain/model'
+import { minutesPerPeriod, periodTimeUnit, type Lesson, type Scalar } from '../domain/model'
+import { formatWorkTime, stockAnswerUnit } from '../domain/workRate'
 import { pairKey, pairedMeasurement, pairedTrials } from '../domain/pairedTrials'
 import { q, type Rational } from '../domain/rational'
-import { displayQuantityUnit, displayUnit, sceneUnits } from '../domain/units'
+import { displayQuantityUnit, displayUnit, sceneUnits, unitConversion } from '../domain/units'
 import { format, project, reader, type Problem, type Solution, type Step, Unproved } from './facts'
 import { divisionText, rateNumber, rateUnitInProse, timeAtRate } from './notation'
 import { flowModel, modelTable, workModel } from './modelTable'
@@ -35,7 +36,7 @@ export function pairedContributions(problem:Problem, result:Solution) {
   if ([...actors.keys()].some(id => !problem.parameters.some(parameter => parameter.id === id && parameter.value === undefined))) return
   const units = sceneUnits(scene)
   const period = minutesPerPeriod(scene.period)
-  const timeUnit = period === 60 ? 'h' : 'min'
+  const timeUnit = periodTimeUnit(scene.period)
   const pairs = new Map<string,{name:string; rate:Rational; sample?:{amount:Rational; elapsed:Rational}}>()
   for (const [key, {participants,given}] of trials) {
     const measurement = pairedMeasurement(given,scene,(value,unit) => read(value,unit).exact())
@@ -59,8 +60,8 @@ export function pairedContributions(problem:Problem, result:Solution) {
   const caption = jointCaption(liquid)
   const startCaption = tr('{{0}. Начальное количество — {{1}} {{2}}.', '{{0}}. The starting amount is {{1}} {{2}}.',
     caption, format(initial), displayQuantityUnit(units.quantity, initial))
-  const answerUnit = question.answerUnit === 'h' ? 'h' : 'min'
-  const answerTime = answerUnit === 'h' ? minutes.div(60) : minutes
+  const answerUnit = stockAnswerUnit(problem)
+  const answerTime = minutes.mul(unitConversion('min',answerUnit)!)
   const allMeasured = samples.length === measurements.length
   const wholeJob = !liquid && allMeasured && samples[0].amount.cmp(1) === 0 && displayUnit(units.quantity, 'en') === 'job'
   const showRate = (value:Rational) => rateNumber(units.rate,value)
@@ -91,7 +92,7 @@ export function pairedContributions(problem:Problem, result:Solution) {
       moment:{minutes:'0',caption:startCaption}},
     {title:liquid ? tr('Время наполнения', 'Filling time') : tr('Время совместной работы', 'Time working together'), body:(initial.cmp(0) !== 0 ? tr('Осталось {{0}} − {{1}} = {{2}} {{3}}. ', 'The amount remaining is {{0}} − {{1}} = {{2}} {{3}}. ', format(target), format(initial), format(remaining), unit) : '') +
       timeAtRate(remaining,combined,units.rate) + ' = ' + format(elapsed) + ' ' + displayUnit(timeUnit) +
-      (timeUnit === answerUnit ? '' : ' = ' + format(answerTime) + ' ' + displayUnit(answerUnit)) +
+      (timeUnit === answerUnit ? '' : ' = ' + formatWorkTime(answerTime,answerUnit,format(answerTime))) +
       (timeUnit === 'h' && answerUnit === 'h' ? ' = ' + format(minutes) + ' ' + displayUnit('min') : '') + '.',
       moment:{minutes:minutes.toString(),caption:liquid ? tr('Набран заданный объём', 'The tank reaches the given volume') : tr('Заданный объём работы выполнен', 'The given amount of work is complete')}}
   ]

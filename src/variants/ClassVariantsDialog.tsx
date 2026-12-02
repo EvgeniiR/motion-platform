@@ -4,7 +4,7 @@ import { Dialog, Icon } from '../app/ui'
 import { displayLesson } from '../content/builtinLocale'
 import { displayUnit } from '../domain/units'
 import { approximateVariantAnswer, type CheckedVariant } from './engine'
-import { cardPlan, hasVariantRoom, variantCount, variantShortfall, variantValuesKey, type ClassVariantSet, type VariantSettings, type VariantValues } from './model'
+import { cardPlan, hasVariantRoom, variantCount, variantShortfall, variantStorageLimits, variantValuesKey, type ClassVariantSet, type VariantSettings, type VariantValues } from './model'
 import { VariantCard, VariantSheets } from './sheets'
 import { catalogWordingInputs } from './catalogVariantStatement'
 import { variantInputs, type VariantInput } from './sources'
@@ -31,14 +31,14 @@ function Numbers({inputs, values}: {inputs: readonly VariantInput[]; values: Var
   </div>)}</dl>
 }
 
-function VariantDetails({entry, number, drawing}: {entry: CheckedVariant; number: number; drawing: boolean}) {
+function VariantDetails({entry, number, instruction}: {entry: CheckedVariant; number: number; instruction?: string}) {
   return <>
     <details className="cv-disclosure">
       <summary>
         <span className="cv-disclosure-show">{tr('Показать условие', 'Show problem statement')}</span>
         <span className="cv-disclosure-hide">{tr('Скрыть условие', 'Hide problem statement')}</span>
       </summary>
-      <VariantCard entry={entry} number={number} drawing={drawing}/>
+      <VariantCard entry={entry} number={number} instruction={instruction} drawing/>
     </details>
     <details className="cv-disclosure">
       <summary>
@@ -50,8 +50,9 @@ function VariantDetails({entry, number, drawing}: {entry: CheckedVariant; number
   </>
 }
 
-function VariantRow({entry, number, varying, compare, expanded, blocked, toggle, open, replace, remove, register}: {
+function VariantRow({entry, number, instruction, varying, compare, expanded, blocked, toggle, open, replace, remove, register}: {
   entry: CheckedVariant; number: number; varying: readonly VariantInput[]; compare: boolean; expanded: boolean; blocked: boolean
+  instruction?: string
   toggle: () => void; open: () => void; replace: () => void; remove: () => void
   register: (node: HTMLButtonElement | null) => void
 }) {
@@ -87,7 +88,7 @@ function VariantRow({entry, number, varying, compare, expanded, blocked, toggle,
           <Numbers inputs={varying} values={entry.values}/>
         </details>}
         {entry.warnings.length > 0 && <ul className="cv-warning">{entry.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
-        <VariantDetails entry={entry} number={number} drawing/>
+        <VariantDetails entry={entry} number={number} instruction={instruction}/>
         <div className="cv-actions">
           <button type="button" className="wb-secondary" onClick={open} disabled={blocked}>{tr('Открыть в песочнице', 'Open in sandbox')}</button>
           <button type="button" className="wb-text" onClick={replace} disabled={blocked}>{tr('Заменить', 'Replace')}</button>
@@ -98,8 +99,9 @@ function VariantRow({entry, number, varying, compare, expanded, blocked, toggle,
   </li>
 }
 
-function TeacherVariant({title, inputs, number, busy, check, add, cancel}: {
+function TeacherVariant({title, inputs, number, instruction, busy, check, add, cancel}: {
   title: string; inputs: readonly VariantInput[]; number: number; busy: boolean
+  instruction?: string
   check: Workbench['checkTeacher']; add: (entry: CheckedVariant) => void; cancel: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -140,7 +142,7 @@ function TeacherVariant({title, inputs, number, busy, check, add, cancel}: {
         {candidate && <div className="cv-candidate">
           <p ref={confirmation} tabIndex={-1} role="status">{tr('Вариант проверен. Его можно добавить в набор.', 'Variant checked. You can add it to the set.')}</p>
           {candidate.warnings.length > 0 && <ul className="cv-warning">{candidate.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
-          <VariantDetails entry={candidate} number={number} drawing/>
+          <VariantDetails entry={candidate} number={number} instruction={instruction}/>
         </div>}
       </form>
     </div>
@@ -240,7 +242,7 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
   }, [target,work,partial])
 
   if (adding) return <Dialog title={tr('Варианты задачи', 'Problem variants')} className="cv-dialog" onClose={onClose}>
-    <TeacherVariant title={lesson.title} inputs={inputs} number={found + 1} busy={blocked} check={wb.checkTeacher}
+    <TeacherVariant title={lesson.title} inputs={inputs} number={found + 1} instruction={set.instruction} busy={blocked} check={wb.checkTeacher}
       cancel={() => {
         setEditing(undefined)
         requestAnimationFrame(() => addButton.current?.focus())
@@ -321,6 +323,10 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
       {!printing && wb.notice && <p className="cv-notice" role="status">{wb.notice}</p>}
 
       {!printing && current && <section aria-label={tr('Проверенные варианты', 'Checked variants')}>
+        <label className="wb-field">{tr('Указание для всех вариантов', 'Instructions for all variants')}
+          <textarea rows={2} maxLength={variantStorageLimits.instructionLength} disabled={blocked}
+            value={current.set.instruction ?? ''} onChange={event => wb.changeSettings({instruction:event.target.value})}/>
+        </label>
         <div className="cv-list-title">
           <p>
             <strong>{found} {tr('из', 'of')} {current.set.count}</strong> {tr('проверено', 'checked')}
@@ -349,7 +355,7 @@ export function ClassVariantsDialog(props: VariantWorkbenchProps & {onClose: () 
           </div>}
           <ol className="cv-rows">
             {current.entries.map((entry,index) => <VariantRow key={variantValuesKey(entry.values)} entry={entry}
-              number={index+1} varying={varying} compare={compare} expanded={expanded === index+1} blocked={blocked}
+              number={index+1} instruction={current.set.instruction} varying={varying} compare={compare} expanded={expanded === index+1} blocked={blocked}
               toggle={() => setExpanded(value => value === index+1 ? undefined : index+1)}
               register={node => { if (node) rows.current.set(index+1,node); else rows.current.delete(index+1) }}
               open={() => wb.open(index)}

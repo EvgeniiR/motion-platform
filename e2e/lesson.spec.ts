@@ -342,8 +342,9 @@ test('a teacher can author a landmark-triggered chase in a new scene', async ({ 
   await page.getByRole('button', { name: 'Условие', exact: true }).click()
   await page.getByRole('button', { name: 'Разобрать задачу', exact: true }).click()
   const proof = page.getByRole('region', { name: 'Автоматический разбор' })
-  await expect(proof.getByRole('article', { name: 'Шаг 2', exact: true }))
-    .toContainText(/в одном направлении.*отрыв уменьшается.*18 − 12 = 6/u)
+  const closingSpeed = proof.getByRole('article', { name: 'Шаг 2', exact: true })
+  await expect(closingSpeed.getByRole('heading', { name: 'Скорость сближения' })).toBeVisible()
+  await expect(closingSpeed).toContainText(/отрыв — 6 км.*вычитаем скорости.*18 − 12 = 6 км\/ч/u)
   await capture(page, 'authored-chase-desktop')
 })
 
@@ -427,6 +428,7 @@ test('graph and table givens update a proved scene and preserve the authored not
 })
 
 test('the exact timeline step and zoom work during a reverse A–B loop', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T09:00:00Z') })
   await page.goto('/motion/')
   const time = region(page)
   await seek(page, '30')
@@ -441,10 +443,13 @@ test('the exact timeline step and zoom work during a reverse A–B loop', async 
   await time.getByRole('button', { name: 'Повторять интервал', exact: true }).click()
   await expect(time.getByText('Повтор от 30 до 31 мин · Длительность 1 мин')).toBeVisible()
   await time.getByRole('combobox', { name: 'Минут сцены за секунду показа' }).selectOption('0.25')
+  await page.clock.pauseAt(new Date('2026-01-01T10:00:00Z'))
   await time.getByRole('button', { name: reverse, exact: true }).click()
   await expect(time.getByRole('button', { name: reverse, exact: true })).toHaveAttribute('aria-pressed', 'true')
   const position = async () => fraction(await actor(page, 0).getAttribute('data-position'))
+  await page.clock.fastForward(700)
   await expect.poll(position).toBeLessThan(6.06)
+  await page.clock.fastForward(1000)
   await expect.poll(position).toBeGreaterThan(6.15)
   await time.getByRole('button', { name: 'Пауза', exact: true }).click()
   expect(await position()).toBeLessThanOrEqual(6.2)

@@ -1,5 +1,5 @@
 import { q } from '../domain/rational'
-import { displayQuantityUnit, displayUnit } from '../domain/units'
+import { displayQuantityUnit, displayUnit, unitConversion } from '../domain/units'
 import { tr } from '../i18n/messages'
 import type { PiecewiseEvidence, ProofMoment, ProofRow } from '../solver/evidence'
 import type { Step } from '../solver/solve'
@@ -19,7 +19,7 @@ interface Props {
 
 export function StockFigure({evidence, steps, method, duration, onReplayProof, onSeek}: Props) {
   const {rows, series:[line], target, unit, trialCaption} = evidence
-  const period = evidence.timeUnit === 'h' ? 60 : 1
+  const period = unitConversion(evidence.timeUnit ?? 'min', 'min')!
   const timeUnit = displayUnit(evidence.timeUnit ?? 'min')
   const elapsed = (minutes: string) => exact(q(minutes).div(period))
   const distance = (value: string) => q(target).sub(value).abs()
@@ -47,9 +47,9 @@ export function StockFigure({evidence, steps, method, duration, onReplayProof, o
   }
   const targetText = exact(q(target)) + ' ' + displayQuantityUnit(unit,q(target))
   const answerTime = elapsed(last.minutes) + ' ' + timeUnit
-  const linkedTimeUnit = trialCaption && evidence.timeUnit === 'h' ? 'min' : evidence.answerUnit
+  const linkedTimeUnit = trialCaption && evidence.timeUnit === 'h' && evidence.answerUnit === 'h' ? 'min' : evidence.answerUnit
   const conversion = linkedTimeUnit && linkedTimeUnit !== evidence.timeUnit
-    ? answerTime+' = '+exact(q(last.minutes).div(linkedTimeUnit === 'h' ? 60 : 1))+' '+displayUnit(linkedTimeUnit)+'.' : undefined
+    ? answerTime+' = '+exact(q(last.minutes).mul(unitConversion('min', linkedTimeUnit)!))+' '+displayUnit(linkedTimeUnit)+'.' : undefined
   const description = tr('Уровень {{0}} впервые достигнут через {{1}}.', 'The amount first reaches {{0}} at {{1}}.', targetText, answerTime)
   // Include rate derivations when they precede the final division, including inferred and pair rates.
   const finish = steps.findIndex(s => s.moment?.minutes === last.minutes)

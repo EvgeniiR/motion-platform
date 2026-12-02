@@ -7,6 +7,7 @@ import {workRelationCases} from './workRelations'
 import {requiredLessonDocumentVersion, decodeLessonDocument} from '../../library/storage'
 import {createTaskSnapshot, decodeTaskSnapshot} from '../../sharing/snapshot'
 import type {Lesson} from '../../domain/model'
+import {withAppLocale} from '../../i18n/locale'
 
 const [equal,volume,joint,team,swap] = workRelationCases
 const set = (lesson: Lesson,id: string,value: string) => {lesson.parameters.find(p => p.id === id)!.value = value}
@@ -36,6 +37,27 @@ describe('editable work relations', () => {
     expect(solve(lesson).answer).toBe('15 ч от начала')
     set(lesson,'secondTime','0')
     expect(solve(lesson).status).toBe('inconsistent')
+  })
+  it('compares equal contributions in days, with an exact solo finish on the minute clock', () => {
+    const lesson = equal.build()
+    lesson.scene.period = 'day'
+    lesson.scene.duration = '30240'
+    lesson.question = {kind:'stockTarget',target:{param:'batch'},answerUnit:'d'}
+    for (const parameter of lesson.parameters) {
+      if (parameter.unit === 'h') parameter.unit = 'd'
+      if (parameter.unit === 'item/h') parameter.unit = 'item/d'
+    }
+    set(lesson,'joint','9')
+    set(lesson,'firstTime','4')
+    set(lesson,'secondTime','3')
+    const result = solve(lesson)
+    expect(result).toMatchObject({status:'solved',answer:'21 день от начала',answerKey:'30240'})
+    expect(result.steps[0].model?.rows.map(row => row.values)).toEqual([['4','3'],['3','4']])
+    expect(result.steps[0].model?.columns.join(' ')).toContain('сут')
+    expect(result.steps.at(-1)?.moment?.minutes).toBe('30240')
+    expect(withAppLocale('en',() => solve(lesson).answer)).toBe('21 days from the start')
+    lesson.question.answerUnit = 'h'
+    expect(solve(lesson).answer).toBe('504 ч от начала')
   })
   it('proves each of two print runs independently of the private illustration', () => {
     const lesson = volume.build()

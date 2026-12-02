@@ -6,6 +6,7 @@ import { displayUnit } from '../domain/units'
 import { exact, sceneTimeReading, timeInUnit, type SceneTimeUnit } from '../timeline/labels'
 import { EvidencePlot } from './EvidencePlot'
 import { GraphSlopeFigure, TrainPassageGraph, TrainPassageReading, trainContactCaptions } from './SpecialGraphMethods'
+import { VelocityAreaFigure } from './VelocityAreaFigure'
 import { EncounterParameterGraph } from './EncounterParameterGraph'
 import { PositionConstruction } from './PositionConstruction'
 import { StockFigure } from './StockFigure'
@@ -151,6 +152,7 @@ export function VerifiedFigure({method, result, duration, onSeek, onReplayProof}
     onReplayProof(event && !cue.markId ? {...cue, markId:event.markId} : cue)
   })}
   if (evidence.kind === 'graphSpeed') return <GraphSlopeFigure evidence={evidence} {...props}/>
+  if (evidence.kind === 'velocityArea') return <VelocityAreaFigure evidence={evidence} steps={result.steps} {...props}/>
   if (evidence.kind === 'encounterParameter') return <EncounterParameterGraph evidence={evidence} {...props}/>
   if (evidence.kind === 'trainPassage') return method === 'table'
     ? <TrainTable evidence={evidence} {...props}/> : <TrainPassageGraph evidence={evidence} {...props}/>

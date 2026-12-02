@@ -1,4 +1,4 @@
-import { isAccumulation, sameScalar, type Actor, type Lesson, type Relation, type Scalar } from './model'
+import { isAccumulation, periodTimeUnit, sameScalar, type Actor, type Lesson, type Relation, type Scalar } from './model'
 import type { Rational } from './rational'
 import { displayUnit, sceneUnits } from './units'
 
@@ -63,7 +63,7 @@ export function pairedMeasurement(given: Scalar, scene: PairScene['scene'], read
   const rate = read(given, units.rate)
   if (!rate || rate.cmp(0) <= 0) return
   if (typeof given !== 'object' || !('op' in given) || given.op !== 'div') return {rate}
-  const timeUnit = scene.period === 'hour' ? 'h' : 'min'
+  const timeUnit = periodTimeUnit(scene.period)
   const amount = read(given.left, units.quantity)
   const elapsed = read(given.right, timeUnit)
   if (!amount || !elapsed || amount.cmp(0) <= 0 || elapsed.cmp(0) <= 0 || amount.div(elapsed).cmp(rate) !== 0) return

@@ -1,12 +1,12 @@
 import { comparisonSoloSubject, isWholeOrder } from '../content/workComparisonText'
 import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
-import { minutesPerPeriod, type Actor, type Lesson, type Scene, type SoloRun, type WorkComparisonFact, type WorkRun } from '../domain/model'
+import { minutesPerPeriod, periodTimeUnit, type Actor, type Lesson, type Scene, type SoloRun, type WorkComparisonFact, type WorkRun } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
-import { displayQuantityUnit, displayUnit, resolveQuantity, sceneUnits } from '../domain/units'
+import { displayQuantityUnit, displayUnit, resolveQuantity, sceneUnits, unitConversion } from '../domain/units'
 import { validateLesson } from '../domain/validation'
 import { Contradiction, format, project, sentence, type Solution, type Step, Unproved } from './facts'
-import { stockAnswerUnit } from '../domain/workRate'
+import { formatWorkTime, stockAnswerUnit } from '../domain/workRate'
 import { divisionText, rateNumber, rateUnitInProse, timeAtRate } from './notation'
 import { factoredQuadratic, polynomialRoots } from './polynomial'
 import { flowModel, modelTable, workModel, type ModelTable } from './modelTable'
@@ -57,8 +57,10 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
   const participants = actors(lesson)
   const names = {first: participants.first.name, second: participants.second.name, together: tr('Вместе', 'Together')}
   const period = q(minutesPerPeriod(scene.period))
-  const timeUnit = displayUnit(scene.period === 'hour' ? 'h' : 'min')
-  const perPeriod = scene.period === 'hour' ? tr('за час', 'per hour') : tr('за минуту', 'per minute')
+  const periodUnit = periodTimeUnit(scene.period)
+  const timeUnit = displayUnit(periodUnit)
+  const perPeriod = scene.period === 'day' ? tr('за день', 'per day') :
+    scene.period === 'hour' ? tr('за час', 'per hour') : tr('за минуту', 'per minute')
   const rateUnit = sceneUnits(scene).rate
   const rateHeading = displayUnit(rateUnit)
   const amountHeading = displayUnit(scene.unit)
@@ -66,6 +68,7 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
   const rates: RunValues = {}
   const steps: Step[] = []
   let difference: Rational | undefined // t₂ − t₁, in minutes.
+  let gapConversion = ''
   let soloEquation:string | undefined
   let limitation: Unproved | undefined
   const rate = (t: Rational) => amount.div(t.div(period))
@@ -91,11 +94,11 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
 
   for (const fact of facts) {
     const time = minutes(fact)
+    const elapsed = time.div(period)
+    const conversion = fact.unit === periodUnit ? '' :
+      format(q(fact.value)) + ' ' + displayUnit(fact.unit) + ' = ' + format(elapsed) + ' ' + timeUnit + '. '
     if (fact.kind === 'completion') {
       setTime(fact.run, time)
-      const elapsed = time.div(period)
-      const conversion = fact.unit === (scene.period === 'hour' ? 'h' : 'min') ? '' :
-        format(q(fact.value)) + ' ' + displayUnit(fact.unit) + ' = ' + format(elapsed) + ' ' + timeUnit + '. '
       const quantity = format(amount) + ' ' + displayQuantityUnit(scene.unit, amount)
       const measurement = tank ? tr('За {{0}} {{1}} поступило {{2}} воды', 'In {{0}} {{1}}, the volume increased by {{2}}', format(elapsed), timeUnit, quantity)
         : wholeJob ? tr('За {{0}} {{1}} выполнена вся работа. Примем её объём за 1', 'The whole job takes {{0}} {{1}}. Count the job as one unit of work', format(elapsed), timeUnit)
@@ -114,6 +117,7 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
       const signed = fact.longer === 'second' ? time : time.mul(-1)
       if (difference && signed.cmp(difference) !== 0) throw new Contradiction(tr('Указаны разные разности времени для одних и тех же опытов.', 'The givens specify different time differences for the same two trials.'))
       difference = signed
+      gapConversion = conversion
     }
   }
 
@@ -130,7 +134,7 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
       const inferTime = format(known.div(period)) + (shortTime ? ' + ' : ' − ') + format(gap.div(period)) + ' = ' + format(inferred.div(period))
       const measured = other(unknown)
       steps.push({title: tr('Сравниваем время отдельных опытов', 'Compare the individual completion times'),
-        body: (shortTime ? tr('К меньшему времени прибавляем разницу.', 'Add the difference to the shorter time.')
+        body: gapConversion + (shortTime ? tr('К меньшему времени прибавляем разницу.', 'Add the difference to the shorter time.')
           : tr('Из большего времени вычитаем разницу.', 'Subtract the difference from the longer time.')) +
           ' ' + tr('По условию количество в обоих опытах одинаковое. Делим его на время каждого опыта.', 'Both trials complete the same amount. Divide this amount by the duration of each trial.'),
         model: trialTable([rateRow(measured, known), rateRow(unknown, inferred, inferTime)])})
@@ -156,7 +160,7 @@ export function analyzeWorkComparison(lesson: Lesson): ComparisonAnalysis {
       const comparison = sameDuration ? tr('Длительности двух отдельных опытов равны.', 'Both solo trials take the same time.')
         : tr('Для более долгого опыта прибавляем разницу.', 'Add the difference for the longer trial.')
       steps.push({title:tr('Время по отдельности','Individual completion times'), methodKey:'joint-completion:individual-times',
-        body: [normalization, introduction, comparison, tr('Чтобы найти долю {{0}}, делим 1 на время выполнения.',
+        body: [normalization, introduction, gapConversion + comparison, tr('Чтобы найти долю {{0}}, делим 1 на время выполнения.',
           'Divide 1 by the completion time to find the fraction completed {{0}}.', perPeriod)].join(' '),
         model:modelTable(tr('Опыты по отдельности и вместе', 'Solo and joint trials'), [
           tr('Доля {{0}}', 'Fraction {{0}}', perPeriod),
@@ -264,9 +268,11 @@ export function solveWorkComparison(lesson: Lesson): Solution {
         : tr('Условию отвечают разные производительности. При них время выполнения работы различается.', 'Different work rates satisfy the givens and give different completion times.')}]}
   }
   const period = minutesPerPeriod(lesson.scene.period)
-  const inSceneUnits = format(time.div(period)) + ' ' + displayUnit(period === 60 ? 'h' : 'min')
+  const elapsed = time.div(period)
+  const inSceneUnits = formatWorkTime(elapsed, periodTimeUnit(lesson.scene.period), format(elapsed))
   const answerUnit = stockAnswerUnit(lesson)
-  const answer = format(answerUnit === 'h' ? time.div(60) : time) + ' ' + displayUnit(answerUnit)
+  const requested = time.mul(unitConversion('min', answerUnit)!)
+  const answer = formatWorkTime(requested, answerUnit, format(requested))
   const who = run === 'together' ? tr('Вместе', 'Together') : actors(lesson)[run].name
   const moment = {minutes: time.toString(), workRun: run, caption: tr('Цель достигнута · {{0}}', 'Target reached · {{0}}', who)}
   const amount = rates[run]!.mul(time.div(period))

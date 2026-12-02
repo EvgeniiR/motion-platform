@@ -1,7 +1,7 @@
 import { actorArtwork, landmarkArtwork, settingArtwork } from './sceneArtwork'
 import { validateExperimentInteractions } from './experimentInteractions'
 import { DomainError, type DomainErrorCode } from './errors'
-import { environments, glyphs, landmarkAppearances, vesselStyles, workRuns, isAccumulation, isLinearRoute, type Lesson, type Parameter, type Scalar } from './model'
+import { environments, glyphs, landmarkAppearances, vesselStyles, workRuns, workTimeUnits, isAccumulation, isLinearRoute, type Lesson, type Parameter, type Scalar } from './model'
 import { meetingOrdinal, checkMeetingSeparation } from './meeting'
 import { q } from './rational'
 import { isMeasuredTrain } from './train'
@@ -142,7 +142,8 @@ export function validateLesson(input: unknown): asserts input is Lesson {
   const scene = record(lesson.scene, 'scene')
   const env = oneOf(scene.environment, environments, 'environment')
   if (scene.artwork !== undefined) oneOf(scene.artwork, settingArtwork, 'scene.artwork')
-  const period = oneOf(scene.period, ['hour', 'minute'] as const, 'period')
+  const period = oneOf(scene.period, ['hour', 'minute', 'day'] as const, 'period')
+  if (period === 'day' && !isAccumulation(env)) fail('medium', 'period')
   const units = sceneUnits({period, unit: text(scene.unit, 'unit')})
   const extent = scalar(scene.extent, 'extent', units.quantity)
   if (extent.cmp(0) <= 0) fail('positive', 'extent')
@@ -372,7 +373,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       if (scalar(question.minutes, 'question.minutes', units.time).cmp(0) < 0) fail('nonnegative', 'question.minutes')
       break
     case 'stockTarget':
-      if (question.answerUnit !== undefined) oneOf(question.answerUnit, ['min', 'h'], 'question.answerUnit')
+      if (question.answerUnit !== undefined) oneOf(question.answerUnit, workTimeUnits, 'question.answerUnit')
       scalar(question.target, 'question.target', units.quantity)
       if (!isAccumulation(env) || scene.independentStocks) fail('medium', 'question.stockTarget')
   }
@@ -405,7 +406,7 @@ export function validateLesson(input: unknown): asserts input is Lesson {
       if (kind === 'completion') oneOf(fact.run, workRuns, id + '.run')
       else oneOf(fact.longer, ['first', 'second'], id + '.longer')
       literal(fact.value, id + '.value')
-      oneOf(fact.unit, ['h', 'min'], id + '.unit')
+      oneOf(fact.unit, workTimeUnits, id + '.unit')
     }
   }
 }

@@ -3,6 +3,7 @@ import { q } from '../domain/rational'
 import { displayUnit, sameGivenQuantity } from '../domain/units'
 import { workerForOrderRate } from '../domain/workRate'
 import { tr } from '../i18n/messages'
+import { durationQuestionUnit } from './durationQuestionUnit'
 import { join, localPhrase, type StoryContext, type StatementStory } from './statementStory'
 
 type Relation = NonNullable<Lesson['relations']>[number]
@@ -60,7 +61,7 @@ export function soloOrderStory(ctx: StoryContext): StatementStory | undefined {
   const noExtraBounds = lesson.parameters.every(p => (p.given || p === parameter) && (!p.domain || (p === parameter && !p.domain.integer &&
     p.domain.max === undefined && (p.domain.min === undefined || q(p.domain.min).cmp(0) === 0))))
   const unit = displayUnit(parameter.unit,'en')
-  const duration = unit === 'h' ? tr('часов','hours') : unit === 'min' ? tr('минут','minutes') : unit === 's' ? tr('секунд','seconds') : undefined
+  const duration = unit === 'h' || unit === 'min' || unit === 'd' ? durationQuestionUnit(unit) : unit === 's' ? tr('секунд','seconds') : undefined
   return {
     facts: [join([localPhrase('{{0}} и {{1}} могут выполнить один и тот же заказ. Работая самостоятельно, {{1}} тратит на него на {{2}} больше времени, чем {{0}}.',
       '{{0}} and {{1}} can each do the same job. Working alone, {{1}} takes {{2}} longer than {{0}}.',

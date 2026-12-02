@@ -6,13 +6,14 @@ import type { FormEvent } from 'react'
 import { isMeasuredTrain } from '../domain/train'
 import { isAccumulation, isCyclic, type Lesson, type Observation } from '../domain/model'
 import { q } from '../domain/rational'
-import { exact } from '../timeline/labels'
-import { velocitySceneUnits } from '../domain/velocityScene'
+import { editableTimeUnit, exact, minutesFromTimeUnit, sceneTimeReading, sceneTimeUnit, timeInUnit } from '../timeline/labels'
+import { velocityObservationLabel, velocitySceneUnits } from '../domain/velocityScene'
 import { displayUnit } from '../domain/units'
 import './observations.css'
 
 type Quantity = Observation['quantity']
 type Reading = Omit<Observation, 'id'>
+type ObservationDraft = Omit<Reading, 'minutes'> & { id?: string; time: string; timeUnit: 'min' | 'd' }
 
 interface Props {
   lesson: Lesson
@@ -30,14 +31,12 @@ function describeQuantity(quantity: Quantity, lesson: Lesson) {
     return lesson.scene.environment === 'tank' ? tr('Объём воды', 'Water volume') : tr('Выполненная работа', 'Work completed')
   }
   const actor = lesson.scene.actors.find(item => item.id === quantity.actorId)
-  const velocity = velocitySceneUnits(lesson.scene)
-  const metric = velocity && quantity.kind === 'position' ? tr('Скорость', 'Velocity')
-    : velocity && quantity.kind === 'distance' ? tr('Суммарное изменение скорости', 'Total variation in velocity')
-    : lesson.scene.independentStocks && quantity.kind === 'position' ? (lesson.scene.environment === 'tank' ? tr('Объём воды в ёмкости', 'Volume in the tank') : tr('Выполненная часть заказа', 'Work completed on this job'))
+  const metric = velocityObservationLabel(lesson.scene, quantity.kind) ?? (
+    lesson.scene.independentStocks && quantity.kind === 'position' ? (lesson.scene.environment === 'tank' ? tr('Объём воды в ёмкости', 'Volume in the tank') : tr('Выполненная часть заказа', 'Work completed on this job'))
     : quantity.kind === 'leftEnd' ? tr('Левый конец поезда', 'Left end of the train')
     : quantity.kind === 'position' && isMeasuredTrain(lesson.scene.environment, actor) ? tr('Правый конец поезда', 'Right end of the train')
     : quantity.kind === 'distance' ? tr('Путь', 'Distance traveled')
-    : isCyclic(lesson.scene.environment) ? tr('Развёрнутая координата', 'Unwrapped position') : tr('Координата', 'Position')
+    : isCyclic(lesson.scene.environment) ? tr('Развёрнутая координата', 'Unwrapped position') : tr('Координата', 'Position'))
   return metric + ' · ' + (actor?.name ?? quantity.actorId)
 }
 
@@ -55,20 +54,22 @@ function quantityOptions(lesson: Lesson): Quantity[] {
 export default function ObservationEditor({ lesson, mode, seed, onChange }: Props) {
   const observations = lesson.observations ?? []
   const unit = displayUnit(lesson.scene.unit)
-  const [draft, setDraft] = useState<(Reading & { id?: string })>()
+  const timeUnit = editableTimeUnit(sceneTimeUnit(lesson))
+  const [draft, setDraft] = useState<ObservationDraft>()
   const [error, setError] = useState('')
-  const initialReading = useRef<Reading>(undefined)
+  const initialReading = useRef<ObservationDraft>(undefined)
   const original = initialReading.current
   usePendingLanguageEdit(Boolean(draft && original &&
-    (!sameQuantity(draft.quantity, original.quantity) || draft.minutes !== original.minutes || draft.value !== original.value)))
+    (!sameQuantity(draft.quantity, original.quantity) || draft.time !== original.time || draft.value !== original.value)))
   const shown = displayLesson(lesson)
   const choices = quantityOptions(lesson)
   if (draft && !choices.some(choice => sameQuantity(choice, draft.quantity))) choices.push(draft.quantity)
 
-  function edit(reading: Reading & { id?: string }) {
-    initialReading.current = reading
+  function edit({ minutes, ...reading }: Reading & { id?: string }) {
+    const next = { ...reading, time: timeInUnit(q(minutes), timeUnit).toString(), timeUnit }
+    initialReading.current = next
     setError('')
-    setDraft({ ...reading })
+    setDraft(next)
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -76,21 +77,21 @@ export default function ObservationEditor({ lesson, mode, seed, onChange }: Prop
     if (!draft) return
     let minutes, value
     try {
-      minutes = q(draft.minutes)
+      minutes = minutesFromTimeUnit(q(draft.time), draft.timeUnit)
       value = q(draft.value)
     } catch {
       setError(tr('Введите время и значение числом или обыкновенной дробью.', 'Enter the time and value as numbers or fractions.'))
       return
     }
     if (minutes.cmp(0) < 0 || minutes.cmp(lesson.scene.duration) > 0) {
-      setError(tr('Введите время от 0 до {{0}} мин.', 'Enter a time between 0 and {{0}} min.', exact(q(lesson.scene.duration))))
+      setError(tr('Введите время от 0 до {{0}}.', 'Enter a time between 0 and {{0}}.', sceneTimeReading(lesson.scene.duration, draft.timeUnit)))
       return
     }
     if (draft.quantity.kind === 'distance' && value.cmp(0) < 0) {
       setError(tr('Путь должен быть неотрицательным.', 'Distance traveled must be non-negative.'))
       return
     }
-    const reading = { ...draft, id: draft.id ?? crypto.randomUUID(), minutes: minutes.toString(), value: value.toString() }
+    const reading = { quantity: draft.quantity, id: draft.id ?? crypto.randomUUID(), minutes: minutes.toString(), value: value.toString() }
     const next = draft.id === undefined ? [...observations, reading]
       : observations.map(item => item.id === draft.id ? reading : item)
     onChange(next)
@@ -112,7 +113,7 @@ export default function ObservationEditor({ lesson, mode, seed, onChange }: Prop
           {choices.map((choice, index) => <option key={index} value={index}>{describeQuantity(choice, shown)}</option>)}
         </select>
       </label>
-      <label>{tr('Время, мин', 'Time, min')}<input required value={draft.minutes} onChange={event => setDraft({ ...draft, minutes: event.target.value })} /></label>
+      <label>{tr('Время, {{0}}', 'Time, {{0}}', displayUnit(draft.timeUnit))}<input required value={draft.time} onChange={event => setDraft({ ...draft, time: event.target.value })} /></label>
       <label>{tr('Значение, {{0}}', 'Value, {{0}}', unit)}<input required value={draft.value} onChange={event => setDraft({ ...draft, value: event.target.value })} /></label>
       <div className="mo-givens-actions">
         <button type="submit" className="mo-givens-apply">{draft.id === undefined ? tr('Добавить в условие', 'Add to the problem') : tr('Сохранить измерение', 'Save measurement')}</button>
@@ -121,7 +122,7 @@ export default function ObservationEditor({ lesson, mode, seed, onChange }: Prop
       {error && <p role="alert">{error}</p>}
     </form>}
     {observations.length > 0 && <ul>{observations.map(item => {
-      const name = tr('{{0}}, {{1}} мин', '{{0}}, {{1}} min', describeQuantity(item.quantity, shown), exact(q(item.minutes)))
+      const name = describeQuantity(item.quantity, shown) + ', ' + sceneTimeReading(item.minutes, timeUnit)
       return <li key={item.id}>
         <div><strong>{name}</strong><span>{exact(q(item.value))} {unit}</span></div>
         <button type="button" aria-label={tr('Изменить измерение {{0}}', 'Edit measurement {{0}}', name)} onClick={() => edit(item)}>{tr('Изменить', 'Edit')}</button>

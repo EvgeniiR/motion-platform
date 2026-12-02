@@ -175,6 +175,13 @@ and pupil prediction steps. Selected authored steps retain their public text and
 The request limit is 1 MiB.
 
 Private version 11 and public version 8 preserve grammatical forms on linked statement nodes.
+Private version 14 and public version 11 support `scene.period: "day"` on work and tank
+scenes, `question.answerUnit: "d"` on stock targets, and `unit: "d"` on work comparison facts.
+Stored scene times, stage starts and notebook bookmarks are measured in minutes. Version 14
+also supports `classVariants.instruction`, an optional authored string of up to 8,192 UTF-16
+code units, and `prediction.timeUnit: "d"` for private graph predictions whose horizontal
+coordinates are in days. Public projection excludes both private features before choosing a version.
+
 Private version 13 and public version 10 preserve the optional `scene.finiteWork: true` flag.
 It applies to shared staged work. The scene extent is the order size, the initial amount is within
 that size, and all commanded production rates are nonnegative. Work stops at the first completion,

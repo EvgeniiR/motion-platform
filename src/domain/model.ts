@@ -3,6 +3,13 @@ import type { ActorArtwork, LandmarkArtwork, SettingArtwork } from './sceneArtwo
 
 export const environments = ['road', 'rail', 'river', 'lake', 'ring', 'clock', 'work', 'tank'] as const
 export type Environment = typeof environments[number]
+export const workTimeUnits = ['min', 'h', 'd'] as const
+export type WorkTimeUnit = typeof workTimeUnits[number]
+const periods = {
+  minute: {unit: 'min', minutes: 1},
+  hour: {unit: 'h', minutes: 60},
+  day: {unit: 'd', minutes: 1440},
+} as const
 export const glyphs = ['cyclist', 'car', 'train', 'boat', 'raft', 'runner', 'hourHand', 'minuteHand', 'inlet', 'outlet', 'worker', 'marker'] as const
 export type Glyph = typeof glyphs[number]
 export const vesselStyles = ['barge', 'ship'] as const
@@ -82,7 +89,7 @@ export interface Scene {
   artwork?: SettingArtwork
   repeatRoute?: {stopMarkId:string; returnMinutes:Scalar}
   unit: string
-  period: 'hour' | 'minute'
+  period: keyof typeof periods
   extent: Scalar
   duration: string
   landmarks: Landmark[]
@@ -104,7 +111,7 @@ export type Question =
   | {kind: 'parameter'; paramId: string}
   | {kind: 'custom'; text: string}
   | {kind: 'catch'; firstId: string; secondId: string; afterStageId: string; answerQuantity?: 'position'}
-  | {kind: 'stockTarget'; target: Scalar; answerUnit?: 'min' | 'h'}
+  | {kind: 'stockTarget'; target: Scalar; answerUnit?: WorkTimeUnit}
   | {kind: 'position'; actorId: string; minutes: Scalar}
   | {kind: 'firstCoincidence'; firstId: string; secondId: string; afterMinutes: Scalar; ordinal?: number; separation?: Scalar}
 export interface Observation {
@@ -119,7 +126,7 @@ export type EventFact =
 export const workRuns = ['first', 'second', 'together'] as const
 export type WorkRun = typeof workRuns[number]
 export type SoloRun = Exclude<WorkRun, 'together'>
-export type WorkComparisonFact = {id: string; value: string; unit: 'min' | 'h'} & (
+export type WorkComparisonFact = {id: string; value: string; unit: WorkTimeUnit} & (
   | {kind: 'completion'; run: WorkRun}
   | {kind: 'difference'; longer: SoloRun}
 )
@@ -216,8 +223,11 @@ export function isAccumulation(environment: Environment): boolean {
 export function isLinearRoute(environment: Environment): boolean {
   return !isCyclic(environment) && !isAccumulation(environment)
 }
-export function minutesPerPeriod(period: Scene['period']): 60 | 1 {
-  return period === 'hour' ? 60 : 1
+export function minutesPerPeriod(period: Scene['period']) {
+  return periods[period].minutes
+}
+export function periodTimeUnit(period: Scene['period']): WorkTimeUnit {
+  return periods[period].unit
 }
 export function riverCurrent(scene: Pick<Scene, 'current'>, actor: Pick<Actor, 'current'>): Scalar {
   return actor.current ?? scene.current ?? '0'

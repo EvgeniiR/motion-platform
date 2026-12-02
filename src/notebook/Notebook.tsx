@@ -5,7 +5,7 @@ import type { Rational } from '../domain/rational';
 import type { SceneEvent } from '../domain/simulation';
 import { Icon } from '../app/ui';
 import { formulaPreview, NotebookPresentation, ObservationLink, type NotebookReading } from './NotebookPresentation';
-import Bookmark, { type CurrentTime } from './Bookmark';
+import Bookmark, { type BookmarkEnd, type CurrentTime } from './Bookmark';
 import type { PredictionComparison } from './PredictionComparison';
 import { GraphEditor, TableEditor } from './DataEditors';
 import { newStep, type GraphPoint, type NotebookGraph, type NotebookKind, type NotebookStep } from './model';
@@ -17,6 +17,7 @@ export interface NotebookProps {
   lesson: Lesson;
   events?: readonly SceneEvent[];
   currentTime?: CurrentTime;
+  bookmarkEnd?: BookmarkEnd;
   run?: WorkRun;
   onSeek: (time: string | Rational, run?: WorkRun) => void;
   onOpenObservation?: (step: NotebookStep) => void;
@@ -25,7 +26,7 @@ export interface NotebookProps {
   loadComparison?: (graph:NotebookGraph) => GraphPoint[] | undefined;
 }
 
-export default function Notebook({ notes, onChange, lesson, events, currentTime, onSeek, onOpenObservation, run,
+export default function Notebook({ notes, onChange, lesson, events, currentTime, bookmarkEnd, onSeek, onOpenObservation, run,
   presentation, onPresentationChange, loadComparison }: NotebookProps) {
   const titleId = useId();
   const materials = [
@@ -36,6 +37,8 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
   const focusStep = useRef<string>(undefined);
   const presentationToggle = useRef<HTMLButtonElement>(null);
   const guidedToggle = useRef<HTMLButtonElement>(null);
+  const [deletedStep, setDeletedStep] = useState<{ step: NotebookStep; index: number }>();
+  const restoreButton = useRef<HTMLButtonElement>(null);
   const [comparisons, setComparisons] = useState<{lesson:Lesson; graphs:Map<string,GraphPoint[] | undefined>}>();
   function comparisonFor(step: Extract<NotebookStep,{kind:'graph'}>): PredictionComparison | undefined {
     if (!step.graph.prediction || !loadComparison) return;
@@ -82,6 +85,24 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
     onChange(next);
   }
 
+  function remove(step: NotebookStep, index: number) {
+    setDeletedStep({ step, index });
+    onChange(notes.filter(item => item.id !== step.id));
+  }
+
+  useLayoutEffect(() => {
+    if (deletedStep) restoreButton.current?.focus();
+  }, [deletedStep]);
+
+  function restore() {
+    if (!deletedStep) return;
+    const next = [...notes];
+    next.splice(deletedStep.index, 0, deletedStep.step);
+    focusStep.current = deletedStep.step.id;
+    setDeletedStep(undefined);
+    onChange(next);
+  }
+
   return (
     <section className="notebook" aria-labelledby={titleId}>
       <header className="notebook-heading">
@@ -95,7 +116,7 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
               onClick={() => changePresentation({ mode: 'steps' })}>{tr('По шагам', 'Step by step')}</button>
           </div>}
       </header>
-      {presentation && <NotebookPresentation notes={notes} lesson={lesson} reading={presentation} onSeek={onSeek} comparisonFor={comparisonFor} onOpenObservation={onOpenObservation}
+      {presentation && <NotebookPresentation notes={notes} lesson={lesson} bookmarkEnd={bookmarkEnd} reading={presentation} onSeek={onSeek} comparisonFor={comparisonFor} onOpenObservation={onOpenObservation}
         onStepChange={stepId => onPresentationChange({ mode: 'steps', stepId })}/>}
       <div hidden={!!presentation}>
         <div className="notebook-actions notebook-add" role="group" aria-label={tr('Добавить материал решения', 'Add to your solution')}>
@@ -103,6 +124,7 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
           {materials.map(([kind, label, action, icon]) => <button type="button" key={kind} aria-label={action}
             onClick={() => add(kind)}><Icon name={icon}/>{label}</button>)}
         </div>
+        {deletedStep && <button type="button" ref={restoreButton} onClick={restore}>{tr('Вернуть удалённый шаг', 'Restore deleted step')}</button>}
         <ol className="notebook-steps">
           {notes.map((step, index) => {
             const textId = `${titleId}-${step.id}`;
@@ -117,7 +139,7 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
                     <button type="button" className="notebook-icon" aria-label={tr('Опустить шаг {{0}}', 'Move step {{0}} down', index + 1)} disabled={index === notes.length - 1} onClick={() => move(index, 1)}>
                       <span aria-hidden="true">↓</span>
                     </button>
-                    <button type="button" className="notebook-icon notebook-delete" aria-label={tr('Удалить шаг {{0}}', 'Delete step {{0}}', index + 1)} onClick={() => onChange(notes.filter(({ id }) => id !== step.id))}>
+                    <button type="button" className="notebook-icon notebook-delete" aria-label={tr('Удалить шаг {{0}}', 'Delete step {{0}}', index + 1)} onClick={() => remove(step, index)}>
                       <span aria-hidden="true">×</span>
                     </button>
                   </div>
@@ -135,12 +157,13 @@ export default function Notebook({ notes, onChange, lesson, events, currentTime,
                 )}
                 {step.kind === 'table' && <TableEditor table={step.table} onChange={(table) => update({ ...step, table })} />}
                 {step.kind === 'graph' && <GraphEditor graph={step.graph} lesson={lesson} comparison={comparisonFor(step)} onChange={(graph) => update({ ...step, graph })} />}
-                {step.observation && onOpenObservation && <ObservationLink step={step} open={onOpenObservation}/>}
+                {step.observation && onOpenObservation && <ObservationLink step={step} lesson={lesson} open={onOpenObservation}/>}
                 <Bookmark
                   step={step}
                   lesson={lesson}
                   events={events}
                   currentTime={currentTime}
+                  bookmarkEnd={bookmarkEnd}
                   onChange={(at, stage) => update({ ...step, at, stage, workRun: at === undefined ? undefined : run })}
                   onSeek={onSeek}
                 />

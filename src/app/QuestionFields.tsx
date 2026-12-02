@@ -1,19 +1,22 @@
 import { tr } from '../i18n/messages'
+import { graphRunEnd } from '../content/statementNodes'
 import { differentRouteTrials, routeTrialGroups } from '../domain/routeTrials'
 import { isAccumulation, isCyclic, isLinearRoute, parameterIds, type Lesson, type Question, type Scalar } from '../domain/model'
+import { q as rational } from '../domain/rational'
 import { displayUnit, resolveQuantity } from '../domain/units'
 import { velocitySceneUnits } from '../domain/velocityScene'
-import { Choice, Field, ScalarField } from './Fields'
+import { Choice, Field, ScalarField, SceneTimeField, WorkTimeUnitField } from './Fields'
+import { stockAnswerUnit } from '../domain/workRate'
 import { ParameterTargetField } from './RelationFields'
 
-function questionNames(environment: Lesson['scene']['environment']): Record<Question['kind'], string> {
+function questionNames(environment: Lesson['scene']['environment'], velocity: boolean): Record<Question['kind'], string> {
   return {
     speedProfile:tr('Чтение графика скорости по часам', 'Match hourly speed descriptions'),
     graphSpeed:tr('Скорость на участке ломаной', 'Speed on a graph segment'),
     trainPassage: tr('Время прохождения поезда целиком', 'Time for the whole train to pass'),
     arrival: tr('Прибытие или возвращение к отметке', 'Arrival at or return to a landmark'),
-    distance: tr('Пройденный путь к заданному моменту', 'Distance travelled by a given time'),
-    averageSpeed:tr('Средняя скорость на маршруте', 'Average speed along the route'),
+    distance: velocity ? tr('Путь по графику скорости', 'Distance from the velocity graph') : tr('Пройденный путь к заданному моменту', 'Distance travelled by a given time'),
+    averageSpeed:velocity ? tr('Средняя скорость по графику', 'Average speed from the velocity graph') : tr('Средняя скорость на маршруте', 'Average speed along the route'),
     separation: tr('Расстояние между участниками в заданный момент', 'Distance between participants at a given time'),
     parameter: tr('Значение величины', 'Value of a quantity'),
     position: tr('Положение в заданный момент', 'Position at a given time'),
@@ -60,6 +63,21 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     ? [{actorId:actor.id, stageId:stage.id, label:tr('{{0}} · этап {{1}}', '{{0}} · stage {{1}}', actor.name, i + 1)}] : []))
   const previouslySelected = 'actorId' in q ? q.actorId : 'firstId' in q ? q.firstId : selectedActorId
   const first = actors.find(([id]) => id === previouslySelected)?.[0] ?? actors[0]?.[0] ?? ''
+  const velocityRanges = velocity ? draft.scene.actors.flatMap(actor => {
+    const index = actor.stages.findIndex(stage => stage.graph?.quantity === 'position')
+    const start = actor.stages[index]?.start
+    if (index < 0 || start.kind !== 'time' || typeof start.minutes !== 'string') return []
+    const last = actor.stages[graphRunEnd(actor.stages, index)]
+    return [{actorId:actor.id, from:start.minutes, to:last.graph!.endMinutes}]
+  }) : []
+  const distanceRanges = velocityRanges.filter(range => rational(range.from).cmp(0) === 0)
+  function velocityRange(kind: 'averageSpeed' | 'distance', actorId: string) {
+    const ranges = kind === 'averageSpeed' ? velocityRanges : distanceRanges
+    return ranges.find(range => range.actorId === actorId) ?? ranges[0]
+  }
+  const graphQuestion = velocity && (q.kind === 'distance' || q.kind === 'averageSpeed')
+  const actorChoices = graphQuestion ? actors.filter(([id]) => id === q.actorId ||
+    (q.kind === 'distance' ? distanceRanges : velocityRanges).some(range => range.actorId === id)) : actors
   const groups = routeTrialGroups(draft.scene)
   const separateTrials = groups.length > 1
   const pairedActors = separateTrials ? groups.filter(group => group.length > 1).flat() : draft.scene.actors
@@ -85,8 +103,14 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     if (kind === 'parameter') set({kind, paramId: (draft.parameters.find(p => !p.given) ?? draft.parameters[0])?.id ?? ''})
     if (kind === 'custom') set({kind, text:''})
     if (kind === 'position') set({kind, actorId:first, minutes:'minutes' in q ? q.minutes : '0'})
-    if (kind === 'averageSpeed') set({kind, actorId:first, fromMinutes:'0', toMinutes:draft.scene.duration})
-    if (kind === 'distance') set({kind, actorId:first, minutes})
+    if (kind === 'averageSpeed') {
+      const range = velocityRange(kind, first)
+      set({kind, actorId:range?.actorId ?? first, fromMinutes:range?.from ?? '0', toMinutes:range?.to ?? draft.scene.duration})
+    }
+    if (kind === 'distance') {
+      const range = velocityRange(kind, first)
+      set({kind, actorId:range?.actorId ?? first, minutes:range?.to ?? minutes})
+    }
     if (kind === 'separation') set({kind, firstId:pairFirst, secondId:second, minutes})
     if (kind === 'arrival') {
       set({kind, actorId:first, markId:defaultArrivalMark(draft, first), afterMinutes, ordinal})
@@ -110,14 +134,14 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     if (kind === 'position' && draft.scene.independentStocks) return true
     if (stock) return false
     if (kind === 'speedProfile') return velocity && graphStages.length > 0
-    if (velocity) return false
+    if (velocity) return kind === 'distance' && distanceRanges.length > 0 || kind === 'averageSpeed' && velocityRanges.length > 0
     if (kind === 'graphSpeed') return graphStages.length > 0
     if (kind === 'trainPassage') return rail
     if (['arrival','distance','separation','averageSpeed'].includes(kind)) return linear
     return true
   }
   const routePair = linear && (q.kind === 'firstCoincidence' || q.kind === 'separation')
-  const names = questionNames(draft.scene.environment)
+  const names = questionNames(draft.scene.environment, velocity)
   return <div className="wb-fields aw-question-fields">
     <Choice path="question.kind" label={tr('Что найти', 'What to find')} value={q.kind} set={defaultQuestion}
       options={Object.entries(names).filter(([kind]) => available(kind))}/>
@@ -129,10 +153,15 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
       }}/>}
     {q.kind === 'parameter' && <ParameterTargetField lesson={draft} value={q.paramId} set={paramId => set({...q, paramId})}/>}
     {q.kind === 'custom' && <Field label={tr('Текст вопроса', 'Question text')}><textarea rows={3} value={q.text} onChange={e => set({...q,text:e.target.value})}/></Field>}
-    {(q.kind === 'speedProfile' || q.kind === 'position' || q.kind === 'distance' || q.kind === 'arrival') && <Choice path="question.actorId" label={tr('Участник', 'Participant')} value={q.actorId} options={actors} set={v => set({...q,actorId:v})}/>}
+    {(q.kind === 'speedProfile' || q.kind === 'position' || q.kind === 'distance' || q.kind === 'arrival') && <Choice path="question.actorId" label={tr('Участник', 'Participant')} value={q.actorId} options={actorChoices}
+      set={actorId => set(q.kind === 'distance' && velocity ? {...q, actorId, minutes:velocityRange(q.kind,actorId)?.to ?? q.minutes} : {...q,actorId})}/>}
     {q.kind === 'averageSpeed' && <>
-      <Choice path="question.actorId" label={tr('Участник', 'Participant')} value={q.actorId} options={actors}
-        set={actorId => set({kind:q.kind, actorId, fromMinutes:q.fromMinutes, toMinutes:'toMinutes' in q ? q.toMinutes : draft.scene.duration})}/>
+      <Choice path="question.actorId" label={tr('Участник', 'Participant')} value={q.actorId} options={actorChoices}
+        set={actorId => {
+          const range = velocityRange(q.kind,actorId)
+          set({kind:q.kind, actorId, fromMinutes:range?.from ?? q.fromMinutes,
+            toMinutes:range?.to ?? ('toMinutes' in q ? q.toMinutes : draft.scene.duration)})
+        }}/>
       <ScalarField path="question.fromMinutes" label={tr('Начало промежутка, мин', 'Start of interval, min')} unit="мин" value={q.fromMinutes} parameters={draft.parameters}
         set={fromMinutes => set({...q, fromMinutes})}/>
       <Choice path="question.toStageId" label={tr('До какого момента считать', 'End of the interval')} value={'toStageId' in q ? q.toStageId : ''}
@@ -143,7 +172,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
             return [stage.id, tr('Начало этапа {{0}}', 'Start of stage {{0}}', i + 1) + (mark ? ' · ' + mark.label : '')]
           })]}
         set={stageId => set({kind:q.kind, actorId:q.actorId, fromMinutes:q.fromMinutes,
-          ...(stageId ? {toStageId:stageId} : {toMinutes:draft.scene.duration})})}/>
+          ...(stageId ? {toStageId:stageId} : {toMinutes:velocityRange(q.kind,q.actorId)?.to ?? draft.scene.duration})})}/>
       {'toMinutes' in q && <ScalarField path="question.toMinutes" label={tr('Конец промежутка, мин', 'End of interval, min')} unit="мин" value={q.toMinutes}
         parameters={draft.parameters} set={toMinutes => set({...q, toMinutes})}/>}
     </>}
@@ -157,7 +186,7 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
       </div>
     </>}
     {(q.kind === 'position' || q.kind === 'distance' || q.kind === 'separation') &&
-      <ScalarField path="question.minutes" unit={'мин'} label={tr('Момент, мин', 'Time, min')} value={q.minutes} parameters={draft.parameters} set={v => set({...q,minutes:v})}/>}
+      <SceneTimeField path="question.minutes" period={draft.scene.period} label={tr('Момент', 'Time')} value={q.minutes} parameters={draft.parameters} set={minutes => set({...q,minutes})}/>}
     {q.kind === 'trainPassage' && <>
       <Choice path="question.actorId" label={tr('Поезд', 'Train')} value={q.actorId} options={trainChoices} set={actorId => set({...q, actorId})}/>
       <Choice path="question.entryMarkId" label={tr('Отметка въезда', 'Entry landmark')} value={q.entryMarkId} options={markChoices} set={entryMarkId => set({...q, entryMarkId})}/>
@@ -169,8 +198,8 @@ export function QuestionFields({ draft, selectedActorId, set }: { draft: Lesson;
     </>}
     {q.kind === 'stockTarget' && <>
       <ScalarField path="question.target" unit={draft.scene.unit} label={targetLabel + ', ' + quantityUnit} value={q.target} parameters={draft.parameters} set={v => set({...q,target:v})}/>
-      <Choice label={tr('Единица ответа', 'Answer unit')} value={q.answerUnit ?? 'min'} options={[['min',tr('Минуты', 'Minutes')],['h',tr('Часы', 'Hours')]]}
-        set={v => set({...q,answerUnit:v === 'h' ? 'h' : 'min'})}/>
+      <WorkTimeUnitField label={tr('Единица ответа', 'Answer unit')} value={stockAnswerUnit(draft)}
+        set={answerUnit => set({...q,answerUnit})}/>
     </>}
     {(q.kind === 'catch' || q.kind === 'firstCoincidence' || q.kind === 'separation') && <>
       <Choice path="question.firstId" label={tr('Первый участник', 'First participant')} value={q.firstId} options={pairChoices}

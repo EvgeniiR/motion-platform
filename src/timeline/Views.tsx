@@ -18,7 +18,7 @@ import type { SceneResolution } from '../solver/sceneInference'
 import { meetingPlanEnds, type MeetingPlanEnd } from '../solver/meetingPlans'
 import type { Frame, Simulation, StockBoundary } from '../domain/simulation'
 import { q, type Rational } from '../domain/rational'
-import { compact, exact, sceneTimeReading, sceneTimeTicks, sceneTimeUnit, timeInUnit, type SceneTimeUnit } from './labels'
+import { compact, editableTimeUnit, exact, sceneTimeReading, sceneTimeTicks, sceneTimeUnit, timeInUnit, type SceneTimeUnit } from './labels'
 import { readingScale, pausedReading, quantityReading } from './readings'
 import { chartScale } from './chart'
 import { ringLevels, ringCrossing } from './ringLevels'
@@ -46,6 +46,7 @@ export interface ObservationComparison {
   back: () => void
 }
 interface Props {
+  timeUnit?: SceneTimeUnit
   comparison?: ObservationComparison
   playing?: boolean
   lesson: Lesson
@@ -491,7 +492,7 @@ function ComparisonView(props:Props & {comparison:ObservationComparison}) {
   const unit = displayUnit(metricSourceUnit(snapshot.metric,lesson,velocity))
   const actor = lesson.scene.actors.find(actor => actor.id === snapshot.actorId)
   const target = actor?.name ?? snapshot.actorName
-  const at = exact(q(snapshot.time)) + tr(' мин', ' min')
+  const at = sceneTimeReading(snapshot.time, editableTimeUnit(props.timeUnit ?? sceneTimeUnit(lesson)))
   const changed = outcome.value && displayUnit(snapshot.unit,'en') === displayUnit(unit,'en')
     ? outcome.value.cmp(snapshot.value) !== 0 : undefined
   return <section className="mv-review" aria-label={tr('Сверка наблюдения', 'Compare observation')}>
@@ -511,7 +512,7 @@ function ComparisonView(props:Props & {comparison:ObservationComparison}) {
   </section>
 }
 
-function MeasurementView({lesson, simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, onPredict, showMeasurements = true, showStockBoundaries, totalThrough, stated, referenceActorId, seedMeasurements = true, comparison}: Props) {
+function MeasurementView({lesson, timeUnit = sceneTimeUnit(lesson), simulation, mode, frame, playing = false, onSeek, onStep, onRecord, onObservationsChange, onEditGraph, onPredict, showMeasurements = true, showStockBoundaries, totalThrough, stated, referenceActorId, seedMeasurements = true, comparison}: Props) {
   const heading = useViewWidth()
   const labelScale = useDisplayLabelScale()
   const compactFrame = !!referenceActorId && heading.width < 360*labelScale
@@ -581,7 +582,6 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
       statedValues:points.filter(point => point.seriesId === selected.id).map(point => point.value.toString()),
     })
   }
-  const timeUnit = sceneTimeUnit(lesson)
   const inLesson = frame.time.cmp(lesson.scene.duration) <= 0
   const seed: Omit<GivenObservation,'id'> | undefined = selected && isStoredQuantity && inLesson ? {
     quantity: metric === 'stock' ? {kind: 'stock'} : {kind: metric, actorId: selected.id},
@@ -621,10 +621,10 @@ function MeasurementView({lesson, simulation, mode, frame, playing = false, onSe
     {mode === 'graph' && stockBoundaries.length > 0 &&
       <div className="ms-knots">{stockBoundaries.map(({time,kind}) => <button type="button" key={time.toString()}
         onClick={() => onSeek(time)} aria-current={frame.time.cmp(time) === 0 ? 'time' : undefined}>
-        <strong>{stockBoundaryCaption(kind)}</strong><span>{exact(time)} {displayUnit('min')} · {quantityReading(simulation.stateAt(time).stock!, unit, exact)}</span>
+        <strong>{stockBoundaryCaption(kind)}</strong><span>{sceneTimeReading(time, timeUnit)} · {quantityReading(simulation.stateAt(time).stock!, unit, exact)}</span>
       </button>)}</div>}
     {mode === 'graph' && !!ends?.size && <p className="mv-context">{[...new Set(ends.values())].sort((a,b) => a.time.cmp(b.time)).map(end => (
-      end.caption + ' — ' + exact(end.time) + tr(' мин', ' min')
+      end.caption + ' — ' + sceneTimeReading(end.time, timeUnit)
     )).join(' · ')}</p>}
     {mode === 'graph' && showMeasurements && !!simulation.graphBreaks?.size && <p className="mv-empty">{tr('На графике показаны отдельные циклы. Для любого выбранного момента значение рассчитывается точно.', 'The graph shows selected cycles. Readings are calculated exactly at any selected time.')}</p>}
     {chartPoints.length > 0 && mode === 'graph' && <div className="mv-key">{showMeasurements && <span>{tr('━ Модель', '━ Model')}</span>}{facts.lines.length > 0 && <span>{tr('○ Ломаная из условия', '○ Graph from the problem')}</span>}{chartPoints.some(point => !point.vertex) && <span>{tr('◇ Дано', '◇ Given')}</span>}</div>}

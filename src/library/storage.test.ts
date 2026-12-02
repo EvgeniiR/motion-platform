@@ -187,6 +187,17 @@ describe('draft storage', () => {
     expect(readDraft()).toEqual(otherTab);
   });
 
+  it('protects the existing draft when storage becomes available after a failed initial read', () => {
+    const original = JSON.stringify(document('Previously saved lesson'));
+    storage.setItem(DRAFT_STORAGE_KEY, original);
+    vi.spyOn(storage, 'getItem').mockImplementationOnce(() => {
+      throw new DOMException('Storage blocked', 'SecurityError');
+    });
+    expect(() => readDraft()).toThrow('unavailable');
+    expect(() => writeDraft(document('Edits to the fallback lesson'))).toThrow('draft-changed');
+    expect(storage.getItem(DRAFT_STORAGE_KEY)).toBe(original);
+  });
+
   it('detects a conflict when another tab replaces the observed draft with a newer format', () => {
     writeDraft(document());
     const other = JSON.stringify({ ...document('Newer format'), version: 99 });

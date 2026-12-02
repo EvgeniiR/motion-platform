@@ -14,7 +14,7 @@ const signs = { add: ' + ', sub: ' − ', mul: '·', div: '/' };
 // A fraction of one job stays a fraction when several performers' shares are added.
 export function rateNumber(unit: string, rate: Rational): string {
   const label = displayUnit(unit,'en');
-  return label === 'job/h' || label === 'job/min' ? rate.toString().replace(/^-/, '−') : format(rate);
+  return ['job/min', 'job/h', 'job/d'].includes(label) ? rate.toString().replace(/^-/, '−') : format(rate);
 }
 
 export function timeAtRate(amount: Rational, rate: Rational, unit: string): string {
@@ -28,6 +28,7 @@ export function rateUnitInProse(unit: string, rate: Rational): string {
     const recognized = displayUnit(unit, 'en');
     if (recognized === 'job/min') return tr('работы в минуту', label);
     if (recognized === 'job/h') return tr('работы в час', label);
+    if (recognized === 'job/d') return tr('работы в день', label);
   }
   return label;
 }
@@ -100,7 +101,7 @@ export function rateSumText(rates: Linear[], problem: Problem): string {
 
 function elapsedInRateUnit(minutes: Rational, period: Rational) {
   const duration = minutes.div(period);
-  const conversion = period.cmp(1) === 0 ? '' : tr('{{0}} мин = {{1}} ч. ', '{{0}} min = {{1}} h. ', format(minutes), format(duration));
+  const conversion = period.cmp(1) === 0 ? '' : tr('{{0}} мин = {{1}} {{2}}. ', '{{0}} min = {{1}} {{2}}. ', format(minutes), format(duration), unitName(period.cmp(60) === 0 ? 'h' : 'd'));
   return {duration, conversion};
 }
 

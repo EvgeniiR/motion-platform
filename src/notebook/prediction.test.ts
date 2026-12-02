@@ -55,3 +55,23 @@ it('localizes a saved prediction without rewriting its caption, axes or exact co
     expect(graph).toEqual(before)
   })
 })
+
+it('keeps daily prediction points and comparison on the saved time axis', () => {
+  const lesson = catalog.find(item => item.id === 'exercise-team-transfer')!
+  const seed = {
+    quantity:{kind:'position' as const, actorId:lesson.scene.actors[0].id},
+    yAxis:{label:'Работа',unit:lesson.scene.unit}, duration:lesson.scene.duration, statedValues:[],
+  }
+  const note = newPrediction(seed, 'd')
+  const {graph} = note
+  expect(graph.xAxis.unit).toBe('сут')
+  expect(graph.prediction?.bounds.xMax).toBe('16')
+  const proof = resolveScene(lesson)
+  expect(comparePrediction(graph, lesson, proof)?.map(point => point.x)).toEqual(['0','7','16'])
+  const stored = serializeLessonDocument({version:2,lesson,notes:[note]})
+  expect(decodeLessonDocument(stored).notes).toEqual([note])
+  expect(() => decodeLessonDocument({...stored,version:13})).toThrow('requires document version 14')
+  // Older predictions in this same lesson retain the original minute calibration.
+  const earlier = newPrediction(seed)
+  expect(comparePrediction(earlier.graph, lesson, proof)?.map(point => point.x)).toEqual(['0','10080','23040'])
+})

@@ -1,6 +1,6 @@
 import { tr } from '../i18n/messages'
 import type { Scalar } from '../domain/model'
-import { minutesPerPeriod } from '../domain/model'
+import { periodTimeUnit } from '../domain/model'
 import { displayQuantityUnit, displayUnit, normalizeScalar, sceneUnits } from '../domain/units'
 import { divisionText, rateNumber, rateUnitInProse } from './notation'
 import { format, reader, type Problem, type Step } from './facts'
@@ -17,8 +17,7 @@ export function measuredFlowSteps(problem: Problem): FlowMeasurement[] {
   const tank = scene.environment === 'tank'
   if ((!tank && scene.environment !== 'work') || scene.independentStocks || scene.actors.some(a => a.stages.length !== 1)) return []
   const units = sceneUnits(scene)
-  const period = minutesPerPeriod(scene.period)
-  const timeUnit = period === 60 ? 'h' : 'min'
+  const timeUnit = periodTimeUnit(scene.period)
   const read = reader(problem)
   function measure(expression: Scalar) {
     if (typeof expression === 'string' || !('op' in expression) || expression.op !== 'div') return

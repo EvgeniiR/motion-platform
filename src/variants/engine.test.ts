@@ -27,6 +27,16 @@ function teacher(id:string, values:VariantValues) {
 }
 
 describe('individual checked problems', () => {
+  it.each(['distance', 'averageSpeed'] as const)('rechecks a changed velocity vertex for a %s question', async kind => {
+    const doc = subject('exercise-speed-chart')
+    doc.lesson.question = kind === 'distance'
+      ? {kind, actorId:'speed', minutes:'300'}
+      : {kind, actorId:'speed', fromMinutes:'0', toMinutes:'300'}
+    // Raising the peak by 20 km/h adds a triangle with a one-hour base.
+    const result = await runVariants(doc, {kind:'teacher', values:{'graph:leg-7:to':'100'}})
+    expect(result.added[0]?.answer, result.message).toBe(kind === 'distance' ? '160 км' : '32 км/ч')
+  })
+
   it('keeps checking a saved pursuit condition from before the scene stories revision', async () => {
     const doc = subject('cyclist-pursuit')
     doc.lesson.id = 'saved-pursuit'

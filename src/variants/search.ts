@@ -18,7 +18,7 @@ import { solve, type Solution } from '../solver/solve'
 import { VariantValueError, variantInputs, varyLesson, type VariantInput } from './sources'
 import { catalogStatementLocales, catalogVariantSource, catalogWordingInputs, catalogWordingUsesSpeedProfileFigure } from './catalogVariantStatement'
 import { checkCountAnswer, checkCountFacts } from './countFacts'
-import { speedProfileFigureValues, speedProfileProposals } from './speedProfileVariants'
+import { velocityGraphFigureValues, speedProfileProposals } from './speedProfileVariants'
 import { fitsVariantValues, variantBasis, variantCount, variantStorageLimits, variantValuesKey, type StoredVariant, type VariantValues } from './model'
 import type { CheckedVariant, VariantProgress, VariantRequest, VariantResult } from './engine'
 
@@ -165,6 +165,7 @@ function methodProfile(solution:Solution, lesson:Lesson): {key:string; terminalR
   const evidence = ev?.kind === 'route' ? [ev.kind, ev.quantity, ev.rows.map(r => numberPattern(r.caption))]
     : ev?.kind === 'trainPassage' ? [ev.kind, ev.direction, ev.origin, ev.rows.map(r => r.reason)]
     : ev?.kind === 'graphSpeed' ? [ev.kind, ev.quantity]
+    : ev?.kind === 'velocityArea' ? [ev.kind, ev.quantity, ev.segments.map(s => [q(s.fromVelocity).cmp(0), q(s.toVelocity).cmp(0)])]
     : ev?.kind === 'encounterParameter' ? [ev.kind, ev.reading.kind, ev.reading.seriesIndex, ev.rows.map(r => r.reason)]
     : ev && [ev.kind, ev.rows.map(r => r.reason)]
   const steps = solution.steps.map(s => [
@@ -261,7 +262,7 @@ function prepare(doc:StatementSource):Basis {
   if (variantBasis(doc).length > variantStorageLimits.basisLength)
     throw new VariantValueError(tr('В условии слишком много изменяемых величин для сохранения набора.', 'The problem has too many editable quantities to save a set of variants.'))
   const figureValues = (!catalogWording || catalogWordingUsesSpeedProfileFigure(doc))
-    ? speedProfileFigureValues(doc.lesson) : {}
+    ? velocityGraphFigureValues(doc.lesson) : {}
   return {doc, inputs, original, statement, renderings, sourceId, catalogWording, figureValues, solution,
     method:verificationWording('ru', 'original', () => methodProfile(solution, doc.lesson)), answerForm:answerProfile(solution.answer),
     warnings:!catalogWording && doc.statement?.nodes.some(n => n.kind === 'text' && /\d/u.test(n.text)) ? [fixedNumberWarning()] : []}
@@ -317,7 +318,7 @@ function check(base:Basis, stored:StoredVariant, used:Used):CheckedVariant {
   if (doc.statement && !base.catalogWording && !base.renderings.some(rendering => matchesGeneratedStatement(doc, rendering))) {
     throw unverifiedStatement()
   }
-  const figureValues = Object.keys(base.figureValues).length ? speedProfileFigureValues(lesson) : {}
+  const figureValues = Object.keys(base.figureValues).length ? velocityGraphFigureValues(lesson) : {}
   const condition = conditionKey(statement, figureValues)
   if (used.conditions.has(condition)) throw new VariantValueError(tr('При этих числах условие на карточке совпадает с уже имеющимся.', 'These numbers produce a problem statement already in the set.'))
   const locales: readonly AppLocale[] = base.catalogWording ? catalogStatementLocales : ['ru']

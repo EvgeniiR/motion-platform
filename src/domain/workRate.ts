@@ -1,4 +1,7 @@
-import type { Lesson, Scalar, Scene } from './model'
+import { appLocale } from '../i18n/locale'
+import { periodTimeUnit, type Lesson, type Scalar, type Scene, type WorkTimeUnit } from './model'
+import type { Rational } from './rational'
+import { displayUnit } from './unitRegistry'
 
 function sameScalar(a: Scalar, b: Scalar): boolean {
   if (typeof a === 'string' || typeof b === 'string') return a === b
@@ -22,7 +25,17 @@ export function workerForOrderRate(scene: Scene, order: Scalar, rate: Scalar) {
 }
 
 /** Historically, comparison experiments report their scene period and single-clock stock targets report minutes. */
-export function stockAnswerUnit({question, workComparison, scene}: Pick<Lesson, 'question' | 'workComparison' | 'scene'>): 'h' | 'min' {
+export function stockAnswerUnit({question, workComparison, scene}: Pick<Lesson, 'question' | 'workComparison' | 'scene'>): WorkTimeUnit {
   if (question.kind === 'stockTarget' && question.answerUnit) return question.answerUnit
-  return workComparison && scene.period === 'hour' ? 'h' : 'min'
+  return workComparison || scene.period === 'day' ? periodTimeUnit(scene.period) : 'min'
+}
+
+const dayPlurals = new Intl.PluralRules('ru')
+
+/** Full day counts read naturally in a worked answer; axes retain their unit symbol. */
+export function formatWorkTime(value: Rational, unit: WorkTimeUnit, number: string): string {
+  if (unit !== 'd') return number + ' ' + displayUnit(unit)
+  if (appLocale() === 'en') return number + (value.abs().cmp(1) === 0 ? ' day' : ' days')
+  const form = value.denominator === 1n ? dayPlurals.select(Number(value.abs().numerator % 100n)) : 'other'
+  return number + (form === 'one' ? ' день' : form === 'many' ? ' дней' : ' дня')
 }

@@ -1,15 +1,37 @@
 import { describe, expect, it } from 'vitest'
 import { withAppLocale } from '../i18n/locale'
+import type { Lesson } from '../domain/model'
 import { solve } from '../solver/solve'
 import { isDetachedCatalogVariantCondition } from '../variants/catalogVariantStatement'
 import { runVariants } from '../variants/engine'
 import { varyLesson } from '../variants/sources'
 import { documentForIndependentCopy } from './builtinLocale'
 import { catalog } from './catalog'
-import { generateStatement, generatedStatementNodes } from './statement'
+import { generateStatement, generatedStatementNodes, generateStatementQuestion } from './statement'
 import { resolveStatement } from './statementBindings'
 import { withStatementEdition } from './statementWording'
 import { builtinDocument } from './taskbookMetadata'
+
+it.each(['ru','en'] as const)('expresses a daily work schedule and the requested answer unit in %s', locale => withAppLocale(locale, () => {
+  const lesson: Lesson = {
+    id:'daily-order', title:'Print order', parameters:[],
+    scene:{environment:'work',unit:'item',period:'day',extent:'50',duration:'14400',landmarks:[],
+      actors:['Alex','Blair'].map((name,i) => ({name,id:name,glyph:'worker',color:'#176d66',initial:'0',
+        stages:[{id:name+'-start',start:{kind:'time',minutes:i ? '4320' : '0'},rate:'4'}]}))},
+    question:{kind:'stockTarget',target:'50'},
+  }
+  expect(generateStatement(lesson)).toContain(locale === 'ru' ? 'Через 3 дня' : 'After 3 days')
+  expect(generateStatementQuestion(lesson)).toContain(locale === 'ru' ? 'сколько дней' : 'How many days')
+  // A separately measured delay keeps the unit the author gave it.
+  lesson.parameters.push({id:'delay',label:'Delay',given:true,unit:'h',value:'72'})
+  lesson.scene.actors[1].stages[0].start = {kind:'time',minutes:{param:'delay'}}
+  lesson.question = {kind:'stockTarget',target:'50',answerUnit:'h'}
+  const linked = {version:1 as const,nodes:generatedStatementNodes(lesson)}
+  const statement = resolveStatement({lesson,statement:linked}).text
+  expect(statement).toBe(generateStatement(lesson))
+  expect(statement).toContain(locale === 'ru' ? '72 ч' : '72 h')
+  expect(statement).toContain(locale === 'ru' ? 'сколько часов' : 'How many hours')
+}))
 
 describe('joint work with stated solo durations', () => {
   const examples = catalog.filter(lesson => lesson.id.startsWith('ege-work-solo-to-together-'))

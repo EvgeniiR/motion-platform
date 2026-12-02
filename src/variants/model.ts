@@ -16,6 +16,7 @@ export interface VariantSettings {
   repeat: boolean;
   print: 'cards' | 'answers' | 'both';
   decimals: boolean;
+  instruction?: string;
 }
 
 export interface ClassVariantSet extends VariantSettings {
@@ -33,6 +34,7 @@ export const variantStorageLimits = {
   rowBytes: 2048,
   excluded: 200,
   basisLength: 256 * 1024,
+  instructionLength: 8192,
 } as const;
 
 export const defaultVariantSettings: Readonly<VariantSettings> = {
@@ -120,22 +122,26 @@ function invalid(): never {
   throw new Error('Invalid class variants');
 }
 
-export function variantSettings({ count, perPage, drawing, nameLine, repeat, print, decimals }: VariantSettings): VariantSettings {
-  return { count, perPage, drawing, nameLine, repeat, print, decimals };
+export function variantSettings({ count, perPage, drawing, nameLine, repeat, print, decimals, instruction }: VariantSettings): VariantSettings {
+  return { count, perPage, drawing, nameLine, repeat, print, decimals, ...(instruction && { instruction }) };
 }
 
 function decodeSettings(value: Record<string, unknown>): VariantSettings {
-  const { count, perPage, drawing, nameLine, repeat, print, decimals } = value;
+  const { count, perPage, drawing, nameLine, repeat, print, decimals, instruction } = value;
   if (!fitsCount(count) || (perPage !== 2 && perPage !== 4)
     || typeof drawing !== 'boolean' || typeof nameLine !== 'boolean'
     || typeof repeat !== 'boolean' || typeof decimals !== 'boolean'
     || (print !== 'cards' && print !== 'answers' && print !== 'both')) return invalid();
-  return { count, perPage, drawing, nameLine, repeat, print, decimals };
+  if (instruction !== undefined && (typeof instruction !== 'string' || instruction.length > variantStorageLimits.instructionLength)) return invalid();
+  return variantSettings({ count, perPage, drawing, nameLine, repeat, print, decimals, instruction });
 }
 
 /** Read the complete private collection before exposing any of it to document callers. */
 export function decodeClassVariantSet(input: unknown): ClassVariantSet {
-  if (!isRecord(input) || !exactKeys(input, [...Object.keys(defaultVariantSettings), 'basis', 'variants', 'excluded'])) return invalid();
+  if (!isRecord(input)) return invalid();
+  const keys = [...Object.keys(defaultVariantSettings), 'basis', 'variants', 'excluded'];
+  if (Object.hasOwn(input, 'instruction')) keys.push('instruction');
+  if (!exactKeys(input, keys)) return invalid();
   const settings = decodeSettings(input);
   const { basis, variants, excluded } = input;
   if (typeof basis !== 'string' || !basis.trim() || basis.length > variantStorageLimits.basisLength
@@ -182,7 +188,9 @@ export function withVariantSettings(
   set: ClassVariantSet,
   settings: Partial<Omit<VariantSettings, 'count'>>,
 ): ClassVariantSet {
-  return { ...set, ...settings };
+  const next = { ...set, ...settings };
+  if (!next.instruction) delete next.instruction;
+  return next;
 }
 
 export function excludedVariantValues(set: ClassVariantSet): VariantValues[] {

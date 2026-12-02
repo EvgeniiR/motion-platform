@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { type Lesson, type WorkComparisonFact, type WorkRun } from '../domain/model'
+import { type Lesson, type WorkComparisonFact, type WorkRun, type WorkTimeUnit } from '../domain/model'
+import { withAppLocale } from '../i18n/locale'
+import { comparisonFactText, comparisonQuestionText } from '../content/workComparisonText'
 import { validateLesson } from '../domain/validation'
 import { resolveScene } from './sceneInference'
 import { solve } from './solve'
 import { analyzeWorkComparison } from './workComparison'
 
-const completion = (run: WorkRun, value: string, unit: 'min' | 'h' = 'min'): WorkComparisonFact =>
+const completion = (run: WorkRun, value: string, unit: WorkTimeUnit = 'min'): WorkComparisonFact =>
   ({id: run, kind: 'completion', run, value, unit})
 const difference = (value: string, longer: 'first'|'second' = 'second'): WorkComparisonFact =>
   ({id: 'gap', kind: 'difference', value, unit: 'min', longer})
@@ -143,6 +145,29 @@ describe('independent constant-rate experiments with a common quantity', () => {
     expect(calculation).toContain('2t(6t + 1)')
     expect(calculation).toContain('2(6t + 1) + 12t = 7t(6t + 1)')
     expect(calculation).toContain('42t² − 17t − 2 = 0')
+  })
+
+  it('compares daily work rates across mixed units with playback cues in minutes', () => {
+    const first = completion('first', '21', 'd')
+    const lesson = example([first, completion('together', '216', 'h')], 'second', false)
+    lesson.scene.period = 'day'
+    // 1/9 − 1/21 = 4/63 jobs per day.
+    lesson.scene.unit = 'job'
+    lesson.scene.extent = '1'
+    lesson.question = {kind: 'stockTarget', target: '1'}
+    const result = solve(lesson)
+    expect(result).toMatchObject({answer: '15,75 дня', moment: {minutes: '22680', workRun: 'second'}})
+    expect(result.steps.map(step => step.body).join(' ')).toContain('216 ч = 9 сут')
+    expect(result.steps.find(step => step.model)?.model?.rows.at(-1)?.values[0]).toBe('1/9 − 1/21 = 4/63')
+    expect(display(lesson, 'together').simulation.stateAt(1440).stock?.toString()).toBe('1/9')
+    expect(comparisonQuestionText(lesson)).toContain('За сколько дней')
+    expect(comparisonFactText(lesson, first)).toContain('21 день')
+    withAppLocale('en', () => {
+      expect(solve(lesson).answer).toBe('15.75 days')
+      expect(comparisonQuestionText(lesson)).toContain('How many days')
+    })
+    lesson.question.answerUnit = 'h'
+    expect(solve(lesson).answer).toBe('378 ч')
   })
 
   it('derives one duration from the other and a directed difference', () => {

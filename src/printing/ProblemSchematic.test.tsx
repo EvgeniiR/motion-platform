@@ -28,6 +28,19 @@ function hideSampleValues(lesson: Lesson) {
 }
 
 describe('printable problem schematics', () => {
+  it.each(['ru','en'] as const)('prints velocity observations in speed units in %s', locale => withAppLocale(locale, () => {
+    const {lesson} = entry('exercise-speed-chart')
+    const actorId = lesson.scene.actors[0].id
+    lesson.question = {kind:'distance',actorId,minutes:'300'}
+    lesson.observations = [
+      {id:'reading',quantity:{kind:'position',actorId},minutes:'255',value:'30'},
+      {id:'variation',quantity:{kind:'distance',actorId},minutes:'255',value:'210'},
+    ]
+    const markup = renderToStaticMarkup(<ProblemSchematic lesson={lesson} statement={resolveStatement({lesson}).text}/>)
+    expect(markup).toContain(locale === 'ru' ? '· Скорость</td><td>30 км/ч' : '· Velocity</td><td>30 km/h')
+    expect(markup).toContain(locale === 'ru' ? '· Суммарное изменение скорости</td><td>210 км/ч' : '· Total variation in velocity</td><td>210 km/h')
+  }))
+
   it('shows departures from the given route points and the stated trigger', () => withAppLocale('ru', () => {
     const markup = render('cyclist-pursuit')
     expect(markup).toContain('6 км')

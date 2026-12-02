@@ -1,5 +1,5 @@
 import { DomainError } from './errors'
-import { parameterIds, resolveScalar, type Parameter, type Scalar, type Scene } from './model'
+import { parameterIds, periodTimeUnit, resolveScalar, type Parameter, type Scalar, type Scene } from './model'
 import { q, type Rational } from './rational'
 import { findUnitScale, splitUnit, type UnitScale } from './unitRegistry'
 
@@ -65,7 +65,7 @@ function ensureCompatible(actual: Unit, expected: Unit, source?: string) {
 }
 
 export function sceneUnits(scene: Pick<Scene, 'unit' | 'period'>) {
-  return {quantity: scene.unit, rate: scene.unit + (scene.period === 'hour' ? '/h' : '/min'), time: 'мин'}
+  return {quantity: scene.unit, rate: scene.unit + '/' + periodTimeUnit(scene.period), time: 'мин'}
 }
 
 interface Leaf {value: string | {param: string}; unit?: Unit}

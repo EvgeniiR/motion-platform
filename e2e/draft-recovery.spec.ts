@@ -21,6 +21,73 @@ async function readActiveDraft(page: Page) {
   return page.evaluate(key => localStorage.getItem(key), DRAFT_STORAGE_KEY);
 }
 
+async function failGuestWrite(page: Page) {
+  await page.goto('/motion/');
+  await page.getByRole('button', { name: 'Решение', exact: true }).click();
+  await page.getByRole('button', { name: 'Добавить шаг', exact: true }).click();
+  const step = page.getByRole('textbox', { name: 'Шаг 1', exact: true });
+  await step.fill('Решаем по таблице.');
+  const original = await readActiveDraft(page);
+  await page.evaluate(key => {
+    const write = Storage.prototype.setItem;
+    sessionStorage.setItem('test-draft-full', '1');
+    Storage.prototype.setItem = function (name, value) {
+      if (this === localStorage && name === key && sessionStorage.getItem('test-draft-full')) {
+        throw new DOMException('Storage quota reached', 'QuotaExceededError');
+      }
+      write.call(this, name, value);
+    };
+  }, DRAFT_STORAGE_KEY);
+  await step.fill('Проверяем ответ подстановкой.');
+  const panel = page.getByRole('region', { name: 'Правки черновика не сохранены' });
+  await expect(panel.getByRole('alert')).toContainText('На устройстве закончилось место');
+  return { original, panel, step };
+}
+
+test('protects guest edits on a failed write, exports the latest work and retries the draft', async ({ page }) => {
+  const { original, panel, step } = await failGuestWrite(page);
+  const retry = panel.getByRole('button', { name: 'Повторить сохранение' });
+  await retry.click();
+  await expect(panel).toBeVisible();
+  expect(await readActiveDraft(page)).toBe(original);
+
+  const pendingWarning = page.waitForEvent('dialog');
+  const reload = page.evaluate(() => location.reload());
+  const warning = await pendingWarning;
+  expect(warning.type()).toBe('beforeunload');
+  await warning.dismiss();
+  await reload;
+  const finalText = 'Проверили оба случая.';
+  await step.fill(finalText);
+  const download = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Скачать файл урока' }).click();
+  const file = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+  expect(file.document.notes).toMatchObject([{ text: finalText }]);
+  expect(await readActiveDraft(page)).toBe(original);
+  await page.evaluate(() => sessionStorage.removeItem('test-draft-full'));
+  await retry.click();
+  await expect(panel).toHaveCount(0);
+  expect(JSON.parse((await readActiveDraft(page))!).notes).toMatchObject([{ text: finalText }]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Решение', exact: true }).click();
+  await expect(step).toHaveValue(finalText);
+});
+
+test('retrying a guest write preserves another tab’s intervening changes', async ({ page, context }) => {
+  const { panel, step } = await failGuestWrite(page);
+  const other = await context.newPage();
+  await other.goto('/motion/');
+  await other.getByRole('button', { name: 'Решение', exact: true }).click();
+  const sharedText = 'Другая вкладка сохранила своё решение.';
+  await other.getByRole('textbox', { name: 'Шаг 1', exact: true }).fill(sharedText);
+  await page.evaluate(() => sessionStorage.removeItem('test-draft-full'));
+  await panel.getByRole('button', { name: 'Повторить сохранение' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Черновик изменился в другой вкладке' })).toBeVisible();
+  await expect(step).toHaveValue('Проверяем ответ подстановкой.');
+  expect(JSON.parse((await readActiveDraft(page))!).notes).toMatchObject([{ text: sharedText }]);
+});
+
 test('downloads a future draft from the board and its library backup after continuing', async ({ page }) => {
   const raw = JSON.stringify({
     version: 99,

@@ -1,7 +1,7 @@
 import { tr } from '../i18n/messages'
 import { displayLesson } from '../content/builtinLocale'
 import type { ReactNode } from 'react'
-import { exact } from '../timeline/labels'
+import { sceneTimeReading, sceneTimeUnit } from '../timeline/labels'
 import type { Lesson } from '../domain/model'
 import { pairedTrialCaption } from '../solver/pairedContributions'
 import type { SceneResolution } from '../solver/sceneInference'
@@ -29,7 +29,7 @@ export function SceneBasis({lesson, proof, trial, toggle, readingChoice, publicP
     description = tr('Положение этого участника принято за ноль.', 'This participant’s position is zero in this frame.')
   } else if (proof.kind === 'underdetermined' && proof.workTotal) {
     const through = proof.workTotal[proof.workTotal.length - 1].end
-    title = through.cmp(lesson.scene.duration) < 0 ? tr('Общий результат определён до {{0}} мин включительно', 'Combined output is known through {{0}} min', exact(through)) : tr('Можно определить, сколько сделано вместе', 'Combined output can be determined')
+    title = through.cmp(lesson.scene.duration) < 0 ? tr('Общий результат определён до {{0}} включительно', 'Combined output is known through {{0}}', sceneTimeReading(through, sceneTimeUnit(lesson))) : tr('Можно определить, сколько сделано вместе', 'Combined output can be determined')
     description = tr('В графике и таблице доступен общий результат. Для отдельных участников данных недостаточно.', 'The graph and table show combined output. There is insufficient information to determine each participant’s output.')
   } else if (proof.kind === 'underdetermined' && (answerDetermined || proof.determinedAnswer)) {
     title = tr('Условие определяет ответ задачи', 'The givens determine the answer')

@@ -1,6 +1,8 @@
 import type { Actor, Stage } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { tr } from '../i18n/messages'
+import { stockAnswerUnit } from '../domain/workRate'
+import { stockQuestionDuration } from './durationQuestionUnit'
 import { join, localPhrase as say, type Phrase, type StatementStory, type StoryContext } from './statementStory'
 
 type TimedStage = Stage & {start: Extract<Stage['start'], {kind: 'time' | 'afterPrevious'}>}
@@ -130,7 +132,7 @@ export function tankStory(ctx: StoryContext): StatementStory | undefined {
   // Keep the shared question wording for authored exercises that reference it.
   // A target already present at time zero does not require the tank to fill or empty.
   if (target?.cmp(initial) !== 0) return {facts}
-  const unit = question.answerUnit === 'h' ? tr('часов', 'many hours') : tr('минут', 'many minutes')
+  const unit = stockQuestionDuration(stockAnswerUnit(ctx.lesson))
   return {facts, question: say(
     'Через сколько {{0}} от начала отсчёта в баке впервые будет {{1}} воды?',
     'How {{0}} after the start will the tank first contain {{1}} of water?',

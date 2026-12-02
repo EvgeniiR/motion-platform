@@ -10,7 +10,7 @@ import { decodeClassVariantSet, isSceneVariantBasis, type ClassVariantSet } from
 
 export type { NotebookStep } from '../notebook/model';
 
-const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
+const lessonDocumentVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
 export const LATEST_LESSON_DOCUMENT_VERSION = Math.max(...lessonDocumentVersions);
 
 export interface LessonDocument {
@@ -169,7 +169,11 @@ function isLessonDocumentVersion(value: unknown): value is LessonDocument['versi
 /** The earliest wire version that understands all the teaching data in this document. */
 export function requiredLessonDocumentVersion({
   lesson, statement, notes, classVariants,
-}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 {
+}: Pick<LessonDocument, 'lesson' | 'statement' | 'notes' | 'classVariants'>): Exclude<LessonDocument['version'], 1> {
+  if (classVariants?.instruction || lesson.scene.period === 'day' ||
+    (lesson.question.kind === 'stockTarget' && lesson.question.answerUnit === 'd') ||
+    lesson.workComparison?.facts.some(fact => fact.unit === 'd') ||
+    notes.some(note => note.kind === 'graph' && note.graph.prediction?.timeUnit === 'd')) return 14;
   if (lesson.scene.finiteWork) return 13;
   if (lesson.question.kind === 'speedProfile') return 12;
   if (statement?.nodes.some(node => node.kind === 'reference' && node.form !== undefined)) return 11;
@@ -424,6 +428,8 @@ function checkDraftConflict(store: Storage, key: string, current: string | null,
   }
   if (observed && current !== retry) throw new LessonStorageError('draft-changed');
   parseDraft(current);
+  // Storage may have been unavailable when this tab first tried to read the draft.
+  if (!observed && current !== null && current !== retry) throw new LessonStorageError('draft-changed');
 }
 
 export function writeDraft(doc: LessonDocument, scope?: AccountDeviceWorkspace): void {

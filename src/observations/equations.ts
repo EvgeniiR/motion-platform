@@ -2,6 +2,7 @@ import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { isMeasuredTrain, trainLeftEnd } from '../domain/train'
 import { sceneUnits } from '../domain/units'
+import { velocityObservationLabel } from '../domain/velocityScene'
 import type { Observation } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { at, label, stockAt } from '../solver/answers'
@@ -48,6 +49,9 @@ function readingName(reading: Observation, problem: Problem) {
   }
   const actor = problem.scene.actors.find(item => item.id === quantity.actorId)
   if (!actor) throw new Contradiction(tr('Измерение ссылается на отсутствующего участника.', 'The measurement refers to a missing participant.'))
+  const velocity = velocityObservationLabel(problem.scene, quantity.kind)
+  if (velocity) return problem.scene.actors.length === 1 ? velocity + ' ' + time :
+    tr('{{0}} на графике «{{1}}» {{2}}', '{{0}} on the graph “{{1}}” {{2}}', velocity, actor.name, time)
   if (isMeasuredTrain(problem.scene.environment, actor) && (quantity.kind === 'leftEnd' || quantity.kind === 'position')) {
     return quantity.kind === 'leftEnd'
       ? tr('Левый конец поезда «{{0}}» {{1}}', 'Left end of {{0}} {{1}}', actorProseName(actor), time)

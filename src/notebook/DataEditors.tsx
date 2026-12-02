@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { tr } from '../i18n/messages';
 import { usePendingLanguageEdit } from '../display/DisplayPreferences';
+import { displayUnit } from '../domain/units';
 import type { Lesson } from '../domain/model';
 import { expandPredictionY, predictionAxes, predictionHeading } from './prediction';
 import { Icon } from '../app/ui';
@@ -134,11 +135,11 @@ export function TableEditor({ table, onChange }: { table: NotebookTable; onChang
   );
 }
 
-function PredictionScale({bounds, apply}: {bounds:PredictionBounds; apply:(bounds:PredictionBounds) => void}) {
+function PredictionScale({bounds, timeUnit, apply}: {bounds:PredictionBounds; timeUnit:string; apply:(bounds:PredictionBounds) => void}) {
   const [draft, setDraft] = useState(bounds);
   usePendingLanguageEdit(draft.xMax !== bounds.xMax || draft.yMin !== bounds.yMin || draft.yMax !== bounds.yMax);
   const boundsFields = [
-    ['xMax',tr('Конец шкалы времени, мин', 'End of time axis, min')],
+    ['xMax',tr('Конец шкалы времени, {{0}}', 'End of time axis, {{0}}', displayUnit(timeUnit))],
     ['yMin',tr('Нижняя граница оси y', 'Lower y-axis bound')],
     ['yMax',tr('Верхняя граница оси y', 'Upper y-axis bound')],
   ] as const;
@@ -250,7 +251,7 @@ export function GraphEditor({graph, lesson, onChange, comparison}: {
       <details>
         <summary>{tr('Масштаб и название', 'Scale and title')}</summary>
         {title}
-        <PredictionScale key={JSON.stringify(prediction.bounds)} bounds={prediction.bounds}
+        <PredictionScale key={JSON.stringify(prediction.bounds)} bounds={prediction.bounds} timeUnit={prediction.timeUnit ?? 'min'}
           apply={bounds => change({...graph,prediction:{...prediction,bounds}})}/>
       </details>
     </fieldset>

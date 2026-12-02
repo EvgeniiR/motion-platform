@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { DisplayPreferencesButton, LocaleChangeGuard } from '../display/DisplayPreferences'
 import { catalog } from '../content/catalog'
 import { displayBuiltinTitle, documentForIndependentCopy } from '../content/builtinLocale'
+import { canonicalJson } from '../domain/canonicalJson'
 import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
 import { describeDomainError } from '../domain/validation'
@@ -15,11 +16,11 @@ import { discardPendingSaveReturn, takeAccountLink, takeAccountReturn, takeProvi
   type AccountLink, type AccountReturn, type ProviderReturn } from '../cloud/accountLink'
 import { createTaskbookClient } from '../taskbook/client'
 import { isOriginalBuiltin, parseBuiltinLink } from '../library/builtinLinks'
-import { DraftConflictRecovery, DraftRecovery, type DraftConflict } from '../library/DraftRecovery'
+import { DraftConflictRecovery, DraftRecovery, UnsavedDraftRecovery, type DraftConflict } from '../library/DraftRecovery'
 import { downloadLessonFile, lessonFileErrorMessage } from '../library/lessonFile'
 import { ACCOUNT_EXIT_KEY, accountDeviceHasDraft, accountDeviceWorkspace, accountWorkspaceInvalidated,
   announceAccountExit, clearAccountDeviceCopies, clearConflictingDraft, clearGuestDraft, finishAccountDraftLanguageReload, LessonStorageError, matchesDeviceDraft, readConflictingDraft, writeConflictingDraft, openVariantDocument, readDraft, recoverUnreadableDraft,
-  replaceDraft, sameLessonDocument, saveLesson, saveLessonCopy, stageAccountDraftForLanguageReload, stageGuestDraftForLanguageReload, takeGuestDraftForLanguageReload, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
+  replaceDraft, requiredLessonDocumentVersion, sameLessonDocument, saveLesson, saveLessonCopy, stageAccountDraftForLanguageReload, stageGuestDraftForLanguageReload, takeGuestDraftForLanguageReload, UnreadableDraftError, writeDraft, type AccountDeviceWorkspace, type LessonDocument } from '../library/storage'
 import { storageErrorMessage } from '../library/storageMessages'
 import { parseTaskLink } from '../taskbook/links'
 import { ClassVariantsDialog } from '../variants/ClassVariantsDialog'
@@ -34,6 +35,8 @@ import { Brand, Dialog, Icon } from './ui'
 import './workbench.css'
 
 type AccountEntry = AccountReturn & { link?: AccountLink; providerReturn?: boolean; outcome?: ProviderReturn }
+type StatementFields = Pick<LessonDocument, 'statement' | 'statementOverride'>
+type ProblemContent = Pick<LessonDocument, 'lesson'> & StatementFields
 
 type Modal =
   | { kind: 'library'; entry?: LibraryEntry; account?: AccountEntry }
@@ -130,6 +133,7 @@ export default function App() {
   const priorLocal = useRef<ReturnType<typeof initialDocument>>(undefined)
   const unsavedAccountEdits = useRef(new Map<string, { workspace: AccountDeviceWorkspace; document: LessonDocument }>())
   const [issue,setIssue] = useState(initial.error)
+  const [guestWriteFailure,setGuestWriteFailure] = useState<{ doc: LessonDocument; message: string }>()
   const [conflict,setConflict] = useState(initial.conflict)
   const [unreadableDraft,setUnreadableDraft] = useState(initial.unreadableDraft)
   const [recoveryError,setRecoveryError] = useState('')
@@ -161,7 +165,7 @@ export default function App() {
   const lessonHeading = useRef<HTMLHeadingElement>(null)
   const variantTrigger = useRef<HTMLButtonElement>(null)
   const [message,setMessage] = useState('')
-  const [undo,setUndo] = useState<Lesson>()
+  const [undo,setUndo] = useState<ProblemContent>()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useLayoutEffect(() => {
     // Consume one-time account returns only after this application has mounted.
@@ -193,16 +197,17 @@ export default function App() {
     if (!account?.providerReturn || account.outcome || !cloud.session) return
     resumeAccountDestination(account)
   }, [account, cloud.session])
-  const needsUnloadWarning = unsavedAccountEdits.current.size > 0 ||
+  const guestFailure = guestWriteFailure?.doc === localDraft ? guestWriteFailure : undefined
+  const needsUnloadWarning = Boolean(guestFailure) || unsavedAccountEdits.current.size > 0 ||
     Boolean(activeWorkspace ? !saved : conflict && !conflict.persisted && (!conflict.copy || conflict.copy === 'file'))
   useEffect(() => {
     if (!needsUnloadWarning) return
-    function warnAboutUnsavedConflict(event: BeforeUnloadEvent) {
+    function warnAboutUnsavedDraft(event: BeforeUnloadEvent) {
       event.preventDefault()
       event.returnValue = true
     }
-    window.addEventListener('beforeunload', warnAboutUnsavedConflict)
-    return () => window.removeEventListener('beforeunload', warnAboutUnsavedConflict)
+    window.addEventListener('beforeunload', warnAboutUnsavedDraft)
+    return () => window.removeEventListener('beforeunload', warnAboutUnsavedDraft)
   }, [needsUnloadWarning])
   const notify = useCallback((text: string) => {
     clearTimeout(timer.current)
@@ -225,6 +230,7 @@ export default function App() {
   }
 
   function useDocument(next: LessonDocument, workspace: AccountDeviceWorkspace | undefined, written: boolean) {
+    if (!workspace) setGuestWriteFailure(previous => !written && previous?.doc === next ? previous : undefined)
     latestDoc.current = next
     setDoc(next)
     setActiveWorkspace(workspace)
@@ -369,6 +375,7 @@ export default function App() {
   }
 
   function preserveConflictingDraft(next: LessonDocument) {
+    setGuestWriteFailure(undefined)
     const recovery = storeConflictingDraft(next)
     setSaved(false)
     setIssue('')
@@ -383,9 +390,13 @@ export default function App() {
     reportTelemetry('scene-edited')
     latestDoc.current = next
     setDoc(next)
+    return persistDraft(next)
+  }
+  function persistDraft(next: LessonDocument) {
     if (!activeWorkspace && conflict) return preserveConflictingDraft(next)
     try {
       writeDraft(next, activeWorkspace)
+      if (!activeWorkspace) setGuestWriteFailure(undefined)
       setSaved(true)
       setUnreadableDraft(undefined)
       setIssue('')
@@ -394,11 +405,12 @@ export default function App() {
       if (!activeWorkspace && err instanceof LessonStorageError && err.issue === 'draft-changed') return preserveConflictingDraft(next)
       const message = storageErrorMessage(err)
       setSaved(false)
+      if (!activeWorkspace) setGuestWriteFailure({ doc: next, message })
       if (err instanceof UnreadableDraftError) {
         setUnreadableDraft(err)
         setIssue('')
       } else {
-        setIssue(message)
+        setIssue(activeWorkspace ? message : '')
       }
       return message
     }
@@ -411,12 +423,15 @@ export default function App() {
       error: undefined,
     })
   }
-  function downloadConflict() {
+  function downloadCurrentDraft() {
     try {
       downloadLessonFile(doc)
-      markConflictCopy(doc, 'file')
+      if (conflict) markConflictCopy(doc, 'file')
+      else notify(tr('Проверьте список загрузок в браузере.', 'Check your browser’s downloads.'))
     } catch (error) {
-      setConflict(current => current && { ...current, error: lessonFileErrorMessage(error) })
+      const message = lessonFileErrorMessage(error)
+      if (conflict) setConflict(current => current && { ...current, error: message })
+      else setIssue(message)
     }
   }
   function openDeviceDraft() {
@@ -455,6 +470,7 @@ export default function App() {
     }
     setUnreadableDraft(undefined)
     setRecoveryError('')
+    if (!activeWorkspace) setGuestWriteFailure(undefined)
     setSaved(true)
     setIssue('')
     notify(tr('Исходный черновик сохранён в разделе «Мои задачи»', 'The original draft was saved to My lessons'))
@@ -520,9 +536,15 @@ export default function App() {
     }
   }
   const editActor = useCallback((actor:string) => setModal({kind:'settings', actor}), [])
-  function commitLesson(lesson: Lesson) {
-    setUndo(doc.lesson)
-    commit({...doc,lesson})
+  function writeProblem(content: ProblemContent) {
+    const next = {...doc, ...content}
+    commit({...next, version:requiredLessonDocumentVersion(next)})
+  }
+  function commitLesson(lesson: Lesson, {statement, statementOverride}: StatementFields = doc) {
+    const previous = {lesson:doc.lesson, statement:doc.statement, statementOverride:doc.statementOverride}
+    const next = {lesson, statement, statementOverride}
+    if (canonicalJson(next) !== canonicalJson(previous)) setUndo(previous)
+    writeProblem(next)
   }
   function applyLesson(lesson: Lesson) {
     if (modal?.kind === 'settings' && modal.fresh) {
@@ -546,7 +568,7 @@ export default function App() {
   function languageChangeWarning() {
     const suspendedGuest = priorLocal.current
     const guestNeedsRecovery = suspendedGuest && draftNeedsRecovery(suspendedGuest.doc, suspendedGuest.saved, suspendedGuest.conflict)
-    if (continuing || guestNeedsRecovery || draftNeedsRecovery(latestDoc.current, saved, conflict) ||
+    if (continuing || guestFailure || guestNeedsRecovery || draftNeedsRecovery(latestDoc.current, saved, conflict) ||
       unsavedAccountEdits.current.size > 0 || (activeWorkspace && !saved)) {
       return tr('Завершите сохранение правок перед сменой языка.', 'Finish saving your changes before switching languages.')
     }
@@ -612,9 +634,11 @@ export default function App() {
     </div></header>
     <main className="wb-main">
       {!activeWorkspace && conflict && <DraftConflictRecovery conflict={conflict} onSave={() => setModal({kind:'save'})}
-        onDownload={downloadConflict} onOpenDraft={openDeviceDraft}/>}
+        onDownload={downloadCurrentDraft} onOpenDraft={openDeviceDraft}/>}
       {unreadableDraft && <DraftRecovery raw={unreadableDraft.raw} error={recoveryError}
         continuing={continuing} onContinue={continueWithCurrentLesson}/>}
+      {!activeWorkspace && guestFailure && !unreadableDraft && <UnsavedDraftRecovery error={guestFailure.message}
+        onRetry={() => persistDraft(doc)} onDownload={downloadCurrentDraft}/>}
       {issue && <div role="alert" className="wb-error">{issue}<button className="wb-text" onClick={() => setIssue('')}>{tr('Закрыть', 'Close')}</button></div>}
       <div className="wb-lesson-header">
         <h1 ref={lessonHeading} tabIndex={-1} className="wb-lesson-heading">{displayBuiltinTitle(doc.lesson.id, doc.lesson.title)}</h1>
@@ -632,7 +656,7 @@ export default function App() {
           notify(message ?? tr('Положение отметки изменено', 'Landmark position updated'))
         }} notify={notify}/>
       <footer className="wb-footer"><span><Icon name={saved ? 'check' : 'file'} size={15}/>{saved ? (activeWorkspace ? tr('Черновик аккаунта на этом устройстве', 'Account draft on this device') : tr('Черновик сохранён на устройстве', 'Draft saved on this device')) : tr('Урок на устройстве', 'Lesson on this device')}</span>
-        {undo && <button className="wb-text" onClick={() => { commit({...doc,lesson:undo}); setUndo(undefined); notify(tr('Изменение сцены отменено', 'Scene change undone')) }}><Icon name="undo" size={15}/>{tr('Отменить изменение сцены', 'Undo scene change')}</button>}
+        {undo && <button className="wb-text" onClick={() => { writeProblem(undo); setUndo(undefined); notify(tr('Изменение сцены отменено', 'Scene change undone')) }}><Icon name="undo" size={15}/>{tr('Отменить изменение сцены', 'Undo scene change')}</button>}
       </footer>
     </main>
     <Library key={deviceEpoch} catalog={catalog} document={doc}
@@ -691,11 +715,9 @@ export default function App() {
         else delete next.classVariants
         return commit(next)
       }}/>}
-    {modal?.kind === 'statement' && <StatementDialog doc={doc} onClose={() => setModal(undefined)} apply={(fields,lesson = doc.lesson) => {
-      const next = {...doc,lesson}
-      delete next.statementOverride
-      delete next.statement
-      commit({...next,...fields,version:fields.statement ? 3 : 2}); setModal(undefined)
+    {modal?.kind === 'statement' && <StatementDialog doc={doc} onClose={() => setModal(undefined)} apply={(fields,lesson) => {
+      commitLesson(lesson, fields)
+      setModal(undefined)
     }}/>}
     <div className="wb-message" role="status">{message}</div>
   </div></LocaleChangeGuard.Provider>

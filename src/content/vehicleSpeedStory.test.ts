@@ -68,4 +68,43 @@ describe('vehicle speed conditions', () => {
     ])
     expect(solve(lesson).answerKey).toBe('1342')
   })
+
+  it('follows the selected graph question and its units in an independently edited condition', () => {
+    for (const locale of ['ru','en'] as const) withAppLocale(locale, () => {
+      const lesson = example('exercise-speed-chart')
+      const actor = lesson.scene.actors[0]
+      lesson.question = {kind:'distance', actorId:actor.id, minutes:'300'}
+      const statement = linked(lesson)
+      expect(resolveStatement({lesson,statement}).text).toContain(locale === 'ru'
+        ? 'путь за первые 300 мин. Ответ дайте в км.' : 'distance travelled in the first 300 min. Give your answer in km.')
+      lesson.question = {kind:'averageSpeed',actorId:actor.id,fromMinutes:'30',toStageId:actor.stages.at(-1)!.id}
+      const updated = resolveStatement({lesson,statement})
+      expect(updated).toMatchObject({missing:0,unknown:0})
+      expect(updated.text).toContain(locale === 'ru'
+        ? 'среднюю скорость от 30 мин до 300 мин. Ответ дайте в км/ч.' : 'average speed from 30 min to 300 min. Give your answer in km/h.')
+
+      // Between two declared portions, zero acceleration keeps the current velocity.
+      delete actor.stages[1].graph
+      expect(generateStatement(lesson)).toContain(locale === 'ru'
+        ? 'Ускорение на этом этапе равно 0 км/ч/мин.' : 'The acceleration during this stage is 0 km/h/min.')
+    })
+  })
+
+  it.each(['ru','en'] as const)('names speed readings and stored variations in %s', locale => withAppLocale(locale, () => {
+    const lesson = example('exercise-speed-chart')
+    const actorId = lesson.scene.actors[0].id
+    lesson.question = {kind:'distance', actorId, minutes:'300'}
+    lesson.observations = [
+      {id:'speed',quantity:{kind:'position',actorId},minutes:'255',value:'30'},
+      {id:'variation',quantity:{kind:'distance',actorId},minutes:'255',value:'210'},
+    ]
+    const text = generateStatement(lesson)
+    expect(text).toContain(locale === 'ru' ? 'скорость — 30 км/ч' : 'the velocity is 30 km/h')
+    expect(text).toContain(locale === 'ru' ? 'суммарное изменение скорости — 210 км/ч' : 'the total variation in velocity is 210 km/h')
+    const statement = linked(lesson)
+    expect(resolveStatement({lesson,statement})).toMatchObject({text,missing:0,unknown:0})
+    lesson.question = {kind:'averageSpeed',actorId,fromMinutes:'45',toMinutes:'75'}
+    expect(resolveStatement({lesson,statement}).text).toBe(generateStatement(lesson))
+    expect(solve(lesson).answerKey).toBe('35')
+  }))
 })

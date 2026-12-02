@@ -61,4 +61,20 @@ describe('measured and joint pump experiments', () => {
     lesson.parameters.find(p => p.id === 'timeAB')!.value = '1'
     expect(solve(lesson).status).toBe('inconsistent')
   })
+
+  it('checks independent filling times in the daily rate unit', () => {
+    const lesson = flowCases.find(item => item.id.endsWith('greenhouse-lines'))!.build()
+    lesson.scene.period = 'day'
+    lesson.scene.duration = '28800'
+    for (const parameter of lesson.parameters) {
+      if (parameter.unit === 'L/min') parameter.unit = 'L/d'
+      if (parameter.unit === 'min') parameter.unit = 'd'
+    }
+    const result = solve(lesson)
+    expect(result.answer).toBe('12 л/сут')
+    const check = result.steps.find(step => step.title === 'Сверяем результат с измерением')
+    expect(check?.body).toContain('180 ÷ 12 = 15 сут')
+    expect(check?.body).toContain('15 − 8 = 7 сут')
+    expect(check?.moment?.minutes).toBe('21600')
+  })
 })

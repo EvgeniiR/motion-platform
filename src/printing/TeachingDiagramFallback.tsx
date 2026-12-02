@@ -2,6 +2,7 @@ import { statementDirection } from '../content/statementNodes'
 import { displayQuantityUnit, sceneUnits } from '../domain/units'
 import type { Observation } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
+import { velocityObservationLabel } from '../domain/velocityScene'
 import { tr } from '../i18n/messages'
 import { exact } from '../timeline/labels'
 import type { TeachingDiagramProps } from './teachingDiagramTypes'
@@ -20,6 +21,8 @@ function observationLabel({lesson, premises}: TeachingDiagramProps, quantity: Ob
   if (quantity.kind === 'stock') return lesson.scene.environment === 'tank'
     ? tr('Объём воды','Water volume') : tr('Объём работы','Work completed')
   const actor = lesson.scene.actors.find(item => item.id === quantity.actorId)
+  const velocity = velocityObservationLabel(lesson.scene, quantity.kind)
+  if (velocity) return actor ? actor.name + ' · ' + velocity : velocity
   const trainEnd = actor?.glyph === 'train' && actor.length !== undefined && quantity.kind !== 'distance'
   const singleStage = trainEnd && actor.stages.length === 1 ? actor.stages[0] : undefined
   const rate = sceneUnits(lesson.scene).rate

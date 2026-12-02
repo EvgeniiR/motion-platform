@@ -834,7 +834,13 @@ converting elapsed minutes through the unit registry. The renderer draws the res
 quadratic pieces, splitting at each sign change. The table and recorded observations query
 the same readings. The speed scale replaces route geometry, and the raw graph stages and
 observations retain their original document representation. The question editor offers speed
-profile matching, parameter equations and custom questions for these scenes. Each matched hour
+profile matching, distance at a time, average speed over an interval, parameter equations and
+custom questions for these scenes. A graph-area solution uses stated vertices and stated or
+proved endpoints. It sums the magnitudes of the areas over the requested interval and divides by
+elapsed time for average speed. The graph reader shades each interval from its signed velocity
+to the time axis. Selecting an interval shows its endpoint speeds, duration and distance and
+provides a cue for replay. The table and the shaded figure use the same interval calculations.
+Both questions use their existing document representation. Each matched hour
 in the speed profile solution cites the relevant segment within that hour or a point where the
 graph reaches its overall maximum.
 
@@ -863,9 +869,14 @@ without the terminal boundary continues to describe its single authored stage.
 `src/app/App.tsx` connects document edits, workspace views, transport, solution and library.
 `src/app/Workspace.tsx` publishes exact frame changes to the active scene and measurement view.
 On boards, the scene keeps the left column while the problem, measurements, notebook and worked solution share the right column. A phone keeps the scene above the ordinary lesson views. An explicitly expanded tool or scene retains the mounted editor, selected quantity and exact cursor. Wide tables scroll inside their labeled region. Returning from the worked solution restores focus to the action that opened it.
-The statement editor and device storage consume document updates.
+The statement editor and device storage consume document updates. Applying changes in either
+the statement editor or scene settings records the preceding lesson and its authored statement
+together for one-step undo. Restoring these fields preserves later notebook and variant edits.
 `src/notebook/` implements student-authored text, formulas, tables and graphs. Steps can keep a
-fixed time or name a stage with its recorded time. The classroom presentation renders the same
+fixed time or name a stage with its recorded time. The editor checks new bookmarks against the
+available timeline. Presentation preserves old times that fall outside a shortened timeline and
+explains why replay is unavailable. The editor can restore the most recently deleted step at its
+former index with its attachments and all subsequent edits to other steps. The classroom presentation renders the same
 steps as reading material with their formulas, tables, graphs and replay buttons. The notebook
 offers an all-steps view and a guided view that renders only the selected step. The workspace
 holds the current authored step ID for the lesson so scene focus preserves it. Steps without
@@ -1019,6 +1030,12 @@ description. Linked statements can select a grammatical form for an actor or lan
 or an opening clause for a stage trigger. Rendering uses the original typed field at every
 reading. A teacher's own names retain their spelling and case. These node forms require
 private document version 11 and public snapshot version 8.
+Daily work and flow use a scene rate period of one day. The simulation clock and event times
+remain in minutes. Authoring and playback convert daily time fields at the boundary, using
+1 day = 1,440 minutes. Daily rates, completion measurements and answers can use their own units.
+Private version 14 and public version 11 carry the new period and work time units. A common card
+instruction or a day-based private pupil prediction also requires private version 14.
+
 Finite shared work uses private document version 13 and public snapshot version 10.
 Hourly speed-profile matching uses private document version 12 and public snapshot version 9. The solver checks the declared graph segments and matches four distinct descriptions to the second through fifth hours.
 
@@ -1026,6 +1043,10 @@ Hourly speed-profile matching uses private document version 12 and public snapsh
 Private version 10 carries a pupil prediction's source and calibrated axes, or a structured
 observation anchor. Public projection excludes prediction steps and keeps
 only the authored text of structured observations.
+
+A failed write to the guest draft keeps the latest edits in memory and offers a file download
+and a retry. Retrying saves the current document through the same conflict checks as ordinary
+editing. While the draft is at risk, navigation away from the page requests a browser warning.
 
 If another tab has saved a different device draft, subsequent edits stay in the current tab's
 session storage and survive its reload. The conflict stays visible while the teacher works.
@@ -1048,8 +1069,11 @@ file import.
 ### Saved problem variants
 
 `src/variants/model.ts` owns the retained variant numbers, their origin, excluded
-rows, print settings and card order. It identifies the authored scene, givens, question and
-condition by serializing their current structure deterministically. Editing the private
+rows, print settings, the common card instruction and card order. The instruction is
+teacher-authored text. It appears on student cards and participates in print pagination.
+The model identifies the authored scene, givens, question and condition by serializing their
+current structure deterministically. Editing the card instruction preserves the mathematical
+basis and answer key. Editing the private
 illustration for an unknown, notebook, playback horizon or version title keeps the basis.
 A mismatched basis keeps the saved set available as stale until the teacher rebuilds it.
 The basis records an explicit choice to prepare cards from the generated scene condition.

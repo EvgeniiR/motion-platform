@@ -7,6 +7,8 @@ import { routeTrialGroups } from '../domain/routeTrials'
 import { questionInteractionIssue } from '../domain/experimentInteractions'
 import { eventActorName } from './eventStage'
 import { comparisonQuestionText, isWholeOrder } from './workComparisonText'
+import { stockQuestionDuration } from './durationQuestionUnit'
+import { stockAnswerUnit } from '../domain/workRate'
 import { conventionalClockStart } from '../domain/clock'
 import { meetingOrdinal } from '../domain/meeting'
 import {
@@ -17,7 +19,7 @@ import {
 import { isMeasuredTrain } from '../domain/train'
 import { q, type Rational } from '../domain/rational'
 import { displayUnit, resolveQuantity, sameGivenQuantity, sceneUnits } from '../domain/units'
-import { velocitySceneUnits } from '../domain/velocityScene'
+import { velocityObservationLabel, velocitySceneUnits } from '../domain/velocityScene'
 import { graphRunEnd, isUndisclosedDescription, resolveStatementAtom, resolveStatementQuantity, statementDirection, type StatementAtom, type StatementForm, type StatementNode } from './statementNodes'
 
 import { encounterStory } from './encounterStory'
@@ -77,6 +79,8 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
   const lesson = displayLesson(source)
   const { scene, parameters, question } = lesson
   const units = sceneUnits(scene)
+  const velocityGraph = usesWorkAndRouteStoryWording() && (question.kind === 'distance' || question.kind === 'averageSpeed')
+    ? velocitySceneUnits(scene) : undefined
   const param = (id: string) => parameters.find(entry => entry.id === id)
   const actor = (id: string) => scene.actors.find(entry => entry.id === id)
   const landmark = (id: string) => scene.landmarks.find(entry => entry.id === id)
@@ -435,12 +439,24 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
   function actorFacts(subject: Actor): Phrase {
     const facts:Phrase[] = []
     const subjectLabel = actorName(subject)
+    if (velocityGraph && subject.stages[0]?.graph?.quantity !== 'position') {
+      facts.push(localPhrase('Начальное значение скорости на графике {{0}} равно {{1}}.',
+        'The initial velocity on the graph {{0}} is {{1}}.', quote(subjectLabel), amount(subject.initial, velocityGraph.speed)))
+    }
     for (let index=0; index<subject.stages.length; index++) {
       const stage = subject.stages[index]
       if (stage.graph) {
         const end = graphRunEnd(subject.stages,index)
         facts.push(bind({kind:'stage', actorId:subject.id, stageId:stage.id, field:'graph', untilStageId:subject.stages[end+1]?.id}))
         index = end
+        continue
+      }
+      if (velocityGraph) {
+        const acceleration: Scalar = stage.docked ? '0' : scene.environment === 'river'
+          ? {op:'add',left:stage.rate,right:riverCurrent(scene,subject)} : stage.rate
+        facts.push(localPhrase('На графике {{0}} этап {{1}} начинается {{2}}. Ускорение на этом этапе равно {{3}}.',
+          'On the graph {{0}}, stage {{1}} begins {{2}}. The acceleration during this stage is {{3}}.',
+          quote(subjectLabel), String(index + 1), trigger(stage, subject), amount(acceleration, velocityGraph.acceleration)))
         continue
       }
       const action = isAccumulation(scene.environment)
@@ -458,10 +474,10 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
         facts.push(line(phrase`${subjectLabel} ${action}${separator}${when}`))
       }
     }
-    if (subject.stages[0]?.graph?.quantity === 'distance') {
+    if (!velocityGraph && subject.stages[0]?.graph?.quantity === 'distance') {
       facts.unshift(line(localPhrase('В начале отсчёта {{0}} находится {{1}}', 'At the start, {{0}} is {{1}}', subjectLabel, location(subject.initial))))
     }
-    if (subject.stages.length === 0 && !isAccumulation(scene.environment)) {
+    if (!velocityGraph && subject.stages.length === 0 && !isAccumulation(scene.environment)) {
       facts.push(line(localPhrase('{{0}} находится {{1}}', '{{0}} is {{1}}', subjectLabel, location(subject.initial))))
     }
     if (subject.length !== undefined) {
@@ -489,7 +505,13 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
   function observationText(observation: Observation): Phrase {
     const { minutes, quantity, value } = observation
     let what: Phrase
-    switch (quantity.kind) {
+    const velocity = usesWorkAndRouteStoryWording() && velocityObservationLabel(scene, quantity.kind)
+    if (velocity && 'actorId' in quantity) {
+      const series = actor(quantity.actorId)
+      const graph = scene.actors.length > 1 && series
+        ? localPhrase(' на графике {{0}}', ' on the graph {{0}}', quote(actorName(series))) : ''
+      what = localPhrase('{{0}}{{1}}', 'the {{0}}{{1}}', velocity.toLowerCase(), graph)
+    } else switch (quantity.kind) {
       case 'stock':
         what = scene.environment === 'tank' ? tr('объём воды в ёмкости', 'the volume of water in the tank') : tr('выполненный объём работы', 'the amount of work completed')
         break
@@ -564,6 +586,23 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
 
   function ask(): Phrase {
     if (questionInteractionIssue(lesson)) return tr('Выберите участников и этап одного опыта для вопроса об их взаимном положении.', 'Select participants and a stage from the same trial to ask about their relative positions.')
+    if (velocityGraph && (question.kind === 'distance' || question.kind === 'averageSpeed')) {
+      const subject = actor(question.actorId)
+      const graph = scene.actors.length > 1 && subject ? phrase` ${quote(actorName(subject))}` : ''
+      if (question.kind === 'distance') return localPhrase(
+        'По графику{{0}} определите путь за первые {{1}}. Ответ дайте в {{2}}.',
+        'Use the graph{{0}} to find the distance travelled in the first {{1}}. Give your answer in {{2}}.',
+        graph, amount(question.minutes, units.time), displayUnit(velocityGraph.distance))
+      const stage = 'toStageId' in question ? subject?.stages.find(s => s.id === question.toStageId) : undefined
+      const end = 'toMinutes' in question ? amount(question.toMinutes, units.time) :
+        stage?.start.kind === 'time' ? amount(stage.start.minutes, units.time) :
+        stage && subject ? localPhrase('начала этапа {{0}}', 'the start of stage {{0}}', String(subject.stages.indexOf(stage) + 1)) :
+        tr('начала выбранного этапа', 'the start of the selected stage')
+      return localPhrase(
+        'По графику{{0}} определите среднюю скорость от {{1}} до {{2}}. Ответ дайте в {{3}}.',
+        'Use the graph{{0}} to find the average speed from {{1}} to {{2}}. Give your answer in {{3}}.',
+        graph, amount(question.fromMinutes, units.time), end, displayUnit(velocityGraph.speed))
+    }
     switch (question.kind) {
       case 'speedProfile': return speedProfileQuestion()
       case 'custom':
@@ -628,7 +667,7 @@ function composeStatement(source: Lesson, questionOnly = false): Phrase {
           name(question.firstId), name(question.secondId), bound)
       }
       case 'stockTarget': {
-        const duration = question.answerUnit === 'h' ? tr('часов', 'many hours') : question.answerUnit === 'min' ? tr('минут', 'many minutes') : tr('времени', 'long')
+        const duration = stockQuestionDuration(question.answerUnit || scene.period === 'day' ? stockAnswerUnit(lesson) : undefined)
         const target = known(question.target, units.quantity)
         const allStartTogether = (glyph: Actor['glyph']) => scene.actors.every(subject => {
           const start = subject.stages[0]?.start

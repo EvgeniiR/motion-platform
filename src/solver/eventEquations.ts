@@ -1,7 +1,7 @@
 import { actorProseName } from '../content/actorProseName'
 import { tr } from '../i18n/messages'
 import { fillExperimentCapacity } from '../domain/fillExperiments'
-import { riverCurrent, isLinearRoute, minutesPerPeriod, type Actor, type EventFact, type ParameterDomain, type Scalar, type Stage } from '../domain/model'
+import { riverCurrent, isLinearRoute, minutesPerPeriod, periodTimeUnit, type Actor, type EventFact, type ParameterDomain, type Scalar, type Stage } from '../domain/model'
 import { q } from '../domain/rational'
 import { displayUnit, normalizeScalar, sceneUnits } from '../domain/units'
 import { Contradiction, format, rawReader, unitName, Unproved, type Problem, type Step } from './facts'
@@ -105,9 +105,9 @@ export function eventEquation(problem: Problem, fact: EventFact): EventEquation 
     const values = ({rate,duration,volume}: Filling) => [rate,duration,volume].map(term => expressionText(term, problem, target))
     const model = completions && from.actor.id !== to.actor.id && from.filling && to.filling
       ? flowModel([{label:to.actor.name, values:values(to.filling)}, {label:from.actor.name, values:values(from.filling)}],
-        displayUnit(units.rate), displayUnit(period === 60 ? 'h' : 'min'), displayUnit(units.quantity), tr('Опыт', 'Run'))
+        displayUnit(units.rate), displayUnit(periodTimeUnit(scene.period)), displayUnit(units.quantity), tr('Опыт', 'Run'))
       : undefined
-    if (model) model.followup = period === 60
+    if (model) model.followup = period !== 1
       ? tr('Вычитаем длительность второй строки из первой и выражаем разность в минутах.',
         'Subtract the duration in the second row from the first and convert the difference to minutes.')
       : tr('Вычитаем длительность второй строки из первой и приравниваем разность к времени из условия.',

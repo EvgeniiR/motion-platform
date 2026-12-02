@@ -51,8 +51,9 @@ export function AuthoredTextNotice() {
   return <p className="wb-proof-notice">{tr('Разбор опирается на величины и вопрос из настроек сцены. Сверьте их с авторским условием.', 'The worked solution uses the quantities and question from the scene settings. Check them against the written problem statement.')}</p>
 }
 
-export function Notebook({lesson, notes, update, currentTime, seek, openObservation, events, custom, automatic, openProof, reading, run, presentation, onPresentationChange, loadComparison}: {
+export function Notebook({lesson, notes, update, currentTime, seek, bookmarkEnd, openObservation, events, custom, automatic, openProof, reading, run, presentation, onPresentationChange, loadComparison}: {
   loadComparison?: NotebookProps['loadComparison']
+  bookmarkEnd: NotebookProps['bookmarkEnd']
   openObservation?: (step:NotebookStep) => void
   lesson: Lesson; notes: NotebookStep[]; update: (value: NotebookStep[]) => void
   run?: WorkRun; currentTime: () => string; seek: (at: string, run?: WorkRun) => void; events?: readonly SceneEvent[]; custom: boolean
@@ -61,7 +62,7 @@ export function Notebook({lesson, notes, update, currentTime, seek, openObservat
 }) {
   const { visible, reveal, hide } = automatic
   return <div className="wb-pane-body wb-notebook">
-    <StudentNotebook loadComparison={loadComparison} presentation={presentation} onPresentationChange={onPresentationChange} lesson={lesson} notes={notes} onChange={update} events={events} onOpenObservation={openObservation} currentTime={currentTime} run={run} onSeek={(at, run) => seek(at.toString(), run)}/>
+    <StudentNotebook loadComparison={loadComparison} presentation={presentation} onPresentationChange={onPresentationChange} lesson={lesson} notes={notes} onChange={update} events={events} onOpenObservation={openObservation} currentTime={currentTime} run={run} bookmarkEnd={bookmarkEnd} onSeek={(at, run) => seek(at.toString(), run)}/>
     {!reading && !presentation && lesson.question.kind !== 'custom' && <section className="wb-analysis wb-notebook-analysis" aria-label={tr('Автоматический разбор', 'Automatic solution')}>
       <div className="wb-section-title"><Icon name="bulb"/><h3>{tr('Автоматический разбор', 'Automatic solution')}</h3></div>
       {custom && <AuthoredTextNotice/>}

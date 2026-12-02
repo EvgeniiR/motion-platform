@@ -1,4 +1,4 @@
-import type {Scalar} from '../domain/model'
+import {minutesPerPeriod, type Scalar} from '../domain/model'
 import {normalizeScalar, sceneUnits, unitConversion} from '../domain/units'
 import {DomainError} from '../domain/errors'
 import {workerWithRate} from '../domain/workRate'
@@ -19,7 +19,7 @@ function soloTimes(problem: Problem, side: Scalar, unit: string): CaseCheck['sol
       const duration = read(term, unit).exact()
       // Bare numeric operands may inherit a unit from their enclosing equation.
       // Attribute a duration only when the actor actually does that amount in that time.
-      const period = problem.scene.period === 'hour' ? 60 : 1
+      const period = minutesPerPeriod(problem.scene.period)
       if (amount.cmp(0) < 0 || rate.cmp(0) <= 0 || duration.mul(minutes).mul(rate).cmp(amount.mul(period)) !== 0) return []
       return [{actorId:actor.id, amount:amount.toString(), duration:duration.toString(), unit}]
     } catch (error) {

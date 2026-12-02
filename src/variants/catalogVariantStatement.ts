@@ -10,7 +10,7 @@ import { withAppLocale, type AppLocale } from '../i18n/locale'
 import { isOriginalBuiltinCondition } from '../library/builtinLinks'
 import { sameLessonDocument, type LessonDocument } from '../library/storage'
 import { variantInputs, varyLesson } from './sources'
-import { speedProfileFigureValues } from './speedProfileVariants'
+import { velocityGraphFigureValues } from './speedProfileVariants'
 
 export const catalogStatementLocales = ['ru', 'en'] as const
 
@@ -32,7 +32,7 @@ export function catalogVariantSource(doc: StatementSource): string | undefined {
 export function catalogWordingInputs(doc: StatementSource) {
   const inputs = variantInputs(doc.lesson)
   if (catalogWordingUsesSpeedProfileFigure(doc)) {
-    const figure = speedProfileFigureValues(doc.lesson)
+    const figure = velocityGraphFigureValues(doc.lesson)
     return inputs.filter(input => Object.hasOwn(figure, input.id))
   }
   const bindings = catalogStatementLocales.map(locale => withAppLocale(locale, () => {

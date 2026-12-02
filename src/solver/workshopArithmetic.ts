@@ -1,9 +1,9 @@
 import { tr } from '../i18n/messages'
-import type { Scalar } from '../domain/model'
+import { minutesPerPeriod, periodTimeUnit, type Scalar } from '../domain/model'
 import { q } from '../domain/rational'
 import { unitConversion } from '../domain/units'
 import { format, reader, type Problem, type Solution, type Step, unitName } from './facts'
-import { workerForOrderRate } from '../domain/workRate'
+import { formatWorkTime, stockAnswerUnit, workerForOrderRate } from '../domain/workRate'
 import { modelTable, workModel } from './modelTable'
 import { polynomialRoots } from './polynomial'
 import { divisionText } from './notation'
@@ -215,18 +215,18 @@ function equalContributions(problem:Problem, result:Solution): Step[] | undefine
   if (!comparison) return
   const joint = equality(relations,['add',['mul','solo','joint'],['mul','other','joint']],'batch',comparison)
   if (!joint || !stagedOrder(problem,joint,['zero',['div','batch','solo']],['solo','zero'])) return
-  const timeUnit = scene.period === 'hour' ? 'h' : 'min'
+  const timeUnit = periodTimeUnit(scene.period)
   const read = reader(problem)
   const a = read(joint.get('a')!,timeUnit).exact(), b = read(joint.get('b')!,timeUnit).exact()
   const batch = read(joint.get('batch')!,scene.unit).exact(), together = read(joint.get('joint')!,timeUnit).exact()
   const target = read(question.target,scene.unit).exact(), initial = read(scene.initialStock ?? '0',scene.unit).exact()
   if (initial.cmp(0) !== 0 || [a,b,batch,together,target].some(x => x.cmp(0) <= 0)) return
   const rate = batch.div(together), solo = rate.mul(b).div(a.add(b)), elapsed = target.div(solo)
-  if (elapsed.mul(timeUnit === 'h' ? 60 : 1).cmp(result.answerKey) !== 0) return
+  if (elapsed.mul(minutesPerPeriod(scene.period)).cmp(result.answerKey) !== 0) return
   const period = unitName(timeUnit), rateUnit = unitName(scene.unit+'/'+timeUnit,solo)
-  const answerUnit = question.answerUnit ?? 'min'
-  const requested = answerUnit === 'h' ? q(result.answerKey).div(60) : q(result.answerKey)
-  const conversion = timeUnit === answerUnit ? '' : ' ' + format(elapsed) + ' ' + period + ' = ' + format(requested) + ' ' + unitName(answerUnit) + '.'
+  const answerUnit = stockAnswerUnit(problem)
+  const requested = q(result.answerKey).mul(unitConversion('min',answerUnit)!)
+  const conversion = timeUnit === answerUnit ? '' : ' ' + format(elapsed) + ' ' + period + ' = ' + formatWorkTime(requested,answerUnit,format(requested)) + '.'
   const named = actor.name === tr('Анна одна','Anna alone') && joint.get('other') && problem.parameters.some(p => p.label === tr('Производительность Веры','Vera’s work rate') && JSON.stringify({param:p.id}) === JSON.stringify(joint.get('other')))
   return [
     {title:tr('Как делится общая выработка', 'How to split the combined rate'),

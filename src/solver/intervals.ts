@@ -122,7 +122,7 @@ export function premises(problem: Problem, {order = 'bounded'}: {order?: 'bounde
     if (speed.cmp(0) === 0) return;
     const delay = gap.div(speed).mul(period);
     if (delay.cmp(0) < 0) return;
-    const calculation = divisionText(gap.abs(), speed.abs()) + (period.cmp(1) === 0 ? '' : ' × 60');
+    const calculation = divisionText(gap.abs(), speed.abs()) + (period.cmp(1) === 0 ? '' : ' × ' + format(period));
     const reason = {
       title,
       moment: {minutes: now.add(delay).toString(), caption: title, ...(trigger.kind === 'reaches' && {markId: trigger.markId})},

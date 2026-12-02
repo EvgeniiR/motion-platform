@@ -25,6 +25,8 @@ test('a long generated condition keeps its text, variant number and paper order 
   const dialog = page.getByRole('dialog',{name:'Варианты задачи'})
   const previewButton = dialog.getByRole('button',{name:'Настроить печать'})
   await expect(previewButton).toBeEnabled({timeout:20_000})
+  const instruction = Array.from({length:64}, (_, i) => `Проверьте отметку № ${i+1}.`).join('\n')
+  await dialog.getByRole('textbox',{name:'Указание для всех вариантов'}).fill(instruction)
   await previewButton.click()
   const preview = dialog.getByRole('region',{name:'Предпросмотр печати на A4'})
   const print = page.locator('body > .variant-print-root')
@@ -35,6 +37,9 @@ test('a long generated condition keeps its text, variant number and paper order 
     await dialog.getByLabel('На листе A4').selectOption(density)
     for (const [i,statement] of full.entries()) {
       const cards = preview.locator(`[data-variant="${i+1}"]`)
+      const instructions = await cards.locator('.variant-instruction').allTextContents()
+      expect(instructions.length).toBeGreaterThan(1)
+      expect(instructions.join('')).toBe(instruction)
       const fragments = await cards.locator('.variant-statement').allTextContents()
       expect(fragments.length).toBeGreaterThan(1)
       expect(fragments.join('')).toBe(statement)

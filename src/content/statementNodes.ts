@@ -5,10 +5,11 @@ import { landmarkPhrase, statementSubjectName, type LandmarkPhrase } from './sta
 import { eventActorName, eventStages } from './eventStage'
 import { comparisonFactText, comparisonSetupText } from './workComparisonText'
 import { conventionalClockStart } from '../domain/clock'
-import { isAccumulation, parameterDomain, parameterIds, type Actor, type GraphSegment, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
+import { isAccumulation, minutesPerPeriod, parameterDomain, parameterIds, type Actor, type GraphSegment, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { sameGivenQuantity, displayQuantityUnit, displayUnit, normalizeScalar, resolveQuantity, sceneUnits, unitConversion } from '../domain/units'
 import { velocitySceneUnits } from '../domain/velocityScene'
+import { formatWorkTime } from '../domain/workRate'
 
 export type StatementReference =
   | { kind: 'parameter'; paramId: string; field: 'value'; absolute?: true }
@@ -307,13 +308,24 @@ export function resolveStatementQuantity(
     return absolute ? value.abs() : value
   }
 
+  function measuredValue(value: Rational, unit: string): ResolvedReference {
+    if (lesson.scene.period === 'day' && displayUnit(unit, 'en') === 'd')
+      return resolved(formatWorkTime(value, 'd', measuredDecimal(value, unit) ?? renderNumber(value)))
+    return resolved(withUnit(value, unit))
+  }
+
   if (typeof value === 'object' && 'param' in value) {
     const entry = parameter(value.param)!
-    if (entry.given) return resolved(withUnit(magnitude(q(entry.value)), entry.unit || unit))
+    if (entry.given) return measuredValue(magnitude(q(entry.value)), entry.unit || unit)
   }
 
   if (dependencies.every((entry) => entry?.given)) {
-    return resolved(withUnit(magnitude(resolveQuantity(value, parameters, unit)), unit))
+    const quantity = magnitude(resolveQuantity(value, parameters, unit))
+    // Literal scene times are stored in minutes. Named parameters above keep
+    // the units stated by the teacher, including measurements given in hours.
+    if (lesson.scene.period === 'day' && (unit === 'min' || unit === 'мин'))
+      return measuredValue(quantity.div(minutesPerPeriod(lesson.scene.period)), 'd')
+    return measuredValue(quantity, unit)
   }
 
   const {operand, negative} = directedTerm(value)

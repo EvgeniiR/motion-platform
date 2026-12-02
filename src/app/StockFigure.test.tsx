@@ -30,6 +30,20 @@ it('reads the workshop chart in hours while keeping timeline row IDs in minutes'
   expect(graph).toContain('0,5 + 2 = 2,5 ч')
 })
 
+it('draws a daily work chart using days and converts its result to the requested answer unit', () => {
+  const lesson = structuredClone(catalog.find(entry => entry.id === 'shared-order')!)
+  lesson.parameters = []
+  lesson.scene = {...lesson.scene, period:'day', extent:'10', duration:'8640', initialStock:'0',
+    actors:[{...lesson.scene.actors[0], initial:'0', stages:[{id:'shift',start:{kind:'time',minutes:'0'},rate:'2'}]}]}
+  lesson.question = {kind:'stockTarget', target:'10', answerUnit:'h'}
+  const result = solve(lesson)
+  if (result.evidence?.kind !== 'stock') throw new Error('Expected a daily work graph')
+  const graph = renderToStaticMarkup(<StockFigure evidence={result.evidence} steps={result.steps} method="graph" duration={lesson.scene.duration}/>)
+  expect(graph).toContain('Время, сут')
+  expect(graph).toContain('5 сут = 120 ч')
+  expect(graph).toContain('data-knot-time="5"')
+})
+
 it('constructs the final workshop line from an independent rate before reading off the answer',() => {
   const graph = figure('shared-order','graph')
   expect(graph).toContain('через (3; 22)')

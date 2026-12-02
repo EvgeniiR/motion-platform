@@ -279,12 +279,15 @@ export function useVariantWorkbench({doc, onStore, onOpen}: VariantWorkbenchProp
   function changeSettings(patch: Partial<Omit<VariantSettings,'count'>>) {
     if (!current) return
     const set = withVariantSettings(current.set,patch)
-    show({...current,set})
-    if (doc.classVariants) save(set)
-    if (undo?.view.kind === 'ready') {
+    setView({...current,set})
+    const authored = patch.instruction !== undefined
+    if (doc.classVariants || authored) save(set)
+    if (undo) {
       const previous = undo.view
-      const oldSet = withVariantSettings(previous.set,patch)
-      setUndo({view:{...previous,set:oldSet},saved:undo.saved && oldSet})
+      const oldView = previous.kind === 'ready' ? {...previous,set:withVariantSettings(previous.set,patch)} : previous
+      const saved = undo.saved ? withVariantSettings(undo.saved,patch)
+        : authored && oldView.kind === 'ready' ? oldView.set : undefined
+      setUndo({view:oldView,saved})
     }
   }
 

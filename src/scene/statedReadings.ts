@@ -6,7 +6,7 @@ import { fillExperimentCapacity } from '../domain/fillExperiments'
 import { isLinearRoute, riverCurrent, type Lesson, type Observation, type Scalar, type WorkRun } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import type { Simulation } from '../domain/simulation'
-import { displayUnit, sameGivenQuantity, sceneUnits } from '../domain/units'
+import { displayUnit, sameGivenQuantity, sceneUnits, unitConversion } from '../domain/units'
 import { statedQuantity, statedStageEvents } from './statedEvents'
 import { isMeasuredTrain } from '../domain/train'
 import type { RelativeSource } from './relativeReadings'
@@ -65,7 +65,7 @@ export function statedReadings(lesson: Lesson, simulation: Simulation, run: Work
   if (run && lesson.question.kind === 'stockTarget') {
     for (const fact of lesson.workComparison!.facts) {
       if (fact.kind === 'completion' && fact.run === run) {
-        add({kind:'stock'}, known(lesson.question.target, units.quantity), q(fact.value).mul(fact.unit === 'h' ? 60 : 1).toString())
+        add({kind:'stock'}, known(lesson.question.target, units.quantity), q(fact.value).mul(unitConversion(fact.unit, 'min')!).toString())
       }
     }
   }

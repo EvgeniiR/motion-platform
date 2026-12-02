@@ -47,8 +47,8 @@ function readingTicks(ticks:Rational[], readings:Rational[], pixel:(n:Rational) 
   return kept.sort((a,b) => a.cmp(b))
 }
 
-function Paper({points, readings, ordinate, description, draw, timeUnit = 'min'}: {
-  points:Point[]; readings:Point[]; ordinate:string; description:string; draw:(axis:Axes) => ReactNode; timeUnit?:SceneTimeUnit
+export function ProofGraphPaper({points, readings, ordinate, description, draw, timeUnit = 'min', label}: {
+  points:Point[]; readings:Point[]; ordinate:string; description:string; draw:(axis:Axes) => ReactNode; timeUnit?:SceneTimeUnit; label?:string
 }) {
   const scale = useDisplayLabelScale()
   const {wrapper,width} = usePlotSize()
@@ -61,7 +61,7 @@ function Paper({points, readings, ordinate, description, draw, timeUnit = 'min'}
   axis.value.ticks = readingTicks(axis.value.ticks,readings.map(p => q(p.value)),axis.y,20*scale)
   return <div ref={wrapper} className="special-plot">
     <div className="ms-axis-names"><span>{ordinate}</span><span>{tr('Время t, {{0}}', 'Time t, {{0}}', displayUnit(timeUnit))}</span></div>
-    <svg viewBox={`0 0 ${axis.width} ${axis.height}`} role="img" aria-label={tr('Графическое решение', 'Solution graph')}>
+    <svg viewBox={`0 0 ${axis.width} ${axis.height}`} role="img" aria-label={label ?? tr('Графическое решение', 'Solution graph')}>
       <desc>{description}</desc>
       <g className="special-grid"><GraphGrid axis={axis} labelScale={scale} timeLabel={time => compact(timeInUnit(time, timeUnit))}/></g>
       {draw(axis)}
@@ -105,7 +105,7 @@ export function GraphSlopeFigure({evidence, ...replay}: ReplayProps & {evidence:
     number(to.minutes), operand(from.minutes), number(dt))
   return <div className="ms-graph-method cp-evidence-grid">
     <div className="cp-evidence-figure">
-      <Paper points={[from,to]} readings={[from,to]} ordinate={(position ? tr('Координата x', 'Position x') : tr('Путь s', 'Distance s')) + ', ' + unit}
+      <ProofGraphPaper points={[from,to]} readings={[from,to]} ordinate={(position ? tr('Координата x', 'Position x') : tr('Путь s', 'Distance s')) + ', ' + unit}
         description={tr('Заданный участок {{0}} от A ({{1}}; {{2}}) до B ({{3}}; {{4}}).',
           'The given segment for {{0}} runs from A ({{1}}, {{2}}) to B ({{3}}, {{4}}).',name,number(from.minutes),number(from.value),number(to.minutes),number(to.value))}
         draw={axis => {
@@ -206,7 +206,7 @@ export function TrainPassageGraph({evidence, ...replay}: ReplayProps & {evidence
   const levels = oneMark ? [{name:entryName, value:entryLevel}] : [{name:entryName,value:entryLevel},{name:exitName,value:exitLevel}]
   return <div className="ms-graph-method cp-evidence-grid">
     <div className="cp-evidence-figure">
-      <Paper points={[...left,...right,entry,exit]} readings={[entry,exit]} ordinate={proofPositionLabel(evidence)} timeUnit="s"
+      <ProofGraphPaper points={[...left,...right,entry,exit]} readings={[entry,exit]} ordinate={proofPositionLabel(evidence)} timeUnit="s"
         description={tr('A — первый конец у отметки «{{0}}», B — последний конец у отметки «{{1}}».',
           'At A the leading end reaches “{{0}}”. At B the trailing end clears “{{1}}”.',entryName,exitName)}
         draw={axis => <>

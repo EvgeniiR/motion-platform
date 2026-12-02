@@ -30,6 +30,18 @@ it('places the measured return on the clock with the original units and keeps th
   expect(readings(lesson).points.at(-1)?.minutes).toBe('340')
 })
 
+it('anchors a stated completion in days to the exact minute on its trial clock', () => {
+  const lesson = source('work-compared-machinists')
+  lesson.scene.period = 'day'
+  const joint = lesson.workComparison!.facts.find(fact => fact.kind === 'completion')!
+  joint.unit = 'd'
+  joint.value = '1/2'
+  const proof = resolveScene(lesson, 'together')
+  if (proof.kind !== 'absolute') throw new Error(proof.kind)
+  const givens = statedReadings(lesson, proof.simulation, 'together')
+  expect(givens.points).toContainEqual(expect.objectContaining({quantity:{kind:'stock'}, minutes:'720', value:'96'}))
+})
+
 it('keeps an event-relative path as a stated distance until the corresponding clock time is anchored', () => {
   const lesson = source('river-boat-from-raft')
   const initial = readings(lesson)

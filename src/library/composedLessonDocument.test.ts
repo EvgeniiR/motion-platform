@@ -1,8 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createCloudClient } from '../cloud/client';
+import { exerciseById } from '../content/exercises';
 import { resolveStatement } from '../content/statementBindings';
 import type { Lesson } from '../domain/model';
 import { createTaskSnapshot, decodeTaskSnapshot, openTaskCopy } from '../sharing/snapshot';
+import { defaultVariantSettings, newVariantSet } from '../variants/model';
 import { solve } from '../solver/solve';
 import { encodeLessonFile, readLessonFile } from './lessonFile';
 import {
@@ -238,4 +240,64 @@ it('versions a stored graph span while keeping generated and single-stage wordin
   const orphan = openTaskCopy(createTaskSnapshot(missing, options));
   expect(orphan.statement).toEqual(bound.statement);
   expect(resolveStatement(orphan).missing).toBe(1);
+});
+
+
+it.each(['period', 'answer', 'fact'] as const)('round-trips days in the %s through private and public formats', field => {
+  const doc = structuredClone(work);
+  if (field === 'period') doc.lesson.scene.period = 'day';
+  if (field === 'answer') doc.lesson.question = { kind: 'stockTarget', target: '120', answerUnit: 'd' };
+  if (field === 'fact') doc.lesson.workComparison!.facts[0].unit = 'd';
+
+  const saved = serializeLessonDocument(doc);
+  expect(saved.version).toBe(14);
+  expect(decodeLessonDocument(saved).lesson).toEqual(doc.lesson);
+  expect(() => decodeLessonDocument({ ...saved, version: 13 })).toThrow('version 14');
+  const snapshot = createTaskSnapshot(saved);
+  expect(snapshot.version).toBe(11);
+  expect(() => decodeTaskSnapshot({ ...snapshot, version: 10 })).toThrow();
+  const copy = openTaskCopy(snapshot);
+  expect(copy.version).toBe(14);
+  expect(copy.lesson).toEqual({ ...doc.lesson, id: copy.lesson.id });
+});
+
+it('saves the common card instruction privately and keeps the source publication compatible', async () => {
+  const settings = newVariantSet('prepared set', defaultVariantSettings);
+  const doc = { ...work, classVariants: { ...settings, instruction: 'Explain your reasoning.' } };
+  const restored = await readLessonFile(new File([encodeLessonFile(doc)], 'class.json'));
+  expect(restored.version).toBe(14);
+  expect(restored.classVariants).toEqual(doc.classVariants);
+  expect(() => decodeLessonDocument({ ...restored, version: 7 })).toThrow('version 14');
+  expect(serializeLessonDocument({ ...doc, classVariants: settings }).version).toBe(7);
+  expect(createTaskSnapshot(restored)).toEqual(createTaskSnapshot(work));
+});
+
+it('opens existing velocity graph questions in their original file and snapshot formats', () => {
+  const lesson = structuredClone(exerciseById.get('exercise-speed-chart')!.lesson);
+  for (const question of [
+    { kind: 'distance', actorId: 'speed', minutes: '300' },
+    { kind: 'averageSpeed', actorId: 'speed', fromMinutes: '0', toMinutes: '300' },
+  ] as const) {
+    const doc = decodeLessonDocument({ version: 8, lesson: { ...lesson, question }, notes: [] });
+    const snapshot = createTaskSnapshot(doc);
+    expect(snapshot.version).toBe(6);
+    const copy = openTaskCopy(snapshot);
+    expect(copy.version).toBe(8);
+    expect(solve(copy.lesson).answerKey).toBe(question.kind === 'distance' ? '150' : '30');
+  }
+});
+
+it('retains a daily prediction privately when the lesson returns to a minute scale', () => {
+  const graphStep = {
+    id: 'daily-prediction', kind: 'graph' as const, text: '',
+    graph: {
+      caption: '', xAxis: { label: 'Time', unit: 'd' }, yAxis: { label: 'Volume', unit: 'L' },
+      connect: true, points: [{ id: 'sample', x: '1/2', y: '60' }],
+      prediction: { quantity: { kind: 'stock' as const }, timeUnit: 'd' as const, bounds: { xMax: '2', yMin: '0', yMax: '120' } },
+    },
+  };
+  const doc = serializeLessonDocument({ ...work, notes: [graphStep] });
+  expect(doc.version).toBe(14);
+  expect(decodeLessonDocument(doc).notes).toEqual([graphStep]);
+  expect(createTaskSnapshot(doc, { includeNotes: true }).version).toBe(4);
 });

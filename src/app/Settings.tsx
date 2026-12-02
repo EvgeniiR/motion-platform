@@ -1,6 +1,6 @@
 import { tr } from '../i18n/messages'
 import { useEffect, useId, useRef, useState } from 'react'
-import { isLinearRoute } from '../domain/model'
+import { isAccumulation, isLinearRoute, minutesPerPeriod } from '../domain/model'
 import type { Actor, Environment, Landmark, Lesson, Scalar } from '../domain/model'
 import type { StatementSource } from '../content/statementBindings'
 import { displayLesson, restoreLessonWording } from '../content/builtinLocale'
@@ -131,6 +131,7 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
         }
       }
       n.scene.environment = value
+      if (!isAccumulation(value) && n.scene.period === 'day') n.scene.period = defaults[value][1]
       if (value !== 'road' && n.scene.repeatRoute) {
         delete n.scene.repeatRoute
         if (n.question.kind === 'arrival') delete n.question.answerQuantity
@@ -305,10 +306,12 @@ export function Settings({ lesson, initialActor, initialSection, initialParamete
                       if (n.question.kind === 'stockTarget') n.question = {kind:'custom',text:tr('Как сравнить результаты отдельных опытов?', 'How do the results of the separate trials compare?')}
                     } else delete n.scene.independentStocks
                   })}/>}
-                <TextField path="duration" label={tr('Длительность показа, {{0}}', 'Scene duration, {{0}}', displayUnit('min'))} value={scene.duration} set={v => update(n => { n.scene.duration = v })}/>
+                <TextField path="duration" label={tr('Длительность показа, {{0}}', 'Scene duration, {{0}}', displayUnit(scene.period === 'day' ? 'd' : 'min'))}
+                  scale={scene.period === 'day' ? minutesPerPeriod(scene.period) : 1} value={scene.duration} set={v => update(n => { n.scene.duration = v })}/>
                 <UnitField path="unit" label={tr('Единица измерения', 'Unit of measure')} value={scene.unit} set={v => { pristineScale.current = false; update(n => { n.scene.unit = v }) }}/>
-                <Choice path="period" label={tr('Единица времени для скорости или производительности', 'Time unit for speed or rate')} value={scene.period} options={[['hour',tr('Час', 'Hour')],['minute',tr('Минута', 'Minute')]]}
-                  set={v => { pristineScale.current = false; update(n => { n.scene.period = v as 'hour' | 'minute' }) }}/>
+                <Choice path="period" label={tr('Единица времени для скорости или производительности', 'Time unit for speed or rate')} value={scene.period}
+                  options={[['hour',tr('Час', 'Hour')],['minute',tr('Минута', 'Minute')],...(stock ? [['day',tr('День', 'Day')] as const] : [])]}
+                  set={v => { pristineScale.current = false; update(n => { n.scene.period = v as typeof scene.period }) }}/>
                 {scene.environment === 'lake' && scalar('current', tr('Скорость течения, ', 'Current speed, ') + displayUnit(units.rate), scene.current ?? '0', units.rate, v => update(n => { n.scene.current = v }))}
               </div>
               {stock && <button type="button" className="aw-link" onClick={() => navigate({section:'Отметки'})}>{tr('Отметки на шкале', 'Scale marks')}</button>}

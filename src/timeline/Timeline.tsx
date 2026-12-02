@@ -7,7 +7,7 @@ import type { ProofMoment } from '../solver/evidence'
 import { q, type Rational } from '../domain/rational'
 import type { SceneEvent, Simulation } from '../domain/simulation'
 import { displayUnit } from '../domain/units'
-import { compact, exact, parseTime, sceneTimeReading, sceneTimeTicks, timeInUnit, type SceneTimeUnit } from './labels'
+import { compact, editableTimeUnit, exact, minutesFromTimeUnit, parseTime, sceneTimeReading, sceneTimeTicks, timeInUnit, type SceneTimeUnit } from './labels'
 import { pausedReading, readingScale } from './readings'
 import { EventPicker, type EventGroup } from './EventPicker'
 import { Glyph } from './Glyph'
@@ -31,9 +31,8 @@ interface Props {
 const noMoments: readonly ProofMoment[] = []
 const emptyEvents: readonly SceneEvent[] = []
 const fixedSpeeds = ['0.25', '0.5', '1', '2', '5', '10', '30'].map(id => ({id, pace:q(id)}))
-const minutesPerDay = q(1).div(timeInUnit(q(1), 'd'))
 const fixedDaySpeeds = fixedSpeeds.map(({pace}) => {
-  const minutes = pace.mul(minutesPerDay)
+  const minutes = minutesFromTimeUnit(pace, 'd')
   return {id:minutes.toString(), pace:minutes}
 })
 const zero = q(0)
@@ -93,13 +92,16 @@ interface Playback {
 export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, onTime, events = emptyEvents, eventLabel, stageOrigin, proofMoments = noMoments, onMoment, eventChoice, graphTimeControl, timeUnit = 'min'}, ref) {
   const duration = simulation.duration
   const unit = displayUnit(timeUnit)
+  const inputUnit = editableTimeUnit(timeUnit)
+  const inputUnitLabel = displayUnit(inputUnit)
+  const inputText = useCallback((minutes: Rational) => timeInUnit(minutes, inputUnit).toString(), [inputUnit])
   const scale = useMemo(() => readingScale(timeInUnit(duration, timeUnit)), [duration, timeUnit])
   const whole = useMemo(() => ({start: zero, end: duration}), [duration])
   const [time, setTime] = useState(zero)
   const [clock, setClock] = useState<Playback | null>(null)
   const direction = clock?.direction ?? null
   const increment = useMemo(() => timeUnit === 'd'
-    ? classroomIncrement(timeInUnit(duration, timeUnit)).mul(minutesPerDay) : classroomIncrement(duration), [duration, timeUnit])
+    ? minutesFromTimeUnit(classroomIncrement(timeInUnit(duration, timeUnit)), timeUnit) : classroomIncrement(duration), [duration, timeUnit])
   const [customSpeed, setCustomSpeed] = useState<typeof fixedSpeeds[number]>()
   const speed = customSpeed?.pace ?? increment
   const speedOptions = useMemo(() => {
@@ -118,7 +120,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   const [customStep, setCustomStep] = useState<Rational>()
   const step = customStep ?? increment
   const [stepDraft, setStepDraft] = useState<string>()
-  const stepText = stepDraft ?? step.toString()
+  const stepText = stepDraft ?? inputText(step)
   const [zoom, setZoom] = useState(1)
   const [window, setWindow] = useState<Interval>(whole)
   const [expanded, setExpanded] = useState(false)
@@ -126,12 +128,12 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   const [range, setRange] = useState<Interval>(whole)
   const [repeat, setRepeat] = useState(false)
   const [startText, setStartText] = useState('0')
-  const [endText, setEndText] = useState(duration.toString())
+  const [endText, setEndText] = useState(() => inputText(duration))
   const [error, setError] = useState('')
   const detailsId = useId()
   const current = useRef(time)
   const notify = useRef(onTime)
-  const source = useRef<Simulation>(undefined)
+  const source = useRef<{simulation: Simulation; inputUnit: typeof inputUnit}>(undefined)
   const viewport = useRef({window, zoom})
   useLayoutEffect(() => { notify.current = onTime }, [onTime])
   const updateWindow = useCallback((value: Interval, magnification: number) => {
@@ -158,9 +160,9 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     stop()
     const target = clampTime(q(value), whole)
     publish(target)
-    setJumpText(target.toString())
+    setJumpText(inputText(target))
     setError('')
-  }, [publish, stop, whole])
+  }, [publish, stop, whole, inputText])
   const moveStep = useCallback((dir: Direction, bounds = whole) => {
     const origin = clampTime(current.current, bounds)
     seek(clampTime(origin.add(step.mul(dir)), bounds))
@@ -169,18 +171,19 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
 
   useLayoutEffect(() => {
     // Moving the keyed transport can reconnect effects without changing its simulation.
-    if (source.current === simulation) return
-    source.current = simulation
+    if (source.current?.simulation === simulation && source.current.inputUnit === inputUnit) return
+    source.current = {simulation, inputUnit}
     stop()
     updateWindow(whole, 1)
     setRange(whole)
+    setStepDraft(undefined)
     setStartText('0')
-    setEndText(duration.toString())
+    setEndText(inputText(duration))
     setJumpText('0')
     setError('')
     setRepeat(false)
     publish(zero)
-  }, [simulation, duration, whole, stop, publish, updateWindow])
+  }, [simulation, duration, whole, stop, publish, updateWindow, inputText, inputUnit])
   useLayoutEffect(() => {
     if (!clock) return
     const tick = (stamp: number) => {
@@ -265,7 +268,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
     try { action(); setError('') } catch { setError(message) }
   }
   function getMinute(text: string) {
-    const value = parseTime(text)
+    const value = minutesFromTimeUnit(parseTime(text), inputUnit)
     if (value.cmp(0) < 0 || value.cmp(duration) > 0) throw new Error()
     return value
   }
@@ -286,7 +289,7 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
   function openExactTime() {
     pause()
     setExpanded(true)
-    setJumpText(current.current.toString())
+    setJumpText(inputText(current.current))
     requestAnimationFrame(() => document.getElementById(detailsId + '-jump')?.focus())
   }
 
@@ -324,18 +327,18 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
         <optgroup label={tr('Задать темп', 'Set speed')}>{speedOptions.map(option => <option key={option.id} value={option.id}>{pausedReading(timeInUnit(option.pace, timeUnit))} {unit}</option>)}</optgroup>
       </select></label>
       <button type="button" className="mt-settings" aria-label={tr('Настройки времени', 'Time settings')} title={tr('Настройки времени', 'Time settings')} aria-controls={detailsId} aria-expanded={expanded}
-        onClick={() => { if (!expanded) setJumpText(current.current.toString()); setExpanded(!expanded) }}>
+        onClick={() => { if (!expanded) setJumpText(inputText(current.current)); setExpanded(!expanded) }}>
         <Glyph name="adjust" /><span>{tr('Настройки', 'Settings')}</span></button>
     </div>
     <EventPicker groups={eventGroups} window={window} time={time} direction={direction} duration={duration} select={seekEvent} choice={eventChoice} timeUnit={timeUnit}/>
     {expanded && <div className="mt-details" id={detailsId}>
       {graphTimeControl && <div className="mt-lesson-ruler"><strong>{tr('Шкала урока ·', 'Lesson timeline ·')} {exact(timeInUnit(window.start, timeUnit))}–{sceneTimeReading(window.end, timeUnit)}</strong>{ruler}</div>}
       <div className="mt-inputs">
-        <form onSubmit={e => applyInput(e, () => seek(getMinute(jumpText)), tr('Введите время от 0 до {{0}} мин. Можно использовать дробь.', 'Enter a time from 0 to {{0}} min. You can use a fraction.', exact(duration)))}>
-          <label>{tr('Точное время, мин', 'Exact time, min')}<input id={detailsId + '-jump'} type="text" value={jumpText} onChange={e => setJumpText(e.target.value)} /></label><button>{tr('Перейти', 'Go')}</button>
+        <form onSubmit={e => applyInput(e, () => seek(getMinute(jumpText)), tr('Введите время от 0 до {{0}}. Можно использовать дробь.', 'Enter a time from 0 to {{0}}. You can use a fraction.', sceneTimeReading(duration, inputUnit)))}>
+          <label>{tr('Точное время, {{0}}', 'Exact time, {{0}}', inputUnitLabel)}<input id={detailsId + '-jump'} type="text" value={jumpText} onChange={e => setJumpText(e.target.value)} /></label><button>{tr('Перейти', 'Go')}</button>
         </form>
-        <form onSubmit={e => applyInput(e, () => { const value = parseTime(stepText); if (value.cmp(0) <= 0) throw new Error(); setCustomStep(value); setStepDraft(undefined) }, tr('Введите шаг больше нуля.', 'Enter a step greater than zero.'))}>
-          <label>{tr('Шаг, мин', 'Step, min')}<input type="text" value={stepText} onChange={e => setStepDraft(e.target.value)} /></label><button>{tr('Задать шаг', 'Set step')}</button>
+        <form onSubmit={e => applyInput(e, () => { const value = minutesFromTimeUnit(parseTime(stepText), inputUnit); if (value.cmp(0) <= 0) throw new Error(); setCustomStep(value); setStepDraft(undefined) }, tr('Введите шаг больше нуля.', 'Enter a step greater than zero.'))}>
+          <label>{tr('Шаг, {{0}}', 'Step, {{0}}', inputUnitLabel)}<input type="text" value={stepText} onChange={e => setStepDraft(e.target.value)} /></label><button>{tr('Задать шаг', 'Set step')}</button>
           {customStep && <button type="button" onClick={() => {setCustomStep(undefined); setStepDraft(undefined)}}>{tr('Шаг автоматически', 'Automatic step')}</button>}
         </form>
         <label className="mt-zoom">{graphTimeControl ? tr('Масштаб шкалы урока', 'Lesson timeline zoom') : tr('Масштаб', 'Zoom')}<select value={zoom} onChange={e => changeZoom(Number(e.target.value))}>
@@ -344,10 +347,10 @@ export default forwardRef<TimelineHandle, Props>(function Timeline({simulation, 
       <form onSubmit={e => applyInput(e, setIntervalRepeat, tr('Начало повтора должно быть раньше конца, оба момента — в пределах шкалы.', 'The loop must start before it ends. Both times must be within the timeline.'))}>
         <fieldset className="mt-loop"><legend>{tr('Повтор участка шкалы', 'Loop section of the timeline')}</legend>
           <div className="mt-loop-controls">
-            <div><label>{tr('Начало, мин', 'Start, min')}<input value={startText} onChange={e => setStartText(e.target.value)} /></label>
-              <button type="button" aria-label={tr('Взять текущее время для начала', 'Use current time as the start')} onClick={() => setStartText(current.current.toString())}>{tr('Сейчас', 'Now')}</button></div>
-            <div><label>{tr('Конец, мин', 'End, min')}<input value={endText} onChange={e => setEndText(e.target.value)} /></label>
-              <button type="button" aria-label={tr('Взять текущее время для конца', 'Use current time as the end')} onClick={() => setEndText(current.current.toString())}>{tr('Сейчас', 'Now')}</button></div>
+            <div><label>{tr('Начало, {{0}}', 'Start, {{0}}', inputUnitLabel)}<input value={startText} onChange={e => setStartText(e.target.value)} /></label>
+              <button type="button" aria-label={tr('Взять текущее время для начала', 'Use current time as the start')} onClick={() => setStartText(inputText(current.current))}>{tr('Сейчас', 'Now')}</button></div>
+            <div><label>{tr('Конец, {{0}}', 'End, {{0}}', inputUnitLabel)}<input value={endText} onChange={e => setEndText(e.target.value)} /></label>
+              <button type="button" aria-label={tr('Взять текущее время для конца', 'Use current time as the end')} onClick={() => setEndText(inputText(current.current))}>{tr('Сейчас', 'Now')}</button></div>
             <button>{repeat ? tr('Обновить интервал', 'Update interval') : tr('Повторять интервал', 'Loop interval')}</button>
             {repeat && <button type="button" onClick={() => {pause(); setRepeat(false)}}>{tr('Выключить повтор', 'Turn off loop')}</button>}
           </div>

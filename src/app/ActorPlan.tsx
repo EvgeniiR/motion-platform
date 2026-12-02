@@ -7,7 +7,7 @@ import type { Actor, Environment, Glyph, Lesson, Scalar, Stage, Trigger } from '
 import { isAccumulation, isLinearRoute, vesselStyle } from '../domain/model'
 import { velocitySceneUnits } from '../domain/velocityScene'
 import { displayUnit, sceneUnits } from '../domain/units'
-import { Choice, Field, ScalarField, TextField } from './Fields'
+import { Choice, Field, ScalarField, SceneTimeField, TextField } from './Fields'
 import { defaultGlyph, glyphLabels, vesselLabels, newId } from './labels'
 import { elapsedLabel, timedStopStages } from './timedStop'
 import { Icon } from './ui'
@@ -207,26 +207,28 @@ function StageFields({s, i, actor, draft, edit, rateName, changeAction, addTimed
     else if (v === 'distance') changeTrigger({kind:'distance', actorId:actor.id, distance:'1'})
     else changeTrigger({kind:'reaches', actorId:actor.id, markId:scene.landmarks[0]?.id ?? ''})
   }}/>
-  const minute = start.kind === 'time' && scalar(s.id + '.minutes', tr('Время начала, мин', 'Start time, min'), start.minutes, units.time, v => changeTrigger({...start, minutes:v}))
+  const timeField = 'minutes' in start && <SceneTimeField path={s.id + '.minutes'} period={scene.period}
+    label={start.kind === 'time' ? tr('Время начала', 'Start time') : elapsedLabel(actor.stages[i-1], env)}
+    value={start.minutes} parameters={draft.parameters} set={minutes => changeTrigger({...start, minutes})}/>
   const rate = scalar(s.id + '.rate', rateName + ', ' + displayUnit(units.rate), s.rate, units.rate, v => edit(a => { a.stages[i].rate = v }))
   return <fieldset className="aw-stage" key={s.id}><legend>{tr('Этап {{0}} · {{1}}', 'Stage {{0}} · {{1}}', i + 1, label)}</legend>
     {start.kind !== 'time' && <div className="aw-trigger">
       {trigger}
       <div className="wb-fields">
-        {start.kind === 'afterPrevious' && scalar(s.id + '.minutes', elapsedLabel(actor.stages[i-1], env), start.minutes, units.time, v => changeTrigger({...start, minutes:v}))}
+        {start.kind === 'afterPrevious' && timeField}
         {start.kind !== 'afterPrevious' && <Choice path={s.id + '.actorId'} label={tr('Чьё движение задаёт начало этапа', 'Whose motion starts the stage')} value={start.actorId} options={choices} set={v => changeTrigger({...start, actorId:v})}/>}
         {start.kind === 'reaches' && <Choice path={s.id + '.markId'} label={tr('Отметка', 'Landmark')} value={start.markId} options={scene.landmarks.map(m => [m.id, m.label])} set={markId => changeTrigger({...start, markId})}/>}
         {start.kind === 'distance' && scalar(s.id + '.distance', tr('Пройденный путь', 'Distance traveled'), start.distance, units.quantity, v => changeTrigger({...start, distance:v}))}
       </div>
     </div>}
     <div className="wb-fields">
-      {start.kind === 'time' && !hideTime && minute}
+      {start.kind === 'time' && !hideTime && timeField}
       {!hideRate && rate}
     </div>
     <details className="aw-stage-details"><summary>{fromStart ? tr('Настройки этапа · начало при t = 0', 'Stage settings · starts at t = 0') : tr('Настройки этапа', 'Stage settings')}</summary>
       <div className="wb-fields">
         {start.kind === 'time' && trigger}
-        {hideTime && minute}
+        {start.kind === 'time' && hideTime && timeField}
         {hideRate && rate}
         {water && <label className="wb-check"><input type="checkbox" checked={!!s.docked} onChange={e => edit(a => { a.stages[i].docked = e.target.checked })}/>{tr('Стоит у берега', 'Moored at the bank')}</label>}
       </div>

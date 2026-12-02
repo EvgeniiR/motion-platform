@@ -1,6 +1,7 @@
 import { tr } from '../i18n/messages'
 import { divisionText } from './notation'
 import { graphShoreRate } from '../domain/graphSegment'
+import { velocitySceneUnits } from '../domain/velocityScene'
 import { minutesPerPeriod, type Actor, type GraphSegment, type Question, type Stage } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
 import { sceneUnits } from '../domain/units'
@@ -73,6 +74,7 @@ export function localGraphAnswer(problem: Problem): SolvedSolution | undefined {
   const question = problem.question
   if (question.kind === 'graphSpeed') return graphSpeedAnswer(problem, question)
   if (question.kind !== 'position' && question.kind !== 'distance') return
+  if (velocitySceneUnits(problem.scene)) return
   const actor = problem.scene.actors.find(a => a.id === question.actorId)
   if (!actor?.stages.some(isGraphStage)) return
   let time: Rational

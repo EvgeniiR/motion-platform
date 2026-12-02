@@ -2,7 +2,8 @@ import { tr } from '../i18n/messages'
 import { createContext, useContext, useId, useState, type ReactNode } from 'react'
 import { describeDomainError } from '../domain/errors'
 import { displayUnit, normalizeScalar, resolveQuantity } from '../domain/units'
-import type { Parameter, Scalar } from '../domain/model'
+import { minutesPerPeriod, type Parameter, type Scalar, type Scene, type WorkTimeUnit } from '../domain/model'
+import { q } from '../domain/rational'
 import type { Destination } from './authoringNavigation'
 import { Icon } from './ui'
 
@@ -28,12 +29,34 @@ export function Field({ label, children, path }: { label: string; children: Reac
   return <label className="wb-field" data-field={path}><span>{label}</span>{children}<FieldIssueMessage issue={issue}/></label>
 }
 
-export function TextField({ label, value, set, required = true, path, onBlur }: {
-  label: string; value: string; set: (value: string) => void; required?: boolean; path?: string; onBlur?: () => void
+// Keep a partially typed fraction or decimal intact while the draft stores exact base units.
+function LiteralInput({ label, value, set, required, describedBy, scale = 1, onBlur }: {
+  label: string; value: string; set: (value: string) => void; required: boolean; describedBy?: string; scale?: number; onBlur?: () => void
+}) {
+  const [edit, setEdit] = useState<{text:string; stored:string; scale:number}>()
+  let text = value
+  if (scale !== 1) {
+    if (edit?.stored === value && edit.scale === scale) text = edit.text
+    else try { text = q(value).div(scale).toString() } catch { /* Incomplete draft. */ }
+  }
+  return <input aria-label={label} aria-invalid={describedBy ? true : undefined}
+    aria-describedby={describedBy} value={text} required={required}
+    onChange={event => {
+      const input = event.target.value
+      let stored = input
+      if (scale !== 1) {
+        try { stored = q(input).mul(scale).toString() } catch { /* Keep invalid input for validation. */ }
+        setEdit({text:input, stored, scale})
+      }
+      set(stored)
+    }} onBlur={() => { setEdit(undefined); onBlur?.() }}/>
+}
+
+export function TextField({ label, value, set, required = true, path, onBlur, scale }: {
+  label: string; value: string; set: (value: string) => void; required?: boolean; path?: string; onBlur?: () => void; scale?: number
 }) {
   const describedBy = useFieldIssue(path)?.id
-  return <Field label={label} path={path}><input aria-label={label} aria-invalid={describedBy ? true : undefined}
-    aria-describedby={describedBy} value={value} required={required} onChange={e => set(e.target.value)} onBlur={onBlur}/></Field>
+  return <Field label={label} path={path}><LiteralInput {...{label, value, set, required, describedBy, scale, onBlur}}/></Field>
 }
 
 function unitInputText(unit: string): string {
@@ -74,14 +97,28 @@ export function Choice({ label, value, set, options, path }: {
   </SelectFace></Field>
 }
 
+export function WorkTimeUnitField({label, value, set}: {
+  label: string; value: WorkTimeUnit; set: (unit: WorkTimeUnit) => void
+}) {
+  return <Choice label={label} value={value} set={unit => set(unit as WorkTimeUnit)}
+    options={[['min',tr('Минуты', 'Minutes')],['h',tr('Часы', 'Hours')],['d',tr('Дни', 'Days')]]}/>
+}
+
 export interface QuantityEditor {
   change: (id: string, value: string) => void
   navigate: (target: Destination) => void
   uses: (id: string) => (Destination & {label: string})[]
 }
 export const QuantityContext = createContext<QuantityEditor | null>(null)
-type ScalarProps = { label: string; value: Scalar; set: (v: Scalar) => void; parameters: Parameter[]; unit?: string; path?: string; depth?: number }
+type ScalarProps = { label: string; value: Scalar; set: (v: Scalar) => void; parameters: Parameter[]; unit?: string; path?: string; depth?: number; literalScale?: number }
 const operations = [['add', '+'], ['sub', '−'], ['mul', '×'], ['div', '÷']] as const
+
+export function SceneTimeField({period, label, ...props}: Omit<ScalarProps, 'unit' | 'literalScale'> & {period: Scene['period']}) {
+  // Formulas use the model field's units. A linked quantity retains its own editable unit.
+  const daily = period === 'day' && typeof props.value === 'string'
+  return <ScalarField {...props} label={label + ', ' + displayUnit(daily ? 'd' : 'min')} unit="min"
+    literalScale={daily ? minutesPerPeriod(period) : 1}/>
+}
 
 export function formulaText(value: Scalar, parameters: Parameter[]): string {
   if (typeof value === 'string') return value
@@ -90,7 +127,7 @@ export function formulaText(value: Scalar, parameters: Parameter[]): string {
   return '(' + formulaText(value.left, parameters) + ' ' + sign + ' ' + formulaText(value.right, parameters) + ')'
 }
 
-export function ScalarField({ label, value, set, parameters, unit, path, depth = 0 }: ScalarProps) {
+export function ScalarField({ label, value, set, parameters, unit, path, depth = 0, literalScale }: ScalarProps) {
   const editor = useContext(QuantityContext)
   const issue = useFieldIssue(depth === 0 ? path : undefined)
   const [changeSource, setChangeSource] = useState(false)
@@ -130,7 +167,7 @@ export function ScalarField({ label, value, set, parameters, unit, path, depth =
   return <fieldset className="wb-scalar aw-scalar" data-field={depth === 0 ? path : undefined} tabIndex={-1}
     aria-label={caption === label ? undefined : label} aria-describedby={issue?.id}><legend>{caption}</legend>
     {typeof value === 'string' && <div className="aw-literal">
-      <input aria-label={label} aria-invalid={issue ? true : undefined} aria-describedby={issue?.id} value={value} required onChange={e => set(e.target.value)}/>
+      <LiteralInput label={label} describedBy={issue?.id} value={value} required set={set} scale={literalScale}/>
       <button type="button" aria-label={sourceLabel} title={tr('Выбрать величину или формулу', 'Choose a quantity or formula')}
         aria-expanded={changeSource} aria-controls={sourceId} onClick={() => setChangeSource(!changeSource)}>{tr('Число', 'Number')} <span aria-hidden="true">⌄</span></button>
     </div>}

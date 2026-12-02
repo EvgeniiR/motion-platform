@@ -9,6 +9,7 @@ import {
 } from '../domain/model'
 import { q } from '../domain/rational'
 import { displayUnit, resolveQuantity, sceneUnits, unitConversion } from '../domain/units'
+import { velocityObservationLabel } from '../domain/velocityScene'
 import { workRunLabel } from '../content/workComparisonText'
 
 export interface VariantInput {id: string; label: string; unit: string; value: string}
@@ -212,7 +213,8 @@ function bindings(lesson: Lesson): Binding[] {
     const label = tr('Наблюдение ', 'Observation ') + (i + 1)
     scalar(prefix + ':minutes', label + tr(', время', ', time'), 'min', obs.minutes, v => { obs.minutes = v })
     if ((obs.quantity.kind === 'position' || obs.quantity.kind === 'leftEnd') && scene.landmarks.some(m => equalLiterals(m.at, obs.value))) continue
-    const name = {stock:tr('количество', 'amount'), position:tr('координата', 'position'), leftEnd:tr('координата левого конца', 'left end position'), distance:tr('путь', 'distance')}[obs.quantity.kind]
+    const name = velocityObservationLabel(scene, obs.quantity.kind)?.toLowerCase() ??
+      {stock:tr('количество', 'amount'), position:tr('координата', 'position'), leftEnd:tr('координата левого конца', 'left end position'), distance:tr('путь', 'distance')}[obs.quantity.kind]
     scalar(prefix + ':value', label + ', ' + name, units.quantity, obs.value, v => { obs.value = v })
   }
   for (const [i, fact] of (lesson.eventFacts ?? []).entries()) {

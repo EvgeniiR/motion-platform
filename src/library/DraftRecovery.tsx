@@ -55,6 +55,27 @@ export interface DraftConflict {
   error?: string;
 }
 
+export function UnsavedDraftRecovery({ error, onRetry, onDownload }: {
+  error: string;
+  onRetry: () => void;
+  onDownload: () => void;
+}) {
+  const title = useId();
+  return <section className="draft-recovery" aria-labelledby={title}>
+    <div className="draft-recovery__summary">
+      <h2 id={title}>{tr('Правки черновика не сохранены', 'Draft changes are unsaved')}</h2>
+      <p role="alert">{error && error + ' '}{tr(
+        'Последние правки останутся в этой вкладке до её закрытия или перезагрузки.',
+        'Your latest changes are only available in this tab until you close or reload it.',
+      )}</p>
+    </div>
+    <div className="draft-recovery__actions">
+      <button className="wb-primary" type="button" onClick={onRetry}>{tr('Повторить сохранение', 'Retry saving')}</button>
+      <button className="wb-secondary" type="button" onClick={onDownload}><Icon name="file" />{tr('Скачать файл урока', 'Download lesson file')}</button>
+    </div>
+  </section>;
+}
+
 export function DraftConflictRecovery({ conflict, onSave, onDownload, onOpenDraft }: {
   conflict: DraftConflict;
   onSave: () => void;

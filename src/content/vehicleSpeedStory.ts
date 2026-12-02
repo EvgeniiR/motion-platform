@@ -41,18 +41,23 @@ function accelerationUnits(ctx: StoryContext, value: Scalar, unit: string, braki
 
 function chartStory(ctx: StoryContext, actor: Actor): StatementStory | undefined {
   const {scene, question, relations} = ctx.lesson
-  if (question.kind !== 'speedProfile' || question.actorId !== actor.id || relations?.length || actor.stages.length < 2) return
+  if ((question.kind !== 'speedProfile' && question.kind !== 'distance' && question.kind !== 'averageSpeed') ||
+      question.actorId !== actor.id || relations?.length || actor.stages.length < 2) return
   const tail = actor.stages.at(-1)!
   const pieces = actor.stages.slice(0,-1)
-  if (pieces.some(stage => stage.graph?.quantity !== 'position' || stage.docked || q(stage.graph.from).cmp(0) < 0 ||
-      q(stage.graph.to).cmp(0) < 0) || graphRunEnd(actor.stages,0) !== pieces.length - 1 ||
+  if (pieces.some(stage => stage.graph?.quantity !== 'position' || stage.docked) || graphRunEnd(actor.stages,0) !== pieces.length - 1 ||
       tail.graph || tail.docked || tail.start.kind !== 'time' || ctx.known(tail.rate,ctx.units.rate)?.cmp(0) !== 0) return
   const first = pieces[0], last = pieces.at(-1)!.graph!
   if (first.start.kind !== 'time' || ctx.known(first.start.minutes,'min')?.cmp(0) !== 0 ||
       ctx.known(actor.initial,scene.unit)?.cmp(first.graph!.from) !== 0 ||
-      ctx.known(tail.start.minutes,'min')?.cmp(last.endMinutes) !== 0 ||
-      q(last.endMinutes).cmp(speedProfileHourBoundaries.at(-1)!) < 0) return
+      ctx.known(tail.start.minutes,'min')?.cmp(last.endMinutes) !== 0) return
   // The attached declared graph supplies its exact vertices on screen and in print.
+  const hasNegativeVelocity = pieces.some(stage => q(stage.graph!.from).cmp(0) < 0 || q(stage.graph!.to).cmp(0) < 0)
+  if (question.kind !== 'speedProfile') return {facts:[hasNegativeVelocity
+    ? say('На графике показана проекция скорости на ось. Отрицательные значения соответствуют движению в обратную сторону.',
+      'The graph shows signed velocity. Negative values indicate motion in the opposite direction.')
+    : say('На графике показано, как менялась скорость во время движения.', 'The graph shows how speed changed during the journey.')]}
+  if (hasNegativeVelocity || q(last.endMinutes).cmp(speedProfileHourBoundaries.at(-1)!) < 0) return
   return {facts:[say('На графике показано, как менялась скорость автомобиля во время поездки.',
     'The graph shows how the car’s speed changed during the journey.')], question:speedProfileQuestion()}
 }
@@ -107,13 +112,13 @@ function brakingStory(ctx: StoryContext, target: Parameter): StatementStory | un
 export function vehicleSpeedStory(ctx: StoryContext): StatementStory | undefined {
   const {scene, question, parameters, eventFacts, observations, workComparison} = ctx.lesson
   if (scene.environment !== 'road' || scene.actors.length !== 1 || scene.landmarks.length || scene.repeatRoute ||
-      eventFacts?.length || observations?.length || workComparison) return
+      eventFacts?.length || workComparison) return
   const velocity = velocitySceneUnits(scene)
   if (!velocity) return
   const [actor] = scene.actors
   if (actor.trialId !== undefined) return
-  if (question.kind === 'speedProfile') return chartStory(ctx,actor)
-  if (question.kind !== 'parameter' || actor.stages.length !== 1) return
+  if (question.kind === 'speedProfile' || question.kind === 'distance' || question.kind === 'averageSpeed') return chartStory(ctx,actor)
+  if (question.kind !== 'parameter' || observations?.length || actor.stages.length !== 1) return
   const [stage] = actor.stages
   if (stage.graph || stage.docked || stage.start.kind !== 'time' || ctx.known(stage.start.minutes,'min')?.cmp(0) !== 0) return
   const target = parameters.find(p => p.id === question.paramId)

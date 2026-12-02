@@ -16,6 +16,7 @@ import { scaledRouteAverage } from './scaledRouteAverage';
 import { symbolFor } from './notation';
 import { q } from '../domain/rational';
 import { velocitySceneUnits } from '../domain/velocityScene';
+import { velocityGraphAnswer } from './velocityGraphArea';
 import { provenCase } from './provenCase';
 import { encounterParameterEvidence } from './encounterParameter';
 import { commonEvidence } from './evidence';
@@ -25,6 +26,8 @@ import { bindCandidate, reduceGivens } from './relations';
 export type { Solution, Step } from './facts';
 
 function prove(problem: Problem): Solution {
+  const graphArea = velocityGraphAnswer(problem);
+  if (graphArea) return graphArea;
   if (problem.question.kind === 'graphSpeed') return graphSpeedAnswer(problem, problem.question);
   if (problem.question.kind === 'parameter') return parameterAnswer(problem, problem.question);
   try {
@@ -181,7 +184,7 @@ export function solve(lesson: Lesson): Solution {
     checkShortestRingDistances(lesson);
     if (lesson.scene.repeatRoute) return solveRepeatRoute(lesson);
     if (lesson.workComparison) return solveWorkComparison(lesson);
-    if (velocitySceneUnits(lesson.scene) && !['speedProfile','parameter','custom'].includes(lesson.question.kind))
+    if (velocitySceneUnits(lesson.scene) && !['speedProfile','distance','averageSpeed','parameter','custom'].includes(lesson.question.kind))
       throw new Unproved(tr('Для этой сцены задайте вопрос о графике скорости или авторский вопрос.',
         'Choose a speed graph question or write a custom question for this scene.'));
     const problem = project(lesson);

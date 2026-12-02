@@ -70,6 +70,7 @@ export interface PredictionBounds {
 }
 
 export interface GraphPrediction {
+  timeUnit?: 'd';
   quantity: PredictionQuantity;
   bounds: PredictionBounds;
 }
@@ -141,9 +142,9 @@ export function isPrivatePrediction(note: NotebookStep) {
   return note.kind === 'graph' && note.graph.prediction !== undefined;
 }
 
-export function parseBookmarkTime(text: string): Rational | undefined {
+export function parseBookmarkTime(text: string, end?: string): Rational | undefined {
   const time = parseCoordinate(text);
-  return time && time.cmp(0) >= 0 ? time : undefined;
+  return time && time.cmp(0) >= 0 && (end === undefined || time.cmp(end) <= 0) ? time : undefined;
 }
 
 export function checkStageBookmark(step: NotebookStep, events: readonly SceneEvent[] | undefined) {
@@ -198,8 +199,10 @@ function decodePrediction(input: unknown): GraphPrediction {
   if (kind !== 'stock' && kind !== 'position' && kind !== 'distance' && kind !== 'leftEnd') throw new Error('Invalid prediction quantity');
   const area = record(value.bounds);
   const bounds = {xMax:text(area.xMax), yMin:text(area.yMin), yMax:text(area.yMax)};
+  if (value.timeUnit !== undefined && value.timeUnit !== 'd') throw new Error('Invalid prediction time unit');
   if (!validPredictionBounds(bounds)) throw new Error('Invalid prediction bounds');
-  return {quantity:kind === 'stock' ? {kind} : {kind, actorId:key(source.actorId)}, bounds};
+  return {quantity:kind === 'stock' ? {kind} : {kind, actorId:key(source.actorId)}, bounds,
+    ...(value.timeUnit === 'd' && {timeUnit:'d'})};
 }
 
 function decodeGraph(input: unknown): NotebookGraph {

@@ -1,5 +1,6 @@
 import { DomainError } from './errors'
-import { isLinearRoute, type Scene } from './model'
+import { isLinearRoute, type Observation, type Scene } from './model'
+import { tr } from '../i18n/messages'
 import { q, type Rational } from './rational'
 import type { Frame, Simulation } from './simulation'
 import { sceneUnits, unitConversion } from './units'
@@ -19,13 +20,25 @@ export function velocitySceneUnits(scene: Pick<Scene,'environment'|'unit'|'perio
   return {speed:quantity, acceleration:rate, distance, distancePerSpeedMinute:unitConversion(quantity + '·min', distance)!}
 }
 
+/** Persisted observations use the model ordinate and its total variation.
+ * The integrated trip distance is a separate calculated reading. */
+export function velocityObservationLabel(scene: Scene, kind: Observation['quantity']['kind']) {
+  if ((kind !== 'position' && kind !== 'distance') || !velocitySceneUnits(scene)) return
+  return kind === 'position' ? tr('Скорость', 'Velocity') : tr('Суммарное изменение скорости', 'Total variation in velocity')
+}
+
 /** Integrate |v| over an interval on which v is linear. Use two triangles
  * when the vehicle changes direction within the interval. */
-function speedArea(from: Rational, to: Rational, elapsed: Rational) {
+export function speedArea(from: Rational, to: Rational, elapsed: Rational) {
   const a = from.abs(), b = to.abs(), sum = a.add(b)
   return from.cmp(0) * to.cmp(0) < 0
     ? a.mul(a).add(b.mul(b)).mul(elapsed).div(sum.mul(2))
     : sum.mul(elapsed).div(2)
+}
+
+/** Time to an interior zero of a straight velocity segment. */
+export function velocityZeroAfter(from: Rational, to: Rational, elapsed: Rational) {
+  if (from.cmp(0) * to.cmp(0) < 0) return elapsed.mul(from.abs()).div(from.abs().add(to.abs()))
 }
 
 export function velocityReadings(units: NonNullable<ReturnType<typeof velocitySceneUnits>>, simulation: Simulation) {
@@ -38,8 +51,9 @@ export function velocityReadings(units: NonNullable<ReturnType<typeof velocitySc
       const start = sample.time, end = next.time, elapsed = end.sub(start)
       const {position:from, rate} = sample.actors[index]
       const to = next.actors[index].position
-      if (from.cmp(0) * to.cmp(0) < 0) {
-        const cross = start.add(elapsed.mul(from.abs()).div(from.abs().add(to.abs())))
+      const zero = velocityZeroAfter(from,to,elapsed)
+      if (zero) {
+        const cross = start.add(zero)
         crossingTimes.set(cross.toString(), cross)
       }
       const interval = {start, from, rate, distance}

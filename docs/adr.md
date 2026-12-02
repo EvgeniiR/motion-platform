@@ -230,3 +230,16 @@ levels for the participant who defines the co-moving origin so crossings can be 
 directly. Wrapping trajectories into one lap would introduce discontinuities at that
 origin. The continuous plot needs an extra guide key and may omit intermediate guide
 lines over a very large range. Exact measurements retain every lap.
+
+## Store daily work on the existing minute clock
+
+Work and tank scenes can express rates per day and show days to the class. The simulation,
+stage times, recorded observations and replay still use exact minutes. Converting at input
+and display lets a teacher change the unit of a question while keeping an existing bookmark
+at the same instant. Changing the stored clock for the entire lesson would also require
+rescaling historical attachments and linked references.
+
+A pupil draws a prediction in the displayed coordinate system. A day-based prediction therefore
+stores its time unit with its points and bounds. Existing predictions use minutes. Recording the
+unit explicitly lets a saved prediction retain its scale after the teacher changes the scene,
+and keeps the meaning of its coordinates independent of the editable axis caption.

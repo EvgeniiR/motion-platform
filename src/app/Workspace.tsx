@@ -22,7 +22,7 @@ import SceneView from '../scene/SceneView'
 import Timeline, { type TimelineHandle } from '../timeline/Timeline'
 import Views from '../timeline/Views'
 import { pausedReading } from '../timeline/readings'
-import { compact, sceneTimeReading, sceneTimeUnit } from '../timeline/labels'
+import { compact, editableTimeUnit, sceneTimeReading, sceneTimeUnit, timeInUnit } from '../timeline/labels'
 import { GraphStageEditor, type GraphChoice } from '../graphAuthoring/GraphStageEditor'
 import { quantityCardLabel, type Destination } from './authoringNavigation'
 import { IllustrationNotice } from './RelationFields'
@@ -98,6 +98,8 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   changeNotes: (value:NotebookStep[]) => void; changeObservations: (value:Observation[]) => void; notify: (message:string) => void
 }) {
   const { lesson, statement, statementOverride } = doc
+  const timeUnit = sceneTimeUnit(lesson)
+  const inputTimeUnit = editableTimeUnit(timeUnit)
   const warnAboutAuthoredCondition = useMemo(() =>
     (statement !== undefined || statementOverride !== undefined) &&
     !isOriginalBuiltinCondition({lesson, statement, statementOverride}, catalog) &&
@@ -252,6 +254,19 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
   ), [stated, lesson, simulation, shown])
   const openingWindow = proof === openingProof && openingProof !== ordinaryProof
   const notebookDuration = run || openingWindow ? simulation.duration.toString() : lesson.scene.duration
+  const bookmarkEnd = useMemo(() => {
+    const ends = new Map<WorkRun, string>()
+    return (target?: WorkRun) => {
+      if (target === run) return notebookDuration
+      if (!target || !lesson.workComparison) return undefined
+      const cached = ends.get(target)
+      if (cached !== undefined) return cached
+      const projection = resolveScene(lesson, target, {comparisonWindow})
+      const end = presentScene(lesson, projection, false).simulation.duration.toString()
+      ends.set(target, end)
+      return end
+    }
+  }, [run, notebookDuration, lesson, comparisonWindow])
   const notebookEvents = useMemo(() => basis === 'absolute'
     ? events.filter(event => event.time.cmp(notebookDuration) <= 0) : undefined, [basis, events, notebookDuration])
   const analysisHeading = useRef<HTMLHeadingElement>(null)
@@ -430,7 +445,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
     const existing = doc.notes.find(step => step.kind === 'graph' && step.graph.prediction &&
       JSON.stringify(step.graph.prediction.quantity) === JSON.stringify(seed.quantity))
     const duration = openingProof.kind === 'absolute' ? openingProof.simulation.duration.toString() : seed.duration
-    const step = existing ?? newPrediction({...seed, duration})
+    const step = existing ?? newPrediction({...seed, duration}, inputTimeUnit)
     if (!existing) changeNotes([...doc.notes, step])
     automatic.fold()
     playback.reset()
@@ -461,7 +476,9 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       : run ? tr('Опыт «{{0}}». ', 'Trial “{{0}}”. ', workRunLabel(visibleLesson, run))
       : reference ? tr('Относительно участника «{{0}}». ', 'Relative to “{{0}}”. ', reference)
       : trial ? tr('Пробная подстановка. ', 'Trial values. ') : ''
-    const text = frameLabel + (actor && (!velocityScene || lesson.scene.actors.length > 1) ? actor + ', ' : '') + tr('{{0}} в {{1}} мин — {{2}} {{3}}', '{{0}} at {{1}} min — {{2}} {{3}}', quantity, reading.time, reading.value, reading.unit)
+    const timeLabel = timeInUnit(q(reading.time), inputTimeUnit).toString() + ' ' + displayUnit(inputTimeUnit)
+    const text = frameLabel + (actor && (!velocityScene || lesson.scene.actors.length > 1) ? actor + ', ' : '') +
+      tr('{{0}} в {{1}} — {{2}} {{3}}', '{{0}} at {{1}} — {{2}} {{3}}', quantity, timeLabel, reading.value, reading.unit)
     const anchor = !selectedCase && q(reading.time).cmp(run ? simulation.duration : lesson.scene.duration) <= 0 ? { at: reading.time, ...(run && {workRun:run}) } : {}
     const observationBasis = totalThrough && reading.quantity === 'stock' ? 'absolute' : basis
     if (observationBasis !== 'absolute' && observationBasis !== 'relative' && observationBasis !== 'trial') return
@@ -530,7 +547,6 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       </div>
   const controlsFirst = !graphOnStage && (transportLayout === 'phone' ||
     (transportLayout === 'shortDesktop' && isCyclic(lesson.scene.environment) && !expanded))
-  const timeUnit = sceneTimeUnit(lesson)
   const hideUnresolvedTransport = Boolean(reading) && !shown && !totalThrough && !graphOnStage
   const transport = <div key="transport" className="wb-transport" hidden={editing || hideUnresolvedTransport}><Timeline timeUnit={timeUnit} graphTimeControl={graphOnStage} {...eventPresentation} ref={timeline} simulation={simulation} onTime={store.set} events={events}
     stageOrigin={event => statedEventIds.has(event.id) ? tr('Из условия', 'Given in the problem') : trial ? tr('Пробная сцена', 'Trial scene') : tr('По расчёту', 'Calculated')}
@@ -643,9 +659,9 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
         {reference && <p className="wb-reading-basis">{tr('В системе отсчёта участника «{{0}}»', 'In the frame of reference of “{{0}}”', reference)}</p>}
         {totalThrough && <p className="wb-reading-basis">
           {totalThrough.cmp(simulation.duration) < 0
-            ? tr('Данных достаточно для расчёта общей работы до {{0}} мин включительно.', 'Combined output can be calculated through {{0}} min.', pausedReading(totalThrough))
+            ? tr('Данных достаточно для расчёта общей работы до {{0}} включительно.', 'Combined output can be calculated through {{0}}.', sceneTimeReading(totalThrough, timeUnit))
             : tr('Данных достаточно для расчёта общей работы.', 'Combined output can be calculated.')}</p>}
-        <LinkedView totalThrough={totalThrough} showStockBoundaries={showMoments} showMeasurements={totalThrough ? measured : shown && !givens} stated={stated} mode={pane} lesson={selectedCase || relative || run ? visibleScene : visibleLesson} simulation={simulation}
+        <LinkedView timeUnit={timeUnit} totalThrough={totalThrough} showStockBoundaries={showMoments} showMeasurements={totalThrough ? measured : shown && !givens} stated={stated} mode={pane} lesson={selectedCase || relative || run ? visibleScene : visibleLesson} simulation={simulation}
           comparison={reviewing ? {snapshot:reviewing,stepNumber:reviewIndex + 1,basis,run,back:returnToObservation} : undefined}
           store={store} onSeek={seek} onStep={dir => timeline.current?.stepBy(dir)} onRecord={record} referenceActorId={referenceActorId} seedMeasurements={!trial}
           onPredict={!selectedCase && !reviewing && !run && !relative && !lesson.scene.repeatRoute ? openPrediction : undefined}
@@ -660,7 +676,7 @@ export function Workspace({doc, paused, editActor, editStatement, openVariants, 
       </div>}
       <div hidden={pane !== 'notes'}>
         {pane === 'notes' && <CustomQuestionPrompt doc={doc}/>}
-        <Notebook presentation={notePresentation} onPresentationChange={setNotePresentation} lesson={notebookDuration === lesson.scene.duration ? lesson : {...lesson,scene:{...lesson.scene,duration:notebookDuration}}} notes={doc.notes} update={changeNotes} currentTime={time} seek={seekBookmark} openObservation={openObservation} run={run}
+        <Notebook presentation={notePresentation} onPresentationChange={setNotePresentation} lesson={notebookDuration === lesson.scene.duration ? lesson : {...lesson,scene:{...lesson.scene,duration:notebookDuration}}} notes={doc.notes} update={changeNotes} currentTime={time} seek={seekBookmark} bookmarkEnd={bookmarkEnd} openObservation={openObservation} run={run}
         events={selectedCase || run ? undefined : notebookEvents} automatic={automatic} openProof={() => openAnalysis('notes')} reading={!!reading}
         loadComparison={graph => selectedCase ? undefined : comparePrediction(graph, lesson, proof)} custom={warnAboutAuthoredCondition}/></div>
     </section>

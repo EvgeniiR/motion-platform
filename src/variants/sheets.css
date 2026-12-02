@@ -90,6 +90,11 @@
 .variant-name span { flex: 1; border-bottom: .2mm solid #777; }
 .variant-card-wide { grid-column: 1 / -1; }
 .variant-card .variant-unit { white-space: nowrap; }
+.variant-card .variant-instruction {
+  margin: 0 0 2mm;
+  white-space: pre-wrap;
+  font: 11pt/1.34 Arial, sans-serif;
+}
 .variant-card .variant-statement {
   margin: 0;
   color: inherit;
@@ -106,7 +111,7 @@
   align-items: start;
 }
 :is(.variant-page-2 .variant-card, .variant-card-wide):has(> .paper-graph + .problem-schematic):not(:has(> .paper-graph + .paper-graph))
-  > :is(header, .variant-statement, .paper-answer-line) { grid-column: 1 / -1; }
+  > :is(header, .variant-statement, .variant-instruction, .paper-answer-line) { grid-column: 1 / -1; }
 .variant-card .variant-continued-fact { margin: 1mm 0; font: 10pt/1.3 Arial, sans-serif; }
 .variant-answer-key { padding: 3mm; }
 .variant-answer-key h2 { color: inherit; margin: 0 0 2mm; font: bold 20pt/1.15 Arial, sans-serif; }

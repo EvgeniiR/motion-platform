@@ -70,6 +70,16 @@ describe('class variant sets', () => {
     expect(decodeClassVariantSet(changed).variants).toEqual([{ values: { minutes: '12' }, source: 'teacher' }]);
   });
 
+  it('round-trips the teacher’s exact card instructions alongside older sets without them', () => {
+    const original = initialSet();
+    const instruction = '  Make a diagram.\nОбъясните ответ.';
+    const instructed = newVariantSet(original.basis, { ...original, instruction }, original.variants);
+    expect(decodeClassVariantSet(JSON.parse(JSON.stringify(instructed)))).toEqual({ ...original, instruction });
+    const cleared = withVariantSettings(instructed, { instruction: '' });
+    expect(cleared).not.toHaveProperty('instruction');
+    expect(decodeClassVariantSet(cleared)).toEqual(original);
+  });
+
   it('archives choices from a checked row and rejects data outside the wire shape', () => {
     const checked = { ...row('25'), answer: 'private exact answer', solution: {}, warnings: [] };
     const set = newVariantSet('basis', defaultVariantSettings, [checked]);
@@ -81,6 +91,8 @@ describe('class variant sets', () => {
       { ...set, perPage: 3 },
       { ...set, drawing: 'false' },
       { ...set, print: 'solutions' },
+      { ...set, instruction: 1 },
+      { ...set, instruction: 'A'.repeat(variantStorageLimits.instructionLength + 1) },
       { ...set, basis: 'a'.repeat(variantStorageLimits.basisLength + 1) },
       { ...set, variants: [checked] },
       { ...set, variants: [row('2/4')] },

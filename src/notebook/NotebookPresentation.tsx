@@ -8,6 +8,8 @@ import GraphPlot from './GraphPlot';
 import { predictionAxes, predictionHeading } from './prediction';
 import { ComparePredictionButton, PredictionComparisonStatus, type PredictionComparison } from './PredictionComparison';
 import type { NotebookStep, NotebookTable } from './model';
+import { bookmarkIssue, bookmarkUnit, type BookmarkEnd } from './Bookmark';
+import { sceneTimeReading } from '../timeline/labels';
 
 export type NotebookReading = { mode: 'whole' } | { mode: 'steps'; stepId?: string };
 
@@ -32,25 +34,27 @@ function ReadingTable({ table }: { table: NotebookTable }) {
   </ScrollableTable>;
 }
 
-export function ObservationLink({step, open}: {step:NotebookStep; open:(step:NotebookStep) => void}) {
+export function ObservationLink({step, open, lesson}: {step:NotebookStep; lesson:Lesson; open:(step:NotebookStep) => void}) {
   const observation = step.observation;
   if (!observation) return null;
   return <button type="button" className="notebook-time-link" data-review-observation={step.id} onClick={() => open(step)}>
-    {observation.view === 'graph' ? tr('Сверить с графиком', 'Compare with graph') : tr('Сверить с таблицей', 'Compare with table')} · {tr('{{0}} мин', '{{0}} min', observation.time)}
+    {observation.view === 'graph' ? tr('Сверить с графиком', 'Compare with graph') : tr('Сверить с таблицей', 'Compare with table')} · {sceneTimeReading(observation.time, bookmarkUnit(lesson))}
   </button>;
 }
 
-function ReadingStep({ step, number, guided, lesson, onSeek, onOpenObservation, comparisonFor }: {
+function ReadingStep({ step, number, guided, lesson, bookmarkEnd, onSeek, onOpenObservation, comparisonFor }: {
   step: NotebookStep;
   guided: boolean;
   onOpenObservation?: (step:NotebookStep) => void;
   number: number;
   lesson: Lesson;
+  bookmarkEnd?: BookmarkEnd;
   onSeek: (at: string, run?: WorkRun) => void;
   comparisonFor?: (step:Extract<NotebookStep,{kind:'graph'}>) => PredictionComparison | undefined;
 }) {
   const comparison = step.kind === 'graph' ? comparisonFor?.(step) : undefined;
   const heading = step.kind === 'graph' ? predictionHeading(step.graph, lesson) : undefined;
+  const issue = bookmarkIssue(step, lesson, bookmarkEnd);
   return <li className="notebook-reading-step" data-note-id={step.id}>
     <h3 className="notebook-visually-hidden">{tr('Шаг {{0}}', 'Step {{0}}', number)}</h3>
     <span className="notebook-reading-number" aria-hidden="true">{number}</span>
@@ -69,21 +73,23 @@ function ReadingStep({ step, number, guided, lesson, onSeek, onOpenObservation, 
         </div>}
         <PredictionComparisonStatus comparison={comparison}/>
       </figure>}
-      {step.observation && onOpenObservation && <ObservationLink step={step} open={onOpenObservation}/>}
+      {step.observation && onOpenObservation && <ObservationLink step={step} lesson={lesson} open={onOpenObservation}/>}
       {step.at !== undefined && (!onOpenObservation || step.at !== step.observation?.time || step.workRun !== step.observation?.workRun) && <button type="button" className="notebook-time-link"
-        disabled={Boolean(step.workRun) !== Boolean(lesson.workComparison)}
+        disabled={!!issue}
         onClick={() => onSeek(step.at!, step.workRun)}>
-        {tr('К моменту {{0}} мин', 'Go to {{0}} min', step.at)}{step.workRun && ' · ' + workRunLabel(displayLesson(lesson), step.workRun)}
+        {tr('К моменту {{0}}', 'Go to {{0}}', sceneTimeReading(step.at, bookmarkUnit(lesson)))}{step.workRun && ' · ' + workRunLabel(displayLesson(lesson), step.workRun)}
       </button>}
+      {issue && <small className="notebook-reading-frame-status">{issue}</small>}
       {guided && step.at === undefined && !step.observation &&
         <small className="notebook-reading-frame-status">{tr('Для этого шага не выбрано время на шкале.', 'This step has no scene bookmark.')}</small>}
     </div>
   </li>;
 }
 
-export function NotebookPresentation({ notes, lesson, reading, onStepChange, onSeek, onOpenObservation, comparisonFor }: {
+export function NotebookPresentation({ notes, lesson, reading, bookmarkEnd, onStepChange, onSeek, onOpenObservation, comparisonFor }: {
   notes: readonly NotebookStep[];
   lesson: Lesson;
+  bookmarkEnd?: BookmarkEnd;
   reading: NotebookReading;
   comparisonFor?: (step:Extract<NotebookStep,{kind:'graph'}>) => PredictionComparison | undefined;
   onStepChange: (stepId: string) => void;
@@ -116,7 +122,7 @@ export function NotebookPresentation({ notes, lesson, reading, onStepChange, onS
     </div>}
     <ol className="notebook-steps notebook-reading-steps" start={index + 1}
       aria-label={guided ? tr('Текущий шаг', 'Current step') : tr('Все шаги', 'All steps')} aria-live={guided ? 'polite' : undefined}>
-      {visible.map((step, offset) => <ReadingStep key={step.id} {...{ step, guided, lesson, onSeek, onOpenObservation, comparisonFor }} number={index + offset + 1} />)}
+      {visible.map((step, offset) => <ReadingStep key={step.id} {...{ step, guided, lesson, bookmarkEnd, onSeek, onOpenObservation, comparisonFor }} number={index + offset + 1} />)}
     </ol>
   </section>;
 }
