@@ -4,6 +4,7 @@ import { appLocale, tr } from '../i18n/messages'
 import { landmarkPhrase, statementSubjectName, type LandmarkPhrase } from './statementNames'
 import { eventActorName, eventStages } from './eventStage'
 import { comparisonFactText, comparisonSetupText } from './workComparisonText'
+import { extentName, initialStockName, rateName } from './sceneVocabulary'
 import { conventionalClockStart } from '../domain/clock'
 import { isAccumulation, minutesPerPeriod, parameterDomain, parameterIds, type Actor, type GraphSegment, type Lesson, type Parameter, type Scalar, type Stage, type Trigger } from '../domain/model'
 import { q, type Rational } from '../domain/rational'
@@ -625,10 +626,10 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
     result.push({ key: JSON.stringify(reference), label, group, reference })
   }
   for (const { id: paramId, label, unit, domain } of lesson.parameters) {
-    append(tr('Параметры', 'Parameters'), label + tr(' — значение', ' — value'), { kind: 'parameter', paramId, field: 'value' })
-    append(tr('Параметры', 'Parameters'), label + tr(' — название', ' — label'), { kind: 'parameter', paramId, field: 'label' })
-    if (domain?.integer) append(tr('Параметры', 'Parameters'), label + tr(' — целочисленность', ' — integer constraint'), {kind:'parameter',paramId,field:'integer'})
-    if (unit) append(tr('Параметры', 'Parameters'), label + tr(' — единица измерения', ' — unit'), { kind: 'parameter', paramId, field: 'unit' })
+    append(tr('Величины', 'Quantities'), label + tr(' — значение', ' — value'), { kind: 'parameter', paramId, field: 'value' })
+    append(tr('Величины', 'Quantities'), label + tr(' — название', ' — label'), { kind: 'parameter', paramId, field: 'label' })
+    if (domain?.integer) append(tr('Величины', 'Quantities'), label + tr(' — целочисленность', ' — integer constraint'), {kind:'parameter',paramId,field:'integer'})
+    if (unit) append(tr('Величины', 'Quantities'), label + tr(' — единица измерения', ' — unit'), { kind: 'parameter', paramId, field: 'unit' })
   }
   for (const { id: actorId, name } of lesson.scene.actors) {
     append(tr('Участники', 'Participants'), name + tr(' — имя', ' — name'), { kind: 'actor', actorId })
@@ -641,7 +642,7 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
     stages.forEach(({ id: stageId, graph }, index) => {
       const label = name + tr(' · этап ', ' · stage ') + (index + 1)
       if (graph) append(tr('Этапы', 'Stages'), label + tr(' — графическое условие', ' — graph segment'), { kind: 'stage', actorId, stageId, field: 'graph' })
-      else append(tr('Этапы', 'Stages'), label + tr(' — темп', ' — rate'), { kind: 'stage', actorId, stageId, field: 'rate' })
+      else append(tr('Этапы', 'Stages'), label + ' — ' + rateName(lesson.scene), { kind: 'stage', actorId, stageId, field: 'rate' })
       append(tr('Этапы', 'Stages'), label + tr(' — начало', ' — start'), { kind: 'stage', actorId, stageId, field: 'start' })
     })
     for (let i=0; i<stages.length; i++) {
@@ -655,9 +656,9 @@ export function statementReferenceOptions(lesson: Lesson): StatementReferenceOpt
       i=end
     }
   }
-  append(tr('Сцена', 'Scene'), tr('Размер сцены', 'Scene extent'), { kind: 'scene', field: 'extent' })
+  append(tr('Сцена', 'Scene'), extentName(lesson.scene), { kind: 'scene', field: 'extent' })
   if (lesson.scene.environment === 'river') append(tr('Сцена', 'Scene'), tr('Скорость течения', 'Current speed'), { kind: 'scene', field: 'current' })
-  if (isAccumulation(lesson.scene.environment)) append(tr('Сцена', 'Scene'), tr('Начальный объём', 'Initial amount'), { kind: 'scene', field: 'initialStock' })
+  if (isAccumulation(lesson.scene.environment)) append(tr('Сцена', 'Scene'), initialStockName(lesson.scene), { kind: 'scene', field: 'initialStock' })
   if (conventionalClockStart(lesson) !== undefined) append(tr('Сцена', 'Scene'), tr('Начальное время на часах', 'Initial clock reading'), { kind: 'clockStart' })
   lesson.relations?.forEach(({ id: relationId }, index) => {
     append(tr('Равенства', 'Equalities'), tr('Равенство ', 'Equality ') + (index + 1), { kind: 'relation', relationId })

@@ -45,11 +45,13 @@ export function Statement({doc:source, edit, variants, projectGraph, graphProjec
     }
   }
   return <div className="wb-pane-body">
-    <div className="wb-pane-title">
+    <div className="wb-pane-title wb-statement-title">
       <h2>{tr('Условие задачи', 'Problem statement')}</h2>
       <div className="wb-statement-heading-actions">
         <PrintLessonButton subject={doc} compact/>
-        <button type="button" className="wb-icon" aria-label={tr('Редактировать условие', 'Edit statement')} onClick={edit}><Icon name="edit"/></button>
+        <button type="button" className="wb-text wb-statement-edit" aria-label={tr('Редактировать условие', 'Edit statement')} onClick={edit}>
+          <Icon name="edit"/>{tr('Редактировать', 'Edit')}
+        </button>
       </div>
     </div>
     {warnAboutAuthoredCondition && <div className="sa-origin" data-testid="statement-origin"><strong>{tr('Авторское условие', 'Written statement')}</strong>

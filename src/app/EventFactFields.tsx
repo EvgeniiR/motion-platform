@@ -6,7 +6,7 @@ import { Choice, ScalarField } from './Fields'
 import './eventFacts.css'
 import { newId } from './labels'
 
-export function EventFactFields({lesson, set}: {lesson: Lesson; set: (facts: EventFact[]) => void}) {
+export function EventFactFields({lesson, set, focusField}: {lesson: Lesson; set: (facts: EventFact[]) => void; focusField: (path: string) => void}) {
   const facts = lesson.eventFacts ?? []
   const stages = eventStages(lesson)
   const choices = stages.map((event): [string, string] => [event.stageId, event.label])
@@ -19,8 +19,8 @@ export function EventFactFields({lesson, set}: {lesson: Lesson; set: (facts: Eve
   function replace(next: EventFact) {
     set(facts.map(fact => fact.id === next.id ? next : fact))
   }
-  return <section aria-labelledby="aw-event-facts-title">
-    <h4 id="aw-event-facts-title">{tr('Данные о событиях', 'Givens about events')}</h4>
+  return <section className="aw-event-section" aria-labelledby="aw-event-facts-title">
+    <h4 className="aw-subheading" id="aw-event-facts-title">{tr('Данные о событиях', 'Givens about events')}</h4>
     {facts.map((fact, index) => <fieldset key={fact.id} className="wb-group">
       <legend>{index + 1}. {fact.kind === 'elapsed' ? tr('Время между событиями', 'Time between events') : tr('Путь к моменту события', 'Distance traveled by the time of an event')}</legend>
       <div className="wb-fields aw-event-fields">
@@ -40,14 +40,20 @@ export function EventFactFields({lesson, set}: {lesson: Lesson; set: (facts: Eve
             parameters={lesson.parameters} value={fact.distance} set={distance => replace({...fact, distance})}/>
         </>}
       </div>
-      <button type="button" className="wb-text" onClick={() => set(facts.filter(entry => entry.id !== fact.id))}>{tr('Удалить данные об этом событии', 'Remove this event given')}</button>
+      <button type="button" className="wb-text aw-remove" onClick={() => set(facts.filter(entry => entry.id !== fact.id))}>{tr('Удалить данные об этом событии', 'Remove this event given')}</button>
     </fieldset>)}
     <div className="wb-actions">
       <button type="button" className="wb-secondary" disabled={stages.length < 2} onClick={() => {
-        if (first && end) set([...facts, {id: newId('fact'), kind: 'elapsed', fromStageId: first.stageId, toStageId: end, minutes: ''}])
+        if (!first || !end) return
+        const id = newId('fact')
+        set([...facts, {id, kind: 'elapsed', fromStageId: first.stageId, toStageId: end, minutes: ''}])
+        focusField(id + '.minutes')
       }}>{tr('Добавить время между событиями', 'Add time between events')}</button>
       <button type="button" className="wb-secondary" disabled={!stages.length} onClick={() => {
-        if (end && raft) set([...facts, {id: newId('fact'), kind: 'distanceAtStage', stageId: end, actorId: raft.id, distance: ''}])
+        if (!end || !raft) return
+        const id = newId('fact')
+        set([...facts, {id, kind: 'distanceAtStage', stageId: end, actorId: raft.id, distance: ''}])
+        focusField(id + '.distance')
       }}>{tr('Добавить путь к событию', 'Add distance by event')}</button>
     </div>
     {stages.length < 2 && <p className="wb-hint">{tr('Выберите начало нужного этапа. Новые этапы можно добавить в разделе «Участники».', 'Select a stage start. Add stages in Participants.')}</p>}

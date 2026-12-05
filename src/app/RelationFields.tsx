@@ -42,12 +42,15 @@ export function ParameterDomainFields({parameter, set}: {
   </fieldset>
 }
 
-export function RelationFields({lesson, set}: {lesson: Lesson; set: (next: Relation[]) => void}) {
+export function RelationFields({lesson, set, focusField}: {lesson: Lesson; set: (next: Relation[]) => void; focusField: (path: string) => void}) {
   const relations = lesson.relations ?? []
   function update(id: string, change: Partial<Relation>) {
     set(relations.map(relation => relation.id === id ? {...relation, ...change} : relation))
   }
   return <>
+    {relations.length === 0 && <p className="wb-hint aw-empty">{tr(
+      'Добавьте равенство, если в задаче сказано, что две величины или выражения равны.',
+      'Add an equation when the problem says two quantities or expressions are equal.')}</p>}
     {relations.map((relation, index) => <fieldset className="wb-group" key={relation.id}><legend>{tr('Равенство {{0}}', 'Equation {{0}}', index + 1)}</legend>
       <TextField path={relation.id + '.label'} label={tr('Название равенства', 'Equation name')} value={relation.label ?? ''} required={false} set={label => update(relation.id, {label:label || undefined})}/>
       <UnitField path={relation.id + '.unit'} label={tr('Единица измерения в обеих частях', 'Unit of measure on both sides')} value={relation.unit} required={false} set={unit => update(relation.id, {unit})}/>
@@ -55,14 +58,16 @@ export function RelationFields({lesson, set}: {lesson: Lesson; set: (next: Relat
         <ScalarField path={relation.id + '.left'} unit={relation.unit} label={tr('Левая часть', 'Left side')}  value={relation.left} parameters={lesson.parameters} set={left => update(relation.id, {left})}/>
         <ScalarField path={relation.id + '.right'} unit={relation.unit} label={tr('Правая часть', 'Right side')}  value={relation.right} parameters={lesson.parameters} set={right => update(relation.id, {right})}/>
       </div>
-      <button type="button" className="wb-text" onClick={() => set(relations.filter(r => r.id !== relation.id))}>{tr('Удалить равенство', 'Remove equation')}</button>
+      <button type="button" className="wb-text aw-remove" onClick={() => set(relations.filter(r => r.id !== relation.id))}>{tr('Удалить равенство', 'Remove equation')}</button>
     </fieldset>)}
     <button type="button" className="wb-secondary" onClick={() => {
       const first = lesson.parameters[0]
+      const id = newId('relation')
       set([...relations, {
-        id: newId('relation'), left: first ? {param: first.id} : '0', right: '0',
+        id, left: first ? {param: first.id} : '0', right: '',
         unit: first?.unit ?? sceneUnits(lesson.scene).quantity,
       }])
+      focusField(id + '.right')
     }}>{tr('Добавить равенство', 'Add equation')}</button>
   </>
 }

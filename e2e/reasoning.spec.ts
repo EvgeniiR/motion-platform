@@ -49,6 +49,7 @@ test('an edited work equality changes the positive solution independently of the
   const right = editor.getByRole('group', { name: 'Правая часть', exact: true })
   await right.getByRole('button', { name: 'Как задано поле «Правая часть»', exact: true }).click()
   await right.getByRole('combobox', { name: 'Как задано поле «Правая часть»', exact: true }).selectOption('formula')
+  await expect(right.getByRole('group', { name: 'Первое значение', exact: true }).getByRole('textbox')).toBeFocused()
   await right.getByRole('combobox', { name: 'Действие', exact: true }).selectOption('mul')
   await right.getByRole('textbox', { name: 'Второе значение', exact: true }).fill('7/10')
   await capture(page, right, 'inverse-edited-equality')

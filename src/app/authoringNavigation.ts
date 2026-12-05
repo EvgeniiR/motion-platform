@@ -2,7 +2,10 @@ import { tr } from '../i18n/messages'
 import { isCyclic, parameterIds, type Lesson, type Parameter, type Scalar } from '../domain/model'
 import { workerForOrderRate } from '../domain/workRate'
 import { isSimpleQuantitySymbol, type StatementReference } from '../content/statementNodes'
+import { extentName, rateName } from '../content/sceneVocabulary'
 import { domainErrorSummary, DomainError } from '../domain/errors'
+
+export { extentName, initialStockName } from '../content/sceneVocabulary'
 
 export const sections = ['Сцена', 'Участники', 'Отметки', 'Величины', 'Равенства', 'Вопрос'] as const
 export type Section = typeof sections[number]
@@ -23,29 +26,31 @@ export interface Destination {
 }
 interface Use extends Destination { label: string; direct?: boolean }
 
-export function extentName(scene: Lesson['scene']) {
-  switch (scene.environment) {
-    case 'ring': return tr('Длина полного круга', 'Lap length')
-    case 'clock': return tr('Полный оборот', 'Full turn')
-    case 'work': return tr('Объём заказа', 'Job size')
-    case 'tank': return tr('Вместимость бассейна', 'Tank capacity')
-    default: return tr('Длина маршрута', 'Route length')
+export function landmarkUses({scene, question}: Lesson, id: string): Use[] {
+  const uses: Use[] = []
+  for (const actor of scene.actors) {
+    actor.stages.forEach(({id:stageId, start}, index) => {
+      if (start.kind === 'reaches' && start.markId === id) uses.push({
+        section:'Участники', actor:actor.id, path:stageId + '.markId',
+        label:tr('{{0}} · начало этапа {{1}}', '{{0}} · start of stage {{1}}', actor.name, index + 1),
+      })
+    })
   }
-}
-
-export const rateLabel: Record<Lesson['scene']['environment'], string> = {
-  get road() { return tr('скорость', 'speed') },
-  get rail() { return this.road },
-  get river() { return tr('скорость относительно воды', 'speed through water') },
-  get lake() { return this.river },
-  get ring() { return tr('скорость на трассе', 'track speed') },
-  get clock() { return tr('скорость вращения', 'rotation rate') },
-  get work() { return tr('производительность', 'work rate') },
-  get tank() { return tr('расход', 'flow rate') },
-}
-
-export function initialStockName(scene: Lesson['scene']) {
-  return scene.environment === 'tank' ? tr('Воды в начале', 'Initial water volume') : tr('Выполнено в начале', 'Work already completed')
+  if (scene.repeatRoute?.stopMarkId === id) uses.push({
+    section:'Сцена', path:'repeatRoute.stopMarkId', label:tr('Конец повторов маршрута', 'End of route repetitions'),
+  })
+  if (question.kind === 'arrival' && question.markId === id && question.answerQuantity !== 'cycle') uses.push({
+    section:'Вопрос', path:'question.markId', label:tr('Вопрос · отметка прибытия', 'Question · arrival landmark'),
+  })
+  if (question.kind === 'trainPassage') {
+    if (question.entryMarkId === id) uses.push({
+      section:'Вопрос', path:'question.entryMarkId', label:tr('Вопрос · отметка въезда', 'Question · entry landmark'),
+    })
+    if (question.exitMarkId === id) uses.push({
+      section:'Вопрос', path:'question.exitMarkId', label:tr('Вопрос · отметка выезда', 'Question · exit landmark'),
+    })
+  }
+  return uses
 }
 
 export function statementSourceDestination(lesson: Lesson, ref: StatementReference): Destination | undefined {
@@ -116,7 +121,7 @@ export function parameterUses(lesson: Lesson, id: string): Use[] {
     field(actor.length, actor.id + '.length', tr('длина', 'length'))
     actor.stages.forEach(({id, rate, start}, i) => {
       const stage = actor.stages.length > 1 ? tr('этап {{0}} · ', 'stage {{0}} · ', i + 1) : ''
-      field(rate, id + '.rate', stage + rateLabel[scene.environment])
+      field(rate, id + '.rate', stage + rateName(scene))
       if (start.kind === 'time') field(start.minutes, id + '.minutes', stage + tr('время начала', 'start time'))
       if (start.kind === 'afterPrevious') field(start.minutes, id + '.minutes', stage + tr('длительность предыдущего этапа', 'previous stage duration'))
       if (start.kind === 'distance') field(start.distance, id + '.distance', stage + tr('путь', 'distance traveled'))
@@ -161,7 +166,39 @@ export function quantityCardLabel(lesson: Lesson, parameter: Parameter): string 
   return meaning ? label + ' — ' + meaning : label
 }
 
-export { domainErrorSummary as fieldErrorSummary }
+export function fieldErrorSummary(error: DomainError, draft: Lesson) {
+  if (error.code === 'reference' || error.code === 'train') {
+    const clock = draft.scene.environment === 'clock'
+    switch (errorDestination(error, draft)?.path) {
+      case 'question.actorId': return draft.question.kind === 'trainPassage'
+        ? tr('Выберите поезд с заданной длиной.', 'Select a train with a specified length.')
+        : tr('Выберите участника, о котором задан вопрос.', 'Select the participant for the question.')
+      case 'question.firstId': return clock
+        ? tr('Выберите первую стрелку.', 'Select the first hand.')
+        : tr('Выберите первого участника.', 'Select the first participant.')
+      case 'question.secondId': return clock
+        ? tr('Выберите вторую стрелку.', 'Select the second hand.')
+        : tr('Выберите второго участника.', 'Select the second participant.')
+      case 'question.markId': return tr('Выберите отметку прибытия.', 'Select the arrival landmark.')
+      case 'question.entryMarkId': return tr('Выберите отметку въезда.', 'Select the entry landmark.')
+      case 'question.exitMarkId': return tr('Выберите отметку выезда.', 'Select the exit landmark.')
+      case 'question.paramId': return tr('Выберите искомую величину.', 'Select the quantity to find.')
+      case 'question.stageId': return tr('Выберите участок ломаной.', 'Select the graph segment.')
+      case 'question.afterStageId': return tr('Выберите этап, после начала которого искать встречу.', 'Select the stage after whose start to look for the meeting.')
+      case 'question.toStageId': return tr('Выберите этап или задайте время окончания промежутка.', 'Select a stage or enter when the interval ends.')
+    }
+  }
+  if (error.code === 'shape') {
+    const path = error.field ?? error.detail
+    if (draft.relations?.some(relation => path === relation.id + '.right' && relation.right === ''))
+      return tr('Заполните правую часть равенства.', 'Enter the right side of the equation.')
+    if (draft.eventFacts?.some(fact => fact.kind === 'elapsed' && path === fact.id + '.minutes' && fact.minutes === ''))
+      return tr('Укажите время между событиями.', 'Enter the time between the events.')
+    if (draft.eventFacts?.some(fact => fact.kind === 'distanceAtStage' && path === fact.id + '.distance' && fact.distance === ''))
+      return tr('Укажите путь к моменту события.', 'Enter the distance traveled by the time of the event.')
+  }
+  return domainErrorSummary(error)
+}
 
 export function errorDestination(error: unknown, draft: Lesson): Destination | undefined {
   if (!(error instanceof DomainError)) return
@@ -173,6 +210,7 @@ export function errorDestination(error: unknown, draft: Lesson): Destination | u
     return {section: 'Отметки', path: mark && mark.id + '.role'}
   }
   if (error.code === 'passageMarks') return {section: 'Вопрос', path: 'question.exitMarkId'}
+  if (error.code === 'train') return {section: 'Вопрос', path: 'question.actorId'}
   const parameter = draft.parameters.find(p => matches(p.id))
   if (parameter) return {section: 'Величины', parameter: parameter.id, path: path === parameter.id
     ? parameter.id + (error.code === 'unit' ? '.unit' : error.code === 'bounds' ? '.min' : '.value') : path}
@@ -182,7 +220,8 @@ export function errorDestination(error: unknown, draft: Lesson): Destination | u
     const stage = actor.stages.find(s => matches(s.id) || (error.code === 'simultaneous' && error.detail.split(', ').includes(s.id)))
     if (stage) return {section: 'Участники', actor: actor.id, path: matches(stage.id) && path !== stage.id ? path : stage.id + '.start'}
   }
-  if (draft.relations?.some(r => matches(r.id)) || draft.eventFacts?.some(fact => matches(fact.id))) return {section: 'Равенства', path}
+  if (draft.relations?.some(r => matches(r.id)) || draft.eventFacts?.some(fact => matches(fact.id)) ||
+    draft.workComparison?.facts.some(fact => matches(fact.id))) return {section: 'Равенства', path}
   if (draft.observations?.some(o => matches(o.id))) {
     if (error.code === 'outside') return {section: 'Сцена', path: 'duration'}
     if (error.code === 'medium') return {section: 'Сцена', path: 'environment'}

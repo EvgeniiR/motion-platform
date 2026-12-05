@@ -1,7 +1,7 @@
 import { tr } from '../i18n/messages'
 import { clockStartField, clockTimePattern, setClockStart } from '../domain/clock'
 import type { Lesson } from '../domain/model'
-import { Field } from './Fields'
+import { Field, TransientInput } from './Fields'
 import { glyphLabels, newId } from './labels'
 
 type Change = (edit: (draft: Lesson) => void) => void
@@ -25,7 +25,8 @@ export function ClockStartField({ lesson, update }: { lesson: Lesson; update: Ch
   const clock = clockStartField(lesson)
   if (!clock) return null
   return <Field path="clockStart" label={tr('Начальное время на часах', 'Initial clock time')}>
-    <input data-transient defaultValue={clock.time} readOnly={!clock.editable} required placeholder="3:25"
+    <TransientInput path="clockStart" errorMessage={tr('Укажите часы и минуты в формате 3:25.', 'Enter hours and minutes in the format 3:25.')}
+      defaultValue={clock.time} readOnly={!clock.editable} required placeholder="3:25"
       pattern={clockTimePattern} aria-label={tr('Начальное время на часах', 'Initial clock time')}
       onChange={e => { const value = e.target.value; if (e.currentTarget.validity.valid) update(n => { setClockStart(n,value) }) }}/>
     <small>{clock.editable ? tr('Часы и минуты, например 3:25.', 'Enter hours and minutes, for example 3:25.') : tr('Начальные положения заданы величинами или формулами. Их можно изменить в разделе «Участники».', 'To change starting positions defined by quantities or formulas, open Participants.')}</small>

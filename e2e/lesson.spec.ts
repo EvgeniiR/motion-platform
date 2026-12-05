@@ -318,7 +318,7 @@ test('a teacher can author a landmark-triggered chase in a new scene', async ({ 
   await addActor.click()
   await actorName.fill('Второй велосипедист')
   await rate.fill('18')
-  await settings.getByText('Настройки этапа · начало при t = 0', {exact:true}).click()
+  await settings.getByText('Настройки этапа · со старта', {exact:true}).click()
   await settings.getByRole('combobox', { name: 'Когда начинается этап', exact: true }).selectOption('reaches')
   await settings.getByRole('combobox', { name: 'Чьё движение задаёт начало этапа', exact: true })
     .selectOption({ label: 'Первый велосипедист' })

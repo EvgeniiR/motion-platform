@@ -85,7 +85,7 @@ test('the oncoming trains face each other at entry and align their rears at clea
 
   await page.getByRole('button',{name:'Настроить сцену',exact:true}).click()
   const editor = page.getByRole('dialog',{name:'Настроить сцену'})
-  await editor.getByRole('button',{name:'Сравнить с условием по данным сцены',exact:true}).click()
+  await editor.getByRole('button',{name:'По данным сцены',exact:true}).click()
   const generated = editor.getByRole('region',{name:'Предпросмотр условия'})
   await expect(generated).toContainText('когда головы поездов поравнялись')
   await expect(generated.locator('.wb-inline-quantity').filter({hasText:/^36\s*с$/u})).toHaveCSS('white-space','nowrap')

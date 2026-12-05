@@ -59,7 +59,7 @@ test('an English trial caption stays distinct from a teacher-entered name and jo
     await page.getByRole('button', {name:'Edit scene', exact:true}).click()
     await editor.getByRole('button', {name:'Participants', exact:true}).click()
     await editor.getByRole('combobox', {name:'Participant', exact:true}).selectOption(actor)
-    await editor.getByText('More settings', {exact:true}).click()
+    await editor.getByText('Appearance and other settings', {exact:true}).click()
   }
   async function apply() {
     await editor.getByRole('button', {name:'Apply', exact:true}).click()

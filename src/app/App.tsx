@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { DisplayPreferencesButton, LocaleChangeGuard } from '../display/DisplayPreferences'
 import { catalog } from '../content/catalog'
 import { displayBuiltinTitle, documentForIndependentCopy } from '../content/builtinLocale'
+import { losesStatementLink } from '../content/statementBindings'
 import { canonicalJson } from '../domain/canonicalJson'
 import type { Lesson, Observation } from '../domain/model'
 import { compileScene } from '../domain/simulation'
@@ -45,7 +46,7 @@ type Modal =
   | { kind: 'sign-out'; user: Account; workspace?: AccountDeviceWorkspace }
   | { kind: 'statement' }
   | { kind: 'variants' }
-  | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; destination?: Destination; fresh?: Lesson; fromVariants?: boolean }
+  | { kind: 'settings'; actor?: string; section?: 'Величины'; parameter?: string; destination?: Destination; fresh?: Lesson; fromVariants?: boolean; repair?: Lesson }
 
 function handoutFromLink(url: URL): Modal | undefined {
   const builtin = parseBuiltinLink(url, catalog)
@@ -551,12 +552,18 @@ export default function App() {
       installLesson({version:2,lesson,notes:[]})
       reportTelemetry('scene-edited')
       return
-    } else {
-      commitLesson(lesson)
-      if (modal?.kind === 'settings' && modal.fromVariants) setModal({kind:'variants'})
-      else setModal(undefined)
     }
-    notify(tr('Настройки сцены применены', 'Scene settings applied'))
+    if (modal?.kind === 'settings' && losesStatementLink(doc, lesson)) {
+      setModal({...modal, repair:lesson})
+      return
+    }
+    commitLesson(lesson)
+    finishSceneApply()
+  }
+  function finishSceneApply(repairedStatement = false) {
+    setModal(modal?.kind === 'settings' && modal.fromVariants ? {kind:'variants'} : undefined)
+    notify(repairedStatement ? tr('Сцена и условие применены', 'Scene and statement applied')
+      : tr('Настройки сцены применены', 'Scene settings applied'))
   }
   function observations(value: Observation[]) {
     const next = {...doc.lesson,observations:value}
@@ -683,7 +690,14 @@ export default function App() {
         onAuthenticated={() => resumeAccountDestination(accountPanel)}/>
     </Dialog>}
     {modal?.kind === 'settings' && <Settings authoredStatement={modal.fresh ? undefined : doc} lesson={modal.fresh ?? doc.lesson} isNew={!!modal.fresh} initialActor={modal.actor} initialSection={modal.section} initialParameter={modal.parameter} initialDestination={modal.destination}
-      onApply={applyLesson} onClose={() => setModal(modal.fromVariants ? {kind:'variants'} : undefined)}/>}
+      onApply={applyLesson} onClose={() => setModal(modal.fromVariants ? {kind:'variants'} : undefined)}>
+      {modal.repair && <StatementDialog doc={doc} sceneDraft={modal.repair}
+        onClose={() => setModal({...modal, repair:undefined})}
+        apply={(fields,lesson) => {
+          commitLesson(lesson, fields)
+          finishSceneApply(true)
+        }}/>}
+    </Settings>}
     {modal?.kind === 'sign-out' && <SignOutDialog account={modal.user}
       current={activeWorkspace?.uid === modal.user.uid ? doc : undefined}
       currentSaved={saved}

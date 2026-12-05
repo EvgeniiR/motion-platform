@@ -1,5 +1,5 @@
 import { tr } from '../i18n/messages'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 const paths = {
   library: 'M3 5h4v15H3z M10 5h4v15h-4z M16 5l4-1 3 15-4 1z',
@@ -44,13 +44,17 @@ export function Dialog({ title, onClose, children, wide = false, className = '' 
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
     return () => dialog?.close()
   }, [])
   return <dialog className={['wb-dialog',wide ? 'wb-dialog-wide' : '',className].filter(Boolean).join(' ')} ref={ref} aria-labelledby={id}
-    onCancel={e => { e.preventDefault(); onClose() }}>
+    onCancel={e => {
+      e.preventDefault()
+      e.stopPropagation()
+      onClose()
+    }}>
     <div className="wb-dialog-title"><h2 id={id}>{title}</h2><button type="button" className="wb-icon" onClick={onClose} aria-label={tr('Закрыть', 'Close')}><Icon name="close" /></button></div>
     {children}
   </dialog>

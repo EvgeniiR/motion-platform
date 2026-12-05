@@ -32,6 +32,15 @@ export function resolveStatementReference(lesson: Lesson, ref: StatementReferenc
   return resolveReference(displayLesson(lesson), ref, form)
 }
 
+export function losesStatementLink(source: StatementSource, next: Lesson): boolean {
+  if (!source.statement) return false
+  const current = displayDocument(source)
+  const revised = displayLesson(next)
+  return current.statement?.nodes.some(node => node.kind === 'reference' &&
+    resolveReference(revised, node.reference, node.form).status === 'missing' &&
+    resolveReference(current.lesson, node.reference, node.form).status !== 'missing') ?? false
+}
+
 export function resolveStatement(input: StatementSource): ResolvedStatement {
   if (!input.statement) {
     if (input.statementOverride !== undefined) {

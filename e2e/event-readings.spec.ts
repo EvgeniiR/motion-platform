@@ -52,7 +52,7 @@ test('the rollers’ head start and first overtake seek distinct exact frames', 
   await open(page, 'ege-ring-observed-overtakes-01')
   await button(page, 'Настроить сцену').click()
   const editor = page.getByRole('dialog', {name:'Настроить сцену'})
-  await editor.getByRole('button', {name:'Сравнить с условием по данным сцены'}).click()
+  await editor.getByRole('button', {name:'По данным сцены',exact:true}).click()
   const generated = editor.getByRole('region', {name:'Предпросмотр условия'})
   await expect(generated).toContainText('через 4 мин после своего старта')
   await expect(generated).toContainText('Следующий обгон происходит ещё через 6 мин')

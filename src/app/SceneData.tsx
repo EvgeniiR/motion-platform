@@ -3,7 +3,8 @@ import { displayLesson } from '../content/builtinLocale'
 import { resolveStatementQuantity, resolveStatementReference } from '../content/statementBindings'
 import { isAccumulation, type Lesson, type Scalar } from '../domain/model'
 import { sceneUnits } from '../domain/units'
-import { extentName, initialStockName, rateLabel, type Destination } from './authoringNavigation'
+import { extentName, initialStockName, rateName } from '../content/sceneVocabulary'
+import type { Destination } from './authoringNavigation'
 import { Icon } from './ui'
 
 interface DataField extends Destination {
@@ -51,7 +52,7 @@ export function SceneData({lesson, navigate}: {lesson: Lesson; navigate: (destin
           catch { /* The associated field remains editable in an incomplete draft. */ }
           add(stage.id + '.' + path, prefix + tr('Начало', 'Start'), value)
         }
-        const rate = rateLabel[scene.environment]
+        const rate = rateName(scene)
         add(stage.id + '.rate', prefix + rate[0].toUpperCase() + rate.slice(1), quantity(stage.rate, units.rate))
       })
       return {id:actor.id, heading:actor.name, fields}

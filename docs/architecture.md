@@ -36,15 +36,25 @@ The editor validates and compiles the changed lesson before installing it in the
 The environment picker starts a new plan with an editable participant, or a conventional pair of clock hands.
 For tanks and work, the initial question asks when a target amount is reached. The plan shows the
 participant, stage changes and question alongside a preview derived from the working lesson.
-An existing authored condition previews its own wording and references and can be compared with
-the generated text. The quantities section lists settings from the scene with direct access to
-their fields, including literals independent of named parameters. A named quantity opens
-directly at its source and lists the fields that consume it. Stage triggers group the condition
-and its operands. The preparation preview reports a contradiction found by the solver's
-reduction of authored equalities. On compact screens the condition and fields share a switch
-within the full editor. A focused quantity keeps its field and the live condition in
-one view, stacked on compact screens. If the draft has an invalid value, the preview
-and Apply can locate the affected field and show the error at that control.
+In a new tank or work draft, the target follows the capacity or full order size until the
+teacher edits the target.
+An existing authored condition previews its own wording and references. A switch above the
+preview starts each version at the beginning. The quantities section has views for editing
+named quantities and navigating to fields in the scene, including independent literals.
+A named quantity opens directly at its source and lists the fields that consume it.
+The participant editor summarizes longer stage lists by start rule and rate. A jump to a
+stage field opens its containing disclosures. Stage triggers group the condition and its
+operands. The preview reports contradictions found by reducing authored equalities.
+Compact screens switch between the fields and the condition within the full editor.
+A focused quantity keeps its field and the live condition in one view, stacked on compact
+screens. The preview and Apply can locate an invalid value at its control, including a trial
+measurement on another comparison tab. Question types with missing prerequisites provide a
+jump to the settings where the prerequisite can be supplied.
+An existing linear route can change among linear settings. Other problem types start
+with their own model, units and question through the new lesson picker. Removing a
+landmark that controls a stage, route or question requires updating its linked fields.
+Replacing a graph segment with a direct rate likewise requires changing the question if
+it asks about that segment.
 Scene settings keep one lesson draft across sections. Editing a linked field writes the named
 parameter in its original unit. The field pairs the editable amount with its unit. Its source
 control opens the named quantity's definition, shows other uses and offers changes to the
@@ -214,9 +224,19 @@ prose and references to parameters, actors, landmarks, stages, scene settings, e
 the question. `src/content/statementBindings.ts` resolves these references for the board, library
 and publication views. Typed nodes retain their IDs through edits. Removed targets show a
 repairable placeholder, and hidden quantities render symbolically from their labels. Authors
-can return to the generated statement. A selected reference can open its source in the scene
-editor. Source edits stay in the statement draft until the author applies it. Generated text
-is rebuilt from the edited scene, and authored nodes keep their identities and wording.
+can return to the generated statement and recover the previous wording within the draft.
+The editor keeps writing and link controls side by side on wide screens and switches between
+them on compact screens, retaining the insertion point or selection. Authors can inspect a
+linked fragment from the text or from the list of links. A selected reference can open its
+source in the scene editor. A hidden named quantity can open its designation for editing.
+Text and reference edits share one undo and redo history. Source edits stay in the statement
+draft until the author applies it, independently of text undo. Generated text is rebuilt
+from the edited scene, and authored nodes keep their identities and wording. Applying an
+authored condition requires text or references and guides the teacher to any remaining
+unavailable link. If applying scene settings would break a link in an existing condition,
+the statement editor opens over the scene draft. Applying the repaired text installs both
+changes in one operation. Returning to settings keeps the scene draft available for revision.
+Older lessons with unavailable links still open for repair.
 UI labels live in presentation modules and documents preserve authored words and spacing.
 
 The generated condition selects a story from the disclosed facts when the scene supplies the
